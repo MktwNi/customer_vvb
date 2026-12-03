@@ -22,7 +22,6 @@ import { QtCheckLine } from '../components/QtCheckSheet';
 import { qtFigWords, qtView } from '../lib/quotes';
 import { followStep, stepMoved, type StepEd, type StepFields } from '../lib/stepEditor';
 import { ActForm, ActItem, ActList, ActStageSel, ActTypeSeg, actCode, delActFocus, oldWord, useActForm } from '../components/DealActs';
-import { contactSummary } from '../components/DealContact';
 import { DateChip } from '../components/DateChip';
 import { Bead, Chevron, MiniTrack, beadOf, reachedOf } from '../components/StageTrack';
 import { useSalesActs } from '../components/SalesToast';
@@ -1161,10 +1160,9 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
   const name = shortName(d.client);
   const isNew = !dealStatus(S, d).started && !!d.at && daysBetween(localDay(d.at), today) <= 7;
   const lc = lastContactInfo(S, d, today).date;
-  // the deal's contact: the person linked to it, else what was typed; none yet, the card's words for it
-  // ("ยังไม่ได้เลือกผู้ติดต่อ" while the company has people to choose from)
+  // the deal's contact: the person linked to it, else what was typed; none yet, nothing (the table is kept
+  // short, owner's pick 2A, Dec 2569: the panel and the card say there is none)
   const ctName = e.dealContact(d).name;
-  const ct = ctName || contactSummary(e, d) || 'ยังไม่มีผู้ติดต่อ';
   const nx = nextStepView(S, d, today, t);
   const late = overdueDays(S, d, today, t) != null || nx.tone === 'late';
   const reached = reachedOf(t.steps.filter((v) => v.counted));
@@ -1178,7 +1176,7 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
       </td>
       <th scope="row" className="k-name">
         <span className="sl-nmw">
-          <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={34} />
+          <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={26} />
           <span className="sl-nm">
             <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
             <span className="sl-nm-s">
@@ -1187,10 +1185,9 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
                   only where its company has another row */}
               {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
               {isNew && <span className="sl-tg">ใหม่</span>}
-              {cur && <span className="sl-tg">เปิดล่าสุด</span>}
               <RowSvc d={d} />
               {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
-              <span className={'sl-ct' + (ctName ? '' : ' none')}>{ct}</span>
+              {ctName && <span className="sl-ct">{ctName}</span>}
               <span className="sl-sub-last">· {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
             </span>
           </span>
@@ -1207,7 +1204,7 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
       <td className="k-last">{tk.date && tk.date.basis !== 'contact' ? <BasisCell d={d} /> : <ContactCell d={d} t={t} />}</td>
       <td className="k-fc"><MoneyFc d={d} /></td>
       <td className="k-ac"><MoneyAc d={d} t={t} /></td>
-      <td className="k-st"><StatusCell d={d} t={t} /></td>
+      <td className="k-st"><StatusCell d={d} t={t} bare /></td>
       <td className="k-act">{(!tk.ro || tk.e.canExp(d)) && <RowMenu d={d} />}</td>
     </tr>
   );
@@ -1294,7 +1291,7 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
   const inR = tk.date?.basis === 'contact' ? dateMatch(S, d, tk.date.r, 'contact', today) : null;
   const other = inR && inR.d !== date ? inR : null;
   const sub =
-    od != null ? <span className="chip bad" title="ไม่ได้ติดต่อเกิน 14 วัน">ค้าง {fmtN(od)} วัน</span>
+    od != null ? <span className="sl-od" title="ไม่ได้ติดต่อเกิน 14 วัน">ค้าง {fmtN(od)} วัน</span>
     : other ? (
       // two short lines (the column is narrow): the day in the range, then what it was, both whole
       <span className="sl-inrange">
@@ -1524,17 +1521,19 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
 }
 
 /** สถานะ: dot + word and one grey line under it, or "ปิดงาน" when the job is ready to close. */
-function StatusCell({ d, compact, t }: { d: Deal; compact?: boolean; t?: DealSteps }) {
+/** `bare` (the table's row, owner's pick 2A): the status word alone, its line under it ("ล่าสุด QUOTATION") as the
+ *  word's title; ปิดงาน stays, it is something to do. */
+function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?: boolean; t?: DealSteps }) {
   const tk = useTk();
   const sv = statusView(tk.S, d, tk.today, t);
   return (
     <span className="sl-stw2">
-      <Status kind={sv.kind} title={sv.sub && sv.tone === 'wait' ? sv.sub : undefined}>{sv.word}</Status>
+      <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
       {!compact &&
         (sv.ready && !tk.ro ? (
           <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>
         ) : (
-          sv.sub && <span className="sl-st-sub" title={sv.sub}>{sv.sub}</span>
+          !bare && sv.sub && <span className="sl-st-sub" title={sv.sub}>{sv.sub}</span>
         ))}
     </span>
   );
@@ -1999,31 +1998,31 @@ function ActEditRow({ d, stage }: { d: Deal; stage: string }) {
     <tr ref={box} className="sl-kid og editing sl-kact-ed" data-deal={d.id} onKeyDown={keys}>
       <td className="k-chev" />
       <th scope="row" className="k-name"><span className="sl-kn"><b>บันทึกการติดต่อ</b></span></th>
-      <td className="sl-knote" colSpan={3}>
-        <span className="sl-qaw">
+      <td className="sl-edc" colSpan={8}>
+        <div className="sl-ed-top">
           <ActTypeSeg f={f} />
-          <span className="sl-qa-row">
-            <input
-              ref={input}
-              className="fld sl-fld"
-              value={f.note}
-              maxLength={NOTE_MAX}
-              placeholder="คุยอะไร ได้ข้อมูลอะไร นัดอะไรต่อ"
-              aria-label="โน้ตการติดต่อ"
-              onChange={(ev) => f.setNote(ev.target.value)}
-              onKeyDown={(ev) => ev.key === 'Enter' && !ev.shiftKey && (ev.preventDefault(), save())}
-            />
-            {/* (the date's own column folds away in a narrow table: it comes here instead) */}
-            <span className="sl-qa-date"><DateChip value={f.date} onChange={f.setDate} label="วันที่ติดต่อ" /></span>
-          </span>
           {/* (who it was with: the deal's contact, as the panel's "กับ" starts) */}
-          <span className="sl-qa-hint">{tk.e.people[f.pid] ? `กับ ${tk.e.people[f.pid].name} · ` : ''}Enter บันทึก · Esc ยกเลิก</span>
-        </span>
+          {tk.e.people[f.pid] && <span className="sl-ed-with">กับ {tk.e.people[f.pid].name}</span>}
+        </div>
+        <div className="sl-ed">
+          <input
+            ref={input}
+            className="sl-ed-in"
+            value={f.note}
+            maxLength={NOTE_MAX}
+            placeholder="คุยอะไร ได้ข้อมูลอะไร นัดอะไรต่อ"
+            aria-label="โน้ตการติดต่อ"
+            aria-keyshortcuts="Enter Escape"
+            title="Enter บันทึก · Esc ยกเลิก"
+            onChange={(ev) => f.setNote(ev.target.value)}
+            onKeyDown={(ev) => ev.key === 'Enter' && !ev.shiftKey && (ev.preventDefault(), save())}
+          />
+          <span className="sl-ed-date"><DateChip value={f.date} onChange={f.setDate} label="วันที่ติดต่อ" /></span>
+          <ActStageSel f={f} d={d} />
+          <button type="button" className="btn pri sm" onClick={save}>บันทึก</button>
+          <button type="button" className="btn quiet sm" onClick={tk.closeEditor} aria-label="ยกเลิก (Esc)">ยกเลิก</button>
+        </div>
       </td>
-      <td className="k-last"><DateChip value={f.date} onChange={f.setDate} label="วันที่ติดต่อ" /></td>
-      <td className="k-m2" colSpan={2}><ActStageSel f={f} d={d} /></td>
-      <td className="k-st"><button type="button" className="btn pri xs" onClick={save}>บันทึก</button></td>
-      <td className="k-act"><button type="button" className="sl-kedit quiet" onClick={tk.closeEditor} aria-label="ยกเลิก (Esc)">ยกเลิก</button></td>
     </tr>
   );
 }
@@ -2333,48 +2332,41 @@ function KidEditor({ d, stage, code, kind, line, won }: { d: Deal; stage: string
   // a quotation there already: a revised one (compared with it, which stays as "ฉบับเดิม")
   const qh = stage === QUOTE_STAGE ? qtView(S, d).head : null;
   const jm = jointRole(S, d) === 'member';
+  const kd = (ev: ReactKeyboardEvent) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) {
+      ev.preventDefault();
+      ed.save();
+    } else ed.keys(ev);
+  };
+  // one bar across the row (owner's pick 1A, Dec 2569): the note, its date, what else the step offers, บันทึก and
+  // ยกเลิก side by side at one height, not spread over the table's columns
   return (
-    <>
-      <td className="sl-knote" colSpan={3} ref={(el) => void (ed.box.current = el?.closest('tr') || null)}>
-        <span className="sl-qaw">
-          <span className={'sl-qa-row' + (stage === DEAL_STAGE ? ' yn' : '')}>
-            {stage === DEAL_STAGE && <ResultButtons state="" label={'ผลการขาย ' + jobName(d)} onPick={ed.result} />}
-            <input
-              ref={input}
-              className="fld sl-fld"
-              value={ed.note}
-              maxLength={NOTE_MAX}
-              placeholder={PLACEHOLDER(kind)}
-              aria-label={`${code} โน้ต`}
-              onChange={(ev) => ed.setNote(ev.target.value)}
-              onKeyDown={(ev) => {
-                if (ev.key === 'Enter' && !ev.shiftKey) {
-                  ev.preventDefault();
-                  ed.save();
-                } else ed.keys(ev);
-              }}
-            />
-            {/* (the date's own column folds away in a narrow table: it comes here instead) */}
-            <span className="sl-qa-date" onKeyDown={ed.keys}><DateChip value={ed.date} onChange={ed.setDate} label={`วันที่ ${code}`} /></span>
-            {line && won && line.status !== 'paid' && <button type="button" className="btn xs" onClick={() => { ed.cancel(); tk.recv(d, stage); }}>รับเงินแล้ว</button>}
-          </span>
-          <span className="sl-qa-hint">Enter บันทึก · Esc ยกเลิก</span>
-        </span>
-      </td>
-      <td className="k-last" onKeyDown={ed.keys}><DateChip value={ed.date} onChange={ed.setDate} label={`วันที่ ${code}`} /></td>
-      <td className="k-m2" colSpan={2}>
-        <span className="sl-m2">
-          <span className="k2-fc">
-            {stage === QUOTE_STAGE && !tk.ro && !jm && (qh ? (
-              <button type="button" className="btn xs" onClick={() => { ed.cancel(); tk.attach(d, { at: 'quote', revise: qh.doc.id }); }}>แนบฉบับแก้ไข</button>
-            ) : !hasDoc && <button type="button" className="btn xs" onClick={() => { ed.cancel(); tk.attach(d, { at: 'quote' }); }}>แนบใบเสนอราคา</button>)}
-          </span>
-          <span className="k2-ac">{isMoney && stage !== QUOTE_STAGE && won && !hasDoc && !jm && <button type="button" className="btn xs" onClick={() => { ed.cancel(); tk.attach(d, { at: 'pay', stage }); }}>แนบใบเสร็จ</button>}</span>
-        </span>
-      </td>
-      <td className="k-st"><button type="button" className="btn pri xs" onClick={ed.save}>บันทึก</button></td>
-      <td className="k-act"><button type="button" className="sl-kedit quiet" onClick={ed.cancel} aria-label="ยกเลิก (Esc)">ยกเลิก</button></td>
-    </>
+    <td className="sl-edc" colSpan={8} ref={(el) => void (ed.box.current = el?.closest('tr') || null)}>
+      {/* CLOSED DEAL: the result over the bar (as the contact record's type), so the bar keeps one line */}
+      {stage === DEAL_STAGE && <div className="sl-ed-top"><ResultButtons state="" label={'ผลการขาย ' + jobName(d)} onPick={ed.result} /></div>}
+      <div className="sl-ed">
+        <input
+          ref={input}
+          className="sl-ed-in"
+          value={ed.note}
+          maxLength={NOTE_MAX}
+          placeholder={PLACEHOLDER(kind)}
+          aria-label={`${code} โน้ต`}
+          aria-keyshortcuts="Enter Escape"
+          title="Enter บันทึก · Esc ยกเลิก"
+          onChange={(ev) => ed.setNote(ev.target.value)}
+          onKeyDown={kd}
+        />
+        <span className="sl-ed-date" onKeyDown={ed.keys}><DateChip value={ed.date} onChange={ed.setDate} label={`วันที่ ${code}`} /></span>
+        {line && won && line.status !== 'paid' && <button type="button" className="btn sm" onClick={() => { ed.cancel(); tk.recv(d, stage); }}>รับเงินแล้ว</button>}
+        {stage === QUOTE_STAGE && !tk.ro && !jm && (qh ? (
+          <button type="button" className="btn sm" onClick={() => { ed.cancel(); tk.attach(d, { at: 'quote', revise: qh.doc.id }); }}>แนบฉบับแก้ไข</button>
+        ) : !hasDoc && <button type="button" className="btn sm" onClick={() => { ed.cancel(); tk.attach(d, { at: 'quote' }); }}>แนบใบเสนอราคา</button>)}
+        {isMoney && stage !== QUOTE_STAGE && won && !hasDoc && !jm && <button type="button" className="btn sm" onClick={() => { ed.cancel(); tk.attach(d, { at: 'pay', stage }); }}>แนบใบเสร็จ</button>}
+        <button type="button" className="btn pri sm" onClick={ed.save}>บันทึก</button>
+        <button type="button" className="btn quiet sm" onClick={ed.cancel} aria-label="ยกเลิก (Esc)">ยกเลิก</button>
+      </div>
+    </td>
   );
 }
 

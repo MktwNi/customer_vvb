@@ -1133,8 +1133,6 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
   .sl-table .k-last{padding:0;visibility:hidden;overflow:hidden}
   .sl-sub-last{display:inline}
   .sl-nx em{display:none}
-  /* an editor's date was in that column: it moves beside the note */
-  .sl-table .sl-qa-date{display:flex}
 }
 /* column headings: 12/400 muted on white, a hairline under them; they stick to the top of the page,
    opaque and above every row and band (a row's cell or date chip never shows through them) */
@@ -1178,7 +1176,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 
 /* ---- a deal row: the whole row opens its steps (a click that is not on one of its controls) */
 .sl-row{cursor:pointer}
-.sl-row>*{height:64px;border-top:1px solid var(--divider);transition:background-color .12s;scroll-margin-top:calc(var(--sl-head-h,52px) + 56px)}
+.sl-row>*{height:50px;border-top:1px solid var(--divider);transition:background-color .12s;scroll-margin-top:calc(var(--sl-head-h,52px) + 56px)}
 .sl-sec+.sl-row>*,.sl-gap+.sl-row>*{border-top-color:transparent}
 .sl-row:hover>*,.sl-row:has(:focus-visible)>*{background:var(--tint)}
 /* controls on a tinted row tint one step deeper, so they still show */
@@ -1221,7 +1219,6 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 @media (hover:hover){.sl-nm-b:hover{color:var(--link)}}
 .sl-nm-s{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;display:flex;gap:6px;align-items:baseline;line-height:1.5;min-width:0;max-width:100%;overflow:hidden}
 .sl-nm-s>.sl-ct{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sl-nm-s>.sl-ct.none{color:var(--muted)}
 .sl-nm-s>:not(.sl-ct){flex:none}
 .sl-nm-s>.sl-sub-last{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .sl-tg{color:var(--link)}
@@ -1381,18 +1378,9 @@ button.sl-amt{cursor:pointer}
 .sl-kid.sl-kact .sl-st-m{font-size:var(--fs-meta);overflow:hidden;text-overflow:ellipsis;display:block}
 .sl-kact-h .sl-knote .lnk{font-size:var(--fs-sec)}
 .sl-table .sl-kid.sl-kact-ed>*{height:auto;padding-top:8px;padding-bottom:8px}
-.sl-kact-ed .sl-qaw .seg{margin-bottom:2px}
-.sl-kact-ed .k-m2 .sl-af-l{padding:0 8px}
 @container sl-box (max-width:1069px){
-  /* the contact quick-add: the type words a little tighter, so they stay on one line; the stage's
-     label over its select, which takes the cell's width (it never runs under บันทึก) */
+  /* the contact quick-add: the type words a little tighter, so they stay on one line */
   .sl-kact-ed .seg.sl-af-ty>button{padding:0 9px}
-  .sl-kact-ed .k-m2 .sl-af-l{flex-direction:column;align-items:stretch;gap:2px;padding:0}
-  .sl-kact-ed .k-m2 .sl-af-l :is(.fld,.sel-btn.field){width:100%}
-  /* CLOSED DEAL: the result buttons on their own line over the note (as on phones), so the note keeps
-     the cell's width */
-  .sl-qa-row.yn{flex-wrap:wrap;row-gap:6px}
-  .sl-qa-row.yn>.sl-fld{flex:1 1 100%}
 }
 /* the row's "แก้ไข": a text action on hover or focus (always on touch screens) */
 .sl-kedit{font-size:var(--fs-meta);opacity:0;white-space:nowrap;padding:4px 2px}
@@ -1413,12 +1401,18 @@ button.sl-amt{cursor:pointer}
 .sl-ynw{display:flex;align-items:center;min-width:0}
 /* the quick-add in place: the same columns become fields, on the tint (no edge) */
 .sl-table .sl-kid.editing>*{background:var(--tint);height:66px}
-.sl-qaw{display:flex;flex-direction:column;gap:4px}
-.sl-qa-row{display:flex;gap:8px;align-items:center}
-/* the editor's date beside the note, only while the ติดต่อล่าสุด column is folded (see sl-box above) */
-.sl-qa-date{display:none;flex:none}
-.fld.sl-fld{width:100%;height:36px;min-width:0;background-color:#fff}
-.sl-qa-hint{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* a step's editor (owner's pick 1A, Dec 2569): one white bar across the row, every control 36px high: the
+   note takes the room, then its date, the step's own buttons, บันทึก and ยกเลิก; it wraps on a narrow table */
+.sl-table td.sl-edc{height:auto;padding:8px 12px 8px 8px}
+.sl-ed{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0;background:#fff;border:1px solid var(--tint-line);border-radius:14px;padding:5px 5px 5px 6px;transition:border-color .12s,box-shadow .12s}
+.sl-ed:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--tint-2)}
+.sl-ed-in{flex:1 1 220px;min-width:0;height:36px;border:0;outline:0;background:none;padding:0 8px;font:inherit;font-size:var(--fs-body);color:var(--ink)}
+.sl-ed-in::placeholder{color:var(--muted)}
+.sl-ed-date{display:flex;flex:none}
+.sl-ed>.btn.sm{height:36px;flex:none}
+.sl-ed>.sl-af-l{flex:none}
+.sl-ed-top{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.sl-ed-with{font-size:var(--fs-sec);color:var(--ink-2)}
 /* the closing row: ปิดงาน is the last step of every deal */
 .sl-kend>*{height:52px;border-top:1px dashed var(--line);background:#FBFCFF!important}
 .sl-kend>.k-chev{position:relative}
@@ -2526,3 +2520,27 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .dr-qt > span{display:flex;flex-direction:column;gap:2px;min-width:0}
 .dr-qt .t-sec{font-size:var(--fs-meta)}
 
+
+/* the Sales Tracker row kept short (owner's pick 2A, Dec 2569): no step count beside the next step, no
+   "จากเอกสาร" under a figure (its title says it), overdue days as red words */
+.sl-table .sl-stw .sl-trk-n{display:none}
+.sl-table .sl-mn>small.ok{display:none}
+.sl-od{font-size:var(--fs-meta);color:var(--bad);white-space:nowrap}
+
+/* มีอะไรใหม่ (tabs/News.tsx): the menu's ใหม่ until the newest round is opened, in brand ink (news, not late) */
+.side-badge.new{color:var(--link);min-width:0}
+.side-dot.new{min-width:0;width:10px;height:10px;padding:0;top:-4px;right:-6px;background:#fff}
+.wn-page{max-width:880px;display:flex;flex-direction:column;gap:16px}
+.wn-head h1{margin:0;font-size:var(--fs-kpi);font-weight:500;line-height:var(--lh-head);color:var(--ink)}
+.wn-head p{margin:6px 0 0;color:var(--ink-2)}
+.wn-round{padding:18px 20px;display:flex;flex-direction:column;gap:6px}
+.wn-rh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.wn-rh h2{margin:0;font-size:var(--fs-section);font-weight:500;color:var(--ink)}
+.wn-n{color:var(--muted);font-size:var(--fs-sec)}
+.wn-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.wn-list li{display:grid;grid-template-columns:120px minmax(0,1fr) auto;gap:4px 12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--divider)}
+.wn-list li:first-child{border-top:0}
+.wn-area{font-size:var(--fs-meta);font-weight:500;color:var(--link)}
+.wn-tx{line-height:var(--lh-row);color:var(--ink)}
+.wn-go{font-size:var(--fs-sec)}
+@media (max-width:600px){.wn-list li{grid-template-columns:minmax(0,1fr) auto}.wn-area{grid-column:1/-1}}

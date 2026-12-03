@@ -10,6 +10,8 @@ import { menuKeys, usePopover } from './usePopover';
 import type { GccEngine } from '../lib/engine';
 import type { CapId } from '../lib/caps';
 import { UAT } from '../lib/uat';
+import { PREF, prefs } from '../lib/storage';
+import { latestNews, newsFor } from '../lib/whatsNew';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */
@@ -48,7 +50,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
       { key: 'users', label: 'ผู้ใช้และสิทธิ์', icon: 'shield', cap: 'set.users', accounts: true },
     ],
   },
-  { title: '', items: [{ key: 'help', label: 'คู่มือการใช้งาน', icon: 'info' }] },
+  { title: '', items: [{ key: 'news', label: 'มีอะไรใหม่', icon: 'spark' }, { key: 'help', label: 'คู่มือการใช้งาน', icon: 'info' }] },
 ];
 export const TABS: [Tab, string][] = NAV.flatMap((g) => g.items.map((i): [Tab, string] => [i.key, i.label]));
 const ITEM = new Map(NAV.flatMap((g) => g.items.map((i): [Tab, NavItem] => [i.key, i])));
@@ -117,6 +119,15 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
     badges.sales = yearDeals.filter((d) => overdueDays(e.sales, d, today) != null).length;
   }
   if (s && e.can('set.users')) badges.users = s.rq || 0;
+  // มีอะไรใหม่: "ใหม่" until this browser opens the newest round (lib/whatsNew.ts)
+  const latest = latestNews(newsFor(UAT));
+  const [seen, setSeen] = useState(() => prefs.get<string>(PREF.news, ''));
+  useEffect(() => {
+    if (ui.tab !== 'news' || !latest || seen === latest) return;
+    prefs.set(PREF.news, latest);
+    setSeen(latest);
+  }, [ui.tab, latest, seen]);
+  const fresh = !!latest && seen !== latest;
   const addCo = e.can('edit.cust') || e.can('edit.deal');
 
   // open menu: Escape folds it and focus returns to the button that opened it;
@@ -170,13 +181,14 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
                 const b = badges[it.key] || 0;
                 const rq = it.key === 'users';
                 const bWord = rq ? `คำขอสิทธิ์รออนุมัติ ${fmtN(b)}` : `ค้างติดตาม ${fmtN(b)} ราย`;
+                const nw = it.key === 'news' && fresh;
                 return (
                   <button
                     key={it.key}
                     className="side-item"
                     aria-current={on ? 'page' : undefined}
-                    title={rail ? it.label + (b ? ` (${bWord})` : '') : undefined}
-                    aria-label={rail ? it.label + (b ? ` ${bWord}` : '') : b ? `${it.label} ${bWord}` : undefined}
+                    title={rail ? it.label + (b ? ` (${bWord})` : nw ? ' (มีเรื่องใหม่)' : '') : undefined}
+                    aria-label={rail ? it.label + (b ? ` ${bWord}` : nw ? ' มีเรื่องใหม่' : '') : b ? `${it.label} ${bWord}` : nw ? `${it.label} มีเรื่องใหม่` : undefined}
                     onClick={() => {
                       if (ready) go(it.key);
                       onClose();
@@ -185,9 +197,11 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
                     <span className="side-ico">
                       <Icon name={it.icon} />
                       {rail && b > 0 && <span className={'side-dot' + (rq ? ' rq' : '')}>{b > 99 ? '99+' : fmtN(b)}</span>}
+                      {rail && nw && <span className="side-dot new" aria-hidden="true" />}
                     </span>
                     <span className="side-label lbl">{it.label}</span>
                     {!rail && b > 0 && <span className={'side-badge' + (rq ? ' rq' : '')} title={bWord} aria-hidden="true">{fmtN(b)}</span>}
+                    {!rail && nw && <span className="side-badge new" aria-hidden="true">ใหม่</span>}
                   </button>
                 );
               })}
