@@ -23,7 +23,8 @@ export const CUST_COLOR_V = 1;
 export interface CustColor { readonly c: string; readonly bg: string; readonly on: string; readonly name: string }
 const WHITE = '#FFFFFF', INK = '#0E1430';
 /** The validated palette in slot order (dataviz validator, light mode on white: every mark ≥ 3:1 on
- *  white, ink on every tint ≥ 14:1, adjacent slots apart for colour-blind readers). */
+ *  white, the page's ink (--ink, #202124) on every tint ≥ 12:1, adjacent slots apart for colour-blind readers).
+ *  INK here is the monogram on a light mark: the darker navy, which keeps every monogram ≥ 4.5:1. */
 export const CUST_PAL: readonly CustColor[] = Object.freeze([
   { c: '#B04E90', bg: '#F4E6EF', on: WHITE, name: 'บานเย็น' },
   { c: '#17A1C8', bg: '#DFF2F7', on: INK, name: 'ฟ้า' },
