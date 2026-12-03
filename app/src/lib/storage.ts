@@ -129,6 +129,8 @@ export const PREF = {
   team: ns('gcc-team-sync'),
   /** Web-app link of the last connected team sheet (its unsent changes move to the next link). */
   teamLast: ns('gcc-team-last'),
+  /** The newest round of มีอะไรใหม่ this browser has opened (lib/whatsNew.ts): the menu says ใหม่ until then. */
+  news: ns('gcc-news-seen'),
   /** 'rail' when the menu was folded to icons on a wide screen (default: docked open). */
   nav: ns('gcc-nav'),
   /** Contact persons from the Sales Tracker not to suggest again on this browser (ids): chosen "ไม่ต้อง". */

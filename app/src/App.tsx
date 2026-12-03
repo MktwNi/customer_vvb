@@ -26,6 +26,7 @@ import { AttachHost } from './components/AttachProvider';
 import { AddCustomer, SendToTracker } from './components/AddCustomer';
 import { AddPerson, People } from './tabs/People';
 import { Users } from './tabs/Users';
+import { News } from './tabs/News';
 import { HelpPage } from './tabs/Help';
 import { AuthScreen, ChangePasswordDialog, LogoutDialog, ReLogin } from './components/Login';
 import { MyPerms } from './components/MyPerms';
@@ -231,8 +232,8 @@ export default function App() {
             <Banners />
             {/* a new page fades in (keyed by the tab, so each switch plays it once); the help center needs
                 no data, so it shows (and stays, with what is open in it) while the data loads */}
-            <main className="main page-in" key={ready || ui.tab === 'help' ? ui.tab : 'loading'}>
-              {!ready && ui.tab !== 'help' && <Loading msg={e.loadMsg} />}
+            <main className="main page-in" key={ready || ui.tab === 'help' || ui.tab === 'news' ? ui.tab : 'loading'}>
+              {!ready && ui.tab !== 'help' && ui.tab !== 'news' && <Loading msg={e.loadMsg} />}
               <ErrorBoundary resetKey={ui.tab}>
                 {ready && allowed && ui.tab === 'home' && <Home />}
                 {ready && allowed && ui.tab === 'consult' && <Consult />}
@@ -248,6 +249,7 @@ export default function App() {
                 {ready && ui.tab === 'update' && <Update />}
                 {ready && ui.tab === 'notes' && <Notes />}
                 {ready && allowed && ui.tab === 'users' && <Users />}
+                {ui.tab === 'news' && <News />}
                 {ui.tab === 'help' && <HelpPage />}
               </ErrorBoundary>
             </main>
