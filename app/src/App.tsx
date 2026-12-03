@@ -27,6 +27,7 @@ import { AddCustomer, SendToTracker } from './components/AddCustomer';
 import { AddPerson, People } from './tabs/People';
 import { Users } from './tabs/Users';
 import { News } from './tabs/News';
+import { MasterPlan } from './tabs/MasterPlan';
 import { HelpPage } from './tabs/Help';
 import { AuthScreen, ChangePasswordDialog, LogoutDialog, ReLogin } from './components/Login';
 import { MyPerms } from './components/MyPerms';
@@ -249,6 +250,7 @@ export default function App() {
                 {ready && ui.tab === 'update' && <Update />}
                 {ready && ui.tab === 'notes' && <Notes />}
                 {ready && allowed && ui.tab === 'users' && <Users />}
+                {ready && allowed && ui.tab === 'mp' && <MasterPlan />}
                 {ui.tab === 'news' && <News />}
                 {ui.tab === 'help' && <HelpPage />}
               </ErrorBoundary>

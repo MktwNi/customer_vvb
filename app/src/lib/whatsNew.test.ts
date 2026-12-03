@@ -16,7 +16,7 @@ describe('มีอะไรใหม่', () => {
       for (const x of r.items) {
         expect(x.area.trim()).not.toBe('');
         expect(x.text.trim()).not.toBe('');
-        if (x.to) expect(pages.has(x.to) || x.to === 'home' || x.to === 'consult').toBe(true);
+        if (x.to) expect(pages.has(x.to) || ['home', 'consult', 'mp'].includes(x.to)).toBe(true); // the UAT copy's own pages
       }
   });
   it('the real site leaves out what is on UAT only, and a round left with nothing', () => {
