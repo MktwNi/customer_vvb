@@ -270,6 +270,8 @@ const CAPS_ = [
   { id: 'set.data', g: 'a', th: 'นำเข้าข้อมูลและไฟล์สำรอง', d: [1, 0, 0] },
   { id: 'mp.view', g: 'a', th: 'ดู Master Plan (CFO)', d: [1, 0, 0] },
   { id: 'mp.edit', g: 'a', th: 'แก้ไข Master Plan (CFO)', needs: 'mp.view', d: [1, 0, 0] },
+  { id: 'cs.view', g: 'a', th: 'ดูงานที่ปรึกษา', d: [1, 0, 0] },
+  { id: 'cs.edit', g: 'a', th: 'แก้ไขงานที่ปรึกษา', needs: 'cs.view', d: [1, 0, 0] },
   { id: 'set.users', g: 'a', th: 'จัดการผู้ใช้และสิทธิ์', d: [1, 0, 0] },
 ];
 /** The built-in roles: their ids are what USERS has always stored. admin is locked to everything. */
@@ -282,7 +284,7 @@ const BUILTIN_ROLES = [
  * Capabilities added after the first web app with capabilities shipped (job expenses). That build cannot show
  * them, so a role_save whose `c` does not name one keeps what the role has (roleSave_); later builds send 0.
  */
-const LATE_CAPS_ = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit'];
+const LATE_CAPS_ = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit', 'cs.view', 'cs.edit'];
 /**
  * What writing (w) and deleting (d) a record needs, by key prefix; the first match wins. A capability id,
  * a list (any one of them), or '' = nobody (qchk/: only the qt_check action writes it). ow / od: when the
@@ -328,6 +330,8 @@ const KEY_CAP = [
   { p: 'dedup/', w: 'set.dedup', d: 'set.dedup' },
   { p: 'team/', w: 'set.users', d: 'set.users' },
   { p: 'dundo/', w: 'set.data', d: 'set.data' },
+  // งานที่ปรึกษา: a consulting project with its plan (cs.edit; pull leaves it out without cs.view, redact_)
+  { p: 'cproj/', w: 'cs.edit', d: 'cs.edit' },
   // the TGO review queue (lib/tgoSync.ts): a pulled certificate is tgo/<id> = 'p' (pending), then 'a' (accepted, its
   // company and certificate join the registry) or 'r' (rejected, kept so a pull never adds it again). Pulling, accepting
   // and rejecting are edits of the registry, so edit.cust (the same as the customers' records); a viewer only reads it.
@@ -759,7 +763,7 @@ function pull_(since, limit, actor, xp) {
   const out = pullRows_(since, limit);
   if (!out.rows.length) return out;
   const caps = actor && !actor.legacy ? actor.caps : null;
-  if (caps && (!caps['view.money'] || !caps['view.comm'] || !caps['view.exp'])) out.rows = out.rows.map((r) => redact_(r, caps));
+  if (caps && (!caps['view.money'] || !caps['view.comm'] || !caps['view.exp'] || !caps['cs.view'])) out.rows = out.rows.map((r) => redact_(r, caps));
   if (!xp) out.rows = out.rows.map((r) => (!r.del && EXP_CHK_RE.test(r.k) ? gone_(r) : r));
   return out;
 }
@@ -2174,7 +2178,7 @@ function unmoneyLog_(action, detail) {
 }
 
 /**
- * A pulled row as an account without view.money / view.comm / view.exp may see it. Without view.money the
+ * A pulled row as an account without view.money / view.comm / view.exp / cs.view may see it. Without view.money the
  * money fields are null (a quotation check's fp.a too) and amounts in the app's own notes and in a check's
  * note are "…"; without view.comm a revenue split
  * (dshare/) comes as a deletion and a unit (scfg/unit.*) without its rates; without view.exp (or
@@ -2183,6 +2187,8 @@ function unmoneyLog_(action, detail) {
  */
 function redact_(row, caps) {
   const k = row.k;
+  // งานที่ปรึกษา is its own module: without cs.view a consulting project comes as a deletion with no author or time
+  if (!caps['cs.view'] && k.indexOf('cproj/') === 0) return gone_(row, true);
   if ((!caps['view.exp'] || !caps['view.money']) && EXP_KEY_RE.test(k)) return gone_(row, true);
   if (!caps['view.comm'] && k.indexOf('dshare/') === 0) return gone_(row);
   const v = row.v;

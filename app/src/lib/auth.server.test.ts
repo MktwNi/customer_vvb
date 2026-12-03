@@ -26,7 +26,7 @@ const at = (ms: number) => vi.setSystemTime(T0 + ms);
  * The built-in roles' capabilities as the roles design gives them (roles/impl-note.md §1.1): they keep
  * what each role could do before capabilities; sales may delete only its own contact records.
  */
-const ALL_CAPS = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'view.exp', 'docs.open', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'edit.exp', 'docs.up', 'edit.ctag', 'edit.jqt', 'edit.share', 'del.rec', 'del.log', 'qt.check', 'pay.check', 'notify.mail', 'set.lists', 'set.units', 'set.dedup', 'set.data', 'mp.view', 'mp.edit', 'set.users'];
+const ALL_CAPS = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'view.exp', 'docs.open', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'edit.exp', 'docs.up', 'edit.ctag', 'edit.jqt', 'edit.share', 'del.rec', 'del.log', 'qt.check', 'pay.check', 'notify.mail', 'set.lists', 'set.units', 'set.dedup', 'set.data', 'mp.view', 'mp.edit', 'cs.view', 'cs.edit', 'set.users'];
 const VIEW_CAPS = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'docs.open'];
 // job expenses: sales sees them and records them on its own deals (the viewer neither)
 const SALES_CAPS = [...VIEW_CAPS, 'view.exp', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'docs.up', 'edit.ctag', 'edit.jqt', 'notify.mail'];

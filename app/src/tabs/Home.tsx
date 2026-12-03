@@ -81,7 +81,7 @@ export function Home() {
 
   const systems: Sys[] = [
     { key: 'sales', name: 'ฐานลูกค้าและงานขาย', sub: 'ทะเบียนบริษัท Sales Tracker ผู้ติดต่อ และแผนติดต่อ', icon: 'sales', state: 'open', to: 'overview' },
-    { key: 'consult', name: 'งานที่ปรึกษา', sub: 'โครงการ แผนโครงการ และวางบิล · ข้อมูลตัวอย่าง', icon: 'briefcase', state: 'open', to: 'consult' },
+    { key: 'consult', name: 'งานที่ปรึกษา', sub: 'โครงการ แผนโครงการ และวางบิล', icon: 'briefcase', state: e.can('cs.view') ? 'open' : 'locked', to: 'consult' },
     { key: 'verify', name: 'งานทวนสอบ', sub: 'ระบบงาน VVB GCC · เข้าด้วยบัญชีที่ได้รับเชิญ', icon: 'audit', state: e.can('mp.view') ? 'link' : 'locked' },
     { key: 'event', name: 'Event', sub: 'ปฏิทินงานและผู้เข้าร่วม', icon: 'ticket', state: 'soon' },
   ];

@@ -1,10 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
+import { NewProject } from '../components/ConsultNew';
 import { Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, TEMPLATES, dueWords, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  STATUS_TH, TEMPLATES, dueWords, moneyTotals, ownerOf, projectView, recToProject, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
   type OwnerGroup, type Project, type ProjStatus, type Task,
 } from '../lib/consult';
 
@@ -19,19 +20,47 @@ const shortDate = (iso: string, today: string) => dmTh(iso) + (iso.slice(0, 4) =
  * งานที่ปรึกษา (lib/consult.ts; designs 3A, 3B and 3C on the design canvas): the projects, a project with its plan
  * (แผนโครงการ), and the billing, the module's only page with money (owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่
  * เดียว"), for the accounts that see amounts (view.money).
- * On the UAT copy only, with sample projects: nothing here is saved. Who may open the module is the next step, with
- * the team script (a capability of its own); for now the page is open on UAT, like the rest of หน้าแรก's systems.
+ * On the UAT copy only. The team's projects (cproj/, engine.projects) for the accounts with ดูงานที่ปรึกษา (cs.view),
+ * added from the panel (เพิ่มโครงการ, owner's pick B) with แก้ไขงานที่ปรึกษา (cs.edit); the sample projects show while
+ * the team has none, and say so. Billing is the next step: real projects have their value only.
  */
 export function Consult() {
-  const { engine: e } = useApp();
-  useEngineVersion();
+  const { engine: e, set } = useApp();
+  const ver = useEngineVersion();
   const today = todayISO();
-  const projects = useMemo(() => sampleProjects(today), [today]);
+  const canView = e.can('cs.view'), canEdit = e.can('cs.edit');
+  const recs = canView ? e.projects() : [];
+  const real = recs.length > 0;
+  const projects = useMemo(() => (real ? recs.map(recToProject) : sampleProjects(today)), [ver, today, real]); // eslint-disable-line react-hooks/exhaustive-deps
   const [view, setView] = useState<'list' | 'money'>('list');
   const [pid, setPid] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const money = e.can('view.money');
   const open = projects.find((p) => p.id === pid) || null;
   const go = (v: 'list' | 'money') => (setPid(null), setView(v));
+  const del = (id: string) => {
+    const p = e.cproj[id];
+    if (!p || !window.confirm(`ลบโครงการ “${p.name}” และแผนงานทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
+    e.deleteProject(id);
+    setPid(null);
+    set((s) => ({ slToast: { text: `ลบโครงการ ${p.name} แล้ว`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
+  };
+
+  if (!canView) {
+    // the module's own capability: an admin of a team script that does not know it yet is told what to do
+    const oldScript = e.can('set.users');
+    return (
+      <section className="card cs-card cs-lock">
+        <span className="cs-mark" aria-hidden="true"><Icon name="lock" /></span>
+        <h1 id="page-title">งานที่ปรึกษา</h1>
+        <p>
+          {oldScript
+            ? 'สคริปต์ของทีมยังไม่รู้จักสิทธิ์ ดูงานที่ปรึกษา: อัปเดต Code.gs แล้ว Deploy เวอร์ชันใหม่ ตามหัวข้อ อัปเดตสคริปต์: งานที่ปรึกษา ในคู่มือตั้งค่าสคริปต์ทีม'
+            : 'หน้านี้เปิดได้เฉพาะบัญชีที่มีสิทธิ์ ดูงานที่ปรึกษา ขอสิทธิ์นี้ได้จากผู้ดูแลระบบ'}
+        </p>
+      </section>
+    );
+  }
 
   return (
     <div className="cs">
@@ -39,7 +68,7 @@ export function Consult() {
         <span className="cs-mark" aria-hidden="true"><Icon name="briefcase" /></span>
         <span className="cs-bar-t">
           <b>งานที่ปรึกษา</b>
-          <span>โมดูลแยกสิทธิ์ · ข้อมูลตัวอย่าง ยังไม่บันทึกเข้าระบบทีม</span>
+          <span>{real ? `โมดูลแยกสิทธิ์ · ${fmtN(recs.length)} โครงการของทีม` : canEdit ? 'ข้อมูลตัวอย่าง · กด เพิ่มโครงการ เพื่อเริ่มโครงการจริง' : 'ข้อมูลตัวอย่าง · ทีมยังไม่มีโครงการ'}</span>
         </span>
         <nav className="cs-tabs" aria-label="เมนูงานที่ปรึกษา">
           <button type="button" aria-current={view === 'list' ? 'page' : undefined} onClick={() => go('list')}>โครงการ</button>
@@ -47,18 +76,19 @@ export function Consult() {
         </nav>
       </div>
       {open ? (
-        <ProjectPage p={open} today={today} back={() => setPid(null)} />
+        <ProjectPage p={open} today={today} back={() => setPid(null)} onDelete={real && canEdit ? () => del(open.id) : undefined} />
       ) : view === 'money' ? (
-        <Finance projects={projects} today={today} money={money} openP={setPid} />
+        <Finance projects={projects} today={today} money={money} openP={setPid} sample={!real} />
       ) : (
-        <ProjectList projects={projects} today={today} openP={setPid} toMoney={() => go('money')} />
+        <ProjectList projects={projects} today={today} openP={setPid} toMoney={() => go('money')} onAdd={canEdit ? () => setAdding(true) : undefined} />
       )}
+      {adding && <NewProject onClose={() => setAdding(false)} onMade={(id) => (setAdding(false), setView('list'), setPid(id))} />}
     </div>
   );
 }
 
 /** 3A: every project of the year, its phase, progress and next task; the team's week; the templates. */
-function ProjectList({ projects, today, openP, toMoney }: { projects: Project[]; today: string; openP: (id: string) => void; toMoney: () => void }) {
+function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Project[]; today: string; openP: (id: string) => void; toMoney: () => void; onAdd?: () => void }) {
   const [st, setSt] = useState<StF>('all');
   const [q, setQ] = useState('');
   const views = new Map(projects.map((p) => [p.id, projectView(p, today)]));
@@ -77,9 +107,10 @@ function ProjectList({ projects, today, openP, toMoney }: { projects: Project[];
       <div className="cs-h">
         <div>
           <h1 id="page-title">โครงการที่ปรึกษา ปี {year}</h1>
-          <p>ทุกโครงการใช้แผนจากแม่แบบเดียวกัน กดชื่อโครงการเพื่อดูแผนโครงการ · ยอดเงินอยู่ที่ <button type="button" className="lnk" onClick={toMoney}>วางบิลและค่าใช้จ่าย</button></p>
+          <p>แต่ละโครงการใช้แผนจากแม่แบบ CFO หรือ CF-Event กดชื่อโครงการเพื่อดูแผนโครงการ · ยอดเงินอยู่ที่ <button type="button" className="lnk" onClick={toMoney}>วางบิลและค่าใช้จ่าย</button></p>
         </div>
         <input className="fld cs-q" type="search" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาโครงการ ลูกค้า หรือผู้รับผิดชอบ" aria-label="ค้นหาโครงการ" />
+        {onAdd && <button type="button" className="btn pri" onClick={onAdd}>เพิ่มโครงการ</button>}
       </div>
 
       <section className="cs-kpis" aria-label="ภาพรวมโครงการ">
@@ -169,7 +200,7 @@ function ProjectList({ projects, today, openP, toMoney }: { projects: Project[];
 const BAR_CLS = { done: 'done', going: 'going', late: 'late', todo: 'todo' } as const;
 
 /** 3B: one project, its phases and its plan as a timeline, what is late or next, and its deliverables. */
-function ProjectPage({ p, today, back }: { p: Project; today: string; back: () => void }) {
+function ProjectPage({ p, today, back, onDelete }: { p: Project; today: string; back: () => void; onDelete?: () => void }) {
   const [grp, setGrp] = useState<GroupF>('all');
   const v = projectView(p, today), tpl = templateOf(p.tpl), hold = p.status === 'hold';
   // the timeline: the 1st of the plan's first month to the end of its last
@@ -193,8 +224,8 @@ function ProjectPage({ p, today, back }: { p: Project; today: string; back: () =
             <h1 id="page-title">{p.name}</h1>
             <div className="cs-chips">
               <Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status>
-              <span className="cs-chip">ความสำคัญ {p.priority}</span>
-              <span className="cs-chip">ความซับซ้อน {p.level}</span>
+              {p.priority && <span className="cs-chip">ความสำคัญ {p.priority}</span>}
+              {p.level && <span className="cs-chip">ความซับซ้อน {p.level}</span>}
               <span className="cs-chip">แม่แบบ {tpl.code} · {tpl.phases} ช่วง {tpl.tasks} งาน</span>
             </div>
           </div>
@@ -205,6 +236,7 @@ function ProjectPage({ p, today, back }: { p: Project; today: string; back: () =
           <div><dt>ช่วงโครงการตามแผน</dt><dd>{isoTh(v.from)} ถึง {isoTh(v.to)}</dd></div>
           {hold && <div><dt>หมายเหตุ</dt><dd>{p.holdNote}</dd></div>}
         </dl>
+        {onDelete && <button type="button" className="lnk cs-del" onClick={onDelete}>ลบโครงการ</button>}
         <div className="cs-kpis sm">
           <div className="cs-kpi"><span>ความคืบหน้าเฉลี่ย</span><b>{pctW(v.progress)}</b><span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(v.progress) }} /></span></div>
           <div className="cs-kpi"><span>งานเสร็จ</span><b>{fmtN(v.done)}</b><small>จาก {fmtN(v.total)} งาน</small></div>
@@ -309,7 +341,7 @@ function PlanRow({ t, today, hold, bar, now }: { t: Task; today: string; hold: b
 }
 
 /** 3C: the money of every project in one place: value, billed, received, still owed, expenses; invoices; expenses. */
-function Finance({ projects, today, money, openP }: { projects: Project[]; today: string; money: boolean; openP: (id: string) => void }) {
+function Finance({ projects, today, money, openP, sample }: { projects: Project[]; today: string; money: boolean; openP: (id: string) => void; sample: boolean }) {
   if (!money)
     return (
       <section className="card cs-card cs-lock">
@@ -319,7 +351,8 @@ function Finance({ projects, today, money, openP }: { projects: Project[]; today
       </section>
     );
   const T = moneyTotals(projects);
-  const { invoices, expenses } = sampleBills(today);
+  // billing is the next step: the team's projects have their value only, no invoice or expense yet
+  const { invoices, expenses } = sample ? sampleBills(today) : { invoices: [], expenses: [] };
   const nameOf = (id: string) => projects.find((p) => p.id === id)?.name || id;
   const m = (x: number) => fmtN(x);
   return (

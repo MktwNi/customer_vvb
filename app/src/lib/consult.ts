@@ -6,6 +6,10 @@
  *
  * Every sample date is written as it was on ANCHOR and moved by the days since, so the sample keeps its shape on any
  * day: one task a day late, the next ones coming, one project finished.
+ *
+ * Phase 2 (owner, Dec 2569: เพิ่มโครงการ, pick B): real projects, one record each under cproj/<id> in the team's sheet
+ * (team-sync/Code.gs KEY_CAP: written and deleted with cs.edit; pull leaves them out without cs.view). A project starts
+ * from a template (newPlan); the samples show only while the team has none.
  */
 import { addDays, daysBetween } from './format';
 import { weekStart } from './dateRange';
@@ -126,6 +130,20 @@ function plan(src: typeof CFO, shift: number, done: number, part = 0, cons = 'cb
   }));
 }
 
+/** A new project's plan: the template's tasks moved so its first task starts on `start`, nothing done yet; the
+ *  project's consultant (`cons`) takes the workbook's ที่ปรึกษา B tasks. */
+export function newPlan(tpl: TemplateId, start: string, cons: string): Phase[] {
+  const src = tpl === 'event' ? EVENT : CFO;
+  const first = src.flatMap((p) => p.rows.map((r) => r[3])).sort()[0];
+  return plan(src, daysBetween(first, start), 0, 0, cons);
+}
+
+/** The first start and the last end of a plan. */
+export function planSpan(phases: Phase[]): { from: string; to: string } {
+  const ts = phases.flatMap((p) => p.tasks);
+  return { from: ts.map((t) => t.start).sort()[0] || '', to: ts.map((t) => t.end).sort().pop() || '' };
+}
+
 /** The sample projects (anonymous names; 3A's six), their plans as on `today`. */
 export function sampleProjects(today: string): Project[] {
   const d = daysBetween(ANCHOR, today);
@@ -231,3 +249,58 @@ export function moneyTotals(ps: Project[]) {
   const budget = sum('budget'), billed = sum('billed'), paid = sum('paid');
   return { budget, billed, paid, due: billed - paid, left: ps.reduce((n, p) => n + Math.max(0, p.money.budget - p.money.billed), 0), exp: sum('exp'), billedShare: budget ? billed / budget : 0 };
 }
+
+// ---- real projects (cproj/<id>)
+
+/** A consulting project as the team keeps it. `owner`: the consultant's name (the team's people); `deal`: the job of
+ *  the Sales Tracker it came from ('' typed in); `gid`: its company in the registry, if picked there. */
+export interface ProjRec {
+  id: string; name: string; client: string; gid: number | null; deal: string; owner: string; status: ProjStatus; tpl: TemplateId;
+  start: string; budget: number; phases: Phase[]; at: string; by: string;
+}
+export const PROJ_NAME_MAX = 120;
+export const PROJ_CLIENT_MAX = 200;
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const STATUSES: ProjStatus[] = ['going', 'open', 'hold', 'done'];
+
+/** A record read from the team (or this browser): null when it does not read as a project. */
+export function toProjRec(v: unknown): ProjRec | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const str = (x: unknown, n = 300) => (typeof x === 'string' ? x.slice(0, n) : '');
+  if (typeof o.id !== 'string' || !o.id || (o.tpl !== 'cfo' && o.tpl !== 'event') || !ISO.test(str(o.start)) || !Array.isArray(o.phases)) return null;
+  const phases: Phase[] = [];
+  for (const ph of o.phases as unknown[]) {
+    if (!ph || typeof ph !== 'object') return null;
+    const p = ph as Record<string, unknown>;
+    if (!Array.isArray(p.tasks)) return null;
+    const tasks: Task[] = [];
+    for (const t0 of p.tasks as unknown[]) {
+      const t = (t0 || {}) as Record<string, unknown>;
+      if (!ISO.test(str(t.start)) || !ISO.test(str(t.end))) return null;
+      const pr = typeof t.pr === 'number' && isFinite(t.pr) ? Math.min(1, Math.max(0, t.pr)) : 0;
+      tasks.push({ wbs: str(t.wbs, 20), name: str(t.name), owner: str(t.owner, 80), start: str(t.start), end: str(t.end), pr, deliver: t.deliver === true });
+    }
+    phases.push({ no: typeof p.no === 'number' ? p.no : phases.length + 1, name: str(p.name), short: str(p.short, 80), tasks });
+  }
+  const budget = typeof o.budget === 'number' && isFinite(o.budget) && o.budget >= 0 ? o.budget : 0;
+  return {
+    id: o.id, name: str(o.name, PROJ_NAME_MAX), client: str(o.client, PROJ_CLIENT_MAX), gid: typeof o.gid === 'number' && isFinite(o.gid) ? o.gid : null,
+    deal: str(o.deal, 80), owner: str(o.owner, 80), status: STATUSES.includes(o.status as ProjStatus) ? (o.status as ProjStatus) : 'open', tpl: o.tpl,
+    start: str(o.start), budget, phases, at: str(o.at, 40), by: str(o.by, 80),
+  };
+}
+
+/** A new project from a template: its plan starts on `start`, its consultant (`owner`) takes ที่ปรึกษา B's tasks. */
+export function makeProject(x: { id: string; name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; at: string; by: string }): ProjRec {
+  return {
+    id: x.id, name: x.name.trim().slice(0, PROJ_NAME_MAX), client: x.client.trim().slice(0, PROJ_CLIENT_MAX), gid: x.gid, deal: x.deal, owner: x.owner,
+    status: 'open', tpl: x.tpl, start: x.start, budget: Math.max(0, Math.round(x.budget) || 0), phases: newPlan(x.tpl, x.start, x.owner || 'cb'), at: x.at, by: x.by,
+  };
+}
+
+/** A record as the screens show a project (no billing yet: the money is its value). */
+export const recToProject = (r: ProjRec): Project => ({
+  id: r.id, name: r.name, client: r.client, owner: r.owner, status: r.status, tpl: r.tpl, priority: '', level: '', phases: r.phases,
+  money: { budget: r.budget, billed: 0, paid: 0, exp: 0 },
+});

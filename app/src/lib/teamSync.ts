@@ -17,6 +17,7 @@ import { parsePayChkCfg, toMonthClose, toPayCheck } from './payCheck';
 import { toExpense } from './expense';
 import { toTgoRec, type TgoRec } from './tgoSync';
 import { toReviewRec, type ReviewRec } from './sheetReview';
+import { toProjRec, type ProjRec } from './consult';
 
 /** `id` identifies this queued change locally (for acknowledging it across tabs), `t` (ms) orders
  *  changes to the same record, and `sent` is the sheet's seq when it was last pushed; the server
@@ -330,6 +331,7 @@ export const keyOf = {
   tgo: (rid: string) => `tgo/${rid}`,
   /** a row of a certificate sheet the import could not apply, waiting for a decision or decided (lib/sheetReview.ts) */
   sheetrev: (id: string) => `sheetrev/${id}`,
+  cproj: (id: string) => `cproj/${id}`,
 };
 const CFG_KEYS = ['sections', 'sources', 'services', 'stages'];
 
@@ -369,7 +371,7 @@ export function uniqueTaskIds(tasks: Task[]) {
 
 /** `plinks`: the deals' contacts, keyed `<pid>/<dealId>` (lib/people.ts PLink), with a person's other companies
  *  (`<pid>/co/<gid>`, PCo) and merge aliases (`<gone>/into/<keep>`). */
-export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec> }
+export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec> }
 
 /** Every shared record currently held locally, keyed like the server. */
 export function localRecords(s: SharedState): Map<string, unknown> {
@@ -420,12 +422,13 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   // the TGO review queue and the certificates accepted from it (shared: the whole team sees them)
   Object.entries(s.tgo || {}).forEach(([rid, v]) => m.set(keyOf.tgo(rid), { ...v }));
   Object.entries(s.sheetrev || {}).forEach(([id, v]) => m.set(keyOf.sheetrev(id), { ...v }));
+  Object.entries(s.cproj || {}).forEach(([id, v]) => m.set(keyOf.cproj(id), { ...v }));
   [...m].forEach(([k, v]) => isLocalOnly(k, v) && m.delete(k));
   return m;
 }
 
-export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean }
-export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false });
+export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean }
+export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false });
 
 /** Apply one server row to local state (mutates `s`); records what needs recomputing in `fx`. */
 export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
@@ -702,6 +705,19 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
         (s.tgo || (s.tgo = {}))[rest] = v;
       }
       fx.tgo = true;
+      break;
+    }
+    case 'cproj': {
+      // งานที่ปรึกษา: a consulting project (lib/consult.ts); one that does not read is skipped
+      if (del) {
+        if (!s.cproj || !(rest in s.cproj)) return;
+        delete s.cproj[rest];
+      } else {
+        const v = toProjRec(row.v);
+        if (!v) return;
+        (s.cproj || (s.cproj = {}))[rest] = v;
+      }
+      fx.cproj = true;
       break;
     }
     case 'sheetrev': {
