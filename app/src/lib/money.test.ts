@@ -1,0 +1,93 @@
+import { describe, expect, it } from 'vitest';
+import { emptySales, type Deal, type PayLine, type SalesState } from './sales';
+import { jobKind, moneyYear, moneyYears, owedOf, projMoney } from './money';
+import { makeProject } from './consult';
+
+const at = '2026-10-01T03:00:00.000Z';
+const P = (amt: number, due: string, x: Partial<PayLine> = {}): PayLine => ({ amt, pct: null, due, rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at, by: 'x', ...x });
+const D = (id: string, year: string, service: string[], forecast: number): Deal => ({
+  id, client: 'บริษัท ' + id, year, section: 'TGO', gid: null, contactName: '', phone: '', email: '', resp: '', referral: '', contactDate: '', jobStatus: 'open', closedDate: '',
+  forecast, actual: null, source: [], service, order: 0, at, by: 'x',
+});
+function state(): SalesState {
+  const s = emptySales();
+  s.deals = {
+    w1: D('w1', '2569', ['CFO'], 120000),
+    w2: D('w2', '2569', ['CF-EVENT'], 95000),
+    w3: D('w3', '2569', ['VVB'], 180000),
+    w4: D('w4', '2569', ['VVB'], 150000),
+    w5: D('w5', '2569', ['Course Training'], 45000),
+    w6: D('w6', '2569', ['CFO'], 88000),
+    w7: D('w7', '2568', ['VVB'], 80000),
+    lost: D('lost', '2569', ['CFO'], 999999),
+  };
+  const won: [string, string][] = [['w1', '2026-10-01'], ['w2', '2026-11-10'], ['w3', '2026-05-20'], ['w4', '2026-02-15'], ['w5', '2026-11-25'], ['w6', '2026-11-28'], ['w7', '2025-12-10']];
+  won.forEach(([id, d]) => (s.steps[id + '/CLOSED DEAL'] = { d, n: 'YES' }));
+  s.steps['lost/CLOSED DEAL'] = { d: '2026-09-01', n: 'NO' };
+  s.pays = {
+    'w1/PAY1': P(60000, '2026-10-15', { rcv: '2026-10-14' }),
+    'w1/PAY2': P(60000, '2026-12-20'),
+    'w2/PAY1': P(47500, '2026-11-20'),
+    'w2/PAY2': P(47500, '2027-02-28'),
+    'w3/PAY1': P(90000, '2026-06-10', { rcv: '2026-06-10' }),
+    'w3/PAY2': P(90000, '2026-11-30'),
+    'w4/PAY1': P(75000, '2026-03-05', { rcv: '2026-03-05' }),
+    'w4/PAY2': P(75000, '2026-08-20', { rcv: '2026-08-21' }),
+    'w5/PAY1': P(45000, '2026-12-10'),
+    'w7/PAY1': P(80000, '2026-02-10', { rcv: '2026-02-12' }),
+  };
+  s.exp = {
+    'w1/x1': { c: 'ค่าเดินทาง', amt: 2500, d: '2026-10-20', paid: '2026-10-20', by: 'x', at },
+    'w3/x1': { c: 'ค่าเดินทาง', amt: 4200, d: '2026-06-02', paid: '2026-06-05', by: 'x', at },
+    'w4/x1': { c: 'ค่าที่พัก', amt: 3600, d: '2026-03-01', paid: '2026-03-02', by: 'x', at },
+  };
+  return s;
+}
+const proj = (id: string, deal: string, budget: number, start = '2026-12-07') =>
+  makeProject({ id, name: id, client: id, gid: null, deal, owner: 'หมิว', tpl: 'cfo', start, budget, at, by: 'x' });
+const today = '2026-12-03';
+
+describe('การเงินรวม', () => {
+  it('a job is consulting when a project is made from it, else by its services', () => {
+    const s = state();
+    expect(jobKind(s, s.deals.w1, new Set())).toBe('cs');
+    expect(jobKind(s, s.deals.w3, new Set())).toBe('vv');
+    expect(jobKind(s, s.deals.w5, new Set())).toBe('tr');
+    expect(jobKind(s, { ...s.deals.w5, service: [] }, new Set())).toBe('tr');
+    expect(jobKind(s, s.deals.w3, new Set(['w3']))).toBe('cs');
+  });
+  it("a year: the jobs won and their value, money in and owed by date, expenses; each job once, a project's job not again", () => {
+    const s = state();
+    const Y = moneyYear(s, [proj('p1', 'w1', 120000), proj('p2', 'w2', 95000), proj('p3', '', 80000)], '2569', today, true);
+    // 6 jobs won in 2569 (the NO one left out) and the project typed in
+    expect([Y.total.jobs, Y.total.value]).toEqual([7, 758000]);
+    expect([Y.ownN, Y.ownValue]).toEqual([1, 80000]);
+    expect(Y.kinds.cs.value).toBe(120000 + 95000 + 88000 + 80000);
+    expect(Y.kinds.vv.value).toBe(330000);
+    // received in 2569: w7 (a 2568 job) paid in Feb counts in 2569
+    expect(Y.total.got).toBe(380000);
+    expect(Y.kinds.vv.got).toBe(80000 + 75000 + 90000 + 75000);
+    // owed: late (w2 PAY1, w3 PAY2), still to come in 2569 (w1 PAY2, w5), the rest of w6 with no plan undated; w2 PAY2 is 2570's
+    expect([Y.total.late, Y.total.wait, Y.total.undated]).toEqual([137500, 105000, 88000]);
+    expect(owedOf(Y.total)).toBe(330500);
+    expect(Y.total.exp).toBe(10300);
+    expect(Y.total.quarters.map((q) => q.got)).toEqual([155000, 90000, 75000, 60000]);
+    expect(Y.total.quarters[3].owed).toBe(60000 + 47500 + 90000 + 45000);
+    // what to chase: the longest late first
+    expect(Y.follow.slice(0, 2).map((x) => [x.deal.id, x.lateDays])).toEqual([['w2', 13], ['w3', 3]]);
+    // without the expenses capability, none counted
+    expect(moneyYear(s, [], '2569', today).total.exp).toBe(0);
+  });
+  it('the years to choose from, the newest first', () => {
+    expect(moneyYears(state(), '2569')).toEqual(['2569', '2568']);
+  });
+  it("a project's money is its job's installments; one with no job has its own value only", () => {
+    const s = state();
+    const x = projMoney(s, proj('p1', 'w1', 1), today);
+    expect([x.value, x.got, x.left, x.late, x.lines?.length]).toEqual([120000, 60000, 60000, 0, 2]);
+    const y = projMoney(s, proj('p2', 'w2', 1), today);
+    expect([y.late, y.dueSoon.map((l) => l.stage)]).toEqual([47500, ['PAY1']]);
+    const z = projMoney(s, proj('p3', '', 80000), today);
+    expect([z.deal, z.value, z.lines]).toEqual([null, 80000, null]);
+  });
+});

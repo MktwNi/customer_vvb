@@ -3056,22 +3056,69 @@ export class GccEngine {
     this.persist('cprog', this.cprog);
     this.emit();
   }
+  /** Change a project (cs.edit): the Sales Tracker job its money comes from ('' none), พักไว้ or back to work ('open': the
+   *  work says whether it is under way), its consultant. False when it may not be changed. */
+  updateProject(id: string, patch: Partial<Pick<ProjRec, 'deal' | 'status' | 'owner'>>): boolean {
+    const r = this.cproj[id];
+    if (!this.can('cs.edit') || !r) return false;
+    if (patch.deal && !this.sales.deals[patch.deal]) return false;
+    if (patch.status && patch.status !== 'hold' && patch.status !== 'open') return false;
+    const next: ProjRec = { ...r, ...patch };
+    if (JSON.stringify(next) === JSON.stringify(r)) return true;
+    this.cproj[id] = next;
+    this.op(keyOf.cproj(id), { ...next });
+    this.persist('cproj', this.cproj);
+    this.emit();
+    return true;
+  }
   /** A project as the screens show it, its tasks' progress in (lib/consult.ts recToProject). */
   projectOf(r: ProjRec) {
     return recToProject(r, this.cprog);
   }
   /** Set a task's progress (0 to 1; cs.edit): false when it may not be set (no such task, no capability). */
   setTaskProgress(pid: string, wbs: string, pr: number): boolean {
+    return isFinite(pr) && this.setTask(pid, wbs, { pr });
+  }
+  /**
+   * Change tasks of a project (cs.edit): progress, dates (both, the end not before the start), who does it. One record
+   * per task (cproj/<id>/<wbs>), so changes to other tasks of the project never write over these. False when one may
+   * not be changed: nothing is then changed.
+   */
+  setTasks(pid: string, changes: { wbs: string; pr?: number; start?: string; end?: string; owner?: string }[]): boolean {
     const r = this.cproj[pid];
-    if (!this.can('cs.edit') || !r || !r.phases.some((ph) => ph.tasks.some((t) => t.wbs === wbs)) || !isFinite(pr)) return false;
-    const rec: TaskProg = { pr: Math.min(1, Math.max(0, Math.round(pr * 100) / 100)), at: new Date().toISOString(), by: this.me() };
-    const k = progKey(pid, wbs);
-    if (this.cprog[k]?.pr === rec.pr) return true;
-    this.cprog[k] = rec;
-    this.op(keyOf.cprog(pid, wbs), { ...rec });
-    this.persist('cprog', this.cprog);
-    this.emit();
+    if (!this.can('cs.edit') || !r) return false;
+    const cur = recToProject(r, this.cprog);
+    const task = (wbs: string) => cur.phases.flatMap((ph) => ph.tasks).find((t) => t.wbs === wbs);
+    const ISO = /^\d{4}-\d{2}-\d{2}$/;
+    const next: [string, TaskProg][] = [];
+    for (const c of changes) {
+      const t = task(c.wbs);
+      if (!t) return false;
+      const start = c.start ?? t.start, end = c.end ?? t.end;
+      if (!ISO.test(start) || !ISO.test(end) || end < start || (c.pr != null && !isFinite(c.pr))) return false;
+      const k = progKey(pid, c.wbs), old = this.cprog[k];
+      const tpl = r.phases.flatMap((ph) => ph.tasks).find((x) => x.wbs === c.wbs)!;
+      const rec: TaskProg = { pr: c.pr != null ? Math.min(1, Math.max(0, Math.round(c.pr * 100) / 100)) : t.pr, at: new Date().toISOString(), by: this.me() };
+      // only what differs from the template is kept
+      if (start !== tpl.start || end !== tpl.end) [rec.start, rec.end] = [start, end];
+      const owner = (c.owner ?? t.owner).trim().slice(0, 80);
+      if (owner && owner !== tpl.owner) rec.owner = owner;
+      if (old && old.pr === rec.pr && old.start === rec.start && old.end === rec.end && old.owner === rec.owner) continue;
+      if (!old && rec.pr === tpl.pr && !rec.start && !rec.owner) continue;
+      next.push([k, rec]);
+    }
+    next.forEach(([k, rec]) => {
+      this.cprog[k] = rec;
+      this.op('cproj/' + k, { ...rec });
+    });
+    if (next.length) {
+      this.persist('cprog', this.cprog);
+      this.emit();
+    }
     return true;
+  }
+  setTask(pid: string, wbs: string, c: { pr?: number; start?: string; end?: string; owner?: string }): boolean {
+    return this.setTasks(pid, [{ wbs, ...c }]);
   }
   private salesLog(d: Pick<Deal, 'id' | 'client'>, action: string, detail = '', fixedId = '') {
     const at = new Date().toISOString(), by = this.me();

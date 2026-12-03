@@ -13,7 +13,7 @@ export interface SysDef { key: SysId; name: string; sub: string; icon: IconName;
 export const SYSTEMS: SysDef[] = [
   { key: 'sales', name: 'ฐานลูกค้าและงานขาย', sub: 'Sales Tracker ผู้ติดต่อ แผนติดต่อ', icon: 'sales', color: '#1F5BD8', tab: 'overview' },
   { key: 'consult', name: 'งานที่ปรึกษา', sub: 'โครงการ แผนงาน วางบิล', icon: 'briefcase', color: '#0F766E', tab: 'consult' },
-  { key: 'money', name: 'การเงินรวม', sub: 'ยอดเงินของทุกงาน', icon: 'summary', color: '#334155' },
+  { key: 'money', name: 'การเงินรวม', sub: 'ยอดเงินของทุกงาน', icon: 'summary', color: '#334155', tab: 'money' },
   { key: 'mp', name: 'Master Plan (CFO)', sub: 'แผนงานรายลูกค้า', icon: 'audit', color: '#5B4BC4', tab: 'mp' },
   { key: 'verify', name: 'งานทวนสอบ', sub: 'ระบบงาน VVB GCC', icon: 'audit', color: '#B45309' },
   { key: 'event', name: 'Event', sub: 'ปฏิทินงานและผู้เข้าร่วม', icon: 'ticket', color: '#94A3B8' },
@@ -33,7 +33,8 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
   if (k === 'consult') return e.can('cs.view') ? 'open' : 'locked';
   if (k === 'mp') return e.can('mp.view') ? 'open' : 'locked';
   if (k === 'verify') return e.can('mp.view') ? 'link' : 'locked';
-  return 'soon'; // การเงินรวม (next), Event
+  if (k === 'money') return e.can('view.money') ? 'open' : 'locked';
+  return 'soon'; // Event
 }
 
 /** Open a system (its first page) or, locked, ask for it where this account can ask. */

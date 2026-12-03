@@ -303,8 +303,9 @@ export function makeProject(x: { id: string; name: string; client: string; gid: 
   };
 }
 
-/** A task's progress as the team keeps it (cproj/<project id>/<wbs>): 0 to 1, who set it and when. */
-export interface TaskProg { pr: number; at: string; by: string }
+/** A task as the team changed it (cproj/<project id>/<wbs>): its progress (0 to 1) and, when moved or handed over, its
+ *  dates and who does it (the template's otherwise); who changed it and when. */
+export interface TaskProg { pr: number; start?: string; end?: string; owner?: string; at: string; by: string }
 /** The key of a task's progress among a project's (`<project id>/<wbs>`). */
 export const progKey = (pid: string, wbs: string) => `${pid}/${wbs}`;
 /** The progress steps a person picks (งานของฉัน): 0, a quarter, half, three quarters, done. */
@@ -315,7 +316,11 @@ export function toTaskProg(v: unknown): TaskProg | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   if (typeof o.pr !== 'number' || !isFinite(o.pr)) return null;
-  return { pr: Math.min(1, Math.max(0, Math.round(o.pr * 100) / 100)), at: typeof o.at === 'string' ? o.at.slice(0, 40) : '', by: typeof o.by === 'string' ? o.by.slice(0, 80) : '' };
+  const r: TaskProg = { pr: Math.min(1, Math.max(0, Math.round(o.pr * 100) / 100)), at: typeof o.at === 'string' ? o.at.slice(0, 40) : '', by: typeof o.by === 'string' ? o.by.slice(0, 80) : '' };
+  // moved: both dates, the end not before the start (else the template's stand)
+  if (typeof o.start === 'string' && typeof o.end === 'string' && ISO.test(o.start) && ISO.test(o.end) && o.end >= o.start) [r.start, r.end] = [o.start, o.end];
+  if (typeof o.owner === 'string' && o.owner.trim()) r.owner = o.owner.trim().slice(0, 80);
+  return r;
 }
 
 /**
@@ -326,7 +331,7 @@ export function toTaskProg(v: unknown): TaskProg | null {
 export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}): Project {
   const phases = r.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => {
     const p = prog[progKey(r.id, t.wbs)];
-    return p ? { ...t, pr: p.pr } : t;
+    return p ? { ...t, pr: p.pr, ...(p.start && p.end ? { start: p.start, end: p.end } : {}), ...(p.owner ? { owner: p.owner } : {}) } : t;
   }) }));
   const ts = phases.flatMap((ph) => ph.tasks);
   let status = r.status;

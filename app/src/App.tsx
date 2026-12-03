@@ -12,6 +12,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Overview } from './tabs/Overview';
 import { Home } from './tabs/Home';
 import { Consult } from './tabs/Consult';
+import { Money } from './tabs/Money';
 import { Search } from './tabs/Search';
 import { Track } from './tabs/Track';
 import { Plan } from './tabs/Plan';
@@ -249,6 +250,7 @@ export default function App() {
               <ErrorBoundary resetKey={ui.tab}>
                 {ready && allowed && ui.tab === 'home' && <Home />}
                 {ready && allowed && ui.tab === 'consult' && <Consult />}
+                {ready && allowed && ui.tab === 'money' && <Money />}
                 {ready && (ui.tab === 'overview' || !allowed) && <Overview />}
                 {ready && allowed && ui.tab === 'exec' && <Summary />}
                 {ready && allowed && ui.tab === 'sales' && <Sales />}

@@ -10,6 +10,8 @@ import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
 import { recontactOf } from '../lib/recontact';
 import { overdueDays } from '../lib/sales';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
+import { beYear } from '../lib/sales';
+import { KINDS, moneyYear, owedOf } from '../lib/money';
 
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 const byTime = (a: Task, b: Task) => (a.time || '99').localeCompare(b.time || '99');
@@ -72,13 +74,20 @@ export function Home() {
     consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
     mp: 'แผนงานทวนสอบรายลูกค้า',
   };
+  // การเงินรวม of this year, for the accounts that see amounts (tabs/Money.tsx)
+  const be = beYear();
+  const M = e.can('view.money') ? moneyYear(e.sales, csOn ? e.projects() : [], be, today) : null;
+  if (M) live.money = `ค้างรับ ${fmtN(Math.round(owedOf(M.total)))} บาท` + (M.total.late ? ` · เลยกำหนด ${fmtN(Math.round(M.total.late))}` : '');
 
   // today and tomorrow across the systems: the calendar's items, then this account's consulting tasks late or due by tomorrow
   const tmr = addDays(today, 1);
   const mineCs = me && projects.length ? tasksOf(projects, me, today) : null;
   const csItems = mineCs ? [...mineCs.late, ...mineCs.week, ...mineCs.next].filter((x) => x.t.end <= tmr) : [];
   const days = [today, tmr].map((d) => ({ d, items: dayItems(d, tasks, e.R, who, kind, kept) }));
-  const nItems = csItems.length + days.reduce((n, x) => n + x.items.length, 0);
+  // money due today or tomorrow, and how much is late (การเงินรวม has the rest)
+  const payDue = M ? M.follow.filter((x) => x.due === today || x.due === tmr) : [];
+  const payLate = M ? M.follow.filter((x) => x.status === 'late') : [];
+  const nItems = csItems.length + payDue.length + (payLate.length ? 1 : 0) + days.reduce((n, x) => n + x.items.length, 0);
 
   return (
     <div className="hm hm-portal">
@@ -135,6 +144,25 @@ export function Home() {
               })}
             </div>
           )}
+          {(payDue.length > 0 || payLate.length > 0) && (
+            <div className="hm-grp">
+              <h3>รับเงิน</h3>
+              {payLate.length > 0 && (
+                <button type="button" className="hm-x money" onClick={() => go('money')}>
+                  <span className="hm-x-t"><b>เลยกำหนดรับ {fmtN(payLate.length)} งวด</b><small>รวม {fmtN(Math.round(payLate.reduce((a, x) => a + x.amt, 0)))} บาท · ดูได้ที่การเงินรวม</small></span>
+                  <span className="hm-tag money">การเงิน</span>
+                  <span className="hm-x-due late">เลยกำหนด</span>
+                </button>
+              )}
+              {payDue.map((x) => (
+                <button key={x.id} type="button" className="hm-x money" onClick={() => (e.can('view.sales') ? set({ deal: x.deal.id, dpPlan: '' }) : go('money'))}>
+                  <span className="hm-x-t"><b>{x.deal.client}</b><small>{x.code || 'ค้างรับ'} · {fmtN(Math.round(x.amt))} บาท</small></span>
+                  <span className="hm-tag money">การเงิน</span>
+                  <span className="hm-x-due">ครบกำหนด{x.due === today ? 'วันนี้' : 'พรุ่งนี้'}</span>
+                </button>
+              ))}
+            </div>
+          )}
           {days.map(({ d, items }) => (
             <div className="hm-grp" key={d}>
               <h3>{d === today ? 'วันนี้' : 'พรุ่งนี้'} · {WD[dow(d)]} {dmTh(d)}</h3>
@@ -164,6 +192,22 @@ export function Home() {
               <b>คำขอสิทธิ์ {fmtN(s.rq || 0)} รายการ</b>
               <span>เปิดผู้ใช้และสิทธิ์</span>
             </button>
+          </section>
+        )}
+
+        {M && (
+          <section className="card hm-card" aria-labelledby="hm-money-t">
+            <div className="hm-sec">
+              <h2 id="hm-money-t">การเงินรวม ปี {be}</h2>
+              <button type="button" className="lnk" onClick={() => go('money')}>เปิด</button>
+            </div>
+            <div className="hm-mini"><span>มูลค่างานที่ได้</span><b>{fmtN(Math.round(M.total.value))}</b></div>
+            <span className="mn-split" aria-hidden="true">
+              {KINDS.map((k) => (M.total.value && M.kinds[k.k].value > 0 ? <i key={k.k} style={{ width: `${(M.kinds[k.k].value / M.total.value) * 100}%`, background: k.color }} /> : null))}
+            </span>
+            <div className="hm-key" aria-hidden="true">{KINDS.map((k) => <span key={k.k}><i style={{ background: k.color }} />{k.name}</span>)}</div>
+            <div className="hm-mini"><span>รับเงินแล้ว</span><b>{fmtN(Math.round(M.total.got))}</b></div>
+            <div className={'hm-mini' + (M.total.late ? ' late' : '')}><span>ค้างรับ{M.total.late ? ` · เลยกำหนด ${fmtN(Math.round(M.total.late))}` : ''}</span><b>{fmtN(Math.round(owedOf(M.total)))}</b></div>
           </section>
         )}
 

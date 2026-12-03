@@ -3,11 +3,13 @@ import { scrollTop, useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { NewProject } from '../components/ConsultNew';
 import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
-import { Segmented, Status, type StatusKind } from '../components/ui';
+import { CsBill, LinkDeal, ProjMoneyBlock } from '../components/ConsultMoney';
+import { projMoney } from '../lib/money';
+import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
   STATUS_TH, TEMPLATES, dueWords, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
-  type OwnerGroup, type Project, type ProjStatus, type Task,
+  type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task,
 } from '../lib/consult';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'warn', open: 'neutral', hold: 'bad', done: 'ok' };
@@ -75,13 +77,13 @@ export function Consult() {
       {page === 'dash' && <CsDash projects={projects} real={real} today={today} openP={openP} onAdd={add} />}
       {page === 'list' &&
         (open ? (
-          <ProjectPage p={open} today={today} back={() => openP(null)} onDelete={real && canEdit ? () => del(open.id) : undefined} />
+          <ProjectPage p={open} rec={real ? e.cproj[open.id] : undefined} today={today} back={() => openP(null)} onDelete={real && canEdit ? () => del(open.id) : undefined} />
         ) : (
           <ProjectList projects={projects} today={today} openP={openP} toMoney={money ? () => set({ csPage: 'bill' }) : undefined} onAdd={add} />
         ))}
       {page === 'gantt' && <CsGantt projects={projects} today={today} openP={openP} />}
       {page === 'mine' && <CsMine projects={projects} real={real} today={today} openP={openP} />}
-      {page === 'bill' && <Finance projects={projects} today={today} money={money} openP={openP} sample={!real} />}
+      {page === 'bill' && (real && money ? <CsBill recs={recs} projects={projects} today={today} openP={openP} /> : <Finance projects={projects} today={today} money={money} openP={openP} sample={!real} />)}
       {page === 'tpl' && <CsTpl />}
       {ui.csAdd != null && <NewProject deal={ui.csAdd} onClose={() => set({ csAdd: null })} onMade={(id) => (set({ csAdd: null }), openP(id))} />}
     </div>
@@ -201,8 +203,11 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
 const BAR_CLS = { done: 'done', going: 'going', late: 'late', todo: 'todo' } as const;
 
 /** 3B: one project, its phases and its plan as a timeline, what is late or next, and its deliverables. */
-function ProjectPage({ p, today, back, onDelete }: { p: Project; today: string; back: () => void; onDelete?: () => void }) {
+function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: ProjRec; today: string; back: () => void; onDelete?: () => void }) {
+  const { engine: e } = useApp();
   const [grp, setGrp] = useState<GroupF>('all');
+  const edit = !!rec && e.can('cs.edit');
+  const [ed, setEd] = useState<string | null>(null); // the task being changed (its wbs)
   const v = projectView(p, today), tpl = templateOf(p.tpl), hold = p.status === 'hold';
   // the timeline: the 1st of the plan's first month to the end of its last
   const from = v.from.slice(0, 8) + '01';
@@ -237,7 +242,15 @@ function ProjectPage({ p, today, back, onDelete }: { p: Project; today: string; 
           <div><dt>ช่วงโครงการตามแผน</dt><dd>{isoTh(v.from)} ถึง {isoTh(v.to)}</dd></div>
           {hold && <div><dt>หมายเหตุ</dt><dd>{p.holdNote}</dd></div>}
         </dl>
-        {onDelete && <button type="button" className="lnk cs-del" onClick={onDelete}>ลบโครงการ</button>}
+        {(edit || onDelete) && (
+          <div className="cs-tools">
+            {edit && rec && (rec.status === 'hold'
+              ? <button type="button" className="btn csx-sm" onClick={() => e.updateProject(rec.id, { status: 'open' })}>ทำงานต่อ</button>
+              : <button type="button" className="btn csx-sm" onClick={() => e.updateProject(rec.id, { status: 'hold' })} title="งานของโครงการที่พักไว้ไม่นับว่าเลยกำหนด">พักโครงการ</button>)}
+            {edit && rec && <LinkDeal rec={rec} compact />}
+            {onDelete && <button type="button" className="lnk cs-del" onClick={onDelete}>ลบโครงการ</button>}
+          </div>
+        )}
         <div className="cs-kpis sm">
           <div className="cs-kpi"><span>ความคืบหน้าเฉลี่ย</span><b>{pctW(v.progress)}</b><span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(v.progress) }} /></span></div>
           <div className="cs-kpi"><span>งานเสร็จ</span><b>{fmtN(v.done)}</b><small>จาก {fmtN(v.total)} งาน</small></div>
@@ -255,11 +268,17 @@ function ProjectPage({ p, today, back, onDelete }: { p: Project; today: string; 
         </ol>
       </section>
 
+      {rec && e.can('view.money') && (
+        <section className="card cs-card" aria-label="การเงินของโครงการ">
+          <ProjMoneyBlock rec={rec} p={p} x={projMoney(e.sales, rec, today)} />
+        </section>
+      )}
+
       <section className="card cs-card" aria-labelledby="cs-plan-t">
         <div className="cs-sec">
           <div>
             <h2 id="cs-plan-t">แผนโครงการ</h2>
-            <p className="cs-note">ตามแม่แบบ {tpl.title} · แถบสีคือช่วงวันที่ของแต่ละงาน เส้นแดงคือวันนี้</p>
+            <p className="cs-note">ตามแม่แบบ {tpl.title} · แถบสีคือช่วงวันที่ของแต่ละงาน เส้นแดงคือวันนี้{edit ? ' · กดชื่องานเพื่อแก้วัน ผู้รับผิดชอบ หรือความคืบหน้า' : ''}</p>
           </div>
           <Segmented label="ผู้ทำงาน" value={grp} onChange={setGrp} options={[{ v: 'all', label: 'ทั้งหมด' }, { v: 'gcc', label: 'ทีม GCC' }, { v: 'client', label: 'ลูกค้า' }, { v: 'ext', label: 'ผู้ทวนสอบและ อบก.' }]} />
         </div>
@@ -286,7 +305,12 @@ function ProjectPage({ p, today, back, onDelete }: { p: Project; today: string; 
                     <b>{ph.no}. {ph.name}</b><span>{pctW(pv.pct)}</span>
                     <span className="cs-gt"><i className="ph" style={bar(pv.from, pv.to)} />{now}</span>
                   </div>
-                  {ts.map((t) => <PlanRow key={t.wbs} t={t} today={today} hold={hold} bar={bar(t.start, t.end)} now={now} />)}
+                  {ts.map((t) => (
+                    <div key={t.wbs} role="presentation">
+                      <PlanRow t={t} today={today} hold={hold} bar={bar(t.start, t.end)} now={now} onEdit={edit ? () => setEd(ed === t.wbs ? null : t.wbs) : undefined} open={ed === t.wbs} />
+                      {edit && rec && ed === t.wbs && <TaskEditor pid={rec.id} p={p} t={t} onClose={() => setEd(null)} />}
+                    </div>
+                  ))}
                 </div>
               );
             })}
@@ -325,17 +349,81 @@ function ProjectPage({ p, today, back, onDelete }: { p: Project; today: string; 
   );
 }
 
-function PlanRow({ t, today, hold, bar, now }: { t: Task; today: string; hold: boolean; bar: { left: string; width: string }; now: ReactNode }) {
+function PlanRow({ t, today, hold, bar, now, onEdit, open }: { t: Task; today: string; hold: boolean; bar: { left: string; width: string }; now: ReactNode; onEdit?: () => void; open?: boolean }) {
   const o = ownerOf(t.owner), s = taskState(t, today, hold);
   return (
-    <div className={'cs-gr' + (s === 'late' ? ' late' : '')}>
+    <div className={'cs-gr' + (s === 'late' ? ' late' : '') + (open ? ' open' : '')}>
       <span className="cs-wbs">{t.wbs}</span>
-      <span className="cs-tn" title={t.name}>{t.name}</span>
+      {onEdit ? (
+        <button type="button" className="cs-tn cs-tn-ed" title={`แก้งาน ${t.name}`} aria-expanded={!!open} onClick={onEdit}>{t.name}</button>
+      ) : (
+        <span className="cs-tn" title={t.name}>{t.name}</span>
+      )}
       <span><span className={'cs-own ' + o.group}>{o.name}</span></span>
       <span>{pctW(t.pr)}</span>
       <span className="cs-gt">
         <i className={BAR_CLS[s]} style={bar} title={`${t.wbs} ${t.name} · ${shortDate(t.start, today)}${t.start === t.end ? '' : ' ถึง ' + shortDate(t.end, today)}`} />
         {now}
+      </span>
+    </div>
+  );
+}
+
+/** The template's people, for a task handed over (the team's names come first). */
+const ROLE_KEYS = ['exec', 'ca', 'cb', 'cc', 'cd', 'it', 'org', 'ver', 'tgo'];
+
+/**
+ * A task changed on the plan (owner, Dec 2569; the add panel says "ปรับวันของแต่ละงานได้ในหน้าแผนโครงการหลังสร้าง"): its
+ * dates, who does it, its progress; moved later or sooner, the tasks after it can move with it.
+ */
+function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; onClose: () => void }) {
+  const { engine: e } = useApp();
+  const [start, setStart] = useState(t.start);
+  const [end, setEnd] = useState(t.end);
+  const [owner, setOwner] = useState(t.owner);
+  const [pr, setPr] = useState(Math.round(t.pr * 100));
+  const [shift, setShift] = useState(true);
+  const delta = daysBetween(t.end, end);
+  const later = p.phases.flatMap((ph) => ph.tasks).filter((x) => x.wbs !== t.wbs && x.start > t.end && x.pr < 1);
+  const ok = start <= end;
+  const owners = [...new Set([t.owner, ...e.crm.team, e.me(), ...ROLE_KEYS].filter(Boolean))];
+  const save = () => {
+    const ch: { wbs: string; pr?: number; start?: string; end?: string; owner?: string }[] = [{ wbs: t.wbs, pr: pr / 100, start, end, owner }];
+    if (shift && delta) later.forEach((x) => ch.push({ wbs: x.wbs, start: addDays(x.start, delta), end: addDays(x.end, delta) }));
+    if (e.setTasks(pid, ch)) onClose();
+  };
+  return (
+    <div className="cs-ted" role="group" aria-label={`แก้งาน ${t.wbs} ${t.name}`}>
+      <div className="cs-ted-f">
+        <span>เริ่ม</span>
+        <DateField value={start} onChange={(v) => v && (setStart(v), v > end && setEnd(v))} label={`วันเริ่มงาน ${t.wbs}`} />
+      </div>
+      <div className="cs-ted-f">
+        <span>ถึง</span>
+        <DateField value={end} onChange={(v) => v && setEnd(v)} label={`วันสิ้นสุดงาน ${t.wbs}`} />
+      </div>
+      <label className="cs-ted-f">
+        <span>ผู้รับผิดชอบ</span>
+        <select className="fld" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
+          {owners.map((k) => <option key={k} value={k}>{ownerOf(k).name}</option>)}
+        </select>
+      </label>
+      <label className="cs-ted-f">
+        <span>ความคืบหน้า</span>
+        <select className="fld" value={pr} onChange={(ev) => setPr(+ev.target.value)}>
+          {[0, 25, 50, 75, 100].map((x) => <option key={x} value={x}>{x === 100 ? 'เสร็จแล้ว' : `${x}%`}</option>)}
+        </select>
+      </label>
+      {delta !== 0 && later.length > 0 && (
+        <label className="cs-ted-shift">
+          <input type="checkbox" checked={shift} onChange={(ev) => setShift(ev.target.checked)} />
+          เลื่อนงานที่ตามมาอีก {fmtN(later.length)} งาน {delta > 0 ? 'ช้าลง' : 'เร็วขึ้น'} {fmtN(Math.abs(delta))} วันด้วย
+        </label>
+      )}
+      {!ok && <small className="cs-ted-bad">วันสิ้นสุดต้องไม่ก่อนวันเริ่ม</small>}
+      <span className="cs-ted-btns">
+        <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
+        <button type="button" className="btn pri" disabled={!ok} onClick={save}>บันทึก</button>
       </span>
     </div>
   );

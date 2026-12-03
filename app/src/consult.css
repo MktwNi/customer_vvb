@@ -264,3 +264,47 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
   .csx-prog .cs-meter{width:70px}
   .csx-who .fld{width:150px}
 }
+
+/* งานที่ปรึกษา's money on its job's installments (components/ConsultMoney.tsx) */
+.csm-note{display:flex;gap:10px;align-items:flex-start;padding:12px 16px;border-radius:var(--r-card);background:var(--cs-bg);color:var(--ink);font-size:var(--fs-sec)}
+.csm-note svg{width:18px;height:18px;flex:none;color:var(--cs);margin-top:2px}
+.csm-note b{font-weight:500}
+.csm-proj{border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column}
+.cs-card>.csm-proj{border:0;padding:0}
+.csm-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding-bottom:8px}
+.csm-name{font-size:var(--fs-body);font-weight:500;text-align:left}
+.csm-src{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:var(--fs-meta);padding:3px 10px;border-radius:999px;white-space:nowrap;background:#E8EFFD;color:#1745B8;border:0}
+button.csm-src{cursor:pointer}
+@media (hover:hover){button.csm-src:hover{background:#D9E4FC}}
+.csm-src svg{width:14px;height:14px}
+.csm-src.none{background:var(--tint);color:var(--ink-2)}
+.csm-inst{display:grid;grid-template-columns:70px minmax(0,1fr) 120px 120px 130px;align-items:center;gap:12px;padding:9px 0;border-top:1px solid var(--line);font-size:var(--fs-body)}
+.csm-n{font-weight:500;color:var(--ink-2)}
+.csm-when{display:flex;flex-direction:column;min-width:0}
+.csm-when small{font-size:var(--fs-meta);color:var(--ink-2)}
+.csm-amt{font-weight:500;text-align:right;font-variant-numeric:tabular-nums}
+.csm-amt small{display:block;font-weight:400;font-size:var(--fs-meta);color:var(--ink-2)}
+.csm-st{text-align:right}
+.csm-act{text-align:right}
+.csm-empty{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 0;border-top:1px solid var(--line);font-size:var(--fs-sec);color:var(--ink-2)}
+.csm-link{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink-2)}
+.csm-link .fld{width:auto;max-width:320px}
+.cs-card .csm-proj+.csm-proj{margin-top:2px}
+.cs-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.cs-tools .cs-del{margin-left:auto}
+@media (max-width:760px){
+  .csm-inst{grid-template-columns:56px minmax(0,1fr) auto;row-gap:6px}
+  .csm-st{grid-column:2;text-align:left}
+  .csm-act{grid-column:3}
+  .csm-link .fld{max-width:100%}
+}
+/* a task changed on the plan (tabs/Consult.tsx TaskEditor) */
+.cs-tn-ed{cursor:pointer;border:0;background:transparent;padding:0;font:inherit;text-align:left;color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (hover:hover){.cs-tn-ed:hover{color:var(--cs);text-decoration:underline}}
+.cs-gr.open{background:var(--cs-bg)}
+.cs-ted{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:12px 14px;margin:2px 0 8px;border-radius:14px;background:var(--cs-bg);border:1px solid #BFE3DC}
+.cs-ted-f{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-meta);color:var(--ink-2);min-width:150px}
+.cs-ted-f .fld{min-width:150px}
+.cs-ted-shift{display:flex;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink);flex-basis:100%}
+.cs-ted-bad{color:var(--bad);font-size:var(--fs-sec);flex-basis:100%}
+.cs-ted-btns{display:flex;gap:8px;margin-left:auto}

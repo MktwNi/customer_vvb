@@ -10,7 +10,7 @@ import { withoutDate } from './lib/salesUi';
 import { UAT } from './lib/uat';
 import { CS_PAGES, sysOf, type CsPage, type SysKey } from './lib/systems';
 
-export type Tab = 'home' | 'consult' | 'overview' | 'exec' | 'sales' | 'people' | 'search' | 'track' | 'plan' | 'map' | 'dedup' | 'update' | 'notes' | 'users' | 'mp' | 'news' | 'help';
+export type Tab = 'home' | 'consult' | 'money' | 'overview' | 'exec' | 'sales' | 'people' | 'search' | 'track' | 'plan' | 'map' | 'dedup' | 'update' | 'notes' | 'users' | 'mp' | 'news' | 'help';
 export type DetailTab = 'info' | 'cfo' | 'src' | 'crm';
 /** `pid`: made from a person's page (the appointment is with them). `stay`: made from the search page's
  *  selection: saving stays on that page and says what was made (with a link to แผนติดต่อ). */
@@ -133,7 +133,7 @@ export interface SalesToast { text: string; acts?: ToastAct[]; /** gone after th
 
 // 'users' is kept too: App shows the overview instead when this browser isn't signed in as an admin
 // 'home' (หน้าแรก, tabs/Home.tsx) and 'consult' (งานที่ปรึกษา, tabs/Consult.tsx) are on the UAT copy only for now (lib/uat.ts)
-const TAB_KEYS: Tab[] = [...(UAT ? (['home', 'consult', 'mp'] as Tab[]) : []), 'overview', 'exec', 'sales', 'people', 'search', 'track', 'plan', 'map', 'dedup', 'update', 'notes', 'users', 'news', 'help'];
+const TAB_KEYS: Tab[] = [...(UAT ? (['home', 'consult', 'mp', 'money'] as Tab[]) : []), 'overview', 'exec', 'sales', 'people', 'search', 'track', 'plan', 'map', 'dedup', 'update', 'notes', 'users', 'news', 'help'];
 
 const initial = (): UIState => {
   const s = prefs.get<{ tab?: unknown; view?: unknown; plColor?: unknown; sys?: unknown; csPage?: unknown } | null>(PREF.ui, {}) || {};
