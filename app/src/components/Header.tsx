@@ -6,23 +6,31 @@ import { TEAM_ST, TeamChip } from './TeamSync';
 import { Icon } from './icons';
 import { RoleChip, hhmm, nameLetter, sessionLine } from './Login';
 import { menuKeys, usePopover } from './usePopover';
-import { TABS, useDataLine } from './Sidebar';
+import { TABS, csLabel, useDataLine } from './Sidebar';
+import { AppGrid } from './Systems';
+import { noMenu, type SysKey } from '../lib/systems';
+import { UAT } from '../lib/uat';
 import { DateField } from './ui';
 import { Bell } from './Bell';
 import { SelField } from './Select';
 import { EMPTY_FILTERS } from '../lib/search';
 import mark from '../assets/gcc-mark.png';
 
+/** What each system says under the company's name, and as the line under the page's name (lib/systems.ts). */
+const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ฐานข้อมูลลูกค้า GCC', consult: 'งานที่ปรึกษา', mp: 'Master Plan (CFO)' };
+const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงานทั้งหมดของ GCC', consult: 'โครงการ แผนงาน และวางบิลของทีมที่ปรึกษา', mp: 'แผนงานทวนสอบรายลูกค้า' };
+
 /** Top bar across the window: logo, menu button, page name + data line, quick search, team status,
- *  the reference-date picker and who is using this browser ("ฉันคือ"). */
-export function TopBar({ navOpen, docked, onMenu, onToggle }: { navOpen: boolean; docked: boolean; onMenu: () => void; onToggle: () => void }) {
+ *  the reference-date picker, the ระบบงาน grid (UAT) and who is using this browser ("ฉันคือ"). */
+export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales' }: { navOpen: boolean; docked: boolean; onMenu: () => void; onToggle: () => void; sys?: SysKey }) {
   const { engine: e, ui, go } = useApp();
   useEngineVersion();
   const ready = e.ready;
   const dataLine = useDataLine();
-  const title = (TABS.find(([k]) => k === ui.tab) || TABS[0])[1];
+  const title = sys === 'consult' && ui.tab === 'consult' ? csLabel(ui.csPage) : (TABS.find(([k]) => k === ui.tab) || TABS[0])[1];
+  const menu = !noMenu(sys);
   // the reference date only changes what these pages count (or a date other than today is in use)
-  const dateHere = ready && (['overview', 'search', 'track'].includes(ui.tab) || e.ref !== todayISO());
+  const dateHere = ready && sys === 'sales' && (['overview', 'search', 'track'].includes(ui.tab) || e.ref !== todayISO());
 
   return (
     <header className="topbar">
@@ -31,24 +39,25 @@ export function TopBar({ navOpen, docked, onMenu, onToggle }: { navOpen: boolean
         <span className="tb-brand-text">
           {/* the full name on two lines (one span per line; the space keeps copy and screen readers right) */}
           <b><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
-          <small>ฐานข้อมูลลูกค้า GCC</small>
+          <small>{SYS_NAME[sys]}</small>
         </span>
       </div>
-      <button id="rail-btn" className="tb-round" onClick={onToggle} aria-label={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} title={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} aria-expanded={docked || navOpen} aria-controls="side-nav">
+      {menu && <button id="rail-btn" className="tb-round" onClick={onToggle} aria-label={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} title={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} aria-expanded={docked || navOpen} aria-controls="side-nav">
         <Icon name="menu" />
-      </button>
-      <button id="menu-btn" className="menu-btn" onClick={onMenu} aria-label="เปิดเมนู" aria-expanded={navOpen} aria-controls="side-nav">
+      </button>}
+      {menu && <button id="menu-btn" className="menu-btn" onClick={onMenu} aria-label="เปิดเมนู" aria-expanded={navOpen} aria-controls="side-nav">
         <Icon name="menu" />
-      </button>
+      </button>}
       <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />
       <div className="tb-title">
         <span className="tb-h" id="page-title">{ready ? title : 'ฐานข้อมูลลูกค้า GCC'}</span>
-        <span className="tb-sub" title={dataLine}>{dataLine}</span>
+        <span className="tb-sub" title={SYS_LINE[sys] || dataLine}>{SYS_LINE[sys] || dataLine}</span>
       </div>
-      {ready && ui.tab !== 'search' && <QuickSearch />}
+      {ready && ui.tab !== 'search' && sys === 'sales' && <QuickSearch />}
       <div className="tb-actions">
         {ready && <TeamChip onClick={() => go('update')} />}
         {dateHere && <RefDate />}
+        {ready && UAT && sys !== 'portal' && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'mp' ? 'mp' : 'sales'} />}
         {ready && <Bell />}
         {ready && (e.role() ? <AccountMenu /> : <MeButton />)}
       </div>

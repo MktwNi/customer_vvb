@@ -12,6 +12,7 @@ import type { CapId } from '../lib/caps';
 import { UAT } from '../lib/uat';
 import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
+import type { CsPage, SysKey } from '../lib/systems';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */
@@ -22,11 +23,13 @@ export interface NavItem { key: Tab; label: string; icon: IconName; cap?: CapId;
  * render it in App.tsx, and add an entry here (in an existing group or a new one). A group with no
  * title stands apart at the foot of the menu (the help center: not a page of data).
  */
+/** The UAT copy's systems (lib/systems.ts): their pages open from หน้าแรก and the top bar's ระบบงาน grid, not this menu. */
+const SYS_GROUP = 'ระบบงาน GCC';
 export const NAV: { title: string; items: NavItem[] }[] = [
-  // หน้าแรก: the systems this account may open, today's appointments and every page (tabs/Home.tsx) —
+  // หน้าแรก: the systems this account may open and today across them (tabs/Home.tsx) —
   // on the UAT copy of the site only for now (lib/uat.ts)
   ...(UAT
-    ? [{ title: 'ระบบงาน GCC', items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan (CFO)', icon: 'audit', cap: 'mp.view' }] as NavItem[] }]
+    ? [{ title: SYS_GROUP, items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan (CFO)', icon: 'audit', cap: 'mp.view' }] as NavItem[] }]
     : []),
   {
     title: 'งานขาย',
@@ -52,6 +55,24 @@ export const NAV: { title: string; items: NavItem[] }[] = [
   },
   { title: '', items: [{ key: 'news', label: 'มีอะไรใหม่', icon: 'spark' }, { key: 'help', label: 'คู่มือการใช้งาน', icon: 'info' }] },
 ];
+/** งานที่ปรึกษา's own menu (tabs/Consult.tsx): its pages, วางบิล for the accounts that see amounts. */
+export const CS_NAV: { title: string; items: { cs: CsPage; label: string; icon: IconName; cap?: CapId }[] }[] = [
+  {
+    title: 'งานที่ปรึกษา',
+    items: [
+      { cs: 'dash', label: 'ภาพรวม', icon: 'overview' },
+      { cs: 'list', label: 'โครงการ', icon: 'briefcase' },
+      { cs: 'gantt', label: 'แผนงานรวม', icon: 'plan' },
+      { cs: 'mine', label: 'งานของฉัน', icon: 'check' },
+    ],
+  },
+  { title: 'การเงิน', items: [{ cs: 'bill', label: 'วางบิลและค่าใช้จ่าย', icon: 'sales', cap: 'view.money' }] },
+  { title: 'ตั้งค่า', items: [{ cs: 'tpl', label: 'แม่แบบแผนงาน', icon: 'notes' }] },
+];
+export const csLabel = (k: CsPage) => CS_NAV.flatMap((g) => g.items).find((i) => i.cs === k)?.label || 'งานที่ปรึกษา';
+/** A line of the menu as drawn: a page of the open system. */
+interface Entry { id: string; label: string; icon: IconName; on: boolean; open: () => void; b: number; rq: boolean; nw: boolean }
+
 export const TABS: [Tab, string][] = NAV.flatMap((g) => g.items.map((i): [Tab, string] => [i.key, i.label]));
 const ITEM = new Map(NAV.flatMap((g) => g.items.map((i): [Tab, NavItem] => [i.key, i])));
 /** May this account open page `t`? (the menu shows it, App renders it, the help center links to it) */
@@ -96,7 +117,7 @@ export function useDataLine() {
  * 901–1279px: an icon rail; ☰ slides the full menu out over the page, and choosing an item, clicking
  * outside or Escape folds it back. Phones (<= 900px): a drawer opened from the top bar.
  */
-export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; docked: boolean; mobile: boolean; onClose: () => void }) {
+export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open: boolean; docked: boolean; mobile: boolean; onClose: () => void; sys?: SysKey }) {
   const { engine: e, ui, go, set } = useApp();
   useEngineVersion();
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -106,10 +127,6 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
   // the open page's tab slides to the page chosen (folding the menu just moves it, see useSlide)
   const navRef = useRef<HTMLElement>(null);
   const role = e.role();
-  // the pages this account has (an item that comes or goes places the highlight again)
-  const items = (it: NavItem) => pageOk(e, it.key);
-  const shown = NAV.flatMap((g) => g.items.filter(items).map((i) => i.key)).join(',');
-  useSlide(navRef, '.side-item[aria-current=page]', ready ? ui.tab + '|' + shown : '');
   const s = e.session;
 
   // the Sales Tracker's overdue follow-ups (red), and for whoever approves them the permission requests
@@ -130,7 +147,27 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
     setSeen(latest);
   }, [ui.tab, latest, seen]);
   const fresh = !!latest && seen !== latest;
-  const addCo = e.can('edit.cust') || e.can('edit.deal');
+  const cs = sys === 'consult';
+  const addCo = cs ? e.can('cs.edit') : e.can('edit.cust') || e.can('edit.deal');
+
+  // the menu of the system open (lib/systems.ts): the registry's and the Sales Tracker's pages this account has, or
+  // งานที่ปรึกษา's own; มีอะไรใหม่ and คู่มือ at the foot of every system's
+  const tabEntry = (it: NavItem): Entry => {
+    const b = badges[it.key] || 0;
+    return { id: it.key, label: it.label, icon: it.icon, on: ready && ui.tab === it.key, open: () => go(it.key), b, rq: it.key === 'users', nw: it.key === 'news' && fresh };
+  };
+  const groups: { title: string; items: Entry[] }[] = [
+    ...(cs
+      ? CS_NAV.map((g) => ({
+          title: g.title,
+          items: g.items.filter((it) => !it.cap || e.can(it.cap)).map((it): Entry => ({ id: 'cs-' + it.cs, label: it.label, icon: it.icon, on: ready && ui.tab === 'consult' && ui.csPage === it.cs, open: () => go('consult', { csPage: it.cs, csProj: null }), b: 0, rq: false, nw: false })),
+        }))
+      : NAV.filter((g) => g.title && g.title !== SYS_GROUP).map((g) => ({ title: g.title, items: g.items.filter((it) => pageOk(e, it.key)).map(tabEntry) }))),
+    ...NAV.filter((g) => !g.title).map((g) => ({ title: '', items: g.items.filter((it) => pageOk(e, it.key)).map(tabEntry) })),
+  ];
+  // the open page's tab slides to the page chosen; an item that comes or goes places the highlight again
+  const shown = groups.flatMap((g) => g.items.map((i) => i.id)).join(',');
+  useSlide(navRef, '.side-item[aria-current=page]', ready ? ui.tab + '|' + ui.csPage + '|' + shown : '');
 
   // open menu: Escape folds it and focus returns to the button that opened it;
   // on phones focus also moves into the drawer
@@ -163,9 +200,14 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
           </button>
         </div>
         <div className="side-cta">
-          {addCo ? (
+          {addCo && cs ? (
+            <button type="button" className="side-add" disabled={!ready} title={rail ? 'เพิ่มโครงการ' : undefined} aria-label={rail ? 'เพิ่มโครงการ' : undefined} onClick={() => (onClose(), set({ csAdd: '' }))}>
+              <Icon name="plus" />
+              <span className="lbl">เพิ่มโครงการ</span>
+            </button>
+          ) : addCo ? (
             <AddMenu rail={rail} ready={ready} onDone={onClose} />
-          ) : !e.canWrite() ? (
+          ) : cs || !e.canWrite() ? (
             // a view-only account adds nothing: say so where the add button would be
             <span className="side-ro" title="บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้" aria-label={rail ? 'ดูอย่างเดียว: บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้' : undefined} role={rail ? 'img' : undefined}>
               <Icon name="eye" />
@@ -175,24 +217,21 @@ export function Sidebar({ open, docked, mobile, onClose }: { open: boolean; dock
         </div>
         <nav className="side-nav" ref={navRef}>
           <span className="slide-ind" aria-hidden="true" />
-          {NAV.map((g, gi) => (
+          {groups.map((g, gi) => (
             <div key={g.title || gi} className={'side-group' + (g.title ? '' : ' foot')} role={g.title ? 'group' : undefined} aria-label={g.title || undefined}>
               {g.title && <span className="side-group-title lbl" aria-hidden="true">{g.title}</span>}
-              {g.items.filter(items).map((it) => {
-                const on = ready && ui.tab === it.key;
-                const b = badges[it.key] || 0;
-                const rq = it.key === 'users';
+              {g.items.map((it) => {
+                const { on, b, rq, nw } = it;
                 const bWord = rq ? `คำขอสิทธิ์รออนุมัติ ${fmtN(b)}` : `ค้างติดตาม ${fmtN(b)} ราย`;
-                const nw = it.key === 'news' && fresh;
                 return (
                   <button
-                    key={it.key}
+                    key={it.id}
                     className="side-item"
                     aria-current={on ? 'page' : undefined}
                     title={rail ? it.label + (b ? ` (${bWord})` : nw ? ' (มีเรื่องใหม่)' : '') : undefined}
                     aria-label={rail ? it.label + (b ? ` ${bWord}` : nw ? ' มีเรื่องใหม่' : '') : b ? `${it.label} ${bWord}` : nw ? `${it.label} มีเรื่องใหม่` : undefined}
                     onClick={() => {
-                      if (ready) go(it.key);
+                      if (ready) it.open();
                       onClose();
                     }}
                   >

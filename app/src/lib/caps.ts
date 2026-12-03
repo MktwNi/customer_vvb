@@ -17,7 +17,7 @@
 export type CapId =
   | 'view.sales' | 'view.plan' | 'view.money' | 'view.cash' | 'view.comm' | 'view.exp' | 'docs.open'
   | 'edit.cust' | 'edit.deal' | 'edit.task' | 'edit.pay' | 'edit.exp' | 'docs.up' | 'edit.ctag' | 'edit.jqt' | 'edit.share' | 'del.rec' | 'del.log'
-  | 'qt.check' | 'pay.check' | 'notify.mail' | 'set.lists' | 'set.units' | 'set.dedup' | 'set.data' | 'mp.view' | 'mp.edit' | 'set.users';
+  | 'qt.check' | 'pay.check' | 'notify.mail' | 'set.lists' | 'set.units' | 'set.dedup' | 'set.data' | 'mp.view' | 'mp.edit' | 'cs.view' | 'cs.edit' | 'set.users';
 export type Scope = 'all' | 'own';
 /** The capabilities an account or role holds, with their scope. */
 export type CapSet = Partial<Record<CapId, Scope>>;
@@ -54,6 +54,8 @@ export const CAPS: CapDef[] = [
   { id: 'set.data', g: 'a', label: 'นำเข้าข้อมูลและไฟล์สำรอง', desc: 'นำเข้า Sales Tracker เดิม ไฟล์สำรองทีม (ส่งออก CSV ทำได้ทุกคนที่เห็นหน้านั้น)' },
   { id: 'mp.view', g: 'a', label: 'ดู Master Plan (CFO)', desc: 'เปิดหน้า Master Plan เห็นแผนทวนสอบและ Gantt ของทุกเคส และเปิดการ์ดงานทวนสอบ (ระบบงาน VVB GCC) ในหน้าแรก' },
   { id: 'mp.edit', g: 'a', label: 'แก้ไข Master Plan (CFO)', desc: 'เพิ่ม แก้ไข และลบแผนทวนสอบในหน้า Master Plan', needs: 'mp.view' },
+  { id: 'cs.view', g: 'a', label: 'ดูงานที่ปรึกษา', desc: 'เปิดหน้างานที่ปรึกษา เห็นโครงการ แผนงาน และความคืบหน้า' },
+  { id: 'cs.edit', g: 'a', label: 'แก้ไขงานที่ปรึกษา', desc: 'เพิ่ม แก้ไข และลบโครงการที่ปรึกษาและแผนงาน', needs: 'cs.view' },
   { id: 'set.users', g: 'a', label: 'จัดการผู้ใช้และสิทธิ์', desc: 'บัญชี บทบาท และอนุมัติคำขอ · เฉพาะผู้ดูแลระบบ' },
 ];
 export const CAP = Object.fromEntries(CAPS.map((c) => [c.id, c])) as Record<CapId, CapDef>;
@@ -75,7 +77,7 @@ export const scopeWord = (id: CapId, s: Scope) => (s === 'all' ? 'ทั้ง�
  *  an all-capabilities role for themselves. */
 export const LOCKED_CAP: CapId = 'set.users';
 /** Capabilities that let an account send changes at all (pushing needs one of them). */
-export const WRITE_CAPS: CapId[] = [...CAPS.filter((c) => c.g === 'e').map((c) => c.id), 'pay.check', 'set.lists', 'set.units', 'set.dedup', 'set.data', 'set.users'];
+export const WRITE_CAPS: CapId[] = [...CAPS.filter((c) => c.g === 'e').map((c) => c.id), 'pay.check', 'set.lists', 'set.units', 'set.dedup', 'set.data', 'cs.edit', 'set.users'];
 
 export const MAX_ROLES = 10;
 export const ROLE_NAME_MAX = 30;
@@ -136,7 +138,7 @@ export const capsWire = (c: CapSet) => Object.fromEntries((Object.entries(c) as 
  * this build names each of them, 0 when off (roleWire). They only ever come from the script: one before
  * capabilities (no me.caps) never stored or hid their records, so its built-in role gives none (capsOf).
  */
-export const LATE_CAPS: CapId[] = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit'];
+export const LATE_CAPS: CapId[] = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit', 'cs.view', 'cs.edit'];
 /** A role's capabilities as role_save sends them: capsWire, plus 0 for every LATE_CAPS one that is off. */
 export const roleWire = (c: CapSet): Record<string, 1 | 'own' | 0> => ({ ...Object.fromEntries(LATE_CAPS.map((k) => [k, 0 as const])), ...(capsWire(c) as Record<string, 1 | 'own'>) });
 /**
@@ -282,6 +284,8 @@ export function keyRule(k: string, del: boolean): KeyRule | null | 'never' {
       return r('set.users', 'set.users');
     case 'dundo/':
       return r('set.data', 'set.data');
+    case 'cproj/':
+      return r('cs.edit', 'cs.edit');
     case 'tgo/':
       return r('edit.cust', 'edit.cust');
     case 'sheetrev/':
@@ -298,7 +302,7 @@ export function keyRule(k: string, del: boolean): KeyRule | null | 'never' {
   return null;
 }
 /** The record prefixes the allow-list knows (for tests and the parity check). */
-export const KNOWN_PREFIXES = ['stage/', 'owner/', 'watch/', 'contact/', 'ccol/', 'cust/', 'person/', 'log/', 'task/', 'deal/', 'dstep/', 'dact/', 'dlog/exp.', 'dlog/', 'ddoc/', 'dpay/', 'dexp/', 'ctag/', 'jqt/', 'jqm/', 'dshare/', 'dchk/', 'mclose/', 'dedup/', 'team/', 'dundo/', 'tgo/', 'sheetrev/', 'scfg/', 'qchk/'];
+export const KNOWN_PREFIXES = ['stage/', 'owner/', 'watch/', 'contact/', 'ccol/', 'cust/', 'person/', 'log/', 'task/', 'deal/', 'dstep/', 'dact/', 'dlog/exp.', 'dlog/', 'ddoc/', 'dpay/', 'dexp/', 'ctag/', 'jqt/', 'jqm/', 'dshare/', 'dchk/', 'mclose/', 'dedup/', 'team/', 'dundo/', 'tgo/', 'sheetrev/', 'cproj/', 'scfg/', 'qchk/'];
 
 /**
  * May this account write (or delete) record `k`? `own`: whether the record is the account's, for a rule

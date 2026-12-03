@@ -8,6 +8,7 @@ import { prefs, PREF } from './lib/storage';
 import { beYear, type SalesFilter } from './lib/sales';
 import { withoutDate } from './lib/salesUi';
 import { UAT } from './lib/uat';
+import { CS_PAGES, sysOf, type CsPage, type SysKey } from './lib/systems';
 
 export type Tab = 'home' | 'consult' | 'overview' | 'exec' | 'sales' | 'people' | 'search' | 'track' | 'plan' | 'map' | 'dedup' | 'update' | 'notes' | 'users' | 'mp' | 'news' | 'help';
 export type DetailTab = 'info' | 'cfo' | 'src' | 'crm';
@@ -17,6 +18,11 @@ export interface SchedReq { ids: number[]; taskId?: string; pid?: string; stay?:
 
 export interface UIState {
   tab: Tab;
+  /** The system open (lib/systems.ts; UAT): where มีอะไรใหม่ and คู่มือ open, which menu is beside the page. */
+  sys: SysKey;
+  /** งานที่ปรึกษา: its page, the project open on โครงการ, and เพิ่มโครงการ open ('' typed in, else the Sales Tracker
+   *  job it starts from). */
+  csPage: CsPage; csProj: string | null; csAdd: string | null;
   f: Filters;
   page: number;
   sel: number | null;
@@ -130,11 +136,14 @@ export interface SalesToast { text: string; acts?: ToastAct[]; /** gone after th
 const TAB_KEYS: Tab[] = [...(UAT ? (['home', 'consult', 'mp'] as Tab[]) : []), 'overview', 'exec', 'sales', 'people', 'search', 'track', 'plan', 'map', 'dedup', 'update', 'notes', 'users', 'news', 'help'];
 
 const initial = (): UIState => {
-  const s = prefs.get<{ tab?: unknown; view?: unknown; plColor?: unknown } | null>(PREF.ui, {}) || {};
+  const s = prefs.get<{ tab?: unknown; view?: unknown; plColor?: unknown; sys?: unknown; csPage?: unknown } | null>(PREF.ui, {}) || {};
   const tab = TAB_KEYS.includes(s.tab as Tab) ? (s.tab as Tab) : UAT ? 'home' : 'overview';
+  const sys0: SysKey = s.sys === 'consult' || s.sys === 'portal' ? s.sys : 'sales';
   const view = s.view === 'cert' ? 'cert' : 'co';
   return {
     tab,
+    sys: sysOf(tab, sys0),
+    csPage: CS_PAGES.includes(s.csPage as CsPage) ? (s.csPage as CsPage) : 'dash', csProj: null, csAdd: null,
     f: { ...EMPTY_FILTERS, view, sort: view === 'cert' ? 'ap' : 'default' },
     page: 0, sel: null, dTab: 'info', sched: null,
     oInd: '', oProv: '', oExpM: '', oFy: '', oSt: '',
@@ -177,6 +186,10 @@ export function AppProvider({ engine, children }: { engine: GccEngine; children:
       setUi((s) => {
         const patch = typeof p === 'function' ? p(s) : p;
         const n = { ...s, ...patch };
+        // another page: the system it is in (มีอะไรใหม่ and คู่มือ stay in the one open)
+        if (n.tab !== s.tab && !('sys' in patch)) n.sys = sysOf(n.tab, s.sys);
+        // เพิ่มโครงการ is a panel of งานที่ปรึกษา: another page closes it
+        if (n.tab !== s.tab && !('csAdd' in patch)) n.csAdd = null;
         // another deal (or none): its panel opens at the top, not at the plan editor of the last one
         if (n.deal !== s.deal && !('dpPlan' in patch)) n.dpPlan = '';
         // opening a deal or a person makes it the one marked in its list
@@ -206,7 +219,7 @@ export function AppProvider({ engine, children }: { engine: GccEngine; children:
       }),
     [engine],
   );
-  useEffect(() => prefs.set(PREF.ui, { tab: ui.tab, view: ui.f.view, plColor: ui.plColor }), [ui.tab, ui.f.view, ui.plColor]);
+  useEffect(() => prefs.set(PREF.ui, { tab: ui.tab, view: ui.f.view, plColor: ui.plColor, sys: ui.sys, csPage: ui.csPage }), [ui.tab, ui.f.view, ui.plColor, ui.sys, ui.csPage]);
   const value = useMemo<Ctx>(() => ({
     engine, ui, set,
     go: (tab, p) => {

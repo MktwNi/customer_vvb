@@ -135,3 +135,132 @@
   .cs-tbl .num{text-align:left}
   .cs-tbl.money .cs-pr{align-items:flex-start}
 }
+
+/* เพิ่มโครงการ (components/ConsultNew.tsx, owner's pick B): a panel on the right with the plan it will make */
+.cn-f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.cn-l{font-size:var(--fs-sec);color:var(--ink-2)}
+.cn-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.cn-won{display:flex;flex-wrap:wrap;gap:6px}
+.cn-chip{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font:inherit;font-size:var(--fs-sec);color:var(--ink);cursor:pointer}
+.cn-chip.on{border-color:var(--cs);background:#E6F4F1;color:var(--cs);font-weight:500}
+.cn-tpl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.cn-card{position:relative;display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer}
+.cn-card input{position:absolute;opacity:0}
+.cn-card.on{border-color:var(--cs);background:#F2FAF8}
+.cn-card b{font-size:var(--fs-body);font-weight:500}
+.cn-card span{font-size:var(--fs-sec);color:var(--ink-2)}
+.cn-card small{font-size:var(--fs-meta);color:var(--muted);line-height:1.4}
+.cn-sum{margin:0;padding:10px 12px;border-radius:12px;background:var(--tint);font-size:var(--fs-sec);color:var(--ink)}
+.cn-sum b{font-weight:500}
+.cn-panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);z-index:55;background:#fff;box-shadow:var(--sh-pop);padding:22px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
+.cn-ph{display:flex;align-items:center;justify-content:space-between}
+.cn-ph h2{margin:0;font-size:var(--fs-section);font-weight:500}
+.cn-panel .cn-row{grid-template-columns:1fr 1fr}
+.cn-prev{display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:14px;background:#F6F8FC}
+.cn-prev-h{display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-sec)}
+.cn-prev-h b{font-weight:500}
+.cn-prev small{font-size:var(--fs-meta);color:var(--muted)}
+.cn-ph-row{display:grid;grid-template-columns:150px minmax(0,1fr) 110px;gap:10px;align-items:center;font-size:var(--fs-meta)}
+.cn-ph-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
+.cn-ph-bar{position:relative;height:10px;border-radius:5px;background:#E7ECF3}
+.cn-ph-bar i{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--cs)}
+.cn-ph-d{color:var(--ink-2);text-align:right;white-space:nowrap}
+.cn-foot{margin-top:auto;display:flex;justify-content:flex-end;gap:8px;padding-top:8px;border-top:1px solid var(--line)}
+@media (max-width:600px){.cn-row,.cn-panel .cn-row,.cn-tpl{grid-template-columns:1fr}}
+.cs-del{align-self:flex-start;color:var(--bad);font-size:var(--fs-sec)}
+.cn-panel .fld{width:100%;box-sizing:border-box}
+
+/* งานที่ปรึกษา as a system (tabs/Consult.tsx, tabs/ConsultPages.tsx): the sample note; ภาพรวม, แผนงานรวม, งานของฉัน, แม่แบบ */
+.cs-sample{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;padding:10px 16px;border-radius:var(--r-card);background:var(--cs-bg);font-size:var(--fs-sec);color:var(--ink)}
+.cs-sample b{font-weight:500;color:var(--cs)}
+.csx-col{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
+.csx-tt{display:flex;flex-direction:column;min-width:0;flex:1;line-height:1.35;text-align:left}
+.csx-tt b{font-weight:500;font-size:var(--fs-body);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.csx-tt small{font-size:var(--fs-meta);color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.csx-link,.csx-tt b.csx-link{color:var(--cs)}
+.csx-num{font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.csx-task,.csx-prog,.csx-won{display:flex;align-items:center;gap:12px;padding:10px 0;border:0;border-top:1px solid var(--line);background:transparent;font:inherit;color:inherit;width:100%;text-align:left}
+button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
+@media (hover:hover){button.csx-task:hover,button.csx-prog:hover{background:var(--tint)}}
+.csx-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#E9A23B}
+.csx-dot.late{background:var(--bad)}
+.csx-due{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;min-width:92px;text-align:right}
+.csx-due.late{color:var(--bad);font-weight:500}
+.csx-prog .cs-dots{flex:none}
+.csx-prog .cs-meter{width:120px;flex:none}
+.csx-prog .csx-num{width:44px}
+.csx-sm{height:34px;padding:0 14px;font-size:var(--fs-sec);flex:none}
+.csx-more{align-self:flex-start}
+/* แผนงานรวม */
+.csx-legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:var(--fs-meta);color:var(--ink-2)}
+.csx-legend span{display:inline-flex;align-items:center;gap:6px}
+.csx-legend i{width:16px;height:10px;border-radius:4px;display:inline-block}
+.csx-legend i.done,.csx-g-bar.done{background:var(--cs)}
+.csx-legend i.now,.csx-g-bar.now{background:#7CC3BA}
+.csx-legend i.todo,.csx-g-bar.todo{background:#D5E6E3}
+.csx-legend i.late,.csx-g-bar.late{background:#C8382B}
+.csx-legend i.dl,.csx-g-dl{width:9px;height:9px;border-radius:2px;transform:rotate(45deg);background:var(--card);border:2px solid #4F38B8;box-sizing:border-box}
+.csx-check{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink-2);cursor:pointer}
+.csx-gwrap{overflow-x:auto;scrollbar-width:thin}
+.csx-gantt{--g-name:260px;position:relative;min-width:760px;display:flex;flex-direction:column}
+.csx-g-h,.csx-g-row{display:grid;grid-template-columns:var(--g-name) minmax(0,1fr);align-items:center}
+.csx-g-h{height:34px;border-bottom:1px solid var(--line);font-size:var(--fs-meta);color:var(--ink-2)}
+.csx-g-row{min-height:60px;border-bottom:1px solid var(--line)}
+.csx-g-name{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:8px 12px 8px 0}
+.csx-g-name .lnk{font-size:var(--fs-body);font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+.csx-g-name small{font-size:var(--fs-meta);color:var(--ink-2);display:flex;gap:6px;align-items:center}
+.csx-g-track{position:relative;align-self:stretch}
+.csx-g-m{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:8px;border-left:1px solid var(--line);white-space:nowrap}
+.csx-g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
+.csx-g-bar{position:absolute;top:calc(50% - 12px);height:20px;border-radius:6px;display:flex;align-items:center;overflow:hidden}
+.csx-g-bar em{font-style:normal;font-size:12px;padding:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.csx-g-bar.done em,.csx-g-bar.late em{color:#fff}
+.csx-g-bar.now em{color:#06302C}
+.csx-g-bar.todo em{color:#2F4F4B}
+.csx-g-dl{position:absolute;top:calc(50% + 11px);margin-left:-5px}
+.csx-g-dl.done{background:#4F38B8}
+.csx-g-today{position:absolute;top:34px;bottom:0;width:2px;margin-left:-1px;background:var(--bad);border-radius:2px;pointer-events:none}
+/* งานของฉัน */
+.csx-who{display:flex;align-items:center;gap:10px;font-size:var(--fs-sec);color:var(--ink-2)}
+.csx-who .fld{width:200px}
+.cs-card h2 small{font-size:var(--fs-sec);color:var(--ink-2);font-weight:400;margin-left:6px}
+.cs-card h2.csx-late-h{color:var(--bad)}
+.csx-mine{display:flex;align-items:center;gap:14px;padding:10px 0;border-top:1px solid var(--line)}
+.csx-mine:first-of-type{border-top:0}
+.csx-open{cursor:pointer;border:0;background:transparent;padding:0;font:inherit;color:inherit}
+@media (hover:hover){.csx-open:hover b{color:var(--cs);text-decoration:underline}}
+.csx-chk{width:26px;height:26px;flex:none;border-radius:50%;border:2px solid #8FB1AC;background:var(--card);cursor:pointer;padding:0}
+@media (hover:hover){.csx-chk:not(:disabled):hover{border-color:var(--cs);background:var(--cs-bg)}}
+.csx-chk:disabled{cursor:default;opacity:.55}
+.csx-chk.on{background:var(--cs);border-color:var(--cs)}
+.csx-dates{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;min-width:120px}
+.csx-pr{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;flex:none}
+.csx-pr button{border:0;background:transparent;font:inherit;font-size:12px;color:var(--ink-2);padding:5px 9px;border-radius:999px;cursor:pointer}
+.csx-pr button[aria-pressed=true]{background:var(--cs);color:#fff}
+.csx-pr button:disabled{cursor:default}
+.csx-pr button:disabled:not([aria-pressed=true]){opacity:.6}
+/* แม่แบบแผนงาน */
+.csx-tpl{display:grid;grid-template-columns:260px minmax(0,1fr);gap:var(--sp-4);align-items:start}
+.csx-tpl-list{display:flex;flex-direction:column;gap:10px}
+.csx-tt-tbl{display:flex;flex-direction:column}
+.csx-tt-r{display:grid;grid-template-columns:50px minmax(0,1fr) 170px 80px 70px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:var(--fs-sec)}
+.csx-tt-th{color:var(--ink-2);font-size:var(--fs-meta);border-top:0}
+.csx-tt-ph{padding:12px 0 6px;font-weight:500;color:var(--cs);font-size:var(--fs-body)}
+.csx-dl{font-style:normal;font-size:var(--fs-meta);color:#4F38B8;background:#ECE8FB;border-radius:999px;padding:1px 8px;margin-left:8px;white-space:nowrap}
+@media (max-width:760px){
+  /* a task on a phone: its name; its dates and when it is due; the progress steps */
+  .csx-mine{flex-wrap:wrap;row-gap:8px}
+  .csx-mine .csx-tt{flex:1 1 calc(100% - 40px)}
+  .csx-mine .csx-dates{min-width:0;margin-left:40px;order:3}
+  .csx-mine .csx-due{min-width:0;margin-left:auto;order:4}
+  .csx-mine .csx-pr{margin-left:40px;order:5}
+  .csx-mine.done .lnk{margin-left:auto}
+  .csx-due{min-width:0}
+  .csx-tpl{grid-template-columns:minmax(0,1fr)}
+  .csx-tpl-list{flex-direction:row;overflow-x:auto}
+  .csx-tt-r{grid-template-columns:40px minmax(0,1fr) 70px}
+  .csx-tt-r>:nth-child(3),.csx-tt-r>:nth-child(5){display:none}
+  .csx-task{flex-wrap:wrap}
+  .csx-prog .cs-meter{width:70px}
+  .csx-who .fld{width:150px}
+}
