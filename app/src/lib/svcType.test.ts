@@ -87,8 +87,8 @@ describe('the type colours', () => {
     for (const t of SVC_TYPES) {
       expect(cr(t.ink, t.tint)).toBeGreaterThanOrEqual(4.5);
       expect(cr(t.mark, '#FFFFFF')).toBeGreaterThanOrEqual(3);
-      // the calendar's names are in ink on the tint
-      expect(cr('#0E1430', t.tint)).toBeGreaterThanOrEqual(14);
+      // the calendar's names are in the page ink (--ink) on the tint
+      expect(cr('#202124', t.tint)).toBeGreaterThanOrEqual(12);
     }
     expect(new Set(SVC_TYPES.map((t) => t.mark)).size).toBe(SVC_TYPES.length);
   });

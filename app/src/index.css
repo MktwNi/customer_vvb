@@ -396,7 +396,7 @@ button.kpi{cursor:pointer}
   --sticky-top:0px;
 
   /* ---- text (all >= 4.5:1 on white, frame, tint, tint-2 and band) */
-  --ink:#0E1430;      /* primary text, names, values, headings */
+  --ink:#202124;      /* primary text, names, values, headings: a dark grey, not black (owner, Dec 2569: "เหมือนของ google") */
   --ink-2:#475069;    /* the one grey line under a name, field labels, KPI labels */
   --muted:#5E6680;    /* column headers, meta, helper, "—", placeholders */
   --link:#1745B8;     /* links, text buttons, the chosen value */

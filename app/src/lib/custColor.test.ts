@@ -43,11 +43,11 @@ describe('customer colours: the palette', () => {
     expect(CUST_PAL.map((p) => p.name)).toEqual(['บานเย็น', 'ฟ้า', 'คราม', 'น้ำทะเล', 'ม่วง', 'ชมพู', 'น้ำเงิน', 'ม่วงเข้ม', 'ม่วงอ่อน', 'ฟ้าเข้ม']);
     expect(Object.isFrozen(CUST_PAL) && CUST_PAL.every((p) => Object.isFrozen(p))).toBe(true);
   });
-  it('is readable: every mark ≥ 3:1 on white, its monogram ≥ 4.5:1, ink on every tint ≥ 14:1', () => {
+  it('is readable: every mark ≥ 3:1 on white, its monogram ≥ 4.5:1, the page ink on every tint ≥ 12:1', () => {
     for (const p of CUST_PAL) {
       expect(contrast(p.c, '#FFFFFF'), p.name).toBeGreaterThanOrEqual(3);
       expect(contrast(p.on, p.c), p.name).toBeGreaterThanOrEqual(4.5);
-      expect(contrast('#0E1430', p.bg), p.name).toBeGreaterThanOrEqual(14);
+      expect(contrast('#202124', p.bg), p.name).toBeGreaterThanOrEqual(12);
     }
   });
   it('has no status hue: no red, orange, amber, yellow or green', () => {
