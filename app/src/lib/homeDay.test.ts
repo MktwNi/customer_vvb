@@ -33,3 +33,17 @@ describe('a day picked on หน้าแรก', () => {
     for (const d of days) expect(dayItems(d, [], R, who, kind).every((x) => x.tgo)).toBe(true);
   });
 });
+
+describe('a job kept for a follow-up on หน้าแรก', () => {
+  it('its date to contact again lists it after the TGO dates and before the appointments, opening the job', () => {
+    const kept = [{ id: 'j2', name: 'บริษัท ข จำกัด', year: '2569', date: r6.fee }, { id: 'j1', name: 'บริษัท ก จำกัด', year: '2568', date: r6.fee }, { id: 'j3', name: 'บริษัท ค จำกัด', year: '2569', date: '2026-12-31' }];
+    const items = dayItems(r6.fee, [T('x', r6.fee, '10:00')], R, who, kind, kept);
+    expect(items.map((x) => [x.tm, x.t, x.deal || ''])).toEqual([
+      ['TGO', 'TGO รอบ 6/2569', ''],
+      ['ติดต่อใหม่', 'บริษัท ก จำกัด', 'j1'],
+      ['ติดต่อใหม่', 'บริษัท ข จำกัด', 'j2'],
+      ['10:00', 'บริษัท x', ''],
+    ]);
+    expect(items[1].sub).toBe('งานปี 2568 · ปิดแต่เก็บไว้ติดตาม');
+  });
+});
