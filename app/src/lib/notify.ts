@@ -21,6 +21,7 @@ import { TT } from './constants';
 import { addDays, daysBetween, dmTh, localDay, pad } from './format';
 import { BUILTIN, can, resolveCaps, sameName, type CapId, type CapSet, type Grants } from './caps';
 import type { Task } from './types';
+import { recontactOf } from './recontact';
 
 // ------------------------------------------------------------------ the check record
 
@@ -531,8 +532,10 @@ export function myMailIssues(x: { live: NotifyLive | null; mail: boolean; nf: My
 
 // ------------------------------------------------------------------ the bell
 
-export type BellKind = 'chk' | 'mine' | 'pchk' | 'xchk' | 'pay' | 'appt';
-export const BELL_TITLE: Record<BellKind, string> = { chk: 'รอตรวจ', mine: 'ใบเสนอราคาของฉัน', pchk: 'รับเงินที่บัญชีส่งกลับ', xchk: 'ค่าใช้จ่ายที่บัญชีส่งกลับ', pay: 'งวดเงิน', appt: 'นัดหมาย' };
+export type BellKind = 'chk' | 'mine' | 'pchk' | 'xchk' | 'pay' | 'appt' | 'recon';
+export const BELL_TITLE: Record<BellKind, string> = { chk: 'รอตรวจ', mine: 'ใบเสนอราคาของฉัน', pchk: 'รับเงินที่บัญชีส่งกลับ', xchk: 'ค่าใช้จ่ายที่บัญชีส่งกลับ', pay: 'งวดเงิน', appt: 'นัดหมาย', recon: 'ติดต่อใหม่' };
+/** How many days ahead the bell lists a job kept for a follow-up (shown, not counted, until its day). */
+export const RECON_AHEAD = 7;
 /** The right-hand cell: a time ("วันนี้ 09:40", "10 ต.ค.") or a status chip. */
 export interface BellRight { text: string; chip?: '' | 'info' | 'bad' | 'warn' }
 export interface BellRow {
@@ -602,6 +605,7 @@ export function bellEmpty(may: (c: CapId) => boolean, qtLive: boolean) {
   const w = [
     may('view.money') && 'งวดเงินที่ใกล้ถึงกำหนด',
     may('view.plan') && 'นัดของวันนี้',
+    may('view.sales') && 'งานที่ถึงกำหนดติดต่อใหม่',
     qtLive && may('qt.check') && 'ใบเสนอราคาที่รอตรวจ',
     qtLive && may('docs.up') && 'ผลตรวจใบเสนอราคาของคุณ',
   ].filter((x): x is string => !!x);
@@ -735,6 +739,29 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         right: late ? { text: `เกินกำหนด ${daysBetween(t.date, today)} วัน`, chip: 'bad' } : { text: t.time ? `วันนี้ ${t.time}` : 'วันนี้' },
         count: true,
         go: { day: t.date },
+      } as BellRow;
+    }));
+  }
+
+  // jobs closed and kept for a follow-up (ปิดแต่เก็บไว้ติดตาม, lib/recontact.ts) whose date to contact again has come
+  // (counted) or comes within RECON_AHEAD days (shown): the job's ผู้รับผิดชอบ, or everyone's; the earliest first.
+  // A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  if (may('view.sales')) {
+    const until = addDays(today, RECON_AHEAD);
+    const kept = Object.values(S.deals)
+      .map((d) => ({ d, date: recontactOf(S, d) }))
+      .filter(({ d, date }) => date && date <= until && (team || sameName(d.resp, me)))
+      .sort((a, b) => a.date.localeCompare(b.date) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
+    add('recon', kept.map(({ d, date }) => {
+      const due = date <= today;
+      return {
+        key: 'r:' + d.id,
+        kind: 'recon',
+        title: bellName(S, d),
+        sub: [`งานปี ${d.year}`, 'ติดต่อใหม่ ' + dmTh(date), team && d.resp ? d.resp : ''].filter(Boolean).join(' · '),
+        right: due ? { text: date === today ? 'ถึงกำหนดวันนี้' : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
+        count: due,
+        go: { deal: d.id },
       } as BellRow;
     }));
   }

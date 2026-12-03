@@ -535,11 +535,11 @@ describe('why mail does not arrive', () => {
 describe('the empty bell', () => {
   it('says what would show, by what the account may see', () => {
     const of = (caps: CapSet) => (c: keyof CapSet) => !!caps[c];
-    expect(bellEmpty(of(BUILTIN.sales.c), true)).toBe('งวดเงินที่ใกล้ถึงกำหนด นัดของวันนี้ และผลตรวจใบเสนอราคาของคุณจะขึ้นที่นี่');
-    expect(bellEmpty(of(BUILTIN.sales.c), false)).toBe('งวดเงินที่ใกล้ถึงกำหนด และนัดของวันนี้จะขึ้นที่นี่');
-    expect(bellEmpty(of(BUILTIN.admin.c), true)).toBe('งวดเงินที่ใกล้ถึงกำหนด นัดของวันนี้ ใบเสนอราคาที่รอตรวจ และผลตรวจใบเสนอราคาของคุณจะขึ้นที่นี่');
+    expect(bellEmpty(of(BUILTIN.sales.c), true)).toBe('งวดเงินที่ใกล้ถึงกำหนด นัดของวันนี้ งานที่ถึงกำหนดติดต่อใหม่ และผลตรวจใบเสนอราคาของคุณจะขึ้นที่นี่');
+    expect(bellEmpty(of(BUILTIN.sales.c), false)).toBe('งวดเงินที่ใกล้ถึงกำหนด นัดของวันนี้ และงานที่ถึงกำหนดติดต่อใหม่จะขึ้นที่นี่');
+    expect(bellEmpty(of(BUILTIN.admin.c), true)).toBe('งวดเงินที่ใกล้ถึงกำหนด นัดของวันนี้ งานที่ถึงกำหนดติดต่อใหม่ ใบเสนอราคาที่รอตรวจ และผลตรวจใบเสนอราคาของคุณจะขึ้นที่นี่');
     // without ดูยอดเงิน there are no instalments in the bell: it does not promise them
-    expect(bellEmpty(of({ 'view.sales': 'all', 'view.plan': 'all' }), true)).toBe('นัดของวันนี้จะขึ้นที่นี่');
+    expect(bellEmpty(of({ 'view.sales': 'all', 'view.plan': 'all' }), true)).toBe('นัดของวันนี้ และงานที่ถึงกำหนดติดต่อใหม่จะขึ้นที่นี่');
     expect(bellEmpty(of({}), true)).toBe('เรื่องที่ต้องทำจะขึ้นที่นี่');
   });
 });
@@ -582,5 +582,36 @@ describe('links from the e-mails', () => {
     expect(parseGo('#go=elsewhere')).toBeNull();
     expect(parseGo('#team=https://script.google.com/macros/s/x/exec')).toBeNull();
     expect(parseGo('')).toBeNull();
+  });
+});
+
+describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม)', () => {
+  const kept = () => {
+    const s = emptySales();
+    deal(s, 'k1', 'บริษัท ก จำกัด', 'เอก', { jobStatus: 'closed', recontact: '2026-10-12' }); // today
+    deal(s, 'k2', 'บริษัท ข จำกัด', 'หมิว', { jobStatus: 'closed', recontact: '2026-10-02' }); // 10 days late
+    deal(s, 'k3', 'บริษัท ค จำกัด', 'เอก', { jobStatus: 'closed', recontact: '2026-10-17' }); // in 5 days
+    deal(s, 'k4', 'บริษัท ง จำกัด', 'เอก', { jobStatus: 'closed', recontact: '2026-11-30' }); // too far ahead
+    deal(s, 'k5', 'บริษัท จ จำกัด', 'เอก', { jobStatus: 'closed' }); // plain ปิดงาน
+    deal(s, 'k6', 'บริษัท ฉ จำกัด', 'เอก', { jobStatus: 'open', recontact: '2026-10-01' }); // reopened: no date
+    const base: BellIn = { S: s, tasks: [], owners: {}, coName: () => '', me: 'หมิว', caps: ADMIN, live: null, checks: {}, cfg: NOTIFY_CFG0, scope: 'team', today: TODAY };
+    return base;
+  };
+  it('lists the dates come and those within a week, the earliest first; counts only those come', () => {
+    const r = bellItems(kept());
+    const g = r.groups.find((x) => x.kind === 'recon')!;
+    expect(g.title).toBe('ติดต่อใหม่');
+    expect(g.rows.map((x) => [x.go.deal, x.right, x.count])).toEqual([
+      ['k2', { text: 'เลยกำหนด 10 วัน', chip: 'warn' }, true],
+      ['k1', { text: 'ถึงกำหนดวันนี้', chip: 'warn' }, true],
+      ['k3', { text: 'อีก 5 วัน' }, false],
+    ]);
+    expect(g.n).toBe(2);
+    expect(r.count).toBe(2);
+    expect(g.rows[0].sub).toBe(`งานปี 2569 · ติดต่อใหม่ ${dmTh('2026-10-02')} · หมิว`);
+  });
+  it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
+    expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);
+    expect(bellItems({ ...kept(), caps: { 'view.plan': 'all' } }).groups.some((x) => x.kind === 'recon')).toBe(false);
   });
 });

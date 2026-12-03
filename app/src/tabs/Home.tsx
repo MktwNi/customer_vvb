@@ -6,7 +6,8 @@ import { TT } from '../lib/constants';
 import { TH_M, addDays, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
-import { dayItems, tgoDaySet } from '../lib/homeDay';
+import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
+import { recontactOf } from '../lib/recontact';
 
 /**
  * ระบบงานทวนสอบ GCC (owner, Nov 2569: "งานทวนสอบให้ลิงค์ไปที่ ระบบงาน VVB GCC ... แล้วล๊อคสิทธิไว้"): its own
@@ -55,7 +56,16 @@ export function Home() {
   const who = (t: Task) => e.company(t.gid)?.name || t.title;
   const kind = (t: Task) => TT.find((x) => x[0] === t.type)?.[1] || '';
   const [sel, setSel] = useState(today);
-  const selItems = dayItems(sel, tasks, e.R, who, kind);
+  // jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม): their date to contact again, a third dot, for those who see the
+  // Sales Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  const kept: KeptJob[] = e.can('view.sales')
+    ? Object.values(e.sales.deals).flatMap((d) => {
+        const date = recontactOf(e.sales, d);
+        return date ? [{ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year, date }] : [];
+      })
+    : [];
+  const keptDays = new Set(kept.map((x) => x.date));
+  const selItems = dayItems(sel, tasks, e.R, who, kind, kept);
   const C = 2 * Math.PI * 30;
 
   // this month, weeks from Sunday as on แผนติดต่อ (tabs/Plan.tsx): a dot on each day with an appointment
@@ -182,17 +192,17 @@ export function Home() {
               {WD.map((d) => <span key={d} className="hm-cal-h" aria-hidden="true">{d}</span>)}
               {cells.map((d) => {
                 const n = perDay.get(d) || 0;
-                const tgo = tgoDays.has(d);
+                const tgo = tgoDays.has(d), rc = keptDays.has(d);
                 const cls = 'hm-cal-d' + (d.slice(0, 7) !== month ? ' out' : '') + (d === today ? ' today' : '') + (d === sel ? ' sel' : '');
                 return (
-                  <button key={d} type="button" className={cls} onClick={() => setSel(d)} aria-pressed={d === sel} aria-label={isoTh(d) + (n ? ` นัด ${fmtN(n)} รายการ` : '') + (tgo ? ' มีกำหนดการ TGO' : '')} aria-current={d === today ? 'date' : undefined}>
+                  <button key={d} type="button" className={cls} onClick={() => setSel(d)} aria-pressed={d === sel} aria-label={isoTh(d) + (n ? ` นัด ${fmtN(n)} รายการ` : '') + (tgo ? ' มีกำหนดการ TGO' : '') + (rc ? ' มีงานที่ถึงวันติดต่อใหม่' : '')} aria-current={d === today ? 'date' : undefined}>
                     {Number(d.slice(8))}
-                    {(n > 0 || tgo) && <span className="hm-dots" aria-hidden="true">{n > 0 && <i />}{tgo && <i className="tgo" />}</span>}
+                    {(n > 0 || tgo || rc) && <span className="hm-dots" aria-hidden="true">{n > 0 && <i />}{tgo && <i className="tgo" />}{rc && <i className="rc" />}</span>}
                   </button>
                 );
               })}
             </div>
-            <div className="hm-legend" aria-hidden="true"><span><i />นัด</span><span><i className="tgo" />กำหนดการ TGO</span></div>
+            <div className="hm-legend" aria-hidden="true"><span><i />นัด</span><span><i className="tgo" />กำหนดการ TGO</span>{kept.length > 0 && <span><i className="rc" />ติดต่อใหม่</span>}</div>
             <div className="hm-day" aria-live="polite">
               <div className="hm-sec">
                 <h3>{sel === today ? 'วันนี้ · ' : ''}{WD[dow(sel)]} {dmTh(sel)}</h3>
@@ -208,10 +218,13 @@ export function Home() {
                     </span>
                   </>
                 );
-                // a TGO date has no page of its own here; an appointment opens its day on แผนติดต่อ
-                return x.tgo ? <div key={x.k} className="hm-ap tgo">{body}</div> : <button key={x.k} type="button" className="hm-ap" onClick={() => go('plan', planDayLink(sel))}>{body}</button>;
+                // a TGO date has no page of its own here; a kept job opens the job (เปิดรอบใหม่ is there); an
+                // appointment opens its day on แผนติดต่อ
+                if (x.tgo) return <div key={x.k} className="hm-ap tgo">{body}</div>;
+                if (x.deal) return <button key={x.k} type="button" className="hm-ap rc" onClick={() => set({ deal: x.deal })}>{body}</button>;
+                return <button key={x.k} type="button" className="hm-ap" onClick={() => go('plan', planDayLink(sel))}>{body}</button>;
               })}
-              <button type="button" className="lnk" onClick={() => go('plan', planDayLink(sel))}>{selItems.some((x) => !x.tgo) ? 'เปิดในแผนติดต่อ' : 'เพิ่มนัดในแผนติดต่อ'}</button>
+              <button type="button" className="lnk" onClick={() => go('plan', planDayLink(sel))}>{selItems.some((x) => !x.tgo && !x.deal) ? 'เปิดในแผนติดต่อ' : 'เพิ่มนัดในแผนติดต่อ'}</button>
             </div>
           </section>
         )}
