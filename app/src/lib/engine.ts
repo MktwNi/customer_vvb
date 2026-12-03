@@ -3,7 +3,7 @@
  * monitor/sync state; recomputes statuses for the reference date; persists through
  * storage.ts. React subscribes via `subscribe` / `getVersion` (useSyncExternalStore).
  */
-import { makeProject, type ProjRec, type TemplateId } from './consult';
+import { makeProject, progKey, recToProject, type ProjRec, type TaskProg, type TemplateId } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
@@ -180,6 +180,8 @@ export class GccEngine {
   sheetrev: Record<string, ReviewRec> = {};
   /** งานที่ปรึกษา: the team's consulting projects (cproj/, lib/consult.ts). */
   cproj: Record<string, ProjRec> = {};
+  /** …and their tasks' progress (cproj/<id>/<wbs>), keyed progKey. */
+  cprog: Record<string, TaskProg> = {};
   setSnap: SetSnap | null = null;
   R: Round[] = [];
   sources: unknown[][] = [];
@@ -410,7 +412,7 @@ export class GccEngine {
       if (this.auth === 'connect') this.teamRetry();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -429,6 +431,7 @@ export class GccEngine {
         this.store.get<CertImportRec[]>('certImports'),
         this.store.get<Record<string, ReviewRec>>('sheetrev'),
         this.store.get<Record<string, ProjRec>>('cproj'),
+        this.store.get<Record<string, TaskProg>>('cprog'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -444,6 +447,7 @@ export class GccEngine {
       this.certImports = certImports || [];
       this.sheetrev = sheetrev || {};
       this.cproj = cproj || {};
+      this.cprog = cprog || {};
       this.setSnap = setSnap || null;
       this.sources = sources;
       // migrate free-form notes (older prototype) into the contact log
@@ -3039,13 +3043,35 @@ export class GccEngine {
     this.emit();
     return rec;
   }
-  /** Delete a project and its plan (cs.edit). */
+  /** Delete a project and its plan (cs.edit), its tasks' progress too. */
   deleteProject(id: string) {
     if (!this.can('cs.edit') || !this.cproj[id]) return;
     delete this.cproj[id];
     this.op(keyOf.cproj(id));
+    Object.keys(this.cprog).filter((k) => k.startsWith(id + '/')).forEach((k) => {
+      delete this.cprog[k];
+      this.op('cproj/' + k);
+    });
     this.persist('cproj', this.cproj);
+    this.persist('cprog', this.cprog);
     this.emit();
+  }
+  /** A project as the screens show it, its tasks' progress in (lib/consult.ts recToProject). */
+  projectOf(r: ProjRec) {
+    return recToProject(r, this.cprog);
+  }
+  /** Set a task's progress (0 to 1; cs.edit): false when it may not be set (no such task, no capability). */
+  setTaskProgress(pid: string, wbs: string, pr: number): boolean {
+    const r = this.cproj[pid];
+    if (!this.can('cs.edit') || !r || !r.phases.some((ph) => ph.tasks.some((t) => t.wbs === wbs)) || !isFinite(pr)) return false;
+    const rec: TaskProg = { pr: Math.min(1, Math.max(0, Math.round(pr * 100) / 100)), at: new Date().toISOString(), by: this.me() };
+    const k = progKey(pid, wbs);
+    if (this.cprog[k]?.pr === rec.pr) return true;
+    this.cprog[k] = rec;
+    this.op(keyOf.cprog(pid, wbs), { ...rec });
+    this.persist('cprog', this.cprog);
+    this.emit();
+    return true;
   }
   private salesLog(d: Pick<Deal, 'id' | 'client'>, action: string, detail = '', fixedId = '') {
     const at = new Date().toISOString(), by = this.me();
@@ -5813,7 +5839,7 @@ export class GccEngine {
   }
   /** This browser's shared records as stored (every tab saves there); this tab's copy if unreadable. */
   private async storedShared(): Promise<SharedState> {
-    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj] = await Promise.all([
+    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog] = await Promise.all([
       this.store.get<Partial<Crm>>('crm'),
       this.store.get<Record<string, ContactEdit>>('contacts'),
       this.store.get<Record<string, string>>('dedup'),
@@ -5824,6 +5850,7 @@ export class GccEngine {
       this.store.get<Record<string, TGOSync.TgoRec>>('tgoRecs'),
       this.store.get<Record<string, ReviewRec>>('sheetrev'),
       this.store.get<Record<string, ProjRec>>('cproj'),
+      this.store.get<Record<string, TaskProg>>('cprog'),
     ]);
     // where this tab's own last save failed, the stored copy is older than this tab's: use this tab's
     const ok = (k: string, v: unknown) => !!v && !this.unstored.has(k);
@@ -5838,6 +5865,7 @@ export class GccEngine {
       tgo: ok('tgoRecs', tgo) ? tgo! : this.tgo,
       sheetrev: ok('sheetrev', sheetrev) ? sheetrev! : this.sheetrev,
       cproj: ok('cproj', cproj) ? cproj! : this.cproj,
+      cprog: ok('cprog', cprog) ? cprog! : this.cprog,
     };
   }
   /** The stored queue of a team session: per sheet, and per account when the team signs in (one
@@ -6588,7 +6616,10 @@ export class GccEngine {
     else if (kind === 'contact' || kind === 'stage' || kind === 'owner' || kind === 'watch') w = co();
     else if (kind === 'tgo') w = this.tgo[a] && `ใบรับรอง ${this.tgo[a].cert} ${this.tgo[a].org}`;
     else if (kind === 'sheetrev') w = this.sheetrev[a] && `แถวตรวจทะเบียน ${this.sheetrev[a].cert} ${this.sheetrev[a].org}`;
-    else if (kind === 'cproj') w = this.cproj[a] && `โครงการ ${this.cproj[a].name}`;
+    else if (kind === 'cproj') {
+      const [pid, wbs] = [a.split('/')[0], a.split('/').slice(1).join('/')];
+      w = this.cproj[pid] && (wbs ? `ความคืบหน้างาน ${wbs} โครงการ ${this.cproj[pid].name}` : `โครงการ ${this.cproj[pid].name}`);
+    }
     else if (kind === 'scfg') w = `รายการตั้งค่า ${a}`;
     else if (kind === 'task') w = 'นัดหมาย';
     return w || (k.length > 60 ? k.slice(0, 60) + '…' : k);
@@ -6626,8 +6657,11 @@ export class GccEngine {
       unmark(s.sales);
       return s;
     };
-    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {} };
-    if (fx.cproj) this.store.update<Record<string, ProjRec>>('cproj', (cur) => (cur ? merged({ ...none, cproj: cur }).cproj! : this.cproj)).catch(() => {});
+    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {} };
+    if (fx.cproj) {
+      this.store.update<Record<string, ProjRec>>('cproj', (cur) => (cur ? merged({ ...none, cproj: cur }).cproj! : this.cproj)).catch(() => {});
+      this.store.update<Record<string, TaskProg>>('cprog', (cur) => (cur ? merged({ ...none, cprog: cur }).cprog! : this.cprog)).catch(() => {});
+    }
     if (fx.sheetrev) this.store.update<Record<string, ReviewRec>>('sheetrev', (cur) => (cur ? merged({ ...none, sheetrev: cur }).sheetrev! : this.sheetrev)).catch(() => {});
     if (fx.tgo) this.store.update<Record<string, TGOSync.TgoRec>>('tgoRecs', (cur) => (cur ? merged({ ...none, tgo: cur }).tgo! : this.tgo)).catch(() => {});
     if (fx.crm) this.store.update<Partial<Crm>>('crm', (cur) => (cur ? merged({ ...none, crm: { ...emptyCrm(), ...cur } }).crm : this.crm)).catch(() => {});

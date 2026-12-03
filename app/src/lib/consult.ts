@@ -10,6 +10,10 @@
  * Phase 2 (owner, Dec 2569: เพิ่มโครงการ, pick B): real projects, one record each under cproj/<id> in the team's sheet
  * (team-sync/Code.gs KEY_CAP: written and deleted with cs.edit; pull leaves them out without cs.view). A project starts
  * from a template (newPlan); the samples show only while the team has none.
+ *
+ * Phase 3 (owner, Dec 2569: งานที่ปรึกษา as a system of its own, pick B): a task's progress is a record of its own,
+ * cproj/<id>/<wbs> (TaskProg), so two people updating tasks of one project never write over each other; a project is
+ * กำลังทำ from its first progress and เสร็จ when every task is done (derived, recToProject).
  */
 import { addDays, daysBetween } from './format';
 import { weekStart } from './dateRange';
@@ -299,8 +303,96 @@ export function makeProject(x: { id: string; name: string; client: string; gid: 
   };
 }
 
-/** A record as the screens show a project (no billing yet: the money is its value). */
-export const recToProject = (r: ProjRec): Project => ({
-  id: r.id, name: r.name, client: r.client, owner: r.owner, status: r.status, tpl: r.tpl, priority: '', level: '', phases: r.phases,
-  money: { budget: r.budget, billed: 0, paid: 0, exp: 0 },
-});
+/** A task's progress as the team keeps it (cproj/<project id>/<wbs>): 0 to 1, who set it and when. */
+export interface TaskProg { pr: number; at: string; by: string }
+/** The key of a task's progress among a project's (`<project id>/<wbs>`). */
+export const progKey = (pid: string, wbs: string) => `${pid}/${wbs}`;
+/** The progress steps a person picks (งานของฉัน): 0, a quarter, half, three quarters, done. */
+export const PR_STEPS = [0, 0.25, 0.5, 0.75, 1] as const;
+
+/** A progress record read from the team: null when it does not read. */
+export function toTaskProg(v: unknown): TaskProg | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (typeof o.pr !== 'number' || !isFinite(o.pr)) return null;
+  return { pr: Math.min(1, Math.max(0, Math.round(o.pr * 100) / 100)), at: typeof o.at === 'string' ? o.at.slice(0, 40) : '', by: typeof o.by === 'string' ? o.by.slice(0, 80) : '' };
+}
+
+/**
+ * A record as the screens show a project (no billing yet: the money is its value), its tasks' progress from `prog`
+ * (keyed progKey). Its status follows the work: ยังไม่เริ่ม becomes กำลังทำ once a task has progress, and กำลังทำ or
+ * ยังไม่เริ่ม becomes เสร็จ when every task is done; พักไว้ stays as it was set.
+ */
+export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}): Project {
+  const phases = r.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => {
+    const p = prog[progKey(r.id, t.wbs)];
+    return p ? { ...t, pr: p.pr } : t;
+  }) }));
+  const ts = phases.flatMap((ph) => ph.tasks);
+  let status = r.status;
+  if (status === 'open' || status === 'going') {
+    if (ts.length && ts.every((t) => t.pr >= 1)) status = 'done';
+    else if (ts.some((t) => t.pr > 0)) status = 'going';
+  }
+  return { id: r.id, name: r.name, client: r.client, owner: r.owner, status, tpl: r.tpl, priority: '', level: '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 } };
+}
+
+// ---- the system's pages (tabs/ConsultPages.tsx)
+
+/** A task with where it is: its project and phase. */
+export interface TaskAt { p: Project; ph: Phase; t: Task }
+const tasksAt = (ps: Project[]) => ps.flatMap((p) => p.phases.flatMap((ph) => ph.tasks.map((t) => ({ p, ph, t }))));
+const byEnd = (a: TaskAt, b: TaskAt) => a.t.end.localeCompare(b.t.end) || a.p.name.localeCompare(b.p.name, 'th') || a.t.wbs.localeCompare(b.t.wbs, undefined, { numeric: true });
+
+/** ภาพรวม's "ต้องตามก่อน": the late tasks of the projects under way, then those due by Sunday, the earliest first. */
+export function dashTodo(ps: Project[], today: string): { late: TaskAt[]; week: TaskAt[] } {
+  const going = tasksAt(ps.filter((p) => p.status === 'going'));
+  const sun = addDays(weekStart(today), 6);
+  return {
+    late: going.filter((x) => taskState(x.t, today) === 'late').sort(byEnd),
+    week: going.filter((x) => x.t.pr < 1 && x.t.end >= today && x.t.end <= sun).sort(byEnd),
+  };
+}
+
+/** The deliverables (รายงาน เอกสาร ใบรับรอง) not done yet, due by the end of next month. */
+export function deliverSoon(ps: Project[], today: string): TaskAt[] {
+  const [y, m] = today.split('-').map(Number);
+  const end = new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10); // the last day of next month
+  return tasksAt(ps.filter((p) => p.status !== 'hold' && p.status !== 'done')).filter((x) => x.t.deliver && x.t.pr < 1 && x.t.end <= end).sort(byEnd);
+}
+
+/** งานของฉัน: a person's tasks not done in the projects not finished, as เลยกำหนด, สัปดาห์นี้ (to Sunday) and ถัดไป. */
+export function tasksOf(ps: Project[], who: string, today: string): { late: TaskAt[]; week: TaskAt[]; next: TaskAt[] } {
+  const mine = tasksAt(ps.filter((p) => p.status !== 'done')).filter((x) => x.t.owner === who && x.t.pr < 1);
+  const sun = addDays(weekStart(today), 6);
+  const hold = (x: TaskAt) => x.p.status === 'hold';
+  return {
+    late: mine.filter((x) => !hold(x) && x.t.end < today).sort(byEnd),
+    week: mine.filter((x) => (hold(x) ? x.t.end <= sun : x.t.end >= today && x.t.end <= sun)).sort(byEnd),
+    next: mine.filter((x) => x.t.end > sun).sort(byEnd),
+  };
+}
+
+/** Everyone who has a task in these projects: GCC's people first (the team's names as they are), then the others. */
+export function taskOwners(ps: Project[]): string[] {
+  const ks = [...new Set(tasksAt(ps).map((x) => x.t.owner).filter(Boolean))];
+  const rank = (k: string) => ['gcc', 'client', 'ext', 'tgo'].indexOf(ownerOf(k).group);
+  return ks.sort((a, b) => rank(a) - rank(b) || ownerOf(a).name.localeCompare(ownerOf(b).name, 'th'));
+}
+
+/** แผนงานรวม's window: from the first of the month `back` months before today's, `n` months; where a day falls (0 to 1). */
+export function ganttWindow(today: string, n: number, back: number) {
+  const first = today.slice(0, 7) + '-01';
+  const mo = (k: number) => {
+    const [y, m] = first.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + k, 1));
+    return d.toISOString().slice(0, 10);
+  };
+  const from = mo(-back), to = mo(n - back);
+  const days = daysBetween(from, to);
+  return {
+    from, to,
+    months: Array.from({ length: n }, (_, i) => mo(i - back)),
+    at: (iso: string) => Math.max(0, Math.min(1, daysBetween(from, iso) / days)),
+  };
+}

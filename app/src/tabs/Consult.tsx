@@ -1,11 +1,12 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { useApp, useEngineVersion } from '../state';
+import { scrollTop, useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { NewProject } from '../components/ConsultNew';
+import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
 import { Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, TEMPLATES, dueWords, moneyTotals, ownerOf, projectView, recToProject, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  STATUS_TH, TEMPLATES, dueWords, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
   type OwnerGroup, type Project, type ProjStatus, type Task,
 } from '../lib/consult';
 
@@ -17,33 +18,33 @@ const pctW = (x: number) => `${Math.round(x * 100)}%`;
 const shortDate = (iso: string, today: string) => dmTh(iso) + (iso.slice(0, 4) === today.slice(0, 4) ? '' : ' ' + String(+iso.slice(0, 4) + 543).slice(-2));
 
 /**
- * งานที่ปรึกษา (lib/consult.ts; designs 3A, 3B and 3C on the design canvas): the projects, a project with its plan
- * (แผนโครงการ), and the billing, the module's only page with money (owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่
- * เดียว"), for the accounts that see amounts (view.money).
- * On the UAT copy only. The team's projects (cproj/, engine.projects) for the accounts with ดูงานที่ปรึกษา (cs.view),
- * added from the panel (เพิ่มโครงการ, owner's pick B) with แก้ไขงานที่ปรึกษา (cs.edit); the sample projects show while
- * the team has none, and say so. Billing is the next step: real projects have their value only.
+ * งานที่ปรึกษา, a system of its own (lib/systems.ts; owner's pick B, Dec 2569): its menu (components/Sidebar CS_NAV) opens
+ * ภาพรวม, โครงการ (a project with its plan, แผนโครงการ), แผนงานรวม, งานของฉัน, วางบิลและค่าใช้จ่าย (the module's only page
+ * with money, owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่เดียว", for the accounts that see amounts) and แม่แบบแผนงาน.
+ * On the UAT copy only. The team's projects (cproj/, engine.projects; their tasks' progress, cprog) for the accounts with
+ * ดูงานที่ปรึกษา (cs.view), added (เพิ่มโครงการ, owner's pick B) and updated with แก้ไขงานที่ปรึกษา (cs.edit); the sample
+ * projects show while the team has none, and say so. Billing is the next step: real projects have their value only.
  */
 export function Consult() {
-  const { engine: e, set } = useApp();
+  const { engine: e, ui, set } = useApp();
   const ver = useEngineVersion();
   const today = todayISO();
   const canView = e.can('cs.view'), canEdit = e.can('cs.edit');
   const recs = canView ? e.projects() : [];
   const real = recs.length > 0;
-  const projects = useMemo(() => (real ? recs.map(recToProject) : sampleProjects(today)), [ver, today, real]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [view, setView] = useState<'list' | 'money'>('list');
-  const [pid, setPid] = useState<string | null>(null);
-  const [adding, setAdding] = useState(false);
+  const projects = useMemo(() => (real ? recs.map((r) => e.projectOf(r)) : sampleProjects(today)), [ver, today, real]); // eslint-disable-line react-hooks/exhaustive-deps
   const money = e.can('view.money');
-  const open = projects.find((p) => p.id === pid) || null;
-  const go = (v: 'list' | 'money') => (setPid(null), setView(v));
+  const page = ui.csPage;
+  const open = page === 'list' && ui.csProj ? projects.find((p) => p.id === ui.csProj) || null : null;
+  const openP = (id: string | null) => {
+    set({ csPage: 'list', csProj: id });
+    scrollTop();
+  };
   const del = (id: string) => {
     const p = e.cproj[id];
     if (!p || !window.confirm(`ลบโครงการ “${p.name}” และแผนงานทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
     e.deleteProject(id);
-    setPid(null);
-    set((s) => ({ slToast: { text: `ลบโครงการ ${p.name} แล้ว`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
+    set((s) => ({ csProj: null, slToast: { text: `ลบโครงการ ${p.name} แล้ว`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
   };
 
   if (!canView) {
@@ -62,33 +63,33 @@ export function Consult() {
     );
   }
 
+  const add = canEdit ? () => set({ csAdd: '' }) : undefined;
   return (
     <div className="cs">
-      <div className="cs-bar">
-        <span className="cs-mark" aria-hidden="true"><Icon name="briefcase" /></span>
-        <span className="cs-bar-t">
-          <b>งานที่ปรึกษา</b>
-          <span>{real ? `โมดูลแยกสิทธิ์ · ${fmtN(recs.length)} โครงการของทีม` : canEdit ? 'ข้อมูลตัวอย่าง · กด เพิ่มโครงการ เพื่อเริ่มโครงการจริง' : 'ข้อมูลตัวอย่าง · ทีมยังไม่มีโครงการ'}</span>
-        </span>
-        <nav className="cs-tabs" aria-label="เมนูงานที่ปรึกษา">
-          <button type="button" aria-current={view === 'list' ? 'page' : undefined} onClick={() => go('list')}>โครงการ</button>
-          <button type="button" aria-current={view === 'money' ? 'page' : undefined} onClick={() => go('money')}>วางบิลและค่าใช้จ่าย</button>
-        </nav>
-      </div>
-      {open ? (
-        <ProjectPage p={open} today={today} back={() => setPid(null)} onDelete={real && canEdit ? () => del(open.id) : undefined} />
-      ) : view === 'money' ? (
-        <Finance projects={projects} today={today} money={money} openP={setPid} sample={!real} />
-      ) : (
-        <ProjectList projects={projects} today={today} openP={setPid} toMoney={() => go('money')} onAdd={canEdit ? () => setAdding(true) : undefined} />
+      {!real && (
+        <div className="cs-sample" role="note">
+          <span><b>ข้อมูลตัวอย่าง</b> ทีมยังไม่มีโครงการจริง ทุกหน้าของงานที่ปรึกษาจึงแสดงโครงการตัวอย่างไว้ให้ลองดู{canEdit ? ' กด เพิ่มโครงการ เพื่อเริ่มโครงการจริง' : ''}</span>
+          {add && <button type="button" className="btn" onClick={add}>เพิ่มโครงการ</button>}
+        </div>
       )}
-      {adding && <NewProject onClose={() => setAdding(false)} onMade={(id) => (setAdding(false), setView('list'), setPid(id))} />}
+      {page === 'dash' && <CsDash projects={projects} real={real} today={today} openP={openP} onAdd={add} />}
+      {page === 'list' &&
+        (open ? (
+          <ProjectPage p={open} today={today} back={() => openP(null)} onDelete={real && canEdit ? () => del(open.id) : undefined} />
+        ) : (
+          <ProjectList projects={projects} today={today} openP={openP} toMoney={money ? () => set({ csPage: 'bill' }) : undefined} onAdd={add} />
+        ))}
+      {page === 'gantt' && <CsGantt projects={projects} today={today} openP={openP} />}
+      {page === 'mine' && <CsMine projects={projects} real={real} today={today} openP={openP} />}
+      {page === 'bill' && <Finance projects={projects} today={today} money={money} openP={openP} sample={!real} />}
+      {page === 'tpl' && <CsTpl />}
+      {ui.csAdd != null && <NewProject deal={ui.csAdd} onClose={() => set({ csAdd: null })} onMade={(id) => (set({ csAdd: null }), openP(id))} />}
     </div>
   );
 }
 
 /** 3A: every project of the year, its phase, progress and next task; the team's week; the templates. */
-function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Project[]; today: string; openP: (id: string) => void; toMoney: () => void; onAdd?: () => void }) {
+function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Project[]; today: string; openP: (id: string) => void; toMoney?: () => void; onAdd?: () => void }) {
   const [st, setSt] = useState<StF>('all');
   const [q, setQ] = useState('');
   const views = new Map(projects.map((p) => [p.id, projectView(p, today)]));
@@ -107,7 +108,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
       <div className="cs-h">
         <div>
           <h1 id="page-title">โครงการที่ปรึกษา ปี {year}</h1>
-          <p>แต่ละโครงการใช้แผนจากแม่แบบ CFO หรือ CF-Event กดชื่อโครงการเพื่อดูแผนโครงการ · ยอดเงินอยู่ที่ <button type="button" className="lnk" onClick={toMoney}>วางบิลและค่าใช้จ่าย</button></p>
+          <p>แต่ละโครงการใช้แผนจากแม่แบบ CFO หรือ CF-Event กดชื่อโครงการเพื่อดูแผนโครงการ{toMoney && <> · ยอดเงินอยู่ที่ <button type="button" className="lnk" onClick={toMoney}>วางบิลและค่าใช้จ่าย</button></>}</p>
         </div>
         <input className="fld cs-q" type="search" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาโครงการ ลูกค้า หรือผู้รับผิดชอบ" aria-label="ค้นหาโครงการ" />
         {onAdd && <button type="button" className="btn pri" onClick={onAdd}>เพิ่มโครงการ</button>}

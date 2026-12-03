@@ -5,6 +5,7 @@ import { DateField } from './ui';
 import { TEMPLATES, newPlan, planSpan, type TemplateId } from '../lib/consult';
 import { dealMoney, dealResult, type Deal } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
+import type { GccEngine } from '../lib/engine';
 import { addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 
 /** The Monday after `iso` (a project starts on a working week). */
@@ -13,12 +14,20 @@ const nextMonday = (iso: string) => {
   return addDays(iso, (8 - d) % 7 || 7);
 };
 
+/** Jobs won in the Sales Tracker (YES), still open and not made into a project yet: a project starts from one. */
+export function wonWaiting(e: GccEngine): Deal[] {
+  const used = new Set(e.projects().map((p) => p.deal).filter(Boolean));
+  return Object.values(e.sales.deals)
+    .filter((d) => dealResult(e.sales, d) === 'YES' && d.jobStatus !== 'closed' && !used.has(d.id))
+    .sort((a, b) => a.client.localeCompare(b.client, 'th'));
+}
+
 /**
  * เพิ่มโครงการ (owner's pick B, Dec 2569): a panel on the right. It starts from a job won in the Sales Tracker (its
  * client, ผู้รับผิดชอบ and value filled in) or typed in; a template (CFO or CF-Event) and a start day draw the plan
  * that will be made, phase by phase, before it is. Saved as the team's project (engine.addProject, cproj/).
  */
-export function NewProject({ onClose, onMade }: { onClose: () => void; onMade: (id: string) => void }) {
+export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onClose: () => void; onMade: (id: string) => void }) {
   const { engine: e } = useApp();
   const today = todayISO();
   const ref = useRef<HTMLElement>(null);
@@ -36,12 +45,12 @@ export function NewProject({ onClose, onMade }: { onClose: () => void; onMade: (
     document.addEventListener('keydown', kd, true);
     return () => document.removeEventListener('keydown', kd, true);
   }, []);
-  // jobs won, still open, not made into a project yet
-  const used = new Set(e.projects().map((p) => p.deal).filter(Boolean));
-  const won = useMemo(
-    () => Object.values(e.sales.deals).filter((d) => dealResult(e.sales, d) === 'YES' && d.jobStatus !== 'closed' && !used.has(d.id)).sort((a, b) => a.client.localeCompare(b.client, 'th')),
-    [e], // eslint-disable-line react-hooks/exhaustive-deps
-  );
+  // jobs won, still open, not made into a project yet; the one it was opened from (ภาพรวม's รอเริ่มโครงการ) first
+  const won = useMemo(() => {
+    const w = wonWaiting(e);
+    const i = w.findIndex((d) => d.id === deal);
+    return i > 0 ? [w[i], ...w.slice(0, i), ...w.slice(i + 1)] : w;
+  }, [e, deal]);
   const team = e.crm.team.length ? e.crm.team : [e.me()].filter(Boolean);
   const [from, setFrom] = useState('');
   const [tpl, setTpl] = useState<TemplateId>('cfo');
@@ -61,6 +70,12 @@ export function NewProject({ onClose, onMade }: { onClose: () => void; onMade: (
     const v = m.actual ?? m.forecast;
     setBudget(v != null ? String(Math.round(v)) : '');
   };
+  // opened from a job: that job filled in
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current && deal && e.sales.deals[deal]) pick(deal);
+    first.current = false;
+  }); // eslint-disable-line react-hooks/exhaustive-deps
   const t = TEMPLATES.find((x) => x.id === tpl)!;
   const plan = newPlan(tpl, start, owner);
   const { from: s0, to: s1 } = planSpan(plan);

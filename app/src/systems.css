@@ -1,0 +1,33 @@
+/* The company's systems (lib/systems.ts, owner's pick B, Dec 2569; on the UAT copy): each in its own colour, the
+   whole window's (the canvas, the menu, the open page's tab, the primary buttons); หน้าแรก and Master Plan have no menu
+   beside their pages; the top bar's ระบบงาน grid moves between them. */
+:root[data-sys=consult]{--brand:#0F766E;--brand-deep:#0B5F58;--canvas:#12857A;--link:#0F766E;--hero:#0F766E;--tint:#E7F4F1;--hv2:#D7ECE8}
+:root[data-sys=mp]{--brand:#4F3FB8;--brand-deep:#3F31A0;--canvas:#5B4BC4;--link:#4F3FB8;--hero:#4F3FB8;--tint:#EFEDFB;--hv2:#E1DDF8}
+
+/* no menu: the page takes the window's width, the company's name stays at the left of the top bar */
+.shell.noside{--side-cur:0px}
+.shell.noside .tb-brand{width:auto;justify-content:flex-start;padding-left:24px;padding-right:12px}
+.shell.noside .tb-brand-text{display:flex}
+
+/* the ระบบงาน grid */
+.apps{position:relative}
+.apps-pop{position:absolute;right:0;top:calc(100% + 10px);z-index:60;width:min(420px,calc(100vw - 24px));box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:var(--sh-pop);padding:10px;display:flex;flex-direction:column;gap:6px;color:var(--ink)}
+.apps-h{font-size:var(--fs-meta);color:var(--ink-2);padding:4px 8px}
+.apps-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.apps-i{cursor:pointer;border:0;background:transparent;border-radius:14px;padding:12px 6px 10px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font:inherit;color:var(--ink);text-decoration:none;min-width:0}
+.apps-i b{font-weight:500;font-size:var(--fs-sec);line-height:1.3}
+.apps-i small{font-size:var(--fs-meta);color:var(--ink-2);line-height:1.3}
+@media (hover:hover){.apps-i:not(.off):hover{background:var(--hv)}}
+.apps-i:focus-visible,.apps-home:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.apps-i.cur{background:var(--tint)}
+.apps-i.off{cursor:default}
+.apps-i.off b{color:var(--ink-2)}
+.sys-ic{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center;color:#fff}
+.sys-ic svg{width:22px;height:22px}
+.apps-home{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 8px 6px;font:inherit;font-size:var(--fs-body);color:var(--link)}
+.apps-home svg{width:18px;height:18px}
+@media (max-width:900px){
+  /* the grid stays in the phone's top bar (the other round buttons give way there) */
+  .apps .tb-round{display:flex;color:#fff}
+  .apps-pop{position:fixed;right:12px;top:calc(var(--topbar-h) + 6px)}
+}

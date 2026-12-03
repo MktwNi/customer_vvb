@@ -1,0 +1,102 @@
+import { useRef, useState } from 'react';
+import { useApp, type Tab } from '../state';
+import type { GccEngine } from '../lib/engine';
+import { Icon, type IconName } from './icons';
+import { menuKeys, usePopover } from './usePopover';
+
+/**
+ * The systems of the company (lib/systems.ts; owner's pick B, Dec 2569): their tiles on หน้าแรก and the top bar's
+ * ระบบงาน grid. Each opens for the accounts allowed to use it; one not built yet says so.
+ */
+export type SysId = 'sales' | 'consult' | 'money' | 'mp' | 'verify' | 'event';
+export interface SysDef { key: SysId; name: string; sub: string; icon: IconName; color: string; tab?: Tab }
+export const SYSTEMS: SysDef[] = [
+  { key: 'sales', name: 'ฐานลูกค้าและงานขาย', sub: 'Sales Tracker ผู้ติดต่อ แผนติดต่อ', icon: 'sales', color: '#1F5BD8', tab: 'overview' },
+  { key: 'consult', name: 'งานที่ปรึกษา', sub: 'โครงการ แผนงาน วางบิล', icon: 'briefcase', color: '#0F766E', tab: 'consult' },
+  { key: 'money', name: 'การเงินรวม', sub: 'ยอดเงินของทุกงาน', icon: 'summary', color: '#334155' },
+  { key: 'mp', name: 'Master Plan (CFO)', sub: 'แผนงานรายลูกค้า', icon: 'audit', color: '#5B4BC4', tab: 'mp' },
+  { key: 'verify', name: 'งานทวนสอบ', sub: 'ระบบงาน VVB GCC', icon: 'audit', color: '#B45309' },
+  { key: 'event', name: 'Event', sub: 'ปฏิทินงานและผู้เข้าร่วม', icon: 'ticket', color: '#94A3B8' },
+];
+
+/**
+ * ระบบงานทวนสอบ GCC (owner, Nov 2569: "งานทวนสอบให้ลิงค์ไปที่ ระบบงาน VVB GCC ... แล้วล๊อคสิทธิไว้"): its own site (repo
+ * MktwNi/gcc-case-demo) with its own invited accounts, so its tile only opens the way for the accounts given mp.view here
+ * (the verification work); signing in there is still that system's own ("ไม่ต้องเอาไปรวม ... แยกกันเลย").
+ */
+export const VVB_URL = 'https://mktwni.github.io/gcc-case-demo/app/';
+
+/** A system for this account: open here, a link to its own site, not this account's, or not built yet. */
+export type SysState = 'open' | 'link' | 'locked' | 'soon';
+export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
+  if (k === 'sales') return 'open';
+  if (k === 'consult') return e.can('cs.view') ? 'open' : 'locked';
+  if (k === 'mp') return e.can('mp.view') ? 'open' : 'locked';
+  if (k === 'verify') return e.can('mp.view') ? 'link' : 'locked';
+  return 'soon'; // การเงินรวม (next), Event
+}
+
+/** Open a system (its first page) or, locked, ask for it where this account can ask. */
+export function useOpenSystem() {
+  const { engine: e, go, set } = useApp();
+  const canAsk = !!e.session && e.rolesLive;
+  return {
+    canAsk,
+    open: (s: SysDef) => {
+      const st = sysState(e, s.key);
+      if (st === 'open' && s.tab) go(s.tab);
+      else if (st === 'locked' && canAsk) set({ acctDlg: 'request', reqInit: { k: 'caps' } });
+    },
+  };
+}
+
+/** The top bar's ระบบงาน grid: every system, the one open marked; หน้าแรก under them. */
+export function AppGrid({ cur }: { cur: SysId }) {
+  const { engine: e, go } = useApp();
+  const { open: openSys, canAsk } = useOpenSystem();
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  usePopover(open, () => setOpen(false), btn, pop);
+  return (
+    <div className="apps">
+      <button ref={btn} type="button" className="tb-round" aria-label="สลับระบบงาน" title="สลับระบบงาน" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="overview" />
+      </button>
+      {open && (
+        <div ref={pop} className="apps-pop" role="menu" aria-label="ระบบงาน" onKeyDown={menuKeys}>
+          <span className="apps-h">ระบบงาน GCC</span>
+          <div className="apps-grid">
+            {SYSTEMS.map((s) => {
+              const st = sysState(e, s.key);
+              const here = s.key === cur;
+              const body = (
+                <>
+                  <span className="sys-ic" style={{ background: st === 'soon' || st === 'locked' ? '#A7B1C2' : s.color }}><Icon name={st === 'locked' ? 'lock' : s.icon} /></span>
+                  <b>{s.name}</b>
+                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (canAsk ? 'ยังไม่มีสิทธิ์ · ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
+                </>
+              );
+              if (st === 'link')
+                return <a key={s.key} role="menuitem" className="apps-i" href={VVB_URL} target="_blank" rel="noopener" onClick={() => setOpen(false)}>{body}</a>;
+              const off = st === 'soon' || (st === 'locked' && !canAsk);
+              return (
+                <button key={s.key} type="button" role="menuitem" className={'apps-i' + (here ? ' cur' : '') + (off ? ' off' : '')} aria-disabled={off || undefined} aria-current={here || undefined} onClick={() => {
+                  if (off) return;
+                  setOpen(false);
+                  if (!here) openSys(s);
+                }}>
+                  {body}
+                </button>
+              );
+            })}
+          </div>
+          <button type="button" role="menuitem" className="apps-home" onClick={() => (setOpen(false), go('home'))}>
+            <Icon name="home" />
+            ไปหน้าแรก
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

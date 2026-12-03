@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { makeProject, toProjRec } from './consult';
+import { dashTodo, ganttWindow, makeProject, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg } from './consult';
 import type { Dataset, RoundRaw } from './types';
 
 const call = (s: GasSim, tok: string, action: string, extra: Record<string, unknown> = {}) => s.post({ action, cv: 5, tok, ...extra });
@@ -44,6 +44,57 @@ describe('a project record', () => {
   });
 });
 
+describe("a task's progress", () => {
+  const p = () => proj('p1');
+  it('reads back clamped, and one that does not read is no progress', () => {
+    expect(toTaskProg({ pr: 0.5, at: 'x', by: 'y' })).toEqual({ pr: 0.5, at: 'x', by: 'y' });
+    expect(toTaskProg({ pr: 3 })).toMatchObject({ pr: 1 });
+    expect(toTaskProg({ pr: -1 })).toMatchObject({ pr: 0 });
+    expect(toTaskProg({ pr: 'half' })).toBeNull();
+    expect(toTaskProg(null)).toBeNull();
+  });
+  it('is laid on its task; a project is กำลังทำ from its first progress and เสร็จ when every task is done; พักไว้ stays', () => {
+    const r = p();
+    expect(recToProject(r).status).toBe('open');
+    const one = { [progKey('p1', '1.1')]: { pr: 0.5, at: '', by: '' } };
+    const v = recToProject(r, one);
+    expect(v.status).toBe('going');
+    expect(v.phases[0].tasks.find((t) => t.wbs === '1.1')!.pr).toBe(0.5);
+    expect(r.phases[0].tasks.find((t) => t.wbs === '1.1')!.pr).toBe(0); // the record itself is left as it was
+    const all = Object.fromEntries(r.phases.flatMap((ph) => ph.tasks).map((t) => [progKey('p1', t.wbs), { pr: 1, at: '', by: '' }]));
+    expect(recToProject(r, all).status).toBe('done');
+    expect(recToProject({ ...r, status: 'hold' }, one).status).toBe('hold');
+  });
+});
+
+describe('the pages of งานที่ปรึกษา', () => {
+  // the plan starts on 7 Dec 2569; on 26 Dec its first tasks are late
+  const today = '2026-12-26';
+  const r = proj('p1');
+  const going = recToProject(r, { [progKey('p1', '1.1')]: { pr: 1, at: '', by: '' } });
+  it('ต้องตามก่อน: the late tasks of the projects under way, then those due by Sunday', () => {
+    const { late, week } = dashTodo([going], today);
+    expect(late.length).toBeGreaterThan(0);
+    expect(late.every((x) => x.t.end < today && x.t.pr < 1)).toBe(true);
+    expect(week.every((x) => x.t.end >= today && x.t.end <= '2026-12-27')).toBe(true);
+    expect(dashTodo([recToProject(r)], today).late).toEqual([]); // not started: nothing to chase yet
+  });
+  it("งานของฉัน: a person's tasks not done, late first; the consultant is among the owners", () => {
+    const t = tasksOf([going], 'หมิว', today);
+    const n = going.phases.flatMap((ph) => ph.tasks).filter((x) => x.owner === 'หมิว' && x.pr < 1).length;
+    expect(t.late.length + t.week.length + t.next.length).toBe(n);
+    expect(taskOwners([going])).toContain('หมิว');
+    expect(taskOwners([going]).indexOf('หมิว')).toBeLessThan(taskOwners([going]).indexOf('org')); // GCC's people first
+  });
+  it('แผนงานรวม: the window from the first of the month, months back', () => {
+    const w = ganttWindow('2026-12-03', 6, 2);
+    expect([w.from, w.to]).toEqual(['2026-10-01', '2027-04-01']);
+    expect(w.months).toEqual(['2026-10-01', '2026-11-01', '2026-12-01', '2027-01-01', '2027-02-01', '2027-03-01']);
+    expect(w.at('2026-10-01')).toBe(0);
+    expect(w.at('2030-01-01')).toBe(1);
+  });
+});
+
 describe('who may see and change projects in the team script', () => {
   it('an admin writes; sales and viewer accounts get it as a deletion and may not write or delete', () => {
     const s = createGasSim({ kdfIter: 1000 });
@@ -66,6 +117,12 @@ describe('who may see and change projects in the team script', () => {
     // nothing changed for the admin
     const all = (call(s, admin, 'pull', { since: 0 }).rows as { k: string; del?: boolean }[]).filter((r) => r.k.startsWith('cproj/'));
     expect(all.map((r) => [r.k, !!r.del])).toEqual([['cproj/p1', false]]);
+    // a task's progress is the project's: written with cs.edit, kept from those without cs.view
+    expect(call(s, admin, 'push', { ops: [{ k: 'cproj/p1/1.1', v: { pr: 0.5, at: 'x', by: 'หัวหน้า' } }] })).toMatchObject({ ok: true, denied: [] });
+    expect(call(s, sales, 'push', { ops: [{ k: 'cproj/p1/1.2', v: { pr: 1, at: 'x', by: 'x' } }] }).denied).toEqual(['cproj/p1/1.2']);
+    const prog = (call(s, sales, 'pull', { since: 0 }).rows as { k: string; v: unknown; del?: boolean }[]).find((r) => r.k === 'cproj/p1/1.1');
+    expect(prog?.del).toBe(true);
+    expect(JSON.stringify(prog)).not.toContain('หัวหน้า');
   });
   it('a grant of cs.view lets an account read them; cs.edit lets it write', () => {
     const s = createGasSim({ kdfIter: 1000 });
@@ -118,10 +175,30 @@ describe('from one browser to another', () => {
     await A.teamSync();
     await B.teamSync();
     expect(B.projects().map((x) => [x.name, x.budget, x.phases.flatMap((ph) => ph.tasks).length])).toEqual([['บริษัท ข · CFO', 120000, 25]]);
+    // a task's progress, set on B, comes to A on its own: the project is กำลังทำ there
+    expect(B.setTaskProgress(p!.id, '1.1', 0.5)).toBe(true);
+    expect(B.setTaskProgress(p!.id, '9.9', 0.5)).toBe(false); // no such task
+    await B.teamSync();
+    await A.teamSync();
+    const onA = A.projectOf(A.projects()[0]);
+    expect(onA.status).toBe('going');
+    expect(onA.phases[0].tasks.find((t) => t.wbs === '1.1')!.pr).toBe(0.5);
+    // two people on two tasks of one project at once: neither writes over the other
+    A.setTaskProgress(p!.id, '1.2', 1);
+    B.setTaskProgress(p!.id, '1.3', 0.25);
+    await A.teamSync();
+    await B.teamSync();
+    await A.teamSync();
+    for (const E of [A, B]) {
+      const ts = E.projectOf(E.projects()[0]).phases[0].tasks;
+      expect(['1.1', '1.2', '1.3'].map((w) => ts.find((t) => t.wbs === w)!.pr)).toEqual([0.5, 1, 0.25]);
+    }
+    // deleting the project takes its tasks' progress with it
     A.deleteProject(p!.id);
     await A.teamSync();
     await B.teamSync();
     expect(B.projects()).toEqual([]);
+    expect(Object.keys(B.cprog)).toEqual([]);
   });
   it('a client is needed', () => {
     expect(A.addProject({ name: '', client: '  ', gid: null, deal: '', owner: '', tpl: 'cfo', start: '2026-12-14', budget: 0 })).toBeNull();

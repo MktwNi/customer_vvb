@@ -1,0 +1,350 @@
+import { useState } from 'react';
+import { useApp } from '../state';
+import { Segmented, Status, type StatusKind } from '../components/ui';
+import { wonWaiting } from '../components/ConsultNew';
+import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
+import { dealMoney } from '../lib/sales';
+import {
+  PR_STEPS, STATUS_TH, TEMPLATES, dashTodo, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, projectView, taskOwners, taskState, tasksOf,
+  templateOf, weekLoad, type Project, type ProjStatus, type TaskAt, type TemplateId,
+} from '../lib/consult';
+
+/**
+ * งานที่ปรึกษา's pages besides โครงการ and วางบิล (tabs/Consult.tsx; the designs the owner took, Dec 2569: "แบบ 1 ครับแล้ว
+ * เขียนเริ่มทำได้เลย UAT ก่อน"): ภาพรวม, แผนงานรวม, งานของฉัน and แม่แบบแผนงาน, all read from the projects shown (the team's,
+ * or the samples while it has none).
+ */
+
+const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'warn', open: 'neutral', hold: 'bad', done: 'ok' };
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const Own = ({ k, tpl }: { k: string; tpl?: boolean }) => {
+  const o = ownerOf(k);
+  return <span className={'cs-own ' + o.group}>{tpl && k === 'cb' ? 'ที่ปรึกษาของโครงการ' : o.name}</span>;
+};
+const byP = (xs: TaskAt[]) => new Set(xs.map((x) => x.p.id)).size;
+
+/** A task in a list: where it is, who does it, when it is due; opens its project. */
+function TaskRow({ x, today, openP, who = true }: { x: TaskAt; today: string; openP: (id: string) => void; who?: boolean }) {
+  const late = taskState(x.t, today, x.p.status === 'hold') === 'late';
+  return (
+    <button type="button" className="csx-task" onClick={() => openP(x.p.id)}>
+      <i className={'csx-dot' + (late ? ' late' : '')} aria-hidden="true" />
+      <span className="csx-tt"><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} · ช่วงที่ {x.ph.no}</small></span>
+      {who && <Own k={x.t.owner} />}
+      <span className={'csx-due' + (late ? ' late' : '')}>{dueWords(x.t.end, today)}</span>
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- ภาพรวม
+
+export function CsDash({ projects, real, today, openP, onAdd }: { projects: Project[]; real: boolean; today: string; openP: (id: string) => void; onAdd?: () => void }) {
+  const { engine: e, set } = useApp();
+  const going = projects.filter((p) => p.status === 'going');
+  const { late, week } = dashTodo(projects, today);
+  const deliver = deliverSoon(projects, today);
+  const todo = [...late, ...week];
+  const load = weekLoad(projects, today);
+  const loadMax = Math.max(1, ...load.map((x) => x.n));
+  // jobs won in the Sales Tracker waiting to start (with the team's projects: the samples are no one's jobs)
+  const won = real || e.projects().length === 0 ? wonWaiting(e) : [];
+  const money = e.can('view.money');
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      <div className="cs-h">
+        <div>
+          <h1 id="page-title">ภาพรวมงานที่ปรึกษา</h1>
+          <p>{isoTh(today)} · งานที่ต้องตาม ความคืบหน้าของแต่ละโครงการ และงานที่ได้จาก Sales Tracker ที่รอเริ่ม</p>
+        </div>
+        {onAdd && <button type="button" className="btn pri" onClick={onAdd}>เพิ่มโครงการ</button>}
+      </div>
+      <section className="cs-kpis" aria-label="ภาพรวม">
+        <div className="cs-kpi hero"><span>กำลังทำ</span><b>{fmtN(going.length)}</b><small>โครงการ</small></div>
+        <div className={'cs-kpi' + (late.length ? ' late' : '')}><span>งานเลยกำหนด</span><b>{fmtN(late.length)}</b><small>{late.length ? `งาน ใน ${fmtN(byP(late))} โครงการ` : 'งาน'}</small></div>
+        <div className="cs-kpi"><span>ถึงกำหนดสัปดาห์นี้</span><b>{fmtN(week.length)}</b><small>งาน ถึงวันอาทิตย์</small></div>
+        <div className="cs-kpi"><span>ส่งมอบภายในเดือนหน้า</span><b>{fmtN(deliver.length)}</b><small>รายงาน เอกสาร และใบรับรอง</small></div>
+      </section>
+      <div className="cs-grid">
+        <div className="csx-col">
+          <section className="card cs-card" aria-labelledby="csx-todo-t">
+            <div className="cs-sec">
+              <h2 id="csx-todo-t">ต้องตามก่อน</h2>
+              <button type="button" className="lnk" onClick={() => set({ csPage: 'mine' })}>ดูงานของฉัน</button>
+            </div>
+            <p className="cs-note">งานที่เลยกำหนดและถึงกำหนดสัปดาห์นี้ ของโครงการที่กำลังทำ</p>
+            {todo.length ? (all ? todo : todo.slice(0, 8)).map((x) => <TaskRow key={x.p.id + x.t.wbs} x={x} today={today} openP={openP} />) : <p className="cs-empty">ไม่มีงานเลยกำหนดหรือถึงกำหนดสัปดาห์นี้</p>}
+            {todo.length > 8 && <button type="button" className="lnk csx-more" onClick={() => setAll(!all)}>{all ? 'แสดงน้อยลง' : `แสดงทั้งหมด ${fmtN(todo.length)} งาน`}</button>}
+          </section>
+          <section className="card cs-card" aria-labelledby="csx-going-t">
+            <div className="cs-sec">
+              <h2 id="csx-going-t">โครงการที่กำลังทำ</h2>
+              <button type="button" className="lnk" onClick={() => set({ csPage: 'gantt' })}>ดูแผนงานรวม</button>
+            </div>
+            {going.length ? going.map((p) => {
+              const v = projectView(p, today);
+              return (
+                <button type="button" className="csx-prog" key={p.id} onClick={() => openP(p.id)}>
+                  <span className="csx-tt"><b className="csx-link">{p.name}</b><small>{ownerOf(p.owner).name} · ช่วงที่ {fmtN(Math.min(v.phaseNow, v.phases.length))} {v.phases[v.phaseNow - 1]?.short || ''}</small></span>
+                  <span className="cs-dots" aria-hidden="true">{v.phases.map((ph) => <i key={ph.no} className={ph.state === 'done' ? 'done' : ph.no === v.phaseNow ? 'now' : ''} />)}</span>
+                  <span className="cs-meter" aria-hidden="true"><i style={{ width: pct(v.progress) }} /></span>
+                  <b className="csx-num">{pct(v.progress)}</b>
+                </button>
+              );
+            }) : <p className="cs-empty">ยังไม่มีโครงการที่กำลังทำ โครงการเริ่มนับเป็นกำลังทำเมื่อมีงานแรกที่บันทึกความคืบหน้า</p>}
+          </section>
+        </div>
+        <aside className="cs-side">
+          {won.length > 0 && (
+            <section className="card cs-card" aria-labelledby="csx-won-t">
+              <h2 id="csx-won-t">รอเริ่มโครงการ</h2>
+              <p className="cs-note">งานที่ได้ (YES) ใน Sales Tracker ที่ยังไม่ได้เริ่มเป็นโครงการ</p>
+              {won.slice(0, 6).map((d) => {
+                const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
+                return (
+                  <div className="csx-won" key={d.id}>
+                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' · ')}</small></span>
+                    {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
+                  </div>
+                );
+              })}
+              {won.length > 6 && <small className="cs-note">และอีก {fmtN(won.length - 6)} งาน (เลือกได้ในเพิ่มโครงการ)</small>}
+            </section>
+          )}
+          <section className="card cs-card" aria-labelledby="csx-load-t">
+            <h2 id="csx-load-t">งานของทีมสัปดาห์นี้</h2>
+            <p className="cs-note">งานที่ยังไม่เสร็จในสัปดาห์นี้ (จันทร์ถึงอาทิตย์) ของโครงการที่กำลังทำ</p>
+            {load.length ? load.map((x) => (
+              <div className="cs-load" key={x.owner}>
+                <span>{x.name}</span><b>{fmtN(x.n)} งาน</b>
+                <span className="cs-meter" aria-hidden="true"><i style={{ width: `${(x.n / loadMax) * 100}%` }} /></span>
+              </div>
+            )) : <p className="cs-empty">สัปดาห์นี้ไม่มีงานของทีม</p>}
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- แผนงานรวม
+
+const SPANS = { '3': 1, '6': 2, '12': 3 } as const;
+
+export function CsGantt({ projects, today, openP }: { projects: Project[]; today: string; openP: (id: string) => void }) {
+  const [span, setSpan] = useState<keyof typeof SPANS>('6');
+  const [done, setDone] = useState(false);
+  const W = ganttWindow(today, +span, SPANS[span]);
+  const rows = projects
+    .filter((p) => done || p.status !== 'done')
+    .map((p) => ({ p, v: projectView(p, today) }))
+    .sort((a, b) => a.v.from.localeCompare(b.v.from) || a.p.name.localeCompare(b.p.name, 'th'));
+  const nDone = projects.filter((p) => p.status === 'done').length;
+  const yy = (iso: string) => String(+iso.slice(0, 4) + 543).slice(-2);
+  return (
+    <>
+      <div className="cs-h">
+        <div>
+          <h1 id="page-title">แผนงานรวม</h1>
+          <p>ทุกโครงการบนเส้นเวลาเดียวกัน แถบคือช่วงงาน เส้นแดงคือวันนี้ จุดคือวันส่งมอบรายงานหรือเอกสาร กดชื่อโครงการเพื่อดูแผนโครงการ</p>
+        </div>
+        <Segmented label="ช่วงเวลา" value={span} onChange={setSpan} options={[{ v: '3', label: '3 เดือน' }, { v: '6', label: '6 เดือน' }, { v: '12', label: '12 เดือน' }]} />
+      </div>
+      <section className="card cs-card" aria-labelledby="csx-g-t">
+        <div className="cs-sec">
+          <h2 id="csx-g-t" className="sr-only">แผนงานรวม</h2>
+          <div className="csx-legend" aria-hidden="true">
+            <span><i className="done" />ช่วงที่เสร็จแล้ว</span><span><i className="now" />ช่วงที่กำลังทำ</span><span><i className="todo" />ยังไม่เริ่ม</span><span><i className="late" />มีงานเลยกำหนด</span><span><i className="dl" />ส่งมอบ</span>
+          </div>
+          {nDone > 0 && (
+            <label className="csx-check"><input type="checkbox" checked={done} onChange={(ev) => setDone(ev.target.checked)} /> แสดงโครงการที่เสร็จแล้ว ({fmtN(nDone)})</label>
+          )}
+        </div>
+        <div className="csx-gwrap">
+          <div className="csx-gantt" role="table" aria-label={`แผนงานรวม ${TH_M[+W.months[0].slice(5, 7) - 1]} ถึง ${TH_M[+W.months[W.months.length - 1].slice(5, 7) - 1]}`}>
+            <div className="csx-g-h" role="row">
+              <span className="csx-g-name" role="columnheader">โครงการ</span>
+              <span className="csx-g-track" role="columnheader">
+                {W.months.map((mo, i) => (
+                  <span key={mo} className="csx-g-m" style={{ left: `${W.at(mo) * 100}%` }}>
+                    {TH_M[+mo.slice(5, 7) - 1]}{i === 0 || mo.slice(5, 7) === '01' ? ' ' + yy(mo) : ''}
+                  </span>
+                ))}
+              </span>
+            </div>
+            {rows.map(({ p, v }) => (
+              <div className="csx-g-row" role="row" key={p.id}>
+                <span className="csx-g-name" role="rowheader">
+                  <button type="button" className="lnk csx-link" onClick={() => openP(p.id)}>{p.name}</button>
+                  <small>{ownerOf(p.owner).name} <Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status></small>
+                </span>
+                <span className="csx-g-track" role="cell" aria-label={`${isoTh(v.from)} ถึง ${isoTh(v.to)}`}>
+                  {W.months.map((mo) => <i key={mo} className="csx-g-grid" style={{ left: `${W.at(mo) * 100}%` }} aria-hidden="true" />)}
+                  {v.phases.map((ph) => {
+                    const a = W.at(ph.from), b = W.at(addDays(ph.to, 1));
+                    if (b <= 0 || a >= 1 || b - a <= 0) return null;
+                    const lateHere = p.status !== 'hold' && p.phases[ph.no - 1].tasks.some((t) => taskState(t, today) === 'late');
+                    const cls = lateHere ? 'late' : ph.state === 'done' ? 'done' : ph.state === 'now' && p.status === 'going' ? 'now' : 'todo';
+                    return (
+                      <span key={ph.no} className={'csx-g-bar ' + cls} style={{ left: `${a * 100}%`, width: `max(6px, ${(b - a) * 100}%)` }} title={`${ph.no}. ${ph.short} ${dmTh(ph.from)} ถึง ${dmTh(ph.to)}`}>
+                        {b - a > 0.09 && <em>{ph.no}. {ph.short}</em>}
+                      </span>
+                    );
+                  })}
+                  {p.phases.flatMap((ph) => ph.tasks).filter((t) => t.deliver).map((t) => {
+                    const x = W.at(t.end);
+                    return x > 0 && x < 1 ? <i key={t.wbs} className={'csx-g-dl' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${x * 100}%` }} title={`${t.wbs} ${t.name} ${dmTh(t.end)}`} aria-hidden="true" /> : null;
+                  })}
+                </span>
+              </div>
+            ))}
+            {!rows.length && <p className="cs-empty">ไม่มีโครงการในช่วงนี้</p>}
+            <i className="csx-g-today" style={{ left: `calc(var(--g-name) + (100% - var(--g-name)) * ${W.at(today)})` }} aria-hidden="true" />
+          </div>
+        </div>
+      </section>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- งานของฉัน
+
+type MineF = 'all' | 'late' | 'week' | 'next';
+
+export function CsMine({ projects, real, today, openP }: { projects: Project[]; real: boolean; today: string; openP: (id: string) => void }) {
+  const { engine: e, set } = useApp();
+  const me = e.me();
+  const owners = taskOwners(projects.filter((p) => p.status !== 'done'));
+  const [who, setWho] = useState(() => (owners.includes(me) ? me : owners.find((k) => ownerOf(k).group === 'gcc') || owners[0] || ''));
+  const [f, setF] = useState<MineF>('all');
+  // tasks marked done here: they leave the list, so they stay under เพิ่งทำเสร็จ to be put back
+  const [recent, setRecent] = useState<{ x: TaskAt; prev: number }[]>([]);
+  const edit = real && e.can('cs.edit');
+  const T = tasksOf(projects, who, today);
+  const groups: [Exclude<MineF, 'all'>, string, TaskAt[]][] = [['late', 'เลยกำหนด', T.late], ['week', 'สัปดาห์นี้', T.week], ['next', 'ถัดไป', T.next]];
+  const setPr = (x: TaskAt, v: number) => {
+    if (!edit) return;
+    const prev = x.t.pr;
+    if (!e.setTaskProgress(x.p.id, x.t.wbs, v)) return;
+    if (v >= 1) {
+      setRecent((r) => [{ x, prev }, ...r.filter((y) => y.x.p.id !== x.p.id || y.x.t.wbs !== x.t.wbs)].slice(0, 5));
+      set((s) => ({ slToast: { text: `บันทึกว่าเสร็จแล้ว: ${x.t.wbs} ${x.t.name}`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
+    }
+  };
+  const undo = (y: { x: TaskAt; prev: number }) => {
+    if (e.setTaskProgress(y.x.p.id, y.x.t.wbs, y.prev)) setRecent((r) => r.filter((z) => z !== y));
+  };
+  return (
+    <>
+      <div className="cs-h">
+        <div>
+          <h1 id="page-title">งานของฉัน</h1>
+          <p>งานที่ยังไม่เสร็จของ {ownerOf(who).name || 'คุณ'} ในทุกโครงการ{edit ? ' · กดวงกลมเมื่องานเสร็จ หรือเลือกความคืบหน้า' : ''}</p>
+        </div>
+        {owners.length > 0 && (
+          <label className="csx-who">
+            <span>ดูงานของ</span>
+            <select className="fld" value={who} onChange={(ev) => (setWho(ev.target.value), setRecent([]))}>
+              {owners.map((k) => <option key={k} value={k}>{ownerOf(k).name}{k === me ? ' (ฉัน)' : ''}</option>)}
+            </select>
+          </label>
+        )}
+      </div>
+      {!edit && <p className="cs-note">{real ? 'บัญชีนี้ดูได้อย่างเดียว การบันทึกความคืบหน้าต้องมีสิทธิ์ แก้ไขงานที่ปรึกษา' : 'โครงการตัวอย่าง: บันทึกความคืบหน้าได้เมื่อทีมมีโครงการจริง'}</p>}
+      <Segmented
+        label="แสดง"
+        value={f}
+        onChange={setF}
+        options={[{ v: 'all', label: 'ทั้งหมด', n: T.late.length + T.week.length + T.next.length }, ...groups.map(([k, l, xs]) => ({ v: k, label: l, n: xs.length, od: k === 'late' && xs.length > 0 }))]}
+      />
+      {groups.filter(([k, , xs]) => (f === 'all' || f === k) && xs.length).map(([k, l, xs]) => (
+        <section className="card cs-card" key={k} aria-label={l}>
+          <h2 className={k === 'late' ? 'csx-late-h' : ''}>{l} <small>{fmtN(xs.length)} งาน</small></h2>
+          {xs.map((x) => (
+            <div className="csx-mine" key={x.p.id + x.t.wbs}>
+              <button type="button" className="csx-chk" disabled={!edit} onClick={() => setPr(x, 1)} aria-label={`ทำเครื่องหมายว่า ${x.t.wbs} ${x.t.name} เสร็จ`} title={edit ? 'งานนี้เสร็จแล้ว' : undefined} />
+              <button type="button" className="csx-tt csx-open" onClick={() => openP(x.p.id)}><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} · ช่วงที่ {x.ph.no} {x.ph.short}</small></button>
+              <span className="csx-dates">{dmTh(x.t.start)}{x.t.start !== x.t.end ? ` ถึง ${dmTh(x.t.end)}` : ''}</span>
+              <span className="csx-pr" role="group" aria-label={`ความคืบหน้า ${x.t.wbs}`}>
+                {PR_STEPS.filter((v) => v < 1).map((v) => (
+                  <button key={v} type="button" disabled={!edit} aria-pressed={Math.round(x.t.pr * 100) === v * 100} onClick={() => setPr(x, v)}>{pct(v)}</button>
+                ))}
+              </span>
+              <span className={'csx-due' + (k === 'late' ? ' late' : '')}>{x.p.status === 'hold' ? 'โครงการพักไว้' : dueWords(x.t.end, today)}</span>
+            </div>
+          ))}
+        </section>
+      ))}
+      {!T.late.length && !T.week.length && !T.next.length && <p className="cs-empty">{who ? 'ไม่มีงานที่ยังไม่เสร็จ' : 'ยังไม่มีงานในโครงการ'}</p>}
+      {recent.length > 0 && (
+        <section className="card cs-card" aria-label="เพิ่งทำเสร็จ">
+          <h2>เพิ่งทำเสร็จ</h2>
+          {recent.map((y) => (
+            <div className="csx-mine done" key={y.x.p.id + y.x.t.wbs}>
+              <span className="csx-chk on" aria-hidden="true" />
+              <span className="csx-tt"><b>{y.x.t.wbs} {y.x.t.name}</b><small>{y.x.p.name}</small></span>
+              <button type="button" className="lnk" onClick={() => undo(y)}>เลิกทำ</button>
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- แม่แบบแผนงาน
+
+export function CsTpl() {
+  const [id, setId] = useState<TemplateId>('cfo');
+  const plan = newPlan(id, '2027-01-04', 'cb');
+  const ts = plan.flatMap((p) => p.tasks);
+  const first = ts.map((t) => t.start).sort()[0];
+  const last = ts.map((t) => t.end).sort().pop()!;
+  const t = templateOf(id);
+  const months = Math.max(1, Math.round(daysBetween(first, last) / 30));
+  return (
+    <>
+      <div className="cs-h">
+        <div>
+          <h1 id="page-title">แม่แบบแผนงาน</h1>
+          <p>แผนตั้งต้นของโครงการใหม่: เลือกแม่แบบตอนเพิ่มโครงการ แล้วระบบเลื่อนวันของทุกงานตามวันเริ่ม งานของ ที่ปรึกษาของโครงการ ไปเป็นของผู้รับผิดชอบที่เลือก</p>
+        </div>
+      </div>
+      <div className="csx-tpl">
+        <div className="csx-tpl-list" role="radiogroup" aria-label="แม่แบบ">
+          {TEMPLATES.map((x) => (
+            <label key={x.id} className={'cn-card' + (x.id === id ? ' on' : '')}>
+              <input type="radio" name="csx-tpl" checked={x.id === id} onChange={() => setId(x.id)} />
+              <b>{x.code}</b>
+              <span>{fmtN(x.phases)} ช่วง · {fmtN(x.tasks)} งาน</span>
+              <small>{x.title}</small>
+            </label>
+          ))}
+        </div>
+        <section className="card cs-card" aria-labelledby="csx-tpl-t">
+          <div>
+            <h2 id="csx-tpl-t">{t.title}</h2>
+            <p className="cs-note">{fmtN(t.phases)} ช่วง {fmtN(t.tasks)} งาน · ระยะรวมประมาณ {fmtN(months)} เดือน · วันที่นับจากวันเริ่มงานของโครงการ</p>
+          </div>
+          <div className="csx-tt-tbl" role="table" aria-label={`งานในแม่แบบ ${t.code}`}>
+            <div className="csx-tt-r csx-tt-th" role="row"><span role="columnheader">WBS</span><span role="columnheader">งาน</span><span role="columnheader">ผู้รับผิดชอบ</span><span role="columnheader">เริ่ม</span><span role="columnheader">ระยะ</span></div>
+            {plan.map((ph) => (
+              <div key={ph.no} role="rowgroup">
+                <div className="csx-tt-ph" role="row"><span role="cell">{ph.no}. {ph.name}</span></div>
+                {ph.tasks.map((x) => (
+                  <div className="csx-tt-r" role="row" key={x.wbs}>
+                    <span role="cell">{x.wbs}</span>
+                    <span role="cell">{x.name}{x.deliver && <em className="csx-dl">ส่งมอบ</em>}</span>
+                    <span role="cell"><Own k={x.owner} tpl /></span>
+                    <span role="cell">วันที่ {fmtN(daysBetween(first, x.start) + 1)}</span>
+                    <span role="cell">{fmtN(daysBetween(x.start, x.end) + 1)} วัน</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </>
+  );
+}

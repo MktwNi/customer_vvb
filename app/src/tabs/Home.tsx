@@ -1,41 +1,28 @@
 import { useState } from 'react';
-import { useApp, useEngineVersion, type Tab } from '../state';
-import { NAV, pageOk } from '../components/Sidebar';
-import { Icon, type IconName } from '../components/icons';
+import { useApp, useEngineVersion } from '../state';
+import { Icon } from '../components/icons';
+import { SYSTEMS, VVB_URL, sysState, useOpenSystem, type SysId } from '../components/Systems';
 import { TT } from '../lib/constants';
 import { TH_M, addDays, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
 import { recontactOf } from '../lib/recontact';
-
-/**
- * ระบบงานทวนสอบ GCC (owner, Nov 2569: "งานทวนสอบให้ลิงค์ไปที่ ระบบงาน VVB GCC ... แล้วล๊อคสิทธิไว้"): its own
- * site (repo MktwNi/gcc-case-demo) with its own invited accounts, so the tile only opens the way for the
- * accounts given mp.view here (the verification work); signing in there is still that system's own.
- * A link, not a page of this site: the two systems stay apart (owner, Nov 2569, "ไม่ต้องเอาไปรวม ... แยกกันเลย").
- */
-const VVB_URL = 'https://mktwni.github.io/gcc-case-demo/app/';
-
-/** A system on หน้าแรก: open here, a link to its own site, not this account's, or not built yet. */
-type SysState = 'open' | 'link' | 'locked' | 'soon';
-interface Sys { key: 'sales' | 'consult' | 'verify' | 'event'; name: string; sub: string; icon: IconName; state: SysState; to?: Tab }
-/** The systems' own pages in this site: the tiles stand for them, so they are not menu tiles too. */
-const SYS_TABS: Tab[] = ['home', 'consult'];
+import { overdueDays } from '../lib/sales';
+import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 const byTime = (a: Task, b: Task) => (a.time || '99').localeCompare(b.time || '99');
 const byWhen = (a: Task, b: Task) => a.date.localeCompare(b.date) || byTime(a, b);
 
 /**
- * หน้าแรก (owner, Nov 2569: "หลัง Login ผมอยากให้ขึ้นมาเป็นหน้าแบบนี้", design 2A on the design canvas):
- * the systems of the company in one place — each opens only for the accounts allowed to use it — today's
- * appointments, every page this account may open and what waits for this account (the search is the top
- * bar's, on every page). The side column is this month's calendar over the next appointments (owner's pick
- * A of three, "มันดูโล่งๆ" with one card there): it holds its place with no appointment at all. A day picked on
- * the calendar (today at first) lists its appointments and TGO round dates under it, in the same card (owner's
- * pick A of three, Nov 2569: "เมื่อกดแล้วอยากให้มีกำหนดการหรืออะไรให้ดูคร่าวๆ ด้านล่าง"); แผนติดต่อ is one more tap.
- * On the UAT copy of the site only for now (lib/uat.ts); งานที่ปรึกษา and Event are designs, not built yet.
+ * หน้าแรก (owner, Nov 2569: "หลัง Login ผมอยากให้ขึ้นมาเป็นหน้าแบบนี้"), above the systems since the owner's pick B (Dec 2569,
+ * lib/systems.ts): no system menu, the company's systems as tiles — each opens only for the accounts allowed to use it, and
+ * says where it stands (ค้างติดตาม, งานเลยกำหนด) — then today and tomorrow across them: appointments, TGO round dates, jobs to
+ * contact again, and this account's consulting tasks due. The side column is this month's calendar (owner's pick A, "มันดู
+ * โล่งๆ" with one card there): a day picked on it (today at first) lists its appointments and TGO round dates under it (owner's
+ * pick A, Nov 2569: "เมื่อกดแล้วอยากให้มีกำหนดการหรืออะไรให้ดูคร่าวๆ ด้านล่าง"); แผนติดต่อ is one more tap.
+ * On the UAT copy of the site only for now (lib/uat.ts); การเงินรวม and Event are not built yet.
  */
 export function Home() {
   const { engine: e, go, set } = useApp();
@@ -43,15 +30,11 @@ export function Home() {
   const today = todayISO();
   const me = e.me();
   const s = e.session;
-  // asking for a permission needs an account on a script that knows roles (components/RequestDialog)
-  const canAsk = !!s && e.rolesLive;
-  const ask = () => set({ acctDlg: 'request', reqInit: { k: 'caps' } });
+  const { open: openSys, canAsk } = useOpenSystem();
 
   const plan = e.can('view.plan');
   const tasks: Task[] = plan ? e.crm.tasks : [];
   const todays = tasks.filter((t) => t.date === today).sort(byTime);
-  const done = todays.filter((t) => t.done).length;
-  const next = todays.find((t) => !t.done);
   const upcoming = tasks.filter((t) => !t.done && t.date >= today).sort(byWhen).slice(0, 5);
   const who = (t: Task) => e.company(t.gid)?.name || t.title;
   const kind = (t: Task) => TT.find((x) => x[0] === t.type)?.[1] || '';
@@ -66,7 +49,6 @@ export function Home() {
     : [];
   const keptDays = new Set(kept.map((x) => x.date));
   const selItems = dayItems(sel, tasks, e.R, who, kind, kept);
-  const C = 2 * Math.PI * 30;
 
   // this month, weeks from Sunday as on แผนติดต่อ (tabs/Plan.tsx): a dot on each day with an appointment
   const month = today.slice(0, 7);
@@ -79,95 +61,98 @@ export function Home() {
   const tgoDays = tgoDaySet(e.R);
   const monthN = tasks.filter((t) => t.date.slice(0, 7) === month).length;
 
-  const systems: Sys[] = [
-    { key: 'sales', name: 'ฐานลูกค้าและงานขาย', sub: 'ทะเบียนบริษัท Sales Tracker ผู้ติดต่อ และแผนติดต่อ', icon: 'sales', state: 'open', to: 'overview' },
-    { key: 'consult', name: 'งานที่ปรึกษา', sub: 'โครงการ แผนโครงการ และวางบิล', icon: 'briefcase', state: e.can('cs.view') ? 'open' : 'locked', to: 'consult' },
-    { key: 'verify', name: 'งานทวนสอบ', sub: 'ระบบงาน VVB GCC · เข้าด้วยบัญชีที่ได้รับเชิญ', icon: 'audit', state: e.can('mp.view') ? 'link' : 'locked' },
-    { key: 'event', name: 'Event', sub: 'ปฏิทินงานและผู้เข้าร่วม', icon: 'ticket', state: 'soon' },
-  ];
+  // where each system stands, on its tile
+  const csOn = e.can('cs.view');
+  const projects = csOn ? e.projects().map((r) => e.projectOf(r)) : [];
+  const csLate = dashTodo(projects, today).late.length;
+  const csGoing = projects.filter((p) => p.status === 'going').length;
+  const owed = e.can('view.sales') ? Object.values(e.sales.deals).filter((d) => d.year === String(+today.slice(0, 4) + 543) && overdueDays(e.sales, d, today) != null).length : 0;
+  const live: Partial<Record<SysId, string>> = {
+    sales: [e.can('view.sales') ? `ค้างติดตาม ${fmtN(owed)} ราย` : 'ทะเบียนบริษัท ค้นหา ติดตาม', plan ? `นัดวันนี้ ${fmtN(todays.length)}` : ''].filter(Boolean).join(' · '),
+    consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
+    mp: 'แผนงานทวนสอบรายลูกค้า',
+  };
 
-  // every page of the menu: open, or (signed in, roles on the script) locked with a way to ask for it;
-  // managing users is never offered to ask for
-  const pages = NAV.filter((g) => g.title && g.items.some((it) => !SYS_TABS.includes(it.key))).flatMap((g) =>
-    g.items.filter((it) => !SYS_TABS.includes(it.key)).map((it) => ({ ...it, group: g.title, ok: pageOk(e, it.key) })),
-  );
-  const shown = pages.filter((p) => p.ok || (canAsk && !p.accounts && p.cap !== 'set.users'));
-  const openN = pages.filter((p) => p.ok).length;
+  // today and tomorrow across the systems: the calendar's items, then this account's consulting tasks late or due by tomorrow
+  const tmr = addDays(today, 1);
+  const mineCs = me && projects.length ? tasksOf(projects, me, today) : null;
+  const csItems = mineCs ? [...mineCs.late, ...mineCs.week, ...mineCs.next].filter((x) => x.t.end <= tmr) : [];
+  const days = [today, tmr].map((d) => ({ d, items: dayItems(d, tasks, e.R, who, kind, kept) }));
+  const nItems = csItems.length + days.reduce((n, x) => n + x.items.length, 0);
 
   return (
-    <div className="hm">
-      <div className="hm-main">
-        <header className="hm-hello">
+    <div className="hm hm-portal">
+      <header className="hm-hello">
+        <div>
           <h1 id="page-title">{me ? `สวัสดี คุณ${me}` : 'สวัสดี'}</h1>
           <span className="hm-bar" aria-hidden="true" />
-          <p>{isoTh(today)} · วันนี้จะทำงานส่วนไหน เลือกระบบด้านล่างได้เลย</p>
-        </header>
+          <p>{isoTh(today)} · วันนี้จะทำงานส่วนไหน เลือกระบบงานได้เลย</p>
+        </div>
+        <span className="hm-links">
+          <button type="button" className="lnk" onClick={() => go('news')}>มีอะไรใหม่</button>
+          <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
+        </span>
+      </header>
 
-        <section className="hm-sys" aria-label="ระบบงาน">
-          {systems.map((x) => {
-            const body = (
-              <>
-                <span className="hm-ic"><Icon name={x.state === 'locked' ? 'lock' : x.icon} /></span>
-                <b>{x.name}</b>
-                <span className="hm-sub">
-                  {x.state === 'soon' ? 'กำลังพัฒนา' : x.state === 'locked' ? (canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : x.sub}
-                </span>
-              </>
-            );
-            if (x.state === 'open' && x.to) {
-              const to = x.to;
-              return <button key={x.key} type="button" className={'hm-tile ' + x.key} onClick={() => go(to)}>{body}</button>;
-            }
-            if (x.state === 'link') return <a key={x.key} className={'hm-tile ' + x.key} href={VVB_URL} target="_blank" rel="noopener">{body}</a>;
-            if (x.state === 'locked' && canAsk) return <button key={x.key} type="button" className="hm-tile locked" onClick={ask}>{body}</button>;
-            return <div key={x.key} className={'hm-tile ' + (x.state === 'locked' ? 'locked' : 'soon')}>{body}</div>;
-          })}
-        </section>
+      <section className="hm-sys" aria-label="ระบบงาน">
+        {SYSTEMS.map((x) => {
+          const st = sysState(e, x.key);
+          const body = (
+            <>
+              <span className="hm-ic"><Icon name={st === 'locked' ? 'lock' : x.icon} /></span>
+              <b>{x.name}</b>
+              <span className="hm-sub">{x.sub}</span>
+              <span className="hm-live">
+                {st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : live[x.key] || 'เปิดระบบ'}
+              </span>
+            </>
+          );
+          if (st === 'open') return <button key={x.key} type="button" className={'hm-tile ' + x.key} onClick={() => openSys(x)}>{body}</button>;
+          if (st === 'link') return <a key={x.key} className={'hm-tile ' + x.key} href={VVB_URL} target="_blank" rel="noopener">{body}</a>;
+          if (st === 'locked' && canAsk) return <button key={x.key} type="button" className="hm-tile locked" onClick={() => openSys(x)}>{body}</button>;
+          return <div key={x.key} className={'hm-tile ' + (st === 'locked' ? 'locked' : 'soon')}>{body}</div>;
+        })}
+      </section>
 
-        {plan && (
-          <section className="hm-today" aria-label="งานวันนี้">
-            <span className="hm-ring" aria-hidden="true">
-              <svg viewBox="0 0 72 72">
-                <circle cx="36" cy="36" r="30" fill="none" stroke="rgba(255,255,255,.25)" strokeWidth="7" />
-                <circle cx="36" cy="36" r="30" fill="none" stroke="#fff" strokeWidth="7" strokeLinecap="round" strokeDasharray={`${todays.length ? (done / todays.length) * C : 0} ${C}`} transform="rotate(-90 36 36)" />
-              </svg>
-              <b>{done}/{todays.length}</b>
-            </span>
-            <span className="hm-tcol">
-              <b>นัดวันนี้</b>
-              <span>{todays.length ? `ทั้งหมด ${fmtN(todays.length)} · ทำแล้ว ${fmtN(done)} · เหลือ ${fmtN(todays.length - done)}` : 'วันนี้ยังไม่มีนัด'}</span>
-            </span>
-            <span className="hm-sep" aria-hidden="true" />
-            <span className="hm-tcol">
-              <b>{next ? `ถัดไป ${next.time ? next.time + ' น.' : 'วันนี้'}` : 'ไม่มีนัดค้างวันนี้'}</b>
-              <span>{next ? `${kind(next)} · ${who(next)}` : 'ดูนัดวันอื่นได้ที่แผนติดต่อ'}</span>
-            </span>
-            <button type="button" className="btn hm-white" onClick={() => go('plan')}>เปิดแผนติดต่อ</button>
-          </section>
-        )}
-
-        <section className="hm-pages-wrap" aria-labelledby="hm-pages-t">
+      <div className="hm-main">
+        <section className="card hm-card" aria-labelledby="hm-day2-t">
           <div className="hm-sec">
-            <h2 id="hm-pages-t">เมนูทั้งหมด</h2>
-            <span className="hm-note">{shown.length > openN ? `เปิดได้ ${fmtN(openN)} จาก ${fmtN(shown.length)} เมนู` : `${fmtN(openN)} เมนู`}</span>
+            <h2 id="hm-day2-t">วันนี้และพรุ่งนี้</h2>
+            <span className="hm-note">{nItems ? `${fmtN(nItems)} รายการ จากทุกระบบ` : 'รวมจากทุกระบบ'}</span>
           </div>
-          <div className="hm-pages">
-            {shown.map((p) =>
-              p.ok ? (
-                <button key={p.key} type="button" className="hm-pg" onClick={() => go(p.key)}>
-                  <span className="hm-pg-ic"><Icon name={p.icon} /></span>
-                  <b>{p.label}</b>
-                  <small>{p.group}</small>
-                </button>
-              ) : (
-                <button key={p.key} type="button" className="hm-pg locked" onClick={ask} title="ยังไม่มีสิทธิ์ กดเพื่อขอสิทธิ์">
-                  <span className="hm-pg-ic"><Icon name="lock" /></span>
-                  <b>{p.label}</b>
-                  <small>ขอสิทธิ์</small>
-                </button>
-              ),
-            )}
-          </div>
+          {csItems.length > 0 && (
+            <div className="hm-grp">
+              <h3>งานที่ปรึกษาของฉัน</h3>
+              {csItems.map((x) => {
+                const late = x.t.end < today && x.p.status !== 'hold';
+                return (
+                  <button key={x.p.id + x.t.wbs} type="button" className="hm-x cs" onClick={() => go('consult', { csPage: 'mine' })}>
+                    <span className="hm-x-t"><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name}</small></span>
+                    <span className="hm-tag cs">ที่ปรึกษา</span>
+                    <span className={'hm-x-due' + (late ? ' late' : '')}>{dueWords(x.t.end, today)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          {days.map(({ d, items }) => (
+            <div className="hm-grp" key={d}>
+              <h3>{d === today ? 'วันนี้' : 'พรุ่งนี้'} · {WD[dow(d)]} {dmTh(d)}</h3>
+              {items.length ? items.map((x) => {
+                const tag = x.tgo ? <span className="hm-tag tgo">TGO</span> : <span className="hm-tag sales">งานขาย</span>;
+                const t = (
+                  <>
+                    <span className="hm-x-t"><b>{x.t}</b><small>{x.sub}</small></span>
+                    {tag}
+                    <span className="hm-x-due">{x.tm}</span>
+                  </>
+                );
+                if (x.tgo) return <div key={x.k} className="hm-x tgo">{t}</div>;
+                if (x.deal) return <button key={x.k} type="button" className="hm-x sales" onClick={() => set({ deal: x.deal })}>{t}</button>;
+                return <button key={x.k} type="button" className="hm-x sales" onClick={() => go('plan', planDayLink(d))}>{t}</button>;
+              }) : <p className="hm-empty">{plan ? 'ไม่มีนัดหรือกำหนดการ' : 'ไม่มีกำหนดการ TGO'}</p>}
+            </div>
+          ))}
         </section>
       </div>
 

@@ -3,6 +3,8 @@ import { useApp, useEngineVersion } from './state';
 import { isTeamUrl } from './lib/teamSync';
 import { Banners, TopBar } from './components/Header';
 import { MOBILE_NAV, Sidebar, WIDE_NAV, pageOk, useMedia } from './components/Sidebar';
+import { noMenu } from './lib/systems';
+import { UAT } from './lib/uat';
 import { PREF, prefs } from './lib/storage';
 import { CompanyDrawer } from './components/CompanyDrawer';
 import { ScheduleModal } from './components/ScheduleModal';
@@ -222,13 +224,22 @@ export default function App() {
 
   // checking the home team, signed out, first-admin setup, a password to set, account disabled: a
   // screen instead of the app (the data keeps loading behind it, so the app is there right after signing in)
+  // the system open (lib/systems.ts, UAT): its menu beside the page (หน้าแรก and Master Plan have none), its colour
+  // (the canvas behind the window too: on the root)
+  const sys = UAT ? ui.sys : 'sales';
+  const side = !noMenu(sys);
+  useEffect(() => {
+    if (!UAT) return;
+    document.documentElement.dataset.sys = sys;
+  }, [sys]);
+
   if (gate) return <AuthScreen invited={invited} />;
   return (
-    <div className={'shell' + (docked ? ' docked' : '')}>
+    <div className={'shell' + (docked && side ? ' docked' : '') + (side ? '' : ' noside')}>
       <div className="frame">
-        <TopBar navOpen={open} docked={docked} onMenu={() => setNavOpen(true)} onToggle={toggleNav} />
+        <TopBar navOpen={open} docked={docked} onMenu={() => setNavOpen(true)} onToggle={toggleNav} sys={sys} />
         <div className="frame-body">
-          <Sidebar open={open} docked={docked} mobile={mobile} onClose={closeNav} />
+          {side && <Sidebar open={open} docked={docked} mobile={mobile} onClose={closeNav} sys={sys} />}
           <div className="content" id="scroller" tabIndex={-1} role="region" aria-labelledby="page-title">
             <Banners />
             {/* a new page fades in (keyed by the tab, so each switch plays it once); the help center needs
