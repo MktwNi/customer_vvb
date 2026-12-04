@@ -49,6 +49,14 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales' }: { n
         <Icon name="menu" />
       </button>}
       <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />
+      {/* the pages with no menu beside them (มีอะไรใหม่, คู่มือ and การเงินรวม from หน้าแรก; Master Plan): the way back to หน้าแรก
+          in plain sight (owner, Dec 2569: "พอเข้ามีอะไรใหม่แล้ว มันไม่มีกลับไปหน้าแรก") */}
+      {ready && UAT && !menu && ui.tab !== 'home' && (
+        <button type="button" className="tb-back" onClick={() => go('home')}>
+          <Icon name="home" />
+          <span>หน้าแรก</span>
+        </button>
+      )}
       <div className="tb-title">
         <span className="tb-h" id="page-title">{ready ? title : 'ฐานข้อมูลลูกค้า GCC'}</span>
         <span className="tb-sub" title={SYS_LINE[sys] || dataLine}>{SYS_LINE[sys] || dataLine}</span>
