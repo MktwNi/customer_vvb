@@ -1,6 +1,8 @@
 import { Fragment, useMemo, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { STG, TT, stageOf } from '../lib/constants';
+import { MissBadge } from '../components/WonDocs';
+import { missingN } from '../lib/wonDocs';
 import { TH_M, addDays, daysBetween, dmTh, dow, fmtN, isoTh, localDay, telHref, todayISO } from '../lib/format';
 import { offerOf } from '../lib/offer';
 import { beYear, fmtMoney, jobServices, type Deal, type LineView } from '../lib/sales';
@@ -587,6 +589,11 @@ export function Plan() {
                       {r.watch && <span className="chip">ติดตาม</span>}
                       {off && <span className="pl-off">{`อีเมล · ส่งเมื่อ ${dmTh(localDay(off.at))}`}</span>}
                       {j && <button type="button" className="chip pl-tag hv" onClick={openDeal} title="เปิดงานใน Sales Tracker">{jobTag(r.jobs, (d) => jobServices(e.sales, d))}</button>}
+                      {/* a won job that still lacks a document (lib/wonDocs.ts): "ขาด N" until it has them all */}
+                      {(() => {
+                        const w = [...r.jobs.map((x) => x.deal), ...(c ? Object.values(e.sales.deals).filter((d) => d.gid === c.id) : [])].find((d) => missingN(e.wonDocsOf(d)) > 0);
+                        return w ? <MissBadge d={w} /> : null;
+                      })()}
                       {warn && <span className="pl-warn">{warn}</span>}
                       {meta && <span className="pl-meta">{meta}</span>}
                     </span>

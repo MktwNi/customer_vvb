@@ -43,6 +43,7 @@ import { expensesOf } from '../lib/expense';
 import { DealContact, contactSummary, typedFieldsOnly } from './DealContact';
 import { DealSvcRow, OtherJobs } from './DealSvc';
 import { SECTION_LABEL } from '../lib/jobs';
+import { WonDocsCard } from './WonDocs';
 
 const TARGET_TH = { forecast: 'เป็น Forecast', actual: 'รวมใน Actual', none: 'ไม่นับยอด' };
 /** A document card's "นับเป็น" choices. */
@@ -536,6 +537,7 @@ export function DealPanel() {
         </div>
 
         <div className="dp-body">
+          <WonDocsCard d={d} attach={attach} />
           {dups.map((gr) => (
             // (the panel's warning box, as a short payment's)
             <div key={gr[0].id} className="sl-rf-short" role="status">{dupText(gr, (p) => stepCode(S, d, p, today))} · เงินก้อนเดียวควรนับครั้งเดียว ที่ใบที่ซ้ำ กด "แก้ยอด / ประเภท" แล้วเลือกนับเป็น "ไม่นับยอด"</div>

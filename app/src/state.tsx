@@ -23,6 +23,8 @@ export interface UIState {
   /** งานที่ปรึกษา: its page, the project open on โครงการ, and เพิ่มโครงการ open ('' typed in, else the Sales Tracker
    *  job it starts from). */
   csPage: CsPage; csProj: string | null; csAdd: string | null;
+  /** The job whose YES this user just recorded and that lacks documents (components/WonDocs.tsx WonDialog). */
+  wonDlg: string | null;
   f: Filters;
   page: number;
   sel: number | null;
@@ -143,7 +145,7 @@ const initial = (): UIState => {
   return {
     tab,
     sys: sysOf(tab, sys0),
-    csPage: CS_PAGES.includes(s.csPage as CsPage) ? (s.csPage as CsPage) : 'dash', csProj: null, csAdd: null,
+    csPage: CS_PAGES.includes(s.csPage as CsPage) ? (s.csPage as CsPage) : 'dash', csProj: null, csAdd: null, wonDlg: null,
     f: { ...EMPTY_FILTERS, view, sort: view === 'cert' ? 'ap' : 'default' },
     page: 0, sel: null, dTab: 'info', sched: null,
     oInd: '', oProv: '', oExpM: '', oFy: '', oSt: '',

@@ -58,7 +58,8 @@ import { followIdsOf } from './follow';
 // several jobs of one company in a year, told apart by their services
 import { clashSvc, companyCount, jobCoKey, maySame, sendState, surelyOther, svcClean, svcText } from './jobs';
 import { CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, recontactErr, recontactOf } from './recontact';
-import { jobServices, placeholderName, svcSig } from './sales';
+import { dealResult, jobServices, placeholderName, svcSig } from './sales';
+import { collectNote, wonDocs, type WonDoc } from './wonDocs';
 import { customIdOf, findCompanyByName } from './dealCompany';
 import { cardHides, reusedOnSubmit } from './similarCard';
 import { ns } from './uat';
@@ -3494,6 +3495,8 @@ export class GccEngine {
       this.op(keyOf.dstep(id, stage), { d: date, n }, { base, f });
     }
     if (!quiet) this.salesLog(d, 'อัปเดต ' + stepLabel(this.sales, d, stage, todayISO()).code, n.trim().slice(0, 120) || isoTh(date));
+    // a result recorded: the company's stage in แผนติดต่อ follows it (lib/wonDocs.ts)
+    if (stage === DEAL_STAGE && (n === 'YES' || n === 'NO') && cur.n !== n) this.resultStage(d, n);
     let filled = 0;
     if (!auto && stage === DEAL_STAGE && d.jobStatus === 'closed' && this.sales.jqt?.[id]) {
       const g = jointOf(this.sales, d);
@@ -3501,6 +3504,28 @@ export class GccEngine {
     }
     this.saveSales();
     return filled;
+  }
+  /**
+   * The company's stage in แผนติดต่อ after a job's result (owner, Dec 2569, item 5: "กด YES แล้วเปลี่ยนสถานะเป็น ได้งาน"): YES is
+   * ได้งาน; NO is ไม่ได้งาน unless another job of the company is won. For an account that may edit customers (stage/ is
+   * theirs), and a job of a company (a client typed in has no stage).
+   */
+  private resultStage(d: Deal, r: 'YES' | 'NO') {
+    if (d.gid == null || !this.can('edit.cust')) return;
+    if (r === 'YES') return this.setStage(d.gid, 'won');
+    const won = Object.values(this.sales.deals).some((x) => x.id !== d.id && x.gid === d.gid && dealResult(this.sales, x) === 'YES');
+    if (!won) this.setStage(d.gid, 'lost');
+  }
+  /** A won job's documents and what it lacks (lib/wonDocs.ts), null when it asks for none. */
+  wonDocsOf(d: Deal): WonDoc[] | null {
+    return wonDocs(this.sales, d, this.dealContact(d));
+  }
+  /** The appointment to collect a won job's missing documents (item 5, C): on its company in แผนติดต่อ, on `date`.
+   *  False for a job with no company, or an account that may not plan appointments. */
+  addCollectTask(d: Deal, date: string): boolean {
+    const docs = this.wonDocsOf(d);
+    if (d.gid == null || !docs || !this.can('edit.task')) return false;
+    return this.addTasks([d.gid], { type: 'follow', date, time: '', note: collectNote(docs) }).n > 0;
   }
   /** Move a deal to another section and/or before another deal (null = end of the section). */
   moveDeal(id: string, section: string, beforeId: string | null) {

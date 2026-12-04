@@ -52,6 +52,7 @@ import { followedBatch, followedMenuWords } from '../lib/bulk';
 import { dupRows, dupTitle, named, rowsPerCo } from '../lib/jobs';
 import { JobSvc } from '../components/SvcChips';
 import { jobName } from '../lib/salesUi';
+import { MissBadge } from '../components/WonDocs';
 
 // the shared dialog (components/Dialog.tsx); kept importable from here for older callers
 export { Modal } from '../components/Dialog';
@@ -1529,6 +1530,7 @@ function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?
   return (
     <span className="sl-stw2">
       <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
+      <MissBadge d={d} />
       {!compact &&
         (sv.ready && !tk.ro ? (
           <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>
