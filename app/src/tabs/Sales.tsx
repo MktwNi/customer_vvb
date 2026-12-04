@@ -49,7 +49,7 @@ import { UnitsDialog } from '../components/UnitsDialog';
 // เพิ่มลูกค้า → ส่งบริษัทที่ติดตามอยู่: บริษัทที่ติดตาม's list, at most TRACKER_MAX a send
 import { followRows } from '../lib/follow';
 import { followedBatch, followedMenuWords } from '../lib/bulk';
-import { dupRows, dupTitle, named, rowsPerCo } from '../lib/jobs';
+import { dupRows, dupTitle, named, rowsPerCo, svcText } from '../lib/jobs';
 import { JobSvc } from '../components/SvcChips';
 import { jobName } from '../lib/salesUi';
 import { MissBadge } from '../components/WonDocs';
@@ -1017,7 +1017,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                   </span>
                 </th>
                 <th className="k-resp"><span className="sl-th2">ผู้รับ</span><span className="sl-th2">ผิดชอบ</span></th>
-                <th className="k-src" />
+                <th className="k-src">บริการ</th>
                 <th className="k-stage">ขั้นตอน · ถัดไป</th>
                 {date && date.basis !== 'contact' ? (
                   // the date the filter is about takes the column (its words in link blue)
@@ -1178,24 +1178,20 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
       <th scope="row" className="k-name">
         <span className="sl-nmw">
           <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={26} />
-          <span className="sl-nm">
-            <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
-            <span className="sl-nm-s">
-              {/* the tags first (the line is one clipped line: they must be seen), then the job's services, one
-                  chip and "อีก 2" (two jobs of one company are told apart here); a row without a service says so
-                  only where its company has another row */}
-              {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
-              {isNew && <span className="sl-tg">ใหม่</span>}
-              <RowSvc d={d} />
-              {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
-              {ctName && <span className="sl-ct">{ctName}</span>}
-              <span className="sl-sub-last">· {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
-            </span>
+          {/* one line (ตารางแบบ A, owner, Dec 2569): the name, then its tags; the services have a column of their
+              own, and here only where that column is folded; the last contact only where its column is */}
+          <span className="sl-nm one">
+            <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client}${ctName ? ' · ผู้ติดต่อ ' + ctName : ''} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
+            {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
+            {isNew && <span className="sl-tg">ใหม่</span>}
+            {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
+            <span className="sl-svc-in"><SvcText d={d} /></span>
+            <span className="sl-sub-last">· {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
           </span>
         </span>
       </th>
       <td className="k-resp"><Owner d={d} /></td>
-      <td className="k-src" />
+      <td className="k-src"><SvcText d={d} /></td>
       <td className="k-stage">
         <span className="sl-stw">
           <NextPill d={d} v={nx} />
@@ -1211,6 +1207,14 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
   );
 }
 
+/** A row's services as plain text (บริการ is information, not a status: one status set, owner, Dec 2569);
+ *  "ไม่ระบุบริการ" only where the company has another row this year to tell it from. */
+function SvcText({ d }: { d: Deal }) {
+  const tk = useTk();
+  const svc = jobServices(tk.S, d);
+  if (named(svc)) return <span className="sl-svc" title={'บริการ ' + svcText(svc)}>{svcText(svc)}</span>;
+  return tk.multi(d) ? <span className="sl-svc none">ไม่ระบุบริการ</span> : null;
+}
 /** ผู้รับผิดชอบ: the name as text, a styled picker under the pointer (one avatar per row: the company's;
  *  the people's initials are in the list). Its list renders only while open, so a long table costs nothing. */
 /** A row's services in its line under the name (lib/jobs.ts): the chips (`max` of them, then "อีก 2"); without a
@@ -1527,9 +1531,15 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
 function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?: boolean; t?: DealSteps }) {
   const tk = useTk();
   const sv = statusView(tk.S, d, tk.today, t);
+  // the table's row (one line): gone more than 14 days without a contact is what needs doing, said here as ต้องรีบทำ
+  const od = bare ? overdueDays(tk.S, d, tk.today, t) : null;
   return (
     <span className="sl-stw2">
-      <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
+      {od != null ? (
+        <Status kind="urgent" chip title={`${sv.word}${sv.sub ? ' · ' + sv.sub : ''} · ไม่ได้ติดต่อเกิน 14 วัน`}>ค้าง {fmtN(od)} วัน</Status>
+      ) : (
+        <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
+      )}
       <MissBadge d={d} />
       {!compact &&
         (sv.ready && !tk.ro ? (

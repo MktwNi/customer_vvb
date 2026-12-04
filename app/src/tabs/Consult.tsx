@@ -143,14 +143,14 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
               const nx = p.status === 'done' ? null : v.next[0];
               const late = !!nx && taskState(nx, today, p.status === 'hold') === 'late';
               return (
-                <div className="cs-tr" role="row" key={p.id}>
+                <div className="cs-tr one" role="row" key={p.id}>
                   <span role="cell" className="cs-name">
-                    <button type="button" className="lnk" onClick={() => openP(p.id)}>{p.name}</button>
+                    <button type="button" className="lnk" onClick={() => openP(p.id)} title={`${p.name} · ${tpl.code} ${tpl.phases} ช่วง`}>{p.name}</button>
                     <small>{tpl.code} · {tpl.phases} ช่วง</small>
                   </span>
                   <span role="cell">{ownerOf(p.owner).name}</span>
                   <span role="cell"><Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status></span>
-                  <span role="cell" className="cs-ph">
+                  <span role="cell" className="cs-ph" title={v.phaseNow > v.phases.length ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${v.phases.length}`}>
                     <span className="cs-dots" aria-hidden="true">
                       {v.phases.map((ph) => <i key={ph.no} className={ph.state === 'done' ? 'done' : ph.no === v.phaseNow && p.status !== 'open' ? 'now' : ''} />)}
                     </span>
@@ -160,7 +160,8 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
                     <small>{pctW(v.progress)}</small>
                     <span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(v.progress) }} /></span>
                   </span>
-                  <span role="cell" className="cs-nx">
+                  <span role="cell" className="cs-nx" title={p.status === 'done' ? `เสร็จทุกงาน · ปิดเมื่อ ${isoTh(v.to)}` : nx ? `${nx.wbs} ${nx.name} · ${p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}` : undefined}>
+                    {late && <span className="st urgent em">{dueWords(nx!.end, today)}</span>}
                     {p.status === 'done' ? (
                       <><b>เสร็จทุกงาน</b><small>ปิดเมื่อ {isoTh(v.to)}</small></>
                     ) : nx ? (

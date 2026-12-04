@@ -1112,23 +1112,25 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
    the page scroller holds the sticky header and bands. */
 .sl-card{container:sl-box/inline-size;background:#fff;border:1px solid var(--line);border-radius:var(--r-card);padding:2px 10px 10px;box-shadow:var(--sh-card)}
 .sl-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:var(--fs-body);color:var(--ink);
-  --w-chev:42px;--w-resp:92px;--w-src:0px;--w-stage:216px;--w-last:108px;--w-fc:108px;--w-ac:108px;--w-st:132px;--w-act:44px}
+  --w-chev:40px;--w-resp:84px;--w-src:96px;--w-stage:204px;--w-last:92px;--w-fc:104px;--w-ac:104px;--w-st:156px;--w-act:40px}
 .sl-table col.w-chev{width:var(--w-chev)}.sl-table col.w-resp{width:var(--w-resp)}.sl-table col.w-src{width:var(--w-src)}
 .sl-table col.w-stage{width:var(--w-stage)}.sl-table col.w-last{width:var(--w-last)}.sl-table col.w-fc{width:var(--w-fc)}
 .sl-table col.w-ac{width:var(--w-ac)}.sl-table col.w-st{width:var(--w-st)}.sl-table col.w-act{width:var(--w-act)}
 .sl-table th,.sl-table td{padding:0 8px;vertical-align:middle;text-align:left;font-weight:400;min-width:0}
 .sl-table .k-chev,.sl-table .k-act{padding:0;text-align:center}
 .sl-table .k-fc,.sl-table .k-ac{text-align:right}
-.sl-table .k-src{padding:0;visibility:hidden;overflow:hidden}
+.sl-table .k-src{overflow:hidden}
 .sl-ac2,.sl-sub-last,.sl-table thead small.sl-th-ac2{display:none}
 .sl-table thead small.sl-th-fc{display:block}
 @container sl-box (max-width:1069px){
-  .sl-table{--w-resp:68px;--w-last:104px;--w-act:40px}
+  .sl-table{--w-resp:68px;--w-last:104px;--w-act:40px;--w-src:0px}
+  .sl-table .k-src{padding:0;visibility:hidden}
+  .sl-table .sl-svc-in{display:inline}
   .sl-table thead .sl-th2{display:block}
   .sl-kcap{display:none}
 }
 @container sl-box (max-width:979px){
-  .sl-table{--w-ac:0px;--w-chev:38px;--w-resp:64px;--w-stage:196px;--w-st:120px;--w-last:96px;--w-fc:104px;--w-act:36px}
+  .sl-table{--w-ac:0px;--w-chev:38px;--w-resp:64px;--w-stage:188px;--w-st:140px;--w-last:88px;--w-fc:104px;--w-act:36px}
   .sl-table .sl-st-sub,.sl-table .sl-closeb{padding-left:0}
   .sl-table .sl-owner{padding:4px;margin-left:-4px}
   .sl-table .sl-nmw{gap:8px}
@@ -1142,7 +1144,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 @container sl-box (max-width:820px){
   .sl-table{--w-last:0px;--w-stage:188px}
   .sl-table .k-last{padding:0;visibility:hidden;overflow:hidden}
-  .sl-sub-last{display:inline}
+  .sl-sub-last,.sl-table .sl-nm.one>.sl-sub-last{display:inline}
   .sl-nx em{display:none}
 }
 /* column headings: 12/400 muted on white, a hairline under them; they stick to the top of the page,
@@ -1187,7 +1189,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 
 /* ---- a deal row: the whole row opens its steps (a click that is not on one of its controls) */
 .sl-row{cursor:pointer}
-.sl-row>*{height:50px;border-top:1px solid var(--divider);transition:background-color .12s;scroll-margin-top:calc(var(--sl-head-h,52px) + 56px)}
+.sl-row>*{height:48px;border-top:1px solid var(--divider);transition:background-color .12s;scroll-margin-top:calc(var(--sl-head-h,52px) + 56px)}
 .sl-sec+.sl-row>*,.sl-gap+.sl-row>*{border-top-color:transparent}
 .sl-row:hover>*,.sl-row:has(:focus-visible)>*{background:var(--tint)}
 /* controls on a tinted row tint one step deeper, so they still show */
@@ -2560,3 +2562,31 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .main:has(.mp-wrap){max-width:none;padding:0;gap:0}
 .mp-wrap{display:flex;flex-direction:column;min-height:0}
 .mp-frame{display:block;width:100%;height:calc(100dvh - var(--mp-top,72px));border:0;background:#fff}
+
+/* ตารางแบบ A (owner, Dec 2569, from IBM Carbon's data tables): every row one line of 48 px, the heading as high;
+   what was a grey second line is in the cell's title, the open row and the panel. The step line stays, faint,
+   beside the next step: how far the job has come at a glance ("ไม่ต้องชัดมาก แต่อยากให้มี"). */
+.sl-table thead th{height:48px}
+.sl-table .k-name .co-ava{display:none}
+.sl-table .sl-nm.one{flex-direction:row;align-items:baseline;gap:8px;max-width:100%;overflow:hidden}
+.sl-table .sl-nm.one>*{flex:none}
+.sl-table .sl-nm.one>.sl-nm-b{flex:0 1 auto;min-width:0}
+.sl-table .sl-nm.one>.sl-tg::after{content:none}
+.sl-table .sl-nm.one>.sl-tg{font-size:var(--fs-sec)}
+.sl-svc-in,.sl-nm.one>.sl-sub-last{display:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
+.sl-svc{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.sl-svc.none{color:var(--muted)}
+.sl-table .sl-cdw>:is(.sl-ago,.sl-od,.sl-inrange){display:none}
+.sl-table .sl-mn>small{display:none}
+.sl-table .sl-stw{grid-template-columns:auto minmax(36px,1fr);gap:10px}
+.sl-table .sl-stw .sl-mt{grid-column:2;grid-row:1;max-width:120px;opacity:.55}
+.sl-table .sl-stw2{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px;white-space:nowrap;overflow:hidden}
+.sl-table .sl-stw2>.wd-badge{margin-left:0}
+/* the registry's results, one line too: what was under a name or a value is in its title */
+.sxr.one .sxr-name{flex-direction:row;overflow:hidden}
+.sxr.one .co-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:nowrap;min-width:0}
+.sxr.one .sxr-sub,.sxr.one .sxr-more{display:none}
+.sxr.one .sxr-col{flex-direction:row;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden;max-width:100%}
+.sxr.one .sxr-col>*{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+.sxr.one .sxr-col>.st,.sxr.one .sxr-col>:first-child{flex:none;max-width:100%}
+.sxr.one .sxr-col>.t-sec::before,.sxr.one .sxr-col>.t-meta::before{content:'· '}

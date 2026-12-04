@@ -39,11 +39,11 @@
 
 /* the project table: a grid per row; on a narrow screen each row becomes a block */
 .cs-tbl{display:flex;flex-direction:column}
-.cs-tr{display:grid;grid-template-columns:minmax(200px,2.2fr) minmax(90px,1fr) 96px minmax(110px,1fr) minmax(90px,.9fr) minmax(180px,2fr);gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--divider);font-size:var(--fs-body)}
+.cs-tr{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) 104px minmax(0,1fr) minmax(0,.9fr) minmax(0,2fr);gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--divider);font-size:var(--fs-body)}
 .cs-th{border-top:0;padding-top:0;font-size:var(--fs-meta);color:var(--muted)}
 .cs-tr > span{min-width:0}
 .cs-nx b,.cs-name .lnk,.cs-tpl small,.cs-nxr b,.cs-dv span,.cs-li b{overflow-wrap:anywhere}
-.cs-tbl.money .cs-tr{grid-template-columns:minmax(200px,2.2fr) repeat(6,minmax(80px,1fr))}
+.cs-tbl.money .cs-tr{grid-template-columns:minmax(0,2.2fr) repeat(6,minmax(0,1fr))}
 .cs-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .cs-name .lnk{font-size:var(--fs-body);font-weight:500;text-align:left}
 .cs-tr small,.cs-name small{font-size:var(--fs-meta);color:var(--muted)}
@@ -361,3 +361,12 @@ button.csm-src{cursor:pointer}
   .te-btns{margin-left:0;width:100%}
   .te-btns .btn{flex:1}
 }
+
+/* the project list, one line a row (ตารางแบบ A, owner, Dec 2569): 48 px; what was under a value is in its title */
+.cs-tr.one{padding:0 4px;height:48px}
+.cs-tr.one>span{flex-direction:row;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.cs-tr.one small{display:none}
+.cs-tr.one .cs-pr small{display:inline;flex:none;min-width:34px}
+.cs-tr.one .cs-name .lnk,.cs-tr.one .cs-nx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow-wrap:normal}
+.cs-tr.one .cs-nx b{font-weight:400;font-size:var(--fs-body)}
+.cs-tr.one .cs-nx .st{flex:none}
