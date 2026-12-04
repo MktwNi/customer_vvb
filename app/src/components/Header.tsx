@@ -22,7 +22,7 @@ const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงา�
 
 /** Top bar across the window: logo, menu button, page name + data line, quick search, team status,
  *  the reference-date picker, the ระบบงาน grid (UAT) and who is using this browser ("ฉันคือ"). */
-export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales' }: { navOpen: boolean; docked: boolean; onMenu: () => void; onToggle: () => void; sys?: SysKey }) {
+export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burger = true }: { navOpen: boolean; docked: boolean; onMenu: () => void; onToggle: () => void; sys?: SysKey; burger?: boolean }) {
   const { engine: e, ui, go } = useApp();
   useEngineVersion();
   const ready = e.ready;
@@ -45,7 +45,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales' }: { n
       {menu && <button id="rail-btn" className="tb-round" onClick={onToggle} aria-label={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} title={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} aria-expanded={docked || navOpen} aria-controls="side-nav">
         <Icon name="menu" />
       </button>}
-      {menu && <button id="menu-btn" className="menu-btn" onClick={onMenu} aria-label="เปิดเมนู" aria-expanded={navOpen} aria-controls="side-nav">
+      {menu && burger && <button id="menu-btn" className="menu-btn" onClick={onMenu} aria-label="เปิดเมนู" aria-expanded={navOpen} aria-controls="side-nav">
         <Icon name="menu" />
       </button>}
       <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />

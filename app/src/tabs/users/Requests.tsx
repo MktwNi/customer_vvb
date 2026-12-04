@@ -31,7 +31,7 @@ export function Requests({ dir, reload, lost }: { dir: TeamDir; reload: () => Pr
       ) : (
         <div className="rl-req-head">
           <h3>ไม่มีคำขอที่รออนุมัติ</h3>
-          <span>เมื่อมีคนส่งคำขอ จะขึ้นที่นี่และมีตัวเลขที่เมนู ผู้ใช้และสิทธิ์</span>
+          <span>เมื่อมีคนส่งคำขอ จะขึ้นที่นี่และมีตัวเลขที่เมนู จัดการข้อมูล</span>
         </div>
       )}
       {list.length > 0 && (

@@ -13,6 +13,7 @@ import { UAT } from '../lib/uat';
 import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
 import type { CsPage, SysKey } from '../lib/systems';
+import { SECTIONS, tabsOf, useOpenSection } from './Sections';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */
@@ -150,6 +151,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   }, [ui.tab, latest, seen]);
   const fresh = !!latest && seen !== latest;
   const cs = sys === 'consult';
+  const openSection = useOpenSection();
   const addCo = cs ? e.can('cs.edit') : e.can('edit.cust') || e.can('edit.deal');
 
   // the menu of the system open (lib/systems.ts): the registry's and the Sales Tracker's pages this account has, or
@@ -164,7 +166,15 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
           title: g.title,
           items: g.items.filter((it) => !it.cap || e.can(it.cap)).map((it): Entry => ({ id: 'cs-' + it.cs, label: it.label, icon: it.icon, on: ready && ui.tab === 'consult' && ui.csPage === it.cs, open: () => go('consult', { csPage: it.cs, csProj: null }), b: 0, rq: false, nw: false })),
         }))
-      : NAV.filter((g) => g.title && g.title !== SYS_GROUP).map((g) => ({ title: g.title, items: g.items.filter((it) => pageOk(e, it.key)).map(tabEntry) }))),
+      : // เมนูแบบ A (components/Sections.tsx): five entries, the pages of each are tabs on the page
+        [{
+          title: 'งานขาย',
+          items: SECTIONS.filter((x) => tabsOf(e, x).length).map((x): Entry => {
+            const rq = x.tabs.includes('users') && (badges.users || 0) > 0;
+            const b = x.tabs.reduce((n, t) => n + (badges[t] || 0), 0);
+            return { id: 'sec-' + x.id, label: x.label, icon: x.icon, on: ready && x.tabs.includes(ui.tab), open: () => openSection(x), b, rq, nw: false };
+          }),
+        }]),
     ...NAV.filter((g) => !g.title).map((g) => ({ title: '', items: g.items.filter((it) => pageOk(e, it.key)).map(tabEntry) })),
   ];
   // the open page's tab slides to the page chosen; an item that comes or goes places the highlight again
