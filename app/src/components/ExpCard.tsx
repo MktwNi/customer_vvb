@@ -222,7 +222,7 @@ function ExpRow({ x, can, stuck, chk }: { x: DealExp; can: boolean; stuck?: bool
       </span>
       <span className="c-amt" role="cell">{m0(x.amt)}</span>
       <span className="c-st" role="cell">
-        {x.paid ? <Status kind="neutral">จ่ายแล้ว {isoTh(x.paid)}</Status> : <Status kind="warn">ค้างจ่าย</Status>}
+        {x.paid ? <Status kind="done">จ่ายแล้ว {isoTh(x.paid)}</Status> : <Status kind="warn">ค้างจ่าย</Status>}
         <ExpChip r={chk} />
       </span>
       <span className="c-meta" role="cell">
@@ -305,7 +305,7 @@ export function ExpCard({ d }: { d: Deal }) {
                   <small>{j.head.t.n} รายการ · {[...new Set(j.head.list.map((x) => x.c))].join(', ')} · แบ่งตามสัดส่วนเดียวกับเงินเข้า</small>
                 </span>
                 <span className="c-amt" role="cell">{m0(j.head.t.out)}</span>
-                <span className="c-st" role="cell">{j.head.t.nUnpaid ? <Status kind="warn">ค้างจ่าย {j.head.t.nUnpaid} รายการ</Status> : <Status kind="neutral">จ่ายแล้วทั้งหมด</Status>}</span>
+                <span className="c-st" role="cell">{j.head.t.nUnpaid ? <Status kind="warn">ค้างจ่าย {j.head.t.nUnpaid} รายการ</Status> : <Status kind="done">จ่ายแล้วทั้งหมด</Status>}</span>
               </div>
             )}
             {j.members.map((m) => (
@@ -315,7 +315,7 @@ export function ExpCard({ d }: { d: Deal }) {
                   <small>{m.t.n} รายการ · {[...new Set(m.list.map((x) => x.c))].join(', ')}</small>
                 </span>
                 <span className="c-amt" role="cell">{m0(m.t.out)}</span>
-                <span className="c-st" role="cell">{m.t.nUnpaid ? <Status kind="warn">ค้างจ่าย {m.t.nUnpaid} รายการ</Status> : <Status kind="neutral">จ่ายแล้วทั้งหมด</Status>}</span>
+                <span className="c-st" role="cell">{m.t.nUnpaid ? <Status kind="warn">ค้างจ่าย {m.t.nUnpaid} รายการ</Status> : <Status kind="done">จ่ายแล้วทั้งหมด</Status>}</span>
               </div>
             ))}
             {comm != null && (

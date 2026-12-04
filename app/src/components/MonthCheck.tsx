@@ -98,8 +98,8 @@ export function TickBox({ on, mixed, label, disabled, checkbox, onClick }: { on:
 /** Money still owed: เลยกำหนด / ถึงกำหนด as a tinted chip (it needs action now), else รอชำระ and how long. */
 export function LineStatus({ l, today, inline }: { l: CashLine; today: string; inline?: boolean }) {
   if (l.kind === 'got') return <Status kind="ok">รับแล้ว</Status>;
-  if (l.status === 'late') return <span className="chip bad">เลยกำหนด {fmtN(l.lateDays)} วัน</span>;
-  if (l.status === 'due') return <span className="chip warn">{l.date === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.date)} วัน`}</span>;
+  if (l.status === 'late') return <span className="st urgent em">เลยกำหนด {fmtN(l.lateDays)} วัน</span>;
+  if (l.status === 'due') return <span className="st wait em">{l.date === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.date)} วัน`}</span>;
   const left = l.date ? `อีก ${fmtN(daysBetween(today, l.date))} วัน` : '';
   if (inline) return <Status kind="neutral">รอชำระ{left ? ' · ' + left : ''}</Status>;
   return <span className="cf-cell"><Status kind="neutral">รอชำระ</Status>{left && <small>{left}</small>}</span>;
@@ -841,7 +841,7 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
     const c = m.sum;
     if (!c.gotN) return c.owedN || c.lateN ? <span className="cf-mute">ยังไม่มีเงินเข้า</span> : null;
     if (!c.n) return <span className="cf-mute">ก่อนเริ่มตรวจ</span>;
-    if (c.ok === c.n && !c.orphans) return <span className="mc-chk"><span className="chip info">ตรวจครบ</span><span className="mc-meta">{fmtN(c.n)} รายการ</span></span>;
+    if (c.ok === c.n && !c.orphans) return <span className="mc-chk"><span className="st done">ตรวจครบ</span><span className="mc-meta">{fmtN(c.n)} รายการ</span></span>;
     const extra = [c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : '', c.orphans ? `ยกเลิกหลังตรวจ ${c.orphans}` : ''].filter(Boolean);
     return <span className="cf-cell"><span>ตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)}</span><small>{extra.join(' · ')}</small></span>;
   };

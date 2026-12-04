@@ -1093,8 +1093,8 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
             <span><Bead state="yes" stage={DEAL_STAGE} />ได้งาน</span>
             <span><Bead state="no" stage={DEAL_STAGE} />ไม่ได้งาน</span>
             <span><Bead state="future" />ยังไม่ถึง</span>
-            <span><span className="chip bad">ค้าง 15 วัน</span>ไม่ได้ติดต่อเกิน 14 วัน</span>
-            <span><span className="chip bad">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
+            <span><span className="st urgent em">ค้าง 15 วัน</span>ไม่ได้ติดต่อเกิน 14 วัน</span>
+            <span><span className="st urgent em">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
           </div>
           <p className="sl-foot">
             กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน · กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย · ใบเสนอราคาที่ QUOTATION คือ Forecast · ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual · แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
@@ -1739,7 +1739,7 @@ function KidRows({ d, t, list: list0 }: { d: Deal; t: DealSteps; list: StepView[
           : v.outside === 'joint' && st === 'off' ? <span className="sl-st-m" title={JOINT_PAID}>{JOINT_PAID}</span>
           : st === 'done' ? <Status kind="ok">ทำแล้ว</Status>
           : st === 'yes' ? <Status kind="ok">ได้งาน</Status>
-          : st === 'no' ? <Status kind="bad">ไม่ได้งาน</Status>
+          : st === 'no' ? <Status kind="closed">ไม่ได้งาน</Status>
           : st === 'wait' ? <Status kind="warn">รอผล</Status>
           : st === 'planned' ? <Status kind="info">นัดไว้</Status>
           : isNow ? <Status kind={late ? 'bad' : 'info'}>ถัดไป</Status>
@@ -2200,7 +2200,7 @@ function PayRow({ id, cls, d, v, st, isNow, won, next, nameCell, editBtn, more }
       <><span className={'sl-amt' + (x.status === 'draft' || x.status === 'off' ? ' draft' : '')} title="ยอดตามแผน">{x.line.amt != null ? fmtMoney(x.amt) : '—'}</span><span className="sl-dno">ตามแผน</span></>
     );
   const sv = lineStatusView(x, today);
-  const stat = sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : sv.chip ? <span className={'chip ' + sv.kind}>{sv.word}</span> : <Status kind={sv.kind}>{sv.word}</Status>;
+  const stat = sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : <Status kind={sv.kind} chip={sv.chip}>{sv.word}</Status>;
   // the lens: where the installment's money falls ("นับในปี 2570" / "อยู่ปี 2569", the row muted)
   // (the amount is the part that counts, as in the deal's money cell; the whole installment when none does)
   const lw = tk.cash ? lensWhere(tk.cash, d, x.stage) : null;
@@ -2434,7 +2434,7 @@ function DealCard({ d }: { d: Deal }) {
             <RowSvc d={d} max={0} />
             {tk.cash && d.year !== tk.year && <span className="sl-tg">งานปี {d.year}</span>}
             <CardWhen d={d} lc={lc} />
-            {od != null && <span className="chip bad">ค้าง {fmtN(od)} วัน</span>}
+            {od != null && <span className="st urgent em">ค้าง {fmtN(od)} วัน</span>}
           </span>
         </div>
         <div className="sl-mc-st"><Status kind={sv.kind}>{sv.word}</Status></div>
@@ -2551,7 +2551,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
           right = (
             <>
               <span className={'sl-amt' + (pl.status === 'part' ? ' warn' : pl.status === 'draft' ? ' draft' : '')}>{fmtMoney(pl.status === 'paid' || pl.status === 'part' ? pl.got : pl.amt)}</span>
-              {sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : sv.chip ? <span className={'chip ' + sv.kind}>{sv.word}</span> : <Status kind={sv.kind}>{sv.word}</Status>}
+              {sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : <Status kind={sv.kind} chip={sv.chip}>{sv.word}</Status>}
             </>
           );
         } else if (isMoney && !off && !editing && (fig || (v.kind === 'quote' && (isNow || st === 'done')) || (won && isNow)))
@@ -2585,7 +2585,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
         }
         let body: ReactNode =
           v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (
-            <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'bad' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล'}</Status>
+            <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'closed' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล'}</Status>
           ) : isContactStep(v) && lines.length ? (
             <>
               <p>{lineWord(lines[0]) && <span className="sl-kty">{lineWord(lines[0])}</span>}{lines[0].note || (lines[0].kind === 'old' ? 'บันทึกเดิม ' + lines[0].stage : '')}</p>
@@ -2797,7 +2797,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                     <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><JobSvc svc={jobServices(S, d)} none={false} max={2} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
                     <td className="c-opt">{d.resp || '—'}</td>
-                    <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'bad' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
+                    <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'closed' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
                     <td className="r"><span className="sl-mn"><b className={m.forecast == null ? 'none' : ''}>{m.forecast == null ? '—' : fmtMoney(m.forecast)}</b><FigSub v={fcFig(S, d)} /></span></td>
                     <td className="r c-opt"><span className="sl-mn"><b className={m.actual == null ? 'none' : ''}>{m.actual == null ? '—' : fmtMoney(m.actual)}</b><FigSub v={acFig(S, d)} /></span></td>
                     <td className="c-opt t-sec">

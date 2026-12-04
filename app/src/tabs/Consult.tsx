@@ -12,7 +12,7 @@ import {
   type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task,
 } from '../lib/consult';
 
-const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'warn', open: 'neutral', hold: 'bad', done: 'ok' };
+const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
 type StF = 'all' | ProjStatus;
 type GroupF = 'all' | 'gcc' | 'client' | 'ext';
 const inGroup = (g: OwnerGroup, f: GroupF) => f === 'all' || (f === 'ext' ? g === 'ext' || g === 'tgo' : g === f);

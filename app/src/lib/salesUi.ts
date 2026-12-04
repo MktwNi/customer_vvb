@@ -232,15 +232,15 @@ export function shortName(client: string) {
  *  a joint quotation's member is named with its header's services (jobServices). */
 export const jobName = (d: Pick<Deal, 'client' | 'service' | 'id'>, s?: SalesState) => withSvc(shortName(d.client), s ? jobServices(s, d as Deal) : d.service);
 
-/** Status colours of the design system: a dot + word, or a tinted chip for what needs action now. */
-export type StatusKind = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
+/** The kinds of status (components/ui.tsx Status): closed = จบแล้ว (ไม่ได้งาน, ปิดงาน). */
+export type StatusKind = 'ok' | 'warn' | 'bad' | 'info' | 'neutral' | 'closed';
 /** A deal's status (row, phone card, panel): the word with its colour, one grey line under it, and
  *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). */
 export interface StatusView { tone: 'new' | 'run' | 'wait' | 'yes' | 'no' | 'closed'; kind: StatusKind; word: string; sub: string; ready: boolean }
 export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps): StatusView {
   const r = dealResult(s, d), ready = d.jobStatus === 'open' && closeReady(s, d, today, t);
   const v = (tone: StatusView['tone'], kind: StatusKind, word: string, sub: string): StatusView => ({ tone, kind, word, sub, ready });
-  if (d.jobStatus === 'closed') return v('closed', r === 'YES' ? 'ok' : r === 'NO' ? 'bad' : 'neutral', r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ปิดงาน', 'ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''));
+  if (d.jobStatus === 'closed') return v('closed', r === 'YES' ? 'ok' : 'closed', r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ปิดงาน', 'ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''));
   if (r === 'YES') {
     const ps = payState(s, d, today, t);
     // a joint quotation's member is paid through it: the payer's progress, said so
@@ -254,7 +254,7 @@ export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps)
     return v('yes', 'ok', 'ได้งาน · รับครบ', 'พร้อมปิดงาน');
   }
   // (a company that withdrew from a joint quotation closes with it)
-  if (r === 'NO') return v('no', 'bad', 'ไม่ได้งาน', ready || jointRole(s, d) !== 'member' ? 'พร้อมปิดงาน' : 'ปิดพร้อมใบเสนอราคาร่วม');
+  if (r === 'NO') return v('no', 'closed', 'ไม่ได้งาน', ready || jointRole(s, d) !== 'member' ? 'พร้อมปิดงาน' : 'ปิดพร้อมใบเสนอราคาร่วม');
   if (r === 'WAIT') return v('wait', 'warn', 'รอผล', stepOf(s, d.id, DEAL_STAGE).n.trim());
   if (dealStatus(s, d).started) {
     const last = lastStage(s, d, today, t);

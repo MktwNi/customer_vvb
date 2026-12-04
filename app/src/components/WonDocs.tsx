@@ -68,7 +68,7 @@ export function MissBadge({ d }: { d: Deal }) {
   if (!n) return null;
   const words = (e.wonDocsOf(d) || []).filter((x) => !x.ok).map((x) => x.label).join(', ');
   return (
-    <button type="button" className="wd-badge" onClick={() => set({ deal: d.id })} title={`ยังขาด: ${words}`} aria-label={`งานที่ได้ยังขาด ${n} อย่าง: ${words}`}>
+    <button type="button" className="wd-badge st urgent em" onClick={() => set({ deal: d.id })} title={`ยังขาด: ${words}`} aria-label={`งานที่ได้ยังขาด ${n} อย่าง: ${words}`}>
       ขาด {n}
     </button>
   );

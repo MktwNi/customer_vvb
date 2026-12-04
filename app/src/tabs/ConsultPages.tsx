@@ -18,7 +18,7 @@ import {
  * or the samples while it has none).
  */
 
-const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'warn', open: 'neutral', hold: 'bad', done: 'ok' };
+const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const Own = ({ k, tpl }: { k: string; tpl?: boolean }) => {
   const o = ownerOf(k);

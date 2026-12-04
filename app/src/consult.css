@@ -95,11 +95,8 @@
 .cs-gr.late .cs-tn,.cs-gr.late .cs-wbs{color:var(--bad)}
 .cs-wbs{color:var(--muted);padding-left:6px}
 .cs-tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.cs-own{display:inline-block;padding:1px 8px;border-radius:var(--r-pill);font-size:var(--fs-meta);white-space:nowrap}
-.cs-own.gcc{background:#E1F3F0;color:#0F766E}
-.cs-own.client{background:#E8EFFD;color:#1745B8}
-.cs-own.ext{background:#FBEAE2;color:#A63F14}
-.cs-own.tgo{background:#ECE8FB;color:#4F38B8}
+/* who does a task: plain grey text (one status set for the system: information is not a status) */
+.cs-own{display:inline;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
 .cs-gt{position:relative;align-self:stretch;min-height:28px}
 .cs-gt > i{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:4px}
 .cs-gm{position:absolute;top:50%;transform:translateY(-50%);padding-left:4px;border-left:1px solid var(--line);font-size:var(--fs-meta);white-space:nowrap}
@@ -246,7 +243,8 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 .csx-tt-r{display:grid;grid-template-columns:50px minmax(0,1fr) 170px 80px 70px;gap:12px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:var(--fs-sec)}
 .csx-tt-th{color:var(--ink-2);font-size:var(--fs-meta);border-top:0}
 .csx-tt-ph{padding:12px 0 6px;font-weight:500;color:var(--cs);font-size:var(--fs-body)}
-.csx-dl{font-style:normal;font-size:var(--fs-meta);color:#4F38B8;background:#ECE8FB;border-radius:999px;padding:1px 8px;margin-left:8px;white-space:nowrap}
+.csx-dl{font-style:normal;font-size:var(--fs-meta);color:var(--ink-2);margin-left:6px;white-space:nowrap}
+.csx-dl::before{content:'· '}
 @media (max-width:760px){
   /* a task on a phone: its name; its dates and when it is due; the progress steps */
   .csx-mine{flex-wrap:wrap;row-gap:8px}

@@ -137,7 +137,7 @@ function CoRow({ p, x, fk, onEdit }: { p: Person; x: Co; fk: string; onEdit?: ()
         ) : (
           <span className="co-name dense">{name}</span>
         )}
-        {x.st === 'left' && <span className="chip warn" style={{ alignSelf: 'flex-start' }}>ไม่อยู่แล้ว</span>}
+        {x.st === 'left' && <span className="st closed" style={{ alignSelf: 'flex-start' }}>ไม่อยู่แล้ว</span>}
         {sub && <span className="t-sec">{sub}</span>}
         {!x.c && <span className="t-meta">พิมพ์ชื่อเอง ไม่ได้เชื่อมกับทะเบียน</span>}
         {x.c && <span className="t-meta">{countLine(n)}{x.st === 'left' && x.upAt ? ` · ไม่อยู่แล้วตั้งแต่ ${isoTh(localDay(x.upAt))}` : ''}</span>}

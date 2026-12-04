@@ -117,7 +117,7 @@ describe('deal status words (dot + word + one grey line)', () => {
     expect(w(YES)).toEqual(['ok', 'ได้งาน', 'รอชำระเงิน', false]);
     expect(w(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['ok', 'ได้งาน · รับครบ', 'พร้อมปิดงาน', true]);
     expect(w(YES, {}, {}, ['CALL1', 'CLOSED DEAL'])).toEqual(['ok', 'ได้งาน', 'รอชำระเงิน', false]); // every deal has a PAY step
-    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toEqual(['bad', 'ไม่ได้งาน', 'พร้อมปิดงาน', true]);
+    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toEqual(['closed', 'ไม่ได้งาน', 'พร้อมปิดงาน', true]);
     const { S, d } = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } });
     d.jobStatus = 'closed';
     d.closedDate = '2026-10-02';

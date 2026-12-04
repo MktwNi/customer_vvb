@@ -253,7 +253,7 @@ function PeopleList() {
                       <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
                         <button className="pe-open" onClick={() => openPerson(p.id)}>{p.name}</button>
                         <span className="pe-sub">
-                          {left && <span className="chip warn" style={{ height: 20, marginRight: 6 }}>ไม่อยู่แล้ว</span>}
+                          {left && <span className="st closed" style={{ marginRight: 6 }}>ไม่อยู่แล้ว</span>}
                           {[at?.pos ?? p.pos, at?.dept ?? p.dept].filter(Boolean).join(' · ') || ((at?.role ?? p.role) ? ROLE_TH[at?.role ?? p.role] : '—')}
                         </span>
                       </span>
@@ -379,7 +379,7 @@ function PersonPage({ id }: { id: string }) {
               )}
             </span>
             {nCos > 1 && <span className="t-meta">ผู้ติดต่อของ {fmtN(nCos)} บริษัท</span>}
-            {away && <span className="chip warn">ไม่อยู่แล้ว</span>}
+            {away && <span className="st closed">ไม่อยู่แล้ว</span>}
             <div className="pe-stats">
               <span><b>{fmtN(contacts.length + acts.length)}</b>ติดต่อแล้ว</span>
               <span><b>{fmtN(mineAhead)}</b>นัดกับคนนี้</span>
@@ -705,7 +705,7 @@ function TaskItem({ t, p, today }: { t: Task; p: Person; today: string }) {
           <DoneBox t={t} onToggle={() => !ro && e.toggleTask(t)} ro={ro} />
           <span>{t.time || 'ทั้งวัน'}</span>
           <span className="pe-sub"><span style={{ color: logType(t.type)[1] }}>{ty[1]}</span>{withP ? ' · กับ ' + p.name : other ? ' · กับ ' + other.name : ''}</span>
-          {over && <span className="chip bad">เกินกำหนด</span>}
+          {over && <span className="st urgent em">เกินกำหนด</span>}
         </span>
         {t.note && <span>{t.note}</span>}
         <span style={{ display: 'flex', gap: 12, alignItems: 'baseline', flexWrap: 'wrap' }}>

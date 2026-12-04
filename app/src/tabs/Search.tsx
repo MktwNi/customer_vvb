@@ -18,7 +18,7 @@ const empty = (text: string) => <div className="empty" style={{ padding: '24px 2
 const NONE: ReadonlySet<number> = new Set();
 /** A CFO status as dot + word; "ใกล้หมดอายุ" is the one that needs action now, so it is a tinted chip. */
 const cfoStatus = (st: CfoStatus, label: string) =>
-  st === 'soon' ? <Status kind="warn" chip>{label}</Status> : <Status kind={st === 'active' ? 'ok' : st === 'expired' ? 'bad' : 'neutral'}>{label}</Status>;
+  st === 'soon' ? <Status kind="warn" chip>{label}</Status> : <Status kind={st === 'active' ? 'ok' : st === 'expired' ? 'closed' : 'neutral'}>{label}</Status>;
 
 export function Search() {
   const { engine: e, ui, set, setF, open } = useApp();
