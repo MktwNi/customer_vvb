@@ -2590,3 +2590,23 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sxr.one .sxr-col>*{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .sxr.one .sxr-col>.st,.sxr.one .sxr-col>:first-child{flex:none;max-width:100%}
 .sxr.one .sxr-col>.t-sec::before,.sxr.one .sxr-col>.t-meta::before{content:'· '}
+
+/* เพิ่มงาน / เพิ่มลูกค้า (ฟอร์มแบบ A, owner, Dec 2569): titled parts, one primary at the left, kept in view at the foot */
+.ac-form{display:flex;flex-direction:column;gap:16px}
+.ac-sec{display:flex;flex-direction:column;gap:10px;padding-top:14px;border-top:1px solid var(--line)}
+.ac-sec:first-of-type{border-top:0;padding-top:0}
+.ac-h{margin:0;display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.ac-h>b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--tint);color:var(--link);font-size:var(--fs-sec);font-weight:500;flex:none}
+.ac-tog{margin-left:auto;display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sec);font-weight:400;color:var(--ink-2);cursor:pointer}
+.ac-row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.ac-row3{display:grid;grid-template-columns:minmax(0,1.4fr) 110px minmax(0,1fr);gap:10px}
+@media (max-width:560px){.ac-row3{grid-template-columns:minmax(0,1fr) 110px}.ac-row3>:last-child{grid-column:1/-1}}
+.ac-act{position:sticky;bottom:-22px;z-index:2;justify-content:flex-start;margin:0 -22px -22px;padding:14px 22px 18px;background:#fff;border-top:1px solid var(--line)}
+.svc-chips{display:flex;flex-wrap:wrap;gap:8px}
+.svc-chip{cursor:pointer;height:34px;padding:0 14px;border-radius:var(--r-pill);border:1px solid var(--field);background:#fff;color:var(--ink);font:inherit;font-size:var(--fs-sec);white-space:nowrap}
+.svc-chip[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff;font-weight:500}
+.svc-chip.add{border-style:dashed;color:var(--link);display:inline-flex;align-items:center;gap:4px}
+@media (hover:hover){.svc-chip:not([aria-pressed=true]):hover{background:var(--tint)}}
+.svc-chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.svc-ck.compact{border:0;padding:0;margin:0}
+.svc-ck.compact>legend{padding:0;margin-bottom:6px;font-size:var(--fs-sec);color:var(--ink-2)}

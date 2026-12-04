@@ -1,3 +1,4 @@
+import { Icon } from './icons';
 import { useId, useRef, useState } from 'react';
 import { SVC_TYPE_LABEL, chipTitle, chipVars, svcGroups, svcType, typeOfService, type CustTypes } from '../lib/svcType';
 import { NO_SVC, SVC_ADD, SVC_LABEL, addSvcName, svcClean, svcCount, svcKey, svcOptions, svcText } from '../lib/jobs';
@@ -64,10 +65,12 @@ export function isAddKey(k: { key: string; keyCode?: number; isComposing?: boole
  * read-only with no add field. A name this panel added or ticked stays listed while it is open, so the box a
  * keyboard user just used is not removed under the cursor.
  */
-export function SvcPick({ all, team, value, onChange, label = SVC_LABEL, hint = SVC_ADD.hint, disabled }: { all: readonly string[]; team: readonly string[]; value: readonly string[]; onChange: (v: string[]) => void; label?: string; hint?: string; disabled?: boolean }) {
+/** `compact` (เพิ่มงาน, ฟอร์มแบบ A): the services as chips to press, a new one behind “+ บริการอื่น”. */
+export function SvcPick({ all, team, value, onChange, label = SVC_LABEL, hint = SVC_ADD.hint, disabled, compact }: { all: readonly string[]; team: readonly string[]; value: readonly string[]; onChange: (v: string[]) => void; label?: string; hint?: string; disabled?: boolean; compact?: boolean }) {
   const uid = useId();
   const [kept, setKept] = useState<string[]>([]);
   const [text, setText] = useState('');
+  const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState({ text: '', err: false });
   const input = useRef<HTMLInputElement>(null);
   const picked = svcClean(value);
@@ -89,8 +92,17 @@ export function SvcPick({ all, team, value, onChange, label = SVC_LABEL, hint = 
     input.current?.focus();
   };
   return (
-    <fieldset className="svc-ck" disabled={disabled}>
+    <fieldset className={'svc-ck' + (compact ? ' compact' : '')} disabled={disabled}>
       <legend>{label}</legend>
+      {compact ? (
+        <div className="svc-chips" role="group" aria-label={label}>
+          {opts.map((x) => (
+            <button key={x} type="button" className="svc-chip" aria-pressed={on.has(svcKey(x))} disabled={disabled} onClick={() => pick(x)}>{x}</button>
+          ))}
+          {!disabled && !adding && <button type="button" className="svc-chip add" onClick={() => setAdding(true)}><Icon name="plus" size={14} />บริการอื่น</button>}
+        </div>
+      ) : (
+      <>
       <p className="svc-ck-count" aria-live="polite">{svcCount(picked.length)}</p>
       <div className="svc-ck-list">
         {groups.map((g) => (
@@ -108,7 +120,9 @@ export function SvcPick({ all, team, value, onChange, label = SVC_LABEL, hint = 
           </div>
         ))}
       </div>
-      {!disabled && (
+      </>
+      )}
+      {!disabled && (!compact || adding) && (
         <div className="svc-ck-add">
           <div className="svc-ck-addhead">
             <label htmlFor={`${uid}-new`}>{SVC_ADD.label}</label>

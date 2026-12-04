@@ -167,7 +167,7 @@ export function Sales() {
                 setSaid(f.date ? `ช่วงเวลากลับเป็นทั้งปี ${y}` : '');
               }}
             />
-            {e.can('edit.deal') && <AddMenu />}
+            {e.can('edit.deal') && <AddJob />}
             {/* on the ปิดงาน tab it exports that tab's list (its jobs and companies, closedCsv) */}
             <MoreMenu year={year} deals={[...shown.filter((d) => d.jobStatus === 'open'), ...closedRows]} closed={view === 'closed' ? { deals: closedRows, attr: jointAttr(f) } : undefined} />
           </div>
@@ -332,42 +332,13 @@ function useMenu() {
   return { open, setOpen, close, btn, wrap, cls: 'menu sl-menu' + (up ? ' up' : '') };
 }
 
-function AddMenu() {
-  const { engine: e, ui, set, go } = useApp();
-  const { open, setOpen, close, btn, wrap, cls } = useMenu();
-  // companies being followed that are not in this year's table yet, in บริษัทที่ติดตาม's order (what needs doing
-  // first; worked out while the menu is open): one send takes at most TRACKER_MAX of them (lib/bulk.ts)
-  const notIn = open ? followRows(e, ui.slYear || beYear(), todayISO()).filter((r) => !r.deal).map((r) => r.c.id) : [];
-  const batch = followedBatch(notIn), fw = followedMenuWords(notIn.length);
-  return (
-    <div {...wrap} className="sl-menuw">
-      <button ref={btn} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} className="btn pri">เพิ่มลูกค้า</button>
-      {open && (
-        <div role="menu" aria-label="เพิ่มลูกค้า" className={cls}>
-          <button role="menuitem" className="menu-i" onClick={() => { close(); go('search'); setTimeout(() => document.getElementById('search-q')?.focus(), 60); }}>
-            ค้นหาบริษัทในทะเบียน<small>แล้วส่งเข้า Sales Tracker</small>
-          </button>
-          {notIn.length > 0 && (
-            <button role="menuitem" className="menu-i" onClick={() => { close(); set({ sendIds: batch.ids, sendMore: batch.more }); }}>
-              {fw.label}<small>{fw.sub}</small>
-            </button>
-          )}
-          <button role="menuitem" className="menu-i" onClick={() => { close(); set({ addCust: { deal: true } }); }}>
-            ลูกค้าใหม่ (ไม่มีในทะเบียน)<small>กรอกข้อมูลเอง</small>
-          </button>
-          {e.canJoint() && (
-            <>
-              <hr />
-              <button role="menuitem" className="menu-i" onClick={() => { close(); set({ jqDlg: { k: 'new' } }); }}>
-                สร้างใบเสนอราคาร่วม<small>ใบเดียว หลายบริษัท เช่น CFP ของ มจพ</small>
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
+/** เพิ่มงาน: one button, one form (ฟอร์มแบบ A, owner, Dec 2569): the customer typed there is found in the registry or
+ *  added as new. Sending the followed companies and a joint quotation are in ⋯. */
+function AddJob() {
+  const { set } = useApp();
+  return <button type="button" onClick={() => set({ addCust: { deal: true } })} className="btn pri">เพิ่มงาน</button>;
 }
+
 
 /** ⋯ beside เพิ่มลูกค้า. `closed`: the ปิดงาน tab is open: its export is that tab's list (closedCsv: closed rows
  *  in list order, a joint quotation's payer's row with the money once, the two count columns). */
@@ -380,6 +351,11 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
   const [lists, setLists] = useState(false);
   const [units, setUnits] = useState(false);
   const [imp, setImp] = useState<{ msg: string; err?: boolean; years?: string[]; batch?: string; n?: number } | null>(null);
+  // what was in เพิ่มลูกค้า's menu besides the form: the followed companies not in this year's table yet (counted while
+  // the menu is open; one send takes at most TRACKER_MAX of them, lib/bulk.ts), a joint quotation
+  const addMore = e.can('edit.deal');
+  const notIn = open && addMore ? followRows(e, ui.slYear || beYear(), todayISO()).filter((r) => !r.deal).map((r) => r.c.id) : [];
+  const batch = followedBatch(notIn), fw = followedMenuWords(notIn.length);
   const fileRef = useRef<HTMLInputElement>(null);
   /** The Buddhist-era year a JSON backup belongs to (it doesn't say): 25xx, or a 20xx year converted after a confirm. */
   const askYear = (f: File): string | null => {
@@ -428,6 +404,21 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
       </button>
       {open && (
         <div role="menu" aria-label="เพิ่มเติม" className={cls}>
+          {addMore && (
+            <>
+              {notIn.length > 0 && (
+                <button role="menuitem" className="menu-i" onClick={() => { close(); set({ sendIds: batch.ids, sendMore: batch.more }); }}>
+                  {fw.label}<small>{fw.sub}</small>
+                </button>
+              )}
+              {e.canJoint() && (
+                <button role="menuitem" className="menu-i" onClick={() => { close(); set({ jqDlg: { k: 'new' } }); }}>
+                  สร้างใบเสนอราคาร่วม<small>ใบเดียว หลายบริษัท เช่น CFP ของ มจพ</small>
+                </button>
+              )}
+              <hr />
+            </>
+          )}
           {ui.slView === 'cash' && (
             <button role="menuitem" className="menu-i" onClick={() => { close(); set({ slCashCsv: true }); }}>
               ส่งออก CSV · Cashflow ปี {year}

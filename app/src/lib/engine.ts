@@ -2011,6 +2011,21 @@ export class GccEngine {
       .filter((c) => (j.length >= 10 && c.jur.replace(/\D/g, '') === j) || (k.length >= 3 && (norm(c.name) === k || (k.length >= 6 && norm(c.name).includes(k)))))
       .slice(0, 8);
   }
+  /** Registry companies whose name holds what was typed (3 characters or more), those whose name starts with it first:
+   *  the search of เพิ่มงาน's first part (ฟอร์มแบบ A, owner, Dec 2569: type a name, pick the company from the registry). */
+  findCompanies(q: string, n = 6): Company[] {
+    const k = norm(q);
+    if (k.length < 3) return [];
+    const first: Company[] = [], then: Company[] = [];
+    for (const c of this.B.companies) {
+      const nm = norm(c.name);
+      if (nm.startsWith(k)) {
+        first.push(c);
+        if (first.length >= n) break;
+      } else if (then.length < n && nm.includes(k)) then.push(c);
+    }
+    return [...first, ...then].slice(0, n);
+  }
   /** The companies the registry-match card offers for a new customer typed `name` and `jur` (AddCustomer): similarCompanies,
    *  less those cardHides leaves off for `year` (the job being added in a Sales Tracker, or the deal a company is linked to;
    *  no `year`: all of them). */

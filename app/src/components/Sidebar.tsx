@@ -6,7 +6,6 @@ import { overdueDays } from '../lib/sales';
 import mark from '../assets/gcc-mark.png';
 import { useSlide } from './useSlide';
 import { RoleChip, nameLetter } from './Login';
-import { menuKeys, usePopover } from './usePopover';
 import type { GccEngine } from '../lib/engine';
 import type { CapId } from '../lib/caps';
 import { UAT } from '../lib/uat';
@@ -153,6 +152,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   const cs = sys === 'consult';
   const openSection = useOpenSection();
   const addCo = cs ? e.can('cs.edit') : e.can('edit.cust') || e.can('edit.deal');
+  const addWord = e.can('edit.deal') ? 'เพิ่มงาน' : 'เพิ่มลูกค้า';
 
   // the menu of the system open (lib/systems.ts): the registry's and the Sales Tracker's pages this account has, or
   // งานที่ปรึกษา's own; มีอะไรใหม่ and คู่มือ at the foot of every system's
@@ -218,7 +218,11 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
               <span className="lbl">เพิ่มโครงการ</span>
             </button>
           ) : addCo ? (
-            <AddMenu rail={rail} ready={ready} onDone={onClose} />
+            // one button, one form (ฟอร์มแบบ A): a job and its customer, or the customer alone for an account without jobs
+            <button type="button" className="side-add" disabled={!ready} title={rail ? addWord : undefined} aria-label={rail ? addWord : undefined} onClick={() => (onClose(), set({ addCust: { deal: e.can('edit.deal') } }))}>
+              <Icon name="plus" />
+              <span className="lbl">{addWord}</span>
+            </button>
           ) : cs || !e.canWrite() ? (
             // a view-only account adds nothing: say so where the add button would be
             <span className="side-ro" title="บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้" aria-label={rail ? 'ดูอย่างเดียว: บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้' : undefined} role={rail ? 'img' : undefined}>
@@ -320,57 +324,4 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   );
 }
 
-/**
- * The shell's add button (outlined; the page's own primary is the filled one): two ways to add a
- * customer, the same as the Sales Tracker's. Placed beside the button, so the icon rail doesn't clip it.
- */
-function AddMenu({ rail, ready, onDone }: { rail: boolean; ready: boolean; onDone: () => void }) {
-  const { engine: e, set, go } = useApp();
-  const [open, setOpen] = useState(false);
-  const [at, setAt] = useState({ left: 0, top: 0 });
-  const btn = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  usePopover(open, () => setOpen(false), btn, pop);
-  const toggle = () => {
-    const r = btn.current?.getBoundingClientRect();
-    // beside the rail's round button; under the full-width one
-    if (r) setAt(rail ? { left: r.right + 10, top: r.top } : { left: r.left, top: r.bottom + 8 });
-    setOpen(!open);
-  };
-  const pick = (f: () => void) => {
-    setOpen(false);
-    onDone();
-    f();
-  };
-  return (
-    <>
-      <button
-        ref={btn}
-        className="side-add"
-        disabled={!ready}
-        title={rail ? 'เพิ่มลูกค้าใหม่' : undefined}
-        aria-label={rail ? 'เพิ่มลูกค้าใหม่' : undefined}
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={toggle}
-      >
-        <Icon name="plus" />
-        <span className="lbl">เพิ่มลูกค้าใหม่</span>
-      </button>
-      {open && (
-        <div ref={pop} role="menu" aria-label="เพิ่มลูกค้าใหม่" className="menu side-addmenu" style={at} onKeyDown={menuKeys}>
-          {e.can('edit.deal') && (
-            <button role="menuitem" className="menu-i" onClick={() => pick(() => { go('search'); setTimeout(() => document.getElementById('search-q')?.focus(), 60); })}>
-              ค้นหาบริษัทในทะเบียน<small>แล้วส่งเข้า Sales Tracker</small>
-            </button>
-          )}
-          {e.can('edit.cust') && (
-            <button role="menuitem" className="menu-i" onClick={() => pick(() => set({ addCust: { deal: false } }))}>
-              ลูกค้าใหม่ (ไม่มีในทะเบียน)<small>กรอกข้อมูลเอง</small>
-            </button>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
+

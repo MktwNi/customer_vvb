@@ -55,6 +55,11 @@ export function AddCustomer() {
   // the job's year and services (เพิ่มลูกค้า into the Sales Tracker)
   const [year, setYear] = useState(jobYearOf(ui.slYear));
   const [svc, setSvc] = useState<string[]>([]);
+  // ฟอร์มแบบ A (owner, Dec 2569): one form adds a job and its customer, or the customer alone (the job part unticked)
+  const canJob = !edit && !a.link && e.can('edit.deal');
+  const [job, setJob] = useState(!!a.deal && canJob);
+  const deal = job && canJob;
+  const [resp, setResp] = useState(() => e.me());
   const [err, setErr] = useState('');
   // the four fields needed on day one first; the rest fold (open when editing, or one already has a value)
   const [moreOpen, setMoreOpen] = useState(() => !!edit && (['jur', 'prov', 'ind', 'biz', 'web', 'addr', 'note'] as const).some((k) => !!f[k]));
@@ -74,7 +79,12 @@ export function AddCustomer() {
   const cardY = cardYear(a, year, a.link ? e.sales.deals[a.link]?.year : undefined);
   useEffect(() => {
     if (edit) return;
-    const t = setTimeout(() => setSimilar(e.similarFor(f.name, f.jur, cardY)), 300);
+    const t = setTimeout(() => {
+      const sim = e.similarFor(f.name, f.jur, cardY);
+      // the registry searched by the name typed too: pick the company there, or go on and add it as new
+      const ids = new Set(sim.map((c) => c.id));
+      setSimilar([...sim, ...e.findCompanies(f.name).filter((c) => !ids.has(c.id))].slice(0, 6));
+    }, 300);
     return () => clearTimeout(t);
   }, [f.name, f.jur, e, edit, ver, cardY]);
   const up = (k: keyof typeof EMPTY) => (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value });
@@ -90,6 +100,8 @@ export function AddCustomer() {
   /** A suggested company's jobs of the year (a joint quotation's header is the payer's row for that quotation,
    *  not the company's own row) and what the services picked here make of a new one (lib/jobs.ts sendState). */
   const jobsOfCo = (c: Company) => e.dealsOf(c.id).filter((x) => x.year === year && jointRole(e.sales, x) !== 'header');
+  /** What a new job carries besides its company: หมวด, ปี, บริการ and who looks after it. */
+  const jobOf = () => ({ section, year, ...(svc.length ? { service: svc.slice() } : {}), ...(resp ? { resp } : {}) });
   /**
    * Use an existing company instead of adding a new one. From the Sales Tracker (`a.deal`): a new job of it, or
    * (`old`, "เปิดงาน … เดิม": the services picked are on that job) its job of the year, said in a message with the
@@ -100,13 +112,13 @@ export function AddCustomer() {
       e.updateDeal(a.link, { gid: c.id });
       takeContact(a.link);
     }
-    if (a.deal) {
+    if (deal) {
       // a new row carries what was typed (a tab on an older build reads it there); a contact typed is its contact,
       // else the company's one person on record, if it has one (addDeal: never someone else than what was typed)
       const d =
         old ||
         e.addDeal(
-          { gid: c.id, section, year, ...(svc.length ? { service: svc.slice() } : {}), ...(typed.name ? { contactName: typed.name } : {}), ...(typed.phone ? { phone: typed.phone } : {}), ...(typed.email ? { email: typed.email } : {}) },
+          { gid: c.id, ...jobOf(), ...(typed.name ? { contactName: typed.name } : {}), ...(typed.phone ? { phone: typed.phone } : {}), ...(typed.email ? { email: typed.email } : {}) },
           undefined,
           typed.name ? {} : { contact: '' },
         );
@@ -136,8 +148,8 @@ export function AddCustomer() {
       e.updateDeal(a.link, { gid: id });
       takeContact(a.link);
     }
-    if (a.deal) {
-      const d = e.addDeal({ gid: id, section, year, ...(svc.length ? { service: svc.slice() } : {}) });
+    if (deal) {
+      const d = e.addDeal({ gid: id, ...jobOf() });
       // the contact typed here is a person (ผู้ติดต่อ), with the phone and e-mail typed beside it, and the deal's
       // contact: typed once, linked everywhere
       takeContact(d.id);
@@ -146,108 +158,130 @@ export function AddCustomer() {
     else set({ addCust: null, sel: id, dTab: 'info' });
   };
 
+  const team = [...new Set([e.me(), ...e.crm.team].filter(Boolean))];
+  const nContact = deal || canJob ? 3 : 2;
   return (
-    <Modal title={edit ? 'แก้ไขข้อมูลลูกค้าที่เพิ่มเอง' : 'เพิ่มลูกค้าใหม่ (ไม่มีในทะเบียน)'} onClose={close} width={640}>
-      <form onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <Modal title={edit ? 'แก้ไขข้อมูลลูกค้าที่เพิ่มเอง' : deal ? 'เพิ่มงานขาย' : 'เพิ่มลูกค้า'} onClose={close} width={640}>
+      <form onSubmit={submit} className="ac-form">
         {ro && <Notice kind="info">{RO_NOTE}</Notice>}
         <ReadOnly ro={ro}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,250px),1fr))', gap: 10 }}>
-          <label style={{ ...labelCol, gridColumn: '1 / -1' }}>
-            ชื่อบริษัท / ลูกค้า *
-            <input value={f.name} onChange={up('name')} autoFocus required maxLength={200} placeholder="เช่น บริษัท ตัวอย่าง จำกัด" className="fld" />
-          </label>
-          {/* right under the name, where it is seen while typing (on a phone the rest of the form is below the fold) */}
-          {similar.length > 0 && (
-            <div style={{ gridColumn: '1 / -1', border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <span className="t-warn" style={{ fontSize: 13 }}>พบบริษัทที่คล้ายกันในทะเบียน ใช้บริษัทเดิมเพื่อไม่ให้ข้อมูลซ้ำ</span>
-              {similar.map((c) => {
-                // from the Sales Tracker: the company's jobs this year, and whether the services picked here may
-                // repeat one ("เปิดงาน CFO เดิม" or "เพิ่มเป็นงานใหม่", the person decides) or make a new job
-                const jobs = a.deal ? jobsOfCo(c) : [];
-                const st = sendState(svc, jobs.map((d) => jobServices(e.sales, d)));
-                const list = jobsShown(e.sales, svc, jobs);
-                // the job to open instead: one with a service picked (or any, nothing picked); beside a new job, one
-                // that lists no service (it may be this one: its service is then picked there)
-                const old = st === 'dup' ? clashing(e.sales, svc, jobs)[0] : jobs.find((d) => !named(jobServices(e.sales, d)));
-                const oldSvc = old ? svcText(jobServices(e.sales, old)) : '';
-                const line =
-                  st === 'dup' ? (named(svc) ? `${svcText(clashSvc(e.sales, svc, jobs))} มีอยู่ในงานเดิม เปิดงานเดิม หรือเพิ่มเป็นงานใหม่ถ้าเป็นคนละงาน` : 'ยังไม่ได้เลือกบริการด้านล่าง เปิดงานเดิม หรือเลือกบริการแล้วเพิ่มเป็นงานใหม่')
-                  : old ? 'งานเดิมยังไม่ระบุบริการ ถ้าเป็นงานเดียวกัน เปิดงานเดิมแล้วเลือกบริการที่นั่น'
-                  : '';
-                return (
-                  <div key={c.id} className="ac-sim">
-                    <span className="ac-sim-n">
-                      <span>
-                        {c.name} <span className="t-meta">· {c.code}{c.jur ? ' · ' + c.jur : ''} · {D.prov[c.prov] || 'ไม่ระบุจังหวัด'}</span>
-                      </span>
-                      {jobs.length > 0 && (
-                        <span className="sv-sub">
-                          มีงานปี {year}:{' '}
-                          {list.slice(0, 2).map((d, i) => (
-                            <span key={d.id} className="sv-job">
-                              {i > 0 && ' · '}
-                              <JobSvc svc={jobServices(e.sales, d)} /> {jobWord(e.sales, d)}
-                            </span>
-                          ))}
-                          {list.length > 2 && ` · อีก ${fmtN(list.length - 2)} งาน`}
+          {/* ฟอร์มแบบ A (owner, Dec 2569, GOV.UK's pattern for tools used every day): one page in titled parts */}
+          <section className="ac-sec" aria-labelledby="ac-s1">
+            <h3 id="ac-s1" className="ac-h"><b aria-hidden="true">1</b>ลูกค้าคือใคร</h3>
+            <label style={labelCol}>
+              ชื่อบริษัท / ลูกค้า *
+              <input value={f.name} onChange={up('name')} autoFocus required maxLength={200} placeholder="พิมพ์ชื่อ ระบบค้นในทะเบียนให้" className="fld" />
+            </label>
+            {/* right under the name, where it is seen while typing (on a phone the rest of the form is below the fold) */}
+            {similar.length > 0 && (
+              <div style={{ border: '1px solid var(--line)', borderRadius: 14, padding: '12px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
+                <span className="t-sec">บริษัทในทะเบียนที่ตรงกับชื่อนี้ เลือกบริษัทเดิมเพื่อไม่ให้ข้อมูลซ้ำ</span>
+                {similar.map((c) => {
+                  // from the Sales Tracker: the company's jobs this year, and whether the services picked here may
+                  // repeat one ("เปิดงาน CFO เดิม" or "เพิ่มเป็นงานใหม่", the person decides) or make a new job
+                  const jobs = deal ? jobsOfCo(c) : [];
+                  const st = sendState(svc, jobs.map((d) => jobServices(e.sales, d)));
+                  const list = jobsShown(e.sales, svc, jobs);
+                  // the job to open instead: one with a service picked (or any, nothing picked); beside a new job, one
+                  // that lists no service (it may be this one: its service is then picked there)
+                  const old = st === 'dup' ? clashing(e.sales, svc, jobs)[0] : jobs.find((d) => !named(jobServices(e.sales, d)));
+                  const oldSvc = old ? svcText(jobServices(e.sales, old)) : '';
+                  const line =
+                    st === 'dup' ? (named(svc) ? `${svcText(clashSvc(e.sales, svc, jobs))} มีอยู่ในงานเดิม เปิดงานเดิม หรือเพิ่มเป็นงานใหม่ถ้าเป็นคนละงาน` : 'ยังไม่ได้เลือกบริการด้านล่าง เปิดงานเดิม หรือเลือกบริการแล้วเพิ่มเป็นงานใหม่')
+                    : old ? 'งานเดิมยังไม่ระบุบริการ ถ้าเป็นงานเดียวกัน เปิดงานเดิมแล้วเลือกบริการที่นั่น'
+                    : '';
+                  return (
+                    <div key={c.id} className="ac-sim">
+                      <span className="ac-sim-n">
+                        <span>
+                          {c.name} <span className="t-meta">· {c.code}{c.jur ? ' · ' + c.jur : ''} · {D.prov[c.prov] || 'ไม่ระบุจังหวัด'}</span>
                         </span>
-                      )}
-                      {line && <span className="sv-sub t-sec">{line}</span>}
-                    </span>
-                    <span className="ac-sim-b">
-                      {old && <button type="button" onClick={() => useExisting(c, old)} className="btn xs">{`เปิดงาน${oldSvc ? ' ' + oldSvc + ' ' : ''}เดิม`}</button>}
-                      <button type="button" onClick={() => useExisting(c)} className="btn xs">{jobs.length ? 'เพิ่มเป็นงานใหม่' : 'ใช้บริษัทนี้'}</button>
-                    </span>
+                        {jobs.length > 0 && (
+                          <span className="sv-sub">
+                            มีงานปี {year}:{' '}
+                            {list.slice(0, 2).map((d, i) => (
+                              <span key={d.id} className="sv-job">
+                                {i > 0 && ' · '}
+                                <JobSvc svc={jobServices(e.sales, d)} /> {jobWord(e.sales, d)}
+                              </span>
+                            ))}
+                            {list.length > 2 && ` · อีก ${fmtN(list.length - 2)} งาน`}
+                          </span>
+                        )}
+                        {line && <span className="sv-sub t-sec">{line}</span>}
+                      </span>
+                      <span className="ac-sim-b">
+                        {old && <button type="button" onClick={() => useExisting(c, old)} className="btn xs">{`เปิดงาน${oldSvc ? ' ' + oldSvc + ' ' : ''}เดิม`}</button>}
+                        <button type="button" onClick={() => useExisting(c)} className="btn xs">{jobs.length ? 'เพิ่มเป็นงานใหม่' : 'ใช้บริษัทนี้'}</button>
+                      </span>
+                    </div>
+                  );
+                })}
+                <span className="t-meta">ไม่ใช่บริษัทเหล่านี้ กรอกต่อได้เลย ระบบจะเพิ่มเป็นลูกค้าใหม่</span>
+              </div>
+            )}
+          </section>
+          {canJob && (
+            <section className="ac-sec" aria-labelledby="ac-s2">
+              <h3 id="ac-s2" className="ac-h">
+                <b aria-hidden="true">2</b>งานนี้ขายอะไร
+                <label className="ac-tog"><input type="checkbox" checked={job} onChange={(ev) => setJob(ev.target.checked)} />สร้างงานใน Sales Tracker</label>
+              </h3>
+              {job ? (
+                <>
+                  <div style={labelCol}>
+                    <SvcPick compact all={svcChoices(e.sales)} team={e.sales.cfg.services} value={svc} onChange={setSvc} hint={SVC_ADD.hintSave} disabled={ro} />
+                    <small className="t-meta">{SVC_HINT_ADD}</small>
                   </div>
-                );
-              })}
-            </div>
+                  <div className="ac-row3">
+                    <SelField style={{ ...labelCol, minWidth: 0 }} text={SECTION_LABEL} value={section} onChange={setSection} options={sectionOpts(e, year)} width={320} />
+                    <SelField style={labelCol} text="ปี (พ.ศ.)" value={year} onChange={setYear} options={yearOpts(year)} />
+                    <SelField style={{ ...labelCol, minWidth: 0 }} text="ผู้รับผิดชอบ" value={resp} onChange={setResp} options={[...team.map((x) => ({ v: x, label: x })), { v: '', label: 'ตามผู้ดูแลบริษัท' }]} />
+                  </div>
+                </>
+              ) : (
+                <small className="t-meta">เพิ่มเฉพาะลูกค้า ยังไม่สร้างงาน ส่งเข้า Sales Tracker ภายหลังได้จากหน้าบริษัท</small>
+              )}
+            </section>
           )}
-          {/* the job in the Sales Tracker: หมวด and ปี on one row, then บริการ (as the send dialog) */}
-          {a.deal && !edit && (
-            <div style={{ gridColumn: '1 / -1', display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 120px', gap: 10 }}>
-              <SelField style={{ ...labelCol, minWidth: 0 }} text={SECTION_LABEL} value={section} onChange={setSection} options={sectionOpts(e, year)} width={320} />
-              <SelField style={labelCol} text="ปี (พ.ศ.)" value={year} onChange={setYear} options={yearOpts(year)} />
+          <section className="ac-sec" aria-labelledby="ac-s3">
+            <h3 id="ac-s3" className="ac-h"><b aria-hidden="true">{nContact}</b>ติดต่อใคร</h3>
+            <label style={labelCol}>ชื่อผู้ติดต่อ<input value={f.contact} onChange={up('contact')} className="fld" /></label>
+            <div className="ac-row2">
+              <label style={labelCol}>เบอร์โทร<input value={f.phone} onChange={up('phone')} type="tel" className="fld" /></label>
+              <label style={labelCol}>อีเมล<input value={f.email} onChange={up('email')} type="email" className="fld" /></label>
             </div>
-          )}
-          {a.deal && !edit && (
-            <div style={{ ...labelCol, gridColumn: '1 / -1' }}>
-              <SvcPick all={svcChoices(e.sales)} team={e.sales.cfg.services} value={svc} onChange={setSvc} hint={SVC_ADD.hintSave} disabled={ro || !e.can('edit.deal')} />
-              <small className="t-meta">{SVC_HINT_ADD}</small>
+            <small className="t-meta">ใส่เบอร์โทรหรืออีเมลอย่างน้อย 1 อย่าง ถ้ามี</small>
+          </section>
+          <details className="upd-more" open={moreOpen} onToggle={(ev) => setMoreOpen((ev.currentTarget as HTMLDetailsElement).open)}>
+            <summary className="lnk">ข้อมูลบริษัท (ไม่บังคับ)</summary>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,250px),1fr))', gap: 10, paddingTop: 10 }}>
+              <label style={labelCol}>เลขนิติบุคคล (13 หลัก)<input value={f.jur} onChange={up('jur')} inputMode="numeric" maxLength={20} className="fld" /></label>
+              <SelField style={labelCol} text="จังหวัด" value={f.prov} onChange={(v) => setF({ ...f, prov: v })} search options={[{ v: '', label: 'ไม่ระบุ' }, ...provs.map((p) => ({ v: p, label: p }))]} />
+              <SelField style={labelCol} text="กลุ่มอุตสาหกรรม" value={f.ind} onChange={(v) => setF({ ...f, ind: v })} search options={[{ v: '', label: 'ไม่ระบุ' }, ...D.ind.filter((x) => x && x !== 'ไม่ระบุ').map((x) => ({ v: x, label: x }))]} />
+              <label style={labelCol}>ประกอบกิจการ<input value={f.biz} onChange={up('biz')} className="fld" /></label>
+              <label style={labelCol}>เว็บไซต์<input value={f.web} onChange={up('web')} className="fld" /></label>
+              <label style={{ ...labelCol, gridColumn: '1 / -1' }}>ที่อยู่<input value={f.addr} onChange={up('addr')} className="fld" /></label>
+              <label style={{ ...labelCol, gridColumn: '1 / -1' }}>หมายเหตุ<textarea value={f.note} onChange={up('note')} rows={2} className="fld" style={{ height: 'auto', padding: 10, resize: 'vertical' }} /></label>
             </div>
-          )}
-          <label style={labelCol}>ผู้ติดต่อ<input value={f.contact} onChange={up('contact')} className="fld" /></label>
-          <label style={labelCol}>เบอร์โทร<input value={f.phone} onChange={up('phone')} type="tel" className="fld" /></label>
-          <label style={labelCol}>อีเมล<input value={f.email} onChange={up('email')} type="email" className="fld" /></label>
-        </div>
-        <details className="upd-more" open={moreOpen} onToggle={(ev) => setMoreOpen((ev.currentTarget as HTMLDetailsElement).open)}>
-          <summary className="lnk">ข้อมูลบริษัท (ไม่บังคับ)</summary>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,250px),1fr))', gap: 10, paddingTop: 10 }}>
-          <label style={labelCol}>เลขนิติบุคคล (13 หลัก)<input value={f.jur} onChange={up('jur')} inputMode="numeric" maxLength={20} className="fld" /></label>
-          <SelField style={labelCol} text="จังหวัด" value={f.prov} onChange={(v) => setF({ ...f, prov: v })} search options={[{ v: '', label: 'ไม่ระบุ' }, ...provs.map((p) => ({ v: p, label: p }))]} />
-          <SelField style={labelCol} text="กลุ่มอุตสาหกรรม" value={f.ind} onChange={(v) => setF({ ...f, ind: v })} search options={[{ v: '', label: 'ไม่ระบุ' }, ...D.ind.filter((x) => x && x !== 'ไม่ระบุ').map((x) => ({ v: x, label: x }))]} />
-          <label style={labelCol}>ประกอบกิจการ<input value={f.biz} onChange={up('biz')} className="fld" /></label>
-          <label style={labelCol}>เว็บไซต์<input value={f.web} onChange={up('web')} className="fld" /></label>
-          <label style={{ ...labelCol, gridColumn: '1 / -1' }}>ที่อยู่<input value={f.addr} onChange={up('addr')} className="fld" /></label>
-          <label style={{ ...labelCol, gridColumn: '1 / -1' }}>หมายเหตุ<textarea value={f.note} onChange={up('note')} rows={2} className="fld" style={{ height: 'auto', padding: 10, resize: 'vertical' }} /></label>
-          </div>
-        </details>
+          </details>
         </ReadOnly>
         {err && <Notice kind="error" role="alert">{err}</Notice>}
-        <span className="t-meta">ค้นหา ติดตาม นัด และบันทึกการติดต่อได้เหมือนบริษัทในทะเบียน ทั้งทีมเห็นด้วย</span>
-        <div className="dlg-act">
+        {/* one primary button, at the left where it is not missed, always in view at the foot */}
+        <div className="dlg-act ac-act">
+          {!ro && <button type="submit" className="btn pri">{edit ? 'บันทึก' : deal ? 'เพิ่มงาน' : 'เพิ่มลูกค้า'}</button>}
+          <button type="button" onClick={close} className="quiet">ยกเลิก</button>
           {edit && e.can('del.rec') && (
-            <button type="button" onClick={() => { if (window.confirm(`ลบ "${edit.name}" ออกจากรายชื่อลูกค้า?`)) { e.deleteCustomer(edit.id); set({ addCust: null, sel: null }); } }} className="quiet" style={{ marginRight: 'auto' }}>
+            <button type="button" onClick={() => { if (window.confirm(`ลบ "${edit.name}" ออกจากรายชื่อลูกค้า?`)) { e.deleteCustomer(edit.id); set({ addCust: null, sel: null }); } }} className="quiet" style={{ marginLeft: 'auto' }}>
               ลบลูกค้านี้
             </button>
           )}
-          <button type="button" onClick={close} className="quiet">ยกเลิก</button>
-          {!ro && <button type="submit" className="btn pri">{edit ? 'บันทึก' : a.deal ? 'เพิ่มลูกค้าและเข้า Sales Tracker' : 'เพิ่มลูกค้า'}</button>}
         </div>
       </form>
     </Modal>
   );
 }
+
 
 /** How many companies the list shows at first: a selection of thousands (the search page) lists the rest
  *  on request, so the dialog opens at once. */
