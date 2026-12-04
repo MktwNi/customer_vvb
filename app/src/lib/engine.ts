@@ -3,7 +3,7 @@
  * monitor/sync state; recomputes statuses for the reference date; persists through
  * storage.ts. React subscribes via `subscribe` / `getVersion` (useSyncExternalStore).
  */
-import { makeProject, progKey, recToProject, type ProjRec, type TaskProg, type TemplateId } from './consult';
+import { makeProject, progKey, recToProject, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
@@ -23,7 +23,7 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
   CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, withFields, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
-  parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet } from './teamSync';
+  parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
   BUILTIN, CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
@@ -183,6 +183,8 @@ export class GccEngine {
   cproj: Record<string, ProjRec> = {};
   /** …and their tasks' progress (cproj/<id>/<wbs>), keyed progKey. */
   cprog: Record<string, TaskProg> = {};
+  /** …and the team's plan templates (cproj/tpl.<id>): its own, and its version of a built-in one under that id. */
+  ctpl: Record<string, TplRec> = {};
   setSnap: SetSnap | null = null;
   R: Round[] = [];
   sources: unknown[][] = [];
@@ -413,7 +415,7 @@ export class GccEngine {
       if (this.auth === 'connect') this.teamRetry();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -433,6 +435,7 @@ export class GccEngine {
         this.store.get<Record<string, ReviewRec>>('sheetrev'),
         this.store.get<Record<string, ProjRec>>('cproj'),
         this.store.get<Record<string, TaskProg>>('cprog'),
+        this.store.get<Record<string, TplRec>>('ctpl'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -449,6 +452,8 @@ export class GccEngine {
       this.sheetrev = sheetrev || {};
       this.cproj = cproj || {};
       this.cprog = cprog || {};
+      this.ctpl = ctpl || {};
+      setTeamTemplates(this.ctpl);
       this.setSnap = setSnap || null;
       this.sources = sources;
       // migrate free-form notes (older prototype) into the contact log
@@ -3120,6 +3125,38 @@ export class GccEngine {
   }
   setTask(pid: string, wbs: string, c: { pr?: number; start?: string; end?: string; owner?: string }): boolean {
     return this.setTasks(pid, [{ wbs, ...c }]);
+  }
+  /**
+   * Keep a plan template (cs.edit): a new one, a change to the team's own, or the team's version of a built-in one
+   * (under its id). Projects made from it before keep their plan. The problem when it cannot be kept.
+   */
+  saveTemplate(t: Omit<TplRec, 'at' | 'by'>): { ok?: TplRec; err?: string } {
+    if (!this.can('cs.edit')) return { err: 'บัญชีนี้ไม่มีสิทธิ์แก้ไขงานที่ปรึกษา' };
+    if (!TPL_ID.test(t.id)) return { err: 'แม่แบบนี้บันทึกไม่ได้' };
+    const { rec, err } = tidyTemplate(t);
+    if (!rec) return { err };
+    const dup = templateRecs().find((x) => x.id !== rec.id && x.code.toLowerCase() === rec.code.toLowerCase());
+    if (dup) return { err: `รหัส ${rec.code} ใช้กับแม่แบบ ${dup.title} แล้ว` };
+    const next: TplRec = { ...rec, at: new Date().toISOString(), by: this.me() };
+    // a project made from it carries every task with its dates (and its own name, client, …): that too must fit
+    const asProject = rec.phases.map((p, i) => ({ no: i + 1, name: p.name, short: p.short, tasks: p.tasks.map((x) => ({ ...x, owner: 'x'.repeat(80), start: '2027-01-01', end: '2027-01-01', pr: 0.25 })) }));
+    if (tooLongForSheet({ k: keyOf.ctpl(rec.id), v: next }) || JSON.stringify(asProject).length > SHEET_VALUE_MAX - 2000)
+      return { err: 'แม่แบบยาวเกินกว่าที่ชีตของทีมเก็บได้ ลดจำนวนงานหรือย่อชื่องานแล้วบันทึกใหม่' };
+    this.ctpl[rec.id] = next;
+    this.op(keyOf.ctpl(rec.id), JSON.parse(JSON.stringify(next)));
+    this.persist('ctpl', this.ctpl);
+    setTeamTemplates(this.ctpl);
+    this.emit();
+    return { ok: next };
+  }
+  /** Delete the team's template (cs.edit); for a built-in one, the workbook's version is back. */
+  deleteTemplate(id: string) {
+    if (!this.can('cs.edit') || !this.ctpl[id]) return;
+    delete this.ctpl[id];
+    this.op(keyOf.ctpl(id));
+    this.persist('ctpl', this.ctpl);
+    setTeamTemplates(this.ctpl);
+    this.emit();
   }
   private salesLog(d: Pick<Deal, 'id' | 'client'>, action: string, detail = '', fixedId = '') {
     const at = new Date().toISOString(), by = this.me();
@@ -5911,7 +5948,7 @@ export class GccEngine {
   }
   /** This browser's shared records as stored (every tab saves there); this tab's copy if unreadable. */
   private async storedShared(): Promise<SharedState> {
-    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog] = await Promise.all([
+    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl] = await Promise.all([
       this.store.get<Partial<Crm>>('crm'),
       this.store.get<Record<string, ContactEdit>>('contacts'),
       this.store.get<Record<string, string>>('dedup'),
@@ -5923,6 +5960,7 @@ export class GccEngine {
       this.store.get<Record<string, ReviewRec>>('sheetrev'),
       this.store.get<Record<string, ProjRec>>('cproj'),
       this.store.get<Record<string, TaskProg>>('cprog'),
+      this.store.get<Record<string, TplRec>>('ctpl'),
     ]);
     // where this tab's own last save failed, the stored copy is older than this tab's: use this tab's
     const ok = (k: string, v: unknown) => !!v && !this.unstored.has(k);
@@ -5938,6 +5976,7 @@ export class GccEngine {
       sheetrev: ok('sheetrev', sheetrev) ? sheetrev! : this.sheetrev,
       cproj: ok('cproj', cproj) ? cproj! : this.cproj,
       cprog: ok('cprog', cprog) ? cprog! : this.cprog,
+      ctpl: ok('ctpl', ctpl) ? ctpl! : this.ctpl,
     };
   }
   /** The stored queue of a team session: per sheet, and per account when the team signs in (one
@@ -6688,6 +6727,7 @@ export class GccEngine {
     else if (kind === 'contact' || kind === 'stage' || kind === 'owner' || kind === 'watch') w = co();
     else if (kind === 'tgo') w = this.tgo[a] && `ใบรับรอง ${this.tgo[a].cert} ${this.tgo[a].org}`;
     else if (kind === 'sheetrev') w = this.sheetrev[a] && `แถวตรวจทะเบียน ${this.sheetrev[a].cert} ${this.sheetrev[a].org}`;
+    else if (kind === 'cproj' && a.startsWith('tpl.')) w = `แม่แบบแผนงาน ${tplRec(a.slice(4))?.code || a.slice(4)}`;
     else if (kind === 'cproj') {
       const [pid, wbs] = [a.split('/')[0], a.split('/').slice(1).join('/')];
       w = this.cproj[pid] && (wbs ? `ความคืบหน้างาน ${wbs} โครงการ ${this.cproj[pid].name}` : `โครงการ ${this.cproj[pid].name}`);
@@ -6729,8 +6769,10 @@ export class GccEngine {
       unmark(s.sales);
       return s;
     };
-    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {} };
+    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {} };
     if (fx.cproj) {
+      setTeamTemplates(this.ctpl);
+      this.store.update<Record<string, TplRec>>('ctpl', (cur) => (cur ? merged({ ...none, ctpl: cur }).ctpl! : this.ctpl)).catch(() => {});
       this.store.update<Record<string, ProjRec>>('cproj', (cur) => (cur ? merged({ ...none, cproj: cur }).cproj! : this.cproj)).catch(() => {});
       this.store.update<Record<string, TaskProg>>('cprog', (cur) => (cur ? merged({ ...none, cprog: cur }).cprog! : this.cprog)).catch(() => {});
     }

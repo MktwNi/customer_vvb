@@ -8,7 +8,7 @@ import { projMoney } from '../lib/money';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, TEMPLATES, dueWords, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  STATUS_TH, dueWords, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
   type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task,
 } from '../lib/consult';
 
@@ -187,7 +187,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
           </section>
           <section className="card cs-card" aria-labelledby="cs-tpl-t">
             <h2 id="cs-tpl-t">แม่แบบแผนงาน</h2>
-            {TEMPLATES.map((t) => (
+            {templateList().map((t) => (
               <div className="cs-tpl" key={t.id}>
                 <b>{t.title}</b>
                 <small>{t.phases} ช่วง {t.tasks} งาน · {t.flow}</small>

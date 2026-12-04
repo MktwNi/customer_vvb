@@ -1,12 +1,14 @@
 import { useState } from 'react';
-import { useApp } from '../state';
+import { useApp, useEngineVersion } from '../state';
+import { Icon } from '../components/icons';
+import { TplEditor, blankDraft, draftOf, type Draft } from '../components/TplEditor';
 import { Segmented, Status, type StatusKind } from '../components/ui';
 import { wonWaiting } from '../components/ConsultNew';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
 import { dealMoney } from '../lib/sales';
 import { projMoney } from '../lib/money';
 import {
-  PR_STEPS, STATUS_TH, TEMPLATES, dashTodo, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, projectView, taskOwners, taskState, tasksOf,
+  PR_STEPS, STATUS_TH, dashTodo, isBuiltin, templateList, tplRec, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, projectView, taskOwners, taskState, tasksOf,
   templateOf, weekLoad, type Project, type ProjStatus, type TaskAt, type TemplateId,
 } from '../lib/consult';
 
@@ -318,13 +320,45 @@ export function CsMine({ projects, real, today, openP }: { projects: Project[]; 
 // ---------------------------------------------------------------- แม่แบบแผนงาน
 
 export function CsTpl() {
-  const [id, setId] = useState<TemplateId>('cfo');
+  const { engine: e } = useApp();
+  useEngineVersion();
+  const list = templateList();
+  const [pick, setPick] = useState<TemplateId>('cfo');
+  const [edit, setEdit] = useState<{ d: Draft; isNew: boolean } | null>(null);
+  const [said, setSaid] = useState('');
+  const id = list.some((x) => x.id === pick) ? pick : list[0].id;
+  const rec = tplRec(id)!;
+  const canEdit = e.can('cs.edit');
+  const team = e.ctpl[id], builtin = isBuiltin(id);
   const plan = newPlan(id, '2027-01-04', 'cb');
   const ts = plan.flatMap((p) => p.tasks);
   const first = ts.map((t) => t.start).sort()[0];
   const last = ts.map((t) => t.end).sort().pop()!;
   const t = templateOf(id);
-  const months = Math.max(1, Math.round(daysBetween(first, last) / 30));
+  const days = daysBetween(first, last) + 1;
+  const used = e.can('cs.view') ? e.projects().filter((p) => p.tpl === id).length : 0;
+  const choose = (x: TemplateId) => {
+    setPick(x);
+    setSaid('');
+  };
+  const done = (x: string | null, saved: boolean) => {
+    setEdit(null);
+    if (x) setPick(x);
+    setSaid(saved ? 'บันทึกแม่แบบแล้ว โครงการใหม่จากนี้ใช้แผนนี้ ส่วนโครงการที่มีอยู่ยังใช้แผนเดิม' : '');
+  };
+  const copy = () => {
+    const d = draftOf(rec);
+    setEdit({ d: { ...d, id: blankDraft().id, code: '', title: `${rec.title} (สำเนา)` }, isNew: true });
+  };
+  const remove = () => {
+    const q = builtin
+      ? `คืนแม่แบบ ${rec.code} เป็นแผนตั้งต้นของระบบ? ที่ทีมแก้ไว้จะหายไป โครงการที่มีอยู่ยังใช้แผนเดิม`
+      : `ลบแม่แบบ ${rec.code}? โครงการที่สร้างจากแม่แบบนี้ยังใช้แผนเดิม`;
+    if (!window.confirm(q)) return;
+    e.deleteTemplate(id);
+    setSaid(builtin ? `คืนแม่แบบ ${rec.code} เป็นแผนตั้งต้นแล้ว` : `ลบแม่แบบ ${rec.code} แล้ว`);
+    if (!builtin) setPick('cfo');
+  };
   return (
     <>
       <div className="cs-h">
@@ -332,41 +366,63 @@ export function CsTpl() {
           <h1 id="page-title">แม่แบบแผนงาน</h1>
           <p>แผนตั้งต้นของโครงการใหม่: เลือกแม่แบบตอนเพิ่มโครงการ แล้วระบบเลื่อนวันของทุกงานตามวันเริ่ม งานของ ที่ปรึกษาของโครงการ ไปเป็นของผู้รับผิดชอบที่เลือก</p>
         </div>
+        {canEdit && !edit && (
+          <button type="button" className="btn pri" onClick={() => setEdit({ d: blankDraft(), isNew: true })}><Icon name="plus" />สร้างแม่แบบใหม่</button>
+        )}
       </div>
       <div className="csx-tpl">
         <div className="csx-tpl-list" role="radiogroup" aria-label="แม่แบบ">
-          {TEMPLATES.map((x) => (
-            <label key={x.id} className={'cn-card' + (x.id === id ? ' on' : '')}>
-              <input type="radio" name="csx-tpl" checked={x.id === id} onChange={() => setId(x.id)} />
-              <b>{x.code}</b>
+          {list.map((x) => (
+            <label key={x.id} className={'cn-card' + (x.id === id && !edit?.isNew ? ' on' : '')}>
+              <input type="radio" name="csx-tpl" checked={x.id === id} disabled={!!edit} onChange={() => choose(x.id)} />
+              <b>{x.code}{!isBuiltin(x.id) ? <em className="te-tag">ของทีม</em> : e.ctpl[x.id] ? <em className="te-tag">แก้แล้ว</em> : null}</b>
               <span>{fmtN(x.phases)} ช่วง · {fmtN(x.tasks)} งาน</span>
               <small>{x.title}</small>
             </label>
           ))}
         </div>
-        <section className="card cs-card" aria-labelledby="csx-tpl-t">
-          <div>
-            <h2 id="csx-tpl-t">{t.title}</h2>
-            <p className="cs-note">{fmtN(t.phases)} ช่วง {fmtN(t.tasks)} งาน · ระยะรวมประมาณ {fmtN(months)} เดือน · วันที่นับจากวันเริ่มงานของโครงการ</p>
-          </div>
-          <div className="csx-tt-tbl" role="table" aria-label={`งานในแม่แบบ ${t.code}`}>
-            <div className="csx-tt-r csx-tt-th" role="row"><span role="columnheader">WBS</span><span role="columnheader">งาน</span><span role="columnheader">ผู้รับผิดชอบ</span><span role="columnheader">เริ่ม</span><span role="columnheader">ระยะ</span></div>
-            {plan.map((ph) => (
-              <div key={ph.no} role="rowgroup">
-                <div className="csx-tt-ph" role="row"><span role="cell">{ph.no}. {ph.name}</span></div>
-                {ph.tasks.map((x) => (
-                  <div className="csx-tt-r" role="row" key={x.wbs}>
-                    <span role="cell">{x.wbs}</span>
-                    <span role="cell">{x.name}{x.deliver && <em className="csx-dl">ส่งมอบ</em>}</span>
-                    <span role="cell"><Own k={x.owner} tpl /></span>
-                    <span role="cell">วันที่ {fmtN(daysBetween(first, x.start) + 1)}</span>
-                    <span role="cell">{fmtN(daysBetween(x.start, x.end) + 1)} วัน</span>
-                  </div>
-                ))}
+        {edit ? (
+          <TplEditor key={edit.d.id + (edit.isNew ? 'n' : '')} start={edit.d} isNew={edit.isNew} onDone={done} />
+        ) : (
+          <section className="card cs-card" aria-labelledby="csx-tpl-t">
+            <div className="te-view-h">
+              <div>
+                <h2 id="csx-tpl-t">{t.title}</h2>
+                <p className="cs-note">
+                  {fmtN(t.phases)} ช่วง {fmtN(t.tasks)} งาน · ระยะรวม {fmtN(days)} วัน (ประมาณ {fmtN(Math.max(1, Math.round(days / 30)))} เดือน)
+                  {used > 0 && <> · ใช้กับ {fmtN(used)} โครงการ</>}
+                  {team && <> · แก้ล่าสุด {dmTh(team.at.slice(0, 10))}{team.by && ` โดย ${team.by}`}</>}
+                </p>
               </div>
-            ))}
-          </div>
-        </section>
+              {canEdit && (
+                <span className="te-tools">
+                  <button type="button" className="btn" onClick={() => setEdit({ d: draftOf(rec), isNew: false })}>แก้ไขแม่แบบ</button>
+                  <button type="button" className="btn" onClick={copy}><Icon name="copy" />ทำสำเนาเป็นแม่แบบใหม่</button>
+                  {team && <button type="button" className="quiet" onClick={remove}>{builtin ? 'คืนค่าแผนตั้งต้น' : 'ลบแม่แบบ'}</button>}
+                </span>
+              )}
+            </div>
+            {said && <p className="te-said" role="status"><Icon name="check" />{said}</p>}
+            <div className="csx-tt-tbl" role="table" aria-label={`งานในแม่แบบ ${t.code}`}>
+              <div className="csx-tt-r csx-tt-th" role="row"><span role="columnheader">WBS</span><span role="columnheader">งาน</span><span role="columnheader">ผู้รับผิดชอบ</span><span role="columnheader">เริ่ม</span><span role="columnheader">ระยะ</span></div>
+              {plan.map((ph) => (
+                <div key={ph.no} role="rowgroup">
+                  <div className="csx-tt-ph" role="row"><span role="cell">{ph.no}. {ph.name}</span></div>
+                  {ph.tasks.map((x) => (
+                    <div className="csx-tt-r" role="row" key={x.wbs}>
+                      <span role="cell">{x.wbs}</span>
+                      <span role="cell">{x.name}{x.deliver && <em className="csx-dl">ส่งมอบ</em>}</span>
+                      <span role="cell"><Own k={x.owner} tpl /></span>
+                      <span role="cell">วันที่ {fmtN(daysBetween(first, x.start) + 1)}</span>
+                      <span role="cell">{fmtN(daysBetween(x.start, x.end) + 1)} วัน</span>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+            {!canEdit && <p className="cs-note">แก้ไขหรือสร้างแม่แบบได้เฉพาะบัญชีที่มีสิทธิ์ แก้ไขงานที่ปรึกษา</p>}
+          </section>
+        )}
       </div>
     </>
   );

@@ -17,7 +17,7 @@ import { parsePayChkCfg, toMonthClose, toPayCheck } from './payCheck';
 import { toExpense } from './expense';
 import { toTgoRec, type TgoRec } from './tgoSync';
 import { toReviewRec, type ReviewRec } from './sheetReview';
-import { toProjRec, toTaskProg, type ProjRec, type TaskProg } from './consult';
+import { toProjRec, toTaskProg, toTplRec, type ProjRec, type TaskProg, type TplRec } from './consult';
 
 /** `id` identifies this queued change locally (for acknowledging it across tabs), `t` (ms) orders
  *  changes to the same record, and `sent` is the sheet's seq when it was last pushed; the server
@@ -334,6 +334,8 @@ export const keyOf = {
   cproj: (id: string) => `cproj/${id}`,
   /** a task's progress in a project (lib/consult.ts TaskProg): under the project's key, so the same capability rules it */
   cprog: (id: string, wbs: string) => `cproj/${id}/${wbs}`,
+  /** a plan template (lib/consult.ts TplRec): under cproj/ too, so แก้ไขงานที่ปรึกษา writes it; a project's id has no dot */
+  ctpl: (id: string) => `cproj/tpl.${id}`,
 };
 const CFG_KEYS = ['sections', 'sources', 'services', 'stages'];
 
@@ -373,7 +375,7 @@ export function uniqueTaskIds(tasks: Task[]) {
 
 /** `plinks`: the deals' contacts, keyed `<pid>/<dealId>` (lib/people.ts PLink), with a person's other companies
  *  (`<pid>/co/<gid>`, PCo) and merge aliases (`<gone>/into/<keep>`). */
-export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg> }
+export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec> }
 
 /** Every shared record currently held locally, keyed like the server. */
 export function localRecords(s: SharedState): Map<string, unknown> {
@@ -426,6 +428,7 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   Object.entries(s.sheetrev || {}).forEach(([id, v]) => m.set(keyOf.sheetrev(id), { ...v }));
   Object.entries(s.cproj || {}).forEach(([id, v]) => m.set(keyOf.cproj(id), { ...v }));
   Object.entries(s.cprog || {}).forEach(([k, v]) => m.set('cproj/' + k, { ...v }));
+  Object.entries(s.ctpl || {}).forEach(([id, v]) => m.set(keyOf.ctpl(id), { ...v }));
   [...m].forEach(([k, v]) => isLocalOnly(k, v) && m.delete(k));
   return m;
 }
@@ -711,7 +714,21 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
       break;
     }
     case 'cproj': {
-      // งานที่ปรึกษา: a consulting project (lib/consult.ts), or (<id>/<wbs>) a task's progress; one that does not read is skipped
+      // งานที่ปรึกษา: a consulting project (lib/consult.ts), (<id>/<wbs>) a task's progress, or (tpl.<id>) a plan
+      // template; one that does not read is skipped
+      if (rest.startsWith('tpl.') && !rest.includes('/')) {
+        const id = rest.slice(4);
+        if (del) {
+          if (!s.ctpl || !(id in s.ctpl)) return;
+          delete s.ctpl[id];
+        } else {
+          const v = toTplRec(row.v);
+          if (!v || v.id !== id) return;
+          (s.ctpl || (s.ctpl = {}))[id] = v;
+        }
+        fx.cproj = true;
+        break;
+      }
       if (rest.includes('/')) {
         if (del) {
           if (!s.cprog || !(rest in s.cprog)) return;

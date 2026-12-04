@@ -34,7 +34,9 @@ export const OWNERS: Record<string, Owner> = {
 };
 export const ownerOf = (k: string): Owner => OWNERS[k] || { name: k, group: 'gcc' };
 
-export type TemplateId = 'cfo' | 'event';
+/** A template's id: 'cfo' and 'event' are the built-in ones (the consulting plan workbook of 2026); the team adds its
+ *  own (TplRec, cproj/tpl.<id>), or keeps its own version of a built-in one under its id. */
+export type TemplateId = string;
 export interface Template { id: TemplateId; code: string; title: string; phases: number; tasks: number; flow: string }
 
 export interface Task { wbs: string; name: string; owner: string; start: string; end: string; /** 0 to 1 */ pr: number; /** a deliverable to the client or to TGO */ deliver: boolean }
@@ -113,11 +115,99 @@ const EVENT: typeof CFO = [
   ] },
 ];
 
-export const TEMPLATES: Template[] = [
-  { id: 'cfo', code: 'CFO', title: 'CFO รับรองคาร์บอนฟุตพริ้นท์องค์กร', phases: CFO.length, tasks: CFO.reduce((n, p) => n + p.rows.length, 0), flow: CFO.map((p) => p.short).join(' · ') },
-  { id: 'event', code: 'CF-Event', title: 'CF-Event งานอีเวนท์คาร์บอนนิวทรัล', phases: EVENT.length, tasks: EVENT.reduce((n, p) => n + p.rows.length, 0), flow: EVENT.map((p) => p.short).join(' · ') },
+// ---- templates as data (owner, Dec 2569: "แก้และสร้างแม่แบบแผนงาน")
+
+/** A template's task: what, its WBS, who does it (a role key, or a person's name; cb = the project's own consultant),
+ *  from which day of the project (1 = the day it starts) and for how many days, and whether it is a deliverable. */
+export interface TplTask { wbs: string; name: string; owner: string; day: number; days: number; deliver: boolean }
+export interface TplPhase { name: string; short: string; tasks: TplTask[] }
+/** A template as the team keeps it (cproj/tpl.<id>): written with แก้ไขงานที่ปรึกษา, as the projects are. */
+export interface TplRec { id: string; code: string; title: string; phases: TplPhase[]; at: string; by: string }
+export const TPL_PHASE_MAX = 12;
+export const TPL_TASK_MAX = 120;
+export const TPL_DAY_MAX = 1500;
+export const TPL_ID = /^[A-Za-z0-9_-]{1,40}$/;
+
+function fromRows(id: string, code: string, title: string, src: typeof CFO): TplRec {
+  const first = src.flatMap((p) => p.rows.map((r) => r[3])).sort()[0];
+  return {
+    id, code, title, at: '', by: '',
+    phases: src.map((p) => ({ name: p.name, short: p.short, tasks: p.rows.map(([wbs, name, owner, start, end]) => ({ wbs, name, owner, day: daysBetween(first, start) + 1, days: daysBetween(start, end) + 1, deliver: DELIVER.test(name) })) })),
+  };
+}
+/** The built-in templates, from the workbook. */
+export const BUILTIN_TPL: TplRec[] = [
+  fromRows('cfo', 'CFO', 'CFO รับรองคาร์บอนฟุตพริ้นท์องค์กร', CFO),
+  fromRows('event', 'CF-Event', 'CF-Event งานอีเวนท์คาร์บอนนิวทรัล', EVENT),
 ];
-export const templateOf = (id: TemplateId) => TEMPLATES.find((t) => t.id === id)!;
+export const isBuiltin = (id: string) => BUILTIN_TPL.some((b) => b.id === id);
+
+/** The team's templates (the engine sets them as they come: lib/engine.ts). */
+let TEAM_TPL: Record<string, TplRec> = {};
+export function setTeamTemplates(m: Record<string, TplRec>) {
+  TEAM_TPL = m;
+}
+/** Every template: the built-in ones (the team's version where it keeps one), then the team's own by code. */
+export function templateRecs(): TplRec[] {
+  return [
+    ...BUILTIN_TPL.map((b) => TEAM_TPL[b.id] || b),
+    ...Object.values(TEAM_TPL).filter((t) => !isBuiltin(t.id)).sort((a, b) => a.code.localeCompare(b.code, 'th') || a.id.localeCompare(b.id)),
+  ];
+}
+export const tplRec = (id: TemplateId): TplRec | undefined => TEAM_TPL[id] || BUILTIN_TPL.find((b) => b.id === id);
+const summary = (t: TplRec): Template => ({
+  id: t.id, code: t.code, title: t.title, phases: t.phases.length, tasks: t.phases.reduce((n, p) => n + p.tasks.length, 0), flow: t.phases.map((p) => p.short).join(' · '),
+});
+/** The built-in templates as listed (the samples and the tests); templateList() has the team's too. */
+export const TEMPLATES: Template[] = BUILTIN_TPL.map(summary);
+export const templateList = (): Template[] => templateRecs().map(summary);
+/** A template as listed; one deleted since still names itself (a project keeps the plan it was made with). */
+export const templateOf = (id: TemplateId): Template => {
+  const t = tplRec(id);
+  return t ? summary(t) : { id, code: id, title: 'แม่แบบที่ถูกลบแล้ว', phases: 0, tasks: 0, flow: '' };
+};
+
+/** A template read from the team: null when it does not read as one. */
+export function toTplRec(v: unknown): TplRec | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const str = (x: unknown, n: number) => (typeof x === 'string' ? x.trim().slice(0, n) : '');
+  const int = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 1 && x <= TPL_DAY_MAX ? x : 0);
+  if (typeof o.id !== 'string' || !TPL_ID.test(o.id) || !str(o.code, 16) || !Array.isArray(o.phases) || !o.phases.length || o.phases.length > TPL_PHASE_MAX) return null;
+  const phases: TplPhase[] = [];
+  let n = 0;
+  for (const p0 of o.phases as unknown[]) {
+    const p = (p0 || {}) as Record<string, unknown>;
+    if (!Array.isArray(p.tasks) || !p.tasks.length) return null;
+    const tasks: TplTask[] = [];
+    for (const t0 of p.tasks as unknown[]) {
+      const t = (t0 || {}) as Record<string, unknown>;
+      const day = int(t.day), days = int(t.days), name = str(t.name, 300);
+      if (!day || !days || !name || ++n > TPL_TASK_MAX) return null;
+      tasks.push({ wbs: str(t.wbs, 20), name, owner: str(t.owner, 80), day, days, deliver: t.deliver === true });
+    }
+    phases.push({ name: str(p.name, 200), short: str(p.short, 80) || str(p.name, 80), tasks });
+  }
+  return { id: o.id, code: str(o.code, 16), title: str(o.title, 120), phases, at: str(o.at, 40), by: str(o.by, 80) };
+}
+
+/** A template ready to keep: its WBS numbered again (phase.task), names trimmed; the problem when it cannot be kept. */
+export function tidyTemplate(t: Omit<TplRec, 'at' | 'by'>): { rec?: Omit<TplRec, 'at' | 'by'>; err?: string } {
+  if (!t.code.trim()) return { err: 'ใส่รหัสแม่แบบ เช่น T-VER' };
+  if (!t.title.trim()) return { err: 'ใส่ชื่อแม่แบบ' };
+  const phases = t.phases.map((p, i) => ({
+    name: p.name.trim() || `ช่วงที่ ${i + 1}`,
+    short: (p.short || p.name).trim().slice(0, 80) || `ช่วงที่ ${i + 1}`,
+    tasks: p.tasks.filter((x) => x.name.trim()).map((x, j) => ({ ...x, wbs: `${i + 1}.${j + 1}`, name: x.name.trim(), owner: x.owner.trim() })),
+  })).filter((p) => p.tasks.length);
+  if (!phases.length) return { err: 'แม่แบบต้องมีอย่างน้อย 1 งาน' };
+  if (phases.length > TPL_PHASE_MAX) return { err: `มีได้ไม่เกิน ${TPL_PHASE_MAX} ช่วง` };
+  const all = phases.flatMap((p) => p.tasks);
+  if (all.length > TPL_TASK_MAX) return { err: `มีได้ไม่เกิน ${TPL_TASK_MAX} งาน` };
+  const bad = all.find((x) => !(Number.isInteger(x.day) && x.day >= 1 && x.day <= TPL_DAY_MAX && Number.isInteger(x.days) && x.days >= 1 && x.days <= TPL_DAY_MAX));
+  if (bad) return { err: `งาน ${bad.wbs} ${bad.name}: วันที่เริ่มและจำนวนวันต้องเป็นเลข 1 ถึง ${TPL_DAY_MAX}` };
+  return { rec: { id: t.id, code: t.code.trim().slice(0, 16), title: t.title.trim().slice(0, 120), phases } };
+}
 
 /**
  * A plan from a template: its dates moved by `shift` days, the first `done` tasks finished, the next one `part` done
@@ -134,12 +224,14 @@ function plan(src: typeof CFO, shift: number, done: number, part = 0, cons = 'cb
   }));
 }
 
-/** A new project's plan: the template's tasks moved so its first task starts on `start`, nothing done yet; the
- *  project's consultant (`cons`) takes the workbook's ที่ปรึกษา B tasks. */
+/** A new project's plan: the template's tasks from `start` (its day 1), nothing done yet; the project's consultant
+ *  (`cons`) takes the tasks of ที่ปรึกษาของโครงการ (cb). */
 export function newPlan(tpl: TemplateId, start: string, cons: string): Phase[] {
-  const src = tpl === 'event' ? EVENT : CFO;
-  const first = src.flatMap((p) => p.rows.map((r) => r[3])).sort()[0];
-  return plan(src, daysBetween(first, start), 0, 0, cons);
+  const t = tplRec(tpl) || BUILTIN_TPL[0];
+  return t.phases.map((ph, i) => ({
+    no: i + 1, name: ph.name, short: ph.short,
+    tasks: ph.tasks.map((x) => ({ wbs: x.wbs, name: x.name, owner: x.owner === 'cb' ? cons : x.owner, start: addDays(start, x.day - 1), end: addDays(start, x.day + x.days - 2), pr: 0, deliver: x.deliver })),
+  }));
 }
 
 /** The first start and the last end of a plan. */
@@ -272,7 +364,7 @@ export function toProjRec(v: unknown): ProjRec | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   const str = (x: unknown, n = 300) => (typeof x === 'string' ? x.slice(0, n) : '');
-  if (typeof o.id !== 'string' || !o.id || (o.tpl !== 'cfo' && o.tpl !== 'event') || !ISO.test(str(o.start)) || !Array.isArray(o.phases)) return null;
+  if (typeof o.id !== 'string' || !o.id || typeof o.tpl !== 'string' || !TPL_ID.test(o.tpl) || !ISO.test(str(o.start)) || !Array.isArray(o.phases)) return null;
   const phases: Phase[] = [];
   for (const ph of o.phases as unknown[]) {
     if (!ph || typeof ph !== 'object') return null;
