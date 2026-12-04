@@ -4,6 +4,7 @@
  * browser to another by the engine like every shared record.
  */
 import { readFileSync } from 'node:fs';
+import { addDays } from './format';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
@@ -193,6 +194,25 @@ describe('from one browser to another', () => {
       const ts = E.projectOf(E.projects()[0]).phases[0].tasks;
       expect(['1.1', '1.2', '1.3'].map((w) => ts.find((t) => t.wbs === w)!.pr)).toEqual([0.5, 1, 0.25]);
     }
+    // a task moved and handed over, the tasks after it moved along: everything else of the project as it was
+    const t14 = A.projectOf(A.projects()[0]).phases[0].tasks.find((t) => t.wbs === '1.4')!;
+    const after = A.projectOf(A.projects()[0]).phases.flatMap((ph) => ph.tasks).filter((t) => t.start > t14.end);
+    const moved = [{ wbs: '1.4', start: t14.start, end: addDays(t14.end, 3), owner: 'ฝน' }, ...after.map((t) => ({ wbs: t.wbs, start: addDays(t.start, 3), end: addDays(t.end, 3) }))];
+    expect(A.setTasks(p!.id, moved)).toBe(true);
+    expect(A.setTasks(p!.id, [{ wbs: '1.4', start: '2026-12-20', end: '2026-12-01' }])).toBe(false); // ends before it starts
+    await A.teamSync();
+    await B.teamSync();
+    const onB = B.projectOf(B.projects()[0]).phases.flatMap((ph) => ph.tasks);
+    expect(onB.find((t) => t.wbs === '1.4')).toMatchObject({ end: addDays(t14.end, 3), owner: 'ฝน' });
+    expect(onB.find((t) => t.wbs === after[0].wbs)!.start).toBe(addDays(after[0].start, 3));
+    expect(onB.find((t) => t.wbs === '1.1')!.pr).toBe(0.5); // its progress kept
+    // พักไว้ and back; a job that does not exist is no link
+    expect(A.updateProject(p!.id, { status: 'hold' })).toBe(true);
+    expect(A.projectOf(A.projects()[0]).status).toBe('hold');
+    expect(A.updateProject(p!.id, { status: 'done' })).toBe(false);
+    expect(A.updateProject(p!.id, { deal: 'no-such-job' })).toBe(false);
+    expect(A.updateProject(p!.id, { status: 'open' })).toBe(true);
+    expect(A.projectOf(A.projects()[0]).status).toBe('going');
     // deleting the project takes its tasks' progress with it
     A.deleteProject(p!.id);
     await A.teamSync();

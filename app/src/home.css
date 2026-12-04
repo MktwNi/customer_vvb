@@ -139,3 +139,5 @@ button.hm-x{cursor:pointer}
   .hm-portal .hm-ic svg{width:24px;height:24px}
   .hm-live{margin-top:8px;padding-top:7px;font-size:var(--fs-meta)}
 }
+.hm-x.money::before{background:#334155}
+.hm-tag.money{background:#E2E8F0;color:#334155}

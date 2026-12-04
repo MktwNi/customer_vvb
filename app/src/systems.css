@@ -31,3 +31,76 @@
   .apps .tb-round{display:flex;color:#fff}
   .apps-pop{position:fixed;right:12px;top:calc(var(--topbar-h) + 6px)}
 }
+
+/* การเงินรวม (tabs/Money.tsx): above the systems, the company's slate */
+.mn{display:flex;flex-direction:column;gap:var(--sp-4);max-width:1320px;width:100%;margin:0 auto}
+.mn .lnk{font-size:var(--fs-sec)}
+.cs-kpi.mn-dark,.cs-kpi.mn-dark.hero{background:#334155;border-color:#334155}
+.mn-kpis .cs-kpi{gap:3px}
+.mn-split{display:flex;gap:2px;height:8px;border-radius:999px;overflow:hidden;background:var(--line);margin-top:8px}
+.mn-split i{display:block;height:100%;min-width:2px}
+.mn-split.empty{opacity:.6}
+.cs-kpi.hero .mn-split{background:rgba(255,255,255,.22)}
+.mn-key,.hm-key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;font-size:var(--fs-meta);color:var(--ink-2)}
+.mn-key span,.hm-key span{display:inline-flex;align-items:center;gap:6px}
+.mn-key i,.hm-key i{width:12px;height:12px;border-radius:4px;display:inline-block}
+.mn-key-note{margin-left:auto;text-decoration:underline dotted;cursor:help}
+.mn-grid{grid-template-columns:minmax(0,1fr) 380px}
+/* the quarterly columns: one per kind, received (the hue) under owed (its wash), 2px of surface between */
+.mn-chart{display:grid;grid-template-columns:44px minmax(0,1fr);height:280px;padding:16px 0 46px}
+.mn-axis{position:relative}
+.mn-axis span{position:absolute;right:10px;transform:translateY(50%);font-size:var(--fs-meta);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.mn-plot{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.mn-grid-l{position:absolute;left:0;right:0;border-top:1px solid var(--line);pointer-events:none}
+.mn-q{position:relative;display:flex;flex-direction:column;align-items:center}
+.mn-q>small{position:absolute;top:calc(100% + 8px);font-size:var(--fs-meta);color:var(--ink-2);text-align:center;line-height:1.3}
+.mn-cols{position:relative;flex:1;width:100%;display:flex;justify-content:center;align-items:flex-end;gap:6px}
+.mn-col{position:relative;width:24px;height:100%;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;outline:none;cursor:default}
+.mn-col i{display:block;width:100%;flex:none}
+.mn-col i:first-child{border-radius:4px 4px 0 0}
+.mn-col i.owed{opacity:.28}
+.mn-col:focus-visible{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink);border-radius:4px}
+.mn-tot{position:absolute;left:0;right:0;text-align:center;font-size:var(--fs-meta);font-weight:500;color:var(--ink);pointer-events:none}
+.mn-tip{display:none;position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);z-index:5;min-width:150px;padding:8px 10px;border-radius:10px;background:#1F2937;color:#fff;font-size:12px;line-height:1.45;white-space:nowrap;box-shadow:var(--sh-pop);pointer-events:none}
+.mn-tip b{display:block;font-weight:500}
+@media (hover:hover){.mn-col:hover .mn-tip{display:block}}
+.mn-col:focus-visible .mn-tip{display:block}
+.mn-tbl{display:flex;flex-direction:column;overflow-x:auto}
+.mn-tr{display:grid;grid-template-columns:150px repeat(5,minmax(96px,1fr));gap:10px;align-items:start;padding:9px 0;border-top:1px solid var(--line);font-size:var(--fs-sec)}
+.mn-th{border-top:0;color:var(--ink-2);font-size:var(--fs-meta)}
+.mn-tr>[role=cell]{text-align:right;display:flex;flex-direction:column;font-variant-numeric:tabular-nums}
+.mn-th>[role=columnheader]:not(:first-child){text-align:right}
+.mn-tr b{font-weight:500}
+.mn-tr small{color:var(--ink-2);font-size:var(--fs-meta)}
+.mn-tr.tot{border-top:2px solid var(--line);font-weight:500}
+.mn-kind{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.mn-kind>i{width:12px;height:12px;border-radius:4px;flex:none}
+.mn-kind .csx-num{min-width:96px}
+.mn-f{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;border:0;border-top:1px solid var(--line);background:transparent;font:inherit;color:inherit;text-align:left}
+button.mn-f{cursor:pointer}
+@media (hover:hover){button.mn-f:hover{background:var(--tint)}}
+.mn-due{display:flex;flex-direction:column;min-width:60px;font-size:var(--fs-sec);color:var(--ink);line-height:1.3}
+.mn-due small{font-size:var(--fs-meta);color:var(--ink-2)}
+.mn-bar{width:4px;align-self:stretch;border-radius:4px;flex:none}
+.mn-f .csx-num{min-width:96px}
+.mn-st{min-width:130px;text-align:right}
+.mn-foot{display:flex;align-items:center;gap:8px;margin:0;font-size:var(--fs-meta);color:var(--ink-2)}
+.mn-foot svg{width:16px;height:16px;flex:none}
+/* หน้าแรก's money card */
+.hm-mini{display:flex;justify-content:space-between;align-items:baseline;gap:12px;font-size:var(--fs-sec);color:var(--ink-2)}
+.hm-mini b{font-size:var(--fs-title);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.hm-mini.late b{color:var(--bad)}
+@media (max-width:1100px){.mn-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:760px){
+  .mn-key-note{margin-left:0}
+  .mn-chart{height:240px}
+  .mn-cols{gap:3px}
+  .mn-col{width:14px}
+  .mn-st{min-width:0}
+  .mn-f{flex-wrap:wrap}
+  .mn-f .csx-tt{flex:1 1 calc(100% - 90px)}
+  .mn-f .csx-num{margin-left:76px;min-width:0;text-align:left}
+  .mn-st{margin-left:auto}
+}
+.mn-kind .csx-tt small{white-space:normal}
+a.hm-tile,a.hm-tile:hover{text-decoration:none}

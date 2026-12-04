@@ -4,6 +4,7 @@ import { Segmented, Status, type StatusKind } from '../components/ui';
 import { wonWaiting } from '../components/ConsultNew';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
 import { dealMoney } from '../lib/sales';
+import { projMoney } from '../lib/money';
 import {
   PR_STEPS, STATUS_TH, TEMPLATES, dashTodo, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, projectView, taskOwners, taskState, tasksOf,
   templateOf, weekLoad, type Project, type ProjStatus, type TaskAt, type TemplateId,
@@ -50,6 +51,14 @@ export function CsDash({ projects, real, today, openP, onAdd }: { projects: Proj
   const won = real || e.projects().length === 0 ? wonWaiting(e) : [];
   const money = e.can('view.money');
   const [all, setAll] = useState(false);
+  // installments of the projects' jobs late or due within a week (วางบิลและค่าใช้จ่าย has them all)
+  const dueIn = money && real
+    ? projects.flatMap((p) => {
+        const r = e.cproj[p.id];
+        const x = r ? projMoney(e.sales, r, today) : null;
+        return x?.deal ? x.dueSoon.map((l) => ({ p, l })) : [];
+      }).sort((a, b) => b.l.lateDays - a.l.lateDays || a.l.due.localeCompare(b.l.due))
+    : [];
   return (
     <>
       <div className="cs-h">
@@ -109,6 +118,20 @@ export function CsDash({ projects, real, today, openP, onAdd }: { projects: Proj
                 );
               })}
               {won.length > 6 && <small className="cs-note">และอีก {fmtN(won.length - 6)} งาน (เลือกได้ในเพิ่มโครงการ)</small>}
+            </section>
+          )}
+          {dueIn.length > 0 && (
+            <section className="card cs-card" aria-labelledby="csx-due-t">
+              <div className="cs-sec">
+                <h2 id="csx-due-t">ถึงรอบรับเงิน</h2>
+                <button type="button" className="lnk" onClick={() => set({ csPage: 'bill' })}>วางบิลและค่าใช้จ่าย</button>
+              </div>
+              {dueIn.slice(0, 5).map(({ p, l }) => (
+                <button type="button" className="csx-won csx-open" key={p.id + l.stage} onClick={() => set({ csPage: 'bill' })}>
+                  <span className="csx-tt"><b>{p.name}</b><small className={l.status === 'late' ? 'late' : ''}>{l.code} · {l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : `ครบกำหนด ${dmTh(l.due)}`}</small></span>
+                  <b className="csx-num">{fmtN(Math.round(l.left))}</b>
+                </button>
+              ))}
             </section>
           )}
           <section className="card cs-card" aria-labelledby="csx-load-t">

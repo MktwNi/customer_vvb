@@ -57,7 +57,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales' }: { n
       <div className="tb-actions">
         {ready && <TeamChip onClick={() => go('update')} />}
         {dateHere && <RefDate />}
-        {ready && UAT && sys !== 'portal' && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'mp' ? 'mp' : 'sales'} />}
+        {ready && UAT && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
         {ready && <Bell />}
         {ready && (e.role() ? <AccountMenu /> : <MeButton />)}
       </div>

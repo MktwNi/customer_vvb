@@ -6,7 +6,7 @@ import type { Tab } from '../state';
  * them, and หน้าแรก stands above them all. On the UAT copy of the site only for now (lib/uat.ts); the real site stays
  * the one system it has always been (ฐานลูกค้าและงานขาย).
  *
- *  portal   หน้าแรก: choose a system; today across them (no system menu)
+ *  portal   หน้าแรก: choose a system; today across them (no system menu); การเงินรวม, the money of them all
  *  sales    ฐานลูกค้าและงานขาย: every page of the registry and the Sales Tracker
  *  consult  งานที่ปรึกษา: its own pages (CsPage), its own menu
  *  mp       Master Plan (CFO): its one page, the whole window (no menu)
@@ -22,7 +22,7 @@ export const CS_PAGES: CsPage[] = ['dash', 'list', 'gantt', 'mine', 'bill', 'tpl
  * in the one open (Master Plan has no menu to open them from: they open in หน้าแรก's frame).
  */
 export function sysOf(tab: Tab, cur: SysKey): SysKey {
-  if (tab === 'home') return 'portal';
+  if (tab === 'home' || tab === 'money') return 'portal';
   if (tab === 'consult') return 'consult';
   if (tab === 'mp') return 'mp';
   if (tab === 'news' || tab === 'help') return cur === 'mp' ? 'portal' : cur;

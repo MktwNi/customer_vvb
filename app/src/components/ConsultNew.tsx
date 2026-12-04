@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import { commitFocus, isTopDialog, useDialog } from './useDialog';
 import { DateField } from './ui';
 import { TEMPLATES, newPlan, planSpan, type TemplateId } from '../lib/consult';
-import { dealMoney, dealResult, type Deal } from '../lib/sales';
+import { dealMoney, dealResult, jobServices, type Deal, type SalesState } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import type { GccEngine } from '../lib/engine';
 import { addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
@@ -14,11 +14,17 @@ const nextMonday = (iso: string) => {
   return addDays(iso, (8 - d) % 7 || 7);
 };
 
-/** Jobs won in the Sales Tracker (YES), still open and not made into a project yet: a project starts from one. */
+/** Jobs won in the Sales Tracker (YES), still open and not made into a project yet: a project starts from one. A
+ *  verification (VVB) or a training (Course Training only) is no consulting job (lib/money.ts KIND_RULE); one with no
+ *  service yet may be. */
+const consultable = (s: SalesState, d: Deal) => {
+  const sv = jobServices(s, d).map((x) => x.trim().toUpperCase()).filter(Boolean);
+  return !sv.includes('VVB') && !(sv.length && sv.every((x) => x === 'COURSE TRAINING'));
+};
 export function wonWaiting(e: GccEngine): Deal[] {
   const used = new Set(e.projects().map((p) => p.deal).filter(Boolean));
   return Object.values(e.sales.deals)
-    .filter((d) => dealResult(e.sales, d) === 'YES' && d.jobStatus !== 'closed' && !used.has(d.id))
+    .filter((d) => dealResult(e.sales, d) === 'YES' && d.jobStatus !== 'closed' && !used.has(d.id) && consultable(e.sales, d))
     .sort((a, b) => a.client.localeCompare(b.client, 'th'));
 }
 
