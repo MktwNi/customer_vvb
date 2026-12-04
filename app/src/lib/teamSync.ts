@@ -17,6 +17,7 @@ import { parsePayChkCfg, toMonthClose, toPayCheck } from './payCheck';
 import { toExpense } from './expense';
 import { toTgoRec, type TgoRec } from './tgoSync';
 import { toReviewRec, type ReviewRec } from './sheetReview';
+import { toPrivRec, type PrivRec } from './privateData';
 import { toProjRec, toTaskProg, toTplRec, type ProjRec, type TaskProg, type TplRec } from './consult';
 
 /** `id` identifies this queued change locally (for acknowledging it across tabs), `t` (ms) orders
@@ -336,6 +337,8 @@ export const keyOf = {
   cprog: (id: string, wbs: string) => `cproj/${id}/${wbs}`,
   /** a plan template (lib/consult.ts TplRec): under cproj/ too, so แก้ไขงานที่ปรึกษา writes it; a project's id has no dot */
   ctpl: (id: string) => `cproj/tpl.${id}`,
+  /** part n of the registry's phone numbers and email addresses (lib/privateData.ts): off the public files, for the team */
+  pdata: (n: number) => `pdata/${n}`,
 };
 const CFG_KEYS = ['sections', 'sources', 'services', 'stages'];
 
@@ -375,7 +378,7 @@ export function uniqueTaskIds(tasks: Task[]) {
 
 /** `plinks`: the deals' contacts, keyed `<pid>/<dealId>` (lib/people.ts PLink), with a person's other companies
  *  (`<pid>/co/<gid>`, PCo) and merge aliases (`<gone>/into/<keep>`). */
-export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec> }
+export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec> }
 
 /** Every shared record currently held locally, keyed like the server. */
 export function localRecords(s: SharedState): Map<string, unknown> {
@@ -429,12 +432,13 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   Object.entries(s.cproj || {}).forEach(([id, v]) => m.set(keyOf.cproj(id), { ...v }));
   Object.entries(s.cprog || {}).forEach(([k, v]) => m.set('cproj/' + k, { ...v }));
   Object.entries(s.ctpl || {}).forEach(([id, v]) => m.set(keyOf.ctpl(id), { ...v }));
+  Object.entries(s.pdata || {}).forEach(([n, v]) => m.set('pdata/' + n, { ...v }));
   [...m].forEach(([k, v]) => isLocalOnly(k, v) && m.delete(k));
   return m;
 }
 
-export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean }
-export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false });
+export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean }
+export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false, pdata: false });
 
 /** Apply one server row to local state (mutates `s`); records what needs recomputing in `fx`. */
 export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
@@ -750,6 +754,20 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
         (s.cproj || (s.cproj = {}))[rest] = v;
       }
       fx.cproj = true;
+      break;
+    }
+    case 'pdata': {
+      // the registry's phone numbers and email addresses (lib/privateData.ts), part <n>; one that does not read is skipped
+      if (!/^\d+$/.test(rest)) return;
+      if (del) {
+        if (!s.pdata || !(rest in s.pdata)) return;
+        delete s.pdata[rest];
+      } else {
+        const v = toPrivRec(row.v);
+        if (!v || String(v.n) !== rest) return;
+        (s.pdata || (s.pdata = {}))[rest] = v;
+      }
+      fx.pdata = true;
       break;
     }
     case 'sheetrev': {

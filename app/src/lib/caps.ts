@@ -282,6 +282,9 @@ export function keyRule(k: string, del: boolean): KeyRule | null | 'never' {
       return r('set.dedup', 'set.dedup');
     case 'team/':
       return r('set.users', 'set.users');
+    case 'pdata/':
+      // the registry's phone numbers and email addresses, off the public files (lib/privateData.ts)
+      return r('set.users', 'set.users');
     case 'dundo/':
       return r('set.data', 'set.data');
     case 'cproj/':

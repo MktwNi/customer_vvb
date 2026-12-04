@@ -329,6 +329,9 @@ const KEY_CAP = [
   { p: 'scfg/cc.', w: 'set.lists', d: 'set.lists' },
   { p: 'dedup/', w: 'set.dedup', d: 'set.dedup' },
   { p: 'team/', w: 'set.users', d: 'set.users' },
+  // the registry's phone numbers and email addresses, off the public web files: every account of the team reads them
+  // (web app lib/privateData.ts); the same as an unknown prefix, named here so the rule is plain
+  { p: 'pdata/', w: 'set.users', d: 'set.users' },
   { p: 'dundo/', w: 'set.data', d: 'set.data' },
   // งานที่ปรึกษา: a consulting project with its plan (cs.edit; pull leaves it out without cs.view, redact_)
   { p: 'cproj/', w: 'cs.edit', d: 'cs.edit' },

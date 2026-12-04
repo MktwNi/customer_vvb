@@ -5,6 +5,7 @@
 import type { Built, Cert, CertDicts, Company, ContactEdit, Dataset, Detail, Dicts, DupGroup, RawCompany } from './types';
 import { DAY, todayISO } from './format';
 import { kv } from './storage';
+import { factoryRow, type Priv } from './privateData';
 
 export const COLS = ['id', 'name', 'jur', 'type', 'prov', 'addr', 'ind', 'biz', 'src', 'tgt', 'cfo', 'cfoN', 'cfoEx', 'giNow', 'giMax', 'giUntil', 'newYm', 'invest', 'fac', 'set', 'mkt', 'phone', 'email', 'web', 'ct', 'match'] as const;
 export const CCOLS = ['gid', 'cert', 'org', 'branch', 'act', 'ind', 'size', 'addr', 'prov', 'zip', 'ap', 'ex', 'fy', 's1', 's2', 's3', 'phone', 'email', 'webId', 'note'] as const;
@@ -35,6 +36,23 @@ export async function loadBase(): Promise<Dataset> {
 }
 
 const detCache: Record<number, Promise<Record<string, Record<string, unknown[][]>>>> = {};
+/** The team's phone numbers of factories (lib/privateData.ts), set by the engine as they come. */
+let PRIV: Priv | null = null;
+export function setPriv(p: Priv | null) {
+  PRIV = p;
+}
+/** Every block of the detail files, by raw id (privateData.packPriv): the published ones, or an uploaded set's. */
+export async function allDetails(ids: number[]): Promise<Record<string, Record<string, unknown[][]>>> {
+  const up = await kv.get<Record<string, Record<string, unknown[][]>>>('details');
+  if (up) return up;
+  const out: Record<string, Record<string, unknown[][]>> = {};
+  for (const b of [...new Set(ids.filter((id) => id < 900000).map((id) => Math.floor(id / 2000)))].sort((x, y) => x - y)) {
+    const r = await fetch(dataUrl(`gcc-detail/${b}.json`));
+    if (!r.ok) throw new Error(`gcc-detail/${b}.json ${r.status}`);
+    Object.assign(out, await r.json());
+  }
+  return out;
+}
 /** Per-source rows for the given raw ids; uploaded datasets keep their details in IndexedDB. */
 export async function getDetail(ids: number[]): Promise<Detail> {
   const out: Detail = { t: [], g: [], f: [], s: [] };
@@ -48,7 +66,7 @@ export async function getDetail(ids: number[]): Promise<Detail> {
       if (!detCache[b]) detCache[b] = fetch(dataUrl(`gcc-detail/${b}.json`)).then((r) => r.json()).catch(() => ({}));
       d = (await detCache[b])[id];
     }
-    if (d) for (const k of ['t', 'g', 'f', 's'] as const) (d[k] || []).forEach((x) => out[k].push({ src: id, x }));
+    if (d) for (const k of ['t', 'g', 'f', 's'] as const) (d[k] || []).forEach((x, i) => out[k].push({ src: id, x: k === 'f' ? factoryRow(PRIV, id, i, x) : x }));
   }
   return out;
 }
@@ -89,7 +107,8 @@ function mergeRows(g: RawCompany[], D: Dicts): RawCompany {
   return o;
 }
 
-export interface BuildExtra { added?: Partial<RawCompany>[]; contacts?: Record<string, ContactEdit>; certs?: Partial<Cert>[] }
+/** `priv`: the phone numbers and email addresses the team keeps (lib/privateData.ts), laid on rows that have none. */
+export interface BuildExtra { added?: Partial<RawCompany>[]; contacts?: Record<string, ContactEdit>; certs?: Partial<Cert>[]; priv?: Priv | null }
 
 /**
  * Raw rows → companies. Groups with the same normalised name are merged automatically
@@ -102,6 +121,11 @@ export function build(base: Dataset, dec: Record<string, string>, extra: BuildEx
   const raw: RawCompany[] = base.rows.map((a) => {
     const o = {} as Record<string, unknown>;
     COLS.forEach((c, i) => (o[c] = a[i]));
+    const pc = extra.priv?.co.get(o.id as number);
+    if (pc) {
+      if (!o.phone) o.phone = pc[0];
+      if (!o.email) o.email = pc[1];
+    }
     o.name = fixName(o.name);
     o.ids = [o.id];
     return o as unknown as RawCompany;
@@ -185,10 +209,16 @@ export function build(base: Dataset, dec: Record<string, string>, extra: BuildEx
   });
 
   const CD: CertDicts = base.cdicts;
+  const nBase = (base.certs || []).length;
   const certs: Cert[] = ((base.certs || []) as unknown[]).concat(extra.certs || []).map((a, i) => {
     let o: Record<string, unknown> = {};
     if (Array.isArray(a)) CCOLS.forEach((c, j) => (o[c] = a[j]));
     else o = { ...(a as object) };
+    const pe = i < nBase ? extra.priv?.ce.get(i) : undefined;
+    if (pe && pe[0] === o.cert) {
+      if (!o.phone) o.phone = pe[1];
+      if (!o.email) o.email = pe[2];
+    }
     o.cid = i;
     o.org = fixName(o.org);
     o.gid0 = o.gid;

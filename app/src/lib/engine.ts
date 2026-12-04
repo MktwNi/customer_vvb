@@ -3,12 +3,13 @@
  * monitor/sync state; recomputes statuses for the reference date; persists through
  * storage.ts. React subscribes via `subscribe` / `getVersion` (useSyncExternalStore).
  */
+import { mergePriv, packPriv, publicContacts, PARTS_MAX as PRIV_PARTS_MAX, type Priv, type PrivRec } from './privateData';
 import { makeProject, progKey, recToProject, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
 } from './types';
-import { build, dataUrl, fixName, getDetail, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
+import { allDetails, build, dataUrl, setPriv, fixName, getDetail, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
 import { IMPORT_TAG, applyCertPlan, countLog, heldFrom, importNameKey, planCertRows, sameRecord, sheetNoteOf, type CertAction, type CertImportRec, type CertLine, type CertFields, type CertLogEntry, type CertPlan, type ExportRow } from './registryXlsx';
 import { decideReview, makeReview, type ReviewRec } from './sheetReview';
 import { CONFIG, STG, TGT, tagsOf, CST } from './constants';
@@ -185,6 +186,12 @@ export class GccEngine {
   cprog: Record<string, TaskProg> = {};
   /** …and the team's plan templates (cproj/tpl.<id>): its own, and its version of a built-in one under that id. */
   ctpl: Record<string, TplRec> = {};
+  /** The registry's phone numbers and email addresses kept by the team (pdata/<n>, lib/privateData.ts), as parts… */
+  pdata: Record<string, PrivRec> = {};
+  /** …and as one, laid on the registry at each rebuild. */
+  priv: Priv | null = null;
+  /** Every detail block of the registry (core.allDetails; the tests read the files). */
+  loadDetails = allDetails;
   setSnap: SetSnap | null = null;
   R: Round[] = [];
   sources: unknown[][] = [];
@@ -415,7 +422,7 @@ export class GccEngine {
       if (this.auth === 'connect') this.teamRetry();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -436,6 +443,7 @@ export class GccEngine {
         this.store.get<Record<string, ProjRec>>('cproj'),
         this.store.get<Record<string, TaskProg>>('cprog'),
         this.store.get<Record<string, TplRec>>('ctpl'),
+        this.store.get<Record<string, PrivRec>>('pdata'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -454,6 +462,8 @@ export class GccEngine {
       this.cprog = cprog || {};
       this.ctpl = ctpl || {};
       setTeamTemplates(this.ctpl);
+      this.pdata = pdata || {};
+      this.privChanged();
       this.setSnap = setSnap || null;
       this.sources = sources;
       // migrate free-form notes (older prototype) into the contact log
@@ -570,7 +580,7 @@ export class GccEngine {
   // ------------------------------------------------------------------ build / recalc
   rebuild() {
     this.tgoCerts = this.tgoCertRows();
-    const B = build(this.base, this.dec, { added: [...this.added, ...this.customRaw()], contacts: this.contacts, certs: this.tgoCerts.map((c) => ({ ...c, tgo: true })) });
+    const B = build(this.base, this.dec, { added: [...this.added, ...this.customRaw()], contacts: this.contacts, certs: this.tgoCerts.map((c) => ({ ...c, tgo: true })), priv: this.priv });
     this.B = B;
     // certificates pulled from the TGO website count towards their company's CFO state
     B.certs.forEach((ct) => {
@@ -3148,6 +3158,56 @@ export class GccEngine {
     setTeamTemplates(this.ctpl);
     this.emit();
     return { ok: next };
+  }
+  // ---- เบอร์โทรและอีเมลของทะเบียน (lib/privateData.ts): off the public files, kept by the team (pdata/<n>, set.users)
+
+  /** The team's parts as one again, for the rebuild and the factory rows (core.getDetail). */
+  private privChanged() {
+    this.priv = mergePriv(this.pdata);
+    setPriv(this.priv);
+  }
+  /** What the public files and the team have: phone numbers and addresses still on the web, the team's import. */
+  privState() {
+    const p = this.priv;
+    return {
+      pub: publicContacts(this.base),
+      team: p ? { co: p.co.size, ce: p.ce.size, fa: [...p.fa.values()].reduce((n, m) => n + m.size, 0), at: p.set, parts: p.parts, of: p.of } : null,
+    };
+  }
+  /**
+   * Keep the registry's phone numbers and email addresses for the team (set.users, the team connected): every part
+   * from the data as loaded (the public files, or an uploaded set), the parts of an earlier import that are left over
+   * deleted. The problem when it cannot be done.
+   */
+  async importPriv(): Promise<{ ok?: { parts: number; n: number }; err?: string }> {
+    if (!this.teamCfg) return { err: 'เชื่อมต่อข้อมูลทีมก่อน' };
+    if (!this.can('set.users')) return { err: 'เฉพาะบัญชีที่จัดการผู้ใช้ได้' };
+    if (!publicContacts(this.base)) return { err: 'ข้อมูลที่โหลดอยู่ไม่มีเบอร์โทรหรืออีเมลให้ย้าย' };
+    let details: Record<string, Record<string, unknown[][]>>;
+    try {
+      details = await this.loadDetails(this.base.rows.map((r) => r[0] as number));
+    } catch {
+      return { err: 'โหลดข้อมูลโรงงานไม่ครบ ลองใหม่อีกครั้ง' };
+    }
+    const at = new Date().toISOString(), by = this.me();
+    const parts = packPriv(this.base, details, at);
+    if (parts.length > PRIV_PARTS_MAX) return { err: 'ข้อมูลติดต่อมากเกินกว่าที่ชีตของทีมเก็บได้' };
+    this.batchOps(() => {
+      parts.forEach((x) => {
+        const rec: PrivRec = { ...x, at, by };
+        this.pdata[x.n] = rec;
+        this.op(keyOf.pdata(x.n), JSON.parse(JSON.stringify(rec)));
+      });
+      Object.keys(this.pdata).filter((n) => +n >= parts.length).forEach((n) => {
+        delete this.pdata[n];
+        this.op(keyOf.pdata(+n));
+      });
+    });
+    this.persist('pdata', this.pdata);
+    this.privChanged();
+    this.rebuild();
+    this.emit();
+    return { ok: { parts: parts.length, n: parts.reduce((m, x) => m + Object.keys(x.co).length + Object.keys(x.ce).length + Object.values(x.fa).reduce((k, r) => k + r.length, 0), 0) } };
   }
   /** Delete the team's template (cs.edit); for a built-in one, the workbook's version is back. */
   deleteTemplate(id: string) {
@@ -5948,7 +6008,7 @@ export class GccEngine {
   }
   /** This browser's shared records as stored (every tab saves there); this tab's copy if unreadable. */
   private async storedShared(): Promise<SharedState> {
-    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl] = await Promise.all([
+    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl, pdata] = await Promise.all([
       this.store.get<Partial<Crm>>('crm'),
       this.store.get<Record<string, ContactEdit>>('contacts'),
       this.store.get<Record<string, string>>('dedup'),
@@ -5961,6 +6021,7 @@ export class GccEngine {
       this.store.get<Record<string, ProjRec>>('cproj'),
       this.store.get<Record<string, TaskProg>>('cprog'),
       this.store.get<Record<string, TplRec>>('ctpl'),
+      this.store.get<Record<string, PrivRec>>('pdata'),
     ]);
     // where this tab's own last save failed, the stored copy is older than this tab's: use this tab's
     const ok = (k: string, v: unknown) => !!v && !this.unstored.has(k);
@@ -5977,6 +6038,7 @@ export class GccEngine {
       cproj: ok('cproj', cproj) ? cproj! : this.cproj,
       cprog: ok('cprog', cprog) ? cprog! : this.cprog,
       ctpl: ok('ctpl', ctpl) ? ctpl! : this.ctpl,
+      pdata: ok('pdata', pdata) ? pdata! : this.pdata,
     };
   }
   /** The stored queue of a team session: per sheet, and per account when the team signs in (one
@@ -6727,6 +6789,7 @@ export class GccEngine {
     else if (kind === 'contact' || kind === 'stage' || kind === 'owner' || kind === 'watch') w = co();
     else if (kind === 'tgo') w = this.tgo[a] && `ใบรับรอง ${this.tgo[a].cert} ${this.tgo[a].org}`;
     else if (kind === 'sheetrev') w = this.sheetrev[a] && `แถวตรวจทะเบียน ${this.sheetrev[a].cert} ${this.sheetrev[a].org}`;
+    else if (kind === 'pdata') w = `เบอร์โทรและอีเมลของทะเบียน ส่วนที่ ${+a + 1}`;
     else if (kind === 'cproj' && a.startsWith('tpl.')) w = `แม่แบบแผนงาน ${tplRec(a.slice(4))?.code || a.slice(4)}`;
     else if (kind === 'cproj') {
       const [pid, wbs] = [a.split('/')[0], a.split('/').slice(1).join('/')];
@@ -6769,7 +6832,11 @@ export class GccEngine {
       unmark(s.sales);
       return s;
     };
-    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {} };
+    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {}, pdata: {} };
+    if (fx.pdata) {
+      this.privChanged();
+      this.store.update<Record<string, PrivRec>>('pdata', (cur) => (cur ? merged({ ...none, pdata: cur }).pdata! : this.pdata)).catch(() => {});
+    }
     if (fx.cproj) {
       setTeamTemplates(this.ctpl);
       this.store.update<Record<string, TplRec>>('ctpl', (cur) => (cur ? merged({ ...none, ctpl: cur }).ctpl! : this.ctpl)).catch(() => {});
@@ -6792,8 +6859,8 @@ export class GccEngine {
       this.coPeople = null;
       this.store.update<Record<string, PLink>>('plinks', (cur) => (cur ? merged({ ...none, plinks: cur }).plinks! : this.plinks)).catch(() => {});
     }
-    if (fx.dedup || fx.contactDel || fx.custom || fx.tgo) {
-      this.rebuild(); // regroups companies / restores original contact data / the certificates of the queue
+    if (fx.dedup || fx.contactDel || fx.custom || fx.tgo || fx.pdata) {
+      this.rebuild(); // regroups companies / restores original contact data / the certificates of the queue / the team's phone numbers
     } else {
       // records are keyed by the company id they were made on; on this device that id may be an
       // alias of a merged company, which shows only its own id's records

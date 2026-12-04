@@ -259,6 +259,47 @@ export function SheetReview({ canEdit }: { canEdit: boolean }) {
   );
 }
 
+/**
+ * เบอร์โทรและอีเมลของทะเบียน (owner, Dec 2569, option ก): the public data files are open to anyone with the link, so
+ * an admin moves their phone numbers and email addresses into the team's records (lib/privateData.ts); once they are
+ * there the files can go without them, and only accounts that sign in see them.
+ */
+export function PrivSection() {
+  const { engine: e } = useApp();
+  useEngineVersion();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; t: string } | null>(null);
+  if (!e.teamCfg || !e.can('set.users')) return null;
+  const st = e.privState(), t = st.team;
+  const run = async () => {
+    setBusy(true);
+    setMsg(null);
+    const r = await e.importPriv();
+    setBusy(false);
+    setMsg(r.ok ? { ok: true, t: `ย้ายแล้ว ${fmtN(r.ok.n)} รายการ (${fmtN(r.ok.parts)} ส่วน) ส่งเข้าข้อมูลทีมในการซิงก์รอบนี้` } : { ok: false, t: r.err || 'ย้ายไม่สำเร็จ' });
+  };
+  return (
+    <UpdSection
+      title="เบอร์โทรและอีเมลของทะเบียน"
+      status={
+        <span className="upd-line">
+          <span><span className="t-muted">ข้อมูลทีมเก็บไว้</span> {t ? `บริษัท ${fmtN(t.co)} · ใบรับรอง ${fmtN(t.ce)} · โรงงาน ${fmtN(t.fa)} · ${dtTh(t.at)}${t.parts < t.of ? ` · ได้รับ ${t.parts}/${t.of} ส่วน` : ''}` : 'ยังไม่มี'}</span>
+          <span><span className="t-muted">ยังอยู่ในไฟล์เว็บสาธารณะ</span> {st.pub ? `บริษัทและใบรับรอง ${fmtN(st.pub)} รายการ` : 'ไม่มีแล้ว'}</span>
+        </span>
+      }
+      action={st.pub > 0 && <button className="btn pri" style={{ flex: 'none' }} disabled={busy} onClick={run}>{busy ? 'กำลังย้าย…' : t ? 'ย้ายอีกครั้ง' : 'ย้ายเข้าข้อมูลทีม'}</button>}
+      more={
+        <>
+          <span>ไฟล์ทะเบียนบนเว็บเปิดให้ทุกคนที่มีลิงก์โหลดได้ เบอร์โทรและอีเมลของบริษัท ใบรับรอง และโรงงาน จึงย้ายมาเก็บในข้อมูลทีม เห็นได้เฉพาะคนที่เข้าสู่ระบบ</span>
+          <span>กดย้ายครั้งเดียวในแต่ละเว็บ (UAT และเว็บจริงใช้ข้อมูลทีมคนละชุด) เมื่อย้ายครบแล้วจึงเอาออกจากไฟล์เว็บ หลังจากนั้นปุ่มนี้จะหายไป เพราะไฟล์เว็บไม่มีข้อมูลให้ย้ายแล้ว</span>
+        </>
+      }
+    >
+      {msg && <Notice kind={msg.ok ? 'ok' : 'error'} role={msg.ok ? 'status' : 'alert'}>{msg.t}</Notice>}
+    </UpdSection>
+  );
+}
+
 export function Update() {
   const { engine: e } = useApp();
   useEngineVersion();
@@ -298,6 +339,7 @@ export function Update() {
       <PageHead title="อัปเดตข้อมูล" />
       <TeamSyncCard />
       <RegistryXlsx />
+      <PrivSection />
 
       <UpdSection
         title="ดึงใบรับรอง CFO ใหม่จาก อบก."
