@@ -37,6 +37,8 @@ export interface PlanJob { id: string; name: string; client?: string; owner?: st
 export type PlanFrom = 'real' | 'sample' | 'none';
 export interface PlanService {
   key: string; name: string; color: string; source: PlanFrom;
+  /** what one job is called: โครงการ, เคส, รุ่น (default งาน) */
+  unit?: string;
   /** why it is samples or none, said on the page */
   note?: string;
   link?: PlanLink; linkLabel?: string;
@@ -113,9 +115,9 @@ export function svcCounts(s: PlanService, today: string, who = '') {
 // ---------------------------------------------------------------- the services
 
 /** งานที่ปรึกษา: the team's projects (cproj/), or its samples while it has none, as งานที่ปรึกษา shows them. */
-export const CONSULT = { key: 'consult', name: 'งานที่ปรึกษา', color: '#0F766E' } as const;
-export const VERIFY = { key: 'verify', name: 'งานทวนสอบ', color: '#B45309' } as const;
-export const TRAINING = { key: 'event', name: 'งานอบรม', color: '#B4235A' } as const;
+export const CONSULT = { key: 'consult', name: 'งานที่ปรึกษา', color: '#0F766E', unit: 'โครงการ' } as const;
+export const VERIFY = { key: 'verify', name: 'งานทวนสอบ', color: '#B45309', unit: 'เคส' } as const;
+export const TRAINING = { key: 'event', name: 'งานอบรม', color: '#B4235A', unit: 'รุ่น' } as const;
 
 export function projectJob(p: Project): PlanJob {
   return {
@@ -136,12 +138,12 @@ export const consultPlans: PlanSource = (e, today) => {
   return { ...base, source: 'sample', note: 'ทีมยังไม่มีโครงการที่ปรึกษาจริง', jobs: sampleProjects(today).map(projectJob) };
 };
 
-/** A sample job's items from [stage, [name, owner, from day, days, milestone?]]: done before today, half done where
- *  today falls, still open where `late` names it (so it shows late). */
+/** A sample job's items from [stage, its short name, [name, owner, from day, days, milestone?]]: done before today,
+ *  under way where today falls, still open where `late` names it (so it shows late). */
 type Row = [string, string, number, number, boolean?];
-function sampleStages(day0: string, today: string, plan: [string, Row[]][], late: string[] = []): PlanStage[] {
-  return plan.map(([name, rows], i) => ({
-    name,
+function sampleStages(day0: string, today: string, plan: [string, string, Row[]][], late: string[] = []): PlanStage[] {
+  return plan.map(([name, short, rows], i) => ({
+    name, short,
     items: rows.map(([n, owner, d, days, ms], k) => {
       const start = addDays(day0, d), end = addDays(day0, d + days - 1);
       const pr = late.includes(n) ? 0.5 : end < today ? 1 : start <= today ? 0.4 : 0;
@@ -154,12 +156,12 @@ function sampleStages(day0: string, today: string, plan: [string, Row[]][], late
  * The verification case's plan, in the steps of the GCC forms (F-GCC-30 to 39). Samples until the VVB system (its own
  * site, accounts and database) gives a summary this site may read: its cases are opened there.
  */
-const VV_PLAN: [string, Row[]][] = [
-  ['รับงานและทบทวนเอกสาร', [['ทบทวนเอกสาร F-GCC-30', 'ผู้ทวนสอบ A', 0, 6], ['ประเมินความเสี่ยง SARA F-GCC-31', 'ผู้ทวนสอบ A', 5, 5]]],
-  ['วางแผนการทวนสอบ', [['จัดทำแผนการทวนสอบ F-GCC-32', 'ผู้ทวนสอบ A', 10, 4], ['ส่งแผนและนัดวันตรวจกับลูกค้า', 'ผู้ทวนสอบ A', 14, 3, true]]],
-  ['ตรวจหน้างาน', [['ตรวจประเมินหน้างาน', 'ผู้ทวนสอบ B', 17, 2, true], ['บันทึกหน้างาน F-GCC-34', 'ผู้ทวนสอบ B', 18, 4]]],
-  ['ข้อแก้ไขและปิดประเด็น', [['แจ้งข้อแก้ไขให้ลูกค้า', 'ผู้ทวนสอบ B', 22, 3], ['ปิดประเด็น F-GCC-36', 'ผู้ทวนสอบ A', 25, 12]]],
-  ['รายงานและ Independent Review', [['ร่างรายงานทวนสอบ F-GCC-38', 'ผู้ทวนสอบ A', 37, 5], ['Independent Review', 'ผู้ทบทวนอิสระ', 42, 5], ['ออกถ้อยแถลงทวนสอบ F-GCC-39', 'ผู้ทวนสอบ A', 47, 3, true]]],
+const VV_PLAN: [string, string, Row[]][] = [
+  ['รับงานและทบทวนเอกสาร', 'ทบทวนเอกสาร', [['ทบทวนเอกสาร F-GCC-30', 'ผู้ทวนสอบ A', 0, 6], ['ประเมินความเสี่ยง SARA F-GCC-31', 'ผู้ทวนสอบ A', 5, 5]]],
+  ['วางแผนการทวนสอบ', 'วางแผน', [['จัดทำแผนการทวนสอบ F-GCC-32', 'ผู้ทวนสอบ A', 10, 4], ['ส่งแผนและนัดวันตรวจกับลูกค้า', 'ผู้ทวนสอบ A', 14, 3, true]]],
+  ['ตรวจหน้างาน', 'หน้างาน', [['ตรวจประเมินหน้างาน', 'ผู้ทวนสอบ B', 17, 2, true], ['บันทึกหน้างาน F-GCC-34', 'ผู้ทวนสอบ B', 18, 4]]],
+  ['ข้อแก้ไขและปิดประเด็น', 'ปิดประเด็น', [['แจ้งข้อแก้ไขให้ลูกค้า', 'ผู้ทวนสอบ B', 22, 3], ['ปิดประเด็น F-GCC-36', 'ผู้ทวนสอบ A', 25, 12]]],
+  ['รายงานและ Independent Review', 'รายงาน', [['ร่างรายงานทวนสอบ F-GCC-38', 'ผู้ทวนสอบ A', 37, 5], ['Independent Review', 'ผู้ทบทวนอิสระ', 42, 5], ['ออกถ้อยแถลงทวนสอบ F-GCC-39', 'ผู้ทวนสอบ A', 47, 3, true]]],
 ];
 
 export const verifyPlans: PlanSource = (e, today) => {
@@ -181,13 +183,13 @@ export const verifyPlans: PlanSource = (e, today) => {
  * A training round's plan, counted from its first day (T-60 to T+30, the Event module's run plan). Samples until the
  * training system is open: it hands its rounds over through its own PlanSource, put in PLAN_SOURCES in place of this.
  */
-const TR_PLAN: [string, Row[]][] = [
-  ['ตั้งรุ่นและเปิดรับสมัคร', [['สร้างรุ่น ตั้งราคาและที่นั่ง', 'ฝ่ายจัดงาน', -60, 4], ['จองห้องและยืนยันวิทยากร', 'ฝ่ายจัดงาน', -57, 10], ['เปิดหน้าสมัคร', 'การตลาด', -45, 1, true]]],
-  ['โปรโมตและยิงแอด', [['โพสต์เปิดตัวและอีเมลลูกค้าเดิม', 'การตลาด', -45, 3], ['ยิงโฆษณาและติดตามผล', 'การตลาด', -35, 28]]],
-  ['รับสมัครและการเงิน', [['ออกใบแจ้งหนี้ผู้สมัครองค์กร', 'บัญชี', -35, 21], ['ปิด Early bird', 'การตลาด', -14, 1, true], ['ตามยอดค้างชำระ', 'บัญชี', -14, 11]]],
-  ['เตรียมวันอบรม', [['ส่งเอกสารก่อนเรียนและวิธีเข้าร่วม', 'ฝ่ายจัดงาน', -7, 1], ['พิมพ์เอกสาร ป้ายชื่อ ผังที่นั่ง', 'ฝ่ายจัดงาน', -3, 3]]],
-  ['วันอบรม', [['เช็กอินและอบรม 2 วัน', 'ฝ่ายจัดงาน', 0, 2, true]]],
-  ['หลังอบรม', [['ส่งแบบประเมินและสไลด์', 'ฝ่ายจัดงาน', 2, 2], ['ออกใบประกาศและส่งรายชื่อให้ฝ่ายขาย', 'ฝ่ายจัดงาน', 7, 1, true], ['ปิดงบของรุ่น', 'บัญชี', 14, 1], ['ทบทวนผลของรุ่น', 'ฝ่ายจัดงาน', 30, 1]]],
+const TR_PLAN: [string, string, Row[]][] = [
+  ['ตั้งรุ่นและเปิดรับสมัคร', 'ตั้งรุ่น', [['สร้างรุ่น ตั้งราคาและที่นั่ง', 'ฝ่ายจัดงาน', -60, 4], ['จองห้องและยืนยันวิทยากร', 'ฝ่ายจัดงาน', -57, 10], ['เปิดหน้าสมัคร', 'การตลาด', -45, 1, true]]],
+  ['โปรโมตและยิงแอด', 'โปรโมต', [['โพสต์เปิดตัวและอีเมลลูกค้าเดิม', 'การตลาด', -45, 3], ['ยิงโฆษณาและติดตามผล', 'การตลาด', -35, 28]]],
+  ['รับสมัครและการเงิน', 'รับสมัคร', [['ออกใบแจ้งหนี้ผู้สมัครองค์กร', 'บัญชี', -35, 21], ['ปิด Early bird', 'การตลาด', -14, 1, true], ['ตามยอดค้างชำระ', 'บัญชี', -14, 11]]],
+  ['เตรียมวันอบรม', 'เตรียมงาน', [['ส่งเอกสารก่อนเรียนและวิธีเข้าร่วม', 'ฝ่ายจัดงาน', -7, 1], ['พิมพ์เอกสาร ป้ายชื่อ ผังที่นั่ง', 'ฝ่ายจัดงาน', -3, 3]]],
+  ['วันอบรม', 'วันอบรม', [['เช็กอินและอบรม 2 วัน', 'ฝ่ายจัดงาน', 0, 2, true]]],
+  ['หลังอบรม', 'หลังอบรม', [['ส่งแบบประเมินและสไลด์', 'ฝ่ายจัดงาน', 2, 2], ['ออกใบประกาศและส่งรายชื่อให้ฝ่ายขาย', 'ฝ่ายจัดงาน', 7, 1, true], ['ปิดงบของรุ่น', 'บัญชี', 14, 1], ['ทบทวนผลของรุ่น', 'ฝ่ายจัดงาน', 30, 1]]],
 ];
 
 export const trainingPlans: PlanSource = (_e, today) => {
