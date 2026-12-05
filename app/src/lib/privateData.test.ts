@@ -12,15 +12,27 @@ import { memoryStore } from './storage';
 import { CE_EMAIL, CE_PHONE, CO_EMAIL, CO_PHONE, FA_PHONE, FA_X6, PART_MAX, factoryRow, mergePriv, packPriv, publicContacts, toPrivRec, type PrivRec } from './privateData';
 import { SHEET_VALUE_MAX } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
+import { withFakeCerts, withFakeFactories, withFakeRows } from './contacts.fixture';
 
 const DATA = join(__dirname, '..', '..', '..', 'project', 'data');
 const json = (f: string) => JSON.parse(readFileSync(join(DATA, f), 'utf8'));
-let base: Dataset, details: Record<string, Record<string, unknown[][]>>;
+let pub: Dataset, base: Dataset, pubDetails: Record<string, Record<string, unknown[][]>>, details: Record<string, Record<string, unknown[][]>>;
 beforeAll(() => {
   const g = json('gcc.json'), c = json('gcc-certs.json');
-  base = { asOf: g.asOf, dicts: g.dicts, rows: g.rows, cdicts: c.dicts, certs: c.rows, source: 'file' };
-  details = {};
-  readdirSync(join(DATA, 'gcc-detail')).forEach((f) => Object.assign(details, json(join('gcc-detail', f))));
+  pub = { asOf: g.asOf, dicts: g.dicts, rows: g.rows, cdicts: c.dicts, certs: c.rows, source: 'file' };
+  pubDetails = {};
+  readdirSync(join(DATA, 'gcc-detail')).forEach((f) => Object.assign(pubDetails, json(join('gcc-detail', f))));
+  // the files as they were before the move: the same rows with made-up phone numbers and addresses (contacts.fixture.ts)
+  base = { ...pub, rows: withFakeRows(pub.rows as unknown[][]) as Dataset['rows'], certs: withFakeCerts(pub.certs as unknown[][]) };
+  details = withFakeFactories(pubDetails);
+});
+
+describe('the public files', () => {
+  it('have no phone numbers or email addresses left: they are the team\'s now', () => {
+    expect(publicContacts(pub)).toBe(0);
+    const fac = Object.values(pubDetails).reduce((n, d) => n + (d.f || []).filter((x) => x[FA_PHONE] || x[FA_X6]).length, 0);
+    expect(fac).toBe(0);
+  });
 });
 /** The public files as they will be: no phone numbers or email addresses. */
 function stripped(b: Dataset): Dataset {

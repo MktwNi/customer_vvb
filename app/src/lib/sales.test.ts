@@ -12,6 +12,7 @@ import {
 } from './sales';
 import { CUSTOM_ID_MIN, isLocalOnly } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
+import { withFakeCerts, withFakeRows } from './contacts.fixture';
 
 vi.setConfig({ testTimeout: 30000 });
 const WAIT = { timeout: 15000 };
@@ -181,7 +182,8 @@ describe('Sales Tracker between two browsers (real Code.gs, real dataset)', () =
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-06T05:00:00Z')); // "today" for stage dates and closing dates
     const g = json('gcc.json'), c = json('gcc-certs.json');
-    base = { asOf: g.asOf, dicts: g.dicts, rows: g.rows, cdicts: c.dicts, certs: c.rows, source: 'file' };
+    // the public files have no phone numbers since they moved into the team's records: made-up ones (contacts.fixture.ts)
+    base = { asOf: g.asOf, dicts: g.dicts, rows: withFakeRows(g.rows), cdicts: c.dicts, certs: withFakeCerts(c.rows), source: 'file' };
     R = json('rounds.json');
     sim = createGasSim({ teamKey: KEY });
     A = mk();
