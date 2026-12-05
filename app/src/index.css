@@ -2562,11 +2562,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .wn-go{font-size:var(--fs-sec)}
 @media (max-width:600px){.wn-list li{grid-template-columns:minmax(0,1fr) auto}.wn-area{grid-column:1/-1}}
 
-/* Master Plan (CFO) inside the app (tabs/MasterPlan.tsx): its page fills the content area under the top bar */
-.main:has(.mp-wrap){max-width:none;padding:0;gap:0}
-.mp-wrap{display:flex;flex-direction:column;min-height:0}
-.mp-frame{display:block;width:100%;height:calc(100dvh - var(--mp-top,72px));border:0;background:#fff}
-
 /* ตารางแบบ A (owner, Dec 2569, from IBM Carbon's data tables): every row one line of 48 px, the heading as high;
    what was a grey second line is in the cell's title, the open row and the panel. The step line stays, faint,
    beside the next step: how far the job has come at a glance ("ไม่ต้องชัดมาก แต่อยากให้มี"). */
