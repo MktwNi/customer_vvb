@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from './state';
 import { isTeamUrl } from './lib/teamSync';
 import { Banners, TopBar } from './components/Header';
@@ -230,7 +230,8 @@ export default function App() {
   // (the canvas behind the window too: on the root)
   const sys = UAT ? ui.sys : 'sales';
   const side = !noMenu(sys);
-  useEffect(() => {
+  // (as it renders, so a change of system cross-fades with its colours: components/motion.ts crossFade)
+  useLayoutEffect(() => {
     if (!UAT) return;
     document.documentElement.dataset.sys = sys;
   }, [sys]);

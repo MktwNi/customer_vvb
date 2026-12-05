@@ -4,6 +4,7 @@ import type { GccEngine } from '../lib/engine';
 import { CONFIG } from '../lib/constants';
 import { Icon, type IconName } from './icons';
 import { menuKeys, usePopover } from './usePopover';
+import { crossFade, useLeave } from './motion';
 
 /**
  * The systems of the company (lib/systems.ts; owner's pick B, Dec 2569): their tiles on หน้าแรก and the top bar's
@@ -57,7 +58,7 @@ export function useOpenSystem() {
     admin,
     open: (s: SysDef) => {
       const st = sysState(e, s.key);
-      if (st === 'open' && s.tab) go(s.tab);
+      if (st === 'open' && s.tab) crossFade(() => go(s.tab!));
       else if (st === 'locked' && canAsk) set({ acctDlg: 'request', reqInit: { k: 'caps' } });
     },
   };
@@ -71,13 +72,15 @@ export function AppGrid({ cur }: { cur: SysId }) {
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   usePopover(open, () => setOpen(false), btn, pop);
+  // it opens from the button and fades out on its way (components/motion.ts, systems.css apps-in / apps-out)
+  const { shown, leaving } = useLeave(open, 140);
   return (
     <div className="apps">
       <button ref={btn} type="button" className="tb-round" aria-label="สลับระบบงาน" title="สลับระบบงาน" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="overview" />
       </button>
-      {open && (
-        <div ref={pop} className="apps-pop" role="menu" aria-label="ระบบงาน" onKeyDown={menuKeys}>
+      {shown && (
+        <div ref={pop} className={'apps-pop' + (leaving ? ' leave' : '')} role="menu" aria-label="ระบบงาน" aria-hidden={leaving || undefined} onKeyDown={menuKeys}>
           <span className="apps-h">ระบบงาน GCC</span>
           <div className="apps-grid">
             {SYSTEMS.map((s) => {
@@ -106,7 +109,7 @@ export function AppGrid({ cur }: { cur: SysId }) {
               );
             })}
           </div>
-          <button type="button" role="menuitem" className="apps-home" onClick={() => (setOpen(false), go('home'))}>
+          <button type="button" role="menuitem" className="apps-home" onClick={() => (setOpen(false), crossFade(() => go('home')))}>
             <Icon name="home" />
             ไปหน้าแรก
           </button>
