@@ -1258,8 +1258,9 @@ function NextPill({ d, card, v: v0 }: { d: Deal; card?: boolean; v?: NextStepVie
   const inner = (
     <>
       <b>{v.code}</b>
-      {/* what is owed or late on it ("PAY2 ค้าง 125,000"); a step's own name is in its label, not on the line */}
-      {v.hint !== v.th && <em>{v.hint}</em>}
+      {/* what is owed or late on it ("PAY2 ค้าง 125,000"); a step's own name is in its label, not on the line.
+          The table's cell is narrow: the short words there ("เลย 15 วัน"), the full ones in the title */}
+      {v.hint !== v.th && <em>{card ? v.hint : v.short}</em>}
     </>
   );
   const tone = v.tone ? ' ' + v.tone : '';

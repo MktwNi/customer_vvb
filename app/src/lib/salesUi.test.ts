@@ -3,6 +3,7 @@ import { emptySales, filterDeals, newDeal, planOf, salesStats, setMoneyHidden, t
 import {
   actualSource, beYearInput, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, trackerFields, winRateBySource, yearOptions, quoteJobOf
 } from './salesUi';
+import { dmTh } from './format';
 
 const deal = (p: Partial<Deal> = {}): Deal => newDeal({ id: p.id || 'd' + Math.random().toString(36).slice(2), client: 'บริษัท ก', year: '2569', ...p }, 'me', '2026-10-01T00:00:00.000Z');
 // (the steps are copied: a test that writes a step must not change a shared fixture such as YES)
@@ -171,6 +172,23 @@ describe('the next-step pill', () => {
     expect(nextStepView(S, d, TODAY)).toMatchObject({ stage: 'PAY1', code: 'PAY', th: 'ชำระเงิน', label: 'ถัดไป PAY 53,500 บาท ครบกำหนด 20 ต.ค. — บันทึกรับเงิน' });
     const two = one(YES, { PAY1: { amt: 53500, due: '2026-10-20' }, PAY2: { amt: 53500 } });
     expect(nextStepView(two.S, two.d, TODAY)).toMatchObject({ stage: 'PAY1', code: 'PAY1', th: 'ชำระงวดที่ 1' });
+  });
+  it("the table's short words for an installment, the full ones in the label (owner, Dec 2569: the step line kept whole)", () => {
+    const s = (pays: Record<string, Partial<PayLine>>, docs: Record<string, number> = {}) => {
+      const { S, d } = one(YES, pays, docs);
+      const v = nextStepView(S, d, TODAY);
+      return [v.short, v.hint];
+    };
+    expect(s({ PAY1: { amt: 1000, due: '2026-10-04' } })).toEqual(['เลย 4 วัน', 'เลยกำหนด 4 วัน']);
+    expect(s({ PAY1: { amt: 1000, due: TODAY } })).toEqual(['ครบวันนี้', 'ครบกำหนดวันนี้']);
+    expect(s({ PAY1: { amt: 1000, due: '2026-10-20' } })).toEqual(['ครบ ' + dmTh('2026-10-20'), 'ครบกำหนด ' + dmTh('2026-10-20')]);
+    expect(s({ PAY1: { amt: 1000 } }, { PAY1: 750 })).toEqual(['ค้าง 250', 'ค้าง 250']);
+    expect(s({ PAY1: { amt: 1000 } })).toEqual(['รอรับชำระ', 'รอรับชำระ']);
+    const { S, d } = one(YES, { PAY1: { amt: 53500, due: '2026-10-04' } });
+    expect(nextStepView(S, d, TODAY).label).toBe('ถัดไป PAY 53,500 บาท เลยกำหนด 4 วัน — บันทึกรับเงิน');
+    // any other step: the same words in both
+    const c = one({ 'x/CONTACT': { d: '2026-10-07', n: 'x' }, 'x/CLOSED DEAL': { d: '2026-10-20', n: '' } });
+    expect(nextStepView(c.S, c.d, TODAY)).toMatchObject({ hint: 'นัด ' + dmTh('2026-10-20'), short: 'นัด ' + dmTh('2026-10-20') });
   });
 });
 

@@ -1115,7 +1115,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
    the page scroller holds the sticky header and bands. */
 .sl-card{container:sl-box/inline-size;background:#fff;border:1px solid var(--line);border-radius:var(--r-card);padding:2px 10px 10px;box-shadow:var(--sh-card)}
 .sl-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:var(--fs-body);color:var(--ink);
-  --w-chev:40px;--w-resp:84px;--w-src:96px;--w-stage:204px;--w-last:92px;--w-fc:104px;--w-ac:104px;--w-st:156px;--w-act:40px}
+  --w-chev:40px;--w-resp:84px;--w-src:96px;--w-stage:220px;--w-last:92px;--w-fc:104px;--w-ac:104px;--w-st:156px;--w-act:40px}
 .sl-table col.w-chev{width:var(--w-chev)}.sl-table col.w-resp{width:var(--w-resp)}.sl-table col.w-src{width:var(--w-src)}
 .sl-table col.w-stage{width:var(--w-stage)}.sl-table col.w-last{width:var(--w-last)}.sl-table col.w-fc{width:var(--w-fc)}
 .sl-table col.w-ac{width:var(--w-ac)}.sl-table col.w-st{width:var(--w-st)}.sl-table col.w-act{width:var(--w-act)}
@@ -1133,7 +1133,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
   .sl-kcap{display:none}
 }
 @container sl-box (max-width:979px){
-  .sl-table{--w-ac:0px;--w-chev:38px;--w-resp:64px;--w-stage:188px;--w-st:140px;--w-last:88px;--w-fc:104px;--w-act:36px}
+  .sl-table{--w-ac:0px;--w-chev:38px;--w-resp:64px;--w-stage:204px;--w-st:140px;--w-last:88px;--w-fc:104px;--w-act:36px}
   .sl-table .sl-st-sub,.sl-table .sl-closeb{padding-left:0}
   .sl-table .sl-owner{padding:4px;margin-left:-4px}
   .sl-table .sl-nmw{gap:8px}
@@ -2577,8 +2577,13 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-svc.none{color:var(--muted)}
 .sl-table .sl-cdw>:is(.sl-ago,.sl-od,.sl-inrange){display:none}
 .sl-table .sl-mn>small{display:none}
-.sl-table .sl-stw{grid-template-columns:auto minmax(36px,1fr);gap:10px}
-.sl-table .sl-stw .sl-mt{grid-column:2;grid-row:1;max-width:120px;opacity:.55}
+/* the step line in a column of its own at the cell's end, as wide in every row, so the lines stand one under
+   another whatever the next step says (owner, Dec 2569: "อยากให้มันเท่ากัน"); the next step has the rest, its
+   words cut last (the pill's title has them all) */
+.sl-table .sl-stw{grid-template-columns:minmax(0,1fr) var(--w-trk,52px);gap:10px}
+.sl-table .sl-stw .sl-nx{gap:6px;justify-self:start}
+.sl-table .sl-stw .sl-mt{grid-column:2;grid-row:1;width:var(--w-trk,52px);max-width:none;opacity:.55}
+.sl-table .sl-stw .sl-tick{min-width:3px}
 .sl-table .sl-stw2{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px;white-space:nowrap;overflow:hidden}
 .sl-table .sl-stw2>.wd-badge{margin-left:0}
 /* the registry's results, one line too: what was under a name or a value is in its title */
