@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { useApp, type Tab } from '../state';
 import type { GccEngine } from '../lib/engine';
+import { CONFIG } from '../lib/constants';
 import { Icon, type IconName } from './icons';
 import { menuKeys, usePopover } from './usePopover';
 
@@ -37,12 +38,23 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
   return 'soon'; // Event
 }
 
-/** Open a system (its first page) or, locked, ask for it where this account can ask. */
+/**
+ * A system locked for an admin: an admin holds every capability the team script knows, so the script is older than
+ * the system's capability (cs.view, mp.view came later). Asking would be refused ("an admin already has everything",
+ * Code.gs reqSend_): the way to update the script instead, its section of the setup guide.
+ */
+const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตสคริปต์-งานที่ปรึกษา', mp: 'อัปเดตสคริปต์-master-plan', verify: 'อัปเดตสคริปต์-master-plan' };
+export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
+export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ · ดูวิธีอัปเดต';
+
+/** Open a system (its first page) or, locked, ask for it where this account can ask (not an admin: see GUIDE). */
 export function useOpenSystem() {
   const { engine: e, go, set } = useApp();
-  const canAsk = !!e.session && e.rolesLive;
+  const admin = !!e.session && e.can('set.users');
+  const canAsk = !!e.session && e.rolesLive && !admin;
   return {
     canAsk,
+    admin,
     open: (s: SysDef) => {
       const st = sysState(e, s.key);
       if (st === 'open' && s.tab) go(s.tab);
@@ -54,7 +66,7 @@ export function useOpenSystem() {
 /** The top bar's ระบบงาน grid: every system, the one open marked; หน้าแรก under them. */
 export function AppGrid({ cur }: { cur: SysId }) {
   const { engine: e, go } = useApp();
-  const { open: openSys, canAsk } = useOpenSystem();
+  const { open: openSys, canAsk, admin } = useOpenSystem();
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
@@ -75,9 +87,11 @@ export function AppGrid({ cur }: { cur: SysId }) {
                 <>
                   <span className="sys-ic" style={{ background: st === 'soon' || st === 'locked' ? '#A7B1C2' : s.color }}><Icon name={st === 'locked' ? 'lock' : s.icon} /></span>
                   <b>{s.name}</b>
-                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (canAsk ? 'ยังไม่มีสิทธิ์ · ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
+                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
                 </>
               );
+              if (st === 'locked' && admin)
+                return <a key={s.key} role="menuitem" className="apps-i" href={scriptGuide(s.key)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>{body}</a>;
               if (st === 'link')
                 return <a key={s.key} role="menuitem" className="apps-i" href={VVB_URL} target="_blank" rel="noopener" onClick={() => setOpen(false)}>{body}</a>;
               const off = st === 'soon' || (st === 'locked' && !canAsk);
