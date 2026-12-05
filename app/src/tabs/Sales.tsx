@@ -9,7 +9,7 @@ import {
 } from '../lib/sales';
 import { BASIS_TH, JOINT_PAID, acFig, actualSource, beYearInput, closingView, fcFig, lineMeta, lineStatusView, liveCount, monthCounts, nextStepView, overPlan, relText, shortName, stageFig, statusView, stepEdit, stepLines, trackerFields, yearOptions, type FigView, type NextStepView, type StepLine } from '../lib/salesUi';
 import { rangeTh, resolveDate, type DateBasis, type DateF, type Range } from '../lib/dateRange';
-import { useMedia } from '../components/Sidebar';
+import { pageOk, useMedia } from '../components/Sidebar';
 import { Kpi, Notice, PageHead, Status } from '../components/ui';
 import { CoAvatar } from '../components/CoAvatar';
 import { Icon } from '../components/icons';
@@ -89,7 +89,7 @@ export interface DateIn { f: DateF; basis: DateBasis; r: Range }
 const dateIn = (F: SalesFilter, today: string): DateIn | null => (F.date ? { f: F.date, basis: F.date.basis, r: resolveDate(F.date, F.year, today) } : null);
 
 export function Sales() {
-  const { engine: e, ui, set } = useApp();
+  const { engine: e, ui, set, go } = useApp();
   useEngineVersion();
   const S = e.sales;
   const year = ui.slYear;
@@ -109,6 +109,12 @@ export function Sales() {
   // not memoised: the engine changes S.deals in place (an import or a team sync can add a year)
   const all = Object.values(S.deals);
   const v = ui.slView;
+  // Cashflow moved to การเงินรวม (owner, Dec 2569: "ย้าย Cashflow ไปไว้การเงิน", on UAT first): where that page
+  // opens, the tab here and every link to Cashflow (slView 'cash': the Dashboard, a plan, a notification) go there
+  const cashMoved = e.can('view.cash') && pageOk(e, 'money');
+  useEffect(() => {
+    if (cashMoved && v === 'cash') go('money', { mnTab: 'cash', slView: 'table' });
+  }, [cashMoved, v, go]);
   // the money views (Cashflow, the table's lens) count money in the picker ("เงินเข้า 15 งวด"), and offer
   // every year money falls in
   const moneyLines = v === 'cash' || (v === 'table' && lens) ? cashLines(S, all, today) : null;
@@ -140,7 +146,7 @@ export function Sales() {
   // choice of it opens the table
   const cashOk = e.can('view.cash');
   if (!cashOk) tabs.splice(2, 1);
-  const view = v === 'cash' && !cashOk ? 'table' : v;
+  const view = v === 'cash' && (!cashOk || cashMoved) ? 'table' : v;
 
   return (
     <>
@@ -188,7 +194,7 @@ export function Sales() {
       <div className="sl-tabbar">
         <div role="tablist" aria-label="Sales Tracker" className="utabs">
           {tabs.map(([k, label, n, title]) => (
-            <button key={k} role="tab" aria-selected={view === k} onClick={() => set({ slView: k })} title={title}>
+            <button key={k} role="tab" aria-selected={view === k} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
               <span>{label}</span>
               {n != null && <span className="n">{fmtN(n)}</span>}
             </button>
