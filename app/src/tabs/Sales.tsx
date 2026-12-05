@@ -49,9 +49,10 @@ import { UnitsDialog } from '../components/UnitsDialog';
 // เพิ่มลูกค้า → ส่งบริษัทที่ติดตามอยู่: บริษัทที่ติดตาม's list, at most TRACKER_MAX a send
 import { followRows } from '../lib/follow';
 import { followedBatch, followedMenuWords } from '../lib/bulk';
-import { dupRows, dupTitle, named, rowsPerCo } from '../lib/jobs';
+import { dupRows, dupTitle, named, rowsPerCo, svcText } from '../lib/jobs';
 import { JobSvc } from '../components/SvcChips';
 import { jobName } from '../lib/salesUi';
+import { MissBadge } from '../components/WonDocs';
 
 // the shared dialog (components/Dialog.tsx); kept importable from here for older callers
 export { Modal } from '../components/Dialog';
@@ -166,7 +167,7 @@ export function Sales() {
                 setSaid(f.date ? `ช่วงเวลากลับเป็นทั้งปี ${y}` : '');
               }}
             />
-            {e.can('edit.deal') && <AddMenu />}
+            {e.can('edit.deal') && <AddJob />}
             {/* on the ปิดงาน tab it exports that tab's list (its jobs and companies, closedCsv) */}
             <MoreMenu year={year} deals={[...shown.filter((d) => d.jobStatus === 'open'), ...closedRows]} closed={view === 'closed' ? { deals: closedRows, attr: jointAttr(f) } : undefined} />
           </div>
@@ -331,42 +332,13 @@ function useMenu() {
   return { open, setOpen, close, btn, wrap, cls: 'menu sl-menu' + (up ? ' up' : '') };
 }
 
-function AddMenu() {
-  const { engine: e, ui, set, go } = useApp();
-  const { open, setOpen, close, btn, wrap, cls } = useMenu();
-  // companies being followed that are not in this year's table yet, in บริษัทที่ติดตาม's order (what needs doing
-  // first; worked out while the menu is open): one send takes at most TRACKER_MAX of them (lib/bulk.ts)
-  const notIn = open ? followRows(e, ui.slYear || beYear(), todayISO()).filter((r) => !r.deal).map((r) => r.c.id) : [];
-  const batch = followedBatch(notIn), fw = followedMenuWords(notIn.length);
-  return (
-    <div {...wrap} className="sl-menuw">
-      <button ref={btn} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} className="btn pri">เพิ่มลูกค้า</button>
-      {open && (
-        <div role="menu" aria-label="เพิ่มลูกค้า" className={cls}>
-          <button role="menuitem" className="menu-i" onClick={() => { close(); go('search'); setTimeout(() => document.getElementById('search-q')?.focus(), 60); }}>
-            ค้นหาบริษัทในทะเบียน<small>แล้วส่งเข้า Sales Tracker</small>
-          </button>
-          {notIn.length > 0 && (
-            <button role="menuitem" className="menu-i" onClick={() => { close(); set({ sendIds: batch.ids, sendMore: batch.more }); }}>
-              {fw.label}<small>{fw.sub}</small>
-            </button>
-          )}
-          <button role="menuitem" className="menu-i" onClick={() => { close(); set({ addCust: { deal: true } }); }}>
-            ลูกค้าใหม่ (ไม่มีในทะเบียน)<small>กรอกข้อมูลเอง</small>
-          </button>
-          {e.canJoint() && (
-            <>
-              <hr />
-              <button role="menuitem" className="menu-i" onClick={() => { close(); set({ jqDlg: { k: 'new' } }); }}>
-                สร้างใบเสนอราคาร่วม<small>ใบเดียว หลายบริษัท เช่น CFP ของ มจพ</small>
-              </button>
-            </>
-          )}
-        </div>
-      )}
-    </div>
-  );
+/** เพิ่มงาน: one button, one form (ฟอร์มแบบ A, owner, Dec 2569): the customer typed there is found in the registry or
+ *  added as new. Sending the followed companies and a joint quotation are in ⋯. */
+function AddJob() {
+  const { set } = useApp();
+  return <button type="button" onClick={() => set({ addCust: { deal: true } })} className="btn pri">เพิ่มงาน</button>;
 }
+
 
 /** ⋯ beside เพิ่มลูกค้า. `closed`: the ปิดงาน tab is open: its export is that tab's list (closedCsv: closed rows
  *  in list order, a joint quotation's payer's row with the money once, the two count columns). */
@@ -379,6 +351,11 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
   const [lists, setLists] = useState(false);
   const [units, setUnits] = useState(false);
   const [imp, setImp] = useState<{ msg: string; err?: boolean; years?: string[]; batch?: string; n?: number } | null>(null);
+  // what was in เพิ่มลูกค้า's menu besides the form: the followed companies not in this year's table yet (counted while
+  // the menu is open; one send takes at most TRACKER_MAX of them, lib/bulk.ts), a joint quotation
+  const addMore = e.can('edit.deal');
+  const notIn = open && addMore ? followRows(e, ui.slYear || beYear(), todayISO()).filter((r) => !r.deal).map((r) => r.c.id) : [];
+  const batch = followedBatch(notIn), fw = followedMenuWords(notIn.length);
   const fileRef = useRef<HTMLInputElement>(null);
   /** The Buddhist-era year a JSON backup belongs to (it doesn't say): 25xx, or a 20xx year converted after a confirm. */
   const askYear = (f: File): string | null => {
@@ -427,6 +404,21 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
       </button>
       {open && (
         <div role="menu" aria-label="เพิ่มเติม" className={cls}>
+          {addMore && (
+            <>
+              {notIn.length > 0 && (
+                <button role="menuitem" className="menu-i" onClick={() => { close(); set({ sendIds: batch.ids, sendMore: batch.more }); }}>
+                  {fw.label}<small>{fw.sub}</small>
+                </button>
+              )}
+              {e.canJoint() && (
+                <button role="menuitem" className="menu-i" onClick={() => { close(); set({ jqDlg: { k: 'new' } }); }}>
+                  สร้างใบเสนอราคาร่วม<small>ใบเดียว หลายบริษัท เช่น CFP ของ มจพ</small>
+                </button>
+              )}
+              <hr />
+            </>
+          )}
           {ui.slView === 'cash' && (
             <button role="menuitem" className="menu-i" onClick={() => { close(); set({ slCashCsv: true }); }}>
               ส่งออก CSV · Cashflow ปี {year}
@@ -1016,7 +1008,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                   </span>
                 </th>
                 <th className="k-resp"><span className="sl-th2">ผู้รับ</span><span className="sl-th2">ผิดชอบ</span></th>
-                <th className="k-src" />
+                <th className="k-src">บริการ</th>
                 <th className="k-stage">ขั้นตอน · ถัดไป</th>
                 {date && date.basis !== 'contact' ? (
                   // the date the filter is about takes the column (its words in link blue)
@@ -1092,8 +1084,8 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
             <span><Bead state="yes" stage={DEAL_STAGE} />ได้งาน</span>
             <span><Bead state="no" stage={DEAL_STAGE} />ไม่ได้งาน</span>
             <span><Bead state="future" />ยังไม่ถึง</span>
-            <span><span className="chip bad">ค้าง 15 วัน</span>ไม่ได้ติดต่อเกิน 14 วัน</span>
-            <span><span className="chip bad">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
+            <span><span className="st urgent em">ค้าง 15 วัน</span>ไม่ได้ติดต่อเกิน 14 วัน</span>
+            <span><span className="st urgent em">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
           </div>
           <p className="sl-foot">
             กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน · กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย · ใบเสนอราคาที่ QUOTATION คือ Forecast · ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual · แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
@@ -1177,24 +1169,20 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
       <th scope="row" className="k-name">
         <span className="sl-nmw">
           <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={26} />
-          <span className="sl-nm">
-            <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
-            <span className="sl-nm-s">
-              {/* the tags first (the line is one clipped line: they must be seen), then the job's services, one
-                  chip and "อีก 2" (two jobs of one company are told apart here); a row without a service says so
-                  only where its company has another row */}
-              {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
-              {isNew && <span className="sl-tg">ใหม่</span>}
-              <RowSvc d={d} />
-              {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
-              {ctName && <span className="sl-ct">{ctName}</span>}
-              <span className="sl-sub-last">· {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
-            </span>
+          {/* one line (ตารางแบบ A, owner, Dec 2569): the name, then its tags; the services have a column of their
+              own, and here only where that column is folded; the last contact only where its column is */}
+          <span className="sl-nm one">
+            <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client}${ctName ? ' · ผู้ติดต่อ ' + ctName : ''} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
+            {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
+            {isNew && <span className="sl-tg">ใหม่</span>}
+            {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
+            <span className="sl-svc-in"><SvcText d={d} /></span>
+            <span className="sl-sub-last">· {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
           </span>
         </span>
       </th>
       <td className="k-resp"><Owner d={d} /></td>
-      <td className="k-src" />
+      <td className="k-src"><SvcText d={d} /></td>
       <td className="k-stage">
         <span className="sl-stw">
           <NextPill d={d} v={nx} />
@@ -1210,6 +1198,14 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
   );
 }
 
+/** A row's services as plain text (บริการ is information, not a status: one status set, owner, Dec 2569);
+ *  "ไม่ระบุบริการ" only where the company has another row this year to tell it from. */
+function SvcText({ d }: { d: Deal }) {
+  const tk = useTk();
+  const svc = jobServices(tk.S, d);
+  if (named(svc)) return <span className="sl-svc" title={'บริการ ' + svcText(svc)}>{svcText(svc)}</span>;
+  return tk.multi(d) ? <span className="sl-svc none">ไม่ระบุบริการ</span> : null;
+}
 /** ผู้รับผิดชอบ: the name as text, a styled picker under the pointer (one avatar per row: the company's;
  *  the people's initials are in the list). Its list renders only while open, so a long table costs nothing. */
 /** A row's services in its line under the name (lib/jobs.ts): the chips (`max` of them, then "อีก 2"); without a
@@ -1526,9 +1522,16 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
 function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?: boolean; t?: DealSteps }) {
   const tk = useTk();
   const sv = statusView(tk.S, d, tk.today, t);
+  // the table's row (one line): gone more than 14 days without a contact is what needs doing, said here as ต้องรีบทำ
+  const od = bare ? overdueDays(tk.S, d, tk.today, t) : null;
   return (
     <span className="sl-stw2">
-      <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
+      {od != null ? (
+        <Status kind="urgent" chip title={`${sv.word}${sv.sub ? ' · ' + sv.sub : ''} · ไม่ได้ติดต่อเกิน 14 วัน`}>ค้าง {fmtN(od)} วัน</Status>
+      ) : (
+        <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
+      )}
+      <MissBadge d={d} />
       {!compact &&
         (sv.ready && !tk.ro ? (
           <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>
@@ -1737,7 +1740,7 @@ function KidRows({ d, t, list: list0 }: { d: Deal; t: DealSteps; list: StepView[
           : v.outside === 'joint' && st === 'off' ? <span className="sl-st-m" title={JOINT_PAID}>{JOINT_PAID}</span>
           : st === 'done' ? <Status kind="ok">ทำแล้ว</Status>
           : st === 'yes' ? <Status kind="ok">ได้งาน</Status>
-          : st === 'no' ? <Status kind="bad">ไม่ได้งาน</Status>
+          : st === 'no' ? <Status kind="closed">ไม่ได้งาน</Status>
           : st === 'wait' ? <Status kind="warn">รอผล</Status>
           : st === 'planned' ? <Status kind="info">นัดไว้</Status>
           : isNow ? <Status kind={late ? 'bad' : 'info'}>ถัดไป</Status>
@@ -2198,7 +2201,7 @@ function PayRow({ id, cls, d, v, st, isNow, won, next, nameCell, editBtn, more }
       <><span className={'sl-amt' + (x.status === 'draft' || x.status === 'off' ? ' draft' : '')} title="ยอดตามแผน">{x.line.amt != null ? fmtMoney(x.amt) : '—'}</span><span className="sl-dno">ตามแผน</span></>
     );
   const sv = lineStatusView(x, today);
-  const stat = sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : sv.chip ? <span className={'chip ' + sv.kind}>{sv.word}</span> : <Status kind={sv.kind}>{sv.word}</Status>;
+  const stat = sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : <Status kind={sv.kind} chip={sv.chip}>{sv.word}</Status>;
   // the lens: where the installment's money falls ("นับในปี 2570" / "อยู่ปี 2569", the row muted)
   // (the amount is the part that counts, as in the deal's money cell; the whole installment when none does)
   const lw = tk.cash ? lensWhere(tk.cash, d, x.stage) : null;
@@ -2432,7 +2435,7 @@ function DealCard({ d }: { d: Deal }) {
             <RowSvc d={d} max={0} />
             {tk.cash && d.year !== tk.year && <span className="sl-tg">งานปี {d.year}</span>}
             <CardWhen d={d} lc={lc} />
-            {od != null && <span className="chip bad">ค้าง {fmtN(od)} วัน</span>}
+            {od != null && <span className="st urgent em">ค้าง {fmtN(od)} วัน</span>}
           </span>
         </div>
         <div className="sl-mc-st"><Status kind={sv.kind}>{sv.word}</Status></div>
@@ -2549,7 +2552,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
           right = (
             <>
               <span className={'sl-amt' + (pl.status === 'part' ? ' warn' : pl.status === 'draft' ? ' draft' : '')}>{fmtMoney(pl.status === 'paid' || pl.status === 'part' ? pl.got : pl.amt)}</span>
-              {sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : sv.chip ? <span className={'chip ' + sv.kind}>{sv.word}</span> : <Status kind={sv.kind}>{sv.word}</Status>}
+              {sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : <Status kind={sv.kind} chip={sv.chip}>{sv.word}</Status>}
             </>
           );
         } else if (isMoney && !off && !editing && (fig || (v.kind === 'quote' && (isNow || st === 'done')) || (won && isNow)))
@@ -2583,7 +2586,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
         }
         let body: ReactNode =
           v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (
-            <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'bad' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล'}</Status>
+            <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'closed' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล'}</Status>
           ) : isContactStep(v) && lines.length ? (
             <>
               <p>{lineWord(lines[0]) && <span className="sl-kty">{lineWord(lines[0])}</span>}{lines[0].note || (lines[0].kind === 'old' ? 'บันทึกเดิม ' + lines[0].stage : '')}</p>
@@ -2795,7 +2798,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                     <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><JobSvc svc={jobServices(S, d)} none={false} max={2} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
                     <td className="c-opt">{d.resp || '—'}</td>
-                    <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'bad' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
+                    <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'closed' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
                     <td className="r"><span className="sl-mn"><b className={m.forecast == null ? 'none' : ''}>{m.forecast == null ? '—' : fmtMoney(m.forecast)}</b><FigSub v={fcFig(S, d)} /></span></td>
                     <td className="r c-opt"><span className="sl-mn"><b className={m.actual == null ? 'none' : ''}>{m.actual == null ? '—' : fmtMoney(m.actual)}</b><FigSub v={acFig(S, d)} /></span></td>
                     <td className="c-opt t-sec">

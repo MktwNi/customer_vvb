@@ -639,7 +639,7 @@ export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scop
     const c = m.sum;
     if (!c.gotN) return c.owedN ? <span className="cf-mute">ยังไม่ได้จ่าย</span> : null;
     if (!c.n) return <span className="cf-mute">ก่อนเริ่มตรวจ</span>;
-    if (c.ok === c.n && !c.orphans) return <span className="mc-chk"><span className="chip info">ตรวจครบ</span><span className="mc-meta">{fmtN(c.n)} รายการ</span></span>;
+    if (c.ok === c.n && !c.orphans) return <span className="mc-chk"><span className="st done">ตรวจครบ</span><span className="mc-meta">{fmtN(c.n)} รายการ</span></span>;
     const extra = [c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : '', c.orphans ? `ยกเลิกหลังตรวจ ${c.orphans}` : ''].filter(Boolean);
     return <span className="cf-cell"><span>ตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)}</span><small>{extra.join(' · ')}</small></span>;
   };

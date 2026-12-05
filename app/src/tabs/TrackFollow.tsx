@@ -19,7 +19,7 @@ import { isLocalId } from '../lib/teamSync';
 
 /** A CFO status as on ค้นหา: dot + word; "ใกล้หมดอายุ" (needs action now) a tinted chip. */
 const cfoStatus = (st: CfoStatus) =>
-  st === 'soon' ? <Status kind="warn" chip>{CST[st][0]}</Status> : <Status kind={st === 'active' ? 'ok' : st === 'expired' ? 'bad' : 'neutral'}>{CST[st][0]}</Status>;
+  st === 'soon' ? <Status kind="warn" chip>{CST[st][0]}</Status> : <Status kind={st === 'active' ? 'ok' : st === 'expired' ? 'closed' : 'neutral'}>{CST[st][0]}</Status>;
 /** Show this many, then more on request (the ones needing attention are first). */
 const STEP = 40;
 /** A quick filter once the list is longer than this. */

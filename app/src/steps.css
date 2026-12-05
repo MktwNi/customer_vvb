@@ -15,3 +15,27 @@
    (the row says "ทำแล้ว" and "นัด 14 ต.ค." in words) */
 .sl-bd.d.now{background:var(--mark-done);border:2px solid #fff;outline:2px dashed var(--brand);outline-offset:-1px}
 .sl-bd.d.now.late{outline-color:var(--bad)}
+
+/* งานที่ได้ and what it lacks (components/WonDocs.tsx; item 5, B + C) */
+/* ขาด N: a status ต้องรีบทำ (index.css .st urgent), a button that opens the job */
+.wd-badge{cursor:pointer;border:0;background:none;padding:0;font:inherit;font-size:var(--fs-sec);margin-left:8px}
+@media (hover:hover){.wd-badge:hover{filter:brightness(.96);text-decoration:underline}}
+.wd-badge:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.wd-card{display:flex;flex-direction:column;gap:10px;border:1px solid #F3D9A6;background:#FFFBF2}
+.wd-h{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wd-h h3{margin:0;font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.wd-n{font-size:var(--fs-meta);font-weight:500;color:var(--warn);background:var(--warn-bg);border-radius:999px;padding:3px 10px;white-space:nowrap}
+.wd-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.wd-list li{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:var(--fs-body);color:var(--ink)}
+.wd-list li i{width:10px;height:10px;border-radius:50%;flex:none;background:#E9A23B}
+.wd-list li.ok i{background:#14703F}
+.wd-list li small{font-size:var(--fs-sec);color:var(--warn)}
+.wd-list li.ok small{color:#14703F}
+.wd-list li .lnk{margin-left:auto;font-size:var(--fs-sec)}
+.wd-dlg{display:flex;flex-direction:column;gap:12px}
+.wd-note{margin:0;font-size:var(--fs-body);color:var(--ink-2)}
+.wd-task{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:14px;background:var(--tint);font-size:var(--fs-body);color:var(--ink);cursor:pointer}
+.wd-task input[type=checkbox]{margin-top:4px;flex:none}
+.wd-task small{display:block;margin-top:4px;font-size:var(--fs-sec);color:var(--ink-2)}
+.wd-day{display:flex;align-items:center;gap:10px;font-size:var(--fs-sec);color:var(--ink-2);padding-left:24px}
+.wd-hint{margin:0;font-size:var(--fs-sec);color:var(--ink-2)}

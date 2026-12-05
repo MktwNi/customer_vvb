@@ -68,10 +68,13 @@ export function Kpi({ label, value, unit, foot, hero, big, zero, onClick, title,
   );
 }
 
-export type StatusKind = 'ok' | 'warn' | 'bad' | 'info' | 'neutral';
-/** A status (§7.5): dot + word, or a tinted chip (`chip`) only for a state that needs action now. */
+/** The six kinds of status, one set for the whole system (index.css .st): todo ยังไม่เริ่ม ○, doing กำลังทำ ●,
+ *  wait รอ / ใกล้ถึงกำหนด ◐, urgent ต้องรีบทำ ▲, done สำเร็จ ✓, closed จบแล้ว ■; the older names are the same kinds
+ *  (neutral = todo, info = doing, warn = wait, bad = urgent, ok = done). */
+export type StatusKind = 'ok' | 'warn' | 'bad' | 'info' | 'neutral' | 'todo' | 'doing' | 'wait' | 'urgent' | 'done' | 'closed';
+/** A status: its shape + word; `chip`: a state that needs action now, the word a little heavier (no tinted pill). */
 export function Status({ kind, children, chip, title }: { kind: StatusKind; children: ReactNode; chip?: boolean; title?: string }) {
-  return <span className={(chip ? 'chip ' : 'st ') + kind} title={title}>{children}</span>;
+  return <span className={'st ' + kind + (chip ? ' em' : '')} title={title}>{children}</span>;
 }
 
 /** Segmented control (§7.7): one neutral track; counts plain, an overdue count red (`od`). */

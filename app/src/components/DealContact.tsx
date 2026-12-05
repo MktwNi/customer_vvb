@@ -157,7 +157,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
                     <span className="dc-n">
                       {p.name}
                       {/* (at the deal's company: their status there; from elsewhere: left every company of theirs) */}
-                      {(away ? !e.personActive(p) : v.status === 'left') && <span className="chip warn">{away ? 'ไม่อยู่แล้ว' : 'ไม่อยู่บริษัทนี้แล้ว'}</span>}
+                      {(away ? !e.personActive(p) : v.status === 'left') && <span className="st closed">{away ? 'ไม่อยู่แล้ว' : 'ไม่อยู่บริษัทนี้แล้ว'}</span>}
                       {people.length > 1 && i === 0 && <span className="t-meta">ผู้ติดต่อหลัก</span>}
                     </span>
                     {roleLine(v) && <span className="dc-s">{roleLine(v)}</span>}

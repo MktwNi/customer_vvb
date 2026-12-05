@@ -69,6 +69,7 @@ const TABLE: [string, string | string[] | null, string | string[] | null][] = [
   ['scfg/notify.', 'set.users', 'set.users'],
   ['dedup/', 'set.dedup', 'set.dedup'],
   ['team/', 'set.users', 'set.users'],
+  ['pdata/', 'set.users', 'set.users'],
   ['dundo/', 'set.data', 'set.data'],
   ['cproj/', 'cs.edit', 'cs.edit'],
   // the TGO review queue: approving or rejecting a pulled certificate is an edit of the registry

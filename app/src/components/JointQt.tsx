@@ -417,7 +417,7 @@ function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
 }
 /** A member's result in words (dot + word). */
 function ResultWord({ r }: { r: string }) {
-  return r === 'YES' ? <Status kind="ok">ได้งาน</Status> : r === 'NO' ? <Status kind="bad">ไม่ได้งาน</Status> : r === 'WAIT' ? <Status kind="warn">รอผล</Status> : <Status kind="neutral">ยังไม่มีผล</Status>;
+  return r === 'YES' ? <Status kind="ok">ได้งาน</Status> : r === 'NO' ? <Status kind="closed">ไม่ได้งาน</Status> : r === 'WAIT' ? <Status kind="warn">รอผล</Status> : <Status kind="neutral">ยังไม่มีผล</Status>;
 }
 
 // ------------------------------------------------------------------ the table (screen 11)

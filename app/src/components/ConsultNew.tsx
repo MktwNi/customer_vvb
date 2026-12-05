@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { commitFocus, isTopDialog, useDialog } from './useDialog';
 import { DateField } from './ui';
-import { TEMPLATES, newPlan, planSpan, type TemplateId } from '../lib/consult';
+import { newPlan, planSpan, templateList, templateOf, type TemplateId } from '../lib/consult';
 import { dealMoney, dealResult, jobServices, type Deal, type SalesState } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import type { GccEngine } from '../lib/engine';
@@ -82,7 +82,7 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
     if (first.current && deal && e.sales.deals[deal]) pick(deal);
     first.current = false;
   }); // eslint-disable-line react-hooks/exhaustive-deps
-  const t = TEMPLATES.find((x) => x.id === tpl)!;
+  const t = templateOf(tpl);
   const plan = newPlan(tpl, start, owner);
   const { from: s0, to: s1 } = planSpan(plan);
   const days = Math.max(1, (Date.parse(s1) - Date.parse(s0)) / 864e5 + 1);
@@ -116,7 +116,7 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
         <div className="cn-f">
           <span className="cn-l" id="cn-tpl">แม่แบบแผนงาน</span>
           <div className="cn-tpl" role="radiogroup" aria-labelledby="cn-tpl">
-            {TEMPLATES.map((x) => (
+            {templateList().map((x) => (
               <label key={x.id} className={'cn-card' + (tpl === x.id ? ' on' : '')}>
                 <input type="radio" name="cn-tpl" checked={tpl === x.id} onChange={() => setTpl(x.id)} />
                 <b>{x.code}</b>

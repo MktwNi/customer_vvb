@@ -13,6 +13,8 @@ import { KEEP_HINT, KEEP_LABEL, RECONTACT_LABEL, keptLine, recontactErr, yearLat
 import { DialogActions, Modal } from './Dialog';
 import { DateField } from './ui';
 import { CycleDialog } from './CycleDialog';
+import { WonDialog } from './WonDocs';
+import { missingN } from '../lib/wonDocs';
 
 /**
  * What the Sales Tracker's own actions say, and closing a job (tracker spec §1): the table, the phone
@@ -48,6 +50,8 @@ export function useSalesActs() {
     if (jointRole(e.sales, d) === 'member') return r === 'YES' || r === 'NO' ? say(`${r === 'YES' ? 'ได้งานแล้ว' : 'บันทึกว่าไม่ได้งานแล้ว'} · ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม`) : undefined;
     if (!wasReady && d.jobStatus === 'open' && closeReady(e.sales, d, today)) return prompt(d, 'result');
     if (r !== 'YES') return;
+    // a win that lacks a document (lib/wonDocs.ts): what is missing, and an appointment to collect it
+    if (missingN(e.wonDocsOf(d))) return set({ wonDlg: d.id, slToast: null });
     if (!hasPlan(e.sales, d.id)) {
       if (!e.canDeal('edit.pay', d)) return;
       say('ได้งานแล้ว ตั้งแผนชำระเลยไหม? (ผลการขายยังไม่ใช่การปิดงาน)', { ms: 0, acts: [{ label: 'ตั้งแผนชำระ', act: 'plan', deal: d.id, primary: true }, { label: 'ไว้ก่อน', act: 'dismiss' }] });
@@ -195,6 +199,7 @@ export function SalesMessages() {
         )}
       </div>
       {ask && <CloseJobDialog d={ask} onClose={() => set({ slConfirm: null })} />}
+      {ui.wonDlg && <WonDialog key={ui.wonDlg} />}
       {ui.cycleDlg && <CycleDialog id={ui.cycleDlg} />}
     </>
   );

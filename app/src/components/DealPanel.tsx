@@ -43,6 +43,7 @@ import { expensesOf } from '../lib/expense';
 import { DealContact, contactSummary, typedFieldsOnly } from './DealContact';
 import { DealSvcRow, OtherJobs } from './DealSvc';
 import { SECTION_LABEL } from '../lib/jobs';
+import { WonDocsCard } from './WonDocs';
 
 const TARGET_TH = { forecast: 'เป็น Forecast', actual: 'รวมใน Actual', none: 'ไม่นับยอด' };
 /** A document card's "นับเป็น" choices. */
@@ -536,6 +537,7 @@ export function DealPanel() {
         </div>
 
         <div className="dp-body">
+          <WonDocsCard d={d} attach={attach} />
           {dups.map((gr) => (
             // (the panel's warning box, as a short payment's)
             <div key={gr[0].id} className="sl-rf-short" role="status">{dupText(gr, (p) => stepCode(S, d, p, today))} · เงินก้อนเดียวควรนับครั้งเดียว ที่ใบที่ซ้ำ กด "แก้ยอด / ประเภท" แล้วเลือกนับเป็น "ไม่นับยอด"</div>
@@ -717,7 +719,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             body = (
               <>
                 {v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (
-                  ro ? <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'bad' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล · ' + s.n}</Status> : <ResultBig d={d} st={st} />
+                  ro ? <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'closed' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล · ' + s.n}</Status> : <ResultBig d={d} st={st} />
                 ) : showNote ? (
                   <p className="sl-tl-n">{s.n}</p>
                 ) : isNow && ro && !v.entries.length ? (
@@ -1114,7 +1116,7 @@ function PlanRead({ d, recv, attach }: { d: Deal; recv: string; attach: Attach }
               </span>
               <span className="c-how" role="cell">{HOW_TH[l.line.how]}{l.line.howT ? ' ' + l.line.howT : ''}</span>
               <span className="c-stat" role="cell">
-                {sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : sv.chip ? <span className={'chip ' + sv.kind}>{sv.word}</span> : <Status kind={sv.kind}>{sv.word}</Status>}
+                {sv.kind === 'muted' ? <span className="sl-st-m">{sv.word}</span> : <Status kind={sv.kind} chip={sv.chip}>{sv.word}</Status>}
                 {sv.sub && <small>{sv.sub}</small>}
                 {lf.kind === 'warn' && <small className="t-warn" title={lf.title}>ไม่ตรงเอกสาร</small>}
                 <PayChip r={row} />

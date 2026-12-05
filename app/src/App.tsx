@@ -44,6 +44,7 @@ import { isChkF } from './lib/payCheck';
 import { docById, parseGo } from './lib/notify';
 import { planDayLink } from './lib/planCal';
 import { ns } from './lib/uat';
+import { BottomBar, SectionTabs } from './components/Sections';
 
 /** A link from an e-mail (#go=…) waiting to be opened: kept through signing in, in this tab only. */
 const GO_KEY = ns('gcc-go');
@@ -234,15 +235,18 @@ export default function App() {
     document.documentElement.dataset.sys = sys;
   }, [sys]);
 
+  // phones: the menu at the foot of the screen (components/Sections.tsx); the portal's only on the UAT copy
+  const bar = mobile && (side || UAT);
   if (gate) return <AuthScreen invited={invited} />;
   return (
-    <div className={'shell' + (docked && side ? ' docked' : '') + (side ? '' : ' noside')}>
+    <div className={'shell' + (docked && side ? ' docked' : '') + (side ? '' : ' noside') + (bar ? ' has-bar' : '')}>
       <div className="frame">
-        <TopBar navOpen={open} docked={docked} onMenu={() => setNavOpen(true)} onToggle={toggleNav} sys={sys} />
+        <TopBar navOpen={open} docked={docked} onMenu={() => setNavOpen(true)} onToggle={toggleNav} sys={sys} burger={!bar} />
         <div className="frame-body">
           {side && <Sidebar open={open} docked={docked} mobile={mobile} onClose={closeNav} sys={sys} />}
           <div className="content" id="scroller" tabIndex={-1} role="region" aria-labelledby="page-title">
             <Banners />
+            {ready && sys === 'sales' && <SectionTabs />}
             {/* a new page fades in (keyed by the tab, so each switch plays it once); the help center needs
                 no data, so it shows (and stays, with what is open in it) while the data loads */}
             <main className="main page-in" key={ready || ui.tab === 'help' || ui.tab === 'news' ? ui.tab : 'loading'}>
@@ -270,6 +274,7 @@ export default function App() {
             </main>
           </div>
         </div>
+        {bar && <BottomBar sys={sys} menuOpen={open} onMenu={() => setNavOpen(true)} />}
       </div>
       {ready && ui.deal && e.can('view.sales') && (
         <ErrorBoundary resetKey={ui.deal}>

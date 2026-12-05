@@ -38,7 +38,7 @@ describe('a project record', () => {
   });
   it('one that does not read is no project', () => {
     expect(toProjRec(null)).toBeNull();
-    expect(toProjRec({ ...proj('p1'), tpl: 'x' })).toBeNull();
+    expect(toProjRec({ ...proj('p1'), tpl: 'not a template!' })).toBeNull();
     expect(toProjRec({ ...proj('p1'), start: '7/12/2026' })).toBeNull();
     expect(toProjRec({ ...proj('p1'), phases: [{ tasks: [{ start: 'x', end: 'y' }] }] })).toBeNull();
     expect(toProjRec({ ...proj('p1'), status: 'nope', budget: -5 })).toMatchObject({ status: 'open', budget: 0 });
