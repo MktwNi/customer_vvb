@@ -180,6 +180,28 @@ const PATHS = {
       <path d="M14 6v2M14 11v2M14 16v2" />
     </>
   ),
+  // คอร์สอบรม & Event: a QR code (เช็กอินวันงาน), a megaphone (แผนโปรโมต), a printer (ป้ายชื่อ ผังที่นั่ง)
+  qr: (
+    <>
+      <rect x="3" y="3" width="7" height="7" rx="1" />
+      <rect x="14" y="3" width="7" height="7" rx="1" />
+      <rect x="3" y="14" width="7" height="7" rx="1" />
+      <path d="M14 14h3v3M21 14v.01M14 21h3M20 18v3M17 17h.01" />
+    </>
+  ),
+  mega: (
+    <>
+      <path d="M4 10v4a1 1 0 0 0 1 1h2l6 4V5L7 9H5a1 1 0 0 0-1 1z" />
+      <path d="M17 9a4 4 0 0 1 0 6M8 15l1 5" />
+    </>
+  ),
+  print: (
+    <>
+      <path d="M7 9V3h10v6" />
+      <rect x="3" y="9" width="18" height="8" rx="2" />
+      <path d="M7 14h10v7H7z" />
+    </>
+  ),
   // a building: the companies worked for (the Dashboard's ทำงานให้ card)
   company: (
     <>

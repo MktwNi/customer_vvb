@@ -5,7 +5,7 @@ import { fmtN, todayISO } from '../lib/format';
 import { overdueDays } from '../lib/sales';
 import { UAT } from '../lib/uat';
 import type { GccEngine } from '../lib/engine';
-import type { CsPage, SysKey } from '../lib/systems';
+import type { CsPage, EvPage, SysKey } from '../lib/systems';
 
 /**
  * เมนูแบบ A (owner, Dec 2569, from the research on business apps: "5 เมนู + แท็บในหน้า"): the sales system's menu has
@@ -77,12 +77,18 @@ export function BottomBar({ sys, menuOpen, onMenu }: { sys: SysKey; menuOpen: bo
     items.push({ id: 's-' + id, label: s.label === 'Sales Tracker' ? 'งานขาย' : s.label, icon: s.icon, on: !!s.tabs.includes(ui.tab) && sys === 'sales', open: () => openSection(s), b });
   };
   const cs = (k: CsPage, l: string, icon: IconName) => items.push({ id: 'cs-' + k, label: l, icon, on: ui.tab === 'consult' && ui.csPage === k, open: () => go('consult', { csPage: k, csProj: null }) });
+  const ev = (k: EvPage, l: string, icon: IconName) => items.push({ id: 'ev-' + k, label: l, icon, on: ui.tab === 'event' && ui.evPage === k, open: () => go('event', { evPage: k, evBatch: null }) });
   const page = (t: Tab, l: string, icon: IconName) => pageOk(e, t) && items.push({ id: t, label: l, icon, on: ui.tab === t, open: () => go(t) });
   if (sys === 'consult') {
     if (UAT) page('home', 'หน้าแรก', 'home');
     cs('dash', 'ภาพรวม', 'overview');
     cs('list', 'โครงการ', 'briefcase');
     cs('mine', 'งานของฉัน', 'check');
+  } else if (sys === 'event') {
+    if (UAT) page('home', 'หน้าแรก', 'home');
+    ev('dash', 'ภาพรวม', 'overview');
+    ev('batches', 'รุ่นอบรม', 'ticket');
+    ev('checkin', 'เช็กอิน', 'qr');
   } else if (sys === 'sales') {
     if (UAT) page('home', 'หน้าแรก', 'home');
     else sec('ov');
@@ -96,7 +102,7 @@ export function BottomBar({ sys, menuOpen, onMenu }: { sys: SysKey; menuOpen: bo
     page('money', 'การเงิน', 'summary');
     page('mp', 'Master Plan', 'audit');
   }
-  const menu = sys === 'sales' || sys === 'consult';
+  const menu = sys === 'sales' || sys === 'consult' || sys === 'event';
   const shown = items.slice(0, menu ? 4 : 5);
   return (
     <nav className="bbar" aria-label="เมนูด้านล่าง">

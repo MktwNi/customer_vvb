@@ -6,7 +6,7 @@ import { TEAM_ST, TeamChip } from './TeamSync';
 import { Icon } from './icons';
 import { RoleChip, hhmm, nameLetter, sessionLine } from './Login';
 import { menuKeys, usePopover } from './usePopover';
-import { TABS, csLabel, useDataLine } from './Sidebar';
+import { TABS, csLabel, evLabel, useDataLine } from './Sidebar';
 import { AppGrid } from './Systems';
 import { noMenu, type SysKey } from '../lib/systems';
 import { UAT } from '../lib/uat';
@@ -17,8 +17,8 @@ import { EMPTY_FILTERS } from '../lib/search';
 import mark from '../assets/gcc-mark.png';
 
 /** What each system says under the company's name, and as the line under the page's name (lib/systems.ts). */
-const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ฐานข้อมูลลูกค้า GCC', consult: 'งานที่ปรึกษา', mp: 'Master Plan' };
-const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงานทั้งหมดของ GCC', consult: 'โครงการ แผนงาน และวางบิลของทีมที่ปรึกษา', mp: 'งานที่ต้องทำของทุกระบบ' };
+const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ฐานข้อมูลลูกค้า GCC', consult: 'งานที่ปรึกษา', mp: 'Master Plan', event: 'คอร์สอบรม & Event' };
+const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงานทั้งหมดของ GCC', consult: 'โครงการ แผนงาน และวางบิลของทีมที่ปรึกษา', mp: 'งานที่ต้องทำของทุกระบบ', event: 'รุ่นอบรม ผู้สมัคร เช็กอิน และโปรโมตของคอร์สอบรม CFO' };
 
 /** Top bar across the window: logo, menu button, page name + data line, quick search, team status,
  *  the reference-date picker, the ระบบงาน grid (UAT) and who is using this browser ("ฉันคือ"). */
@@ -27,7 +27,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
   useEngineVersion();
   const ready = e.ready;
   const dataLine = useDataLine();
-  const title = sys === 'consult' && ui.tab === 'consult' ? csLabel(ui.csPage) : (TABS.find(([k]) => k === ui.tab) || TABS[0])[1];
+  const title = sys === 'consult' && ui.tab === 'consult' ? csLabel(ui.csPage) : sys === 'event' && ui.tab === 'event' ? evLabel(ui.evPage) : (TABS.find(([k]) => k === ui.tab) || TABS[0])[1];
   const menu = !noMenu(sys);
   // the reference date only changes what these pages count (or a date other than today is in use)
   const dateHere = ready && sys === 'sales' && (['overview', 'search', 'track'].includes(ui.tab) || e.ref !== todayISO());
@@ -65,7 +65,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
       <div className="tb-actions">
         {ready && <TeamChip onClick={() => go('update')} />}
         {dateHere && <RefDate />}
-        {ready && UAT && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
+        {ready && UAT && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'event' ? 'event' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
         {ready && <Bell />}
         {ready && (e.role() ? <AccountMenu /> : <MeButton />)}
       </div>

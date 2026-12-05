@@ -3,6 +3,7 @@
    beside their pages; the top bar's ระบบงาน grid moves between them. */
 :root[data-sys=consult]{--brand:#0F766E;--brand-deep:#0B5F58;--canvas:#12857A;--link:#0F766E;--hero:#0F766E;--tint:#E7F4F1;--hv2:#D7ECE8}
 :root[data-sys=mp]{--brand:#4F3FB8;--brand-deep:#3F31A0;--canvas:#5B4BC4;--link:#4F3FB8;--hero:#4F3FB8;--tint:#EFEDFB;--hv2:#E1DDF8}
+:root[data-sys=event]{--brand:#B4235A;--brand-deep:#951B4A;--canvas:#C4306A;--link:#A11F51;--hero:#B4235A;--tint:#FBEFF4;--tint-2:#F8E3EC;--tint-line:#EDB9CC;--hv2:#F5DCE6}
 
 /* no menu: the page takes the window's width, the company's name stays at the left of the top bar */
 .shell.noside{--side-cur:0px}

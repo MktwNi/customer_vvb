@@ -18,7 +18,7 @@ export const SYSTEMS: SysDef[] = [
   { key: 'money', name: 'การเงินรวม', sub: 'ยอดเงินของทุกงาน', icon: 'summary', color: '#334155', tab: 'money' },
   { key: 'mp', name: 'Master Plan', sub: 'งานที่ต้องทำของทุกระบบ', icon: 'audit', color: '#5B4BC4', tab: 'mp' },
   { key: 'verify', name: 'งานทวนสอบ', sub: 'ระบบงาน VVB GCC', icon: 'audit', color: '#B45309' },
-  { key: 'event', name: 'Event', sub: 'ปฏิทินงานและผู้เข้าร่วม', icon: 'ticket', color: '#94A3B8' },
+  { key: 'event', name: 'คอร์สอบรม & Event', sub: 'รุ่นอบรม ผู้สมัคร เช็กอิน โปรโมต', icon: 'ticket', color: '#B4235A', tab: 'event' },
 ];
 
 /**
@@ -36,7 +36,10 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
   if (k === 'mp') return e.can('mp.view') ? 'open' : 'locked';
   if (k === 'verify') return e.can('mp.view') ? 'link' : 'locked';
   if (k === 'money') return e.can('view.money') ? 'open' : 'locked';
-  return 'soon'; // Event
+  // คอร์สอบรม & Event (tabs/Event.tsx): sample runs only for now, so every account may look; its own capability comes
+  // with the team script's real runs
+  if (k === 'event') return 'open';
+  return 'soon';
 }
 
 /**
