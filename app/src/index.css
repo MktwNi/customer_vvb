@@ -1142,6 +1142,9 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
   .sl-table .sl-m2{grid-template-columns:var(--w-fc)}
   .sl-table .sl-m2>.k2-ac{grid-column:1;grid-row:2}
   .sl-table .sl-m2>:empty{display:none}
+  /* a หมวด's bar as high at every width: no Actual yet, no second line of "—" under its Forecast */
+  .sl-table .sl-sec .sl-m2>.k2-ac:has(>.sl-s-sum.none){display:none}
+  .sl-table .sl-sec .sl-s-sum{line-height:1.2}
   .sl-payp>span:first-child{flex-wrap:wrap;row-gap:0}
 }
 @container sl-box (max-width:820px){
@@ -2570,6 +2573,12 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-table .sl-nm.one{flex-direction:row;align-items:baseline;gap:8px;max-width:100%;overflow:hidden}
 .sl-table .sl-nm.one>*{flex:none}
 .sl-table .sl-nm.one>.sl-nm-b{flex:0 1 auto;min-width:0}
+/* the name before what follows it on its line: where the services join it (the บริการ column folded), they have
+   what the name and its tags leave, a long list ("Course Training, CF-EVENT") cut, never the name (owner, Dec
+   2569: "ปรับตามความเหมาะสม"); the list's title has it all */
+.sl-table .sl-nm.one>.sl-svc-in{flex:1 1 0;min-width:0;overflow:hidden;container:sl-svcin/inline-size}
+/* (left a sliver, none of it: a lone "…" or "T…" is noise) */
+@container sl-svcin (max-width:30px){.sl-svc-in>.sl-svc{visibility:hidden}}
 .sl-table .sl-nm.one>.sl-tg::after{content:none}
 .sl-table .sl-nm.one>.sl-tg{font-size:var(--fs-sec)}
 .sl-svc-in,.sl-nm.one>.sl-sub-last{display:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
