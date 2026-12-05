@@ -47,7 +47,7 @@ export function MiniTrack({ steps: all, next, done, late }: { steps: StepView[];
     <span className="sl-trk">
       <span className={'sl-mt' + (late ? ' late' : '')} role="img" aria-label={`ทำแล้ว ${done} จาก ${steps.length} ขั้น: ${words}`} title={words}>
         <span className="sl-rail" aria-hidden="true">
-          {steps.map((v, i) => <i key={v.id} className={'sl-seg' + cls(v, i)} />)}
+          {steps.map((v, i) => <i key={v.id} className={'sl-tick' + cls(v, i)} />)}
         </span>
       </span>
       <span className="sl-trk-n" aria-hidden="true">{done}/{steps.length}</span>

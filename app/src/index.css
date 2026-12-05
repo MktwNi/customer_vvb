@@ -1277,10 +1277,11 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 /* the steps as a thin line (no circles): reached = brand, the next step = a tint (red when late), the rest = the rail */
 .sl-mt{display:flex;flex:1;max-width:220px;min-width:0}
 .sl-rail{display:flex;flex:1;gap:3px;height:4px}
-.sl-seg{flex:1;min-width:6px;height:4px;border-radius:999px;background:var(--rail)}
-.sl-seg.on{background:var(--brand)}
-.sl-seg.nx{background:var(--tint-line)}
-.sl-mt.late .sl-seg.nx{background:var(--bad)}
+/* .sl-tick, not .sl-seg: .sl-seg is the quick views' segmented control above the table */
+.sl-tick{flex:1;min-width:6px;height:4px;border-radius:999px;background:var(--rail)}
+.sl-tick.on{background:var(--brand)}
+.sl-tick.nx{background:var(--tint-line)}
+.sl-mt.late .sl-tick.nx{background:var(--bad)}
 .sl-bd{--s:var(--bs,12px);position:relative;z-index:1;flex:none;display:inline-block;width:var(--s);height:var(--s);border-radius:50%;background:#fff;border:1.5px solid var(--mark-future);box-sizing:border-box}
 .sl-bd.d{background:var(--mark-done);border-color:var(--mark-done)}
 .sl-bd.y{background:var(--mark-yes);border-color:var(--mark-yes)}
