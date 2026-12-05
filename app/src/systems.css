@@ -141,3 +141,6 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
   .tb-back{height:38px;padding:0 12px 0 10px;background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
   .tb-back:focus-visible{outline-color:#fff}
 }
+/* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม · Cashflow) */
+.mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
+.mn-tabs{margin-top:calc(var(--sp-4) * -0.5)}

@@ -4,6 +4,7 @@ import { Icon } from '../components/icons';
 import { Segmented, Status, type StatusKind } from '../components/ui';
 import { addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import { beYear } from '../lib/sales';
+import { CashView } from './SalesCash';
 import { KINDS, KIND_RULE, moneyYear, moneyYears, owedOf, type JobKind, type KindSum } from '../lib/money';
 
 /**
@@ -34,7 +35,7 @@ function Split({ v, of }: { v: (k: JobKind) => number; of: number }) {
 }
 
 export function Money() {
-  const { engine: e, set, go } = useApp();
+  const { engine: e, ui, set, go } = useApp();
   const ver = useEngineVersion();
   const today = todayISO();
   const now = beYear();
@@ -52,7 +53,15 @@ export function Money() {
   const ticks = Array.from({ length: Math.floor(qMax / tick) + 1 }, (_, i) => i * tick);
   const top = ticks[ticks.length - 1] < qMax ? ticks[ticks.length - 1] + tick : ticks[ticks.length - 1] || 1;
   if (ticks[ticks.length - 1] < top) ticks.push(top);
-  const openSys = (k: JobKind) => (k === 'cs' ? go('consult', { csPage: 'bill', csProj: null }) : go('sales', { slView: 'cash' }));
+  // Cashflow is a tab of this page (owner, Dec 2569: "ย้าย Cashflow ไปไว้การเงิน จะได้อยู่ที่เดียวกัน"), for an account
+  // that may see it (ดู Cashflow)
+  const cashOk = e.can('view.cash');
+  const tab = cashOk ? ui.mnTab : 'sum';
+  // Cashflow's year is the Sales Tracker's (ui.slYear: the links to Cashflow set it), the summary's this page's own
+  const year = tab === 'cash' ? ui.slYear : be;
+  const setYear = (y: string) => (tab === 'cash' ? set({ slYear: y }) : setBe(y));
+  const yearOpts = tab === 'cash' && !years.includes(ui.slYear) ? [ui.slYear, ...years].sort().reverse() : years;
+  const openSys = (k: JobKind) => (k === 'cs' ? go('consult', { csPage: 'bill', csProj: null }) : cashOk ? set({ mnTab: 'cash' }) : go('sales'));
   const openDeal = e.can('view.sales');
   const follow = allF ? Y.follow : Y.follow.slice(0, 8);
 
@@ -60,11 +69,36 @@ export function Money() {
     <div className="mn">
       <div className="cs-h">
         <div>
-          <h1 id="page-title">การเงินรวม ปี {be}</h1>
-          <p>เงินของทุกงานในที่เดียว นับงานละครั้ง: งานที่ปรึกษาที่มาจาก Sales Tracker ใช้งวดเงินชุดเดียวกัน · เงินเข้าและค้างรับนับตามวันที่ในปี · หน่วยเป็นบาท</p>
+          <h1 id="page-title">{tab === 'cash' ? `Cashflow ปี ${year}` : `การเงินรวม ปี ${be}`}</h1>
+          <p>
+            {tab === 'cash'
+              ? 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน'
+              : 'เงินของทุกงานในที่เดียว นับงานละครั้ง: งานที่ปรึกษาที่มาจาก Sales Tracker ใช้งวดเงินชุดเดียวกัน · เงินเข้าและค้างรับนับตามวันที่ในปี · หน่วยเป็นบาท'}
+          </p>
         </div>
-        {years.length > 1 && <Segmented label="ปี" value={be} onChange={setBe} options={years.map((y) => ({ v: y, label: `ปี ${y}` }))} />}
+        <div className="mn-h-r">
+          {yearOpts.length > 1 && <Segmented label="ปี" value={year} onChange={setYear} options={yearOpts.map((y) => ({ v: y, label: `ปี ${y}` }))} />}
+          {tab === 'cash' && (
+            <button type="button" className="btn" onClick={() => set({ slCashCsv: true })}>
+              ส่งออก CSV
+            </button>
+          )}
+        </div>
       </div>
+      {cashOk && (
+        <div role="tablist" aria-label="การเงิน" className="utabs mn-tabs">
+          <button role="tab" aria-selected={tab === 'sum'} onClick={() => set({ mnTab: 'sum' })}>
+            <span>ภาพรวม</span>
+          </button>
+          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด">
+            <span>Cashflow</span>
+          </button>
+        </div>
+      )}
+      {tab === 'cash' ? (
+        <CashView S={e.sales} today={today} year={year} />
+      ) : (
+        <>
 
       <section className="cs-kpis five mn-kpis" aria-label="ยอดรวม">
         <div className="cs-kpi hero mn-dark">
@@ -199,6 +233,8 @@ export function Money() {
         }) : <p className="cs-empty">ไม่มีเงินค้างรับ</p>}
         {Y.follow.length > 8 && <button type="button" className="lnk csx-more" onClick={() => setAllF(!allF)}>{allF ? 'แสดงน้อยลง' : `แสดงทั้งหมด ${fmtN(Y.follow.length)} รายการ`}</button>}
       </section>
+        </>
+      )}
       <p className="mn-foot"><Icon name="info" /> ตัวเลขทั้งหมดมาจาก Sales Tracker ณ {isoTh(today)}: แก้ยอดหรือบันทึกรับเงินที่งานนั้น แล้วหน้านี้ตามทันที</p>
     </div>
   );

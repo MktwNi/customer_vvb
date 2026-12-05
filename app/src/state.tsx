@@ -45,6 +45,8 @@ export interface UIState {
   // Dedup tab
   ddF: 'pending' | 'auto' | 'decided' | 'all'; ddPage: number;
   // Sales Tracker
+  /** การเงินรวม's tab (tabs/Money.tsx): the summary, or Cashflow (moved here from the Sales Tracker on UAT, owner Dec 2569). */
+  mnTab: 'sum' | 'cash';
   slView: 'table' | 'dash' | 'cash' | 'closed' | 'log'; slYear: string; slF: Omit<SalesFilter, 'year'>; slCollapsed: Record<string, 1>;
   /** How the table counts money ("นับยอด"): by the deal's year (as always) or "เงินเข้าตามปี" (each
    *  installment in the year it is received or due). The Cashflow tab: months or quarters, the bar picked
@@ -152,7 +154,7 @@ const initial = (): UIState => {
     calM: '', calDay: '', plFeed: 'all', plStage: '', plOwner: '', perDay: 5, picked: {}, plLim: 60, plCust: '',
     plColor: s.plColor === 'type' ? 'type' : 'cust', plOnlyT: '', plTypes: [],
     ddF: 'pending', ddPage: 0,
-    slView: 'table', slYear: beYear(), slF: {}, slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
+    mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
     slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
     person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', hideRelogin: false,
