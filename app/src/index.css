@@ -401,7 +401,7 @@ button.kpi{cursor:pointer}
 :root{
   /* ---- shell */
   --brand:#1F5BD8;--brand-deep:#1745B8;--canvas:#2B67E1;--frame:#F6F8FE;
-  --side-w:240px;--side-mini:76px;--side-cur:var(--side-mini);--topbar-h:72px;--main-px:28px;
+  --side-w:216px;--side-mini:76px;--side-cur:var(--side-mini);--topbar-h:72px;--main-px:28px;
   --frame-gap:14px;--frame-r:32px;--curve:44px;
   /* where sticky bars inside the page stop: the top of the scrolling content (phones: under the top bar) */
   --sticky-top:0px;
@@ -479,10 +479,10 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 .side-brand-text{display:flex;flex-direction:column;gap:3px;line-height:1.3;min-width:0;flex:1}
 .side-brand-text b{font-weight:500;font-size:18px;line-height:1.12;white-space:normal}
 .side-brand-text small{font-size:12px;color:#fff;white-space:nowrap}
-.side-cta{flex:none;padding:16px 16px 6px}
+.side-cta{flex:none;padding:12px 14px 4px}
 /* the shell's add button is outlined (the page's own primary is the filled one); "+" only in the icon rail */
-.side-add{cursor:pointer;width:100%;height:44px;border:1.5px solid rgba(255,255,255,.7);border-radius:999px;background:transparent;color:#fff;font-size:14px;font-weight:400;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .12s,border-color .12s}
-.side-add svg{width:20px;height:20px;flex:none}
+.side-add{cursor:pointer;width:100%;height:36px;border:1.5px solid rgba(255,255,255,.7);border-radius:999px;background:transparent;color:#fff;font-size:14px;font-weight:400;display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;transition:background-color .12s,border-color .12s}
+.side-add svg{width:18px;height:18px;flex:none}
 .side:not(.rail) .side-add svg{display:none}
 @media (hover:hover){.side-add:hover:not(:disabled){background:rgba(255,255,255,.14);border-color:#fff}}
 .side-add[aria-expanded=true]{background:rgba(255,255,255,.14);border-color:#fff}
@@ -491,22 +491,22 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 @media (max-width:900px){.side-addmenu{width:calc(min(290px,86vw) - 32px)}}
 .side-add:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .side-add:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none}
-.side-nav{position:relative;flex:1;display:flex;flex-direction:column;gap:12px;padding:12px 0 16px 14px}
-.side-group{display:flex;flex-direction:column;gap:4px}
-.side-group-title{font-size:12px;letter-spacing:.04em;color:#fff;opacity:.92;padding:0 14px 4px;white-space:nowrap}
+.side-nav{position:relative;flex:1;display:flex;flex-direction:column;gap:10px;padding:10px 0 14px 14px}
+.side-group{display:flex;flex-direction:column;gap:2px}
+.side-group-title{font-size:12px;letter-spacing:.04em;color:#fff;opacity:.92;padding:0 14px 2px;white-space:nowrap}
 /* the group with no title (the help center, not a page of data): apart at the foot of the menu, behind a
    hairline as between the rail's groups; the open page's tab still reaches the content edge */
 .side-group.foot{margin-top:auto;border-top:1px solid rgba(255,255,255,.22);padding-top:12px;margin-right:14px}
 .side-group.foot .side-item{margin-right:0}
 .side.tabs .side-group.foot .side-item[aria-current=page]{margin-right:-14px}
-.side-item{position:relative;cursor:pointer;border:0;background:transparent;color:#fff;display:flex;align-items:center;gap:12px;height:42px;padding:0 14px;margin-right:14px;border-radius:16px;font-size:14px;text-align:left;white-space:nowrap;transition:background .12s,color .12s}
+.side-item{position:relative;cursor:pointer;border:0;background:transparent;color:#fff;display:flex;align-items:center;gap:10px;height:36px;padding:0 14px;margin-right:14px;border-radius:14px;font-size:14px;text-align:left;white-space:nowrap;transition:background .12s,color .12s}
 @media (hover:hover){.side-item:hover{background:rgba(255,255,255,.14)}}
 .side-item[aria-current=page]{background:#fff;color:var(--link);font-weight:500}
 .side-item:focus-visible,.side-close:focus-visible{outline:2px solid #fff;outline-offset:-2px}
 /* rail + docked menu: the open page is a tab that runs into the content, with concave corners */
 /* (no fade here: the tab and its corners must change as one shape) */
 .side.tabs .side-item{transition:none}
-.side.tabs .side-item[aria-current=page]{margin-right:0;border-radius:21px 0 0 21px;background:var(--frame)}
+.side.tabs .side-item[aria-current=page]{margin-right:0;border-radius:18px 0 0 18px;background:var(--frame)}
 .side.dock .side-item[aria-current=page]{padding-right:28px}
 .side.tabs .side-item[aria-current=page]::before,.side.tabs .side-item[aria-current=page]::after{content:'';position:absolute;right:0;width:24px;height:25px;pointer-events:none}
 /* switching page: the new one fades in (opacity only: a transform would move fixed dialogs inside it) */
@@ -531,13 +531,13 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 @media (hover:hover){.side-nav .side-item[aria-current=page]:hover{background-image:linear-gradient(rgba(31,91,216,.06),rgba(31,91,216,.06))}}
 .side.tabs .side-nav[data-ind=on] .side-item[aria-current=page]::before,.side.tabs .side-nav[data-ind=on] .side-item[aria-current=page]::after{display:none}
 .side.tabs .side-nav[data-ind=on] .side-item{transition:color .28s ease}
-.side-nav .slide-ind{background:#fff;border-radius:16px}
-.side.tabs .side-nav .slide-ind{background:var(--frame);border-radius:21px 0 0 21px}
+.side-nav .slide-ind{background:#fff;border-radius:14px}
+.side.tabs .side-nav .slide-ind{background:var(--frame);border-radius:18px 0 0 18px}
 .side.tabs .side-nav .slide-ind::before,.side.tabs .side-nav .slide-ind::after{content:'';position:absolute;right:0;width:24px;height:25px}
 .side.tabs .side-nav .slide-ind::before{top:-24px;background:radial-gradient(circle at 0 0,transparent 23.5px,var(--frame) 24px)}
 .side.tabs .side-nav .slide-ind::after{bottom:-24px;background:radial-gradient(circle at 0 100%,transparent 23.5px,var(--frame) 24px)}
-.side-ico{position:relative;width:22px;height:22px;flex:none;display:flex}
-.side-ico svg{width:22px;height:22px}
+.side-ico{position:relative;width:20px;height:20px;flex:none;display:flex}
+.side-ico svg{width:20px;height:20px}
 .side-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
 /* one badge in the menu: the Sales Tracker's overdue count (white pill, red figure; the same on the rail) */
 .side-badge{flex:none;font-size:12px;font-weight:500;min-width:22px;height:20px;padding:0 7px;border-radius:999px;background:#fff;color:var(--bad);display:flex;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
@@ -546,16 +546,16 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 .side-dot{position:absolute;top:-8px;right:-14px;font-size:12px;line-height:1;min-width:20px;height:18px;padding:0 5px;border-radius:999px;background:#fff;color:var(--bad);display:flex;align-items:center;justify-content:center;font-weight:500;box-shadow:0 0 0 2px var(--brand)}
 /* icon rail (menu folded): icons stay put whether or not the item is the open page */
 .side.rail .lbl{display:none}
-.side.rail .side-cta{padding:16px 0 6px;display:flex;justify-content:center}
-.side.rail .side-add{width:46px;padding:0}
-.side.rail .side-item{padding:0 0 0 13px}
+.side.rail .side-cta{padding:12px 0 4px;display:flex;justify-content:center}
+.side.rail .side-add{width:36px;padding:0}
+.side.rail .side-item{padding:0 0 0 14px}
 .side.rail .side-group+.side-group{border-top:1px solid rgba(255,255,255,.22);padding-top:14px;margin-right:14px}
 .side.rail .side-group+.side-group .side-item[aria-current=page]{margin-right:-14px}
 .side-close,.menu-btn,.tb-mark{display:none}
 /* short windows: the menu must fit without scrolling. Below the steps, the items share what height
    is left (to 26px), so any number of items (an admin's extra one, the help center) still fits */
 @media (min-width:901px){.side-nav,.side-group{min-height:0}.side-group-title{flex:none}.side-item{min-height:26px}}
-@media (min-width:901px) and (max-height:700px){.side-group.foot{padding-top:8px}.side-item{height:36px}.side-nav{gap:8px}.side.tabs .side-item[aria-current=page],.side.tabs .side-nav .slide-ind{border-radius:18px 0 0 18px}}
+@media (min-width:901px) and (max-height:700px){.side-group.foot{padding-top:8px}.side-item{height:34px}.side-nav{gap:8px}.side.tabs .side-item[aria-current=page],.side.tabs .side-nav .slide-ind{border-radius:17px 0 0 17px}}
 @media (min-width:901px) and (max-height:640px){.side-cta,.side.rail .side-cta{padding-top:10px}.side-item{height:32px}.side-group{gap:3px}.side-nav{gap:6px;padding-bottom:10px}.side.tabs .side-item[aria-current=page],.side.tabs .side-nav .slide-ind{border-radius:16px 0 0 16px}}
 /* a scrollbar would push the tab off the content edge: the tab modes never show one */
 .side.tabs{scrollbar-width:none}
@@ -636,6 +636,9 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
   .side-backdrop.open{background:rgba(6,22,90,.4);z-index:44}
   .side-brand{display:flex;border-bottom:1px solid rgba(255,255,255,.16)}
   .side-cta{padding-top:16px}
+  /* the drawer keeps finger-sized rows; the compact 36px ones are for the mouse */
+  .side-item,.side-add{height:42px}
+  .side-group{gap:4px}
   .side-close{display:flex;cursor:pointer;width:38px;height:38px;flex:none;margin-left:auto;border-radius:12px;border:0;background:rgba(255,255,255,.14);color:#fff;align-items:center;justify-content:center;padding:0}
   .main{padding-top:18px;padding-bottom:48px}
 }
