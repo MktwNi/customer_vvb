@@ -10,12 +10,18 @@ import type { Tab } from '../state';
  *  sales    ฐานลูกค้าและงานขาย: every page of the registry and the Sales Tracker
  *  consult  งานที่ปรึกษา: its own pages (CsPage), its own menu
  *  mp       Master Plan (CFO): its one page, the whole window (no menu)
+ *  event    คอร์สอบรม & Event: the training courses GCC runs (tabs/Event.tsx), its own pages (EvPage), its own menu
  */
-export type SysKey = 'portal' | 'sales' | 'consult' | 'mp';
+export type SysKey = 'portal' | 'sales' | 'consult' | 'mp' | 'event';
 
 /** งานที่ปรึกษา's pages (tabs/Consult.tsx). */
 export type CsPage = 'dash' | 'list' | 'gantt' | 'mine' | 'bill' | 'tpl';
 export const CS_PAGES: CsPage[] = ['dash', 'list', 'gantt', 'mine', 'bill', 'tpl'];
+
+/** คอร์สอบรม & Event's pages (tabs/Event.tsx); a course run (รุ่น) opens on รุ่นอบรม with its own tabs (EvTab). */
+export type EvPage = 'dash' | 'batches' | 'cal' | 'checkin' | 'promo' | 'ads' | 'people' | 'leads' | 'courses';
+export const EV_PAGES: EvPage[] = ['dash', 'batches', 'cal', 'checkin', 'promo', 'ads', 'people', 'leads', 'courses'];
+export type EvTab = 'ov' | 'reg' | 'att' | 'seat' | 'doc' | 'post' | 'task' | 'set';
 
 /**
  * The system page `tab` is in, `cur` the one open: มีอะไรใหม่ and คู่มือการใช้งาน belong to every system, so they open
@@ -24,6 +30,7 @@ export const CS_PAGES: CsPage[] = ['dash', 'list', 'gantt', 'mine', 'bill', 'tpl
 export function sysOf(tab: Tab, cur: SysKey): SysKey {
   if (tab === 'home' || tab === 'money') return 'portal';
   if (tab === 'consult') return 'consult';
+  if (tab === 'event') return 'event';
   if (tab === 'mp') return 'mp';
   if (tab === 'news' || tab === 'help') return cur === 'mp' ? 'portal' : cur;
   return 'sales';

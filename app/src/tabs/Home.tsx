@@ -73,6 +73,7 @@ export function Home() {
     sales: [e.can('view.sales') ? `ค้างติดตาม ${fmtN(owed)} ราย` : 'ทะเบียนบริษัท ค้นหา ติดตาม', plan ? `นัดวันนี้ ${fmtN(todays.length)}` : ''].filter(Boolean).join(' · '),
     consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
     mp: 'งานที่ต้องทำของทุกระบบในที่เดียว',
+    event: 'รุ่นตัวอย่าง ลองดูหน้าจอรุ่นอบรม เช็กอิน และโปรโมต',
   };
   // การเงินรวม of this year, for the accounts that see amounts (tabs/Money.tsx)
   const be = beYear();

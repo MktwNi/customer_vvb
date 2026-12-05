@@ -37,6 +37,8 @@ import './recontact.css';
 // หน้าแรก (tabs/Home) and the UAT copy's badge
 import './home.css';
 import './consult.css';
+// คอร์สอบรม & Event (tabs/Event.tsx), on the UAT copy
+import './event.css';
 import './systems.css';
 import { UAT } from './lib/uat';
 import { UatBadge } from './components/UatBadge';
