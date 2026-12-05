@@ -39,7 +39,8 @@ export type PayState = 'reg' | 'invoiced' | 'paid' | 'late' | 'wait' | 'cancel';
 export const PAY_TH: Record<PayState, string> = { reg: 'สมัครแล้ว', invoiced: 'ออกใบแจ้งหนี้', paid: 'ชำระแล้ว', late: 'เลยกำหนดโอน', wait: 'Waitlist', cancel: 'ยกเลิก / โอนรุ่น' };
 export type WhtState = 'got' | 'wait' | 'none' | 'later';
 export const WHT_TH: Record<WhtState, string> = { got: 'ได้หนังสือแล้ว', wait: 'รอหนังสือ', none: 'ไม่หัก', later: 'ยังไม่ถึง' };
-export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean }
+/** `phone` and `email`: as typed on the registration form; self check-in finds a person by either (lib/evCheckin.ts). */
+export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string }
 export interface Order {
   id: string; run: string; payer: string; juristic: boolean; gcc: string; amount: number; doc: string;
   pay: PayState; wht: WhtState; src: string; people: Attendee[];
@@ -78,11 +79,11 @@ export const RUN_PLAN: StepPhase[] = [
     { wbs: '3.2', name: 'ตามเงินค้างจ่ายให้ครบก่อนวันอบรม', owner: 'บัญชี', day: -14, days: 14 },
     { wbs: '3.3', name: 'Last call และ Story นับถอยหลัง', owner: 'การตลาด', day: -7, days: 7 },
     { wbs: '3.4', name: 'ส่งเอกสารก่อนเรียน (Pre-reading)', owner: 'ฝ่ายจัดงาน', day: -7, days: 1 },
-    { wbs: '3.5', name: 'จัดผังที่นั่ง พิมพ์เอกสารและป้ายชื่อ', owner: 'ฝ่ายจัดงาน', day: -4, days: 3 },
+    { wbs: '3.5', name: 'จัดผังที่นั่ง พิมพ์เอกสาร ป้ายชื่อ และป้าย QR เช็กอิน', owner: 'ฝ่ายจัดงาน', day: -4, days: 3 },
     { wbs: '3.6', name: 'ทดสอบ Zoom และส่งลิงก์ห้อง', owner: 'IT', day: -1, days: 1 },
   ] },
   { name: 'วันอบรม', short: 'อบรม', steps: [
-    { wbs: '4.1', name: 'อบรม และเช็กอิน QR ทุกช่วง', owner: 'ฝ่ายจัดงาน', day: 0, days: 0 },
+    { wbs: '4.1', name: 'อบรม และให้ผู้เรียนสแกน QR เช็กอินทุกช่วง', owner: 'ฝ่ายจัดงาน', day: 0, days: 0 },
   ] },
   { name: 'หลังอบรม', short: 'หลังอบรม', steps: [
     { wbs: '5.1', name: 'ส่งแบบประเมิน', owner: 'ฝ่ายจัดงาน', day: 1, days: 1, after: true },
@@ -142,7 +143,7 @@ export const SAMPLE_COURSES: Course[] = [
 ];
 
 const AGENDA: Agenda[] = [
-  { day: 1, time: '08:30', title: 'ลงทะเบียน สแกน QR รับเอกสาร' },
+  { day: 1, time: '08:30', title: 'สแกน QR หน้าห้องเช็กอิน รับเอกสาร' },
   { day: 1, time: '09:00', title: 'หลักการและมาตรฐาน CFO (ISO 14064-1 แนวทาง อบก.)', who: 'วิทยากร 1' },
   { day: 1, time: '10:30', title: 'ขอบเขตองค์กรและการระบุแหล่งปล่อย', who: 'วิทยากร 1' },
   { day: 1, time: '13:00', title: 'Workshop 1: เก็บข้อมูลกิจกรรม Scope 1 และ 2', who: 'วิทยากร 2 · กลุ่มโต๊ะ' },
@@ -215,7 +216,7 @@ export const trainingPlans: PlanSource = (_e, today) => ({
 export function sampleOrders(): Order[] {
   const p = (name: string, en: string, role: string, table: number | null, online = false): Attendee => ({ name, en, role, table, online });
   const yes = { course: true, news: true, sales: false };
-  return [
+  const list: Order[] = [
     { id: 'o1', run: 'r5', payer: 'บริษัท ตัวอย่างพลาสติก จำกัด', juristic: true, gcc: 'GCC-000412', amount: 12000, doc: 'INV-0451', pay: 'paid', wht: 'got', src: 'Facebook แอด · EARLY5', consent: yes,
       people: [p('คุณตัวอย่าง หนึ่ง', 'Sample One', 'ผู้จัดการความยั่งยืน', 3), p('คุณตัวอย่าง สอง', 'Sample Two', 'วิศวกรสิ่งแวดล้อม', 5), p('คุณตัวอย่าง สาม', '', 'เจ้าหน้าที่ ESG', null)] },
     { id: 'o2', run: 'r5', payer: 'บริษัท ตัวอย่างอาหาร จำกัด (มหาชน)', juristic: true, gcc: 'GCC-000088', amount: 18000, doc: 'INV-0455', pay: 'paid', wht: 'wait', src: 'LINE OA', consent: { course: true, news: true, sales: true },
@@ -231,6 +232,12 @@ export function sampleOrders(): Order[] {
     { id: 'o7', run: 'r5', payer: 'บริษัท ตัวอย่างสิ่งทอ จำกัด', juristic: true, gcc: 'GCC-000671', amount: 8000, doc: '', pay: 'wait', wht: 'later', src: 'Facebook แอด', consent: yes,
       people: [p('คุณตัวอย่าง สิบเจ็ด', 'Sample Seventeen', 'ผู้จัดการโรงงาน', null), p('คุณตัวอย่าง สิบแปด', '', 'วิศวกร', null)] },
   ];
+  // made-up numbers in order (080-000-0001, …) and example.com addresses, so self check-in can be tried
+  let n = 0;
+  return list.map((o) => ({
+    ...o,
+    people: o.people.map((x) => ({ ...x, phone: '0800000' + String(++n).padStart(3, '0'), email: x.en ? x.en.toLowerCase().replace(/\s+/g, '.') + '@example.com' : undefined })),
+  }));
 }
 
 /** The orders by what they wait for: the counts of each tab of ผู้สมัคร. */
@@ -260,7 +267,7 @@ export const SAMPLE_PROMO: PromoItem[] = [
   { lane: 'LINE OA', from: -1, to: -1, label: '', state: 'todo' },
   { lane: 'LINE OA', from: 2, to: 2, label: 'Recap', state: 'todo' },
   { lane: 'อีเมล', from: -44, to: -44, label: 'ลูกค้า CFO ใกล้หมดอายุ', state: 'done' },
-  { lane: 'อีเมล', from: -28, to: 0, label: 'อีเมลยืนยันและ QR อัตโนมัติ', state: 'todo' },
+  { lane: 'อีเมล', from: -28, to: 0, label: 'อีเมลยืนยันและวิธีเช็กอินอัตโนมัติ', state: 'todo' },
   { lane: 'หลังอบรม', from: 0, to: 30, label: 'รูป Recap ใบประกาศ ส่งต่อขาย เปิดรุ่นถัดไป', state: 'todo' },
 ];
 

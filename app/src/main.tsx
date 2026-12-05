@@ -42,20 +42,35 @@ import './event.css';
 import './systems.css';
 import { UAT } from './lib/uat';
 import { UatBadge } from './components/UatBadge';
+import { parsePass } from './lib/evCheckin';
+import { SelfCheckIn } from './tabs/EvSelfCheckIn';
 
 // the UAT copy of the site says so in the browser tab too
 if (UAT) document.title = 'UAT · ' + document.title;
 
-const engine = new GccEngine();
-// started before the first render: a sign-in gate (or the home team's check) is there from the first
-// frame, with no app shell behind it
-engine.load();
+// a training day's QR, scanned at the door with an attendee's own phone (lib/evCheckin.ts): the check-in page alone,
+// no sign-in and no app around it. The UAT copy only, while คอร์สอบรม is there only.
+const pass = UAT ? parsePass(window.location.hash) : null;
+if (pass) {
+  document.documentElement.dataset.sys = 'event';
+  document.title = 'เช็กอินเข้าอบรม · GCC';
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <SelfCheckIn pass={pass} />
+    </StrictMode>,
+  );
+} else {
+  const engine = new GccEngine();
+  // started before the first render: a sign-in gate (or the home team's check) is there from the first
+  // frame, with no app shell behind it
+  engine.load();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <AppProvider engine={engine}>
-      <App />
-      {UAT && <UatBadge />}
-    </AppProvider>
-  </StrictMode>,
-);
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <AppProvider engine={engine}>
+        <App />
+        {UAT && <UatBadge />}
+      </AppProvider>
+    </StrictMode>,
+  );
+}

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { scrollTop, useApp } from '../state';
 import { Icon } from '../components/icons';
 import { Kpi, Segmented, Status, type StatusKind } from '../components/ui';
@@ -12,6 +13,11 @@ import {
   type EvMode, type Lead, type Order, type PayState, type Run, type RunStatus, type WhtState,
 } from '../lib/event';
 import type { EvPage, EvTab } from '../lib/systems';
+import {
+  CLOSE_AT, OPEN_AT, addCheck, clearChecks, hhmm, inFor, inToday, loadChecks, normContact, onChecks, partAt, passLink, phoneTh, runDays, runPeople, twoParts,
+  type CheckRec, type Seat,
+} from '../lib/evCheckin';
+import { QrCode } from '../components/QrCode';
 
 /**
  * คอร์สอบรม & Event, a system of its own (lib/systems.ts; owner, Dec 2569: the training courses GCC runs, "มีคน
@@ -444,7 +450,7 @@ function Registrations({ r, os }: { r: Run; os: Order[] }) {
         />
         <div className="ev-acts">
           <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง"><Icon name="download" size={18} />ส่งออก</button>
-          <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">ส่งอีเมลยืนยันและ QR</button>
+          <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">ส่งอีเมลยืนยันและวิธีเช็กอิน</button>
         </div>
       </div>
       <div className="card ev-tw">
@@ -717,7 +723,7 @@ function Docs({ r, today }: { r: Run; today: string }) {
         <div className="ev-g2e">
           <Card title="งานพิมพ์" id="ev-print" sub={`ผู้สมัคร ${fmtN(r.reg)} คน สำรอง 10% และทีมงาน 2`}>
             <div className="ev-list">
-              {[['สไลด์บรรยาย', `${fmtN(copies)} ชุด`], ['ป้ายชื่อตั้งโต๊ะ', `${fmtN(r.reg)} ใบ`], ['ผังที่นั่งติดหน้าห้อง', '2 แผ่น A3'], ['QR Workbook ติดโต๊ะ', '8 ใบ']].map(([a, b]) => (
+              {[['สไลด์บรรยาย', `${fmtN(copies)} ชุด`], ['ป้ายชื่อตั้งโต๊ะ', `${fmtN(r.reg)} ใบ`], ['ผังที่นั่งติดหน้าห้อง', '2 แผ่น A3'], ['ป้าย QR เช็กอินหน้าห้อง', `${fmtN(daysBetween(r.start, r.end) + 1)} ป้าย วันละใบ`], ['QR Workbook ติดโต๊ะ', '8 ใบ']].map(([a, b]) => (
                 <div className="ev-li" key={a}><span className="ev-grow">{a}</span><b className="ev-nm">{b}</b></div>
               ))}
             </div>
@@ -931,94 +937,151 @@ function Calendar({ today, runs, plans, openRun }: Ctx) {
 
 function CheckIn({ runs, orders, today }: Ctx) {
   const r = runs.find((x) => x.id === 'r5')!;
-  const ss = SESSIONS(r);
-  const [s, setS] = useState('0');
-  const ppl = orders.filter((o) => o.run === r.id && o.pay !== 'wait' && o.pay !== 'cancel').flatMap((o) => o.people.map((p) => ({ ...p, o })));
-  const [seen, setSeen] = useState<{ name: string; at: string }[]>([]);
+  const days = runDays(r);
+  const [day, setDay] = useState(1);
+  const date = days[day - 1];
+  const ppl = useMemo(() => runPeople(orders, r.id), [orders, r.id]);
+  const [recs, setRecs] = useState<CheckRec[]>(() => loadChecks(r.id, 1));
+  useEffect(() => {
+    setRecs(loadChecks(r.id, day));
+    return onChecks(() => setRecs(loadChecks(r.id, day)));
+  }, [r.id, day]);
   const [q, setQ] = useState('');
-  const scan = (name?: string) => {
-    const next = name ? ppl.find((p) => p.name === name) : ppl.find((p) => !seen.some((x) => x.name === p.name));
-    if (!next || seen.some((x) => x.name === next.name)) return;
-    const t = 8 * 60 + 30 + seen.length * 2;
-    setSeen([{ name: next.name, at: `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }, ...seen]);
-    setQ('');
-  };
-  const last = seen[0] ? ppl.find((p) => p.name === seen[0].name) : null;
-  const unpaid = seen.filter((x) => ppl.find((p) => p.name === x.name)?.o.pay !== 'paid').length;
-  const hits = q.trim() ? ppl.filter((p) => (p.name + p.o.payer).includes(q.trim()) && !seen.some((x) => x.name === p.name)).slice(0, 4) : [];
+  const [screen, setScreen] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const link = passLink(typeof location === 'undefined' ? '' : location.href, r, day);
+  const came = inToday(recs);
+  const pm = inFor(recs, 1);
+  const walkIns = recs.filter((x) => x.walkIn);
+  const unpaid = ppl.filter((p) => came.has(p.name) && p.o.pay !== 'paid').length + walkIns.length;
+  const total = ppl.length + walkIns.length;
+  const t = q.trim();
+  const tq = normContact(t);
+  const left = ppl.filter((p) => !came.has(p.name) && (!t || (p.name + p.o.payer).includes(t) || (tq.length > 3 && normContact(p.phone || '').includes(tq))));
+  const byStaff = (p: Seat) => setRecs(addCheck(r.id, day, { name: p.name, at: hhmm(new Date()), part: partAt(hhmm(new Date())), by: 'staff' }));
+  const copy = () => void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
   return (
     <>
       <Head
         title="เช็กอินวันงาน"
-        sub={`${r.name} · ${ss[+s]} · เปิดบนแท็บเล็ตหรือมือถือของทีมลงทะเบียน${today < r.start ? ' · ตอนนี้ยังไม่ถึงวันอบรม ลองกดสแกนเพื่อดูการทำงาน' : ''}`}
-        right={<Segmented label="ช่วงอบรม" value={s} onChange={(v) => (setS(v), setSeen([]))} options={ss.map((x, i) => ({ v: String(i), label: x }))} />}
+        sub={`${r.name} · วันที่ ${day} ${dmTh(date)} · ${r.venue}`}
+        right={days.length > 1 ? <Segmented label="วันอบรม" value={String(day)} onChange={(v) => (setDay(+v), setCopied(false))} options={days.map((d, i) => ({ v: String(i + 1), label: `วันที่ ${i + 1} · ${dmTh(d)}` }))} /> : undefined}
       />
+      <p className="ev-note">
+        ตัวอย่าง: กด ลองเป็นผู้เรียน เพื่อเปิดหน้าที่ผู้เรียนเห็นในแท็บใหม่ ลองใส่เบอร์ {phoneTh(ppl[0]?.phone)} แล้วกลับมาดูยอดที่หน้านี้ สแกนด้วยมือถือจริงก็เปิดหน้าได้
+        แต่ยอดจะยังไม่ส่งกลับมาที่จอนี้จนกว่าระบบจะเก็บรุ่นจริง{today < r.start ? ' รุ่นนี้ยังไม่ถึงวันอบรม หน้าผู้เรียนจึงบอกเวลาที่ QR ใช้ได้ไว้ด้วย' : ''}
+      </p>
       <div className="ev-g2 even">
         <div className="ev-stack">
-          <div className="ev-scan">
-            <div className="ev-sq" aria-hidden="true"><i /><i /><i /><i /><em /></div>
-            <p>สแกน QR จากอีเมลยืนยันของผู้เรียน · สแกนต่อเนื่อง</p>
-          </div>
-          {last ? (
-            <div className={'ev-hit' + (last.o.pay === 'paid' ? '' : ' due')} role="status">
-              <span className="ev-ava big" aria-hidden="true">{last.name.replace('คุณ', '').trim().slice(0, 1)}</span>
-              <span className="ev-grow">
-                <b className="ev-nm">{last.name}</b>
-                <small className="ev-t2">{last.o.payer} · {PAY_TH[last.o.pay]}</small>
-              </span>
-              <span className="ev-hit-r">
-                <Status kind={last.o.pay === 'paid' ? 'done' : 'urgent'}>เช็กอิน {seen[0].at}</Status>
-                <small className="ev-t2">{last.table ? `โต๊ะ ${last.table}` : 'ยังไม่จัดที่นั่ง'} · รับเอกสารแล้ว</small>
-              </span>
-            </div>
-          ) : (
-            <p className="ev-note">ยังไม่มีใครเช็กอินในช่วงนี้</p>
-          )}
-          <div className="ev-acts grow">
-            <button type="button" className="btn pri" onClick={() => scan()} disabled={seen.length >= ppl.length}><Icon name="qr" size={18} />ลองสแกน</button>
-            <label className="ev-q">
-              <Icon name="search" size={18} />
-              <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อหรือบริษัท (ถ้าไม่มี QR)" aria-label="ค้นหาผู้เรียน" />
-            </label>
-          </div>
-          {hits.length > 0 && (
-            <div className="card ev-card">
-              <div className="ev-list">
-                {hits.map((p) => (
-                  <div className="ev-li" key={p.name}>
-                    <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}</small></span>
-                    <button type="button" className="btn xs" onClick={() => scan(p.name)}>เช็กอิน</button>
-                  </div>
-                ))}
+          <Card title={`QR เช็กอิน · วันที่ ${day}`} sub={`ใช้ได้ ${dmTh(date)} ${OPEN_AT}–${CLOSE_AT} น. เท่านั้น`}>
+            <div className="ev-qr">
+              <QrCode text={link} size={188} label={`QR เช็กอิน ${r.name} วันที่ ${day}`} className="ev-qr-img" />
+              <div className="ev-qr-how">
+                <ol className="ev-steps">
+                  <li>ผู้เรียนเปิดกล้องมือถือ สแกน QR ที่หน้าห้อง</li>
+                  <li>พิมพ์เบอร์มือถือหรืออีเมลที่ใช้สมัคร</li>
+                  <li>ขึ้นชื่อและโต๊ะของตัวเอง ยอดที่หน้านี้เพิ่มทันที</li>
+                </ol>
+                <p className="ev-t2">ไม่ต้องมีเครื่องสแกนหรือลงแอป QR เปลี่ยนทุกวัน รูป QR ของวันก่อนจึงใช้ไม่ได้{twoParts(r) ? ' ช่วงบ่ายให้สแกน QR เดิมอีกครั้งหลังพักเที่ยง' : ''}</p>
               </div>
             </div>
-          )}
+            <div className="ev-acts ev-qr-acts">
+              <button type="button" className="btn pri" onClick={() => setScreen(true)}><Icon name="qr" size={18} />เปิดจอ QR หน้าห้อง</button>
+              <button type="button" className="btn" onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</button>
+              <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><Icon name="link" size={18} />ลองเป็นผู้เรียน</a>
+            </div>
+          </Card>
+          <Card title="ยังไม่มา" sub={`${fmtN(ppl.length - ppl.filter((p) => came.has(p.name)).length)} คน · เช็กอินให้คนที่ไม่สะดวกใช้มือถือ`}>
+            <label className="ev-q">
+              <Icon name="search" size={18} />
+              <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อ บริษัท หรือเบอร์" aria-label="ค้นหาผู้เรียนที่ยังไม่มา" />
+            </label>
+            {left.length ? (
+              <div className="ev-list ev-left">
+                {left.slice(0, 8).map((p) => (
+                  <div className="ev-li" key={p.name}>
+                    <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}{p.table ? ` · โต๊ะ ${p.table}` : ''}</small></span>
+                    <button type="button" className="btn xs" onClick={() => byStaff(p)}>เช็กอินให้</button>
+                  </div>
+                ))}
+                {left.length > 8 && <p className="ev-t2 ev-more">และอีก {fmtN(left.length - 8)} คน พิมพ์ชื่อเพื่อค้นหา</p>}
+              </div>
+            ) : (
+              <p className="ev-empty">{t ? 'ไม่พบชื่อนี้ในคนที่ยังไม่มา' : 'มาครบทุกคนแล้ว'}</p>
+            )}
+          </Card>
         </div>
-        <div className="ev-stack">
-          <div className="kpis k2">
-            <Kpi hero label="มาแล้ว" value={fmtN(seen.length)} unit={`/ ${fmtN(ppl.length)}`} foot={<>ยังไม่มา <b>{fmtN(ppl.length - seen.length)}</b></>} />
+        <div className="ev-stack ev-ci-side">
+          <div className="kpis ev-ci-k" style={{ '--n': twoParts(r) ? 3 : 2 } as CSSProperties}>
+            <Kpi hero label="มาแล้ว" value={fmtN(came.size)} unit={`/ ${fmtN(total)}`} foot={<>ยังไม่มา <b>{fmtN(Math.max(0, total - came.size))}</b></>} />
+            {twoParts(r) ? (
+              <Kpi label="ช่วงบ่าย" value={fmtN(pm.size)} unit="คน" foot="สแกนหลังพักเที่ยง" />
+            ) : (
+              <Kpi label="Walk-in" value={fmtN(walkIns.length)} unit="คน" foot="สมัครหน้างาน" />
+            )}
             <Kpi label="ค้างจ่ายที่มาแล้ว" value={fmtN(unpaid)} unit="คน" foot={unpaid ? <span className="bad">แจ้งบัญชีก่อนพักเที่ยง</span> : 'ไม่มี'} />
+            {twoParts(r) && <Kpi label="Walk-in" value={fmtN(walkIns.length)} unit="คน" foot="ชำระที่โต๊ะ" />}
           </div>
-          <Card title="ล่าสุด" id="ev-recent" sub={`ยังไม่มา ${fmtN(ppl.length - seen.length)} คน`}>
-            {seen.length ? (
+          <Card title="ล่าสุด" id="ev-recent" sub={recs.length ? `เช็กอิน ${fmtN(recs.length)} ครั้ง` : undefined} link={recs.length ? <button type="button" className="btn xs" onClick={() => (clearChecks(r.id, day), setRecs([]))}>ล้างตัวอย่าง</button> : undefined}>
+            {recs.length ? (
               <div className="ev-list">
-                {seen.slice(0, 8).map((x) => {
-                  const p = ppl.find((y) => y.name === x.name)!;
+                {recs.slice(0, 10).map((x) => {
+                  const p = ppl.find((y) => y.name === x.name);
+                  const due = x.walkIn || (p && p.o.pay !== 'paid');
                   return (
-                    <div className="ev-li" key={x.name}>
-                      <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}{p.table ? ` · โต๊ะ ${p.table}` : ''}</small></span>
-                      <Status kind={p.o.pay === 'paid' ? 'done' : 'wait'}>{x.at}{p.o.pay === 'paid' ? '' : ' · ค้างจ่าย'}</Status>
+                    <div className="ev-li" key={x.name + x.part}>
+                      <span className="ev-grow">
+                        {x.name}
+                        <small className="ev-t2">{x.walkIn ? `Walk-in · ${x.walkIn.co || 'ไม่ระบุบริษัท'}` : p?.o.payer}{p?.table ? ` · โต๊ะ ${p.table}` : ''} · {x.by === 'self' ? 'สแกนเอง' : 'ทีมเช็กอินให้'}</small>
+                      </span>
+                      <Status kind={due ? 'wait' : 'done'}>{twoParts(r) ? (x.part ? 'บ่าย ' : 'เช้า ') : ''}{x.at}{due ? ' · ค้างจ่าย' : ''}</Status>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <p className="ev-empty">กด ลองสแกน เพื่อดูรายชื่อขึ้นที่นี่</p>
+              <p className="ev-empty">ยังไม่มีใครเช็กอินวันนี้ รายชื่อจะขึ้นที่นี่ทันทีที่ผู้เรียนสแกน</p>
             )}
           </Card>
         </div>
       </div>
+      {screen && <QrScreen r={r} day={day} date={date} link={link} came={came.size} total={total} onClose={() => setScreen(false)} />}
     </>
+  );
+}
+
+/** The QR on the screen at the door (or printed for a stand): big, with the run, the day and how many are in. */
+function QrScreen({ r, day, date, link, came, total, onClose }: { r: Run; day: number; date: string; link: string; came: number; total: number; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useDialog(ref, { focus: 'dialog' });
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const kd = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !isTopDialog(ref.current)) return;
+      ev.stopPropagation();
+      close.current();
+    };
+    document.addEventListener('keydown', kd, true);
+    return () => document.removeEventListener('keydown', kd, true);
+  }, []);
+  return createPortal(
+    <div ref={ref} className="ev-poster" role="dialog" aria-modal="true" aria-label={`จอ QR เช็กอิน ${r.name}`} tabIndex={-1}>
+      <div className="ev-poster-in">
+        <span className="ev-poster-k">GCC · คอร์สอบรม</span>
+        <h2>{r.name}</h2>
+        <p className="ev-poster-d">วันที่ {day} · {isoTh(date)} · {r.venue}</p>
+        <QrCode text={link} size={340} label={`QR เช็กอิน ${r.name} วันที่ ${day}`} className="ev-poster-qr" />
+        <b className="ev-poster-t">สแกนด้วยกล้องมือถือเพื่อเช็กอิน</b>
+        <p className="ev-poster-d">กรอกเบอร์มือถือหรืออีเมลที่ใช้สมัคร ไม่ต้องลงแอป</p>
+        <p className="ev-poster-n">มาแล้ว <b>{fmtN(came)}</b> / {fmtN(total)} คน</p>
+      </div>
+      <div className="ev-poster-acts">
+        <button type="button" className="btn" onClick={() => window.print()}><Icon name="print" size={18} />พิมพ์ป้าย QR</button>
+        <button type="button" className="btn pri" onClick={onClose}>ปิดจอ QR</button>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
