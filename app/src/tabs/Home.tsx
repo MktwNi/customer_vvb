@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
-import { SYSTEMS, VVB_URL, sysState, useOpenSystem, type SysId } from '../components/Systems';
+import { OLD_SCRIPT, SYSTEMS, VVB_URL, scriptGuide, sysState, useOpenSystem, type SysId } from '../components/Systems';
 import { TT } from '../lib/constants';
 import { TH_M, addDays, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
 import type { Task } from '../lib/types';
@@ -32,7 +32,7 @@ export function Home() {
   const today = todayISO();
   const me = e.me();
   const s = e.session;
-  const { open: openSys, canAsk } = useOpenSystem();
+  const { open: openSys, canAsk, admin } = useOpenSystem();
 
   const plan = e.can('view.plan');
   const tasks: Task[] = plan ? e.crm.tasks : [];
@@ -112,12 +112,13 @@ export function Home() {
               <b>{x.name}</b>
               <span className="hm-sub">{x.sub}</span>
               <span className="hm-live">
-                {st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : live[x.key] || 'เปิดระบบ'}
+                {st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : live[x.key] || 'เปิดระบบ'}
               </span>
             </>
           );
           if (st === 'open') return <button key={x.key} type="button" className={'hm-tile ' + x.key} onClick={() => openSys(x)}>{body}</button>;
           if (st === 'link') return <a key={x.key} className={'hm-tile ' + x.key} href={VVB_URL} target="_blank" rel="noopener">{body}</a>;
+          if (st === 'locked' && admin) return <a key={x.key} className="hm-tile locked" href={scriptGuide(x.key)} target="_blank" rel="noopener noreferrer">{body}</a>;
           if (st === 'locked' && canAsk) return <button key={x.key} type="button" className="hm-tile locked" onClick={() => openSys(x)}>{body}</button>;
           return <div key={x.key} className={'hm-tile ' + (st === 'locked' ? 'locked' : 'soon')}>{body}</div>;
         })}

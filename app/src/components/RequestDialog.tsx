@@ -6,6 +6,7 @@ import { Modal } from './Dialog';
 import { RoleChip, authError } from './Login';
 import { Check, Radio } from './Pop';
 import { DateField, Notice } from './ui';
+import { CONFIG } from '../lib/constants';
 
 const NOTE_MAX = 300;
 
@@ -58,6 +59,23 @@ export function RequestDialog({ onClose }: { onClose: () => void }) {
   // asked for: not held, or held for own work only and asked for everyone's work (s 'all')
   const wider = (id: CapId) => have[id] === 'own' && !!CAP[id].scope;
   const picked = (Object.keys(pick) as CapId[]).filter((x) => !have[x] || (wider(x) && pick[x] === 'all'));
+  // an admin never asks: the team script refuses it (Code.gs reqSend_, "an admin already has everything"); what an
+  // admin cannot open is a capability the script does not know yet, which an update of the script brings
+  if (have[LOCKED_CAP])
+    return (
+      <Modal title="ขอเปลี่ยนสิทธิ์" onClose={onClose} width={600}>
+        <div className="rl-form">
+          <Notice kind="info">
+            ผู้ดูแลระบบมีทุกสิทธิ์ที่สคริปต์ของทีมรู้จักอยู่แล้ว จึงไม่ต้องส่งคำขอ ถ้าระบบไหนยังล็อกอยู่ (เช่น งานที่ปรึกษา) แปลว่าสคริปต์ของทีมยังไม่รู้จักสิทธิ์นั้น
+            อัปเดต Code.gs แล้ว Deploy เวอร์ชันใหม่ตาม{' '}
+            <a className="lnk" href={CONFIG.teamGuideUrl} target="_blank" rel="noopener noreferrer">คู่มือตั้งค่าสคริปต์ทีม</a>
+          </Notice>
+          <div className="rl-dlg-f">
+            <button type="button" className="btn pri" onClick={onClose}>ปิด</button>
+          </div>
+        </div>
+      </Modal>
+    );
   const submit = async (ev: FormEvent) => {
     ev.preventDefault();
     if (busy) return;
