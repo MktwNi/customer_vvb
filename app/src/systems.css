@@ -26,9 +26,36 @@
 .sys-ic svg{width:22px;height:22px}
 .apps-home{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 8px 6px;font:inherit;font-size:var(--fs-body);color:var(--link)}
 .apps-home svg{width:18px;height:18px}
+/* motion (owner, Dec 2569: "ตอนกดเมนู ขอให้สมูดกว่านี้หน่อย"): the grid grows out of its button and fades away the same
+   way (components/motion.ts useLeave keeps it while .leave plays), its tiles follow in one after another, a tile gives
+   a little under the finger, the button stays lit while the grid is open; a change of system cross-fades the window */
+.apps .tb-round{transition:background-color .16s ease}
+.apps .tb-round[aria-expanded=true]{background:var(--hv2)}
+.apps-pop{transform-origin:calc(100% - 21px) -10px;animation:apps-in .22s cubic-bezier(.2,.8,.2,1)}
+.apps-pop.leave{animation:apps-out .14s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+@keyframes apps-in{from{opacity:0;transform:translateY(-6px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes apps-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-4px) scale(.97)}}
+.apps-pop:not(.leave) .apps-i{animation:apps-tile .28s cubic-bezier(.2,.8,.2,1) backwards}
+.apps-pop .apps-i:nth-child(2){animation-delay:25ms}
+.apps-pop .apps-i:nth-child(3){animation-delay:50ms}
+.apps-pop .apps-i:nth-child(4){animation-delay:75ms}
+.apps-pop .apps-i:nth-child(5){animation-delay:100ms}
+.apps-pop .apps-i:nth-child(6){animation-delay:125ms}
+@keyframes apps-tile{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.apps-i{transition:background-color .16s ease,transform .18s cubic-bezier(.2,.8,.2,1)}
+.apps-i:not(.off):active{transform:scale(.96)}
+.sys-ic{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){.apps-i:not(.off):hover .sys-ic{transform:translateY(-2px)}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){
+  .apps-pop,.apps-pop.leave,.apps-pop .apps-i{animation:none}
+  .apps .tb-round,.apps-i,.sys-ic{transition:none}
+  .apps-i:not(.off):active,.apps-i:not(.off):hover .sys-ic{transform:none}
+}
 @media (max-width:900px){
   /* the grid stays in the phone's top bar (the other round buttons give way there) */
   .apps .tb-round{display:flex;color:#fff}
+  .apps .tb-round[aria-expanded=true]{background:var(--hv-w)}
   .apps-pop{position:fixed;right:12px;top:calc(var(--topbar-h) + 6px)}
 }
 
