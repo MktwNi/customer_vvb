@@ -268,17 +268,10 @@ export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps)
  *  an older stage's too), `code` / `th` what shows, `date` the day it is planned for ('' when it is not). `pay`: a won deal with a plan names its next installment (`tone` late = past due, due = due within
  *  7 days or part paid); `joint`: a won member of a joint quotation, paid through it ("ชำระผ่านใบเสนอราคาร่วม");
  *  `label` is its aria-label. */
-export interface NextStepView {
-  kind: 'no' | 'done' | 'planned' | 'overdue' | 'next' | 'pay' | 'joint'; stage: string; code: string; th: string; date: string; hint: string;
-  /** the hint in the table's narrow cell, kept whole there (owner, Dec 2569: no words cut): a date alone beside the
-   *  step it is for ("PAY 14 ธ.ค." due, "QUOTATION 28 ก.พ." booked), "วันนี้", "เลย 15 วัน"; the full words stay in
-   *  the pill's title and on the phone card */
-  short: string;
-  tone: '' | 'due' | 'late'; line: LineView | null; label: string;
-}
+export interface NextStepView { kind: 'no' | 'done' | 'planned' | 'overdue' | 'next' | 'pay' | 'joint'; stage: string; code: string; th: string; date: string; hint: string; tone: '' | 'due' | 'late'; line: LineView | null; label: string }
 export function nextStepView(s: SalesState, d: Deal, today: string, t = dealSteps(s, d, today)): NextStepView {
   const nx = t.next;
-  const none = (kind: NextStepView['kind'], hint: string): NextStepView => ({ kind, stage: '', code: '', th: '', date: '', hint, short: hint, tone: '', line: null, label: hint });
+  const none = (kind: NextStepView['kind'], hint: string): NextStepView => ({ kind, stage: '', code: '', th: '', date: '', hint, tone: '', line: null, label: hint });
   if (t.result === 'NO') return none('no', 'ไม่ต้องติดตามต่อ');
   if (t.result === 'YES' && !nx && jointRole(s, d) === 'member' && !closeReady(s, d, today, t)) return none('joint', JOINT_PAID);
   const pl = t.result === 'YES' ? payState(s, d, today, t).plan?.next : null;
@@ -288,13 +281,9 @@ export function nextStepView(s: SalesState, d: Deal, today: string, t = dealStep
       : pl.status === 'part' ? `ค้าง ${fmtMoney(pl.left)}`
       : pl.due ? (pl.due === today ? 'ครบกำหนดวันนี้' : `ครบกำหนด ${dmTh(pl.due)}`)
       : 'รอรับชำระ';
-    const short =
-      pl.status === 'late' ? `เลย ${pl.lateDays} วัน`
-      : pl.status === 'part' || !pl.due ? hint
-      : pl.due === today ? 'วันนี้' : dmTh(pl.due);
     const tone = pl.lateDays > 0 ? 'late' : pl.status === 'part' || pl.status === 'due' ? 'due' : '';
     const th = t.steps.find((v) => v.id === pl.stage)?.th || '';
-    return { kind: 'pay', stage: pl.stage, code: pl.code, th, date: '', hint, short, tone, line: pl, label: `ถัดไป ${pl.code} ${fmtMoney(pl.amt)} บาท ${hint} — บันทึกรับเงิน` };
+    return { kind: 'pay', stage: pl.stage, code: pl.code, th, date: '', hint, tone, line: pl, label: `ถัดไป ${pl.code} ${fmtMoney(pl.amt)} บาท ${hint} — บันทึกรับเงิน` };
   }
   // won and paid (an installment paid by its document counts even when its note was cleared): ปิดงาน is next
   if (!nx || (t.result === 'YES' && closeReady(s, d, today, t))) return none('done', 'ครบทุกขั้น');
@@ -304,7 +293,7 @@ export function nextStepView(s: SalesState, d: Deal, today: string, t = dealStep
   const hint = planned ? `นัด ${dmTh(when)}` : nx.short != null ? `ค้าง ${fmtMoney(nx.short)}` : nx.th;
   const kind = planned ? 'planned' : overdueDays(s, d, today, t) != null ? 'overdue' : 'next';
   // (a call booked ahead on a step done: its editor opens the record holding that date, CALL2 in place)
-  return { kind, stage: nx.ahead ? nx.top.stage : nx.id, code: nx.code, th: nx.th, date: when, hint, short: planned ? dmTh(when) : hint, tone: '', line: null, label: `ถัดไป ${nx.code} ${hint} — บันทึกวันที่และโน้ต` };
+  return { kind, stage: nx.ahead ? nx.top.stage : nx.id, code: nx.code, th: nx.th, date: when, hint, tone: '', line: null, label: `ถัดไป ${nx.code} ${hint} — บันทึกวันที่และโน้ต` };
 }
 
 /** One line of a CONTACT / FOLLOW step: its own record, a contact record, or an older stage's record it reads
