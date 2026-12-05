@@ -14,6 +14,14 @@ export interface WnRound { id: string; date: string; items: WnItem[] }
 
 export const WHATS_NEW: WnRound[] = [
   {
+    id: '2026-12-05',
+    date: '2026-12-05',
+    items: [
+      { area: 'Master Plan', text: 'เป็นหน้าดูรวมงานของทุกระบบ: งานที่ปรึกษาที่เลยกำหนดและถึงกำหนดสัปดาห์นี้ และทุกโครงการบนเส้นเวลาเดียว กดงานแล้วเปิดในงานที่ปรึกษา', to: 'mp', uat: true },
+      { area: 'Master Plan', text: 'แผนทวนสอบกรอกที่ระบบงาน VVB GCC ที่เดียว ฟอร์มแผน CFO เดิมเลิกใช้ในเว็บนี้ หน้านี้มีทางไปเมนู Master Plan ของระบบนั้น', to: 'mp', uat: true },
+    ],
+  },
+  {
     id: '2026-12-04',
     date: '2026-12-04',
     items: [

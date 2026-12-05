@@ -29,7 +29,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
   // หน้าแรก: the systems this account may open and today across them (tabs/Home.tsx) —
   // on the UAT copy of the site only for now (lib/uat.ts)
   ...(UAT
-    ? [{ title: SYS_GROUP, items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan (CFO)', icon: 'audit', cap: 'mp.view' }, { key: 'money', label: 'การเงินรวม', icon: 'summary', cap: 'view.money' }] as NavItem[] }]
+    ? [{ title: SYS_GROUP, items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan', icon: 'audit', cap: 'mp.view' }, { key: 'money', label: 'การเงินรวม', icon: 'summary', cap: 'view.money' }] as NavItem[] }]
     : []),
   {
     title: 'งานขาย',
@@ -78,7 +78,7 @@ const ITEM = new Map(NAV.flatMap((g) => g.items.map((i): [Tab, NavItem] => [i.ke
 /** May this account open page `t`? (the menu shows it, App renders it, the help center links to it) */
 export function pageOk(e: Pick<GccEngine, 'can' | 'role'>, t: Tab) {
   if (t === 'home' || t === 'consult') return UAT;
-  // Master Plan (CFO), moved in from its own site: on UAT for now, for the accounts given ดู Master Plan
+  // Master Plan, the work of every system on one page (tabs/MasterPlan.tsx): on UAT for now, for the accounts given ดู Master Plan
   if (t === 'mp') return UAT && e.can('mp.view');
   // การเงินรวม (tabs/Money.tsx): every job's money, for the accounts that see amounts
   if (t === 'money') return UAT && e.can('view.money');

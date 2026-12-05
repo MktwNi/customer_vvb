@@ -72,7 +72,7 @@ export function Home() {
   const live: Partial<Record<SysId, string>> = {
     sales: [e.can('view.sales') ? `ค้างติดตาม ${fmtN(owed)} ราย` : 'ทะเบียนบริษัท ค้นหา ติดตาม', plan ? `นัดวันนี้ ${fmtN(todays.length)}` : ''].filter(Boolean).join(' · '),
     consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
-    mp: 'แผนงานทวนสอบรายลูกค้า',
+    mp: 'งานที่ต้องทำของทุกระบบในที่เดียว',
   };
   // การเงินรวม of this year, for the accounts that see amounts (tabs/Money.tsx)
   const be = beYear();

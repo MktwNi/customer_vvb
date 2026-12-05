@@ -217,6 +217,26 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 .csx-g-dl{position:absolute;top:calc(50% + 11px);margin-left:-5px}
 .csx-g-dl.done{background:#4F38B8}
 .csx-g-today{position:absolute;top:34px;bottom:0;width:2px;margin-left:-1px;background:var(--bad);border-radius:2px;pointer-events:none}
+/* a system's rows on a shared time line (Master Plan, tabs/MasterPlan.tsx): its name above them, in its colour */
+.csx-g-grp{display:flex;align-items:flex-end;min-height:34px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--fs-meta);font-weight:500;color:var(--cs)}
+.csx-g-grp.vv{color:#B45309}
+.csx-g-empty{padding:14px 0;border-bottom:1px solid var(--line)}
+
+/* Master Plan (tabs/MasterPlan.tsx): the page's own colour for its total, each system's in its own rows */
+.mpv .cs-kpi.hero{background:var(--hero);border-color:var(--hero)}
+.csx-dot.vv{background:#B45309}
+a.mpv-out{text-decoration:none;cursor:pointer}
+a.mpv-out svg{width:16px;height:16px;flex:none;color:var(--ink-2)}
+@media (hover:hover){a.mpv-out:hover{background:var(--tint)}}
+.mpv-g-vv{min-height:52px}
+.mpv-g-note{display:flex;align-items:center;padding:0 12px;font-size:var(--fs-sec);color:var(--ink-2);background:#FBF5EE;z-index:1}
+.mpv-g-vv .csx-link{color:#B45309}
+.mpv-src{display:flex;flex-direction:column;gap:16px}
+.mpv-src h2{margin:0}
+.mpv-sys{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-left:12px;border-left:3px solid var(--cs)}
+.mpv-sys.vv{border-left-color:#B45309}
+.mpv-sys b{font-weight:500;color:var(--ink)}
+.mpv-sys .btn{text-decoration:none}
 /* งานของฉัน */
 .csx-who{display:flex;align-items:center;gap:10px;font-size:var(--fs-sec);color:var(--ink-2)}
 .csx-who .fld{width:200px}
