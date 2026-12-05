@@ -270,8 +270,9 @@ export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps)
  *  `label` is its aria-label. */
 export interface NextStepView {
   kind: 'no' | 'done' | 'planned' | 'overdue' | 'next' | 'pay' | 'joint'; stage: string; code: string; th: string; date: string; hint: string;
-  /** the hint in the table's narrow cell: an installment's due words shortened ("เลย 15 วัน", "ครบ 14 ธ.ค."); the
-   *  full words stay in the pill's title and on the phone card */
+  /** the hint in the table's narrow cell, kept whole there (owner, Dec 2569: no words cut): a date alone beside the
+   *  step it is for ("PAY 14 ธ.ค." due, "QUOTATION 28 ก.พ." booked), "วันนี้", "เลย 15 วัน"; the full words stay in
+   *  the pill's title and on the phone card */
   short: string;
   tone: '' | 'due' | 'late'; line: LineView | null; label: string;
 }
@@ -290,7 +291,7 @@ export function nextStepView(s: SalesState, d: Deal, today: string, t = dealStep
     const short =
       pl.status === 'late' ? `เลย ${pl.lateDays} วัน`
       : pl.status === 'part' || !pl.due ? hint
-      : pl.due === today ? 'ครบวันนี้' : `ครบ ${dmTh(pl.due)}`;
+      : pl.due === today ? 'วันนี้' : dmTh(pl.due);
     const tone = pl.lateDays > 0 ? 'late' : pl.status === 'part' || pl.status === 'due' ? 'due' : '';
     const th = t.steps.find((v) => v.id === pl.stage)?.th || '';
     return { kind: 'pay', stage: pl.stage, code: pl.code, th, date: '', hint, short, tone, line: pl, label: `ถัดไป ${pl.code} ${fmtMoney(pl.amt)} บาท ${hint} — บันทึกรับเงิน` };
@@ -303,7 +304,7 @@ export function nextStepView(s: SalesState, d: Deal, today: string, t = dealStep
   const hint = planned ? `นัด ${dmTh(when)}` : nx.short != null ? `ค้าง ${fmtMoney(nx.short)}` : nx.th;
   const kind = planned ? 'planned' : overdueDays(s, d, today, t) != null ? 'overdue' : 'next';
   // (a call booked ahead on a step done: its editor opens the record holding that date, CALL2 in place)
-  return { kind, stage: nx.ahead ? nx.top.stage : nx.id, code: nx.code, th: nx.th, date: when, hint, short: hint, tone: '', line: null, label: `ถัดไป ${nx.code} ${hint} — บันทึกวันที่และโน้ต` };
+  return { kind, stage: nx.ahead ? nx.top.stage : nx.id, code: nx.code, th: nx.th, date: when, hint, short: planned ? dmTh(when) : hint, tone: '', line: null, label: `ถัดไป ${nx.code} ${hint} — บันทึกวันที่และโน้ต` };
 }
 
 /** One line of a CONTACT / FOLLOW step: its own record, a contact record, or an older stage's record it reads

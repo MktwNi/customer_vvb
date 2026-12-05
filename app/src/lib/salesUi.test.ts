@@ -173,22 +173,24 @@ describe('the next-step pill', () => {
     const two = one(YES, { PAY1: { amt: 53500, due: '2026-10-20' }, PAY2: { amt: 53500 } });
     expect(nextStepView(two.S, two.d, TODAY)).toMatchObject({ stage: 'PAY1', code: 'PAY1', th: 'ชำระงวดที่ 1' });
   });
-  it("the table's short words for an installment, the full ones in the label (owner, Dec 2569: the step line kept whole)", () => {
+  it("the table's short words (a date alone, เลย n วัน), the full ones in the label (owner, Dec 2569: no words cut)", () => {
     const s = (pays: Record<string, Partial<PayLine>>, docs: Record<string, number> = {}) => {
       const { S, d } = one(YES, pays, docs);
       const v = nextStepView(S, d, TODAY);
       return [v.short, v.hint];
     };
     expect(s({ PAY1: { amt: 1000, due: '2026-10-04' } })).toEqual(['เลย 4 วัน', 'เลยกำหนด 4 วัน']);
-    expect(s({ PAY1: { amt: 1000, due: TODAY } })).toEqual(['ครบวันนี้', 'ครบกำหนดวันนี้']);
-    expect(s({ PAY1: { amt: 1000, due: '2026-10-20' } })).toEqual(['ครบ ' + dmTh('2026-10-20'), 'ครบกำหนด ' + dmTh('2026-10-20')]);
+    expect(s({ PAY1: { amt: 1000, due: TODAY } })).toEqual(['วันนี้', 'ครบกำหนดวันนี้']);
+    expect(s({ PAY1: { amt: 1000, due: '2026-10-20' } })).toEqual([dmTh('2026-10-20'), 'ครบกำหนด ' + dmTh('2026-10-20')]);
     expect(s({ PAY1: { amt: 1000 } }, { PAY1: 750 })).toEqual(['ค้าง 250', 'ค้าง 250']);
     expect(s({ PAY1: { amt: 1000 } })).toEqual(['รอรับชำระ', 'รอรับชำระ']);
     const { S, d } = one(YES, { PAY1: { amt: 53500, due: '2026-10-04' } });
     expect(nextStepView(S, d, TODAY).label).toBe('ถัดไป PAY 53,500 บาท เลยกำหนด 4 วัน — บันทึกรับเงิน');
-    // any other step: the same words in both
+    // a step booked ahead: its date alone in the table
     const c = one({ 'x/CONTACT': { d: '2026-10-07', n: 'x' }, 'x/CLOSED DEAL': { d: '2026-10-20', n: '' } });
-    expect(nextStepView(c.S, c.d, TODAY)).toMatchObject({ hint: 'นัด ' + dmTh('2026-10-20'), short: 'นัด ' + dmTh('2026-10-20') });
+    expect(nextStepView(c.S, c.d, TODAY)).toMatchObject({ hint: 'นัด ' + dmTh('2026-10-20'), short: dmTh('2026-10-20') });
+    // anything else: the same words in both
+    expect(nextStepView(c.S, c.d, '2026-10-25')).toMatchObject({ hint: 'ผลการขาย (YES / NO)', short: 'ผลการขาย (YES / NO)' });
   });
 });
 

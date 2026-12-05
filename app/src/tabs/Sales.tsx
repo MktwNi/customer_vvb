@@ -1252,14 +1252,14 @@ const thShort = (th: string) => th.replace(/\s*\(YES \/ NO\)$/, '');
 function NextPill({ d, card, v: v0 }: { d: Deal; card?: boolean; v?: NextStepView }) {
   const tk = useTk();
   const v = v0 || nextStepView(tk.S, d, tk.today);
-  if (v.kind === 'no') return <span className="sl-nx txt">ไม่ต้องติดตามต่อ</span>;
+  if (v.kind === 'no') return <span className="sl-nx txt" title="ไม่ต้องติดตามต่อ">ไม่ต้องติดตามต่อ</span>;
   if (v.kind === 'done') return <span className="sl-nx txt ok">ครบทุกขั้น</span>;
-  if (v.kind === 'joint') return <span className="sl-nx txt">{v.hint}</span>;
+  if (v.kind === 'joint') return <span className="sl-nx txt" title={v.hint}>{v.hint}</span>;
   const inner = (
     <>
       <b>{v.code}</b>
       {/* what is owed or late on it ("PAY2 ค้าง 125,000"); a step's own name is in its label, not on the line.
-          The table's cell is narrow: the short words there ("เลย 15 วัน"), the full ones in the title */}
+          The table's cell is narrow: the short words there ("PAY 14 ธ.ค.", "เลย 15 วัน"), the full ones in the title */}
       {v.hint !== v.th && <em>{card ? v.hint : v.short}</em>}
     </>
   );
