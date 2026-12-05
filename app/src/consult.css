@@ -222,21 +222,80 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 .csx-g-grp.vv{color:#B45309}
 .csx-g-empty{padding:14px 0;border-bottom:1px solid var(--line)}
 
-/* Master Plan (tabs/MasterPlan.tsx): the page's own colour for its total, each system's in its own rows */
-.mpv .cs-kpi.hero{background:var(--hero);border-color:var(--hero)}
-.csx-dot.vv{background:#B45309}
-a.mpv-out{text-decoration:none;cursor:pointer}
-a.mpv-out svg{width:16px;height:16px;flex:none;color:var(--ink-2)}
-@media (hover:hover){a.mpv-out:hover{background:var(--tint)}}
-.mpv-g-vv{min-height:52px}
-.mpv-g-note{display:flex;align-items:center;padding:0 12px;font-size:var(--fs-sec);color:var(--ink-2);background:#FBF5EE;z-index:1}
-.mpv-g-vv .csx-link{color:#B45309}
-.mpv-src{display:flex;flex-direction:column;gap:16px}
-.mpv-src h2{margin:0}
-.mpv-sys{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding-left:12px;border-left:3px solid var(--cs)}
-.mpv-sys.vv{border-left-color:#B45309}
-.mpv-sys b{font-weight:500;color:var(--ink)}
-.mpv-sys .btn{text-decoration:none}
+/* Master Plan (tabs/MasterPlan.tsx): every service's plans on one page. The page keeps its own purple for "ทุกบริการ";
+   each service brings its colour (--svc) to its tile, its tasks' edge and its lane on the time line. */
+.mpv{--svc:var(--hero)}
+.mpv-svcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:var(--sp-3)}
+.mpv-svc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px 18px 14px 22px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);font:inherit;color:inherit;text-align:left;cursor:pointer;overflow:hidden}
+.mpv-svc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--svc)}
+.mpv-svc[aria-pressed=true]{background:color-mix(in srgb,var(--svc) 8%,var(--card));border-color:var(--svc);box-shadow:inset 0 0 0 1px var(--svc)}
+@media (hover:hover){.mpv-svc:hover{border-color:var(--svc)}}
+.mpv-svc:focus-visible{outline:2px solid var(--svc);outline-offset:2px}
+.mpv-svc-n{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-sec);color:var(--ink-2)}
+.mpv-svc>b{font-size:var(--fs-kpi);font-weight:500;line-height:1.15;color:var(--ink)}
+.mpv-svc>small{font-size:var(--fs-meta);color:var(--muted)}
+.mpv-svc-f{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:var(--fs-sec);color:var(--ink-2)}
+.mpv-svc-f .late{color:var(--bad);font-weight:500}
+.mpv-svc .mpv-svc-note{margin-top:8px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.4}
+.mpv-sw{width:10px;height:10px;border-radius:3px;flex:none;background:var(--svc)}
+.mpv-tag{display:inline-flex;align-items:center;padding:0 7px;border:1px dashed var(--muted);border-radius:var(--r-pill);font-size:var(--fs-meta);color:var(--ink-2);line-height:18px;font-weight:400}
+.mpv-sample{background:var(--tint)}
+.mpv-sample b{color:var(--hero)}
+
+/* ต้องทำตอนนี้: three columns, late / this week / next week; one under the other in a narrow card */
+.mpv-todo{container:mpv-todo/inline-size}
+.mpv-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4) var(--sp-6)}
+@container mpv-todo (max-width:760px){.mpv-cols{grid-template-columns:minmax(0,1fr)}}
+.mpv-col{display:flex;flex-direction:column;min-width:0}
+.mpv-col h3{display:flex;align-items:baseline;gap:8px;margin:0;padding-bottom:8px;font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.mpv-col h3 small{margin-left:auto;font-size:var(--fs-meta);font-weight:400;color:var(--muted);white-space:nowrap}
+.mpv-n{font-size:var(--fs-sec);color:var(--ink-2)}
+.mpv-col.late h3,.mpv-col.late h3 .mpv-n{color:var(--bad)}
+.mpv-col .cs-empty{padding:12px 0;border-top:1px solid var(--line);font-size:var(--fs-sec)}
+.mpv-item{position:relative;display:flex;flex-direction:column;gap:3px;width:100%;padding:10px 4px 10px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font:inherit;color:inherit;text-align:left;text-decoration:none;line-height:1.4}
+.mpv-item::before{content:'';position:absolute;left:0;top:11px;bottom:11px;width:4px;border-radius:2px;background:var(--svc)}
+button.mpv-item,a.mpv-item{cursor:pointer}
+@media (hover:hover){button.mpv-item:hover,a.mpv-item:hover{background:var(--tint)}}
+.mpv-item>b{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.mpv-item>small{font-size:var(--fs-meta);color:var(--ink-2)}
+.mpv-item-f{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;font-size:var(--fs-sec);color:var(--ink-2)}
+.mpv-item-f .csx-due{min-width:0}
+.mpv-col .csx-more{margin-top:8px}
+
+/* the time line: a lane for each service, its bars in the service's colour, done to come from dark to light */
+.mpv-gantt{--g-name:280px}
+.mpv-legend{--svc:#5E6680}
+.mpv-legend i.done,.mpv-gantt .csx-g-bar.done{background:var(--svc)}
+.mpv-legend i.now,.mpv-gantt .csx-g-bar.now{background:color-mix(in srgb,var(--svc) 50%,#fff)}
+.mpv-legend i.todo,.mpv-gantt .csx-g-bar.todo{background:color-mix(in srgb,var(--svc) 16%,#fff)}
+.mpv-legend i.ms,.mpv-gantt .mpv-ms{width:9px;height:9px;border-radius:2px;transform:rotate(45deg);background:var(--card);border:2px solid var(--svc);box-sizing:border-box}
+.mpv-gantt .mpv-ms.done{background:var(--svc)}
+.mpv-gantt .csx-g-bar.now em{color:var(--ink)}
+.mpv-gantt .csx-g-bar.todo em{color:var(--ink-2)}
+.mpv-lane{display:flex;flex-direction:column}
+.mpv-grp{display:flex;align-items:flex-end;justify-content:space-between;gap:8px 16px;min-height:44px;padding:10px 0 8px;border-bottom:2px solid var(--svc)}
+.mpv-grp-n{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
+.mpv-grp-n b{font-size:var(--fs-body);font-weight:500;color:var(--svc)}
+.mpv-grp-n small{font-size:var(--fs-meta);color:var(--ink-2)}
+.mpv-grp-go{font-size:var(--fs-sec)}
+.mpv-grp-go .lnk{color:var(--svc)}
+.mpv-gantt .csx-link{color:var(--svc)}
+.mpv-gantt .csx-link.off{color:var(--ink)}
+.mpv-gantt .csx-g-name small{flex-wrap:wrap}
+.mpv-gantt .csx-g-name .lnk{white-space:normal;overflow:visible;line-height:1.35}
+/* a step's name only where its bar has room for it */
+.mpv-gantt .csx-g-bar{container-type:inline-size}
+@container (max-width:64px){.mpv-gantt .csx-g-bar em{display:none}}
+.mpv-late{color:var(--bad);font-weight:500}
+.mpv-g-note{display:flex;align-items:center;min-height:52px;padding:0 12px;border-bottom:1px solid var(--line);font-size:var(--fs-sec);color:var(--ink-2);background:color-mix(in srgb,var(--svc) 5%,var(--card))}
+.mpv-more{padding-top:4px}
+@media (max-width:640px){
+  .mpv-svcs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mpv-svc{padding:12px 12px 12px 18px}
+  .mpv-gantt{--g-name:170px}
+  .mpv-gantt .csx-g-name,.mpv-grp-n{position:sticky;left:0;z-index:2;background:var(--card)}
+  .mpv-gantt .csx-g-name{padding-right:8px}
+}
 /* งานของฉัน */
 .csx-who{display:flex;align-items:center;gap:10px;font-size:var(--fs-sec);color:var(--ink-2)}
 .csx-who .fld{width:200px}

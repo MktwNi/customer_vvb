@@ -15,6 +15,7 @@
  */
 import { addDays, daysBetween } from './format';
 import type { Phase, Project, Task } from './consult';
+import type { PlanJob, PlanSource } from './masterPlan';
 
 export type EvMode = 'onsite' | 'online' | 'hybrid';
 export const MODE_TH: Record<EvMode, string> = { onsite: 'Onsite', online: 'Online', hybrid: 'Hybrid' };
@@ -190,20 +191,25 @@ export function samplePlans(today: string): Project[] {
 /**
  * The runs' plans for Master Plan, in the shape of its PlanJob (lib/masterPlan.ts: a job, its stages, their dated
  * items): a run is a job, a phase a stage, a step an item; the run's days and its certificate are its milestones. A run
- * opens on its Checklist. Master Plan's training lane takes these through its PlanSource (EV_SERVICE and runJobs).
+ * opens on its Checklist. Master Plan's training lane is trainingPlans, one of its PLAN_SOURCES.
  */
-export const EV_SERVICE = { key: 'event', name: 'คอร์สอบรม', color: '#B4235A', note: 'ระบบคอร์สอบรมยังไม่เก็บรุ่นจริง' } as const;
-export function runJobs(today: string) {
+export const EV_SERVICE = { key: 'event', name: 'งานอบรม', color: '#B4235A', unit: 'รุ่น', note: 'ระบบคอร์สอบรมยังไม่เก็บรุ่นจริง รุ่นที่เห็นเป็นตัวอย่าง' } as const;
+export function runJobs(today: string): PlanJob[] {
   const title = (id: string) => SAMPLE_COURSES.find((c) => c.id === id)?.title || id;
   return samplePlans(today).map((p) => ({
     id: p.id, name: p.name, client: title(p.client), owner: p.owner, status: p.status,
-    link: { tab: 'event' as const, ui: { evPage: 'batches' as const, evBatch: p.id, evTab: 'task' as const } },
+    link: { tab: 'event', ui: { evPage: 'batches', evBatch: p.id, evTab: 'task' } },
     stages: p.phases.map((ph) => ({
       name: ph.name, short: ph.short,
       items: ph.tasks.map((t) => ({ id: t.wbs, code: t.wbs, name: t.name, owner: t.owner, start: t.start, end: t.end, pr: t.pr, milestone: t.deliver || t.wbs === '4.1' })),
     })),
   }));
 }
+
+/** งานอบรม in Master Plan: the runs and their plans, as คอร์สอบรม keeps them (samples until runs are stored). */
+export const trainingPlans: PlanSource = (_e, today) => ({
+  ...EV_SERVICE, source: 'sample', link: { tab: 'event', ui: { evPage: 'dash' } }, linkLabel: 'เปิดคอร์สอบรม', jobs: runJobs(today),
+});
 
 /** The sample orders of the run open 40 days ahead. */
 export function sampleOrders(): Order[] {
