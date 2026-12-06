@@ -6,16 +6,17 @@ import { Kpi, Segmented, Status, type StatusKind } from '../components/ui';
 import { commitFocus, isTopDialog, useDialog } from '../components/useDialog';
 import { ProjTimeline, SpanPick, TaskRow, type GanttSpan } from './ConsultPages';
 import { dashTodo, dueWords, projectView, taskState, type Project, type TaskState } from '../lib/consult';
-import { TH_M, addDays, daysBetween, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
+import { TH_M, addDays, daysBetween, dmTh, dow, downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  ASSET_STAGES, LEAD_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL, SAMPLE_LEADS,
-  SAMPLE_PROMO, SAMPLE_SOURCES, WHT_RATE, WHT_TH, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, stepDates, tWords, whtOf,
+  ASSET_STAGES, LEAD_TH, MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL,
+  SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, WHT_RATE, WHT_TH, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, stepDates, tWords,
+  whtOf,
   type EvMode, type Lead, type Order, type PayState, type Run, type RunStatus, type WhtState,
 } from '../lib/event';
 import type { EvPage, EvTab } from '../lib/systems';
 import {
-  CLOSE_AT, OPEN_AT, addCheck, clearChecks, hhmm, inFor, inToday, loadChecks, normContact, onChecks, partAt, passLink, phoneTh, runDays, runPeople, twoParts,
-  type CheckRec, type Seat,
+  CLOSE_AT, OPEN_AT, addCheck, bareName, checkCsv, clearChecks, hhmm, inFor, inToday, loadChecks, normContact, onChecks, partAt, passLink, phoneTh,
+  runDays, runPeople, twoParts, withPre, type CheckRec, type Seat,
 } from '../lib/evCheckin';
 import { QrCode } from '../components/QrCode';
 
@@ -689,7 +690,7 @@ function SeatPlan({ r, os }: { r: Run; os: Order[] }) {
   );
 }
 
-function Docs({ r, today }: { r: Run; today: string }) {
+export function Docs({ r, today }: { r: Run; today: string }) {
   const at = (d: number, after = false) => stepDates({ day: d, days: 1, after }, r.start, r.end).start;
   const when = (d: number, time: string, after = false) => `${tWords(at(d, after), r.start, r.end)} · ${dmTh(at(d, after))} ${time}`;
   const onsite = r.mode !== 'online', online = r.mode !== 'onsite';
@@ -698,44 +699,83 @@ function Docs({ r, today }: { r: Run; today: string }) {
     ['คู่มือเตรียมตัว และแบบสอบถามก่อนเรียน', 'Pre-reading · PDF', when(-7, '09:00'), onsite ? 'อีเมล' : '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
     ['ลิงก์ห้อง Zoom และวิธีเข้า', 'Logistics', when(-1, '16:00'), '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
     ['สไลด์บรรยาย ชุดพิมพ์', 'Handout · 84 หน้า', 'วันอบรม · วางบนโต๊ะ', onsite ? `พิมพ์ ${fmtN(copies)} ชุด` : '—', 'PDF ในหน้าผู้เรียน', 'doing', `ส่งโรงพิมพ์ ${dmTh(at(-4))}`],
-    ['Workbook Excel คำนวณ CFO', 'Workshop', 'วันอบรม', 'QR บนโต๊ะ', 'ลิงก์ดาวน์โหลด', 'done', 'พร้อม'],
+    ['Workbook Excel คำนวณ CFO', 'Workshop', 'วันอบรม', 'ลิงก์หลังเช็กอิน', 'ลิงก์ดาวน์โหลด', 'done', 'พร้อม'],
     ['ตาราง Emission Factor', 'อ้างอิง', 'หลังอบรม', 'ปลดล็อกเมื่อส่งแบบประเมิน', 'ปลดล็อกเมื่อส่งแบบประเมิน', 'todo', 'รอวันอบรม'],
     ['ใบประกาศ (e-Certificate)', 'QR ตรวจสอบได้', when(2, '', true), 'อีเมล', 'อีเมล', 'todo', 'รอผลเข้าเรียน'],
   ];
   const done = today > r.end;
   return (
     <div className="ev-stack">
-      <div className="card ev-tw">
-        <table className="ev-tbl">
-          <thead><tr><th>เอกสาร</th><th>ส่งหรือวางเมื่อ</th><th>Onsite</th><th>Online</th><th>สถานะ</th></tr></thead>
-          <tbody>
-            {rows.map(([a, b, c, d, e, k, s]) => (
-              <tr key={a}>
-                <td><b className="ev-nm">{a}</b><small className="ev-t2">{b}</small></td>
-                <td>{c}</td><td>{d}</td><td>{e}</td>
-                <td><Status kind={done ? 'done' : k}>{done ? 'ส่งแล้ว' : s}</Status></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <Mats r={r} />
+      <Card title="กำหนดส่งและวางเอกสาร" id="ev-docplan" sub="ก่อนวันอบรม วันอบรม และหลังอบรม" flush>
+        <div className="ev-tw">
+          <table className="ev-tbl">
+            <thead><tr><th>เอกสาร</th><th>ส่งหรือวางเมื่อ</th><th>Onsite</th><th>Online</th><th>สถานะ</th></tr></thead>
+            <tbody>
+              {rows.map(([a, b, c, d, e, k, s]) => (
+                <tr key={a}>
+                  <td><b className="ev-nm">{a}</b><small className="ev-t2">{b}</small></td>
+                  <td>{c}</td><td>{d}</td><td>{e}</td>
+                  <td><Status kind={done ? 'done' : k}>{done ? 'ส่งแล้ว' : s}</Status></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
       {onsite && (
         <div className="ev-g2e">
           <Card title="งานพิมพ์" id="ev-print" sub={`ผู้สมัคร ${fmtN(r.reg)} คน สำรอง 10% และทีมงาน 2`}>
             <div className="ev-list">
-              {[['สไลด์บรรยาย', `${fmtN(copies)} ชุด`], ['ป้ายชื่อตั้งโต๊ะ', `${fmtN(r.reg)} ใบ`], ['ผังที่นั่งติดหน้าห้อง', '2 แผ่น A3'], ['ป้าย QR เช็กอินหน้าห้อง', `${fmtN(daysBetween(r.start, r.end) + 1)} ป้าย วันละใบ`], ['QR Workbook ติดโต๊ะ', '8 ใบ']].map(([a, b]) => (
+              {[['สไลด์บรรยาย', `${fmtN(copies)} ชุด`], ['ป้ายชื่อตั้งโต๊ะ', `${fmtN(r.reg)} ใบ`], ['ผังที่นั่งติดหน้าห้อง', '2 แผ่น A3'], ['ป้าย QR เช็กอินหน้าห้อง', `${fmtN(daysBetween(r.start, r.end) + 1)} ป้าย วันละใบ`]].map(([a, b]) => (
                 <div className="ev-li" key={a}><span className="ev-grow">{a}</span><b className="ev-nm">{b}</b></div>
               ))}
             </div>
           </Card>
           <Card title="วางเอกสารวันอบรม" id="ev-place" sub="เช็กตามผังที่นั่ง">
             <div className="ev-cks">
-              {Array.from({ length: 8 }, (_, i) => <Check key={i} on={done}>{`โต๊ะ ${i + 1} · สไลด์ Workbook QR และป้ายชื่อ`}</Check>)}
+              {Array.from({ length: 8 }, (_, i) => <Check key={i} on={done}>{`โต๊ะ ${i + 1} · สไลด์และป้ายชื่อ`}</Check>)}
             </div>
           </Card>
         </div>
       )}
     </div>
+  );
+}
+
+/** เอกสารประกอบการบรรยาย: what an attendee's phone lists once checked in from the QR at the door (lib/event.ts Material). */
+function Mats({ r }: { r: Run }) {
+  const now = SAMPLE_MATS.filter((m) => m.when === 'ci').length;
+  const host = (u: string) => u.replace(/^https:\/\//, '').split(/[/?#]/)[0];
+  const try1 = r.mode !== 'online' ? passLink(typeof location === 'undefined' ? '' : location.href, r, 1) : '';
+  return (
+    <Card
+      title="เอกสารประกอบการบรรยาย"
+      id="ev-mats"
+      sub={`ผู้เรียนเห็นรายการนี้ทันทีที่สแกน QR หน้าห้องและเช็กอิน เปิดได้ทันที ${fmtN(now)} รายการ ไม่ต้องติด QR แยกบนโต๊ะ`}
+      link={
+        <span className="ev-acts">
+          {try1 && <a className="btn xs" href={try1} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} />ดูหน้าที่ผู้เรียนเห็น</a>}
+          <button type="button" className="btn xs" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง"><Icon name="plus" size={16} />เพิ่มเอกสาร</button>
+        </span>
+      }
+      flush
+    >
+      <div className="ev-tw">
+        <table className="ev-tbl">
+          <thead><tr><th>เอกสาร</th><th>ผู้เรียนได้เมื่อ</th><th>ลิงก์</th></tr></thead>
+          <tbody>
+            {SAMPLE_MATS.map((m) => (
+              <tr key={m.id}>
+                <td><b className="ev-nm">{m.t}</b><small className="ev-t2">{MAT_KIND_TH[m.kind]}</small></td>
+                <td><Status kind={m.when === 'ci' ? 'done' : 'wait'}>{MAT_WHEN_TH[m.when]}</Status></td>
+                <td><span className="ev-t2">{host(m.url)} (ตัวอย่าง)</span></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Card>
   );
 }
 
@@ -935,7 +975,7 @@ function Calendar({ today, runs, plans, openRun }: Ctx) {
 
 // ---------------------------------------------------------------- เช็กอินวันงาน
 
-function CheckIn({ runs, orders, today }: Ctx) {
+function CheckIn({ runs, orders, today, openRun }: Ctx) {
   const r = runs.find((x) => x.id === 'r5')!;
   const days = runDays(r);
   const [day, setDay] = useState(1);
@@ -960,6 +1000,8 @@ function CheckIn({ runs, orders, today }: Ctx) {
   const left = ppl.filter((p) => !came.has(p.name) && (!t || (p.name + p.o.payer).includes(t) || (tq.length > 3 && normContact(p.phone || '').includes(tq))));
   const byStaff = (p: Seat) => setRecs(addCheck(r.id, day, { name: p.name, at: hhmm(new Date()), part: partAt(hhmm(new Date())), by: 'staff' }));
   const copy = () => void navigator.clipboard?.writeText(link).then(() => setCopied(true), () => setCopied(false));
+  const mats = SAMPLE_MATS.filter((m) => m.when === 'ci').length, later = SAMPLE_MATS.length - mats;
+  const csv = () => downloadBlob(new Blob(['\ufeff' + checkCsv(date, twoParts(r), r.time, recs, ppl)], { type: 'text/csv;charset=utf-8' }), `เช็กอิน_${r.name}_วันที่${day}_${date}.csv`);
   return (
     <>
       <Head
@@ -968,7 +1010,7 @@ function CheckIn({ runs, orders, today }: Ctx) {
         right={days.length > 1 ? <Segmented label="วันอบรม" value={String(day)} onChange={(v) => (setDay(+v), setCopied(false))} options={days.map((d, i) => ({ v: String(i + 1), label: `วันที่ ${i + 1} · ${dmTh(d)}` }))} /> : undefined}
       />
       <p className="ev-note">
-        ตัวอย่าง: กด ลองเป็นผู้เรียน เพื่อเปิดหน้าที่ผู้เรียนเห็นในแท็บใหม่ ลองใส่เบอร์ {phoneTh(ppl[0]?.phone)} แล้วกลับมาดูยอดที่หน้านี้ สแกนด้วยมือถือจริงก็เปิดหน้าได้
+        ตัวอย่าง: กด ลองเป็นผู้เรียน เพื่อเปิดหน้าที่ผู้เรียนเห็นในแท็บใหม่ ลองใส่เบอร์ {phoneTh(ppl[0]?.phone)} ทำตาม 3 ขั้น แล้วกลับมาดูยอดที่หน้านี้ สแกนด้วยมือถือจริงก็เปิดหน้าได้
         แต่ยอดจะยังไม่ส่งกลับมาที่จอนี้จนกว่าระบบจะเก็บรุ่นจริง{today < r.start ? ' รุ่นนี้ยังไม่ถึงวันอบรม หน้าผู้เรียนจึงบอกเวลาที่ QR ใช้ได้ไว้ด้วย' : ''}
       </p>
       <div className="ev-g2 even">
@@ -978,17 +1020,22 @@ function CheckIn({ runs, orders, today }: Ctx) {
               <QrCode text={link} size={188} label={`QR เช็กอิน ${r.name} วันที่ ${day}`} className="ev-qr-img" />
               <div className="ev-qr-how">
                 <ol className="ev-steps">
-                  <li>ผู้เรียนเปิดกล้องมือถือ สแกน QR ที่หน้าห้อง</li>
-                  <li>พิมพ์เบอร์มือถือหรืออีเมลที่ใช้สมัคร</li>
-                  <li>ขึ้นชื่อและโต๊ะของตัวเอง ยอดที่หน้านี้เพิ่มทันที</li>
+                  <li>ผู้เรียนสแกน QR หน้าห้องด้วยกล้องมือถือ แล้วใส่เบอร์หรืออีเมลที่ใช้ลงทะเบียน</li>
+                  <li>ตรวจคำนำหน้าและชื่อบนใบประกาศ แล้วกดรับทราบเรื่องการบันทึกภาพและวีดีโอ</li>
+                  <li>เช็กอินแล้วเปิดเอกสารประกอบการบรรยายได้ทันที ยอดที่หน้านี้เพิ่มทันที</li>
                 </ol>
-                <p className="ev-t2">ไม่ต้องมีเครื่องสแกนหรือลงแอป QR เปลี่ยนทุกวัน รูป QR ของวันก่อนจึงใช้ไม่ได้{twoParts(r) ? ' ช่วงบ่ายให้สแกน QR เดิมอีกครั้งหลังพักเที่ยง' : ''}</p>
+                <p className="ev-t2">ใช้แทนแบบฟอร์มลงทะเบียนวันอบรมเดิม ข้อมูลครบทุกช่อง ไม่ต้องมีเครื่องสแกนหรือลงแอป QR เปลี่ยนทุกวัน รูป QR ของวันก่อนจึงใช้ไม่ได้{twoParts(r) ? ' รอบบ่ายให้สแกน QR เดิมอีกครั้งหลังพักเที่ยง' : ''}</p>
               </div>
             </div>
             <div className="ev-acts ev-qr-acts">
               <button type="button" className="btn pri" onClick={() => setScreen(true)}><Icon name="qr" size={18} />เปิดจอ QR หน้าห้อง</button>
               <button type="button" className="btn" onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={18} />{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์'}</button>
               <a className="btn" href={link} target="_blank" rel="noopener noreferrer"><Icon name="link" size={18} />ลองเป็นผู้เรียน</a>
+            </div>
+            <div className="ev-ci-docs">
+              <Icon name="notes" size={18} />
+              <span>เอกสารหลังเช็กอิน <b>{fmtN(mats)}</b> รายการเปิดได้ทันที{later ? <> · <b>{fmtN(later)}</b> รายการส่งทางอีเมลหลังอบรม</> : null}</span>
+              <button type="button" className="lnk" onClick={() => openRun(r.id, 'doc')}>ดูรายการเอกสาร</button>
             </div>
           </Card>
           <Card title="ยังไม่มา" sub={`${fmtN(ppl.length - ppl.filter((p) => came.has(p.name)).length)} คน · เช็กอินให้คนที่ไม่สะดวกใช้มือถือ`}>
@@ -1022,7 +1069,17 @@ function CheckIn({ runs, orders, today }: Ctx) {
             <Kpi label="ค้างจ่ายที่มาแล้ว" value={fmtN(unpaid)} unit="คน" foot={unpaid ? <span className="bad">แจ้งบัญชีก่อนพักเที่ยง</span> : 'ไม่มี'} />
             {twoParts(r) && <Kpi label="Walk-in" value={fmtN(walkIns.length)} unit="คน" foot="ชำระที่โต๊ะ" />}
           </div>
-          <Card title="ล่าสุด" id="ev-recent" sub={recs.length ? `เช็กอิน ${fmtN(recs.length)} ครั้ง` : undefined} link={recs.length ? <button type="button" className="btn xs" onClick={() => (clearChecks(r.id, day), setRecs([]))}>ล้างตัวอย่าง</button> : undefined}>
+          <Card
+            title="ล่าสุด"
+            id="ev-recent"
+            sub={recs.length ? `เช็กอิน ${fmtN(recs.length)} ครั้ง` : undefined}
+            link={recs.length ? (
+              <span className="ev-acts">
+                <button type="button" className="btn xs" onClick={csv} title="คอลัมน์เดียวกับแบบฟอร์มลงทะเบียนวันอบรมเดิม"><Icon name="download" size={16} />ดาวน์โหลดรายชื่อ</button>
+                <button type="button" className="btn xs" onClick={() => (clearChecks(r.id, day), setRecs([]))}>ล้างตัวอย่าง</button>
+              </span>
+            ) : undefined}
+          >
             {recs.length ? (
               <div className="ev-list">
                 {recs.slice(0, 10).map((x) => {
@@ -1031,8 +1088,9 @@ function CheckIn({ runs, orders, today }: Ctx) {
                   return (
                     <div className="ev-li" key={x.name + x.part}>
                       <span className="ev-grow">
-                        {x.name}
+                        {withPre(x.pre, x.fix?.name || bareName(x.name))}
                         <small className="ev-t2">{x.walkIn ? `Walk-in · ${x.walkIn.co || 'ไม่ระบุบริษัท'}` : p?.o.payer}{p?.table ? ` · โต๊ะ ${p.table}` : ''} · {x.by === 'self' ? 'สแกนเอง' : 'ทีมเช็กอินให้'}</small>
+                        {x.fix && <small className="ev-t2 ev-fix">แก้ข้อมูลใบประกาศ: {[x.fix.name && `ชื่อ (เดิม ${bareName(x.name)})`, x.fix.email && 'อีเมล'].filter(Boolean).join(' และ ')}</small>}
                       </span>
                       <Status kind={due ? 'wait' : 'done'}>{twoParts(r) ? (x.part ? 'บ่าย ' : 'เช้า ') : ''}{x.at}{due ? ' · ค้างจ่าย' : ''}</Status>
                     </div>

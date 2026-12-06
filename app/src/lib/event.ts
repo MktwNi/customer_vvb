@@ -39,13 +39,35 @@ export type PayState = 'reg' | 'invoiced' | 'paid' | 'late' | 'wait' | 'cancel';
 export const PAY_TH: Record<PayState, string> = { reg: 'สมัครแล้ว', invoiced: 'ออกใบแจ้งหนี้', paid: 'ชำระแล้ว', late: 'เลยกำหนดโอน', wait: 'Waitlist', cancel: 'ยกเลิก / โอนรุ่น' };
 export type WhtState = 'got' | 'wait' | 'none' | 'later';
 export const WHT_TH: Record<WhtState, string> = { got: 'ได้หนังสือแล้ว', wait: 'รอหนังสือ', none: 'ไม่หัก', later: 'ยังไม่ถึง' };
-/** `phone` and `email`: as typed on the registration form; self check-in finds a person by either (lib/evCheckin.ts). */
-export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string }
+/** `phone` and `email`: as typed on the registration form; self check-in finds a person by either (lib/evCheckin.ts).
+ *  `pre`: คำนำหน้าชื่อ (นาย นาง นางสาว ดร. …), as on the certificate. */
+export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string; pre?: string }
 export interface Order {
   id: string; run: string; payer: string; juristic: boolean; gcc: string; amount: number; doc: string;
   pay: PayState; wht: WhtState; src: string; people: Attendee[];
   consent: { course: boolean; news: boolean; sales: boolean };
 }
+
+/**
+ * เอกสารประกอบการบรรยาย (owner, Dec 2569: "QR code ต้องมีเรื่องของเอกสารประกอบการบรรยายด้วย"): the run's documents an
+ * attendee's phone lists once they have checked in from the QR at the door, so no QR per table and no paper to hand out
+ * for them. A document opens right after check-in ('ci': its link is shown), or is sent by e-mail once the run is over
+ * ('end': the title shows, the link does not).
+ */
+export type MatKind = 'slide' | 'doc' | 'sheet' | 'form' | 'link';
+export const MAT_KIND_TH: Record<MatKind, string> = { slide: 'สไลด์', doc: 'เอกสาร', sheet: 'ไฟล์ Excel', form: 'แบบฟอร์ม', link: 'ลิงก์' };
+export interface Material { id: string; t: string; url: string; kind: MatKind; when: 'ci' | 'end' }
+export const MAT_WHEN_TH: Record<Material['when'], string> = { ci: 'เปิดได้ทันทีหลังเช็กอิน', end: 'ส่งทางอีเมลหลังจบอบรม' };
+/** A link an attendee may be sent to: https only. */
+export const okUrl = (u: string) => /^https:\/\/[^\s"<>]+$/.test(u) && u.length <= 500;
+/** The sample runs' documents (example.com links: nothing real behind them). */
+export const SAMPLE_MATS: Material[] = [
+  { id: 'm1', t: 'สไลด์บรรยาย ฉบับ PDF', url: 'https://example.com/gcc/cfo-slides.pdf', kind: 'slide', when: 'ci' },
+  { id: 'm2', t: 'Workbook Excel คำนวณ CFO', url: 'https://example.com/gcc/cfo-workbook.xlsx', kind: 'sheet', when: 'ci' },
+  { id: 'm3', t: 'สรุปขั้นตอนขอขึ้นทะเบียน CFO', url: 'https://example.com/gcc/cfo-steps.pdf', kind: 'doc', when: 'ci' },
+  { id: 'm4', t: 'แบบประเมินหลังอบรม', url: 'https://example.com/gcc/survey', kind: 'form', when: 'end' },
+  { id: 'm5', t: 'ตาราง Emission Factor', url: 'https://example.com/gcc/ef-table.xlsx', kind: 'sheet', when: 'end' },
+];
 
 /** WHT on a juristic person's training fee (ภ.ง.ด.53 service): 3% of the amount before VAT. To be confirmed with
  *  accounting before real runs use it. */
