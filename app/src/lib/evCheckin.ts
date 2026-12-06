@@ -24,13 +24,16 @@ import { SAMPLE_MATS, sampleOrders, sampleRuns, type Attendee, type Material, ty
  * same browser only) and for real runs (the team sheet answers, team-sync/Code.gs ci_*).
  */
 
-export interface Pass { run: string; day: number; key: string }
+/** `real`: a stored run's pass (the team script answers it), else a sample run's. */
+export interface Pass { run: string; day: number; key: string; real?: boolean }
 export type PassState = 'ok' | 'early' | 'over' | 'bad';
 /** Who checked in: one of the run's attendees (`name` as registered), or a walk-in (registered at the door, to pay
  *  there). `pre`, `fix`: คำนำหน้า and what the attendee corrected for the certificate (the name, the e-mail it goes to);
  *  `ok`: they acknowledged the photos and videos. */
 export interface CheckRec {
   name: string; at: string; part: 0 | 1; by: 'self' | 'staff';
+  /** a stored run's attendee (lib/evStore.ts CiRec pid): found by it rather than the name */
+  pid?: string;
   walkIn?: { co: string; phone: string; email?: string };
   pre?: string; fix?: { name?: string; email?: string }; ok?: boolean;
 }
@@ -54,10 +57,23 @@ export const passHash = (r: Run, day: number) => `#checkin=${r.id}.${day}.${pass
 /** The link a day's QR opens: this copy of the site, its check-in page. */
 export const passLink = (base: string, r: Run, day: number) => base.replace(/#.*$/, '') + passHash(r, day);
 
+/** A scanned link: a sample run's (a 7-letter key made here) or a stored run's (12 characters, from its secret: the
+ *  team script checks it, realKey). */
 export function parsePass(hash: string): Pass | null {
-  const m = /^#checkin=([a-z0-9-]+)\.(\d{1,2})\.([a-z0-9]{7})$/i.exec(hash.trim());
-  return m ? { run: m[1], day: +m[2], key: m[3].toLowerCase() } : null;
+  const m = /^#checkin=([A-Za-z0-9_-]{1,40})\.(\d{1,2})\.([A-Za-z0-9_-]{12}|[a-z0-9]{7})$/i.exec(hash.trim());
+  if (!m || +m[2] < 1) return null;
+  return m[3].length === 12 ? { run: m[1], day: +m[2], key: m[3], real: true } : { run: m[1].toLowerCase(), day: +m[2], key: m[3].toLowerCase() };
 }
+
+/** A stored run's key for a day (team-sync/Code.gs ciKey_): the first 12 characters of base64url(SHA-256 of the run's
+ *  secret, its id and the date). Only accounts that see คอร์สอบรม receive the secret, so only they can make the QR. */
+export async function realKey(ck: string, run: string, date: string): Promise<string> {
+  const d = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${ck}|${run}|${date}`)));
+  return btoa(String.fromCharCode(...d)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '').slice(0, 12);
+}
+/** The link a stored run's day QR opens. */
+export const realLink = async (base: string, run: { id: string; ck: string; start: string }, day: number) =>
+  `${base.replace(/#.*$/, '')}#checkin=${run.id}.${day}.${await realKey(run.ck, run.id, addDays(run.start, day - 1))}`;
 
 /** A scanned pass as on `date` at `time`: good, before its day, after its day (or its hours), or not one of this run's. */
 export function passState(r: Run | undefined, p: Pass, date: string, time: string): PassState {
@@ -71,6 +87,10 @@ export function passState(r: Run | undefined, p: Pass, date: string, time: strin
 
 export const partAt = (time: string): 0 | 1 => (time < PM_FROM ? 0 : 1);
 export const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+/** HH:MM on the team's clock (Bangkok, where the script records a self check-in), whatever zone this device is set to:
+ *  a check-in by hand then counts for the same morning or afternoon as one made by phone. */
+export const bkkHhmm = (d: Date = new Date()) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
 
 /** Digits only, a +66 number as 0…; an e-mail in lower case. */
 export function normContact(s: string): string {
@@ -172,7 +192,11 @@ export const withPre = (pre: string | undefined, name: string) => (pre ? `${pre}
 // ---------------------------------------------------------------- the desk the attendee's page talks to
 
 /** The run as the attendee's page shows it, and whether its QR takes check-ins now. */
-export interface CiRun { name: string; venue: string; date: string; day: number; two: boolean; time: string; st: 'ok' | 'early' | 'over'; sample?: boolean }
+export interface CiRun {
+  name: string; venue: string; date: string; day: number; two: boolean; time: string; st: 'ok' | 'early' | 'over'; sample?: boolean;
+  /** the session a check-in now counts for, on the script's Bangkok clock (a stored run); a sample uses this device's */
+  part?: 0 | 1;
+}
 /** The attendee a phone number or e-mail found, as registered: the e-mail masked. */
 export interface CiWho { pre: string; name: string; co: string; em: string }
 /** A document as the phone lists it: the link only for those open from check-in. */
@@ -301,7 +325,7 @@ export const CHECK_CSV_HEAD = [
 export function checkCsv(date: string, two: boolean, time: string, recs: CheckRec[], ppl: Seat[]): string {
   const lines = [CHECK_CSV_HEAD.map(csvCell).join(',')];
   [...recs].sort((a, b) => a.part - b.part || a.at.localeCompare(b.at)).forEach((x) => {
-    const p = x.walkIn ? null : ppl.find((y) => y.name === x.name) || null;
+    const p = x.walkIn ? null : ppl.find((y) => (x.pid ? y.id === x.pid : y.name === x.name)) || null;
     const name = x.fix?.name || bareName(x.name);
     lines.push([
       csvCell(date), csvCell(x.at), csvCell(x.pre || p?.pre || ''), csvCell(name), csvPhone(x.walkIn?.phone || p?.phone || ''),
@@ -311,4 +335,81 @@ export function checkCsv(date: string, two: boolean, time: string, recs: CheckRe
     ].join(','));
   });
   return lines.join('\r\n');
+}
+
+// ---------------------------------------------------------------- a stored run: the team script answers
+
+type Post = (url: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>;
+const ERRS: CiErr[] = ['bad_pass', 'closed', 'not_found', 'need_ok', 'bad_email', 'bad_walk', 'busy'];
+const KINDS: MatKind[] = ['slide', 'doc', 'sheet', 'form', 'link'];
+const txt = (x: unknown, n = 200) => (typeof x === 'string' ? x.slice(0, n) : '');
+
+/** The run as the script answers it (ci_open, and every other ci_ action with it). */
+function runOfReply(x: unknown): CiRun | null {
+  if (!x || typeof x !== 'object') return null;
+  const o = x as Record<string, unknown>;
+  const st = o.st === 'ok' || o.st === 'early' || o.st === 'over' ? o.st : null;
+  if (!st || !/^\d{4}-\d{2}-\d{2}$/.test(txt(o.date))) return null;
+  return { name: txt(o.name, 120), venue: txt(o.venue), date: txt(o.date), day: Number(o.day) || 1, two: !!o.two, time: txt(o.time, 40), st, part: o.two && o.part === 1 ? 1 : 0 };
+}
+function docsOfReply(x: unknown, link: boolean): DocLink[] {
+  return (Array.isArray(x) ? x : []).slice(0, 12).flatMap((m): DocLink[] => {
+    if (!m || typeof m !== 'object') return [];
+    const o = m as Record<string, unknown>;
+    const t = txt(o.t, 120), url = txt(o.url, 500), kind = KINDS.includes(o.kind as MatKind) ? (o.kind as MatKind) : 'link';
+    if (!t) return [];
+    if (!link) return [{ t, kind }];
+    return /^https:\/\/[^\s"<>]+$/.test(url) ? [{ t, kind, url }] : [];
+  });
+}
+function doneOfReply(x: unknown): CiDone | null {
+  if (!x || typeof x !== 'object') return null;
+  const o = x as Record<string, unknown>;
+  if (!/^\d{2}:\d{2}$/.test(txt(o.at))) return null;
+  const d: CiDone = {
+    at: txt(o.at), part: o.part === 1 ? 1 : 0, name: bareName(txt(o.name, 120)), table: typeof o.table === 'number' ? o.table : null, due: !!o.due,
+    mats: docsOfReply(o.mats, true), later: docsOfReply(o.later, false),
+  };
+  if (txt(o.pre, PRE_MAX)) d.pre = txt(o.pre, PRE_MAX);
+  if (txt(o.em, 120)) d.em = txt(o.em, 120);
+  if (o.walk) d.walk = true;
+  if (o.again) d.again = true;
+  return d;
+}
+
+/**
+ * A stored run's desk: every step asks the team script (team-sync/Code.gs ci_*), which checks the day's key and the
+ * time, finds the attendee and writes the check-in. `post`: the team script's transport (lib/teamSync.ts
+ * fetchTransport); a failure to reach it is 'offline'.
+ */
+export function remoteDesk(pass: Pass, url: string, post: Post): Desk {
+  const base = { run: pass.run, day: pass.day, key: pass.key };
+  const ask = async <T>(action: string, extra: Record<string, unknown>, read: (r: Record<string, unknown>) => T | null): Promise<CiRes<T>> => {
+    if (!url) return { ok: false, error: 'offline' };
+    let r: Record<string, unknown>;
+    try {
+      r = await post(url, { action, ...base, ...extra });
+    } catch {
+      return { ok: false, error: 'offline' };
+    }
+    if (!r || r.ok !== true) return { ok: false, error: ERRS.includes(r?.error as CiErr) ? (r.error as CiErr) : 'offline' };
+    const v = read(r);
+    return v == null ? { ok: false, error: 'offline' } : { ok: true, v };
+  };
+  const form = (f: CiForm) => ({ pre: f.pre.trim().slice(0, PRE_MAX), name: bareName(f.name), email: f.email.trim(), ok: f.ok });
+  return {
+    first: null,
+    open: () => ask('ci_open', {}, (r) => runOfReply(r.run)),
+    find: (c) =>
+      ask('ci_find', { c }, (r) => {
+        if (r.d) {
+          const done = doneOfReply(r.d);
+          return done ? { done } : null;
+        }
+        const p = (r.p || null) as Record<string, unknown> | null;
+        return p ? { who: { pre: txt(p.pre, PRE_MAX), name: bareName(txt(p.name, 120)), co: txt(p.co), em: txt(p.em, 120) } } : null;
+      }),
+    check: (c, f) => ask('ci_check', { c, ...form(f) }, (r) => doneOfReply(r.d)),
+    walk: (f) => ask('ci_walk', { ...form(f), phone: normContact(f.phone), co: f.co.trim().slice(0, 200) }, (r) => doneOfReply(r.d)),
+  };
 }

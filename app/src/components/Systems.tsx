@@ -36,18 +36,17 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
   if (k === 'mp') return e.can('mp.view') ? 'open' : 'locked';
   if (k === 'verify') return e.can('mp.view') ? 'link' : 'locked';
   if (k === 'money') return e.can('view.money') ? 'open' : 'locked';
-  // คอร์สอบรม & Event (tabs/Event.tsx): sample runs only for now, so every account may look; its own capability comes
-  // with the team script's real runs
-  if (k === 'event') return 'open';
+  // คอร์สอบรม & Event (tabs/Event.tsx): the team's runs, with their attendees' phones and e-mails
+  if (k === 'event') return e.can('ev.view') ? 'open' : 'locked';
   return 'soon';
 }
 
 /**
  * A system locked for an admin: an admin holds every capability the team script knows, so the script is older than
- * the system's capability (cs.view, mp.view came later). Asking would be refused ("an admin already has everything",
+ * the system's capability (cs.view, mp.view, ev.view came later). Asking would be refused ("an admin already has everything",
  * Code.gs reqSend_): the way to update the script instead, its section of the setup guide.
  */
-const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตสคริปต์-งานที่ปรึกษา', mp: 'อัปเดตสคริปต์-master-plan', verify: 'อัปเดตสคริปต์-master-plan' };
+const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตสคริปต์-งานที่ปรึกษา', mp: 'อัปเดตสคริปต์-master-plan', verify: 'อัปเดตสคริปต์-master-plan', event: 'อัปเดตสคริปต์-คอร์สอบรม' };
 export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
 export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ · ดูวิธีอัปเดต';
 

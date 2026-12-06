@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { Confirm, Done, SelfCheckIn, Walk } from './EvSelfCheckIn';
 import { sampleRuns } from '../lib/event';
-import { parsePass, passHash, type CiDone } from '../lib/evCheckin';
+import { parsePass, passHash, type CiDone, type Desk } from '../lib/evCheckin';
 
 // the page counts the sample runs from the day of `now`, as it would from today
 const r5 = sampleRuns('2026-12-05').find((r) => r.id === 'r5')!;
@@ -21,6 +21,14 @@ describe('self check-in, on the attendee\'s phone', () => {
       'เช็กอินเข้าอบรม', 'เบอร์มือถือที่ใช้ลงทะเบียน', 'type="tel"', 'อีเมล', 'ถัดไป', 'ยังไม่ได้ลงทะเบียน', 'ลงทะเบียนหน้างาน'])
       expect(html, s).toContain(s);
     expect(html).toContain('080-000-0001'); // the sample number to try
+  });
+  it('a stored run: the session comes from the team script\'s Bangkok clock, not from the phone\'s', () => {
+    const run = { name: 'CFO พื้นฐาน รุ่น 1', venue: 'ห้อง ก', date: '2027-02-04', day: 1, two: true, time: '09:00–16:00', st: 'ok' as const };
+    const desk = (part: 0 | 1): Desk => ({ first: { ok: true, v: { ...run, part } }, open: async () => ({ ok: true, v: { ...run, part } }), find: async () => ({ ok: false, error: 'offline' }), check: async () => ({ ok: false, error: 'offline' }), walk: async () => ({ ok: false, error: 'offline' }) });
+    const at9 = new Date(2027, 1, 4, 9, 0); // the phone says morning
+    const pass = { run: 'abc', day: 1, key: 'k'.repeat(12), real: true };
+    expect(renderToStaticMarkup(<SelfCheckIn pass={pass} now={at9} desk={desk(1)} />)).toContain('รอบบ่าย');
+    expect(renderToStaticMarkup(<SelfCheckIn pass={pass} now={at9} desk={desk(0)} />)).toContain('รอบเช้า');
   });
   it('before the run\'s day: says when the QR opens, and the sample can still be tried', () => {
     const html = render(passHash(r5, 2));

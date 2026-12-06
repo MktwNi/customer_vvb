@@ -4,7 +4,7 @@ import { VVB_URL } from '../components/Systems';
 import { ownerOf, sampleProjects, type Project } from './consult';
 import { addDays } from './format';
 import { weekStart } from './dateRange';
-import { trainingPlans } from './event';
+import { trainingPlans } from './evStore';
 
 /**
  * Master Plan's one shape for the plan of every service (owner, Dec 2569: "มีหลายบริการมากเลย ทั้งที่ปรึกษา ทวนสอบ
@@ -179,7 +179,7 @@ export const verifyPlans: PlanSource = (e, today) => {
   };
 };
 
-/** งานอบรม: the runs of คอร์สอบรม (lib/event.ts), each with its run plan from T-60 to after the course. */
+/** งานอบรม: the runs of คอร์สอบรม (lib/evStore.ts), each with its run plan from T-60 to after the course. */
 export { trainingPlans };
 
 /** Every service whose plans Master Plan shows, in the order of its lanes. A new service: one more entry. */

@@ -22,7 +22,8 @@
  *   accounts — at least one account exists: requests carry `tok` (a session token); TEAM_KEY grants nothing
  *
  * Public (no key or token):
- *   { action: 'hello' }                          -> { ok, app: 'gcc-team-sync', v: 4, files: true, mode, tid, it, notify }
+ *   { action: 'hello' }                          -> { ok, app: 'gcc-team-sync', v: 4, files: true, ev: 1, mode, tid, it, notify }
+ *     ev: 1 = this script keeps คอร์สอบรม (evrun/, ev.view / ev.edit) and answers self check-in (ci_*)
  *     notify = { on: 1 | 0, since: 'yyyy-mm-dd' | '', now: 1 | 0 }: on = setupNotify() has installed the e-mail trigger;
  *     since = the go-live day (quotations confirmed before it need no check); now = a push mails a new quotation's
  *     checkers itself (scripts before this one: no now). Scripts before notifications send no notify.
@@ -35,6 +36,23 @@
  *     (name = display name); when `u` exists it resets that account to an active admin (name ignored).
  *     With accounts, an unknown `u` and a name add another admin; without a name (recovery) the answer
  *     is unknown_user. setup() also prints the admins' usernames.
+ *   คอร์สอบรม self check-in, from the day's QR at the door (run = a run's id, day = 1…, key = that day's key, see ci_):
+ *   { action: 'ci_open', run, day, key }         -> { ok, run: { name, venue, date, day, two, time, st, open, close, rehearse, part } }
+ *     st = 'ok' | 'early' | 'over' (07:00-17:30 Bangkok on that day; rehearse: the team opened it before the day);
+ *     part = the session a check-in now would count for (1 = afternoon, from 12:00 Bangkok), so a phone set to
+ *     another time zone still shows the right one
+ *   { action: 'ci_find', run, day, key, c }      -> { ok, run, p: { pre, name, co, em } } | { ok, run, d }
+ *     c = the phone or e-mail registered; em = its e-mail masked (s•••@example.com); d (below, again: 1) when they
+ *     have checked in this session already
+ *   { action: 'ci_check', run, day, key, c, pre?, name?, email?, ok } -> { ok, run, d }   writes
+ *     evrun/<run>/c.<day>.<part>.<attendee> once a session (part 1 = from 12:00, for runs over 3 hours); ok = the photo
+ *     and video notice acknowledged (else need_ok); a name or e-mail other than the registration's is kept with it as fix
+ *   { action: 'ci_walk', run, day, key, pre?, name, co, phone, email, ok } -> { ok, run, d }   a walk-in (registered at
+ *     the door, to pay there)
+ *     d = { at, part, pre, name, table, due, em, walk?, again?, mats: [{ t, kind, url }], later: [{ t, kind }] }:
+ *     mats = the run's documents open from check-in (links), later = those sent after the run (titles only)
+ *     Errors: bad_pass (not a key of this run and day), closed (+ run: outside its hours), not_found, need_ok,
+ *     bad_email, bad_walk, busy (more than CI_PER_MIN a minute for one run-day, or CI_WALK_MAX walk-ins).
  * Token (accounts mode):
  *   { action: 'me', tok }                        -> { ok, me, mc, roles }   (roles: every role, as in `users` below)
  *   { action: 'passwd', tok, old, pk, rm? }      -> { ok, tok, exp, me }   (other devices are signed out)
@@ -272,6 +290,8 @@ const CAPS_ = [
   { id: 'mp.edit', g: 'a', th: 'แก้ไข Master Plan (CFO)', needs: 'mp.view', d: [1, 0, 0] },
   { id: 'cs.view', g: 'a', th: 'ดูงานที่ปรึกษา', d: [1, 0, 0] },
   { id: 'cs.edit', g: 'a', th: 'แก้ไขงานที่ปรึกษา', needs: 'cs.view', d: [1, 0, 0] },
+  { id: 'ev.view', g: 'a', th: 'ดูคอร์สอบรม', d: [1, 0, 0] },
+  { id: 'ev.edit', g: 'a', th: 'แก้ไขคอร์สอบรม', needs: 'ev.view', d: [1, 0, 0] },
   { id: 'set.users', g: 'a', th: 'จัดการผู้ใช้และสิทธิ์', d: [1, 0, 0] },
 ];
 /** The built-in roles: their ids are what USERS has always stored. admin is locked to everything. */
@@ -284,7 +304,7 @@ const BUILTIN_ROLES = [
  * Capabilities added after the first web app with capabilities shipped (job expenses). That build cannot show
  * them, so a role_save whose `c` does not name one keeps what the role has (roleSave_); later builds send 0.
  */
-const LATE_CAPS_ = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit', 'cs.view', 'cs.edit'];
+const LATE_CAPS_ = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit', 'cs.view', 'cs.edit', 'ev.view', 'ev.edit'];
 /**
  * What writing (w) and deleting (d) a record needs, by key prefix; the first match wins. A capability id,
  * a list (any one of them), or '' = nobody (qchk/: only the qt_check action writes it). ow / od: when the
@@ -335,6 +355,9 @@ const KEY_CAP = [
   { p: 'dundo/', w: 'set.data', d: 'set.data' },
   // งานที่ปรึกษา: a consulting project with its plan (cs.edit; pull leaves it out without cs.view, redact_)
   { p: 'cproj/', w: 'cs.edit', d: 'cs.edit' },
+  // คอร์สอบรม: a run (evrun/<id>), its registrations (o.), plan steps (t.) and check-ins (c.) (ev.edit; pull leaves them
+  // out without ev.view, redact_). An attendee checks in through the public ci_check / ci_walk, never by push
+  { p: 'evrun/', w: 'ev.edit', d: 'ev.edit' },
   // the TGO review queue (lib/tgoSync.ts): a pulled certificate is tgo/<id> = 'p' (pending), then 'a' (accepted, its
   // company and certificate join the registry) or 'r' (rejected, kept so a pull never adds it again). Pulling, accepting
   // and rejecting are edits of the registry, so edit.cust (the same as the customers' records); a viewer only reads it.
@@ -537,6 +560,8 @@ function doPost(e) {
     if (action === 'hello') return json_(hello_());
     if (action === 'login') return json_(login_(req));
     if (action === 'claim') return json_(claim_(req));
+    // คอร์สอบรม: an attendee's phone, from the day's QR at the door (no account; the QR's key and the time are checked)
+    if (action === 'ci_open' || action === 'ci_find' || action === 'ci_check' || action === 'ci_walk') return json_(ci_(action, req));
     let A = auth_(false);
     let actor;
     if (req.tok) {
@@ -766,7 +791,7 @@ function pull_(since, limit, actor, xp) {
   const out = pullRows_(since, limit);
   if (!out.rows.length) return out;
   const caps = actor && !actor.legacy ? actor.caps : null;
-  if (caps && (!caps['view.money'] || !caps['view.comm'] || !caps['view.exp'] || !caps['cs.view'])) out.rows = out.rows.map((r) => redact_(r, caps));
+  if (caps && (!caps['view.money'] || !caps['view.comm'] || !caps['view.exp'] || !caps['cs.view'] || !caps['ev.view'])) out.rows = out.rows.map((r) => redact_(r, caps));
   if (!xp) out.rows = out.rows.map((r) => (!r.del && EXP_CHK_RE.test(r.k) ? gone_(r) : r));
   return out;
 }
@@ -1049,9 +1074,9 @@ function hello_() {
     }
     tid = p.TEAM_ID;
     it = Number(p.KDF_ITER || KDF_ITER_DEFAULT);
-    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
+    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
   }
-  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
+  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
 }
 
 /** hello's notify: { on, since } (see the protocol); from the cached directory, else from Properties. */
@@ -2192,6 +2217,8 @@ function redact_(row, caps) {
   const k = row.k;
   // งานที่ปรึกษา is its own module: without cs.view a consulting project comes as a deletion with no author or time
   if (!caps['cs.view'] && k.indexOf('cproj/') === 0) return gone_(row, true);
+  // คอร์สอบรม the same way without ev.view: its attendees' phone numbers and e-mail addresses never leave the sheet for it
+  if (!caps['ev.view'] && k.indexOf('evrun/') === 0) return gone_(row, true);
   if ((!caps['view.exp'] || !caps['view.money']) && EXP_KEY_RE.test(k)) return gone_(row, true);
   if (!caps['view.comm'] && k.indexOf('dshare/') === 0) return gone_(row);
   const v = row.v;
@@ -4758,5 +4785,167 @@ function mpDel_(req, actor) {
     if (v !== r.v) return { ok: false, error: 'conflict', current: mpOut_(r) };
     mpWrite_(sh, r.row, id, v + 1, r.data, actor.name, new Date().toISOString(), true);
     return { ok: true, id: id, v: v + 1 };
+  });
+}
+
+// ---- คอร์สอบรม: self check-in (public; see the protocol at the top)
+//
+// Each day of a run has its own QR at the door: a link to the web app with the run, the day and a key made from the run's
+// secret (evrun/<id> ck, which only accounts with ev.view receive). An attendee scans it with their own phone and types
+// the phone number or e-mail they registered with; these actions check the key, the day and the time (Bangkok), find
+// them among the run's registrations and write their check-in, evrun/<run>/c.<day>.<part>.<attendee>, as the team's
+// own check-ins are written (by = 'เช็กอินเอง'). Nothing else of the team's data is read or answered.
+
+const CI_OPEN = '07:00', CI_CLOSE = '17:30', CI_PM = '12:00';
+const CI_PER_MIN = 120; // requests per run-day in a minute: a room's arrivals pass, a run of guesses is stopped
+const CI_WALK_MAX = 100; // walk-ins a run-day takes
+const CI_ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const CI_KEY_RE = /^[A-Za-z0-9_-]{12}$/;
+const CI_ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** A run-day's key, as its QR carries it: from the run's secret, its id and the day's date (the web app makes the same,
+ *  lib/evCheckin.ts realKey). */
+function ciKey_(ck, rid, date) {
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, ck + '|' + rid + '|' + date, Utilities.Charset.UTF_8);
+  return Utilities.base64EncodeWebSafe(d).replace(/=+$/, '').slice(0, 12);
+}
+/** A phone number as digits (+66 as 0…), an e-mail in lower case. */
+function ciNorm_(s) {
+  const t = String(s == null ? '' : s).trim().toLowerCase();
+  if (t.indexOf('@') >= 0) return t;
+  const d = t.replace(/\D/g, '');
+  return d.length === 11 && d.indexOf('66') === 0 ? '0' + d.slice(2) : d;
+}
+/** The run's documents an attendee gets: the links of those open from check-in, the titles of those sent after the run. */
+function ciMats_(run) {
+  const now = [], later = [];
+  (Array.isArray(run.mats) ? run.mats : []).slice(0, 12).forEach((m) => {
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string' || typeof m.url !== 'string' || !/^https:\/\/[^\s"<>]+$/.test(m.url)) return;
+    const x = { t: m.t.slice(0, 120), kind: String(m.kind || 'link').slice(0, 10) };
+    if (m.when === 'end') later.push(x);
+    else now.push(Object.assign(x, { url: m.url.slice(0, 500) }));
+  });
+  return { mats: now, later: later };
+}
+/** An e-mail address shown back to whoever typed the phone number: s•••@example.com. */
+function ciMask_(em) {
+  const e = String(em || '');
+  const i = e.indexOf('@');
+  return i < 1 ? '' : e.charAt(0) + '•••' + e.slice(i);
+}
+const CI_PRE_MAX = 30;
+/** What the attendee confirmed at the door: their name for the certificate, the e-mail it goes to, the photo notice. */
+function ciForm_(req) {
+  const t = (x, n) => String(x == null ? '' : x).trim().replace(/\s+/g, ' ').slice(0, n);
+  const email = t(req.email, 120).toLowerCase();
+  return { pre: t(req.pre, CI_PRE_MAX), name: t(req.name, 120), email: email, emailOk: !email || EMAIL_RE.test(email), ok: req.ok === true || req.ok === 1 };
+}
+function ciAddDays_(iso, n) {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+function ci_(action, req) {
+  const rid = String(req.run == null ? '' : req.run), day = Number(req.day), key = String(req.key == null ? '' : req.key);
+  if (!CI_ID_RE.test(rid) || !(day >= 1 && day <= 31 && Math.floor(day) === day) || !CI_KEY_RE.test(key)) return { ok: false, error: 'bad_pass' };
+  const cache = CacheService.getScriptCache();
+  const slot = 'CI_' + rid + '.' + day + '.' + Math.floor(Date.now() / 60000);
+  const n = Number(cache.get(slot) || 0);
+  if (n >= CI_PER_MIN) return { ok: false, error: 'busy' };
+  cache.put(slot, String(n + 1), 120);
+  return withLock_(() => {
+    const pre = 'evrun/' + rid;
+    const L = latestOf_((k) => k === pre || k.indexOf(pre + '/') === 0);
+    const run = rowVal_(L[pre]);
+    if (!run || typeof run !== 'object' || typeof run.ck !== 'string' || run.ck.length < 16 || run.status === 'cancel') return { ok: false, error: 'bad_pass' };
+    if (!CI_ISO_RE.test(String(run.start)) || !CI_ISO_RE.test(String(run.end))) return { ok: false, error: 'bad_pass' };
+    const date = ciAddDays_(String(run.start), day - 1);
+    if (date > String(run.end) || ciKey_(run.ck, rid, date) !== key) return { ok: false, error: 'bad_pass' };
+    const now = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+    const today = now.slice(0, 10), time = now.slice(11);
+    const st = run.rehearse === true ? 'ok' : today < date || (today === date && time < CI_OPEN) ? 'early' : today > date || time > CI_CLOSE ? 'over' : 'ok';
+    const two = Number(run.hours) > 3;
+    const part = two && time >= CI_PM ? 1 : 0;
+    const info = { name: String(run.name || '').slice(0, 120), venue: String(run.venue || '').slice(0, 200), date: date, day: day, two: two ? 1 : 0, time: String(run.time || '').slice(0, 40), st: st, open: CI_OPEN, close: CI_CLOSE, rehearse: run.rehearse === true ? 1 : 0, part: part };
+    if (action === 'ci_open') return { ok: true, run: info };
+    if (st !== 'ok') return { ok: false, error: 'closed', run: info };
+    const dayPre = pre + '/c.' + day + '.';
+    const props = PropertiesService.getScriptProperties();
+    const write = (k, v) => {
+      const seq = Number(props.getProperty('SEQ') || 0) + 1;
+      appendRows_(props, [[String(seq), k, JSON.stringify(v), '0', 'เช็กอินเอง', new Date().toISOString()]], seq);
+    };
+    const docs = ciMats_(run);
+    const f = ciForm_(req);
+    // what the phone shows once checked in: when, which session, the name for the certificate (as corrected), the seat,
+    // money still owed, where the certificate goes (masked) and the run's documents
+    const done = (v, p, o, again) => {
+      const d = { at: v.at, part: part, pre: String(v.pre || (p && p.pre) || '').slice(0, CI_PRE_MAX), name: String((v.fix && v.fix.name) || v.name || '').replace(/^คุณ\s*/, '').slice(0, 120),
+        table: p && typeof p.table === 'number' ? p.table : null, due: !o || o.pay !== 'paid' ? 1 : 0,
+        em: ciMask_((v.fix && v.fix.email) || (v.walk && v.walk.email) || (p && p.email) || ''), mats: docs.mats, later: docs.later };
+      if (v.walk) d.walk = 1;
+      if (again) d.again = 1;
+      return d;
+    };
+    if (action === 'ci_walk') {
+      const name = f.name;
+      const co = String(req.co == null ? '' : req.co).trim().slice(0, 200);
+      const phone = ciNorm_(req.phone);
+      if (!name || phone.indexOf('@') >= 0 || phone.length < 9 || phone.length > 15 || !f.email || !f.emailOk) return { ok: false, error: 'bad_walk', run: info };
+      if (!f.ok) return { ok: false, error: 'need_ok', run: info };
+      let walks = 0;
+      for (const k in L) {
+        if (k.indexOf(dayPre) !== 0) continue;
+        const v = rowVal_(L[k]);
+        if (!v || !v.walk) continue;
+        walks++;
+        // the same phone again in the same session: the check-in it already has
+        if (ciNorm_(v.walk.phone) === phone && Number(k.slice(dayPre.length).split('.')[0]) === part) return { ok: true, run: info, d: done(v, null, null, true) };
+      }
+      if (walks >= CI_WALK_MAX) return { ok: false, error: 'busy', run: info };
+      const pid = 'w' + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+      const w = { at: time, by: 'self', name: name, pid: pid, walk: { co: co, phone: phone, email: f.email }, ok: true };
+      if (f.pre) w.pre = f.pre;
+      write(dayPre + part + '.' + pid, w);
+      return { ok: true, run: info, d: done(w, null, null, false) };
+    }
+    const c = ciNorm_(req.c);
+    if (!c || (c.indexOf('@') < 0 && (c.length < 9 || c.length > 15))) return { ok: false, error: 'not_found', run: info };
+    let hit = null;
+    for (const k in L) {
+      if (hit) break;
+      if (k.indexOf(pre + '/o.') !== 0) continue;
+      const o = rowVal_(L[k]);
+      if (!o || typeof o !== 'object' || !Array.isArray(o.people) || o.pay === 'wait' || o.pay === 'cancel') continue;
+      for (let i = 0; i < o.people.length; i++) {
+        const p = o.people[i];
+        if (!p || typeof p !== 'object' || !CI_ID_RE.test(String(p.id || ''))) continue;
+        const mine = c.indexOf('@') >= 0 ? ciNorm_(p.email) === c : ciNorm_(p.phone).length >= 9 && ciNorm_(p.phone).slice(-9) === c.slice(-9);
+        if (mine) {
+          hit = { p: p, o: o };
+          break;
+        }
+      }
+    }
+    if (!hit) return { ok: false, error: 'not_found', run: info };
+    const name = String(hit.p.name || '').slice(0, 120);
+    const k = dayPre + part + '.' + hit.p.id;
+    const had = rowVal_(L[k]);
+    // checked in already this session: straight to the documents (ci_find too), nothing written again
+    if (had) return { ok: true, run: info, d: done(had, hit.p, hit.o, true) };
+    // what the registration has: the name and prefix for the certificate, the company, the e-mail (masked)
+    if (action === 'ci_find') return { ok: true, run: info, p: { pre: String(hit.p.pre || '').slice(0, CI_PRE_MAX), name: name, co: String(hit.o.payer || '').slice(0, 200), em: ciMask_(hit.p.email) } };
+    if (!f.ok) return { ok: false, error: 'need_ok', run: info };
+    if (!f.emailOk) return { ok: false, error: 'bad_email', run: info };
+    const rec = { at: time, by: 'self', name: name, pid: String(hit.p.id), ok: true };
+    if (f.pre) rec.pre = f.pre;
+    // the attendee's own corrections, kept with the check-in for the team to take into the registration
+    const fix = {};
+    if (f.name && f.name !== name.replace(/^คุณ\s*/, '')) fix.name = f.name;
+    if (f.email && f.email !== String(hit.p.email || '').toLowerCase()) fix.email = f.email;
+    if (fix.name || fix.email) rec.fix = fix;
+    write(k, rec);
+    return { ok: true, run: info, d: done(rec, hit.p, hit.o, false) };
   });
 }

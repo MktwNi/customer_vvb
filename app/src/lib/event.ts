@@ -15,14 +15,15 @@
  */
 import { addDays, daysBetween } from './format';
 import type { Phase, Project, Task } from './consult';
-import type { PlanJob, PlanSource } from './masterPlan';
+import type { PlanJob } from './masterPlan';
 
 export type EvMode = 'onsite' | 'online' | 'hybrid';
 export const MODE_TH: Record<EvMode, string> = { onsite: 'Onsite', online: 'Online', hybrid: 'Hybrid' };
 export type RunStatus = 'draft' | 'open' | 'full' | 'closed' | 'done' | 'cancel';
 export const RUN_TH: Record<RunStatus, string> = { draft: 'ร่าง', open: 'เปิดรับสมัคร', full: 'เต็มแล้ว', closed: 'ปิดรับสมัคร', done: 'จบแล้ว', cancel: 'ยกเลิก' };
 
-export interface Course { id: string; title: string; days: number; hours: number; modes: EvMode[]; price: number; runs: number; people: number }
+/** `code`: the start of its runs' codes (CFO-B05 is CFO พื้นฐาน's fifth run). */
+export interface Course { id: string; code: string; title: string; days: number; hours: number; modes: EvMode[]; price: number; runs: number; people: number }
 export interface Agenda { day: number; time: string; title: string; who?: string }
 export interface Price { early: number; earlyEnd: string; normal: number; group: number; alumni: number }
 export interface Budget { item: string; plan: number; actual: number }
@@ -40,8 +41,9 @@ export const PAY_TH: Record<PayState, string> = { reg: 'สมัครแล้
 export type WhtState = 'got' | 'wait' | 'none' | 'later';
 export const WHT_TH: Record<WhtState, string> = { got: 'ได้หนังสือแล้ว', wait: 'รอหนังสือ', none: 'ไม่หัก', later: 'ยังไม่ถึง' };
 /** `phone` and `email`: as typed on the registration form; self check-in finds a person by either (lib/evCheckin.ts).
- *  `pre`: คำนำหน้าชื่อ (นาย นาง นางสาว ดร. …), as on the certificate. */
-export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string; pre?: string }
+ *  `pre`: คำนำหน้าชื่อ (นาย นาง นางสาว ดร. …), as on the certificate; `id`: a stored attendee's (lib/evStore.ts), the
+ *  key of their check-ins. */
+export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string; pre?: string; id?: string }
 export interface Order {
   id: string; run: string; payer: string; juristic: boolean; gcc: string; amount: number; doc: string;
   pay: PayState; wht: WhtState; src: string; people: Attendee[];
@@ -138,13 +140,15 @@ export function tWords(day: string, start: string, end: string): string {
  * พักไว้ for a cancelled run, เสร็จ when every task is done, else กำลังทำ (a run that has ended still has its
  * certificates and its leads to finish).
  */
-export function runPlan(r: Run, today: string, pr: Record<string, number> = {}): Project {
+/** `past`: a step whose days are over counts as done unless `pr` says otherwise (the samples); a real run's steps are
+ *  done only when the team says so (lib/evStore.ts realPlan). */
+export function runPlan(r: Run, today: string, pr: Record<string, number> = {}, past = true): Project {
   const draft = r.status === 'draft';
   const phases: Phase[] = RUN_PLAN.map((ph, i) => ({
     no: i + 1, name: ph.name, short: ph.short,
     tasks: ph.steps.map((st): Task => {
       const d = stepDates(st, r.start, r.end);
-      const p = pr[st.wbs] ?? (!draft && d.end < today ? 1 : 0);
+      const p = pr[st.wbs] ?? (past && !draft && d.end < today ? 1 : 0);
       return { wbs: st.wbs, name: st.name, owner: st.owner, start: d.start, end: d.end, pr: p, deliver: !!st.deliver };
     }),
   }));
@@ -159,9 +163,9 @@ export function runPlan(r: Run, today: string, pr: Record<string, number> = {}):
 // ---------------------------------------------------------------- samples (anonymous names, dates from today)
 
 export const SAMPLE_COURSES: Course[] = [
-  { id: 'cfo-basic', title: 'CFO พื้นฐาน', days: 2, hours: 12, modes: ['onsite', 'online'], price: 4000, runs: 4, people: 207 },
-  { id: 'cfo-verify', title: 'เตรียมรับการทวนสอบ CFO', days: 1, hours: 6, modes: ['hybrid'], price: 4500, runs: 1, people: 34 },
-  { id: 'cfo-exec', title: 'CFO สำหรับผู้บริหาร', days: 1, hours: 3, modes: ['online'], price: 1500, runs: 1, people: 71 },
+  { id: 'cfo-basic', code: 'CFO-B', title: 'CFO พื้นฐาน', days: 2, hours: 12, modes: ['onsite', 'online'], price: 4000, runs: 4, people: 207 },
+  { id: 'cfo-verify', code: 'CFO-V', title: 'เตรียมรับการทวนสอบ CFO', days: 1, hours: 6, modes: ['hybrid'], price: 4500, runs: 1, people: 34 },
+  { id: 'cfo-exec', code: 'CFO-X', title: 'CFO สำหรับผู้บริหาร', days: 1, hours: 3, modes: ['online'], price: 1500, runs: 1, people: 71 },
 ];
 
 const AGENDA: Agenda[] = [
@@ -214,25 +218,22 @@ export function samplePlans(today: string): Project[] {
 /**
  * The runs' plans for Master Plan, in the shape of its PlanJob (lib/masterPlan.ts: a job, its stages, their dated
  * items): a run is a job, a phase a stage, a step an item; the run's days and its certificate are its milestones. A run
- * opens on its Checklist. Master Plan's training lane is trainingPlans, one of its PLAN_SOURCES.
+ * opens on its Checklist. Master Plan's training lane is trainingPlans (lib/evStore.ts), one of its PLAN_SOURCES: the
+ * team's runs, or these samples while it has none.
  */
-export const EV_SERVICE = { key: 'event', name: 'งานอบรม', color: '#B4235A', unit: 'รุ่น', note: 'ระบบคอร์สอบรมยังไม่เก็บรุ่นจริง รุ่นที่เห็นเป็นตัวอย่าง' } as const;
-export function runJobs(today: string): PlanJob[] {
-  const title = (id: string) => SAMPLE_COURSES.find((c) => c.id === id)?.title || id;
-  return samplePlans(today).map((p) => ({
-    id: p.id, name: p.name, client: title(p.client), owner: p.owner, status: p.status,
+export const EV_SERVICE = { key: 'event', name: 'งานอบรม', color: '#B4235A', unit: 'รุ่น' } as const;
+export const courseTitle = (id: string) => SAMPLE_COURSES.find((c) => c.id === id)?.title || id;
+export function planJob(p: Project): PlanJob {
+  return {
+    id: p.id, name: p.name, client: courseTitle(p.client), owner: p.owner, status: p.status,
     link: { tab: 'event', ui: { evPage: 'batches', evBatch: p.id, evTab: 'task' } },
     stages: p.phases.map((ph) => ({
       name: ph.name, short: ph.short,
       items: ph.tasks.map((t) => ({ id: t.wbs, code: t.wbs, name: t.name, owner: t.owner, start: t.start, end: t.end, pr: t.pr, milestone: t.deliver || t.wbs === '4.1' })),
     })),
-  }));
+  };
 }
-
-/** งานอบรม in Master Plan: the runs and their plans, as คอร์สอบรม keeps them (samples until runs are stored). */
-export const trainingPlans: PlanSource = (_e, today) => ({
-  ...EV_SERVICE, source: 'sample', link: { tab: 'event', ui: { evPage: 'dash' } }, linkLabel: 'เปิดคอร์สอบรม', jobs: runJobs(today),
-});
+export const runJobs = (today: string): PlanJob[] => samplePlans(today).map(planJob);
 
 /** The sample orders of the run open 40 days ahead. */
 export function sampleOrders(): Order[] {

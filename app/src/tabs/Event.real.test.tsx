@@ -1,0 +1,250 @@
+/**
+ * คอร์สอบรม with the team's runs (owner, Dec 2569: "ทำต่อทั้งหมดได้เลย", then "งานทั้งหมดผมต้องการที่เป็นขั้นตอน ไม่รวบรัด
+ * ขอให้เข้าใจง่าย เข้าถึงง่ายไม่รก"): once the team has a run, its pages show the team's runs and not the samples; a run
+ * is made in four steps, prepared step by step to its day, and its check-ins come back to its pages.
+ */
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AppProvider } from '../state';
+import { Event, RunPage, type Ctx } from './Event';
+import { NewRun, OrderForm, attendeeMiss } from './EventEdit';
+import { GccEngine } from '../lib/engine';
+import { PREF } from '../lib/storage';
+import { addDays, todayISO } from '../lib/format';
+import { checkRecOf, checksOf, evData, ordersCsv, type RunRec } from '../lib/evStore';
+import { PAY_TH, type Order } from '../lib/event';
+import { checkCsv, runPeople } from '../lib/evCheckin';
+import type { CapId } from '../lib/caps';
+import type { EvPage, EvTab } from '../lib/systems';
+
+const TODAY = todayISO();
+function withPage(p: EvPage) {
+  const kept: Record<string, string> = { [PREF.ui]: JSON.stringify({ tab: 'event', sys: 'event', evPage: p }) };
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => kept[k] ?? null,
+    setItem: (k: string, v: string) => void (kept[k] = v),
+    removeItem: (k: string) => void delete kept[k],
+  };
+}
+afterEach(() => void delete (globalThis as { localStorage?: unknown }).localStorage);
+
+/** A browser with no team: it may do everything, as one person keeping their own runs. */
+function team(start = addDays(TODAY, 30)) {
+  const e = new GccEngine();
+  const r = e.addRun({ course: 'cfo-basic', start, days: 2, time: '09:00–16:00', mode: 'onsite', venue: 'ห้องอบรม A', seats: 40, normal: 4000, early: 3600, earlyDays: 21, hours: 12 })!;
+  return { e, r };
+}
+const order = (e: GccEngine, run: string, payer = 'บริษัท ทดสอบ จำกัด', phone = '0811111111') =>
+  e.saveOrder(run, {
+    payer, juristic: true, gcc: '', amount: 8000, doc: '', pay: 'paid', wht: 'later', src: '', consent: { course: true, news: false, sales: false },
+    people: [{ name: 'สมชาย ใจดี', en: '', role: 'วิศวกร', table: 2, phone, pre: 'นาย' }, { name: 'สมหญิง ใจงาม', en: 'Somying', role: '', table: null, email: 'somying@example.com' }],
+  })!;
+/** Only these capabilities (an account of a team with roles). */
+const only = (e: GccEngine, caps: CapId[]) => {
+  e.can = (k: CapId) => caps.includes(k);
+  return e;
+};
+const page = (e: GccEngine, p: EvPage) => {
+  withPage(p);
+  return renderToStaticMarkup(<AppProvider engine={e}><Event /></AppProvider>);
+};
+function runPage(e: GccEngine, id: string, tab: EvTab, canEdit = true) {
+  const d = evData(e.ev, TODAY);
+  const ctx: Ctx = { today: TODAY, ...d, real: true, canEdit, openRun: () => {}, goPage: () => {}, pick: null };
+  return renderToStaticMarkup(<AppProvider engine={e}><RunPage {...ctx} r={d.runs.find((x) => x.id === id)!} tab={tab} setTab={() => {}} /></AppProvider>);
+}
+
+describe('who opens คอร์สอบรม', () => {
+  it('an account without ดูคอร์สอบรม gets a lock (its phones and e-mails are not for everyone); an admin of an old script, the way to update it', () => {
+    expect(page(only(new GccEngine(), []), 'dash')).toContain('หน้านี้เปิดได้เฉพาะบัญชีที่มีสิทธิ์ ดูคอร์สอบรม');
+    expect(page(only(new GccEngine(), ['set.users']), 'dash')).toContain('อัปเดตสคริปต์: คอร์สอบรม');
+  });
+  it('the samples, while the team has no run: สร้างรุ่นใหม่ for an account that may make one only', () => {
+    const can = page(new GccEngine(), 'dash');
+    expect(can).toContain('ข้อมูลตัวอย่าง');
+    expect(can).toContain('กด สร้างรุ่นใหม่ เพื่อเริ่มรุ่นจริง');
+    const view = page(only(new GccEngine(), ['ev.view']), 'dash');
+    expect(view).toContain('ข้อมูลตัวอย่าง');
+    expect(view).not.toContain('สร้างรุ่นใหม่');
+  });
+});
+
+describe('the team\'s runs in place of the samples', () => {
+  it('ภาพรวม: the team\'s run, no sample number (leads, the funnel, where they came from)', () => {
+    const { e } = team();
+    const html = page(e, 'dash');
+    for (const s of ['ภาพรวมคอร์สอบรม', 'CFO พื้นฐาน รุ่น 1', 'ห้องอบรม A', 'สร้างรุ่นใหม่']) expect(html, s).toContain(s);
+    for (const s of ['ข้อมูลตัวอย่าง', 'Lead จากคอร์ส', 'จากคนเห็นโฆษณา', 'CFO พื้นฐาน รุ่น 5']) expect(html, s).not.toContain(s);
+  });
+  it('รุ่นอบรม: the run with its code and status; no button that does nothing', () => {
+    const { e } = team();
+    const html = page(e, 'batches');
+    for (const s of ['CFO พื้นฐาน รุ่น 1', 'CFO-B01', 'ร่าง']) expect(html, s).toContain(s);
+    expect(html).not.toContain('Clone');
+  });
+  it('the pages not kept yet still show the samples, and say this page is one', () => {
+    const { e } = team();
+    for (const p of ['promo', 'ads', 'leads', 'courses'] as EvPage[]) {
+      const html = page(e, p);
+      expect(html, p).toContain('หน้านี้ยังเป็นตัวอย่าง');
+    }
+  });
+  it('ผู้เรียนทั้งหมด: the team\'s attendees', () => {
+    const { e, r } = team();
+    order(e, r.id);
+    const html = page(e, 'people');
+    expect(html).toContain('สมชาย ใจดี');
+    expect(html).not.toContain('คุณตัวอย่าง');
+  });
+});
+
+describe('สร้างรุ่นใหม่', () => {
+  it('four numbered steps, then what will be made; nothing saved until the place is in', () => {
+    const e = new GccEngine();
+    const html = renderToStaticMarkup(<AppProvider engine={e}><NewRun onClose={() => {}} onMade={() => {}} /></AppProvider>);
+    for (const s of ['หลักสูตร', 'วันและเวลาอบรม', 'รูปแบบและสถานที่', 'ราคาต่อคน', 'CFO พื้นฐาน รุ่น 1', 'Checklist 22 งาน', 'ยังขาด: สถานที่', 'สร้างรุ่น (ร่าง)'])
+      expect(html, s).toContain(s);
+    expect(html).toMatch(/<button type="button" class="btn pri" disabled="">สร้างรุ่น \(ร่าง\)/);
+    expect(e.evRuns()).toEqual([]);
+  });
+  it('the next number of the course', () => {
+    const { e } = team();
+    const html = renderToStaticMarkup(<AppProvider engine={e}><NewRun onClose={() => {}} onMade={() => {}} /></AppProvider>);
+    expect(html).toContain('CFO พื้นฐาน รุ่น 2');
+  });
+});
+
+describe('a run, step by step to its day', () => {
+  it('ภาพรวม: the steps, the next one marked; no หลังอบรม tab and no budget for a team\'s run', () => {
+    const { e, r } = team();
+    let html = runPage(e, r.id, 'ov');
+    expect(html).toContain('เตรียมรุ่นนี้ทีละขั้น');
+    expect(html).toMatch(/<li class="now" aria-current="step">.*?เปิดรับสมัคร/);
+    expect(html).toContain('ทำแล้ว 1 จาก 6 ขั้น');
+    expect(html).not.toMatch(/role="tab"[^>]*>หลังอบรม/);
+    expect(html).toMatch(/role="tab"[^>]*>Checklist</);
+    expect(html).not.toContain('ต้นทุนถึงวันนี้');
+    e.updateRun(r.id, { status: 'open', mats: [{ id: 'm1', t: 'สไลด์', url: 'https://example.com/s.pdf', kind: 'slide', when: 'ci' }] });
+    order(e, r.id);
+    html = runPage(e, r.id, 'ov');
+    expect(html).toContain('ทำแล้ว 4 จาก 6 ขั้น');
+    expect(html).toMatch(/<li class="now" aria-current="step">.*?ซ้อมเช็กอินด้วยมือถือ/);
+  });
+  it('ผู้สมัคร: empty, the way to add the first; then one row a payer, downloadable', () => {
+    const { e, r } = team();
+    let html = runPage(e, r.id, 'reg');
+    expect(html).toContain('ยังไม่มีผู้สมัคร');
+    expect(html).toContain('เพิ่มผู้สมัคร');
+    order(e, r.id);
+    html = runPage(e, r.id, 'reg');
+    for (const s of ['บริษัท ทดสอบ จำกัด', '2 คน', 'ชำระแล้ว', 'ดาวน์โหลดรายชื่อ', 'เพิ่มผู้สมัคร']) expect(html, s).toContain(s);
+    expect(runPage(e, r.id, 'reg', false)).not.toContain('เพิ่มผู้สมัคร');
+  });
+  it('เอกสาร: none yet says how to add one; then each with its link and when the attendee gets it', () => {
+    const { e, r } = team();
+    expect(runPage(e, r.id, 'doc')).toContain('ยังไม่มีเอกสาร');
+    e.updateRun(r.id, { mats: [{ id: 'm1', t: 'สไลด์บรรยาย', url: 'https://drive.example.com/s', kind: 'slide', when: 'ci' }, { id: 'm2', t: 'แบบประเมิน', url: 'https://forms.example.com/x', kind: 'form', when: 'end' }] });
+    const html = runPage(e, r.id, 'doc');
+    for (const s of ['สไลด์บรรยาย', 'drive.example.com', 'เปิดได้ทันทีหลังเช็กอิน', 'แบบประเมิน', 'ส่งทางอีเมลหลังจบอบรม', 'แก้ไข', 'เอาออก']) expect(html, s).toContain(s);
+    expect(html).not.toContain('กำหนดส่งและวางเอกสาร'); // the samples' made-up schedule
+  });
+  it('ตั้งค่ารุ่น: its status first, details, price, rehearsal, delete; read-only without แก้ไขคอร์สอบรม', () => {
+    const { e, r } = team();
+    const html = runPage(e, r.id, 'set');
+    for (const s of ['สถานะรุ่น', 'ยังไม่เปิดรับสมัคร', 'ข้อมูลรุ่น', 'ราคาต่อคน', 'โหมดซ้อม', 'ลบรุ่น']) expect(html, s).toContain(s);
+    expect(html.indexOf('สถานะรุ่น')).toBeLessThan(html.indexOf('ข้อมูลรุ่น'));
+    const ro = runPage(only(e, ['ev.view']), r.id, 'set');
+    expect(ro).toContain('บัญชีนี้ดูได้อย่างเดียว');
+    expect(ro).toContain('<fieldset class="ev-fs" disabled="">');
+    expect(ro).not.toContain('ลบรุ่น');
+  });
+  it('Checklist: each task ticked when done, by an account that may; no budget', () => {
+    const { e, r } = team();
+    let html = runPage(e, r.id, 'task');
+    expect(html).toContain('ติ๊กช่องเมื่องานเสร็จ');
+    expect(html).toContain('type="checkbox"');
+    expect(html).not.toContain('งบประมาณ');
+    e.setRunStep(r.id, '1.1', 1);
+    html = runPage(e, r.id, 'task');
+    expect(html).toMatch(/type="checkbox" aria-label="1.1 [^"]*" checked=""/);
+    expect(html).not.toMatch(/type="checkbox" aria-label="1.2 [^"]*" checked=""/);
+    expect(runPage(e, r.id, 'task', false)).not.toContain('type="checkbox"');
+  });
+  it('การเข้าเรียน: from the check-ins, ขาด for a session gone by; the certificate line once the run is over', () => {
+    const { e, r } = team(addDays(TODAY, -3)); // days 1 and 2 were three and two days ago
+    order(e, r.id);
+    const o = evData(e.ev, TODAY).orders[0];
+    e.staffCheckIn(r.id, 1, 0, o.people[0].id!, o.people[0].name, '08:41');
+    const html = runPage(e, r.id, 'att');
+    for (const s of ['08:41', 'ขาด', 'วัน 1 เช้า', 'วัน 2 บ่าย', 'ผ่านเกณฑ์ 80%', 'ไม่ถึง 80%']) expect(html, s).toContain(s);
+  });
+});
+
+describe('เช็กอินวันงาน of a team\'s run', () => {
+  it('its QR (made from the run\'s secret), who has not come, and a word when this browser is on no team script', () => {
+    const { e, r } = team(TODAY);
+    order(e, r.id);
+    const html = page(e, 'checkin');
+    for (const s of ['เช็กอินวันงาน', r.name, 'กำลังสร้าง QR', 'ยังไม่มา', 'สมชาย ใจดี', 'เช็กอินให้', 'เครื่องนี้ยังไม่ได้เชื่อมสคริปต์ทีม']) expect(html, s).toContain(s);
+    expect(html).not.toContain('ข้อมูลตัวอย่าง');
+  });
+  it('a check-in by the team shows as in, with who; it can be taken back', () => {
+    const { e, r } = team(TODAY);
+    order(e, r.id);
+    const o = evData(e.ev, TODAY).orders[0];
+    expect(e.staffCheckIn(r.id, 1, 0, o.people[0].id!, o.people[0].name, '08:30')).toBe(true);
+    expect(e.staffCheckIn(r.id, 1, 0, o.people[0].id!, o.people[0].name, '08:31')).toBe(false); // once a session
+    const html = page(e, 'checkin');
+    expect(html).toContain('ทีมเช็กอินให้');
+    expect(html).toContain('ยกเลิก');
+    expect(html).toMatch(/มาแล้ว.*?1.*?\/ 2/);
+  });
+  it('the day\'s list as the old form\'s sheet: the attendee found by id, not by name', () => {
+    const { e, r } = team(TODAY);
+    order(e, r.id);
+    const d = evData(e.ev, TODAY);
+    const p = d.orders[0].people[0];
+    e.staffCheckIn(r.id, 1, 0, p.id!, 'ชื่อที่เปลี่ยนไปแล้ว', '08:30');
+    const csv = checkCsv(TODAY, true, '09:00–16:00', checksOf(e.ev, r.id, 1).map(checkRecOf), runPeople(evData(e.ev, TODAY).orders, r.id));
+    expect(csv).toContain('"=""0811111111"""');
+    expect(csv).toContain('บริษัท ทดสอบ จำกัด');
+    expect(csv).toContain('ทีมเช็กอินให้');
+  });
+});
+
+describe('ผู้สมัคร: each attendee findable at the door', () => {
+  const other: Order[] = [{ id: 'o1', run: 'x', payer: 'บริษัท ก', juristic: true, gcc: '', amount: 0, doc: '', pay: 'paid', wht: 'later', src: '', consent: { course: true, news: false, sales: false }, people: [{ name: 'คนเดิม', en: '', role: '', table: null, phone: '0811111111', email: 'a@x.co' }] }];
+  it('needs a name and a phone or an e-mail that reads', () => {
+    expect(attendeeMiss({ name: '', phone: '', email: '' }, [], [])).toEqual(['ชื่อ - นามสกุล', 'เบอร์มือถือหรืออีเมล (ใช้ค้นหาตอนเช็กอิน)']);
+    expect(attendeeMiss({ name: 'ก', phone: '0812', email: 'a@' }, [], [])).toEqual(['เบอร์มือถือ 9 หลักขึ้นไป', 'อีเมลให้ถูกต้อง']);
+    expect(attendeeMiss({ name: 'ก', phone: '081-222-3333', email: '' }, [], [])).toEqual([]);
+  });
+  it('not a phone or e-mail someone else of the run has (the last 9 digits, as the script finds them), nor an earlier row\'s', () => {
+    expect(attendeeMiss({ name: 'ใหม่', phone: '+66 81 111 1111', email: '' }, [], other)).toEqual(['เบอร์นี้ซ้ำกับ คนเดิม (บริษัท ก)']);
+    expect(attendeeMiss({ name: 'ใหม่', phone: '', email: 'A@X.co' }, [], other)).toEqual(['อีเมลนี้ซ้ำกับ คนเดิม (บริษัท ก)']);
+    expect(attendeeMiss({ name: 'ใหม่', phone: '0822222222', email: '' }, [{ name: 'แถวแรก', phone: '0822222222', email: '' }], [])).toEqual(['เบอร์นี้ซ้ำกับ แถวแรก']);
+  });
+  it('the form: who pays, the attendees, the payment, the consent; the amount follows the people until typed', () => {
+    const { e, r } = team();
+    const html = renderToStaticMarkup(<AppProvider engine={e}><OrderForm run={r.id} price={4000} hybrid={false} o={null} others={[]} onClose={() => {}} /></AppProvider>);
+    for (const s of ['เพิ่มผู้สมัคร', 'ผู้จ่ายเงิน', 'ผู้เรียน 1 คน', 'เบอร์มือถือ', 'อีเมล', 'การชำระเงิน', 'ความยินยอม (PDPA)', '4,000 บาท × 1 คน', 'เพิ่มผู้สมัคร 1 คน']) expect(html, s).toContain(s);
+    expect(html).not.toContain('เรียนออนไลน์'); // only for a hybrid run
+  });
+  it('downloaded: one attendee a line, the amount on its first', () => {
+    const { e, r } = team();
+    order(e, r.id);
+    const csv = ordersCsv(evData(e.ev, TODAY).orders, PAY_TH).split('\r\n');
+    expect(csv).toHaveLength(3);
+    expect(csv[1]).toContain('"นาย"');
+    expect(csv[1]).toContain('8000');
+    expect(csv[2]).not.toContain('8000');
+    expect(csv[2]).toContain('somying@example.com');
+  });
+});
+
+it('a run as kept carries its secret, never shown on its pages', () => {
+  const { e, r } = team(TODAY);
+  const ck = (e.ev[r.id] as RunRec).ck;
+  for (const t of ['ov', 'reg', 'att', 'seat', 'doc', 'task', 'set'] as EvTab[]) expect(runPage(e, r.id, t), t).not.toContain(ck);
+  expect(page(e, 'checkin')).not.toContain(ck);
+});

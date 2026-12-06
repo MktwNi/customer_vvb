@@ -360,3 +360,86 @@
 .ev-ci-docs>.lnk{flex:none}
 .ev-ci-docs b{font-weight:500;color:var(--ink)}
 .ev-fix{color:var(--warn)}
+
+/* the team's runs: making and changing them (tabs/EventEdit.tsx), each form a few numbered steps */
+.ev .cn-chip.on,.ev .cn-card.on{background:var(--tint)}
+.ev-pn{gap:18px}
+.ev-pn-lead{margin:-6px 0 0;font-size:var(--fs-sec);color:var(--ink-2)}
+.ev-sf{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ev-sf-h{display:flex;align-items:center;gap:10px;margin:0;font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.ev-sn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex:none;border-radius:50%;background:var(--tint);color:var(--link);font-size:var(--fs-meta);font-weight:500}
+.ev-sf-hint{margin:-4px 0 0;font-size:var(--fs-sec);color:var(--ink-2)}
+.ev-sf-hint.bad{margin:0;color:var(--bad)}
+.ev-chs{display:flex;flex-wrap:wrap;gap:6px}
+.ev-ch{display:inline-flex;align-items:center;cursor:pointer}
+.ev-ch input{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+.ev-ch:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.cn-row.ev-r3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ev-span2{grid-column:span 2}
+.ev-need{margin:0;font-size:var(--fs-sec);color:var(--bad)}
+.ev-ok{margin:0;font-size:var(--fs-sec);color:var(--ok)}
+.ev-fs{border:0;margin:0;padding:0;min-width:0;display:flex;flex-direction:column;gap:var(--sp-4)}
+.ev-fs .ev-card{padding:20px 22px}
+.ev-save{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.ev-danger{display:flex;flex-direction:row;align-items:center;gap:16px;padding:16px 22px}
+.ev-tog{display:inline-flex;align-items:flex-start;gap:10px;font-size:var(--fs-body);color:var(--ink);cursor:pointer;line-height:var(--lh-row)}
+.ev-tog input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--brand)}
+.ev-matf{display:flex;flex-direction:column;gap:12px;margin:0 20px 16px;padding:16px;border:1px solid var(--line);border-radius:var(--r-inner);background:var(--band)}
+.ev-row-acts{white-space:nowrap;text-align:right}
+.ev-row-acts .lnk+.lnk{margin-left:14px}
+.ev-person{display:flex;flex-direction:column;gap:10px;padding:14px;border:1px solid var(--line);border-radius:var(--r-inner)}
+.ev-person.bad{border-color:var(--bad)}
+.ev-person-h{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sec)}
+.ev-person-h b{font-weight:500;color:var(--ink)}
+.ev-r-name{display:grid;grid-template-columns:140px minmax(0,1fr);gap:12px}
+.ev-more-f{font-size:var(--fs-sec);color:var(--ink-2)}
+.ev-more-f summary{cursor:pointer;color:var(--link)}
+.ev-more-f[open]>summary{margin-bottom:10px}
+.ev-more-f>.cn-row+.cn-row{margin-top:10px}
+.ev-more-f .ev-tog{align-self:end;padding-bottom:10px}
+.ev-add-p{align-self:flex-start}
+.ev-del{color:var(--bad)}
+.cn-foot .ev-grow{flex:1}
+@media (max-width:600px){.cn-row.ev-r3,.ev-r-name{grid-template-columns:1fr}.ev-span2{grid-column:auto}.ev-danger{flex-wrap:wrap}}
+/* a team's run, step by step to its day (RunSteps) */
+.ev-rsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.ev-rsteps li{display:flex;align-items:center;gap:14px;padding:12px 0;border-top:1px solid var(--divider)}
+.ev-rsteps li:first-child{border-top:0;padding-top:4px}
+.ev-rs-n{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;flex:none;border-radius:50%;border:1.5px solid var(--line);color:var(--ink-2);font-size:var(--fs-meta);font-weight:500}
+.ev-rsteps li.done .ev-rs-n{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.ev-rsteps li.now .ev-rs-n{border-color:var(--brand);background:var(--brand);color:#fff}
+.ev-rsteps li.done .ev-nm{color:var(--ink-2)}
+.ev-first{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:22px}
+.ev-tick{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.ev-tick input{width:18px;height:18px;margin:0;accent-color:var(--brand)}
+.ev-pick{width:auto;max-width:320px}
+.ev-qr-wait{display:inline-flex;align-items:center;justify-content:center;width:188px;height:188px;border-radius:var(--r-inner);background:var(--band);font-size:var(--fs-sec);color:var(--ink-2)}
+.ev-undo{flex:none}
+/* phone: the 3-up KPI row wraps to two columns like the others (index.css .k3 keeps three), the runs and the
+   registrations lists stack each row as a small card instead of squeezing a name one word a line */
+.ev-ph{display:none}
+@media (max-width:1100px){.ev .kpis.k3{grid-template-columns:repeat(2,minmax(0,1fr))}.ev .kpis.k3>.kpi:not(.hero):first-child~.kpi:nth-child(3):last-child{grid-column:1/-1}}
+@media (max-width:600px){
+  .ev-stk thead{display:none}
+  .ev-stk tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;padding:14px 16px;border-bottom:1px solid var(--divider)}
+  .ev-stk tbody:last-child tr:last-child{border-bottom:0}
+  .ev-stk td,.ev-stk td:first-child,.ev-stk td:last-child{display:block;padding:0;border:0;min-width:0;text-align:left}
+  .ev-stk .ev-ph{display:inline}
+  .ev-stk .ev-ph-no{display:none}
+  .ev-stk-runs td:nth-child(1){grid-area:1/1}
+  .ev-stk-runs td:nth-child(7){grid-area:1/2;justify-self:end}
+  .ev-stk-runs td:nth-child(2){grid-area:2/1}
+  .ev-stk-runs td:nth-child(3){grid-area:2/2;justify-self:end}
+  .ev-stk-runs td:nth-child(4){grid-column:1/-1;color:var(--ink-2);font-size:var(--fs-sec)}
+  .ev-stk-runs td:nth-child(5){grid-column:1/2}
+  .ev-stk-runs td:nth-child(6){grid-column:2/3;justify-self:end;font-size:var(--fs-sec);color:var(--ink-2)}
+  .ev-stk-reg td:nth-child(1){grid-area:1/1}
+  .ev-stk-reg td:nth-child(7){grid-area:1/2;justify-self:end}
+  .ev-stk-reg td:nth-child(2){grid-area:2/1}
+  .ev-stk-reg td:nth-child(3){grid-area:2/2;justify-self:end}
+  .ev-stk-reg td:nth-child(4),.ev-stk-reg td:nth-child(5),.ev-stk-reg td:nth-child(6){grid-column:1/-1;font-size:var(--fs-sec);color:var(--ink-2)}
+  .ev-stk-reg td:nth-child(5) .ev-ph{margin-right:6px}
+  .ev-stk-mats td:nth-child(1){grid-area:1/1}
+  .ev-stk-mats td:nth-child(4){grid-area:1/2;justify-self:end}
+  .ev-stk-mats td:nth-child(2),.ev-stk-mats td:nth-child(3){grid-column:1/-1}
+}

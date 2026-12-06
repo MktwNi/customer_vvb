@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SAMPLE_MATS, sampleOrders, sampleRuns } from './event';
 import {
-  CHECK_CSV_HEAD, addCheck, bareName, checkCsv, clearChecks, docLinks, findByContact, formMiss, inFor, inToday, loadChecks, maskEmail, normContact, okPhone,
+  CHECK_CSV_HEAD, addCheck, bareName, bkkHhmm, checkCsv, clearChecks, docLinks, findByContact, formMiss, inFor, inToday, loadChecks, maskEmail, normContact, okPhone,
   parsePass, partAt, partTh, passHash, passKey, passLink, passState, phoneTh, runDays, runPeople, sampleDesk, twoParts, type CiForm,
 } from './evCheckin';
 
@@ -54,6 +54,11 @@ describe('a QR per run per day', () => {
     expect([partAt('08:40'), partAt('11:59'), partAt('12:00'), partAt('13:05')]).toEqual([0, 0, 1, 1]);
     expect(twoParts(r5)).toBe(true);
     expect(twoParts(runs.find((r) => r.id === 'x1')!)).toBe(false);
+  });
+  it('a check-in by hand takes the time on the team\'s Bangkok clock, as the script does for a scan', () => {
+    expect(bkkHhmm(new Date('2027-02-04T05:12:00Z'))).toBe('12:12');
+    expect(bkkHhmm(new Date('2027-02-03T17:05:00Z'))).toBe('00:05');
+    expect(partAt(bkkHhmm(new Date('2027-02-04T04:59:00Z')))).toBe(0);
   });
 });
 

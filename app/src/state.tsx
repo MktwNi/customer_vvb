@@ -23,8 +23,8 @@ export interface UIState {
   /** งานที่ปรึกษา: its page, the project open on โครงการ, and เพิ่มโครงการ open ('' typed in, else the Sales Tracker
    *  job it starts from). */
   csPage: CsPage; csProj: string | null; csAdd: string | null;
-  /** คอร์สอบรม & Event (UAT): its page, the course run open on รุ่นอบรม, and that run's tab. */
-  evPage: EvPage; evBatch: string | null; evTab: EvTab;
+  /** คอร์สอบรม & Event (UAT): its page, the course run open on รุ่นอบรม, that run's tab, and สร้างรุ่นใหม่ open. */
+  evPage: EvPage; evBatch: string | null; evTab: EvTab; evAdd: boolean;
   /** The job whose YES this user just recorded and that lacks documents (components/WonDocs.tsx WonDialog). */
   wonDlg: string | null;
   f: Filters;
@@ -150,7 +150,7 @@ const initial = (): UIState => {
     tab,
     sys: sysOf(tab, sys0),
     csPage: CS_PAGES.includes(s.csPage as CsPage) ? (s.csPage as CsPage) : 'dash', csProj: null, csAdd: null, wonDlg: null,
-    evPage: EV_PAGES.includes(s.evPage as EvPage) ? (s.evPage as EvPage) : 'dash', evBatch: null, evTab: 'ov',
+    evPage: EV_PAGES.includes(s.evPage as EvPage) ? (s.evPage as EvPage) : 'dash', evBatch: null, evTab: 'ov', evAdd: false,
     f: { ...EMPTY_FILTERS, view, sort: view === 'cert' ? 'ap' : 'default' },
     page: 0, sel: null, dTab: 'info', sched: null,
     oInd: '', oProv: '', oExpM: '', oFy: '', oSt: '',
@@ -197,6 +197,8 @@ export function AppProvider({ engine, children }: { engine: GccEngine; children:
         if (n.tab !== s.tab && !('sys' in patch)) n.sys = sysOf(n.tab, s.sys);
         // เพิ่มโครงการ is a panel of งานที่ปรึกษา: another page closes it
         if (n.tab !== s.tab && !('csAdd' in patch)) n.csAdd = null;
+        // and สร้างรุ่นใหม่ of คอร์สอบรม
+        if (n.tab !== s.tab && !('evAdd' in patch)) n.evAdd = false;
         // another deal (or none): its panel opens at the top, not at the plan editor of the last one
         if (n.deal !== s.deal && !('dpPlan' in patch)) n.dpPlan = '';
         // opening a deal or a person makes it the one marked in its list

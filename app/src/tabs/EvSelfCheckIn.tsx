@@ -65,7 +65,7 @@ export function SelfCheckIn({ pass, now, desk }: { pass: Pass; now?: Date; desk?
     );
 
   const R = run.v;
-  const part = R.two ? partAt(hhmm(now || new Date())) : 0;
+  const part = !R.two ? 0 : R.part ?? partAt(hhmm(now || new Date()));
   const session = partTh(R.two, part, R.time);
   // a real run's QR outside its day and hours: nothing to fill in (a sample's can still be tried)
   const shut = R.st !== 'ok' && !R.sample;
