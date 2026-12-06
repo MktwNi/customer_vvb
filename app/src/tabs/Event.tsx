@@ -1,0 +1,1271 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { scrollTop, useApp } from '../state';
+import { Icon } from '../components/icons';
+import { Kpi, Segmented, Status, type StatusKind } from '../components/ui';
+import { commitFocus, isTopDialog, useDialog } from '../components/useDialog';
+import { ProjTimeline, SpanPick, TaskRow, type GanttSpan } from './ConsultPages';
+import { dashTodo, dueWords, projectView, taskState, type Project, type TaskState } from '../lib/consult';
+import { TH_M, addDays, daysBetween, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
+import {
+  ASSET_STAGES, LEAD_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL, SAMPLE_LEADS,
+  SAMPLE_PROMO, SAMPLE_SOURCES, WHT_RATE, WHT_TH, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, stepDates, tWords, whtOf,
+  type EvMode, type Lead, type Order, type PayState, type Run, type RunStatus, type WhtState,
+} from '../lib/event';
+import type { EvPage, EvTab } from '../lib/systems';
+
+/**
+ * คอร์สอบรม & Event, a system of its own (lib/systems.ts; owner, Dec 2569: the training courses GCC runs, "มีคน
+ * ลงทะเบียน มีคนเข้ามาอบรม มีการจัดที่นั่ง มีการวางเอกสาร มี QR Code ... online ด้วย ... อินโฟโปรโมท ยิงแอด"; the
+ * prototype taken into the app: "ลองทำเข้า UAT ให้หน่อย"). Its menu (components/Sidebar EV_NAV) opens ภาพรวม, รุ่นอบรม
+ * (a run with its tabs: ผู้สมัคร, การเข้าเรียน, ผังที่นั่ง, เอกสาร, หลังอบรม, Checklist และงบ, ตั้งค่ารุ่น), ปฏิทินอบรม
+ * (and every run's plan on one time line), เช็กอินวันงาน, แผนโปรโมต, แคมเปญและลิงก์สมัคร, ผู้เรียนทั้งหมด,
+ * ส่งต่อฝ่ายขาย and หลักสูตรและแม่แบบ.
+ *
+ * Phase 1: the UAT copy only, sample runs only (lib/event.ts), said on every page; nothing is kept. A run's plan is its
+ * checklist counted from its dates (runPlan), the same shape as a consulting project's, so Master Plan reads it too.
+ */
+export function Event() {
+  const { ui, set } = useApp();
+  const today = todayISO();
+  const runs = useMemo(() => sampleRuns(today), [today]);
+  const plans = useMemo(() => samplePlans(today), [today]);
+  const orders = useMemo(() => sampleOrders(), []);
+  const page = ui.evPage;
+  const run = page === 'batches' && ui.evBatch ? runs.find((r) => r.id === ui.evBatch) || null : null;
+  const openRun = (id: string | null, tab: EvTab = 'ov') => {
+    set({ evPage: 'batches', evBatch: id, evTab: tab });
+    scrollTop();
+  };
+  const goPage = (p: EvPage) => {
+    set({ evPage: p, evBatch: null });
+    scrollTop();
+  };
+  const ctx: Ctx = { today, runs, plans, orders, openRun, goPage };
+  return (
+    <div className="ev">
+      <div className="ev-sample" role="note">
+        <span><b>ข้อมูลตัวอย่าง</b> ระบบคอร์สอบรมยังไม่เก็บข้อมูลจริง ทุกหน้าจึงแสดงรุ่นตัวอย่างไว้ให้ลองใช้ ชื่อบริษัท ผู้เรียน และตัวเลขทั้งหมดสมมติขึ้น</span>
+      </div>
+      {page === 'dash' && <EvDash {...ctx} />}
+      {page === 'batches' && (run ? <RunPage {...ctx} r={run} tab={ui.evTab} setTab={(t) => set({ evTab: t })} /> : <Runs {...ctx} />)}
+      {page === 'cal' && <Calendar {...ctx} />}
+      {page === 'checkin' && <CheckIn {...ctx} />}
+      {page === 'promo' && <Promo {...ctx} />}
+      {page === 'ads' && <Ads {...ctx} />}
+      {page === 'people' && <People {...ctx} />}
+      {page === 'leads' && <Leads />}
+      {page === 'courses' && <Courses {...ctx} />}
+    </div>
+  );
+}
+
+interface Ctx {
+  today: string; runs: Run[]; plans: Project[]; orders: Order[];
+  openRun: (id: string | null, tab?: EvTab) => void; goPage: (p: EvPage) => void;
+}
+
+// ---------------------------------------------------------------- pieces
+
+const RUN_KIND: Record<RunStatus, StatusKind> = { draft: 'todo', open: 'doing', full: 'wait', closed: 'wait', done: 'closed', cancel: 'closed' };
+const PAY_KIND: Record<PayState, StatusKind> = { reg: 'todo', invoiced: 'wait', paid: 'done', late: 'urgent', wait: 'todo', cancel: 'closed' };
+const WHT_KIND: Record<WhtState, StatusKind> = { got: 'done', wait: 'urgent', none: 'todo', later: 'todo' };
+const TASK_KIND: Record<TaskState, StatusKind> = { done: 'done', late: 'urgent', going: 'doing', todo: 'todo' };
+const TASK_TH: Record<TaskState, string> = { done: 'เสร็จ', late: 'เลยกำหนด', going: 'กำลังทำ', todo: 'ยังไม่เริ่ม' };
+const MODE_CHIP: Record<EvMode, string> = { onsite: 'chip pick', online: 'chip info', hybrid: 'chip warn' };
+const live = (r: Run) => r.status === 'open' || r.status === 'full' || r.status === 'closed';
+const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
+
+/** "14–15 ม.ค. 2570", "4 มี.ค. 2570", "30 ม.ค. – 2 ก.พ. 2570": a run's days. */
+export function spanTh(start: string, end: string) {
+  if (start === end) return isoTh(start);
+  if (start.slice(0, 7) === end.slice(0, 7)) return `${+start.slice(8)}–${isoTh(end)}`;
+  return `${dmTh(start)} – ${isoTh(end)}`;
+}
+/** "อีก 40 วัน", "วันนี้", "จบไปแล้ว 3 วัน". */
+export function whenWords(r: Pick<Run, 'start' | 'end'>, today: string) {
+  if (today < r.start) return `อีก ${daysBetween(today, r.start)} วัน`;
+  if (today <= r.end) return 'วันนี้';
+  return `จบไปแล้ว ${daysBetween(r.end, today)} วัน`;
+}
+
+function Head({ title, sub, right, crumb }: { title: string; sub?: ReactNode; right?: ReactNode; crumb?: ReactNode }) {
+  return (
+    <div className="ev-h">
+      <div className="ev-h-t">
+        {crumb && <div className="ev-crumb">{crumb}</div>}
+        <h1>{title}</h1>
+        {sub && <p>{sub}</p>}
+      </div>
+      {right && <div className="ev-acts">{right}</div>}
+    </div>
+  );
+}
+function Card({ title, sub, link, children, flush, id }: { title?: string; sub?: ReactNode; link?: ReactNode; children: ReactNode; flush?: boolean; id?: string }) {
+  return (
+    <section className={'card ev-card' + (flush ? ' flush' : '')} aria-labelledby={title ? id : undefined}>
+      {title && (
+        <div className="ev-sec">
+          <h2 id={id}>{title}</h2>
+          {sub && <span className="ev-sec-sub">{sub}</span>}
+          {link && <span className="ev-sec-link">{link}</span>}
+        </div>
+      )}
+      {children}
+    </section>
+  );
+}
+const Mode = ({ m }: { m: EvMode }) => <span className={MODE_CHIP[m]}>{MODE_TH[m]}</span>;
+function Seats({ r }: { r: Run }) {
+  return (
+    <span className="ev-mt">
+      <span className="ev-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, pct(r.reg, r.seats))}%` }} /></span>
+      <span>{fmtN(r.reg)}/{fmtN(r.seats)} · ชำระ {fmtN(r.paid)}</span>
+    </span>
+  );
+}
+function Bars({ rows, unit = '' }: { rows: [string, number][]; unit?: string }) {
+  const max = Math.max(1, ...rows.map(([, v]) => v));
+  return (
+    <div className="ev-bars">
+      {rows.map(([l, v]) => (
+        <div className="ev-bar" key={l}>
+          <span>{l}</span>
+          <span className="ev-tr" aria-hidden="true"><i style={{ width: `${Math.max(2, (v / max) * 100)}%` }} /></span>
+          <span className="ev-v">{fmtN(v)}{unit}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+/** A funnel: its first step as words (visits are many times the rest), the others as bars of the registrations, each
+ *  with its share of them. */
+function Funnel({ rows }: { rows: [string, number][] }) {
+  const [[l0, v0], [l1, v1], ...rest] = rows;
+  return (
+    <div className="ev-stack">
+      <p className="ev-note">{l0} <b className="ev-nm">{fmtN(v0)}</b> ครั้ง · {l1} {fmtN(v1)} คน ({((v1 / Math.max(1, v0)) * 100).toFixed(1)}%)</p>
+      <div className="ev-bars">
+        {[[l1, v1] as [string, number], ...rest].map(([l, v]) => (
+          <div className="ev-bar" key={l}>
+            <span>{l}</span>
+            <span className="ev-tr" aria-hidden="true"><i style={{ width: `${Math.max(2, (v / Math.max(1, v1)) * 100)}%` }} /></span>
+            <span className="ev-v">{fmtN(v)} · {pct(v, v1)}%</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Check({ on, children }: { on: boolean; children: ReactNode }) {
+  return (
+    <span className="ev-ck">
+      <span className={'ev-ckb' + (on ? ' on' : '')} aria-hidden="true">{on && <Icon name="check" size={14} />}</span>
+      <span>{children}<span className="sr-only">{on ? ' (ใช่)' : ' (ไม่)'}</span></span>
+    </span>
+  );
+}
+function DateBlock({ iso }: { iso: string }) {
+  return (
+    <span className="ev-date" aria-hidden="true">
+      <b>{+iso.slice(8)}</b>
+      <small>{TH_M[+iso.slice(5, 7) - 1]}</small>
+    </span>
+  );
+}
+
+// ---------------------------------------------------------------- ภาพรวม
+
+function EvDash({ today, runs, plans, openRun, goPage }: Ctx) {
+  const open = runs.filter(live);
+  const reg = open.reduce((n, r) => n + r.reg, 0), paid = open.reduce((n, r) => n + r.paid, 0);
+  const got = open.reduce((n, r) => n + r.revenue, 0), due = open.reduce((n, r) => n + r.due, 0);
+  const left = open.reduce((n, r) => n + Math.max(0, r.seats - r.reg), 0);
+  const eb = open.map((r) => r.price.earlyEnd).filter((d) => d >= today).sort()[0];
+  const won = SAMPLE_LEADS.filter((l) => l.state === 'won').length;
+  const coming = runs.filter((r) => r.end >= today).sort((a, b) => a.start.localeCompare(b.start));
+  // late, then due in the next two weeks (a run's steps come a few at a time: a week ahead is often empty)
+  const { late } = dashTodo(plans, today);
+  const soon = plans
+    .filter((p) => p.status === 'going')
+    .flatMap((p) => p.phases.flatMap((ph) => ph.tasks.map((t) => ({ p, ph, t }))))
+    .filter((x) => x.t.pr < 1 && x.t.end >= today && x.t.end <= addDays(today, 14))
+    .sort((a, b) => a.t.end.localeCompare(b.t.end) || a.p.name.localeCompare(b.p.name, 'th'));
+  const todo = [...late, ...soon];
+  return (
+    <>
+      <Head
+        title="ภาพรวมคอร์สอบรม"
+        sub={`${isoTh(today)} · รุ่นที่เปิดรับสมัครและกำลังจะจัด และงานที่ต้องทำก่อนวันอบรม`}
+        right={<button type="button" className="btn pri" onClick={() => openRun('r5', 'set')}>สร้างรุ่นใหม่</button>}
+      />
+      <div className="kpis">
+        <Kpi hero label="ผู้สมัคร รุ่นที่เปิดอยู่" value={fmtN(reg)} unit="คน" foot={<>ชำระแล้ว <b>{fmtN(paid)}</b> · <span className="warn">ค้างจ่าย {fmtN(reg - paid)}</span></>} />
+        <Kpi label="รายได้ที่รับแล้ว" value={fmtN(got)} unit="บาท" foot={<>รอรับ <b>{fmtN(due)}</b> บาท</>} />
+        <Kpi label="ที่นั่งว่าง" value={fmtN(left)} unit="ที่" foot={<>จาก {fmtN(open.length)} รุ่น{eb && <> · <span className="bad">Early bird ปิดอีก {daysBetween(today, eb)} วัน</span></>}</>} />
+        <Kpi label="Lead จากคอร์ส ปีนี้" value={fmtN(SAMPLE_LEADS.length)} unit="บริษัท" foot={<>ปิดดีลแล้ว <b>{fmtN(won)}</b> · <button type="button" className="lnk" onClick={() => goPage('leads')}>ดูทั้งหมด</button></>} />
+      </div>
+      <div className="ev-g2">
+        <Card title="รุ่นที่กำลังจะถึง" id="ev-coming" link={<button type="button" className="lnk" onClick={() => goPage('batches')}>ดูทุกรุ่น</button>}>
+          <div className="ev-list">
+            {coming.slice(0, 4).map((r) => (
+              <button type="button" key={r.id} className="ev-li ev-li-btn" onClick={() => openRun(r.id)}>
+                <DateBlock iso={r.start} />
+                <span className="ev-grow">
+                  <b className="ev-nm">{r.name}</b>
+                  <small className="ev-t2">{spanTh(r.start, r.end)} · {r.venue} · {whenWords(r, today)}</small>
+                </span>
+                <Mode m={r.mode} />
+                <Seats r={r} />
+                <span className="ev-stw"><Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></span>
+              </button>
+            ))}
+          </div>
+        </Card>
+        <Card title="ต้องทำตอนนี้" id="ev-todo" sub="เลยกำหนด และครบกำหนดใน 14 วัน ทุกรุ่น">
+          {todo.length ? (
+            <div className="csx-list">
+              {todo.slice(0, 6).map((x) => <TaskRow key={x.p.id + x.t.wbs} x={x} today={today} openP={(id) => openRun(id, 'task')} />)}
+            </div>
+          ) : (
+            <p className="ev-empty">ไม่มีงานเลยกำหนดหรือครบกำหนดใน 14 วัน</p>
+          )}
+          {todo.length > 6 && <p className="ev-note">อีก {fmtN(todo.length - 6)} งาน ดูได้ที่ Checklist ของแต่ละรุ่น และใน Master Plan</p>}
+        </Card>
+      </div>
+      <div className="ev-g2e">
+        <Card title="จากคนเห็นโฆษณา ถึงดีลที่ปรึกษา" id="ev-funnel" sub="รุ่นที่จบแล้วในปีนี้">
+          <Funnel rows={SAMPLE_FUNNEL} />
+        </Card>
+        <Card title="ผู้สมัครมาจากไหน" id="ev-src" sub="รุ่นที่เปิดอยู่ · จากลิงก์และโค้ดส่วนลดแยกช่องทาง">
+          <Bars rows={SAMPLE_SOURCES} unit=" คน" />
+        </Card>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- รุ่นอบรม
+
+type RunF = 'all' | 'open' | 'draft' | 'done';
+function Runs({ today, runs, openRun, goPage }: Ctx) {
+  const [f, setF] = useState<RunF>('all');
+  const n = (g: RunF) => runs.filter((r) => g === 'all' || (g === 'open' ? live(r) : g === 'draft' ? r.status === 'draft' : r.status === 'done')).length;
+  const shown = runs.filter((r) => f === 'all' || (f === 'open' ? live(r) : f === 'draft' ? r.status === 'draft' : r.status === 'done'));
+  return (
+    <>
+      <Head
+        title="รุ่นอบรม"
+        sub="หนึ่งแถวคือหนึ่งรุ่น กดเพื่อเปิดผู้สมัคร การเข้าเรียน ที่นั่ง เอกสาร และ Checklist ของรุ่น"
+        right={
+          <>
+            <button type="button" className="btn" onClick={() => goPage('cal')}><Icon name="plan" size={18} />ปฏิทิน</button>
+            <button type="button" className="btn" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง"><Icon name="copy" size={18} />Clone รุ่นก่อน</button>
+            <button type="button" className="btn pri" onClick={() => openRun('r5', 'set')}>สร้างรุ่นใหม่</button>
+          </>
+        }
+      />
+      <Segmented
+        label="สถานะรุ่น"
+        value={f}
+        onChange={setF}
+        options={[{ v: 'all', label: 'ทั้งหมด', n: n('all') }, { v: 'open', label: 'เปิดรับสมัคร', n: n('open') }, { v: 'draft', label: 'ร่าง', n: n('draft') }, { v: 'done', label: 'จบแล้ว', n: n('done') }]}
+      />
+      <div className="card ev-tw">
+        <table className="ev-tbl">
+          <thead>
+            <tr><th>รุ่น</th><th>วันที่</th><th>รูปแบบ</th><th>สถานที่</th><th>ที่นั่ง</th><th className="num">รายได้ (บาท)</th><th>สถานะ</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((r) => (
+              <tr key={r.id} className="ev-click" onClick={() => openRun(r.id)}>
+                <td><button type="button" className="lnk ev-nm" onClick={(ev) => (ev.stopPropagation(), openRun(r.id))}>{r.name}</button><small className="ev-t2">{r.code}</small></td>
+                <td>{spanTh(r.start, r.end)}<small className="ev-t2">{whenWords(r, today)}</small></td>
+                <td><Mode m={r.mode} /></td>
+                <td>{r.venue}</td>
+                <td><Seats r={r} /></td>
+                <td className="num">{fmtN(r.revenue)}</td>
+                <td><Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+const TABS: [EvTab, string][] = [['ov', 'ภาพรวม'], ['reg', 'ผู้สมัคร'], ['att', 'การเข้าเรียน'], ['seat', 'ผังที่นั่ง'], ['doc', 'เอกสาร'], ['post', 'หลังอบรม'], ['task', 'Checklist และงบ'], ['set', 'ตั้งค่ารุ่น']];
+
+function RunPage(props: Ctx & { r: Run; tab: EvTab; setTab: (t: EvTab) => void }) {
+  const { r, tab, setTab, today, openRun, goPage, plans, orders } = props;
+  const plan = plans.find((p) => p.id === r.id)!;
+  const os = orders.filter((o) => o.run === r.id);
+  const open = projectView(plan, today);
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    void navigator.clipboard?.writeText(`https://gcc.example/course/${r.code.toLowerCase()}?utm_source=share`).catch(() => undefined);
+    setCopied(true);
+  };
+  const n: Partial<Record<EvTab, number>> = { reg: r.reg, task: open.total - open.done };
+  return (
+    <>
+      <Head
+        crumb={<><button type="button" className="lnk" onClick={() => openRun(null)}>รุ่นอบรม</button> / {r.code}</>}
+        title={r.name}
+        sub={`${spanTh(r.start, r.end)} · ${r.time} · ${r.venue} · ${whenWords(r, today)}`}
+        right={
+          <>
+            <button type="button" className="btn" onClick={copy}><Icon name="link" size={18} />{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์สมัคร'}</button>
+            <button type="button" className="btn" onClick={() => goPage('checkin')}><Icon name="qr" size={18} />เปิดหน้าเช็กอิน</button>
+            <button type="button" className="btn pri" onClick={() => goPage('promo')}>แผนโปรโมต</button>
+          </>
+        }
+      />
+      <div className="utabs" role="tablist" aria-label="ส่วนของรุ่น">
+        {TABS.map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)}>
+            {l}
+            {n[k] != null && n[k]! > 0 && <span className="n">{fmtN(n[k]!)}</span>}
+          </button>
+        ))}
+      </div>
+      <div role="tabpanel" className="ev-panel">
+        {tab === 'ov' && <RunOverview r={r} os={os} plan={plan} today={today} setTab={setTab} />}
+        {tab === 'reg' && <Registrations r={r} os={os} />}
+        {tab === 'att' && <Attendance r={r} os={os} today={today} goPage={goPage} />}
+        {tab === 'seat' && <SeatPlan r={r} os={os} />}
+        {tab === 'doc' && <Docs r={r} today={today} />}
+        {tab === 'post' && <AfterRun r={r} today={today} />}
+        {tab === 'task' && <Checklist r={r} plan={plan} today={today} />}
+        {tab === 'set' && <RunSettings r={r} />}
+      </div>
+    </>
+  );
+}
+
+function NoOrders() {
+  return <p className="ev-empty card ev-card">รุ่นตัวอย่างนี้ไม่มีรายชื่อผู้สมัคร ดูตัวอย่างรายชื่อได้ที่ CFO พื้นฐาน รุ่น 5</p>;
+}
+
+function RunOverview({ r, os, plan, today, setTab }: { r: Run; os: Order[]; plan: Project; today: string; setTab: (t: EvTab) => void }) {
+  const cost = r.budget.reduce((n, b) => n + b.actual, 0);
+  const each = r.price.normal || 1;
+  const even = Math.ceil(r.budget.reduce((n, b) => n + b.plan, 0) / each);
+  const c = orderCounts(os);
+  const late = os.filter((o) => o.pay === 'late');
+  const noEn = os.flatMap((o) => o.people).filter((p) => !p.en).length;
+  const v = projectView(plan, today);
+  const days = [...new Set(r.agenda.map((a) => a.day))].filter((d) => d <= Math.max(1, daysBetween(r.start, r.end) + 1));
+  return (
+    <div className="ev-stack">
+      <div className="kpis">
+        <Kpi hero label="ผู้สมัคร" value={fmtN(r.reg)} unit={`/ ${fmtN(r.seats)} ที่`} foot={<>ชำระแล้ว <b>{fmtN(r.paid)}</b> · <span className="warn">ค้างจ่าย {fmtN(r.reg - r.paid)}</span></>} />
+        <Kpi label="รายได้ที่รับแล้ว" value={fmtN(r.revenue)} unit="บาท" foot={<>รอรับ <b>{fmtN(r.due)}</b> บาท</>} />
+        <Kpi label="ต้นทุนถึงวันนี้" value={fmtN(cost)} unit="บาท" foot={<>จุดคุ้มทุน <b>{fmtN(even)} คน</b> · {r.paid >= even ? <span className="ok">ผ่านแล้ว</span> : <span className="warn">ยังขาด {fmtN(even - r.paid)} คน</span>}</>} />
+        <Kpi label="คาดว่ามาจริง" value={`~${fmtN(Math.round(r.reg * 0.83))}`} unit="คน" foot="ใช้อัตราไม่มา 17% ของคอร์สเสียเงิน" />
+      </div>
+      <div className="ev-g2">
+        <Card title="กำหนดการ" id="ev-agenda" link={<button type="button" className="lnk" onClick={() => setTab('set')}>แก้ไข</button>}>
+          <div className="ev-list ev-agenda">
+            {days.map((d) => (
+              <div key={d} className="ev-day">
+                <span className="chip pick">วันที่ {d} · {dmTh(addDays(r.start, d - 1))}</span>
+                {r.agenda.filter((a) => a.day === d).map((a) => (
+                  <div className="ev-li" key={a.time + a.title}>
+                    <span className="ev-tm">{a.time}</span>
+                    <span className="ev-grow">{a.title}{a.who && <small className="ev-t2">{a.who}</small>}</span>
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Card>
+        <div className="ev-stack">
+          <Card title="ต้องตาม" id="ev-follow">
+            {os.length ? (
+              <div className="ev-list">
+                {[
+                  ['urgent', 'ค้างจ่ายเลยกำหนด', `${fmtN(late.length)} บริษัท · ${fmtN(late.reduce((n, o) => n + o.amount, 0))} บาท`] as const,
+                  ['urgent', 'ยังไม่ได้หนังสือหัก ณ ที่จ่าย', `${fmtN(c.wht)} บริษัท`] as const,
+                  ['wait', 'ยังไม่กรอกชื่อภาษาอังกฤษ', `${fmtN(noEn)} คน · ใช้ในใบประกาศ`] as const,
+                  ['wait', 'Waitlist รอที่นั่ง', `${fmtN(c.wait)} คน`] as const,
+                ].map(([k, a, b]) => (
+                  <div className="ev-li" key={a}>
+                    <span className="ev-grow"><Status kind={k}>{a}</Status><small className="ev-t2">{b}</small></span>
+                    <button type="button" className="lnk" onClick={() => setTab('reg')}>ดู</button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="ev-empty">ยังไม่มีเรื่องต้องตาม</p>
+            )}
+          </Card>
+          <Card title="แผนงานของรุ่น" id="ev-plan" sub={`เสร็จ ${fmtN(v.done)} จาก ${fmtN(v.total)} งาน`} link={<button type="button" className="lnk" onClick={() => setTab('task')}>Checklist</button>}>
+            <div className="ev-list">
+              {v.phases.map((ph) => (
+                <div className="ev-li" key={ph.no}>
+                  <span className="ev-grow"><b className="ev-nm">{ph.no}. {ph.name}</b><small className="ev-t2">{tWords(ph.from, r.start, r.end)} ถึง {tWords(ph.to, r.start, r.end)} · {dmTh(ph.from)} ถึง {dmTh(ph.to)}</small></span>
+                  <Status kind={ph.state === 'done' ? 'done' : ph.state === 'now' ? 'doing' : 'todo'}>{ph.state === 'done' ? 'เสร็จ' : ph.state === 'now' ? `${pct(ph.pct, 1)}%` : 'ยังไม่เริ่ม'}</Status>
+                </div>
+              ))}
+            </div>
+            {v.late.length > 0 && <p className="ev-note bad">เลยกำหนด {fmtN(v.late.length)} งาน: {v.late.map((t) => `${t.wbs} ${t.name}`).join(', ')}</p>}
+          </Card>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+type RegF = 'all' | 'due' | 'paid' | 'wht' | 'wait';
+function Registrations({ r, os }: { r: Run; os: Order[] }) {
+  const [f, setF] = useState<RegF>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (!os.length) return <NoOrders />;
+  const c = orderCounts(os);
+  const keep = (o: Order) =>
+    f === 'all' ? o.pay !== 'wait' && o.pay !== 'cancel' : f === 'due' ? o.pay === 'invoiced' || o.pay === 'late' || o.pay === 'reg' : f === 'paid' ? o.pay === 'paid' : f === 'wht' ? o.wht === 'wait' : o.pay === 'wait';
+  const shown = os.filter(keep);
+  const o = os.find((x) => x.id === openId) || null;
+  return (
+    <div className="ev-stack">
+      <div className="pg-row">
+        <Segmented
+          label="ผู้สมัคร"
+          value={f}
+          onChange={setF}
+          options={[
+            { v: 'all', label: 'ทั้งหมด', n: c.all },
+            { v: 'due', label: 'ค้างจ่าย', n: c.due, od: true },
+            { v: 'paid', label: 'ชำระแล้ว', n: c.paid },
+            { v: 'wht', label: 'รอหนังสือหัก ณ ที่จ่าย', n: c.wht, od: true },
+            { v: 'wait', label: 'Waitlist', n: c.wait },
+          ]}
+        />
+        <div className="ev-acts">
+          <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง"><Icon name="download" size={18} />ส่งออก</button>
+          <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">ส่งอีเมลยืนยันและ QR</button>
+        </div>
+      </div>
+      <div className="card ev-tw">
+        <table className="ev-tbl">
+          <thead>
+            <tr><th>ผู้จ่าย</th><th>ผู้เรียน</th><th className="num">ยอด (บาท)</th><th>เอกสาร</th><th>หัก ณ ที่จ่าย</th><th>มาจาก</th><th>สถานะ</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((x) => (
+              <tr key={x.id} className="ev-click" onClick={() => setOpenId(x.id)}>
+                <td>
+                  <button type="button" className="lnk ev-nm" onClick={(ev) => (ev.stopPropagation(), setOpenId(x.id))}>{x.payer}</button>
+                  <small className="ev-t2">{x.gcc || (x.juristic ? <span className="ev-warn">ยังไม่ผูกกับฐานลูกค้า</span> : 'บุคคลธรรมดา')}</small>
+                </td>
+                <td>{fmtN(x.people.length)} คน</td>
+                <td className="num">{fmtN(x.amount)}</td>
+                <td>{x.doc || '—'}</td>
+                <td><Status kind={WHT_KIND[x.wht]}>{WHT_TH[x.wht]}</Status></td>
+                <td>{x.src}</td>
+                <td><Status kind={PAY_KIND[x.pay]}>{PAY_TH[x.pay]}</Status></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!shown.length && <p className="ev-empty ev-pad">ไม่มีผู้สมัครในกลุ่มนี้</p>}
+      </div>
+      <p className="ev-note">หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อดูผู้เรียน ข้อมูลออกใบกำกับภาษี และความยินยอม PDPA · ตัวอย่างนี้แสดงผู้สมัครบางส่วน {fmtN(c.all)} จาก {fmtN(r.reg)} คนของ {r.name}</p>
+      {o && <OrderPanel o={o} onClose={() => setOpenId(null)} />}
+    </div>
+  );
+}
+
+function OrderPanel({ o, onClose }: { o: Order; onClose: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useDialog(ref, { focus: 'dialog' });
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const kd = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !isTopDialog(ref.current)) return;
+      ev.stopPropagation();
+      commitFocus();
+      close.current();
+    };
+    document.addEventListener('keydown', kd, true);
+    return () => document.removeEventListener('keydown', kd, true);
+  }, []);
+  const wht = whtOf(o);
+  return (
+    <>
+      <div className="ev-dr-back" onClick={onClose} />
+      <aside ref={ref} className="ev-drawer" role="dialog" aria-modal="true" aria-label={o.payer} tabIndex={-1}>
+        <div className="ev-dr-h">
+          <div className="ev-grow">
+            <b className="ev-dr-t">{o.payer}</b>
+            <small className="ev-t2">{o.gcc || 'ยังไม่ผูกกับฐานลูกค้า'} · {fmtN(o.people.length)} คน · {fmtN(o.amount)} บาท</small>
+          </div>
+          <button type="button" className="dlg-x" onClick={onClose} aria-label="ปิด"><Icon name="close" size={18} /></button>
+        </div>
+        <div className="ev-dr-b">
+          <div>
+            <h3 className="ev-h3">ผู้เรียน</h3>
+            <div className="ev-list">
+              {o.people.map((p) => (
+                <div className="ev-li" key={p.name}>
+                  <span className="ev-ava" aria-hidden="true">{p.name.replace('คุณ', '').trim().slice(0, 1)}</span>
+                  <span className="ev-grow">
+                    <b className="ev-nm">{p.name}</b>
+                    <small className="ev-t2">{p.role} · ใบประกาศ: {p.en || <span className="ev-warn">ยังไม่กรอกชื่อภาษาอังกฤษ</span>}{p.online ? ' · เรียนออนไลน์' : ''}</small>
+                  </span>
+                  <span className="chip">{p.table ? `โต๊ะ ${p.table}` : 'ยังไม่จัดที่นั่ง'}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="ev-box">
+            <h3 className="ev-h3">ออกใบกำกับภาษี</h3>
+            <dl className="ev-kv">
+              <dt>ประเภท</dt><dd>{o.juristic ? 'นิติบุคคล · สำนักงานใหญ่' : 'บุคคลธรรมดา'}</dd>
+              <dt>เลขผู้เสียภาษี</dt><dd>{o.juristic ? 'ตามหนังสือรับรองบริษัท' : 'ตามบัตรประชาชน'}</dd>
+              <dt>ผู้ติดต่อบัญชี</dt><dd>บันทึกในระบบเมื่อเก็บข้อมูลจริง</dd>
+            </dl>
+          </div>
+          <div className="ev-box">
+            <h3 className="ev-h3">การชำระเงิน</h3>
+            <dl className="ev-kv">
+              <dt>ยอดก่อน VAT</dt><dd>{fmtN(o.amount)} บาท</dd>
+              <dt>หัก ณ ที่จ่าย {Math.round(WHT_RATE * 100)}%</dt><dd>{o.juristic ? <>{fmtN(wht)} บาท · <Status kind={WHT_KIND[o.wht]}>{WHT_TH[o.wht]}</Status></> : 'ไม่หัก (บุคคลธรรมดา)'}</dd>
+              <dt>เอกสาร</dt><dd>{o.doc || 'ยังไม่ออก'} · <Status kind={PAY_KIND[o.pay]}>{PAY_TH[o.pay]}</Status></dd>
+              <dt>มาจาก</dt><dd>{o.src}</dd>
+            </dl>
+          </div>
+          <div className="ev-box">
+            <h3 className="ev-h3">ความยินยอม (PDPA)</h3>
+            <div className="ev-cks">
+              <Check on={o.consent.course}>ใช้ข้อมูลเพื่อจัดอบรมและออกใบประกาศ</Check>
+              <Check on={o.consent.news}>รับข่าวคอร์สถัดไปทางอีเมลหรือ LINE</Check>
+              <Check on={o.consent.sales}>ให้ฝ่ายขายติดต่อเรื่องที่ปรึกษาหรือทวนสอบ</Check>
+            </div>
+            <small className="ev-t2">บันทึกจากหน้าสมัคร พร้อมฉบับของข้อความยินยอม</small>
+          </div>
+          <p className="ev-note">เปลี่ยนตัวผู้เรียน โอนไปรุ่นถัดไป และยกเลิกหรือคืนเงิน ทำได้เมื่อระบบเก็บรุ่นจริง</p>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+const SESSIONS = (r: Run) => {
+  const days = daysBetween(r.start, r.end) + 1;
+  const half = r.hours <= 3;
+  return Array.from({ length: days }, (_, i) => (half ? [`วัน ${i + 1}`] : [`วัน ${i + 1} เช้า`, `วัน ${i + 1} บ่าย`])).flat();
+};
+/** A sample attendance: the same for the same person (made from their name), some late, one out early, one online. */
+function sampleAtt(name: string, k: number, online: boolean): { cells: string[]; pct: number } {
+  const seed = [...name].reduce((n, ch) => n + ch.charCodeAt(0), 0);
+  const cells = Array.from({ length: k }, (_, i) => {
+    if (online) return `${(2.6 + ((seed + i) % 6) / 10).toFixed(1)} ชม.`;
+    const v = (seed + i * 7) % 13;
+    return v === 0 ? 'ขาด' : v === 1 ? 'สาย 09:22' : v === 2 && i % 2 === 1 ? 'ออก 14:30' : `${i % 2 ? '12' : '08'}:${String(35 + (v % 25)).padStart(2, '0')}`;
+  });
+  const miss = cells.filter((c) => c === 'ขาด').length, part = cells.filter((c) => c.startsWith('สาย') || c.startsWith('ออก')).length;
+  return { cells, pct: Math.round(100 - (miss * 100) / k - (part * 12) / k) };
+}
+
+function Attendance({ r, os, today, goPage }: { r: Run; os: Order[]; today: string; goPage: (p: EvPage) => void }) {
+  const ss = SESSIONS(r);
+  const [s, setS] = useState('all');
+  if (!os.length) return <NoOrders />;
+  const ppl = os.filter((o) => o.pay !== 'wait' && o.pay !== 'cancel').flatMap((o) => o.people.map((p) => ({ ...p, co: o.payer.replace(/^บริษัท |จำกัด.*$/g, '').trim() })));
+  const rows = ppl.map((p) => ({ p, a: sampleAtt(p.name, ss.length, !!p.online) }));
+  const at = (i: number) => rows.filter((x) => x.a.cells[i] !== 'ขาด').length;
+  const pass = rows.filter((x) => x.a.pct >= r.certPct).length;
+  return (
+    <div className="ev-stack">
+      {today < r.start && <p className="ev-note">ตารางนี้เติมเองจากการเช็กอินและรายงาน Zoom ในวันอบรม ภาพนี้แสดงตัวอย่างหน้าตา</p>}
+      <div className="pg-row">
+        <Segmented label="ช่วงอบรม" value={s} onChange={setS} options={[{ v: 'all', label: 'ทุกช่วง' }, ...ss.map((x, i) => ({ v: String(i), label: x }))]} />
+        <div className="ev-acts">
+          <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">นำเข้ารายงาน Zoom หรือ Teams</button>
+          <button type="button" className="btn pri sm" onClick={() => goPage('checkin')}><Icon name="qr" size={18} />เปิดหน้าเช็กอิน</button>
+        </div>
+      </div>
+      <div className="kpis">
+        <Kpi hero label={`มาแล้ว · ${s === 'all' ? ss[0] : ss[+s]}`} value={fmtN(at(s === 'all' ? 0 : +s))} unit={`/ ${fmtN(rows.length)}`} foot={<>ยังไม่มา <b>{fmtN(rows.length - at(s === 'all' ? 0 : +s))}</b></>} />
+        <Kpi label={`ผ่านเกณฑ์ ${r.certPct}%`} value={fmtN(pass)} unit="คน" foot={<>ไม่ถึงเกณฑ์ <b>{fmtN(rows.length - pass)}</b> คน</>} />
+        <Kpi label="Walk-in" value="1" unit="คน" foot="ชำระหน้างาน" />
+        <Kpi label="เรียนออนไลน์" value={fmtN(rows.filter((x) => x.p.online).length)} unit="คน" foot="นับชั่วโมงจากรายงาน Zoom" />
+      </div>
+      <div className="card ev-tw">
+        <table className="ev-tbl ev-mx">
+          <thead>
+            <tr><th>ผู้เรียน</th><th>บริษัท</th>{ss.map((x, i) => (s === 'all' || +s === i) && <th key={x} className="c">{x}</th>)}<th className="num">เข้าเรียน</th><th>ใบประกาศ</th></tr>
+          </thead>
+          <tbody>
+            {rows.map(({ p, a }) => (
+              <tr key={p.name}>
+                <td className="ev-nm">{p.name}{p.online && <small className="ev-t2">Zoom</small>}</td>
+                <td>{p.co}</td>
+                {a.cells.map((c, i) => (s === 'all' || +s === i) && <td key={i} className={'c ' + (c === 'ขาด' ? 'x' : c.startsWith('สาย') || c.startsWith('ออก') ? 'w' : 'y')}>{c}</td>)}
+                <td className="num">{a.pct}%</td>
+                <td><Status kind={a.pct >= r.certPct ? 'done' : 'urgent'}>{a.pct >= r.certPct ? 'ผ่าน' : `ไม่ถึง ${r.certPct}%`}</Status></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const CO_COLORS = ['#1F5BD8', '#0F766E', '#B45309', '#6D28D9', '#475569', '#B4235A', '#0E7490'];
+function SeatPlan({ r, os }: { r: Run; os: Order[] }) {
+  const [lay, setLay] = useState('group');
+  if (!os.length) return <NoOrders />;
+  const live = os.filter((o) => o.pay !== 'wait' && o.pay !== 'cancel');
+  const color = new Map(live.map((o, i) => [o.id, CO_COLORS[i % CO_COLORS.length]]));
+  const seated = live.flatMap((o) => o.people.filter((p) => p.table).map((p) => ({ ...p, o })));
+  const none = live.flatMap((o) => o.people.filter((p) => !p.table).map((p) => ({ ...p, o })));
+  const tables = Array.from({ length: 8 }, (_, i) => seated.filter((p) => p.table === i + 1));
+  const short = (o: Order) => o.payer.replace(/^บริษัท |จำกัด.*$|\(.*\)/g, '').trim();
+  return (
+    <div className="ev-stack">
+      <div className="pg-row">
+        <Segmented label="รูปแบบห้อง" value={lay} onChange={setLay} options={[{ v: 'group', label: 'กลุ่มโต๊ะ 6 คน' }, { v: 'class', label: 'Classroom' }, { v: 'u', label: 'U-shape' }, { v: 'theatre', label: 'Theatre' }]} />
+        <div className="ev-acts">
+          <button type="button" className="btn sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">จัดอัตโนมัติ: คละบริษัท</button>
+          <button type="button" className="btn pri sm" onClick={() => window.print()}><Icon name="print" size={18} />พิมพ์ผังและป้ายชื่อ</button>
+        </div>
+      </div>
+      {lay !== 'group' && <p className="ev-note">ตัวอย่างนี้แสดงผังแบบกลุ่มโต๊ะ ผังแบบอื่นใช้รายชื่อชุดเดียวกัน</p>}
+      <div className="ev-g2 wide">
+        <Card>
+          <div className="ev-stage">หน้าห้อง · วิทยากร · จอโปรเจกเตอร์ · {r.venue}</div>
+          <div className="ev-room">
+            {tables.map((t, i) => (
+              <div className="ev-table" key={i}>
+                <b>โต๊ะ {i + 1}<small className="ev-t2">{t.length}/6</small></b>
+                <div className="ev-seats">
+                  {Array.from({ length: 6 }, (_, k) => {
+                    const p = t[k];
+                    return p ? (
+                      <span key={k} className="ev-seat" style={{ background: color.get(p.o.id) }} title={`${p.name} · ${short(p.o)}`}>{p.name.replace('คุณตัวอย่าง ', '').slice(0, 4)}</span>
+                    ) : (
+                      <span key={k} className="ev-seat e">ว่าง</span>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="ev-legend">
+            {live.map((o) => <span key={o.id}><i style={{ background: color.get(o.id) }} />{short(o)}</span>)}
+          </div>
+        </Card>
+        <Card title="ยังไม่มีที่นั่ง" id="ev-noseat" sub={`${fmtN(none.length)} คน`}>
+          <div className="ev-list">
+            {none.map((p) => (
+              <div className="ev-li" key={p.name}>
+                <i className="ev-dot" style={{ background: color.get(p.o.id) }} aria-hidden="true" />
+                <span className="ev-grow">{p.name}<small className="ev-t2">{short(p.o)}</small></span>
+              </div>
+            ))}
+          </div>
+          <div className="ev-box">
+            <h3 className="ev-h3">กติกาจัดอัตโนมัติ</h3>
+            <div className="ev-cks">
+              <Check on>คนบริษัทเดียวกันไม่เกิน 2 คนต่อโต๊ะ</Check>
+              <Check on>ให้ฝ่ายขายนั่งโต๊ะที่มีลูกค้าเป้าหมาย</Check>
+              <Check on={false}>แยกโต๊ะผู้เรียนออนไลน์ (Hybrid)</Check>
+            </div>
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Docs({ r, today }: { r: Run; today: string }) {
+  const at = (d: number, after = false) => stepDates({ day: d, days: 1, after }, r.start, r.end).start;
+  const when = (d: number, time: string, after = false) => `${tWords(at(d, after), r.start, r.end)} · ${dmTh(at(d, after))} ${time}`;
+  const onsite = r.mode !== 'online', online = r.mode !== 'onsite';
+  const copies = Math.ceil(r.reg * 1.1) + 2;
+  const rows: [string, string, string, string, string, StatusKind, string][] = [
+    ['คู่มือเตรียมตัว และแบบสอบถามก่อนเรียน', 'Pre-reading · PDF', when(-7, '09:00'), onsite ? 'อีเมล' : '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
+    ['ลิงก์ห้อง Zoom และวิธีเข้า', 'Logistics', when(-1, '16:00'), '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
+    ['สไลด์บรรยาย ชุดพิมพ์', 'Handout · 84 หน้า', 'วันอบรม · วางบนโต๊ะ', onsite ? `พิมพ์ ${fmtN(copies)} ชุด` : '—', 'PDF ในหน้าผู้เรียน', 'doing', `ส่งโรงพิมพ์ ${dmTh(at(-4))}`],
+    ['Workbook Excel คำนวณ CFO', 'Workshop', 'วันอบรม', 'QR บนโต๊ะ', 'ลิงก์ดาวน์โหลด', 'done', 'พร้อม'],
+    ['ตาราง Emission Factor', 'อ้างอิง', 'หลังอบรม', 'ปลดล็อกเมื่อส่งแบบประเมิน', 'ปลดล็อกเมื่อส่งแบบประเมิน', 'todo', 'รอวันอบรม'],
+    ['ใบประกาศ (e-Certificate)', 'QR ตรวจสอบได้', when(2, '', true), 'อีเมล', 'อีเมล', 'todo', 'รอผลเข้าเรียน'],
+  ];
+  const done = today > r.end;
+  return (
+    <div className="ev-stack">
+      <div className="card ev-tw">
+        <table className="ev-tbl">
+          <thead><tr><th>เอกสาร</th><th>ส่งหรือวางเมื่อ</th><th>Onsite</th><th>Online</th><th>สถานะ</th></tr></thead>
+          <tbody>
+            {rows.map(([a, b, c, d, e, k, s]) => (
+              <tr key={a}>
+                <td><b className="ev-nm">{a}</b><small className="ev-t2">{b}</small></td>
+                <td>{c}</td><td>{d}</td><td>{e}</td>
+                <td><Status kind={done ? 'done' : k}>{done ? 'ส่งแล้ว' : s}</Status></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {onsite && (
+        <div className="ev-g2e">
+          <Card title="งานพิมพ์" id="ev-print" sub={`ผู้สมัคร ${fmtN(r.reg)} คน สำรอง 10% และทีมงาน 2`}>
+            <div className="ev-list">
+              {[['สไลด์บรรยาย', `${fmtN(copies)} ชุด`], ['ป้ายชื่อตั้งโต๊ะ', `${fmtN(r.reg)} ใบ`], ['ผังที่นั่งติดหน้าห้อง', '2 แผ่น A3'], ['QR Workbook ติดโต๊ะ', '8 ใบ']].map(([a, b]) => (
+                <div className="ev-li" key={a}><span className="ev-grow">{a}</span><b className="ev-nm">{b}</b></div>
+              ))}
+            </div>
+          </Card>
+          <Card title="วางเอกสารวันอบรม" id="ev-place" sub="เช็กตามผังที่นั่ง">
+            <div className="ev-cks">
+              {Array.from({ length: 8 }, (_, i) => <Check key={i} on={done}>{`โต๊ะ ${i + 1} · สไลด์ Workbook QR และป้ายชื่อ`}</Check>)}
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AfterRun({ r, today }: { r: Run; today: string }) {
+  const before = today <= r.end;
+  return (
+    <div className="ev-stack">
+      {before && <p className="ev-sample-in"><b>ตัวอย่างจากรุ่น 4</b> แท็บนี้ใช้ได้หลังวันอบรม ภาพนี้แสดงผลของรุ่นที่จบแล้วให้เห็นหน้าตา</p>}
+      <div className="kpis">
+        <Kpi hero label="ตอบแบบประเมิน" value="52" unit="/ 58" foot={<>คะแนนเฉลี่ย <b>4.6</b> / 5 · NPS <b>+48</b></>} />
+        <Kpi label="ได้ใบประกาศ" value="55" unit="คน" foot={<span className="warn">ไม่ถึงเกณฑ์ 3 คน</span>} />
+        <Kpi label="สนใจที่ปรึกษาหรือทวนสอบ" value="9" unit="บริษัท" foot={<>ส่งต่อแล้ว <b>6</b></>} />
+        <Kpi label="ยินยอมให้ใช้คำรับรอง" value="14" unit="คน" foot="ใช้ในโพสต์ Recap" />
+      </div>
+      <div className="ev-g2e">
+        <Card title="ใบประกาศ" id="ev-cert">
+          <dl className="ev-kv">
+            <dt>เกณฑ์</dt><dd>เข้าเรียนอย่างน้อย {r.certPct}% และส่งแบบประเมิน</dd>
+            <dt>บนใบประกาศ</dt><dd>ชื่อไทยและอังกฤษ หลักสูตร รุ่น วันที่ {r.hours} ชั่วโมง และ QR ตรวจสอบ</dd>
+            <dt>ผู้ลงนาม</dt><dd>กรรมการผู้จัดการ</dd>
+          </dl>
+          <div className="ev-acts"><button type="button" className="btn pri sm" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">ออกและส่งทั้งหมด</button></div>
+        </Card>
+        <Card title="คะแนนรายหัวข้อ" id="ev-score" sub="เต็ม 5">
+          <div className="ev-bars">
+            {([['วิทยากร', 4.8], ['เนื้อหา', 4.6], ['Workshop', 4.5], ['สถานที่และอาหาร', 4.2], ['เอกสาร', 4.4]] as const).map(([l, v]) => (
+              <div className="ev-bar" key={l}><span>{l}</span><span className="ev-tr" aria-hidden="true"><i style={{ width: `${v * 20}%` }} /></span><span className="ev-v">{v.toFixed(1)}</span></div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function Checklist({ r, plan, today }: { r: Run; plan: Project; today: string }) {
+  const plan0 = r.budget.reduce((n, b) => n + b.plan, 0), act = r.budget.reduce((n, b) => n + b.actual, 0);
+  const hold = plan.status === 'hold';
+  return (
+    <div className="ev-g2">
+      <Card title="Checklist ของรุ่น" id="ev-check" sub="จากแม่แบบแผนงานรุ่น วันครบกำหนดคิดจากวันอบรม เปลี่ยนวันอบรมแล้ววันของทุกงานเลื่อนตาม" flush>
+        <div className="ev-tw">
+          <table className="ev-tbl">
+            <thead><tr><th>งาน</th><th>ครบกำหนด</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead>
+            {plan.phases.map((ph) => (
+              <tbody key={ph.no}>
+                <tr className="ev-grp"><td colSpan={4}>{ph.no}. {ph.name}</td></tr>
+                {ph.tasks.map((t) => {
+                  const st = taskState(t, today, hold);
+                  return (
+                    <tr key={t.wbs}>
+                      <td><span className="ev-wbs">{t.wbs}</span> {t.name}{t.deliver && <small className="ev-t2">ส่งมอบให้ผู้เรียน</small>}</td>
+                      <td>{tWords(t.end, r.start, r.end)} · {dmTh(t.end)}<small className="ev-t2">{st === 'done' ? '' : dueWords(t.end, today)}</small></td>
+                      <td>{t.owner}</td>
+                      <td><Status kind={TASK_KIND[st]}>{st === 'going' ? `${pct(t.pr, 1)}%` : TASK_TH[st]}</Status></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      </Card>
+      <Card title="งบประมาณ" id="ev-budget" sub="ประมาณการเทียบจ่ายจริง (บาท)">
+        <div className="ev-bars">
+          {r.budget.map((b) => (
+            <div className="ev-mt wide" key={b.item}>
+              <span className="ev-mt-h"><span>{b.item}</span><span>{fmtN(b.actual)} / {fmtN(b.plan)}</span></span>
+              <span className="ev-meter wide" aria-hidden="true"><i style={{ width: `${Math.min(100, pct(b.actual, b.plan))}%` }} /></span>
+            </div>
+          ))}
+        </div>
+        <dl className="ev-kv ev-kv-sum">
+          <dt>ต้นทุนประมาณการ</dt><dd>{fmtN(plan0)} บาท</dd>
+          <dt>จ่ายแล้ว</dt><dd>{fmtN(act)} บาท</dd>
+          <dt>รายได้คาดการณ์</dt><dd>{fmtN(r.revenue + r.due)} บาท</dd>
+        </dl>
+      </Card>
+    </div>
+  );
+}
+
+function RunSettings({ r }: { r: Run }) {
+  const course = SAMPLE_COURSES.find((c) => c.id === r.course);
+  const fld = (l: string, v: ReactNode, full = false) => (
+    <div className={'ev-fld' + (full ? ' full' : '')} key={l}><span>{l}</span><span className="ev-in">{v}</span></div>
+  );
+  return (
+    <div className="ev-stack">
+      <p className="ev-note">ตัวอย่างนี้แสดงฟอร์มตั้งค่ารุ่นแบบอ่านอย่างเดียว เมื่อระบบเก็บรุ่นจริง สร้างรุ่นใหม่และแก้ไขได้จากหน้านี้</p>
+      <Card title="ข้อมูลรุ่น" id="ev-set">
+        <div className="ev-fm">
+          {fld('หลักสูตร', course ? `${course.title} (${course.days} วัน)` : r.course)}
+          {fld('รุ่นที่', r.no)}
+          {fld('วันอบรม', spanTh(r.start, r.end))}
+          {fld('เวลา', r.time)}
+          {fld('รูปแบบ', MODE_TH[r.mode])}
+          {fld('ที่นั่ง', fmtN(r.seats))}
+          {fld('สถานที่', r.venue, true)}
+          {fld('ลิงก์ออนไลน์ (Online และ Hybrid)', r.mode === 'onsite' ? 'ไม่ใช้' : 'Zoom Meeting ID และ Passcode ส่งให้ผู้เรียนที่ T-1', true)}
+        </div>
+      </Card>
+      <Card title="ราคา" id="ev-price" sub="ราคาไม่รวม VAT · นิติบุคคลหัก ณ ที่จ่าย">
+        <div className="ev-price">
+          {([['Early bird', r.price.early, `ถึง ${dmTh(r.price.earlyEnd)}`], ['ปกติ', r.price.normal, 'ต่อคน'], ['กลุ่ม 3 คนขึ้นไป', r.price.group, 'ต่อคน'], ['ลูกค้า GCC และศิษย์เก่า', r.price.alumni, 'ใส่โค้ด']] as const).map(([a, b, c]) => (
+            <div key={a}><small className="ev-t2">{a}</small><b>{fmtN(b)}</b><small className="ev-t2">{c}</small></div>
+          ))}
+        </div>
+      </Card>
+      <div className="ev-g2e">
+        <Card title="เกณฑ์ใบประกาศ" id="ev-crit">
+          <div className="ev-fm">
+            {fld('เข้าเรียนอย่างน้อย', `${r.certPct}%`)}
+            {fld('คะแนนสอบขั้นต่ำ', 'ไม่ใช้')}
+            {fld('ชั่วโมงอบรม', `${r.hours} ชั่วโมง`)}
+            {fld('ต้องส่งแบบประเมิน', 'ใช่')}
+          </div>
+        </Card>
+        <Card title="วิทยากร" id="ev-spk">
+          <div className="ev-list">
+            {[['วิทยากร 1', 'ผู้ทวนสอบ CFO · หัวข้อมาตรฐานและขอบเขต'], ['วิทยากร 2', 'ที่ปรึกษา · Workshop คำนวณ']].map(([a, b]) => (
+              <div className="ev-li" key={a}><span className="ev-ava" aria-hidden="true">ว</span><span className="ev-grow"><b className="ev-nm">{a}</b><small className="ev-t2">{b}</small></span></div>
+            ))}
+          </div>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- ปฏิทินอบรม
+
+const DOW = ['จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.', 'อา.'];
+interface CalEv { day: string; label: string; kind: 'run' | 'eb' | 'step'; run: string }
+function calEvents(runs: Run[], plans: Project[]): CalEv[] {
+  const out: CalEv[] = [];
+  const ONE = new Set(['1.1', '2.1', '2.3', '3.4', '3.6', '5.1']);
+  for (const r of runs) {
+    const n = daysBetween(r.start, r.end) + 1;
+    for (let i = 0; i < n; i++) out.push({ day: addDays(r.start, i), label: n > 1 ? `${r.code} วันที่ ${i + 1}` : r.code, kind: 'run', run: r.id });
+    if (r.status !== 'done' && r.status !== 'cancel') out.push({ day: r.price.earlyEnd, label: `${r.code} ปิด Early bird`, kind: 'eb', run: r.id });
+    const p = plans.find((x) => x.id === r.id);
+    p?.phases.forEach((ph) => ph.tasks.filter((t) => ONE.has(t.wbs)).forEach((t) => out.push({ day: t.start, label: `${r.code} ${t.name}`, kind: 'step', run: r.id })));
+  }
+  return out;
+}
+function Calendar({ today, runs, plans, openRun }: Ctx) {
+  const m0 = today.slice(0, 7);
+  const months = [0, 1, 2, 3].map((i) => {
+    const [y, m] = m0.split('-').map(Number);
+    const d = new Date(Date.UTC(y, m - 1 + i, 1));
+    return d.toISOString().slice(0, 7);
+  });
+  const [mo, setMo] = useState(months[0]);
+  const [span, setSpan] = useState<GanttSpan>('6');
+  const evs = useMemo(() => calEvents(runs, plans), [runs, plans]);
+  const first = mo + '-01';
+  const lead = (dow(first) + 6) % 7; // Monday first
+  const last = new Date(Date.UTC(+mo.slice(0, 4), +mo.slice(5, 7), 0)).getUTCDate();
+  const cells = Math.ceil((lead + last) / 7) * 7;
+  const label = (ym: string) => `${TH_M[+ym.slice(5, 7) - 1]} ${+ym.slice(0, 4) + 543}`;
+  return (
+    <>
+      <Head
+        title="ปฏิทินอบรม"
+        sub="วันอบรม วันปิด Early bird และงานสำคัญของทุกรุ่น กดรายการเพื่อเปิดรุ่น"
+        right={<Segmented label="เดือน" value={mo} onChange={setMo} options={months.map((x) => ({ v: x, label: label(x) }))} />}
+      />
+      <div className="card ev-cal" role="grid" aria-label={`ปฏิทิน ${label(mo)}`}>
+        {DOW.map((d) => <div key={d} className="ev-cal-h" role="columnheader">{d}</div>)}
+        {Array.from({ length: cells }, (_, i) => {
+          const day = addDays(first, i - lead);
+          const inMo = day.slice(0, 7) === mo;
+          const list = inMo ? evs.filter((x) => x.day === day) : [];
+          return (
+            <div key={day} className={'ev-cal-d' + (inMo ? '' : ' out') + (day === today ? ' now' : '')} role="gridcell">
+              <span className="ev-cal-n">{+day.slice(8)}</span>
+              {list.slice(0, 3).map((x) => (
+                <button type="button" key={x.label} className={'ev-cal-e ' + x.kind} onClick={() => openRun(x.run, x.kind === 'step' ? 'task' : 'ov')} title={x.label}>{x.label}</button>
+              ))}
+              {list.length > 3 && <small className="ev-t2">อีก {list.length - 3} รายการ</small>}
+            </div>
+          );
+        })}
+      </div>
+      <div className="ev-legend">
+        <span><i className="run" />วันอบรม</span><span><i className="eb" />ปิด Early bird</span><span><i className="step" />งานในแผนของรุ่น</span>
+      </div>
+      <div className="ev-h ev-h-sub">
+        <p className="ev-note">แผนงานของทุกรุ่น (แผนเดียวกับที่ขึ้นใน Master Plan) แถบคือช่วงงานของรุ่น จุดคือวันส่งใบประกาศ เส้นแดงคือวันนี้ กดชื่อรุ่นเพื่อเปิด Checklist</p>
+        <SpanPick value={span} onChange={setSpan} />
+      </div>
+      <ProjTimeline projects={plans} today={today} openP={(id) => openRun(id, 'task')} span={span} heading="แผนงานทุกรุ่น" group="คอร์สอบรม" empty="ไม่มีรุ่นในช่วงนี้" />
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- เช็กอินวันงาน
+
+function CheckIn({ runs, orders, today }: Ctx) {
+  const r = runs.find((x) => x.id === 'r5')!;
+  const ss = SESSIONS(r);
+  const [s, setS] = useState('0');
+  const ppl = orders.filter((o) => o.run === r.id && o.pay !== 'wait' && o.pay !== 'cancel').flatMap((o) => o.people.map((p) => ({ ...p, o })));
+  const [seen, setSeen] = useState<{ name: string; at: string }[]>([]);
+  const [q, setQ] = useState('');
+  const scan = (name?: string) => {
+    const next = name ? ppl.find((p) => p.name === name) : ppl.find((p) => !seen.some((x) => x.name === p.name));
+    if (!next || seen.some((x) => x.name === next.name)) return;
+    const t = 8 * 60 + 30 + seen.length * 2;
+    setSeen([{ name: next.name, at: `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}` }, ...seen]);
+    setQ('');
+  };
+  const last = seen[0] ? ppl.find((p) => p.name === seen[0].name) : null;
+  const unpaid = seen.filter((x) => ppl.find((p) => p.name === x.name)?.o.pay !== 'paid').length;
+  const hits = q.trim() ? ppl.filter((p) => (p.name + p.o.payer).includes(q.trim()) && !seen.some((x) => x.name === p.name)).slice(0, 4) : [];
+  return (
+    <>
+      <Head
+        title="เช็กอินวันงาน"
+        sub={`${r.name} · ${ss[+s]} · เปิดบนแท็บเล็ตหรือมือถือของทีมลงทะเบียน${today < r.start ? ' · ตอนนี้ยังไม่ถึงวันอบรม ลองกดสแกนเพื่อดูการทำงาน' : ''}`}
+        right={<Segmented label="ช่วงอบรม" value={s} onChange={(v) => (setS(v), setSeen([]))} options={ss.map((x, i) => ({ v: String(i), label: x }))} />}
+      />
+      <div className="ev-g2 even">
+        <div className="ev-stack">
+          <div className="ev-scan">
+            <div className="ev-sq" aria-hidden="true"><i /><i /><i /><i /><em /></div>
+            <p>สแกน QR จากอีเมลยืนยันของผู้เรียน · สแกนต่อเนื่อง</p>
+          </div>
+          {last ? (
+            <div className={'ev-hit' + (last.o.pay === 'paid' ? '' : ' due')} role="status">
+              <span className="ev-ava big" aria-hidden="true">{last.name.replace('คุณ', '').trim().slice(0, 1)}</span>
+              <span className="ev-grow">
+                <b className="ev-nm">{last.name}</b>
+                <small className="ev-t2">{last.o.payer} · {PAY_TH[last.o.pay]}</small>
+              </span>
+              <span className="ev-hit-r">
+                <Status kind={last.o.pay === 'paid' ? 'done' : 'urgent'}>เช็กอิน {seen[0].at}</Status>
+                <small className="ev-t2">{last.table ? `โต๊ะ ${last.table}` : 'ยังไม่จัดที่นั่ง'} · รับเอกสารแล้ว</small>
+              </span>
+            </div>
+          ) : (
+            <p className="ev-note">ยังไม่มีใครเช็กอินในช่วงนี้</p>
+          )}
+          <div className="ev-acts grow">
+            <button type="button" className="btn pri" onClick={() => scan()} disabled={seen.length >= ppl.length}><Icon name="qr" size={18} />ลองสแกน</button>
+            <label className="ev-q">
+              <Icon name="search" size={18} />
+              <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อหรือบริษัท (ถ้าไม่มี QR)" aria-label="ค้นหาผู้เรียน" />
+            </label>
+          </div>
+          {hits.length > 0 && (
+            <div className="card ev-card">
+              <div className="ev-list">
+                {hits.map((p) => (
+                  <div className="ev-li" key={p.name}>
+                    <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}</small></span>
+                    <button type="button" className="btn xs" onClick={() => scan(p.name)}>เช็กอิน</button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+        <div className="ev-stack">
+          <div className="kpis k2">
+            <Kpi hero label="มาแล้ว" value={fmtN(seen.length)} unit={`/ ${fmtN(ppl.length)}`} foot={<>ยังไม่มา <b>{fmtN(ppl.length - seen.length)}</b></>} />
+            <Kpi label="ค้างจ่ายที่มาแล้ว" value={fmtN(unpaid)} unit="คน" foot={unpaid ? <span className="bad">แจ้งบัญชีก่อนพักเที่ยง</span> : 'ไม่มี'} />
+          </div>
+          <Card title="ล่าสุด" id="ev-recent" sub={`ยังไม่มา ${fmtN(ppl.length - seen.length)} คน`}>
+            {seen.length ? (
+              <div className="ev-list">
+                {seen.slice(0, 8).map((x) => {
+                  const p = ppl.find((y) => y.name === x.name)!;
+                  return (
+                    <div className="ev-li" key={x.name}>
+                      <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}{p.table ? ` · โต๊ะ ${p.table}` : ''}</small></span>
+                      <Status kind={p.o.pay === 'paid' ? 'done' : 'wait'}>{x.at}{p.o.pay === 'paid' ? '' : ' · ค้างจ่าย'}</Status>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="ev-empty">กด ลองสแกน เพื่อดูรายชื่อขึ้นที่นี่</p>
+            )}
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- แผนโปรโมต
+
+const FROM = -60, TO = 30;
+const at = (d: number) => ((d - FROM) / (TO - FROM)) * 100;
+function Promo({ runs, today }: Ctx) {
+  const r = runs.find((x) => x.id === 'r5')!;
+  const now = daysBetween(r.start, today);
+  const eb = daysBetween(r.start, r.price.earlyEnd);
+  const lanes = [...new Set(SAMPLE_PROMO.map((p) => p.lane))];
+  const ticks = [-60, -45, -30, -14, -7, 0, 14, 30];
+  return (
+    <>
+      <Head title="แผนโปรโมต" sub={`${r.name} · นับถอยหลังจากวันอบรม ${isoTh(r.start)} เปลี่ยนวันอบรมแล้ววันของทุกชิ้นงานเลื่อนตาม`} />
+      <Card title="ไทม์ไลน์" id="ev-gantt" sub="T-60 ถึง T+30">
+        <div className="ev-gw">
+          <div className="ev-gantt" role="table" aria-label="แผนโปรโมตตามช่องทาง">
+            <div className="ev-g-row ev-g-head" role="row">
+              <span role="columnheader">ช่องทาง</span>
+              <span className="ev-g-track" role="columnheader">
+                {ticks.map((t) => <span key={t} className="ev-g-tick" style={{ left: `${at(t)}%` }}>{t === 0 ? 'วันอบรม' : t > 0 ? `T+${t}` : `T${t}`}</span>)}
+              </span>
+            </div>
+            {lanes.map((l) => (
+              <div className="ev-g-row" role="row" key={l}>
+                <b role="rowheader">{l}</b>
+                <span className="ev-g-track" role="cell">
+                  {SAMPLE_PROMO.filter((p) => p.lane === l).map((p) => {
+                    const pt = p.from === p.to;
+                    const dates = `${dmTh(addDays(r.start, p.from))}${pt ? '' : ' ถึง ' + dmTh(addDays(r.start, p.to))}`;
+                    return pt ? (
+                      <span key={p.from} className="ev-g-pt-w" style={{ left: `${at(p.from)}%` }} title={`${p.label || 'โพสต์'} · ${dates}`}>
+                        <i className={'ev-g-pt ' + p.state} />
+                        {p.label && <em>{p.label}</em>}
+                      </span>
+                    ) : (
+                      <span key={p.from} className={'ev-g-it ' + p.state} style={{ left: `${at(p.from)}%`, width: `${at(p.to + 1) - at(p.from)}%` }} title={`${p.label} · ${dates}`}>{p.label}</span>
+                    );
+                  })}
+                </span>
+              </div>
+            ))}
+            <i className="ev-g-line now" style={{ left: `calc(var(--g-name) + (100% - var(--g-name)) * ${at(now) / 100})` }} aria-hidden="true"><span>วันนี้ {now < 0 ? `T${now}` : `T+${now}`}</span></i>
+            <i className="ev-g-line eb" style={{ left: `calc(var(--g-name) + (100% - var(--g-name)) * ${at(eb) / 100})` }} aria-hidden="true"><span>ปิด Early bird</span></i>
+          </div>
+        </div>
+        <div className="ev-legend">
+          <span><i className="done" />ทำแล้ว</span><span><i className="doing" />กำลังทำ</span><span><i className="todo" />ยังไม่ทำ</span>
+        </div>
+      </Card>
+      <Card title="ชิ้นงาน" id="ev-assets" sub="จาก Brief จนโพสต์แล้ว">
+        <div className="ev-kan">
+          {ASSET_STAGES.map(([k, l]) => {
+            const xs = SAMPLE_ASSETS.filter((a) => a.stage === k);
+            return (
+              <div className="ev-kan-c" key={k}>
+                <b>{l}<small className="ev-t2">{xs.length}</small></b>
+                {xs.map((a) => (
+                  <div className="ev-asset" key={a.title}>
+                    <span className={'ev-thumb k' + (ASSET_STAGES.findIndex(([x]) => x === k) % 5)}>{a.kind}</span>
+                    <b className="ev-nm">{a.title}</b>
+                    <small className="ev-t2">{a.meta}</small>
+                  </div>
+                ))}
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- แคมเปญและลิงก์สมัคร
+
+function Ads({ runs }: Ctx) {
+  const r = runs.find((x) => x.id === 'r5')!;
+  const spent = SAMPLE_CAMPAIGNS.reduce((n, c) => n + c.spent, 0);
+  const regs = SAMPLE_CAMPAIGNS.reduce((n, c) => n + c.reg, 0), paid = SAMPLE_CAMPAIGNS.reduce((n, c) => n + c.paid, 0);
+  const clicks = SAMPLE_CAMPAIGNS.reduce((n, c) => n + c.clicks, 0);
+  const [copied, setCopied] = useState('');
+  const links = [['Facebook / IG แอด', 'facebook', 'paid'], ['LinkedIn แอด', 'linkedin', 'paid'], ['LINE OA', 'line', 'broadcast'], ['อีเมลลูกค้า', 'email', 'crm'], ['ฝ่ายขาย', 'sales', 'referral']] as const;
+  const url = (src: string, med: string) => `https://gcc.example/course/${r.code.toLowerCase()}?utm_source=${src}&utm_medium=${med}&utm_campaign=${r.code.toLowerCase()}`;
+  const copy = (u: string) => {
+    void navigator.clipboard?.writeText(u).catch(() => undefined);
+    setCopied(u);
+  };
+  return (
+    <>
+      <Head title="แคมเปญและลิงก์สมัคร" sub={`${r.name} · ผลของแต่ละช่องทาง นับจากลิงก์ UTM และโค้ดส่วนลดที่ผู้สมัครใช้`} />
+      <div className="kpis">
+        <Kpi hero label="ค่าโฆษณาที่ใช้แล้ว" value={fmtN(spent)} unit="บาท" foot={<>งบรวม <b>{fmtN(SAMPLE_CAMPAIGNS.reduce((n, c) => n + c.budget, 0))}</b> บาท</>} />
+        <Kpi label="คลิกเข้าหน้าสมัคร" value={fmtN(clicks)} unit="ครั้ง" foot={<>สมัคร <b>{fmtN(regs)}</b> คน · {pct(regs, clicks)}%</>} />
+        <Kpi label="ชำระเงินแล้ว" value={fmtN(paid)} unit="คน" foot={<>จากผู้สมัครผ่านแคมเปญ {fmtN(regs)} คน</>} />
+        <Kpi label="ค่าโฆษณาต่อที่นั่งที่ขายได้" value={fmtN(Math.round(spent / Math.max(1, paid)))} unit="บาท" foot={<>ราคาปกติ <b>{fmtN(r.price.normal)}</b> บาทต่อคน</>} />
+      </div>
+      <Card title="แคมเปญ" id="ev-camp" flush>
+        <div className="ev-tw">
+          <table className="ev-tbl">
+            <thead><tr><th>แคมเปญ</th><th>ช่องทาง</th><th>ช่วง</th><th className="num">ใช้ไป / งบ (บาท)</th><th className="num">คลิก</th><th className="num">สมัคร</th><th className="num">ชำระ</th><th className="num">ต่อที่นั่ง</th><th>สถานะ</th></tr></thead>
+            <tbody>
+              {SAMPLE_CAMPAIGNS.map((c) => {
+                const ps = perSeat(c);
+                return (
+                  <tr key={c.name}>
+                    <td className="ev-nm">{c.name}</td><td>{c.channel}</td><td>{c.span}</td>
+                    <td className="num">{c.budget ? `${fmtN(c.spent)} / ${fmtN(c.budget)}` : 'ไม่มีค่าใช้จ่าย'}</td>
+                    <td className="num">{fmtN(c.clicks)}</td><td className="num">{fmtN(c.reg)}</td><td className="num">{fmtN(c.paid)}</td>
+                    <td className="num">{ps == null ? '—' : fmtN(ps)}</td>
+                    <td><Status kind={c.state === 'doing' ? 'doing' : 'closed'}>{c.state === 'doing' ? 'กำลังยิง' : 'จบแล้ว'}</Status></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <Card title="ลิงก์สมัครแยกช่องทาง" id="ev-utm" sub="ใช้ลิงก์ของช่องทางนั้นทุกครั้ง ระบบจึงนับได้ว่าผู้สมัครมาจากไหน">
+        <div className="ev-list">
+          {links.map(([l, src, med]) => {
+            const u = url(src, med);
+            return (
+              <div className="ev-li" key={src}>
+                <span className="ev-grow"><b className="ev-nm">{l}</b><small className="ev-t2 ev-url">{u}</small></span>
+                <button type="button" className="btn xs" onClick={() => copy(u)}><Icon name="copy" size={16} />{copied === u ? 'คัดลอกแล้ว' : 'คัดลอก'}</button>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- ผู้เรียนทั้งหมด
+
+function People({ orders, runs, openRun }: Ctx) {
+  const [q, setQ] = useState('');
+  const runOf = (id: string) => runs.find((r) => r.id === id);
+  const ppl = orders.flatMap((o) => o.people.map((p) => ({ ...p, o })));
+  const shown = q.trim() ? ppl.filter((p) => (p.name + p.en + p.role + p.o.payer).toLowerCase().includes(q.trim().toLowerCase())) : ppl;
+  const done = runs.filter((r) => r.status === 'done');
+  return (
+    <>
+      <Head title="ผู้เรียนทั้งหมด" sub={`ทุกคนที่สมัครทุกรุ่น ผูกกับบริษัทในฐานลูกค้า · รุ่นที่จบแล้ว ${fmtN(done.length)} รุ่น ${fmtN(done.reduce((n, r) => n + r.reg, 0))} คน`} />
+      <label className="ev-q wide">
+        <Icon name="search" size={18} />
+        <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อ ตำแหน่ง หรือบริษัท" aria-label="ค้นหาผู้เรียน" />
+      </label>
+      <div className="card ev-tw">
+        <table className="ev-tbl">
+          <thead><tr><th>ผู้เรียน</th><th>บริษัท</th><th>รุ่น</th><th>ใบประกาศ</th><th>รับข่าวคอร์สถัดไป</th><th>ให้ฝ่ายขายติดต่อ</th></tr></thead>
+          <tbody>
+            {shown.map((p) => (
+              <tr key={p.name}>
+                <td><b className="ev-nm">{p.name}</b><small className="ev-t2">{p.role}</small></td>
+                <td>{p.o.payer}<small className="ev-t2">{p.o.gcc || 'ยังไม่ผูกกับฐานลูกค้า'}</small></td>
+                <td><button type="button" className="lnk" onClick={() => openRun(p.o.run, 'reg')}>{runOf(p.o.run)?.name}</button></td>
+                <td>{p.en ? <Status kind="todo">รอวันอบรม</Status> : <Status kind="wait">ขาดชื่อภาษาอังกฤษ</Status>}</td>
+                <td><Status kind={p.o.consent.news ? 'done' : 'todo'}>{p.o.consent.news ? 'ยินยอม' : 'ไม่ยินยอม'}</Status></td>
+                <td><Status kind={p.o.consent.sales ? 'done' : 'todo'}>{p.o.consent.sales ? 'ยินยอม' : 'ไม่ยินยอม'}</Status></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {!shown.length && <p className="ev-empty ev-pad">ไม่พบผู้เรียนที่ตรงกับคำค้น</p>}
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- ส่งต่อฝ่ายขาย
+
+const LEAD_KIND: Record<Lead['state'], StatusKind> = { new: 'wait', sent: 'doing', quote: 'doing', won: 'done' };
+function Leads() {
+  const [f, setF] = useState<'all' | Lead['state']>('all');
+  const n = (s: Lead['state']) => SAMPLE_LEADS.filter((l) => l.state === s).length;
+  const shown = SAMPLE_LEADS.filter((l) => f === 'all' || l.state === f);
+  return (
+    <>
+      <Head title="ส่งต่อฝ่ายขาย" sub="ผู้เรียนที่ตอบในแบบประเมินว่าสนใจให้ GCC ช่วยเรื่อง CFO ต่อ และยินยอมให้ฝ่ายขายติดต่อ" />
+      <Segmented
+        label="สถานะ"
+        value={f}
+        onChange={setF}
+        options={[{ v: 'all', label: 'ทั้งหมด', n: SAMPLE_LEADS.length }, { v: 'new', label: LEAD_TH.new, n: n('new'), od: true }, { v: 'sent', label: LEAD_TH.sent, n: n('sent') }, { v: 'quote', label: LEAD_TH.quote, n: n('quote') }, { v: 'won', label: LEAD_TH.won, n: n('won') }]}
+      />
+      <div className="card ev-tw">
+        <table className="ev-tbl">
+          <thead><tr><th>บริษัท</th><th>มาจาก</th><th>สนใจเรื่อง</th><th>ช่วงเวลา</th><th>งบประมาณ</th><th>สถานะ</th><th /></tr></thead>
+          <tbody>
+            {shown.map((l) => (
+              <tr key={l.company}>
+                <td><b className="ev-nm">{l.company}</b><small className="ev-t2">{l.gcc || 'ยังไม่มีในฐานลูกค้า'}</small></td>
+                <td>{l.from}</td><td>{l.want}</td><td>{l.when}</td><td>{l.budget}</td>
+                <td><Status kind={LEAD_KIND[l.state]}>{LEAD_TH[l.state]}</Status></td>
+                <td className="num">{l.state === 'new' && <button type="button" className="btn xs" disabled title="ใช้ได้เมื่อระบบเก็บรุ่นจริง">ส่งเข้า Sales Tracker</button>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="ev-note">เมื่อระบบเก็บข้อมูลจริง ปุ่ม ส่งเข้า Sales Tracker จะสร้างงานขายให้บริษัทนั้น พร้อมบอกว่ามาจากคอร์สรุ่นไหน</p>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- หลักสูตรและแม่แบบ
+
+function Courses({ goPage }: Ctx) {
+  return (
+    <>
+      <Head title="หลักสูตรและแม่แบบ" sub="หลักสูตรที่เปิดสอน และแม่แบบแผนงานที่ทุกรุ่นใช้ วันของแต่ละงานคิดจากวันอบรมของรุ่น" />
+      <div className="ev-g3">
+        {SAMPLE_COURSES.map((c) => (
+          <Card key={c.id} title={c.title} id={'ev-c-' + c.id} sub={`${c.days} วัน · ${c.hours} ชั่วโมง`}>
+            <dl className="ev-kv">
+              <dt>รูปแบบ</dt><dd>{c.modes.map((m) => MODE_TH[m]).join(' และ ')}</dd>
+              <dt>ราคาปกติ</dt><dd>{fmtN(c.price)} บาทต่อคน</dd>
+              <dt>จัดไปแล้ว</dt><dd>{fmtN(c.runs)} รุ่น · {fmtN(c.people)} คน</dd>
+            </dl>
+            <div className="ev-acts"><button type="button" className="btn sm" onClick={() => goPage('batches')}>ดูรุ่นของหลักสูตรนี้</button></div>
+          </Card>
+        ))}
+      </div>
+      <Card title="แม่แบบแผนงานรุ่น" id="ev-tpl" sub="ใช้กับทุกรุ่น · T-60 คือ 60 วันก่อนวันอบรม · แผนนี้ขึ้นใน Master Plan ของทุกรุ่น" flush>
+        <div className="ev-tw">
+          <table className="ev-tbl">
+            <thead><tr><th>งาน</th><th>เริ่ม</th><th>ใช้เวลา</th><th>ผู้รับผิดชอบ</th></tr></thead>
+            {RUN_PLAN.map((ph, i) => (
+              <tbody key={ph.name}>
+                <tr className="ev-grp"><td colSpan={4}>{i + 1}. {ph.name}</td></tr>
+                {ph.steps.map((st) => (
+                  <tr key={st.wbs}>
+                    <td><span className="ev-wbs">{st.wbs}</span> {st.name}</td>
+                    <td>{st.day === 0 && !st.after ? 'วันอบรม' : st.after ? `T+${st.day} หลังวันสุดท้าย` : `T${st.day}`}</td>
+                    <td>{st.days ? `${st.days} วัน` : 'ทุกวันอบรม'}</td>
+                    <td>{st.owner}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      </Card>
+    </>
+  );
+}

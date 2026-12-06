@@ -3,6 +3,7 @@
    beside their pages; the top bar's ระบบงาน grid moves between them. */
 :root[data-sys=consult]{--brand:#0F766E;--brand-deep:#0B5F58;--canvas:#12857A;--link:#0F766E;--hero:#0F766E;--tint:#E7F4F1;--hv2:#D7ECE8}
 :root[data-sys=mp]{--brand:#4F3FB8;--brand-deep:#3F31A0;--canvas:#5B4BC4;--link:#4F3FB8;--hero:#4F3FB8;--tint:#EFEDFB;--hv2:#E1DDF8}
+:root[data-sys=event]{--brand:#B4235A;--brand-deep:#951B4A;--canvas:#C4306A;--link:#A11F51;--hero:#B4235A;--tint:#FBEFF4;--tint-2:#F8E3EC;--tint-line:#EDB9CC;--hv2:#F5DCE6}
 
 /* no menu: the page takes the window's width, the company's name stays at the left of the top bar */
 .shell.noside{--side-cur:0px}
@@ -26,9 +27,36 @@
 .sys-ic svg{width:22px;height:22px}
 .apps-home{cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-top:1px solid var(--line);background:transparent;padding:12px 8px 6px;font:inherit;font-size:var(--fs-body);color:var(--link)}
 .apps-home svg{width:18px;height:18px}
+/* motion (owner, Dec 2569: "ตอนกดเมนู ขอให้สมูดกว่านี้หน่อย"): the grid grows out of its button and fades away the same
+   way (components/motion.ts useLeave keeps it while .leave plays), its tiles follow in one after another, a tile gives
+   a little under the finger, the button stays lit while the grid is open; a change of system cross-fades the window */
+.apps .tb-round{transition:background-color .16s ease}
+.apps .tb-round[aria-expanded=true]{background:var(--hv2)}
+.apps-pop{transform-origin:calc(100% - 21px) -10px;animation:apps-in .22s cubic-bezier(.2,.8,.2,1)}
+.apps-pop.leave{animation:apps-out .14s cubic-bezier(.4,0,1,1) forwards;pointer-events:none}
+@keyframes apps-in{from{opacity:0;transform:translateY(-6px) scale(.95)}to{opacity:1;transform:none}}
+@keyframes apps-out{from{opacity:1;transform:none}to{opacity:0;transform:translateY(-4px) scale(.97)}}
+.apps-pop:not(.leave) .apps-i{animation:apps-tile .28s cubic-bezier(.2,.8,.2,1) backwards}
+.apps-pop .apps-i:nth-child(2){animation-delay:25ms}
+.apps-pop .apps-i:nth-child(3){animation-delay:50ms}
+.apps-pop .apps-i:nth-child(4){animation-delay:75ms}
+.apps-pop .apps-i:nth-child(5){animation-delay:100ms}
+.apps-pop .apps-i:nth-child(6){animation-delay:125ms}
+@keyframes apps-tile{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.apps-i{transition:background-color .16s ease,transform .18s cubic-bezier(.2,.8,.2,1)}
+.apps-i:not(.off):active{transform:scale(.96)}
+.sys-ic{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+@media (hover:hover){.apps-i:not(.off):hover .sys-ic{transform:translateY(-2px)}}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+@media (prefers-reduced-motion:reduce){
+  .apps-pop,.apps-pop.leave,.apps-pop .apps-i{animation:none}
+  .apps .tb-round,.apps-i,.sys-ic{transition:none}
+  .apps-i:not(.off):active,.apps-i:not(.off):hover .sys-ic{transform:none}
+}
 @media (max-width:900px){
   /* the grid stays in the phone's top bar (the other round buttons give way there) */
   .apps .tb-round{display:flex;color:#fff}
+  .apps .tb-round[aria-expanded=true]{background:var(--hv-w)}
   .apps-pop{position:fixed;right:12px;top:calc(var(--topbar-h) + 6px)}
 }
 
@@ -141,3 +169,6 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
   .tb-back{height:38px;padding:0 12px 0 10px;background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
   .tb-back:focus-visible{outline-color:#fff}
 }
+/* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม · Cashflow) */
+.mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
+.mn-tabs{margin-top:calc(var(--sp-4) * -0.5)}

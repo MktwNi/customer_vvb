@@ -11,7 +11,7 @@ import type { CapId } from '../lib/caps';
 import { UAT } from '../lib/uat';
 import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
-import type { CsPage, SysKey } from '../lib/systems';
+import type { CsPage, EvPage, SysKey } from '../lib/systems';
 import { SECTIONS, tabsOf, useOpenSection } from './Sections';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
@@ -29,7 +29,7 @@ export const NAV: { title: string; items: NavItem[] }[] = [
   // หน้าแรก: the systems this account may open and today across them (tabs/Home.tsx) —
   // on the UAT copy of the site only for now (lib/uat.ts)
   ...(UAT
-    ? [{ title: SYS_GROUP, items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan (CFO)', icon: 'audit', cap: 'mp.view' }, { key: 'money', label: 'การเงินรวม', icon: 'summary', cap: 'view.money' }] as NavItem[] }]
+    ? [{ title: SYS_GROUP, items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan', icon: 'audit', cap: 'mp.view' }, { key: 'money', label: 'การเงินรวม', icon: 'summary', cap: 'view.money' }] as NavItem[] }]
     : []),
   {
     title: 'งานขาย',
@@ -70,6 +70,22 @@ export const CS_NAV: { title: string; items: { cs: CsPage; label: string; icon: 
   { title: 'ตั้งค่า', items: [{ cs: 'tpl', label: 'แม่แบบแผนงาน', icon: 'notes' }] },
 ];
 export const csLabel = (k: CsPage) => CS_NAV.flatMap((g) => g.items).find((i) => i.cs === k)?.label || 'งานที่ปรึกษา';
+/** คอร์สอบรม & Event's own menu (tabs/Event.tsx): the runs, their marketing, the people, the courses. */
+export const EV_NAV: { title: string; items: { ev: EvPage; label: string; icon: IconName }[] }[] = [
+  {
+    title: 'งานอบรม',
+    items: [
+      { ev: 'dash', label: 'ภาพรวม', icon: 'overview' },
+      { ev: 'batches', label: 'รุ่นอบรม', icon: 'ticket' },
+      { ev: 'cal', label: 'ปฏิทินอบรม', icon: 'plan' },
+      { ev: 'checkin', label: 'เช็กอินวันงาน', icon: 'qr' },
+    ],
+  },
+  { title: 'การตลาด', items: [{ ev: 'promo', label: 'แผนโปรโมต', icon: 'mega' }, { ev: 'ads', label: 'แคมเปญและลิงก์สมัคร', icon: 'sales' }] },
+  { title: 'ผู้เรียนและลูกค้า', items: [{ ev: 'people', label: 'ผู้เรียนทั้งหมด', icon: 'people' }, { ev: 'leads', label: 'ส่งต่อฝ่ายขาย', icon: 'briefcase' }] },
+  { title: 'ตั้งค่า', items: [{ ev: 'courses', label: 'หลักสูตรและแม่แบบ', icon: 'notes' }] },
+];
+export const evLabel = (k: EvPage) => EV_NAV.flatMap((g) => g.items).find((i) => i.ev === k)?.label || 'คอร์สอบรม';
 /** A line of the menu as drawn: a page of the open system. */
 interface Entry { id: string; label: string; icon: IconName; on: boolean; open: () => void; b: number; rq: boolean; nw: boolean }
 
@@ -77,8 +93,8 @@ export const TABS: [Tab, string][] = NAV.flatMap((g) => g.items.map((i): [Tab, s
 const ITEM = new Map(NAV.flatMap((g) => g.items.map((i): [Tab, NavItem] => [i.key, i])));
 /** May this account open page `t`? (the menu shows it, App renders it, the help center links to it) */
 export function pageOk(e: Pick<GccEngine, 'can' | 'role'>, t: Tab) {
-  if (t === 'home' || t === 'consult') return UAT;
-  // Master Plan (CFO), moved in from its own site: on UAT for now, for the accounts given ดู Master Plan
+  if (t === 'home' || t === 'consult' || t === 'event') return UAT;
+  // Master Plan, the work of every system on one page (tabs/MasterPlan.tsx): on UAT for now, for the accounts given ดู Master Plan
   if (t === 'mp') return UAT && e.can('mp.view');
   // การเงินรวม (tabs/Money.tsx): every job's money, for the accounts that see amounts
   if (t === 'money') return UAT && e.can('view.money');
@@ -150,6 +166,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   }, [ui.tab, latest, seen]);
   const fresh = !!latest && seen !== latest;
   const cs = sys === 'consult';
+  const ev = sys === 'event';
   const openSection = useOpenSection();
   const addCo = cs ? e.can('cs.edit') : e.can('edit.cust') || e.can('edit.deal');
   const addWord = e.can('edit.deal') ? 'เพิ่มงาน' : 'เพิ่มลูกค้า';
@@ -161,7 +178,12 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
     return { id: it.key, label: it.label, icon: it.icon, on: ready && ui.tab === it.key, open: () => go(it.key), b, rq: it.key === 'users', nw: it.key === 'news' && fresh };
   };
   const groups: { title: string; items: Entry[] }[] = [
-    ...(cs
+    ...(ev
+      ? EV_NAV.map((g) => ({
+          title: g.title,
+          items: g.items.map((it): Entry => ({ id: 'ev-' + it.ev, label: it.label, icon: it.icon, on: ready && ui.tab === 'event' && ui.evPage === it.ev, open: () => go('event', { evPage: it.ev, evBatch: null }), b: 0, rq: false, nw: false })),
+        }))
+      : cs
       ? CS_NAV.map((g) => ({
           title: g.title,
           items: g.items.filter((it) => !it.cap || e.can(it.cap)).map((it): Entry => ({ id: 'cs-' + it.cs, label: it.label, icon: it.icon, on: ready && ui.tab === 'consult' && ui.csPage === it.cs, open: () => go('consult', { csPage: it.cs, csProj: null }), b: 0, rq: false, nw: false })),
@@ -179,7 +201,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   ];
   // the open page's tab slides to the page chosen; an item that comes or goes places the highlight again
   const shown = groups.flatMap((g) => g.items.map((i) => i.id)).join(',');
-  useSlide(navRef, '.side-item[aria-current=page]', ready ? ui.tab + '|' + ui.csPage + '|' + shown : '');
+  useSlide(navRef, '.side-item[aria-current=page]', ready ? ui.tab + '|' + ui.csPage + '|' + ui.evPage + '|' + shown : '');
 
   // open menu: Escape folds it and focus returns to the button that opened it;
   // on phones focus also moves into the drawer
@@ -212,7 +234,13 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
           </button>
         </div>
         <div className="side-cta">
-          {addCo && cs ? (
+          {ev ? (
+            // a new run starts from ตั้งค่ารุ่น (sample runs only for now: it opens the form as a run shows it)
+            <button type="button" className="side-add" disabled={!ready} title={rail ? 'สร้างรุ่นใหม่' : undefined} aria-label={rail ? 'สร้างรุ่นใหม่' : undefined} onClick={() => (onClose(), go('event', { evPage: 'batches', evBatch: 'r5', evTab: 'set' }))}>
+              <Icon name="plus" />
+              <span className="lbl">สร้างรุ่นใหม่</span>
+            </button>
+          ) : addCo && cs ? (
             <button type="button" className="side-add" disabled={!ready} title={rail ? 'เพิ่มโครงการ' : undefined} aria-label={rail ? 'เพิ่มโครงการ' : undefined} onClick={() => (onClose(), set({ csAdd: '' }))}>
               <Icon name="plus" />
               <span className="lbl">เพิ่มโครงการ</span>

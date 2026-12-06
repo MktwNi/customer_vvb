@@ -1,8 +1,10 @@
 import { useRef, useState } from 'react';
 import { useApp, type Tab } from '../state';
 import type { GccEngine } from '../lib/engine';
+import { CONFIG } from '../lib/constants';
 import { Icon, type IconName } from './icons';
 import { menuKeys, usePopover } from './usePopover';
+import { crossFade, useLeave } from './motion';
 
 /**
  * The systems of the company (lib/systems.ts; owner's pick B, Dec 2569): their tiles on หน้าแรก and the top bar's
@@ -14,9 +16,9 @@ export const SYSTEMS: SysDef[] = [
   { key: 'sales', name: 'ฐานลูกค้าและงานขาย', sub: 'Sales Tracker ผู้ติดต่อ แผนติดต่อ', icon: 'sales', color: '#1F5BD8', tab: 'overview' },
   { key: 'consult', name: 'งานที่ปรึกษา', sub: 'โครงการ แผนงาน วางบิล', icon: 'briefcase', color: '#0F766E', tab: 'consult' },
   { key: 'money', name: 'การเงินรวม', sub: 'ยอดเงินของทุกงาน', icon: 'summary', color: '#334155', tab: 'money' },
-  { key: 'mp', name: 'Master Plan (CFO)', sub: 'แผนงานรายลูกค้า', icon: 'audit', color: '#5B4BC4', tab: 'mp' },
+  { key: 'mp', name: 'Master Plan', sub: 'งานที่ต้องทำของทุกระบบ', icon: 'audit', color: '#5B4BC4', tab: 'mp' },
   { key: 'verify', name: 'งานทวนสอบ', sub: 'ระบบงาน VVB GCC', icon: 'audit', color: '#B45309' },
-  { key: 'event', name: 'Event', sub: 'ปฏิทินงานและผู้เข้าร่วม', icon: 'ticket', color: '#94A3B8' },
+  { key: 'event', name: 'คอร์สอบรม & Event', sub: 'รุ่นอบรม ผู้สมัคร เช็กอิน โปรโมต', icon: 'ticket', color: '#B4235A', tab: 'event' },
 ];
 
 /**
@@ -34,18 +36,32 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
   if (k === 'mp') return e.can('mp.view') ? 'open' : 'locked';
   if (k === 'verify') return e.can('mp.view') ? 'link' : 'locked';
   if (k === 'money') return e.can('view.money') ? 'open' : 'locked';
-  return 'soon'; // Event
+  // คอร์สอบรม & Event (tabs/Event.tsx): sample runs only for now, so every account may look; its own capability comes
+  // with the team script's real runs
+  if (k === 'event') return 'open';
+  return 'soon';
 }
 
-/** Open a system (its first page) or, locked, ask for it where this account can ask. */
+/**
+ * A system locked for an admin: an admin holds every capability the team script knows, so the script is older than
+ * the system's capability (cs.view, mp.view came later). Asking would be refused ("an admin already has everything",
+ * Code.gs reqSend_): the way to update the script instead, its section of the setup guide.
+ */
+const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตสคริปต์-งานที่ปรึกษา', mp: 'อัปเดตสคริปต์-master-plan', verify: 'อัปเดตสคริปต์-master-plan' };
+export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
+export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ · ดูวิธีอัปเดต';
+
+/** Open a system (its first page) or, locked, ask for it where this account can ask (not an admin: see GUIDE). */
 export function useOpenSystem() {
   const { engine: e, go, set } = useApp();
-  const canAsk = !!e.session && e.rolesLive;
+  const admin = !!e.session && e.can('set.users');
+  const canAsk = !!e.session && e.rolesLive && !admin;
   return {
     canAsk,
+    admin,
     open: (s: SysDef) => {
       const st = sysState(e, s.key);
-      if (st === 'open' && s.tab) go(s.tab);
+      if (st === 'open' && s.tab) crossFade(() => go(s.tab!));
       else if (st === 'locked' && canAsk) set({ acctDlg: 'request', reqInit: { k: 'caps' } });
     },
   };
@@ -54,18 +70,20 @@ export function useOpenSystem() {
 /** The top bar's ระบบงาน grid: every system, the one open marked; หน้าแรก under them. */
 export function AppGrid({ cur }: { cur: SysId }) {
   const { engine: e, go } = useApp();
-  const { open: openSys, canAsk } = useOpenSystem();
+  const { open: openSys, canAsk, admin } = useOpenSystem();
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement>(null);
   const pop = useRef<HTMLDivElement>(null);
   usePopover(open, () => setOpen(false), btn, pop);
+  // it opens from the button and fades out on its way (components/motion.ts, systems.css apps-in / apps-out)
+  const { shown, leaving } = useLeave(open, 140);
   return (
     <div className="apps">
       <button ref={btn} type="button" className="tb-round" aria-label="สลับระบบงาน" title="สลับระบบงาน" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)}>
         <Icon name="overview" />
       </button>
-      {open && (
-        <div ref={pop} className="apps-pop" role="menu" aria-label="ระบบงาน" onKeyDown={menuKeys}>
+      {shown && (
+        <div ref={pop} className={'apps-pop' + (leaving ? ' leave' : '')} role="menu" aria-label="ระบบงาน" aria-hidden={leaving || undefined} onKeyDown={menuKeys}>
           <span className="apps-h">ระบบงาน GCC</span>
           <div className="apps-grid">
             {SYSTEMS.map((s) => {
@@ -75,9 +93,11 @@ export function AppGrid({ cur }: { cur: SysId }) {
                 <>
                   <span className="sys-ic" style={{ background: st === 'soon' || st === 'locked' ? '#A7B1C2' : s.color }}><Icon name={st === 'locked' ? 'lock' : s.icon} /></span>
                   <b>{s.name}</b>
-                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (canAsk ? 'ยังไม่มีสิทธิ์ · ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
+                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
                 </>
               );
+              if (st === 'locked' && admin)
+                return <a key={s.key} role="menuitem" className="apps-i" href={scriptGuide(s.key)} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)}>{body}</a>;
               if (st === 'link')
                 return <a key={s.key} role="menuitem" className="apps-i" href={VVB_URL} target="_blank" rel="noopener" onClick={() => setOpen(false)}>{body}</a>;
               const off = st === 'soon' || (st === 'locked' && !canAsk);
@@ -92,7 +112,7 @@ export function AppGrid({ cur }: { cur: SysId }) {
               );
             })}
           </div>
-          <button type="button" role="menuitem" className="apps-home" onClick={() => (setOpen(false), go('home'))}>
+          <button type="button" role="menuitem" className="apps-home" onClick={() => (setOpen(false), crossFade(() => go('home')))}>
             <Icon name="home" />
             ไปหน้าแรก
           </button>

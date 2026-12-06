@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from './state';
 import { isTeamUrl } from './lib/teamSync';
 import { Banners, TopBar } from './components/Header';
@@ -12,6 +12,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { Overview } from './tabs/Overview';
 import { Home } from './tabs/Home';
 import { Consult } from './tabs/Consult';
+import { Event } from './tabs/Event';
 import { Money } from './tabs/Money';
 import { Search } from './tabs/Search';
 import { Track } from './tabs/Track';
@@ -230,7 +231,8 @@ export default function App() {
   // (the canvas behind the window too: on the root)
   const sys = UAT ? ui.sys : 'sales';
   const side = !noMenu(sys);
-  useEffect(() => {
+  // (as it renders, so a change of system cross-fades with its colours: components/motion.ts crossFade)
+  useLayoutEffect(() => {
     if (!UAT) return;
     document.documentElement.dataset.sys = sys;
   }, [sys]);
@@ -254,6 +256,7 @@ export default function App() {
               <ErrorBoundary resetKey={ui.tab}>
                 {ready && allowed && ui.tab === 'home' && <Home />}
                 {ready && allowed && ui.tab === 'consult' && <Consult />}
+                {ready && allowed && ui.tab === 'event' && <Event />}
                 {ready && allowed && ui.tab === 'money' && <Money />}
                 {ready && (ui.tab === 'overview' || !allowed) && <Overview />}
                 {ready && allowed && ui.tab === 'exec' && <Summary />}
