@@ -1,7 +1,7 @@
 import { addDays, daysBetween } from './format';
 import {
   EV_SERVICE, okUrl, planJob, runJobs, runPlan, SAMPLE_COURSES,
-  type Attendee, type EvMode, type Material, type MatKind, type Order, type PayState, type Run, type RunStatus, type WhtState,
+  type Attendee, type EvMode, type Material, type MatKind, type Order, type PayState, type Run, type RunStatus,
 } from './event';
 import type { Project } from './consult';
 import type { CheckRec } from './evCheckin';
@@ -50,7 +50,7 @@ export function toMaterial(v: unknown): Material | null {
   return { id: o.id, t, url, kind: MAT_KINDS.includes(o.kind as MatKind) ? (o.kind as MatKind) : 'link', when: o.when === 'end' ? 'end' : 'ci' };
 }
 export interface OrderRec {
-  id: string; payer: string; juristic: boolean; gcc: string; amount: number; doc: string; pay: PayState; wht: WhtState; src: string;
+  id: string; payer: string; juristic: boolean; gcc: string; amount: number; pay: PayState; src: string;
   people: Attendee[]; consent: { course: boolean; news: boolean; sales: boolean }; at: string; by: string;
 }
 export interface StepRec { pr: number; at: string; by: string }
@@ -68,8 +68,9 @@ const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const ID = /^[A-Za-z0-9_-]{1,40}$/;
 const MODES: EvMode[] = ['onsite', 'online', 'hybrid'];
 const STATUSES: RunStatus[] = ['draft', 'open', 'full', 'closed', 'done', 'cancel'];
-const PAYS: PayState[] = ['reg', 'invoiced', 'paid', 'late', 'wait', 'cancel'];
-const WHTS: WhtState[] = ['got', 'wait', 'none', 'later'];
+// a registration stored before amounts-only (ออกใบแจ้งหนี้, เลยกำหนดโอน) reads as not paid yet; its document number and
+// withholding tax are no longer read
+const PAYS: PayState[] = ['reg', 'paid', 'wait', 'cancel'];
 
 /** What a key after "evrun/" is: the run, one of its orders, steps or check-ins; null when it is none of them. */
 export function evKind(rest: string): { kind: EvKind; run: string; sub: string } | null {
@@ -127,8 +128,8 @@ export function toEvVal(rest: string, v: unknown): EvVal | null {
     const people = (o.people as unknown[]).slice(0, PEOPLE_MAX).map(toAttendee).filter((x): x is Attendee => !!x);
     const c = (o.consent || {}) as Record<string, unknown>;
     return {
-      id: kd.sub, payer: str(o.payer, PAYER_MAX), juristic: o.juristic === true, gcc: str(o.gcc, 40), amount: num(o.amount), doc: str(o.doc, 40),
-      pay: PAYS.includes(o.pay as PayState) ? (o.pay as PayState) : 'reg', wht: WHTS.includes(o.wht as WhtState) ? (o.wht as WhtState) : 'later',
+      id: kd.sub, payer: str(o.payer, PAYER_MAX), juristic: o.juristic === true, gcc: str(o.gcc, 40), amount: num(o.amount),
+      pay: PAYS.includes(o.pay as PayState) ? (o.pay as PayState) : 'reg',
       src: str(o.src, 120), people, consent: { course: c.course !== false, news: c.news === true, sales: c.sales === true }, at: str(o.at, 40), by: str(o.by, 80),
     };
   }
@@ -261,7 +262,7 @@ export const checkRecOf = (c: CiRec & { part: 0 | 1 }): CheckRec => ({
 
 export const ORDERS_CSV_HEAD = [
   'ผู้จ่ายเงิน', 'ประเภท', 'คำนำหน้าชื่อ', 'ชื่อ - นามสกุล', 'ชื่อภาษาอังกฤษ', 'ตำแหน่ง', 'เบอร์โทรศัพท์', 'อีเมล', 'โต๊ะ', 'เรียนออนไลน์',
-  'ยอดก่อน VAT (บาท)', 'สถานะ', 'เลขเอกสาร', 'มาจาก',
+  'ยอดเงิน (บาท)', 'สถานะ', 'มาจาก',
 ];
 /** A run's registrations as a CSV, one attendee a line (the order's amount on its first attendee's line only). */
 export function ordersCsv(os: Order[], payTh: Record<PayState, string>): string {
@@ -271,7 +272,7 @@ export function ordersCsv(os: Order[], payTh: Record<PayState, string>): string 
       lines.push([
         csvCell(o.payer), csvCell(o.juristic ? 'นิติบุคคล' : 'บุคคลธรรมดา'), csvCell(p.pre || ''), csvCell(p.name), csvCell(p.en), csvCell(p.role),
         csvPhone(p.phone || ''), csvCell(p.email || ''), csvCell(p.table ?? ''), csvCell(p.online ? 'ใช่' : ''),
-        csvCell(i === 0 ? o.amount : ''), csvCell(payTh[o.pay]), csvCell(o.doc), csvCell(o.src),
+        csvCell(i === 0 ? o.amount : ''), csvCell(payTh[o.pay]), csvCell(o.src),
       ].join(','));
     });
   return lines.join('\r\n');

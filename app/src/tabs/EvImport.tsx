@@ -111,7 +111,7 @@ export function ImportPanel({ run, price, others, onClose, onDone }: {
   const save = () => {
     if (!plan.length || busy) return;
     const made = e.saveOrders(run, plan.map((o) => ({
-      payer: o.payer, juristic: o.juristic, gcc: '', amount: o.amount, doc: '', pay: 'reg', wht: o.juristic ? 'later' : 'none', src: '',
+      payer: o.payer, juristic: o.juristic, gcc: '', amount: o.amount, pay: 'reg', src: '',
       people: o.people, consent: { course: true, news: false, sales: false },
     })));
     if (!made.length) {

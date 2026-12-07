@@ -4,7 +4,7 @@
  * the prototype taken: "ลองทำเข้า UAT ให้หน่อย", and its plan in Master Plan: "มีแผนงานเหมือนกัน เพราะงั้นต้องเอาไปใส่ใน Master plan").
  *
  * The data: a course (หลักสูตร) is run as course runs (รุ่น, Batch) with real dates; a run has sessions (วัน/ช่วง), orders
- * (the company or person who pays: tax invoice, withholding tax, consent) each with its attendees, its documents, its
+ * (the company or person who pays: the amount, whether it is paid, consent) each with its attendees, its documents, its
  * promotion and its plan. The plan is the run's checklist written as days before (T-60) and after the run, so every run
  * of a course gets the same plan from its own dates (runPlan), in the shape of a consulting project's plan
  * (lib/consult.ts Project) so Master Plan and its time line read both alike.
@@ -35,18 +35,17 @@ export interface Run {
   reg: number; paid: number; revenue: number; due: number;
 }
 
-/** Who pays: a company (juristic person: a tax invoice, withholding tax) or a person; its attendees. */
-export type PayState = 'reg' | 'invoiced' | 'paid' | 'late' | 'wait' | 'cancel';
-export const PAY_TH: Record<PayState, string> = { reg: 'สมัครแล้ว', invoiced: 'ออกใบแจ้งหนี้', paid: 'ชำระแล้ว', late: 'เลยกำหนดโอน', wait: 'Waitlist', cancel: 'ยกเลิก / โอนรุ่น' };
-export type WhtState = 'got' | 'wait' | 'none' | 'later';
-export const WHT_TH: Record<WhtState, string> = { got: 'ได้หนังสือแล้ว', wait: 'รอหนังสือ', none: 'ไม่หัก', later: 'ยังไม่ถึง' };
+/** Who pays: a company or a person; its attendees. Only the amount and whether it is paid are kept: no receipts, tax
+ *  invoices or withholding tax (the team's choice, 2026-12-07: the course is not run as accounting). */
+export type PayState = 'reg' | 'paid' | 'wait' | 'cancel';
+export const PAY_TH: Record<PayState, string> = { reg: 'สมัครแล้ว', paid: 'ชำระแล้ว', wait: 'Waitlist', cancel: 'ยกเลิก / โอนรุ่น' };
 /** `phone` and `email`: as typed on the registration form; self check-in finds a person by either (lib/evCheckin.ts).
  *  `pre`: คำนำหน้าชื่อ (นาย นาง นางสาว ดร. …), as on the certificate; `id`: a stored attendee's (lib/evStore.ts), the
  *  key of their check-ins. */
 export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string; pre?: string; id?: string }
 export interface Order {
-  id: string; run: string; payer: string; juristic: boolean; gcc: string; amount: number; doc: string;
-  pay: PayState; wht: WhtState; src: string; people: Attendee[];
+  id: string; run: string; payer: string; juristic: boolean; gcc: string; amount: number;
+  pay: PayState; src: string; people: Attendee[];
   consent: { course: boolean; news: boolean; sales: boolean };
 }
 
@@ -71,11 +70,6 @@ export const SAMPLE_MATS: Material[] = [
   { id: 'm5', t: 'ตาราง Emission Factor', url: 'https://example.com/gcc/ef-table.xlsx', kind: 'sheet', when: 'end' },
 ];
 
-/** WHT on a juristic person's training fee (ภ.ง.ด.53 service): 3% of the amount before VAT. To be confirmed with
- *  accounting before real runs use it. */
-export const WHT_RATE = 0.03;
-export const whtOf = (o: Pick<Order, 'juristic' | 'amount'>) => (o.juristic ? Math.round(o.amount * WHT_RATE) : 0);
-
 // ---------------------------------------------------------------- the run's plan (checklist), as days from the run
 
 /** A step of the plan: who (a team, as words), from how many days before the run (negative) or after its last day
@@ -93,7 +87,7 @@ export const RUN_PLAN: StepPhase[] = [
   ] },
   { name: 'โปรโมตและรับสมัคร', short: 'โปรโมต', steps: [
     { wbs: '2.1', name: 'Infographic เปิดตัว และอีเมลฐานลูกค้า', owner: 'การตลาด', day: -45, days: 1 },
-    { wbs: '2.2', name: 'ออกใบแจ้งหนี้และตามเงินผู้สมัคร', owner: 'บัญชี', day: -45, days: 31 },
+    { wbs: '2.2', name: 'บันทึกยอดชำระของผู้สมัคร', owner: 'บัญชี', day: -45, days: 31 },
     { wbs: '2.3', name: 'แนะนำวิทยากร', owner: 'การตลาด', day: -35, days: 1 },
     { wbs: '2.4', name: 'ยิงแอด Facebook และ LinkedIn', owner: 'การตลาด', day: -35, days: 21 },
     { wbs: '2.5', name: 'เตือนปิด Early bird', owner: 'การตลาด', day: -21, days: 1 },
@@ -113,7 +107,8 @@ export const RUN_PLAN: StepPhase[] = [
     { wbs: '5.1', name: 'ส่งแบบประเมิน', owner: 'ฝ่ายจัดงาน', day: 1, days: 1, after: true },
     { wbs: '5.2', name: 'ออกใบประกาศ (e-Certificate)', owner: 'ฝ่ายจัดงาน', day: 2, days: 2, after: true, deliver: true },
     { wbs: '5.3', name: 'ส่งต่อผู้สนใจให้ฝ่ายขาย', owner: 'การตลาด', day: 3, days: 5, after: true },
-    { wbs: '5.4', name: 'เก็บหนังสือรับรองหัก ณ ที่จ่ายให้ครบ', owner: 'บัญชี', day: 1, days: 10, after: true },
+    // 5.4 (withholding-tax certificates) was dropped; its number is not reused, so a tick a team stored on it never
+    // shows as another step's
     { wbs: '5.5', name: 'Recap และคำรับรอง', owner: 'การตลาด', day: 3, days: 7, after: true },
   ] },
 ];
@@ -203,11 +198,11 @@ export function sampleRuns(today: string): Run[] {
 }
 
 /** The sample runs' progress where it is not on time: the run open 40 days ahead has its room still to book (late)
- *  and its invoices under way; the run that ended yesterday has its survey out and its certificates, leads and
- *  withholding-tax letters still to do. */
+ *  and its payments being noted; the run that ended yesterday has its survey out and its certificates and leads still
+ *  to do. */
 const SAMPLE_PR: Record<string, Record<string, number>> = {
   r5: { '1.4': 0.5, '2.2': 0.4 },
-  r4: { '5.1': 1, '5.3': 0.3, '5.4': 0.5 },
+  r4: { '5.1': 1, '5.3': 0.3 },
 };
 
 /** The sample runs' plans as on `today` (Master Plan reads the runs under way). */
@@ -240,19 +235,19 @@ export function sampleOrders(): Order[] {
   const p = (name: string, en: string, role: string, table: number | null, online = false): Attendee => ({ name, en, role, table, online });
   const yes = { course: true, news: true, sales: false };
   const list: Order[] = [
-    { id: 'o1', run: 'r5', payer: 'บริษัท ตัวอย่างพลาสติก จำกัด', juristic: true, gcc: 'GCC-000412', amount: 12000, doc: 'INV-0451', pay: 'paid', wht: 'got', src: 'Facebook แอด · EARLY5', consent: yes,
+    { id: 'o1', run: 'r5', payer: 'บริษัท ตัวอย่างพลาสติก จำกัด', juristic: true, gcc: 'GCC-000412', amount: 12000, pay: 'paid', src: 'Facebook แอด · EARLY5', consent: yes,
       people: [p('คุณตัวอย่าง หนึ่ง', 'Sample One', 'ผู้จัดการความยั่งยืน', 3), p('คุณตัวอย่าง สอง', 'Sample Two', 'วิศวกรสิ่งแวดล้อม', 5), p('คุณตัวอย่าง สาม', '', 'เจ้าหน้าที่ ESG', null)] },
-    { id: 'o2', run: 'r5', payer: 'บริษัท ตัวอย่างอาหาร จำกัด (มหาชน)', juristic: true, gcc: 'GCC-000088', amount: 18000, doc: 'INV-0455', pay: 'paid', wht: 'wait', src: 'LINE OA', consent: { course: true, news: true, sales: true },
+    { id: 'o2', run: 'r5', payer: 'บริษัท ตัวอย่างอาหาร จำกัด (มหาชน)', juristic: true, gcc: 'GCC-000088', amount: 18000, pay: 'paid', src: 'LINE OA', consent: { course: true, news: true, sales: true },
       people: [p('คุณตัวอย่าง สี่', 'Sample Four', 'ผู้จัดการโรงงาน', 1), p('คุณตัวอย่าง ห้า', 'Sample Five', 'หัวหน้าแผนกพลังงาน', 2), p('คุณตัวอย่าง หก', 'Sample Six', 'เจ้าหน้าที่ความปลอดภัย', 4), p('คุณตัวอย่าง เจ็ด', 'Sample Seven', 'วิศวกร', 6), p('คุณตัวอย่าง แปด', '', 'นักวิเคราะห์', 7)] },
-    { id: 'o3', run: 'r5', payer: 'บริษัท ตัวอย่างเคมีภัณฑ์ จำกัด', juristic: true, gcc: '', amount: 8000, doc: 'IV-0460', pay: 'invoiced', wht: 'later', src: 'ฝ่ายขาย', consent: yes,
+    { id: 'o3', run: 'r5', payer: 'บริษัท ตัวอย่างเคมีภัณฑ์ จำกัด', juristic: true, gcc: '', amount: 8000, pay: 'reg', src: 'ฝ่ายขาย', consent: yes,
       people: [p('คุณตัวอย่าง เก้า', 'Sample Nine', 'ผู้จัดการฝ่ายผลิต', null), p('คุณตัวอย่าง สิบ', 'Sample Ten', 'วิศวกรกระบวนการ', null)] },
-    { id: 'o4', run: 'r5', payer: 'บริษัท ตัวอย่างบรรจุภัณฑ์ จำกัด', juristic: true, gcc: 'GCC-000233', amount: 14400, doc: 'IV-0462', pay: 'late', wht: 'wait', src: 'LinkedIn', consent: yes,
+    { id: 'o4', run: 'r5', payer: 'บริษัท ตัวอย่างบรรจุภัณฑ์ จำกัด', juristic: true, gcc: 'GCC-000233', amount: 14400, pay: 'reg', src: 'LinkedIn', consent: yes,
       people: [p('คุณตัวอย่าง สิบเอ็ด', 'Sample Eleven', 'ผู้จัดการคุณภาพ', 8), p('คุณตัวอย่าง สิบสอง', 'Sample Twelve', 'เจ้าหน้าที่ ESG', 3), p('คุณตัวอย่าง สิบสาม', 'Sample Thirteen', 'วิศวกร', 5), p('คุณตัวอย่าง สิบสี่', 'Sample Fourteen', 'นักบัญชี', 6)] },
-    { id: 'o5', run: 'r5', payer: 'คุณตัวอย่าง ใจดี (บุคคลธรรมดา)', juristic: false, gcc: '', amount: 4000, doc: '', pay: 'reg', wht: 'none', src: 'ศิษย์เก่าแนะนำ', consent: { course: true, news: false, sales: false },
+    { id: 'o5', run: 'r5', payer: 'คุณตัวอย่าง ใจดี (บุคคลธรรมดา)', juristic: false, gcc: '', amount: 4000, pay: 'reg', src: 'ศิษย์เก่าแนะนำ', consent: { course: true, news: false, sales: false },
       people: [p('คุณตัวอย่าง ใจดี', 'Sample Jaidee', 'ที่ปรึกษาอิสระ', null)] },
-    { id: 'o6', run: 'r5', payer: 'บริษัท ตัวอย่างเหล็ก จำกัด', juristic: true, gcc: 'GCC-000517', amount: 7200, doc: 'INV-0449', pay: 'paid', wht: 'got', src: 'สภาอุตฯ', consent: yes,
+    { id: 'o6', run: 'r5', payer: 'บริษัท ตัวอย่างเหล็ก จำกัด', juristic: true, gcc: 'GCC-000517', amount: 7200, pay: 'paid', src: 'สภาอุตฯ', consent: yes,
       people: [p('คุณตัวอย่าง สิบห้า', 'Sample Fifteen', 'ผู้จัดการพลังงาน', 2), p('คุณตัวอย่าง สิบหก', 'Sample Sixteen', 'วิศวกร', 7, true)] },
-    { id: 'o7', run: 'r5', payer: 'บริษัท ตัวอย่างสิ่งทอ จำกัด', juristic: true, gcc: 'GCC-000671', amount: 8000, doc: '', pay: 'wait', wht: 'later', src: 'Facebook แอด', consent: yes,
+    { id: 'o7', run: 'r5', payer: 'บริษัท ตัวอย่างสิ่งทอ จำกัด', juristic: true, gcc: 'GCC-000671', amount: 8000, pay: 'wait', src: 'Facebook แอด', consent: yes,
       people: [p('คุณตัวอย่าง สิบเจ็ด', 'Sample Seventeen', 'ผู้จัดการโรงงาน', null), p('คุณตัวอย่าง สิบแปด', '', 'วิศวกร', null)] },
   ];
   // made-up numbers in order (080-000-0001, …) and example.com addresses, so self check-in can be tried
@@ -268,9 +263,8 @@ export function orderCounts(os: Order[]) {
   const n = (f: (o: Order) => boolean) => os.filter(f).reduce((k, o) => k + o.people.length, 0);
   return {
     all: n((o) => o.pay !== 'cancel' && o.pay !== 'wait'),
-    due: n((o) => o.pay === 'invoiced' || o.pay === 'late' || o.pay === 'reg'),
+    due: n((o) => o.pay === 'reg'),
     paid: n((o) => o.pay === 'paid'),
-    wht: os.filter((o) => o.wht === 'wait').length,
     wait: n((o) => o.pay === 'wait'),
   };
 }
@@ -298,7 +292,7 @@ export interface Asset { title: string; meta: string; kind: string; stage: 'brie
 export const ASSET_STAGES: [Asset['stage'], string][] = [['brief', 'Brief'], ['design', 'กำลังออกแบบ'], ['review', 'รออนุมัติ'], ['sched', 'ตั้งเวลาแล้ว'], ['posted', 'โพสต์แล้ว']];
 export const SAMPLE_ASSETS: Asset[] = [
   { title: 'Story นับถอยหลัง 9:16', meta: 'T-7 · Facebook / IG', kind: 'Story', stage: 'brief' },
-  { title: 'FAQ ค่าใช้จ่ายและใบกำกับภาษี', meta: 'T-14 · ทุกช่องทาง', kind: 'FAQ', stage: 'brief' },
+  { title: 'FAQ ค่าอบรมและการชำระเงิน', meta: 'T-14 · ทุกช่องทาง', kind: 'FAQ', stage: 'brief' },
   { title: 'Speaker card วิทยากร 2', meta: 'T-30 · LinkedIn', kind: 'Speaker', stage: 'design' },
   { title: 'LINE rich message ปิด Early bird', meta: 'T-21 · 1040x1040', kind: 'LINE', stage: 'review' },
   { title: 'อีเมลปิด Early bird', meta: 'T-21 · 09:00', kind: 'อีเมล', stage: 'sched' },

@@ -41,6 +41,7 @@ const run = (x: Partial<RunRec> = {}): RunRec => ({
   ],
   ...x,
 });
+// stored as before amounts-only: a document number, withholding tax, and pay states no longer offered (o.b 'invoiced')
 const order = (id: string, pay: string, people: Record<string, unknown>[]) => ({ id, payer: 'บริษัท ' + id, juristic: true, gcc: '', amount: 4000 * people.length, doc: '', pay, wht: 'later', src: '', people, consent: { course: true, news: false, sales: false }, at: 'x', by: 'x' });
 const P1 = { id: 'p1', name: 'คุณสมหญิง ใจดี', en: '', role: '', table: 4, phone: '0811111111', email: 'somying@example.com' };
 const P2 = { id: 'p2', name: 'คุณสมชาย ตั้งใจ', en: '', role: '', table: null, phone: '0822222222' };
@@ -246,7 +247,7 @@ describe('from one browser to another', () => {
     expect(A.updateRun(r!.id, { status: 'open', mats: [{ id: 'm1', t: 'สไลด์', url: 'https://example.com/s.pdf', kind: 'slide', when: 'ci' }] })).toBe(true);
     expect(A.updateRun(r!.id, { mats: [{ id: 'm2', t: 'ลิงก์ไม่ปลอดภัย', url: 'http://example.com', kind: 'link', when: 'ci' }] })).toBe(false); // https only
     expect(A.updateRun(r!.id, { end: '2027-02-01' })).toBe(false); // before the start
-    const o = A.saveOrder(r!.id, { payer: 'บริษัท ก จำกัด', juristic: true, gcc: '', amount: 4000, doc: '', pay: 'paid', wht: 'later', src: 'ฝ่ายขาย', consent: { course: true, news: false, sales: false },
+    const o = A.saveOrder(r!.id, { payer: 'บริษัท ก จำกัด', juristic: true, gcc: '', amount: 4000, pay: 'paid', src: 'ฝ่ายขาย', consent: { course: true, news: false, sales: false },
       people: [{ name: 'คุณก ข', en: '', role: '', table: 2, phone: '081-111-1111', email: 'K@Example.com' }] });
     expect(o!.people[0]).toMatchObject({ name: 'คุณก ข', phone: '0811111111', email: 'k@example.com' });
     expect(o!.people[0].id).toMatch(/^[a-z0-9]{10}$/);
@@ -284,6 +285,16 @@ describe('from one browser to another', () => {
     await B.teamSync();
     expect(Object.keys(B.ev)).toEqual([]);
   });
+});
+
+it('a registration stored before amounts-only reads as not paid yet; its document number and withholding tax are dropped', () => {
+  const v = toEvVal('run1/o.b', order('b', 'invoiced', [P2]));
+  expect(v).toMatchObject({ id: 'b', pay: 'reg', amount: 4000 });
+  expect(v).not.toHaveProperty('doc');
+  expect(v).not.toHaveProperty('wht');
+  expect(toEvVal('run1/o.b', order('b', 'late', [P2]))).toMatchObject({ pay: 'reg' });
+  expect(toEvVal('run1/o.b', order('b', 'paid', [P2]))).toMatchObject({ pay: 'paid' });
+  expect(toEvVal('run1/o.b', order('b', 'wait', [P2]))).toMatchObject({ pay: 'wait' });
 });
 
 it('a new secret each run', () => {

@@ -9,9 +9,8 @@ import { dashTodo, dueWords, projectView, taskState, type Project, type TaskStat
 import { TH_M, addDays, daysBetween, dmTh, dow, downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
 import {
   ASSET_STAGES, LEAD_TH, MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL,
-  SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, WHT_RATE, WHT_TH, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, stepDates, tWords,
-  whtOf,
-  type EvMode, type Lead, type Order, type PayState, type Run, type RunStatus, type WhtState,
+  SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, stepDates, tWords,
+  type EvMode, type Lead, type Order, type PayState, type Run, type RunStatus,
 } from '../lib/event';
 import type { EvPage, EvTab } from '../lib/systems';
 import {
@@ -21,6 +20,7 @@ import {
 import { QrCode } from '../components/QrCode';
 import { DoorPoster } from './EvPoster';
 import { checkRecOf, checksOf, evData, ordersCsv, type RunRec } from '../lib/evStore';
+import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
 import { MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
 import { ImportPanel } from './EvImport';
@@ -115,8 +115,7 @@ export interface Ctx {
 // ---------------------------------------------------------------- pieces
 
 const RUN_KIND: Record<RunStatus, StatusKind> = { draft: 'todo', open: 'doing', full: 'wait', closed: 'wait', done: 'closed', cancel: 'closed' };
-const PAY_KIND: Record<PayState, StatusKind> = { reg: 'todo', invoiced: 'wait', paid: 'done', late: 'urgent', wait: 'todo', cancel: 'closed' };
-const WHT_KIND: Record<WhtState, StatusKind> = { got: 'done', wait: 'urgent', none: 'todo', later: 'todo' };
+const PAY_KIND: Record<PayState, StatusKind> = { reg: 'todo', paid: 'done', wait: 'todo', cancel: 'closed' };
 const TASK_KIND: Record<TaskState, StatusKind> = { done: 'done', late: 'urgent', going: 'doing', todo: 'todo' };
 const TASK_TH: Record<TaskState, string> = { done: 'เสร็จ', late: 'เลยกำหนด', going: 'กำลังทำ', todo: 'ยังไม่เริ่ม' };
 const MODE_CHIP: Record<EvMode, string> = { onsite: 'chip pick', online: 'chip info', hybrid: 'chip warn' };
@@ -350,7 +349,7 @@ function Runs({ today, runs, onAdd, openRun, goPage }: Ctx) {
 
 const TABS: [EvTab, string][] = [['ov', 'ภาพรวม'], ['reg', 'ผู้สมัคร'], ['att', 'การเข้าเรียน'], ['seat', 'ผังที่นั่ง'], ['doc', 'เอกสาร'], ['post', 'หลังอบรม'], ['task', 'Checklist และงบ'], ['set', 'ตั้งค่ารุ่น']];
 /** A team's run: no หลังอบรม (not kept yet) and no budget (not kept yet) */
-const TABS_REAL: [EvTab, string][] = [['ov', 'ภาพรวม'], ['reg', 'ผู้สมัคร'], ['att', 'การเข้าเรียน'], ['seat', 'ผังที่นั่ง'], ['doc', 'เอกสาร'], ['task', 'Checklist'], ['set', 'ตั้งค่ารุ่น']];
+const TABS_REAL: [EvTab, string][] = [['ov', 'ภาพรวม'], ['reg', 'ผู้สมัคร'], ['att', 'การเข้าเรียน'], ['seat', 'ผังที่นั่ง'], ['doc', 'เอกสาร'], ['post', 'หลังอบรม'], ['task', 'Checklist'], ['set', 'ตั้งค่ารุ่น']];
 
 export function RunPage(props: Ctx & { r: Run; tab: EvTab; setTab: (t: EvTab) => void }) {
   const { r, tab: tab0, setTab, today, openRun, goPage, plans, orders, real, canEdit } = props;
@@ -399,7 +398,7 @@ export function RunPage(props: Ctx & { r: Run; tab: EvTab; setTab: (t: EvTab) =>
         {tab === 'att' && (rec ? <RealAttendance r={r} os={os} today={today} goCheckin={() => goPage('checkin', r.id)} /> : <Attendance r={r} os={os} today={today} goPage={goPage} />)}
         {tab === 'seat' && <SeatPlan r={r} os={os} real={!!rec} />}
         {tab === 'doc' && (rec ? <RealDocs r={r} rec={rec} /> : <Docs r={r} today={today} />)}
-        {tab === 'post' && <AfterRun r={r} today={today} />}
+        {tab === 'post' && (rec ? <RealAfterRun r={r} os={os} today={today} /> : <AfterRun r={r} today={today} />)}
         {tab === 'task' && <Checklist r={r} plan={plan} today={today} real={!!rec} canEdit={canEdit} />}
         {tab === 'set' && (rec ? <RunForm key={rec.id} rec={rec} onDeleted={() => openRun(null)} /> : <RunSettings r={r} />)}
       </div>
@@ -451,12 +450,9 @@ function RunOverview({ r, rec, os, plan, today, setTab, goCheckin }: { r: Run; r
   const each = r.price.normal || 1;
   const even = Math.ceil(r.budget.reduce((n, b) => n + b.plan, 0) / each);
   const c = orderCounts(os);
-  const late = os.filter((o) => o.pay === 'late');
   const noEn = os.flatMap((o) => o.people).filter((p) => !p.en).length;
   // only what needs chasing: a zero row is noise, and none at all says so plainly
   const follow = ([
-    [late.length, 'urgent', 'ค้างจ่ายเลยกำหนด', `${fmtN(late.length)} บริษัท · ${fmtN(late.reduce((n, o) => n + o.amount, 0))} บาท`],
-    [c.wht, 'urgent', 'ยังไม่ได้หนังสือหัก ณ ที่จ่าย', `${fmtN(c.wht)} บริษัท`],
     [noEn, 'wait', 'ยังไม่กรอกชื่อภาษาอังกฤษ', `${fmtN(noEn)} คน · ใช้ในใบประกาศ`],
     [c.wait, 'wait', 'Waitlist รอที่นั่ง', `${fmtN(c.wait)} คน`],
   ] as const).filter(([n]) => n > 0).map(([, k, a, b]) => [k, a, b] as const);
@@ -520,7 +516,7 @@ function RunOverview({ r, rec, os, plan, today, setTab, goCheckin }: { r: Run; r
   );
 }
 
-type RegF = 'all' | 'due' | 'paid' | 'wht' | 'wait';
+type RegF = 'all' | 'due' | 'paid' | 'wait';
 /** ผู้สมัคร: one row a payer. A team's run: added and changed in a panel (tabs/EventEdit.tsx OrderForm), downloaded as
  *  a CSV; a sample run's open read-only. */
 function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: RunRec; canEdit: boolean }) {
@@ -574,7 +570,7 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
     );
   const c = orderCounts(os);
   const keep = (o: Order) =>
-    f === 'all' ? o.pay !== 'wait' && o.pay !== 'cancel' : f === 'due' ? o.pay === 'invoiced' || o.pay === 'late' || o.pay === 'reg' : f === 'paid' ? o.pay === 'paid' : f === 'wht' ? o.wht === 'wait' : o.pay === 'wait';
+    f === 'all' ? o.pay !== 'wait' && o.pay !== 'cancel' : f === 'due' ? o.pay === 'reg' : f === 'paid' ? o.pay === 'paid' : o.pay === 'wait';
   const shown = os.filter(keep);
   const csv = () => downloadBlob(new Blob(['\ufeff' + ordersCsv(os, PAY_TH)], { type: 'text/csv;charset=utf-8' }), `ผู้สมัคร_${r.name}.csv`);
   return (
@@ -588,7 +584,6 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
             { v: 'all', label: 'ทั้งหมด', n: c.all },
             { v: 'due', label: 'ค้างจ่าย', n: c.due, od: true },
             { v: 'paid', label: 'ชำระแล้ว', n: c.paid },
-            { v: 'wht', label: 'รอหนังสือหัก ณ ที่จ่าย', n: c.wht, od: true },
             { v: 'wait', label: 'Waitlist', n: c.wait },
           ]}
         />
@@ -609,14 +604,14 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
       </div>
       {added && (
         <p className="ev-ok ev-added" role="status">
-          นำเข้าแล้ว {fmtN(added.people)} คน เป็น {fmtN(added.orders)} รายการผู้จ่ายเงิน สถานะ สมัครแล้ว กดแต่ละแถวเพื่อใส่การชำระเงินและเลขเอกสาร
+          นำเข้าแล้ว {fmtN(added.people)} คน เป็น {fmtN(added.orders)} รายการผู้จ่ายเงิน สถานะ สมัครแล้ว เมื่อได้รับเงินแล้ว กดแถวนั้นเพื่อเปลี่ยนเป็น ชำระแล้ว
           <button type="button" className="lnk" onClick={() => setAdded(null)}>ปิด</button>
         </p>
       )}
       <div className="card ev-tw">
         <table className="ev-tbl ev-stk ev-stk-reg">
           <thead>
-            <tr><th>ผู้จ่าย</th><th>ผู้เรียน</th><th className="num">ยอด (บาท)</th><th>เอกสาร</th><th>หัก ณ ที่จ่าย</th><th>มาจาก</th><th>สถานะ</th></tr>
+            <tr><th>ผู้จ่าย</th><th>ผู้เรียน</th><th className="num">ยอด (บาท)</th><th>มาจาก</th><th>สถานะ</th></tr>
           </thead>
           <tbody>
             {shown.map((x) => (
@@ -627,8 +622,6 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
                 </td>
                 <td>{fmtN(x.people.length)} คน</td>
                 <td className="num">{fmtN(x.amount)}<span className="ev-ph"> บาท</span></td>
-                <td className={x.doc ? undefined : 'ev-ph-no'}>{x.doc ? <><span className="ev-ph">เอกสาร </span>{x.doc}</> : '—'}</td>
-                <td className={x.juristic ? undefined : 'ev-ph-no'}>{x.juristic ? <><span className="ev-ph">หัก ณ ที่จ่าย</span><Status kind={WHT_KIND[x.wht]}>{WHT_TH[x.wht]}</Status></> : '—'}</td>
                 <td className={x.src ? undefined : 'ev-ph-no'}>{x.src ? <><span className="ev-ph">มาจาก </span>{x.src}</> : '—'}</td>
                 <td><Status kind={PAY_KIND[x.pay]}>{PAY_TH[x.pay]}</Status></td>
               </tr>
@@ -640,7 +633,7 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
       <p className="ev-note">
         {rec
           ? `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อ${edit ? 'ดูและแก้' : 'ดู'}ผู้เรียน การชำระเงิน และความยินยอม · Waitlist และยกเลิก ไม่นับเป็นผู้สมัคร และเช็กอินด้วย QR ไม่ได้`
-          : `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อดูผู้เรียน ข้อมูลออกใบกำกับภาษี และความยินยอม PDPA · ตัวอย่างนี้แสดงผู้สมัครบางส่วน ${fmtN(c.all)} จาก ${fmtN(r.reg)} คนของ ${r.name}`}
+          : `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อดูผู้เรียน การชำระเงิน และความยินยอม PDPA · ตัวอย่างนี้แสดงผู้สมัครบางส่วน ${fmtN(c.all)} จาก ${fmtN(r.reg)} คนของ ${r.name}`}
       </p>
       {panel}
       {importer}
@@ -663,7 +656,6 @@ function OrderPanel({ o, real, onClose }: { o: Order; real?: boolean; onClose: (
     document.addEventListener('keydown', kd, true);
     return () => document.removeEventListener('keydown', kd, true);
   }, []);
-  const wht = whtOf(o);
   return (
     <>
       <div className="ev-dr-back" onClick={onClose} />
@@ -691,20 +683,11 @@ function OrderPanel({ o, real, onClose }: { o: Order; real?: boolean; onClose: (
               ))}
             </div>
           </div>
-          {!real && <div className="ev-box">
-            <h3 className="ev-h3">ออกใบกำกับภาษี</h3>
-            <dl className="ev-kv">
-              <dt>ประเภท</dt><dd>{o.juristic ? 'นิติบุคคล · สำนักงานใหญ่' : 'บุคคลธรรมดา'}</dd>
-              <dt>เลขผู้เสียภาษี</dt><dd>{o.juristic ? 'ตามหนังสือรับรองบริษัท' : 'ตามบัตรประชาชน'}</dd>
-              <dt>ผู้ติดต่อบัญชี</dt><dd>บันทึกในระบบเมื่อเก็บข้อมูลจริง</dd>
-            </dl>
-          </div>}
           <div className="ev-box">
             <h3 className="ev-h3">การชำระเงิน</h3>
             <dl className="ev-kv">
-              <dt>ยอดก่อน VAT</dt><dd>{fmtN(o.amount)} บาท</dd>
-              <dt>หัก ณ ที่จ่าย {Math.round(WHT_RATE * 100)}%</dt><dd>{o.juristic ? <>{fmtN(wht)} บาท · <Status kind={WHT_KIND[o.wht]}>{WHT_TH[o.wht]}</Status></> : 'ไม่หัก (บุคคลธรรมดา)'}</dd>
-              <dt>เอกสาร</dt><dd>{o.doc || 'ยังไม่ออก'} · <Status kind={PAY_KIND[o.pay]}>{PAY_TH[o.pay]}</Status></dd>
+              <dt>ยอดเงิน</dt><dd>{fmtN(o.amount)} บาท</dd>
+              <dt>สถานะ</dt><dd><Status kind={PAY_KIND[o.pay]}>{PAY_TH[o.pay]}</Status></dd>
               <dt>มาจาก</dt><dd>{o.src || '—'}</dd>
             </dl>
           </div>
@@ -788,13 +771,6 @@ function Attendance({ r, os, today, goPage }: { r: Run; os: Order[]; today: stri
 }
 
 /** A team's run's sessions: each day, morning and afternoon (one a day when the run is 3 hours or less). */
-function sessionsOf(r: Run): { day: number; part: 0 | 1; date: string; label: string }[] {
-  const two = twoParts(r);
-  return runDays(r).flatMap((date, i) =>
-    two ? [{ day: i + 1, part: 0 as const, date, label: `วัน ${i + 1} เช้า` }, { day: i + 1, part: 1 as const, date, label: `วัน ${i + 1} บ่าย` }] : [{ day: i + 1, part: 0 as const, date, label: `วัน ${i + 1}` }],
-  );
-}
-
 /**
  * การเข้าเรียน of a team's run, from its check-ins (lib/evStore.ts checksOf): each attendee's time in each session, ขาด
  * for a session that has passed without one; walk-ins (registered at the door) after them. The certificate's line
@@ -804,17 +780,8 @@ function RealAttendance({ r, os, today, goCheckin }: { r: Run; os: Order[]; toda
   const { engine: e } = useApp();
   const ss = sessionsOf(r);
   const [s, setS] = useState('all');
-  const ppl = runPeople(os, r.id);
-  const ins = ss.map((x) => checksOf(e.ev, r.id, x.day).filter((c) => c.part === x.part));
-  const byPid = ins.map((l) => new Map(l.map((c) => [c.pid, c])));
-  // walk-ins: one row a phone (a walk-in gets a new check-in each session)
-  const walks = new Map<string, { name: string; co: string }>();
-  ins.flat().forEach((c) => c.walk && !walks.has(c.walk.phone) && walks.set(c.walk.phone, { name: withPre(c.pre, bareName(c.name)), co: c.walk.co }));
-  const cell = (i: number, c: { at: string } | undefined) => (c ? c.at : ss[i].date < today ? 'ขาด' : '—');
-  const rows = [
-    ...ppl.map((p) => ({ k: p.id || p.name, name: withPre(p.pre, p.name), co: p.o.payer, walk: false, cells: ss.map((_, i) => cell(i, p.id ? byPid[i].get(p.id) : undefined)) })),
-    ...[...walks].map(([ph, w]) => ({ k: 'w' + ph, name: w.name, co: w.co, walk: true, cells: ss.map((_, i) => cell(i, ins[i].find((c) => c.walk?.phone === ph))) })),
-  ].map((x) => ({ ...x, pct: Math.round((x.cells.filter((c) => c !== 'ขาด' && c !== '—').length * 100) / Math.max(1, ss.length)) }));
+  const rows = attendRows(e.ev, r, os, today);
+  const walks = rows.filter((x) => x.walk);
   const over = today > r.end;
   const si = s === 'all' ? Math.max(0, ss.findIndex((x) => x.date >= today)) : +s;
   const at = (i: number) => rows.filter((x) => x.cells[i] !== 'ขาด' && x.cells[i] !== '—').length;
@@ -831,7 +798,7 @@ function RealAttendance({ r, os, today, goCheckin }: { r: Run; os: Order[]; toda
       </div>
       <div className="kpis k3">
         <Kpi hero label={`มาแล้ว · ${ss[si].label}`} value={fmtN(at(si))} unit={`/ ${fmtN(rows.length)}`} foot={<>ยังไม่มา <b>{fmtN(rows.length - at(si))}</b></>} />
-        <Kpi label="Walk-in" value={fmtN(walks.size)} unit="คน" foot="ลงทะเบียนหน้างาน" />
+        <Kpi label="Walk-in" value={fmtN(walks.length)} unit="คน" foot="ลงทะเบียนหน้างาน" />
         <Kpi label={`ผ่านเกณฑ์ ${r.certPct}%`} value={over ? fmtN(pass) : '—'} unit={over ? 'คน' : undefined} foot={over ? <>ไม่ถึงเกณฑ์ <b>{fmtN(rows.length - pass)}</b> คน</> : 'นับเมื่อจบอบรม'} />
       </div>
       <div className="card ev-tw">
@@ -1070,6 +1037,84 @@ function AfterRun({ r, today }: { r: Run; today: string }) {
   );
 }
 
+type CertF = 'pass' | 'short' | 'all';
+/**
+ * หลังอบรม of a team's run, step 1: who gets the certificate. Each attendee (walk-ins too) with the name and e-mail for
+ * the certificate as confirmed at the door, the sessions and hours attended (lib/evCert.ts attendRows); once the run is
+ * over, who reached its line (certPct) and the list of them to download for making the certificates.
+ */
+function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) {
+  const { engine: e } = useApp();
+  const over = today > r.end;
+  const [f, setF] = useState<CertF>('pass');
+  const rows = attendRows(e.ev, r, os, today);
+  const ss = sessionsOf(r);
+  if (!rows.length) return <NoOrders real />;
+  const ok = rows.filter((x) => passes(r, x, today));
+  const short = over ? rows.filter((x) => !passes(r, x, today)) : [];
+  const shown = !over || f === 'all' ? rows : f === 'pass' ? ok : short;
+  const each = Math.round((r.hours * 10) / Math.max(1, ss.length)) / 10;
+  const csv = () => downloadBlob(new Blob(['\ufeff' + certCsv(r, ok, spanTh(r.start, r.end))], { type: 'text/csv;charset=utf-8' }), `ใบประกาศ_${r.name}.csv`);
+  return (
+    <div className="ev-stack">
+      {!over && (
+        <p className="ev-note">
+          หลังวันอบรม ({spanTh(r.start, r.end)}) หน้านี้บอกว่าใครได้ใบประกาศ คิดจากการเช็กอินแต่ละช่วง ตอนนี้ตรวจชื่อที่จะขึ้นใบประกาศล่วงหน้าได้
+        </p>
+      )}
+      <div className="kpis k3">
+        {over ? (
+          <Kpi hero label="ได้ใบประกาศ" value={fmtN(ok.length)} unit={`/ ${fmtN(rows.length)} คน`} foot={<>ไม่ถึงเกณฑ์ <b>{fmtN(short.length)}</b> คน</>} />
+        ) : (
+          <Kpi hero label="ได้ใบประกาศ" value="—" foot="นับเมื่อจบอบรม" />
+        )}
+        <Kpi label="เกณฑ์" value={`${r.certPct}%`} foot={`ของ ${fmtN(ss.length)} ช่วงอบรม`} />
+        <Kpi label="ชั่วโมงบนใบประกาศ" value={fmtN(r.hours)} unit="ชม." foot={ss.length > 1 ? `ช่วงละ ${each} ชม. นับเฉพาะช่วงที่เข้าเรียน` : 'เมื่อเข้าเรียน'} />
+      </div>
+      {over && (
+        <div className="pg-row">
+          <Segmented
+            label="ใบประกาศ"
+            value={f}
+            onChange={setF}
+            options={[
+              { v: 'pass', label: 'ได้ใบประกาศ', n: ok.length },
+              { v: 'short', label: 'ไม่ถึงเกณฑ์', n: short.length, od: true },
+              { v: 'all', label: 'ทั้งหมด', n: rows.length },
+            ]}
+          />
+          <div className="ev-acts">
+            <button type="button" className="btn pri sm" onClick={csv} disabled={!ok.length}><Icon name="download" size={18} />ดาวน์โหลดรายชื่อทำใบประกาศ</button>
+          </div>
+        </div>
+      )}
+      <div className="card ev-tw">
+        <table className="ev-tbl ev-stk ev-stk-cert">
+          <thead>
+            <tr><th>ชื่อบนใบประกาศ</th><th>บริษัท</th><th>เข้าเรียน</th><th>อีเมล</th><th>ใบประกาศ</th></tr>
+          </thead>
+          <tbody>
+            {shown.map((x) => (
+                <tr key={x.k}>
+                  <td>
+                    <b className="ev-nm">{withPre(x.cert.pre, x.cert.name)}</b>
+                    <small className="ev-t2">{[x.cert.en, x.walk && 'Walk-in', x.fixed && 'แก้ชื่อตอนเช็กอิน'].filter(Boolean).join(' · ')}</small>
+                  </td>
+                  <td>{x.co || '—'}</td>
+                  <td>{fmtN(x.n)}/{fmtN(x.of)} ช่วง · {x.hours} ชม.</td>
+                  <td className={x.cert.email ? undefined : 'ev-ph-no'}>{x.cert.email || '—'}</td>
+                  <td>{over ? <Status kind={passes(r, x, today) ? 'done' : 'urgent'}>{passes(r, x, today) ? 'ได้' : `ไม่ถึง ${r.certPct}%`}</Status> : <Status kind="todo">รอจบอบรม</Status>}</td>
+                </tr>
+            ))}
+          </tbody>
+        </table>
+        {!shown.length && <p className="ev-empty ev-pad">ไม่มีผู้เรียนในกลุ่มนี้</p>}
+      </div>
+      <p className="ev-note">ชื่อและอีเมลบนใบประกาศใช้ตามที่ผู้เรียนยืนยันตอนสแกน QR หน้าห้อง ถ้าไม่ได้แก้ใช้ตามใบสมัคร · แก้ชื่อในใบสมัครได้ที่แท็บ ผู้สมัคร</p>
+    </div>
+  );
+}
+
 function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; today: string; real?: boolean; canEdit?: boolean }) {
   const { engine: e } = useApp();
   const plan0 = r.budget.reduce((n, b) => n + b.plan, 0), act = r.budget.reduce((n, b) => n + b.actual, 0);
@@ -1152,7 +1197,7 @@ function RunSettings({ r }: { r: Run }) {
           {fld('ลิงก์ออนไลน์ (Online และ Hybrid)', r.mode === 'onsite' ? 'ไม่ใช้' : 'Zoom Meeting ID และ Passcode ส่งให้ผู้เรียนที่ T-1', true)}
         </div>
       </Card>
-      <Card title="ราคา" id="ev-price" sub="ราคาไม่รวม VAT · นิติบุคคลหัก ณ ที่จ่าย">
+      <Card title="ราคา" id="ev-price">
         <div className="ev-price">
           {([['Early bird', r.price.early, `ถึง ${dmTh(r.price.earlyEnd)}`], ['ปกติ', r.price.normal, 'ต่อคน'], ['กลุ่ม 3 คนขึ้นไป', r.price.group, 'ต่อคน'], ['ลูกค้า GCC และศิษย์เก่า', r.price.alumni, 'ใส่โค้ด']] as const).map(([a, b, c]) => (
             <div key={a}><small className="ev-t2">{a}</small><b>{fmtN(b)}</b><small className="ev-t2">{c}</small></div>

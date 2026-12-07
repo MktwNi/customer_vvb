@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dashTodo, projectView } from './consult';
 import {
-  RUN_PLAN, orderCounts, perSeat, runJobs, runPlan, sampleOrders, samplePlans, sampleRuns, stepDates, tWords, whtOf,
+  RUN_PLAN, orderCounts, perSeat, runJobs, runPlan, sampleOrders, samplePlans, sampleRuns, stepDates, tWords,
 } from './event';
 
 const TODAY = '2026-12-05';
@@ -67,11 +67,7 @@ describe('the sample runs', () => {
 
 describe('orders', () => {
   it('count the people of each tab of ผู้สมัคร', () => {
-    expect(orderCounts(sampleOrders())).toEqual({ all: 17, due: 7, paid: 10, wht: 2, wait: 2 });
-  });
-  it('withhold 3% from a company, nothing from a person', () => {
-    expect(whtOf({ juristic: true, amount: 12000 })).toBe(360);
-    expect(whtOf({ juristic: false, amount: 4000 })).toBe(0);
+    expect(orderCounts(sampleOrders())).toEqual({ all: 17, due: 7, paid: 10, wait: 2 });
   });
   it('cost per paid seat only when money was spent and seats were paid', () => {
     expect(perSeat({ spent: 9800, paid: 13 })).toBe(754);
