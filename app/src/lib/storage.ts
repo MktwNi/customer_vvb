@@ -152,4 +152,6 @@ export const PREF = {
   /** What the team script said about the quotations this account attached or edited ({key: url|user, m:
    *  {docId: QtSent}}): the bell and the card say who was told, or why nobody was. */
   qtSent: ns('gcc-qt-sent'),
+  /** The วิดีโอสอน clips watched on this browser (their numbers, lib/tutorials.ts): a ✓ in คู่มือการใช้งาน. */
+  tutSeen: ns('gcc-tut-seen'),
 } as const;
