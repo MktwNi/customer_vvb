@@ -8,9 +8,9 @@ import { ProjTimeline, SpanPick, TaskRow, type GanttSpan } from './ConsultPages'
 import { dashTodo, dueWords, projectView, taskState, type Project, type TaskState } from '../lib/consult';
 import { TH_M, addDays, daysBetween, dmTh, dow, downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  ASSET_STAGES, LEAD_TH, MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL,
-  SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, stepDates, tWords,
-  type EvMode, type Lead, type Order, type PayState, type Run, type RunStatus,
+  ASSET_STAGES, ASSET_STAGE_TH, LEAD_TH, MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL,
+  SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, assetPromo, nextStage, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, starterAssets, stepDates, tDay, tWords,
+  type Asset, type AssetStage, type EvMode, type Lead, type Order, type PayState, type PromoItem, type Run, type RunStatus,
 } from '../lib/event';
 import type { EvPage, EvTab } from '../lib/systems';
 import {
@@ -19,10 +19,10 @@ import {
 } from '../lib/evCheckin';
 import { QrCode } from '../components/QrCode';
 import { DoorPoster } from './EvPoster';
-import { checkRecOf, checksOf, evData, ordersCsv, type RunRec } from '../lib/evStore';
+import { assetsOf, checkRecOf, checksOf, evData, ordersCsv, type AssetRec, type RunRec } from '../lib/evStore';
 import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
-import { MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
+import { AssetForm, MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
 import { ImportPanel } from './EvImport';
 
 /**
@@ -35,7 +35,7 @@ import { ImportPanel } from './EvImport';
  *
  * The team's runs (lib/evStore.ts, evrun/) for the accounts with ดูคอร์สอบรม (ev.view), made and changed with
  * แก้ไขคอร์สอบรม (ev.edit; tabs/EventEdit.tsx); the sample runs (lib/event.ts) show while the team has none, and say
- * so. The pages not kept yet (แผนโปรโมต, แคมเปญ, ส่งต่อฝ่ายขาย, หลักสูตร, หลังอบรม) stay samples and say so. A run's
+ * so. The pages not kept yet (แคมเปญ, ส่งต่อฝ่ายขาย, หลักสูตร) stay samples and say so; แผนโปรโมต keeps a run's pieces. A run's
  * plan is its checklist counted from its dates (runPlan), the same shape as a consulting project's, so Master Plan
  * reads it too.
  */
@@ -76,7 +76,7 @@ export function Event() {
   const ctx: Ctx = { today, ...data, real, canEdit, onAdd, openRun, goPage, pick: ui.evBatch };
   // the pages not kept yet show the sample runs, in either mode
   const demo: Ctx = { ...ctx, ...sample, real: false, canEdit: false, onAdd: undefined };
-  const demoPage = page === 'promo' || page === 'ads' || page === 'leads' || page === 'courses';
+  const demoPage = page === 'ads' || page === 'leads' || page === 'courses';
   return (
     <div className="ev">
       {!real ? (
@@ -93,7 +93,7 @@ export function Event() {
       {page === 'batches' && (run ? <RunPage {...ctx} r={run} tab={ui.evTab} setTab={(t) => set({ evTab: t })} /> : <Runs {...ctx} />)}
       {page === 'cal' && <Calendar {...ctx} />}
       {page === 'checkin' && (real ? <RealCheckIn {...ctx} /> : <CheckIn {...ctx} />)}
-      {page === 'promo' && <Promo {...demo} />}
+      {page === 'promo' && <Promo {...(real ? ctx : demo)} />}
       {page === 'ads' && <Ads {...demo} />}
       {page === 'people' && <People {...ctx} />}
       {page === 'leads' && <Leads />}
@@ -374,7 +374,10 @@ export function RunPage(props: Ctx & { r: Run; tab: EvTab; setTab: (t: EvTab) =>
         sub={<>{spanTh(r.start, r.end)} · {r.time} · {r.venue} · {whenWords(r, today)}{rec && <> · <Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></>}</>}
         right={
           rec ? (
-            <button type="button" className="btn" onClick={() => goPage('checkin', r.id)}><Icon name="qr" size={18} />เปิดหน้าเช็กอิน</button>
+            <>
+              <button type="button" className="btn" onClick={() => goPage('promo', r.id)}><Icon name="mega" size={18} />แผนโปรโมต</button>
+              <button type="button" className="btn" onClick={() => goPage('checkin', r.id)}><Icon name="qr" size={18} />เปิดหน้าเช็กอิน</button>
+            </>
           ) : (
             <>
               <button type="button" className="btn" onClick={copy}><Icon name="link" size={18} />{copied ? 'คัดลอกแล้ว' : 'คัดลอกลิงก์สมัคร'}</button>
@@ -1646,71 +1649,181 @@ function RunCheckIn({ r, runs, orders, today, openRun, canEdit, setRid }: Ctx & 
 
 // ---------------------------------------------------------------- แผนโปรโมต
 
-const FROM = -60, TO = 30;
-const at = (d: number) => ((d - FROM) / (TO - FROM)) * 100;
-function Promo({ runs, today }: Ctx) {
-  const r = runs.find((x) => x.id === 'r5')!;
-  const now = daysBetween(r.start, today);
-  const eb = daysBetween(r.start, r.price.earlyEnd);
-  const lanes = [...new Set(SAMPLE_PROMO.map((p) => p.lane))];
-  const ticks = [-60, -45, -30, -14, -7, 0, 14, 30];
+/**
+ * แผนโปรโมต of a run: its pieces (ชิ้นงาน) on a board from Brief to โพสต์แล้ว, and on a time line counted from the run's
+ * first day, one lane a channel. The team's runs keep their pieces (evStore evrun/<run>/a.; owner, Dec 2569: "แก้ไข
+ * ยังไงหรอครับ"): add one, open one to change or delete it, or move it on a stage from its card; an empty board starts from
+ * the usual set (starterAssets). The sample run shows its own pieces and its campaigns' spans, read only.
+ */
+function Promo(ctx: Ctx) {
+  return ctx.real ? <RealPromo {...ctx} /> : <PromoView {...ctx} r={ctx.runs.find((x) => x.id === 'r5')!} assets={SAMPLE_ASSETS} items={SAMPLE_PROMO} />;
+}
+
+function RealPromo(ctx: Ctx) {
+  const { runs, today, pick, canEdit } = ctx;
+  const { engine: e } = useApp();
+  const ok = runs.filter((r) => r.status !== 'cancel');
+  const def = ok.filter((r) => r.end >= today).sort((a, b) => a.start.localeCompare(b.start))[0] || [...ok].sort((a, b) => b.end.localeCompare(a.end))[0] || runs[0];
+  const [rid, setRid] = useState(pick && runs.some((r) => r.id === pick) ? pick : def?.id || '');
+  const [edit, setEdit] = useState<AssetRec | 'new' | null>(null);
+  const r = runs.find((x) => x.id === rid) || def;
+  if (!r) return null;
+  const assets = assetsOf(e.ev, r.id);
   return (
     <>
-      <Head title="แผนโปรโมต" sub={`${r.name} · นับถอยหลังจากวันอบรม ${isoTh(r.start)} เปลี่ยนวันอบรมแล้ววันของทุกชิ้นงานเลื่อนตาม`} />
-      <Card title="ไทม์ไลน์" id="ev-gantt" sub="T-60 ถึง T+30">
-        <div className="ev-gw">
-          <div className="ev-gantt" role="table" aria-label="แผนโปรโมตตามช่องทาง">
-            <div className="ev-g-row ev-g-head" role="row">
-              <span role="columnheader">ช่องทาง</span>
-              <span className="ev-g-track" role="columnheader">
-                {ticks.map((t) => <span key={t} className="ev-g-tick" style={{ left: `${at(t)}%` }}>{t === 0 ? 'วันอบรม' : t > 0 ? `T+${t}` : `T${t}`}</span>)}
-              </span>
-            </div>
-            {lanes.map((l) => (
-              <div className="ev-g-row" role="row" key={l}>
-                <b role="rowheader">{l}</b>
-                <span className="ev-g-track" role="cell">
-                  {SAMPLE_PROMO.filter((p) => p.lane === l).map((p) => {
-                    const pt = p.from === p.to;
-                    const dates = `${dmTh(addDays(r.start, p.from))}${pt ? '' : ' ถึง ' + dmTh(addDays(r.start, p.to))}`;
-                    return pt ? (
-                      <span key={p.from} className="ev-g-pt-w" style={{ left: `${at(p.from)}%` }} title={`${p.label || 'โพสต์'} · ${dates}`}>
-                        <i className={'ev-g-pt ' + p.state} />
-                        {p.label && <em>{p.label}</em>}
-                      </span>
-                    ) : (
-                      <span key={p.from} className={'ev-g-it ' + p.state} style={{ left: `${at(p.from)}%`, width: `${at(p.to + 1) - at(p.from)}%` }} title={`${p.label} · ${dates}`}>{p.label}</span>
-                    );
-                  })}
+      <PromoView
+        {...ctx}
+        r={r}
+        assets={assets}
+        items={assetPromo(assets)}
+        setRid={runs.length > 1 ? setRid : undefined}
+        onAdd={canEdit ? () => setEdit('new') : undefined}
+        onEdit={canEdit ? (a) => setEdit(a as AssetRec) : undefined}
+        onMove={canEdit ? (a, stage) => void e.saveAsset(r.id, { ...(a as AssetRec), stage }) : undefined}
+        onStarter={canEdit ? () => void e.saveAssets(r.id, starterAssets(r)) : undefined}
+      />
+      {edit && <AssetForm key={r.id} run={r.id} start={r.start} a={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
+    </>
+  );
+}
+
+/** Where a time line of days from the run begins and ends: T-60 to T+30, wider in steps of 15 days for what is outside. */
+function promoSpan(items: PromoItem[]): [number, number] {
+  const ds = items.flatMap((p) => [p.from, p.to]);
+  return [Math.min(-60, Math.floor(Math.min(0, ...ds) / 15) * 15), Math.max(30, Math.ceil(Math.max(0, ...ds) / 15) * 15)];
+}
+/** Points of one lane on the same day become one (its pieces listed when pointed at; the least far on decides the
+ *  colour), each with the room to the next point for its words. */
+function lanePoints(xs: PromoItem[], to: number) {
+  const rank = { todo: 0, doing: 1, done: 2 } as const;
+  const days = [...new Set(xs.map((p) => p.from))].sort((a, b) => a - b);
+  return days.map((d, i) => {
+    const at = xs.filter((p) => p.from === d);
+    const state = at.reduce((s, p) => (rank[p.state] < rank[s] ? p.state : s), at[0].state);
+    return { d, at, state, room: (days[i + 1] ?? to + 1) - d };
+  });
+}
+
+function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMove, onStarter, real }: Ctx & {
+  r: Run; assets: Asset[]; items: PromoItem[]; setRid?: (id: string) => void;
+  onAdd?: () => void; onEdit?: (a: Asset) => void; onMove?: (a: Asset, s: AssetStage) => void; onStarter?: () => void;
+}) {
+  const [from, to] = promoSpan(items);
+  const at = (d: number) => ((d - from) / (to - from)) * 100;
+  const now = daysBetween(r.start, today);
+  const eb = r.price.earlyEnd && r.price.early < r.price.normal ? daysBetween(r.start, r.price.earlyEnd) : null;
+  const lanes = [...new Set(items.map((p) => p.lane))];
+  const ticks = [...new Set([from, -45, -30, -14, -7, 0, 14, to])].filter((t) => t >= from && t <= to).sort((a, b) => a - b);
+  const starter = onStarter ? starterAssets(r) : [];
+  const line = (cls: string, d: number, label: string) =>
+    d >= from && d <= to && <i className={'ev-g-line ' + cls} style={{ left: `calc(var(--g-name) + (100% - var(--g-name)) * ${at(d) / 100})` }} aria-hidden="true"><span>{label}</span></i>;
+  return (
+    <>
+      <Head
+        title="แผนโปรโมต"
+        sub={`${r.name} · อบรม ${isoTh(r.start)} · วันของชิ้นงานนับจากวันอบรม เลื่อนวันอบรมแล้วเลื่อนตามเอง`}
+        right={
+          <>
+            {setRid && (
+              <select className="fld ev-pick" value={r.id} onChange={(ev) => setRid(ev.target.value)} aria-label="รุ่น">
+                {runs.map((x) => <option key={x.id} value={x.id}>{x.name} · {spanTh(x.start, x.end)}</option>)}
+              </select>
+            )}
+            {onAdd && assets.length > 0 && <button type="button" className="btn pri" onClick={onAdd}><Icon name="plus" size={16} />เพิ่มชิ้นงาน</button>}
+          </>
+        }
+      />
+      {items.length > 0 && (
+        <Card title="ไทม์ไลน์" id="ev-gantt" sub={`${tDay(from)} ถึง ${tDay(to)}`}>
+          <div className="ev-gw">
+            <div className="ev-gantt" role="table" aria-label="แผนโปรโมตตามช่องทาง">
+              <div className="ev-g-row ev-g-head" role="row">
+                <span role="columnheader">ช่องทาง</span>
+                <span className="ev-g-track" role="columnheader">
+                  {ticks.map((t) => <span key={t} className="ev-g-tick" style={{ left: `${at(t)}%` }}>{tDay(t)}</span>)}
                 </span>
               </div>
-            ))}
-            <i className="ev-g-line now" style={{ left: `calc(var(--g-name) + (100% - var(--g-name)) * ${at(now) / 100})` }} aria-hidden="true"><span>วันนี้ {now < 0 ? `T${now}` : `T+${now}`}</span></i>
-            <i className="ev-g-line eb" style={{ left: `calc(var(--g-name) + (100% - var(--g-name)) * ${at(eb) / 100})` }} aria-hidden="true"><span>ปิด Early bird</span></i>
-          </div>
-        </div>
-        <div className="ev-legend">
-          <span><i className="done" />ทำแล้ว</span><span><i className="doing" />กำลังทำ</span><span><i className="todo" />ยังไม่ทำ</span>
-        </div>
-      </Card>
-      <Card title="ชิ้นงาน" id="ev-assets" sub="จาก Brief จนโพสต์แล้ว">
-        <div className="ev-kan">
-          {ASSET_STAGES.map(([k, l]) => {
-            const xs = SAMPLE_ASSETS.filter((a) => a.stage === k);
-            return (
-              <div className="ev-kan-c" key={k}>
-                <b>{l}<small className="ev-t2">{xs.length}</small></b>
-                {xs.map((a) => (
-                  <div className="ev-asset" key={a.title}>
-                    <span className={'ev-thumb k' + (ASSET_STAGES.findIndex(([x]) => x === k) % 5)}>{a.kind}</span>
-                    <b className="ev-nm">{a.title}</b>
-                    <small className="ev-t2">{a.meta}</small>
+              {lanes.map((l) => {
+                const xs = items.filter((p) => p.lane === l);
+                const spans = xs.filter((p) => p.from !== p.to);
+                return (
+                  <div className="ev-g-row" role="row" key={l}>
+                    <b role="rowheader">{l}</b>
+                    <span className="ev-g-track" role="cell">
+                      {spans.map((p) => (
+                        <span key={'s' + p.from} className={'ev-g-it ' + p.state} style={{ left: `${at(p.from)}%`, width: `${at(p.to + 1) - at(p.from)}%` }} title={`${p.label} · ${dmTh(addDays(r.start, p.from))} ถึง ${dmTh(addDays(r.start, p.to))}`}>{p.label}</span>
+                      ))}
+                      {lanePoints(xs.filter((p) => p.from === p.to), to).map((g) => {
+                        const words = g.at.map((p) => p.label).filter(Boolean);
+                        const label = words.length ? words[0] + (words.length > 1 ? ` +${words.length - 1}` : '') : '';
+                        return (
+                          <span key={g.d} className="ev-g-pt-w" style={{ left: `${at(g.d)}%`, maxWidth: `${at(g.d + g.room) - at(g.d)}%` }} title={`${tDay(g.d)} · ${dmTh(addDays(r.start, g.d))}\n${words.join('\n') || 'โพสต์'}`}>
+                            <i className={'ev-g-pt ' + g.state} />
+                            {label && g.room >= 4 && <em>{label}</em>}
+                          </span>
+                        );
+                      })}
+                    </span>
                   </div>
-                ))}
+                );
+              })}
+              {line('now', now, `วันนี้ ${tDay(now)}`)}
+              {eb != null && line('eb', eb, 'ปิด Early bird')}
+            </div>
+          </div>
+          <div className={'ev-legend' + (real ? ' pt' : '')}>
+            <span><i className="done" />โพสต์แล้ว</span><span><i className="doing" />กำลังทำ</span><span><i className="todo" />ยังไม่เริ่ม (Brief)</span>
+          </div>
+        </Card>
+      )}
+      <Card title="ชิ้นงาน" id="ev-assets" sub={onEdit ? 'กดชื่อชิ้นงานเพื่อแก้ไข กดปุ่มใต้การ์ดเพื่อย้ายไปขั้นถัดไป' : 'จาก Brief จนโพสต์แล้ว'}>
+        {assets.length === 0 ? (
+          <div className="ev-a-empty">
+            <p>{real ? 'รุ่นนี้ยังไม่มีชิ้นงาน' : 'ยังไม่มีชิ้นงาน'}{onStarter ? ` เริ่มจากชุดมาตรฐาน ${fmtN(starter.length)} ชิ้นที่ใช้บ่อย ระบบลงวันให้ตามวันอบรม แก้หรือลบทีหลังได้ หรือเพิ่มทีละชิ้นเอง` : ''}</p>
+            {onStarter && (
+              <ul className="ev-a-starter">
+                {starter.map((x) => <li key={x.title}><b>{tDay(x.d)}</b>{x.title}<span className="ev-t2">{x.ch}</span></li>)}
+              </ul>
+            )}
+            {onStarter && onAdd && (
+              <div className="ev-a-go">
+                <button type="button" className="btn pri" onClick={onStarter}>เริ่มจากชุดมาตรฐาน {fmtN(starter.length)} ชิ้น</button>
+                <button type="button" className="btn" onClick={onAdd}><Icon name="plus" size={16} />เพิ่มทีละชิ้น</button>
               </div>
-            );
-          })}
-        </div>
+            )}
+          </div>
+        ) : (
+          <div className="ev-kan">
+            {ASSET_STAGES.map(([k, l], si) => {
+              const xs = assets.filter((a) => a.stage === k);
+              const next = nextStage(k);
+              return (
+                <div className="ev-kan-c" key={k} role="group" aria-label={l}>
+                  <b>{l}<small className="ev-t2">{xs.length}</small></b>
+                  {xs.map((a) => {
+                    const date = addDays(r.start, a.d);
+                    const late = real && k !== 'posted' && date < today ? daysBetween(date, today) : 0;
+                    return (
+                      <div className={'ev-asset' + (late ? ' late' : '')} key={a.id}>
+                        <span className={'ev-thumb k' + (si % 5)}>{a.kind || 'ชิ้นงาน'}</span>
+                        {onEdit ? <button type="button" className="ev-nm ev-a-t" onClick={() => onEdit(a)}>{a.title}</button> : <b className="ev-nm">{a.title}</b>}
+                        <small className="ev-t2">{tDay(a.d)} · {dmTh(date)}{a.ch ? ` · ${a.ch}` : ''}</small>
+                        {a.note && <small className="ev-t2 ev-a-n">{a.note}</small>}
+                        {late > 0 && <small className="ev-a-late">เลยวันโพสต์มา {fmtN(late)} วัน</small>}
+                        {(a.url || (onMove && next)) && (
+                          <div className="ev-a-f">
+                            {a.url && <a className="lnk" href={a.url} target="_blank" rel="noopener noreferrer">เปิดไฟล์</a>}
+                            {onMove && next && <button type="button" className="btn xs" onClick={() => onMove(a, next)}>ย้ายไป {ASSET_STAGE_TH[next]}</button>}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Card>
     </>
   );

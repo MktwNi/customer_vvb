@@ -5,7 +5,7 @@
  */
 import { mergePriv, packPriv, publicContacts, PARTS_MAX as PRIV_PARTS_MAX, type Priv, type PrivRec } from './privateData';
 import {
-  ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type CiRec, type EvRecs, type EvVal, type OrderRec,
+  assetKey, ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type AssetRec, type CiRec, type EvRecs, type EvVal, type OrderRec,
   type RunRec, type StepRec,
 } from './evStore';
 import { makeProject, progKey, recToProject, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskProg, type TemplateId, type TplRec } from './consult';
@@ -3143,6 +3143,32 @@ export class GccEngine {
   deleteOrder(run: string, id: string) {
     if (!this.can('ev.edit')) return;
     this.evDrop(orderKey(run, id));
+    this.evSaved();
+  }
+  /** Add or change a piece of a run's promotion (แผนโปรโมต; ev.edit). Null when it may not be saved or does not read
+   *  (no title). */
+  saveAsset(run: string, a: Omit<AssetRec, 'id' | 'at' | 'by'> & { id?: string }): AssetRec | null {
+    const v = this.putAsset(run, a);
+    if (v) this.evSaved();
+    return v;
+  }
+  /** Many new pieces at once (ชุดมาตรฐาน): each as saveAsset makes it, saved together. */
+  saveAssets(run: string, list: Omit<AssetRec, 'id' | 'at' | 'by'>[]): AssetRec[] {
+    const made = list.map((a) => this.putAsset(run, a)).filter((v): v is AssetRec => !!v);
+    if (made.length) this.evSaved();
+    return made;
+  }
+  private putAsset(run: string, a: Omit<AssetRec, 'id' | 'at' | 'by'> & { id?: string }): AssetRec | null {
+    if (!this.can('ev.edit') || !this.ev[run] || run.includes('/')) return null;
+    const id = a.id || shortId();
+    const v = toEvVal(assetKey(run, id), { ...a, id, at: new Date().toISOString(), by: this.me() }) as AssetRec | null;
+    if (!v) return null;
+    this.evPut(assetKey(run, id), v, !a.id);
+    return v;
+  }
+  deleteAsset(run: string, id: string) {
+    if (!this.can('ev.edit')) return;
+    this.evDrop(assetKey(run, id));
     this.evSaved();
   }
   /** Move a step of a run's plan on (0 to 1; ev.edit). */
@@ -6933,7 +6959,7 @@ export class GccEngine {
     }
     else if (kind === 'evrun') {
       const kd = evKind(a), run = kd && (this.ev[kd.run] as RunRec | undefined);
-      const what = !kd ? '' : kd.kind === 'order' ? 'ผู้สมัคร' : kd.kind === 'step' ? `งาน ${kd.sub} ของ` : kd.kind === 'ci' ? 'เช็กอิน' : '';
+      const what = !kd ? '' : kd.kind === 'order' ? 'ผู้สมัคร' : kd.kind === 'step' ? `งาน ${kd.sub} ของ` : kd.kind === 'ci' ? 'เช็กอิน' : kd.kind === 'asset' ? 'ชิ้นงานโปรโมต' : '';
       w = run ? `${what ? what + ' ' : ''}รุ่นอบรม ${run.name}` : undefined;
     }
     else if (kind === 'scfg') w = `รายการตั้งค่า ${a}`;

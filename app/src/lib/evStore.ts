@@ -1,7 +1,7 @@
 import { addDays, daysBetween } from './format';
 import {
-  EV_SERVICE, okUrl, planJob, runJobs, runPlan, SAMPLE_COURSES,
-  type Attendee, type EvMode, type Material, type MatKind, type Order, type PayState, type Run, type RunStatus,
+  ASSET_DAY_MAX, ASSET_DAY_MIN, ASSET_STAGES, EV_SERVICE, okUrl, planJob, runJobs, runPlan, SAMPLE_COURSES,
+  type Asset, type AssetStage, type Attendee, type EvMode, type Material, type MatKind, type Order, type PayState, type Run, type RunStatus,
 } from './event';
 import type { Project } from './consult';
 import type { CheckRec } from './evCheckin';
@@ -22,12 +22,15 @@ import type { PlanLink, PlanSource } from './masterPlan';
  *   evrun/<run>/c.<day>.<part>.<p> a check-in (CiRec): attendee p (or a walk-in) on that day, morning (0) or afternoon
  *                                  (1); written by the team (push) or by the attendee's phone through the script's
  *                                  public ci_check / ci_walk, which check the day's QR and the time first
+ *   evrun/<run>/a.<piece>          a piece of its promotion (AssetRec, แผนโปรโมต): what it is, where and on which day it
+ *                                  goes out, and how far it is from brief to posted (the script needs nothing new: any
+ *                                  key under evrun/ is ev.edit's)
  *
  * The engine keeps them as they came (key after "evrun/" → value, validated by `toEvVal`); the screens read them through
  * the functions below. The samples (lib/event.ts) show only while the team has no run.
  */
 
-export type EvKind = 'run' | 'order' | 'step' | 'ci';
+export type EvKind = 'run' | 'order' | 'step' | 'ci' | 'asset';
 export interface RunRec {
   id: string; course: string; name: string; no: number; start: string; end: string; time: string; mode: EvMode; venue: string;
   seats: number; status: RunStatus; price: { normal: number; early: number; earlyEnd: string }; hours: number; certPct: number;
@@ -61,7 +64,10 @@ export interface CiRec {
   at: string; by: 'self' | 'staff'; name: string; pid: string; who?: string; walk?: { co: string; phone: string; email?: string };
   pre?: string; fix?: { name?: string; email?: string }; ok?: boolean;
 }
-export type EvVal = RunRec | OrderRec | StepRec | CiRec;
+/** A piece of a run's promotion (lib/event.ts Asset) with who changed it last. */
+export interface AssetRec extends Asset { at: string; by: string }
+export type EvVal = RunRec | OrderRec | StepRec | CiRec | AssetRec;
+export const ASSET_TITLE_MAX = 120, ASSET_NOTE_MAX = 500;
 
 export const RUN_NAME_MAX = 120, PAYER_MAX = 200, PEOPLE_MAX = 60;
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,6 +86,7 @@ export function evKind(rest: string): { kind: EvKind; run: string; sub: string }
   if (/^o\.[A-Za-z0-9_-]{1,40}$/.test(sub)) return { kind: 'order', run, sub: sub.slice(2) };
   if (/^t\.[0-9.]{1,10}$/.test(sub)) return { kind: 'step', run, sub: sub.slice(2) };
   if (/^c\.\d{1,2}\.[01]\.[A-Za-z0-9_-]{1,40}$/.test(sub)) return { kind: 'ci', run, sub: sub.slice(2) };
+  if (/^a\.[A-Za-z0-9_-]{1,40}$/.test(sub)) return { kind: 'asset', run, sub: sub.slice(2) };
   return null;
 }
 
@@ -133,6 +140,19 @@ export function toEvVal(rest: string, v: unknown): EvVal | null {
       src: str(o.src, 120), people, consent: { course: c.course !== false, news: c.news === true, sales: c.sales === true }, at: str(o.at, 40), by: str(o.by, 80),
     };
   }
+  if (kd.kind === 'asset') {
+    const title = str(o.title, ASSET_TITLE_MAX).trim();
+    if (o.id !== kd.sub || !title || typeof o.d !== 'number' || !isFinite(o.d)) return null;
+    const a: AssetRec = {
+      id: kd.sub, title, kind: str(o.kind, 40).trim(), ch: str(o.ch, 40).trim(), d: Math.round(num(o.d, ASSET_DAY_MIN, ASSET_DAY_MAX)),
+      stage: ASSET_STAGES.some(([k]) => k === o.stage) ? (o.stage as AssetStage) : 'brief', at: str(o.at, 40), by: str(o.by, 80),
+    };
+    const url = str(o.url, 500).trim();
+    if (url && okUrl(url)) a.url = url;
+    const note = str(o.note, ASSET_NOTE_MAX).trim();
+    if (note) a.note = note;
+    return a;
+  }
   if (kd.kind === 'step') {
     if (typeof o.pr !== 'number' || !isFinite(o.pr)) return null;
     return { pr: Math.min(1, Math.max(0, Math.round(o.pr * 100) / 100)), at: str(o.at, 40), by: str(o.by, 80) };
@@ -164,6 +184,7 @@ export const runKey = (id: string) => id;
 export const orderKey = (run: string, id: string) => `${run}/o.${id}`;
 export const stepKey = (run: string, wbs: string) => `${run}/t.${wbs}`;
 export const ciKey = (run: string, day: number, part: 0 | 1, pid: string) => `${run}/c.${day}.${part}.${pid}`;
+export const assetKey = (run: string, id: string) => `${run}/a.${id}`;
 
 export function runRecs(ev: EvRecs): RunRec[] {
   return Object.entries(ev)
@@ -178,6 +199,11 @@ export const ordersOf = (ev: EvRecs, run: string): Order[] =>
     .sort((a, b) => (a as OrderRec & Order).at.localeCompare((b as OrderRec & Order).at) || a.id.localeCompare(b.id));
 export const stepsOf = (ev: EvRecs, run: string): Record<string, number> =>
   Object.fromEntries(under(ev, run, 't').map(([k, v]) => [k.slice(run.length + 3), (v as StepRec).pr]));
+/** The pieces of a run's promotion, by the day they go out (then the order they were made in). */
+export const assetsOf = (ev: EvRecs, run: string): AssetRec[] =>
+  under(ev, run, 'a')
+    .map(([, v]) => v as AssetRec)
+    .sort((a, b) => a.d - b.d || a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
 /** The check-ins of a run's day, newest first, with their session. */
 export function checksOf(ev: EvRecs, run: string, day: number): (CiRec & { part: 0 | 1; key: string })[] {
   return under(ev, run, 'c')

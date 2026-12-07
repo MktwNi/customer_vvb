@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppProvider } from '../state';
 import { Event, RunPage, type Ctx } from './Event';
-import { NewRun, OrderForm, attendeeMiss } from './EventEdit';
+import { AssetForm, NewRun, OrderForm, attendeeMiss } from './EventEdit';
 import { ImportPanel } from './EvImport';
 import { GccEngine } from '../lib/engine';
 import { PREF } from '../lib/storage';
@@ -85,10 +85,11 @@ describe('the team\'s runs in place of the samples', () => {
   });
   it('the pages not kept yet still show the samples, and say this page is one', () => {
     const { e } = team();
-    for (const p of ['promo', 'ads', 'leads', 'courses'] as EvPage[]) {
+    for (const p of ['ads', 'leads', 'courses'] as EvPage[]) {
       const html = page(e, p);
       expect(html, p).toContain('หน้านี้ยังเป็นตัวอย่าง');
     }
+    expect(page(e, 'promo')).not.toContain('หน้านี้ยังเป็นตัวอย่าง');
   });
   it('ผู้เรียนทั้งหมด: the team\'s attendees', () => {
     const { e, r } = team();
@@ -319,5 +320,62 @@ describe('นำเข้าผู้สมัครจาก Excel', () => {
     const { orders } = evData(e.ev, TODAY);
     expect(runPeople(orders, r.id).map((p) => p.name).sort()).toEqual(['ก หนึ่ง', 'ข สอง', 'ค สาม']);
     expect(only(e, ['ev.view']).saveOrders(r.id, [made[0]])).toEqual([]);
+  });
+});
+
+describe('แผนโปรโมต of a team\'s run: its pieces from Brief to โพสต์แล้ว', () => {
+  const piece = { title: 'Infographic เปิดรับสมัคร', kind: 'Infographic', ch: 'Facebook / IG', d: -45, stage: 'brief' as const };
+  it('no piece yet: the usual set listed with its days, to start from or add one at a time; no empty time line', () => {
+    const { e } = team();
+    const html = page(e, 'promo');
+    expect(html).toContain('รุ่นนี้ยังไม่มีชิ้นงาน');
+    expect(html).toContain('เริ่มจากชุดมาตรฐาน 8 ชิ้น');
+    expect(html).toContain('เพิ่มทีละชิ้น');
+    expect(html).toContain('T-45');
+    expect(html).not.toContain('ไทม์ไลน์');
+  });
+  it('with pieces: the time line, each in its stage with the way on; a late one says so; posted has no way on', () => {
+    const { e, r } = team();
+    e.saveAsset(r.id, piece);
+    e.saveAsset(r.id, { ...piece, title: 'Story นับถอยหลัง', kind: 'Story', d: -7, stage: 'review', url: 'https://www.canva.com/design/a' });
+    e.saveAsset(r.id, { ...piece, title: 'โพสต์แรก', d: -50, stage: 'posted' });
+    const html = page(e, 'promo');
+    expect(html).toContain('ไทม์ไลน์');
+    expect(html).toContain('Facebook / IG');
+    expect(html).toContain('ย้ายไป กำลังออกแบบ');
+    expect(html).toContain('ย้ายไป ตั้งเวลาแล้ว');
+    expect(html).not.toContain('ย้ายไป โพสต์แล้ว');
+    expect(html).toContain('เปิดไฟล์');
+    expect(html).toContain('เลยวันโพสต์มา 15 วัน');
+    expect(html).toContain('เพิ่มชิ้นงาน');
+    expect(html).not.toContain('Speaker card วิทยากร 2');
+  });
+  it('an account that only views: the pieces, no button to add, change or move them', () => {
+    const { e, r } = team();
+    e.saveAsset(r.id, piece);
+    const html = page(only(e, ['ev.view']), 'promo');
+    expect(html).toContain('Infographic เปิดรับสมัคร');
+    expect(html).not.toContain('ย้ายไป');
+    expect(html).not.toContain('เพิ่มชิ้นงาน');
+    expect(html).not.toContain('ev-a-t');
+  });
+  it('the samples while the team has no run: the sample pieces, read only', () => {
+    const html = page(new GccEngine(), 'promo');
+    expect(html).toContain('Speaker card วิทยากร 2');
+    expect(html).not.toContain('ย้ายไป');
+  });
+  it('the panel: four numbered steps; the day shown as days from the run; delete only for a piece that is there', () => {
+    const { e, r } = team();
+    const a = e.saveAsset(r.id, piece)!;
+    const html = (x: typeof a | null) => renderToStaticMarkup(<AppProvider engine={e}><AssetForm run={r.id} start={r.start} a={x} onClose={() => {}} /></AppProvider>);
+    const add = html(null);
+    for (const t of ['ชิ้นงาน', 'ลงที่ไหน วันไหน', 'ถึงขั้นไหนแล้ว', 'ไฟล์และ Brief (ไม่บังคับ)']) expect(add).toContain(t);
+    expect(add).toContain('T-14 · ก่อนวันอบรม 14 วัน');
+    expect(add).toContain('ยังขาด: ชื่อชิ้นงาน');
+    expect(add).not.toContain('ลบชิ้นงานนี้');
+    const edit = html(a);
+    expect(edit).toContain('แก้ไขชิ้นงาน');
+    expect(edit).toContain('T-45 · ก่อนวันอบรม 45 วัน');
+    expect(edit).toContain('ลบชิ้นงานนี้');
   });
 });
