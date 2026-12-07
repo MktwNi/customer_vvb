@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { OLD_SCRIPT, SYSTEMS, VVB_URL, scriptGuide, sysState, useOpenSystem, type SysId } from '../components/Systems';
@@ -16,6 +16,9 @@ import { KINDS, moneyYear, owedOf } from '../lib/money';
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 const byTime = (a: Task, b: Task) => (a.time || '99').localeCompare(b.time || '99');
 const byWhen = (a: Task, b: Task) => a.date.localeCompare(b.date) || byTime(a, b);
+/** A card's words, each phrase between spaces kept whole when it fits a line: Thai has no spaces between words, so the browser
+ *  otherwise breaks inside a word it doesn't know (เช็ | กอิน). A phrase longer than the line still wraps inside itself. */
+const phrases = (t: string) => t.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="hm-ph">{w}</span></Fragment>);
 
 /**
  * หน้าแรก (owner, Nov 2569: "หลัง Login ผมอยากให้ขึ้นมาเป็นหน้าแบบนี้"), above the systems since the owner's pick B (Dec 2569,
@@ -73,7 +76,7 @@ export function Home() {
     sales: [e.can('view.sales') ? `ค้างติดตาม ${fmtN(owed)} ราย` : 'ทะเบียนบริษัท ค้นหา ติดตาม', plan ? `นัดวันนี้ ${fmtN(todays.length)}` : ''].filter(Boolean).join(' · '),
     consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
     mp: 'งานที่ต้องทำของทุกระบบในที่เดียว',
-    event: 'รุ่นตัวอย่าง ลองดูหน้าจอรุ่นอบรม เช็กอิน และโปรโมต',
+    event: 'รุ่นตัวอย่าง ลองดูรุ่นอบรม เช็กอิน โปรโมต',
   };
   // การเงินรวม of this year, for the accounts that see amounts (tabs/Money.tsx)
   const be = beYear();
@@ -111,9 +114,9 @@ export function Home() {
             <>
               <span className="hm-ic"><Icon name={st === 'locked' ? 'lock' : x.icon} /></span>
               <b>{x.name}</b>
-              <span className="hm-sub">{x.sub}</span>
+              <span className="hm-sub">{phrases(x.sub)}</span>
               <span className="hm-live">
-                {st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : live[x.key] || 'เปิดระบบ'}
+                {phrases(st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : live[x.key] || 'เปิดระบบ')}
               </span>
             </>
           );
