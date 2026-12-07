@@ -134,12 +134,6 @@ const PATHS = {
   ),
   more: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3} />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
-  pencil: (
-    <>
-      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
-      <path d="M13.5 6.5l4 4" />
-    </>
-  ),
   link: (
     <>
       <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />

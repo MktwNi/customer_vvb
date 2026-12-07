@@ -380,8 +380,6 @@ button.csm-src{cursor:pointer}
 @media (hover:hover){.cs-tn-ed:hover{color:var(--cs);text-decoration:underline}}
 .cs-gr.open{background:var(--cs-bg)}
 .cs-ted{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:12px 14px;margin:2px 0 8px;border-radius:14px;background:var(--cs-bg);border:1px solid #BFE3DC}
-.cs-ted-f{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-meta);color:var(--ink-2);min-width:150px}
-.cs-ted-f .fld{min-width:150px}
 .cs-ted-shift{display:flex;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink);flex-basis:100%}
 .cs-ted-bad{color:var(--bad);font-size:var(--fs-sec);flex-basis:100%}
 .cs-ted-btns{display:flex;gap:8px;margin-left:auto}
@@ -457,13 +455,7 @@ button.csm-src{cursor:pointer}
 .cs-gt > i.pl,.cs-legend i.pl{background:transparent;box-shadow:inset 0 0 0 1.5px #7F88A3}
 .cs-gt > i.pl{top:3px;height:7px;margin-top:0;border-radius:3px}
 .cs-gt > i.act{top:auto;bottom:3px;height:10px;margin-top:0}
-/* the task name says it opens: a small pencil after it */
-.cs-tn-ed{display:inline-flex;align-items:center;gap:6px;max-width:100%}
-.cs-tn-ed > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.cs-tn-ed > svg{flex:none;color:var(--muted)}
-@media (hover:hover){.cs-tn-ed:hover > svg{color:var(--cs)}}
-.cs-ted-act .fld{min-width:150px}
-.cs-ted-clr{margin-left:8px;font-size:var(--fs-meta)}
+.cs-ted-clr{font-size:var(--fs-meta)}
 /* ทีมโครงการ under the project's facts: role, then the person */
 .cs-dl-team{grid-column:1 / -1}
 .cs-dl-team dd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
@@ -475,24 +467,15 @@ button.csm-src{cursor:pointer}
 .cs-pr.behind{color:var(--bad)}
 .cs-pr small{font-size:var(--fs-meta);color:var(--muted)}
 /* the task editor, everything about the task in one place */
-.cs-ted-h{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:var(--fs-body);color:var(--ink)}
-.cs-ted-h b{font-weight:500}
-.cs-ted-g{display:flex;flex-wrap:wrap;gap:10px 14px;border:1px solid var(--divider);border-radius:12px;padding:6px 12px 10px;margin:0;background:#fff}
-.cs-ted-g legend{font-size:var(--fs-meta);color:var(--ink);padding:0 4px}
-.cs-ted-g legend small,.cs-ted-f small{color:var(--muted);font-size:var(--fs-meta);margin-left:4px}
-.cs-ted-pr{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
-.cs-ted-pl{font-size:var(--fs-meta);color:var(--ink-2)}
-.cs-ted-sl{display:inline-flex;align-items:center;gap:8px;flex:1 1 320px;font-size:var(--fs-sec)}
-.cs-ted-sl input[type=range]{flex:1 1 160px;accent-color:var(--brand)}
+.cs-ted-sl{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-sec)}
+.cs-ted-sl input[type=range]{width:120px;margin:0;accent-color:var(--brand)}
 .cs-ted .cs-ted-n{width:76px;min-width:0}
 .cs-ted-behind{color:var(--bad)}
-.cs-ted-auto{color:var(--ink-2);font-size:var(--fs-sec)}
 .cs-ted-ft{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-meta)}
 /* เพิ่มโครงการ: the field's hint */
 .cn-l small{color:var(--muted);font-size:var(--fs-meta);margin-left:6px}
 /* actual days past the plan's end: a red edge, finished or not */
 .cs-gt > i.act.over{box-shadow:inset 0 0 0 2px #A3301A}
-.cs-ted-sl{max-width:560px}
 /* the plan scrolls sideways on a phone: the task editor stays in view at its left edge, as wide as the screen */
 @media (max-width:1100px){.cs-g .cs-ted{position:sticky;left:0;width:min(100%,calc(100vw - 64px));box-sizing:border-box}}
 /* ทีมโครงการ as a member list (owner: "หลายกล่องจนมันรก", then "ดู Pro กว่านี้"): a quiet header, one line per role,
@@ -531,3 +514,29 @@ button.csm-src{cursor:pointer}
 .cs-team-m{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
 .cs-team-p{display:inline-flex;align-items:center;gap:5px}
 .cs-team-p .tm-av{width:20px;height:20px;font-size:12px}
+/* the task editor, minimal (owner: "ใหญ่รกไปหมด"): the open row's tint carried down, no frame and no title,
+   small white fields, each name quiet on its left; plan | actual, owner | progress, then the buttons */
+.cs-tq{gap:6px 14px;padding:6px 12px 10px;margin:0 0 6px;border:0;border-radius:0 0 12px 12px}
+.cs-tq-g{flex-basis:100%;display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:6px 10px;align-items:center}
+.cs-tq-l{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
+.cs-tq-l:nth-child(4n+3){padding-left:14px}
+.cs-tq-c{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.cs-tq-to{font-style:normal;color:var(--muted);font-size:var(--fs-sec)}
+.cs-tq-n{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
+.cs-tq .fld{height:30px;font-size:var(--fs-sec);background-color:#fff}
+.cs-tq .dfld{width:118px;flex:none}
+.cs-tq .dfld>input{padding:0 6px 0 8px}
+.cs-tq .dfld-tx{left:9px;right:26px;font-size:var(--fs-sec)}
+.cs-tq .dfld>input::-webkit-calendar-picker-indicator{opacity:.4;margin-left:0;padding:2px}
+.cs-tq .cs-tq-w{min-width:150px;max-width:240px;padding:0 6px 0 9px}
+.cs-tq .seg{padding:2px}
+.cs-tq .seg>button{height:26px;padding:0 10px;font-size:var(--fs-sec)}
+.cs-tq .cs-ted-n{width:58px;padding:0 4px 0 8px}
+.cs-tq .cs-ted-ft{margin-top:2px}
+@media (max-width:600px){
+  .cs-tq-g{grid-template-columns:minmax(0,1fr);gap:4px}
+  .cs-tq-l,.cs-tq-l:nth-child(4n+3){padding:6px 0 0}
+  .cs-tq .dfld{width:auto;flex:1 1 0;min-width:0}
+  .cs-tq .cs-tq-w{min-width:0;max-width:100%;width:100%}
+  .cs-tq-c .cs-tq-n{flex-basis:100%}
+}
