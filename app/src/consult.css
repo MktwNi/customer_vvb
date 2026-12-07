@@ -86,7 +86,7 @@
 .cs-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:var(--fs-meta);color:var(--ink-2)}
 .cs-legend span{display:inline-flex;align-items:center;gap:6px}
 .cs-legend i{display:inline-block;width:18px;height:8px;border-radius:3px}
-.cs-gantt{overflow-x:auto;margin:0 -4px;padding:0 4px}
+.cs-gantt{overflow-x:auto;margin:0 -4px;padding:0 4px;container-type:inline-size}
 .cs-g{min-width:980px}
 .cs-gr{display:grid;grid-template-columns:44px minmax(220px,1.4fr) 110px 64px minmax(460px,2fr);gap:10px;align-items:center;min-height:34px;font-size:var(--fs-sec);border-top:1px solid var(--divider)}
 .cs-gh{border-top:0;font-size:var(--fs-meta);color:var(--muted);min-height:28px}
@@ -477,7 +477,9 @@ button.csm-src{cursor:pointer}
 /* actual days past the plan's end: a red edge, finished or not */
 .cs-gt > i.act.over{box-shadow:inset 0 0 0 2px #A3301A}
 /* the plan scrolls sideways on a phone: the task editor stays in view at its left edge, as wide as the screen */
-@media (max-width:1100px){.cs-g .cs-ted{position:sticky;left:0;width:min(100%,calc(100vw - 64px));box-sizing:border-box}}
+/* the task being edited: as wide as the part of the plan in view (100cqw of .cs-gantt), and kept there while the plan
+   scrolls sideways, so บันทึก is never past the card's edge (owner, Dec 2569: cut off on a 1280px screen with the menu open) */
+.cs-g .cs-ted{position:sticky;left:0;max-width:100cqw;box-sizing:border-box}
 /* ทีมโครงการ as a member list (owner: "หลายกล่องจนมันรก", then "ดู Pro กว่านี้"): a quiet header, one line per role,
    each person a white tag with their initial, a round + opening a ticked list of the team */
 .tm-pick{display:flex;flex-direction:column;flex-basis:100%;border:1px solid var(--divider);border-radius:12px;background:#fff;overflow:visible}
