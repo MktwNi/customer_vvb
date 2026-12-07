@@ -39,13 +39,25 @@ export const ownerOf = (k: string): Owner => OWNERS[k] || { name: k, group: 'gcc
 export type TemplateId = string;
 export interface Template { id: TemplateId; code: string; title: string; phases: number; tasks: number; flow: string }
 
-export interface Task { wbs: string; name: string; owner: string; start: string; end: string; /** 0 to 1 */ pr: number; /** a deliverable to the client or to TGO */ deliver: boolean }
+export interface Task {
+  wbs: string; name: string; owner: string; start: string; end: string; /** 0 to 1 */ pr: number; /** a deliverable to the client or to TGO */ deliver: boolean;
+  /** Actual (owner, Dec 2569: "Plan Actual ต้องใส่ยังไง"): the day the work really began and really finished; start/end stay the plan */
+  aStart?: string; aEnd?: string;
+  /** Progress the plan expects by today (0 to 1, from its days); pr is this unless someone put the real figure (prSet) */
+  prPlan?: number; prSet?: boolean;
+  /** The template role the task follows (the project team's person for it), when it was not handed to someone else */
+  role?: string;
+  /** who last changed it and when */
+  upd?: { at: string; by: string };
+}
 export interface Phase { no: number; name: string; short: string; tasks: Task[] }
 export type ProjStatus = 'going' | 'open' | 'hold' | 'done';
 export interface Money { budget: number; billed: number; paid: number; exp: number }
 export interface Project {
   id: string; name: string; client: string; owner: string; status: ProjStatus; tpl: TemplateId;
   priority: string; level: string; holdNote?: string; phases: Phase[]; money: Money;
+  /** ทีมโครงการ: the person for each of the template's GCC roles (ที่ปรึกษาของโครงการ is `owner`) */
+  team?: Record<string, string>;
 }
 export interface Invoice { no: string; project: string; date: string; amount: number; paid: number; terms: string }
 export interface Expense { item: string; project: string; date: string; amount: number }
@@ -353,6 +365,38 @@ export function moneyTotals(ps: Project[]) {
 export interface ProjRec {
   id: string; name: string; client: string; gid: number | null; deal: string; owner: string; status: ProjStatus; tpl: TemplateId;
   start: string; budget: number; phases: Phase[]; at: string; by: string;
+  /** ทีมโครงการ, set when the project is made (owner, Dec 2569: "ผู้รับผิดชอบ อยากให้อ้างอิงจากการสร้างตั้งแต่เริ่มโครงการ"):
+   *  role key (exec, ca, cc, cd, it) to the person; the plan keeps the role keys, so a task follows its role's person */
+  team?: Record<string, string>;
+}
+/** The GCC roles a project team fills (ที่ปรึกษาของโครงการ, cb, is the project's owner). */
+export const TEAM_ROLES = ['exec', 'ca', 'cc', 'cd', 'it'];
+/** The template's GCC roles this plan uses, in TEAM_ROLES order. */
+export function teamRoles(phases: Phase[]): string[] {
+  const used = new Set(phases.flatMap((ph) => ph.tasks.map((t) => t.owner)));
+  return TEAM_ROLES.filter((k) => used.has(k));
+}
+/** Who does a role's tasks in a project: ที่ปรึกษาของโครงการ is its owner, the others its team (the role itself while no one is named). */
+export const roleOwner = (r: Pick<ProjRec, 'owner' | 'team'>, k: string) => (k === 'cb' ? r.owner || 'cb' : r.team?.[k] || k);
+/** A team as kept: known roles, a name of at most 80 characters, no empty ones. */
+export function tidyTeam(v: unknown): Record<string, string> | undefined {
+  if (!v || typeof v !== 'object') return undefined;
+  const out: Record<string, string> = {};
+  for (const k of TEAM_ROLES) {
+    const n = (v as Record<string, unknown>)[k];
+    if (typeof n === 'string' && n.trim()) out[k] = n.trim().slice(0, 80);
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+/**
+ * The progress a task's plan expects on `today`: none before its start, all of it from its last day, and in between the
+ * share of its days begun (owner, Dec 2569: "กำหนดวันที่เริ่ม-ถึงแล้วคำนวณความคืบหน้าได้เองก่อน"). Whole percents.
+ */
+export function planPct(t: Pick<Task, 'start' | 'end'>, today: string): number {
+  if (today < t.start) return 0;
+  if (today >= t.end) return 1;
+  const all = daysBetween(t.start, t.end) + 1;
+  return Math.round(((daysBetween(t.start, today) + 1) / all) * 100) / 100;
 }
 export const PROJ_NAME_MAX = 120;
 export const PROJ_CLIENT_MAX = 200;
@@ -383,21 +427,40 @@ export function toProjRec(v: unknown): ProjRec | null {
   return {
     id: o.id, name: str(o.name, PROJ_NAME_MAX), client: str(o.client, PROJ_CLIENT_MAX), gid: typeof o.gid === 'number' && isFinite(o.gid) ? o.gid : null,
     deal: str(o.deal, 80), owner: str(o.owner, 80), status: STATUSES.includes(o.status as ProjStatus) ? (o.status as ProjStatus) : 'open', tpl: o.tpl,
-    start: str(o.start), budget, phases, at: str(o.at, 40), by: str(o.by, 80),
+    start: str(o.start), budget, phases, at: str(o.at, 40), by: str(o.by, 80), ...(tidyTeam(o.team) ? { team: tidyTeam(o.team) } : {}),
   };
 }
 
 /** A new project from a template: its plan starts on `start`, its consultant (`owner`) takes ที่ปรึกษา B's tasks. */
-export function makeProject(x: { id: string; name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; at: string; by: string }): ProjRec {
+export function makeProject(x: { id: string; name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; at: string; by: string; team?: Record<string, string> }): ProjRec {
+  const team = tidyTeam(x.team);
   return {
+    ...(team ? { team } : {}),
     id: x.id, name: x.name.trim().slice(0, PROJ_NAME_MAX), client: x.client.trim().slice(0, PROJ_CLIENT_MAX), gid: x.gid, deal: x.deal, owner: x.owner,
-    status: 'open', tpl: x.tpl, start: x.start, budget: Math.max(0, Math.round(x.budget) || 0), phases: newPlan(x.tpl, x.start, x.owner || 'cb'), at: x.at, by: x.by,
+    status: 'open', tpl: x.tpl, start: x.start, budget: Math.max(0, Math.round(x.budget) || 0), phases: newPlan(x.tpl, x.start, 'cb'), at: x.at, by: x.by,
   };
 }
 
 /** A task as the team changed it (cproj/<project id>/<wbs>): its progress (0 to 1) and, when moved or handed over, its
  *  dates and who does it (the template's otherwise); who changed it and when. */
-export interface TaskProg { pr: number; start?: string; end?: string; owner?: string; at: string; by: string }
+/** A change to a task (engine.setTasks): any of its progress (null: back to the plan's), plan days, person and actual days ('' takes an actual day away). */
+export interface TaskChange { wbs: string; pr?: number | null; start?: string; end?: string; owner?: string; aStart?: string; aEnd?: string }
+/**
+ * Where a task's actual bar runs on the plan (แผนคู่จริง): from the day it really began (or finished, when only that is
+ * known) to the day it really finished, or to today while it is under way. Late: finished, or still going, after the
+ * plan's end. Null when no actual day is known.
+ */
+export function actualSpan(t: Task, today: string): { from: string; to: string; late: boolean } | null {
+  if (!t.aStart && !t.aEnd) return null;
+  const from = t.aStart || t.aEnd!;
+  const to = t.aEnd || (today > from ? today : from);
+  return { from, to, late: to > t.end };
+}
+
+/** set: the progress is the real figure someone put (else the plan's, planPct); records from before it count a figure above 0 as put. */
+export interface TaskProg { pr: number; set?: boolean; start?: string; end?: string; owner?: string; aStart?: string; aEnd?: string; at: string; by: string }
+/** Was this task's progress put by someone (rather than taken from its plan)? */
+export const prPut = (p: TaskProg | undefined) => !!p && (p.set ?? p.pr > 0);
 /** The key of a task's progress among a project's (`<project id>/<wbs>`). */
 export const progKey = (pid: string, wbs: string) => `${pid}/${wbs}`;
 /** The progress steps a person picks (งานของฉัน): 0, a quarter, half, three quarters, done. */
@@ -412,6 +475,10 @@ export function toTaskProg(v: unknown): TaskProg | null {
   // moved: both dates, the end not before the start (else the template's stand)
   if (typeof o.start === 'string' && typeof o.end === 'string' && ISO.test(o.start) && ISO.test(o.end) && o.end >= o.start) [r.start, r.end] = [o.start, o.end];
   if (typeof o.owner === 'string' && o.owner.trim()) r.owner = o.owner.trim().slice(0, 80);
+  if (typeof o.set === 'boolean') r.set = o.set;
+  // actual: either day alone, the finish not before the start
+  if (typeof o.aStart === 'string' && ISO.test(o.aStart)) r.aStart = o.aStart;
+  if (typeof o.aEnd === 'string' && ISO.test(o.aEnd) && !(r.aStart && o.aEnd < r.aStart)) r.aEnd = o.aEnd;
   return r;
 }
 
@@ -420,10 +487,23 @@ export function toTaskProg(v: unknown): TaskProg | null {
  * (keyed progKey). Its status follows the work: ยังไม่เริ่ม becomes กำลังทำ once a task has progress, and กำลังทำ or
  * ยังไม่เริ่ม becomes เสร็จ when every task is done; พักไว้ stays as it was set.
  */
-export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}): Project {
-  const phases = r.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => {
-    const p = prog[progKey(r.id, t.wbs)];
-    return p ? { ...t, pr: p.pr, ...(p.start && p.end ? { start: p.start, end: p.end } : {}), ...(p.owner ? { owner: p.owner } : {}) } : t;
+export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}, today?: string): Project {
+  const phases = r.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t0): Task => {
+    const p = prog[progKey(r.id, t0.wbs)];
+    // the plan's role keys become the project team's people, unless the task was handed to someone
+    const role = !p?.owner && t0.owner in OWNERS && ownerOf(t0.owner).group === 'gcc' ? t0.owner : undefined;
+    const t: Task = { ...t0, owner: p?.owner || roleOwner(r, t0.owner), ...(role ? { role } : {}) };
+    if (p) {
+      if (p.start && p.end) [t.start, t.end] = [p.start, p.end];
+      if (p.aStart) t.aStart = p.aStart;
+      if (p.aEnd) t.aEnd = p.aEnd;
+      t.upd = { at: p.at, by: p.by };
+    }
+    // progress: the real figure when someone put it, else (given today) what the plan expects by now
+    const put = prPut(p);
+    if (today) [t.prPlan, t.prSet, t.pr] = [planPct(t, today), put, put ? p!.pr : planPct(t, today)];
+    else if (p) t.pr = p.pr;
+    return t;
   }) }));
   const ts = phases.flatMap((ph) => ph.tasks);
   let status = r.status;
@@ -431,7 +511,7 @@ export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}): P
     if (ts.length && ts.every((t) => t.pr >= 1)) status = 'done';
     else if (ts.some((t) => t.pr > 0)) status = 'going';
   }
-  return { id: r.id, name: r.name, client: r.client, owner: r.owner, status, tpl: r.tpl, priority: '', level: '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 } };
+  return { id: r.id, name: r.name, client: r.client, owner: r.owner, status, tpl: r.tpl, priority: '', level: '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
 }
 
 // ---- the system's pages (tabs/ConsultPages.tsx)

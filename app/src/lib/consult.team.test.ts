@@ -30,8 +30,11 @@ describe('a project record', () => {
     const p = proj('p1');
     expect(p.phases.flatMap((ph) => ph.tasks)).toHaveLength(25);
     expect(p.phases.flatMap((ph) => ph.tasks).map((t) => t.start).sort()[0]).toBe('2026-12-07');
-    expect(p.phases.flatMap((ph) => ph.tasks).some((t) => t.owner === 'หมิว')).toBe(true);
-    expect(p.phases.flatMap((ph) => ph.tasks).some((t) => t.owner === 'cb')).toBe(false);
+    // the plan keeps the template's roles; read back, ที่ปรึกษาของโครงการ's tasks are the consultant's
+    expect(p.phases.flatMap((ph) => ph.tasks).some((t) => t.owner === 'cb')).toBe(true);
+    const shown = recToProject(p).phases.flatMap((ph) => ph.tasks);
+    expect(shown.some((t) => t.owner === 'หมิว')).toBe(true);
+    expect(shown.some((t) => t.owner === 'cb')).toBe(false);
     expect(p.status).toBe('open');
     expect(toProjRec(JSON.parse(JSON.stringify(p)))).toEqual(p);
     expect(JSON.stringify(p).length).toBeLessThan(44000);

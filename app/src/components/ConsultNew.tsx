@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { commitFocus, isTopDialog, useDialog } from './useDialog';
 import { DateField } from './ui';
-import { newPlan, planSpan, templateList, templateOf, type TemplateId } from '../lib/consult';
+import { newPlan, ownerOf, planSpan, teamRoles, templateList, templateOf, type TemplateId } from '../lib/consult';
 import { dealMoney, dealResult, jobServices, type Deal, type SalesState } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import type { GccEngine } from '../lib/engine';
@@ -65,6 +65,7 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
   const [owner, setOwner] = useState(e.me() || team[0] || '');
   const [start, setStart] = useState(nextMonday(today));
   const [budget, setBudget] = useState('');
+  const [crew, setCrew] = useState<Record<string, string>>({}); // ทีมโครงการ: role to person
   const pick = (id: string) => {
     setFrom(id);
     const d: Deal | undefined = id ? e.sales.deals[id] : undefined;
@@ -84,12 +85,13 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
   }); // eslint-disable-line react-hooks/exhaustive-deps
   const t = templateOf(tpl);
   const plan = newPlan(tpl, start, owner);
+  const roles = teamRoles(plan);
   const { from: s0, to: s1 } = planSpan(plan);
   const days = Math.max(1, (Date.parse(s1) - Date.parse(s0)) / 864e5 + 1);
   const at = (iso: string) => `${((Date.parse(iso) - Date.parse(s0)) / 864e5 / days) * 100}%`;
   const name = client.trim() ? `${shortName(client.trim())} · ${t.code}` : '';
   const make = () => {
-    const rec = e.addProject({ name, client, gid, deal: from, owner, tpl, start, budget: Number(budget) || 0 });
+    const rec = e.addProject({ name, client, gid, deal: from, owner, tpl, start, budget: Number(budget) || 0, team: Object.fromEntries(roles.map((k) => [k, crew[k] || ''])) });
     if (rec) onMade(rec.id);
   };
   return (
@@ -150,6 +152,22 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
             <input className="fld" inputMode="numeric" value={budget} onChange={(ev) => setBudget(ev.target.value.replace(/[^\d]/g, '').slice(0, 12))} placeholder="0" />
           </label>
         </div>
+        {roles.length > 0 && (
+          <div className="cn-f">
+            <span className="cn-l" id="cn-team">ทีมโครงการ <small>ใครทำงานของแต่ละตำแหน่งในแม่แบบ เลือกภายหลังได้</small></span>
+            <div className="cn-team" role="group" aria-labelledby="cn-team">
+              {roles.map((k) => (
+                <label key={k} className="cn-tm">
+                  <span>{ownerOf(k).name} <small>{fmtN(plan.flatMap((ph) => ph.tasks).filter((x) => x.owner === k).length)} งาน</small></span>
+                  <select className="fld" value={crew[k] || ''} onChange={(ev) => setCrew({ ...crew, [k]: ev.target.value })}>
+                    <option value="">ยังไม่ระบุ</option>
+                    {team.map((x) => <option key={x}>{x}</option>)}
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="cn-prev" aria-label="แผนที่จะสร้าง">
           <div className="cn-prev-h">
             <b>แผนที่จะสร้าง</b>

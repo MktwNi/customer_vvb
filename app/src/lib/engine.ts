@@ -8,7 +8,7 @@ import {
   ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type CiRec, type EvRecs, type EvVal, type OrderRec,
   type RunRec, type StepRec,
 } from './evStore';
-import { makeProject, progKey, recToProject, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskProg, type TemplateId, type TplRec } from './consult';
+import { makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
@@ -3179,7 +3179,7 @@ export class GccEngine {
     return Object.values(this.cproj).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   }
   /** A new project from a template (its plan from `start`): null for an account that may not add one. */
-  addProject(x: { name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number }): ProjRec | null {
+  addProject(x: { name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; team?: Record<string, string> }): ProjRec | null {
     if (!this.can('cs.edit') || !x.client.trim()) return null;
     const rec = makeProject({ ...x, id: opId(), at: new Date().toISOString(), by: this.me() });
     this.cproj[rec.id] = rec;
@@ -3203,7 +3203,7 @@ export class GccEngine {
   }
   /** Change a project (cs.edit): the Sales Tracker job its money comes from ('' none), พักไว้ or back to work ('open': the
    *  work says whether it is under way), its consultant. False when it may not be changed. */
-  updateProject(id: string, patch: Partial<Pick<ProjRec, 'deal' | 'status' | 'owner'>>): boolean {
+  updateProject(id: string, patch: Partial<Pick<ProjRec, 'deal' | 'status' | 'owner' | 'team'>>): boolean {
     const r = this.cproj[id];
     if (!this.can('cs.edit') || !r) return false;
     if (patch.deal && !this.sales.deals[patch.deal]) return false;
@@ -3214,6 +3214,11 @@ export class GccEngine {
       patch = { ...patch, owner };
     }
     const next: ProjRec = { ...r, ...patch };
+    if ('team' in patch) {
+      const team = tidyTeam(patch.team);
+      if (team) next.team = team;
+      else delete next.team;
+    }
     if (JSON.stringify(next) === JSON.stringify(r)) return true;
     this.cproj[id] = next;
     this.op(keyOf.cproj(id), { ...next });
@@ -3223,7 +3228,7 @@ export class GccEngine {
   }
   /** A project as the screens show it, its tasks' progress in (lib/consult.ts recToProject). */
   projectOf(r: ProjRec) {
-    return recToProject(r, this.cprog);
+    return recToProject(r, this.cprog, todayISO());
   }
   /** Set a task's progress (0 to 1; cs.edit): false when it may not be set (no such task, no capability). */
   setTaskProgress(pid: string, wbs: string, pr: number): boolean {
@@ -3234,7 +3239,7 @@ export class GccEngine {
    * per task (cproj/<id>/<wbs>), so changes to other tasks of the project never write over these. False when one may
    * not be changed: nothing is then changed.
    */
-  setTasks(pid: string, changes: { wbs: string; pr?: number; start?: string; end?: string; owner?: string }[]): boolean {
+  setTasks(pid: string, changes: TaskChange[]): boolean {
     const r = this.cproj[pid];
     if (!this.can('cs.edit') || !r) return false;
     const cur = recToProject(r, this.cprog);
@@ -3246,15 +3251,24 @@ export class GccEngine {
       if (!t) return false;
       const start = c.start ?? t.start, end = c.end ?? t.end;
       if (!ISO.test(start) || !ISO.test(end) || end < start || (c.pr != null && !isFinite(c.pr))) return false;
+      // actual days: '' takes one away; the finish never before the start
+      const aStart = c.aStart ?? t.aStart ?? '', aEnd = c.aEnd ?? t.aEnd ?? '';
+      if ((aStart && !ISO.test(aStart)) || (aEnd && !ISO.test(aEnd)) || (aStart && aEnd && aEnd < aStart)) return false;
       const k = progKey(pid, c.wbs), old = this.cprog[k];
       const tpl = r.phases.flatMap((ph) => ph.tasks).find((x) => x.wbs === c.wbs)!;
-      const rec: TaskProg = { pr: c.pr != null ? Math.min(1, Math.max(0, Math.round(c.pr * 100) / 100)) : t.pr, at: new Date().toISOString(), by: this.me() };
+      // progress: a figure puts it; null gives it back to the plan; left out, it stays as it was
+      const set = c.pr === undefined ? prPut(old) : c.pr !== null;
+      const pr = c.pr != null ? Math.min(1, Math.max(0, Math.round(c.pr * 100) / 100)) : set ? old!.pr : 0;
+      const rec: TaskProg = { pr, set, at: new Date().toISOString(), by: this.me() };
       // only what differs from the template is kept
       if (start !== tpl.start || end !== tpl.end) [rec.start, rec.end] = [start, end];
-      const owner = (c.owner ?? t.owner).trim().slice(0, 80);
-      if (owner && owner !== tpl.owner) rec.owner = owner;
-      if (old && old.pr === rec.pr && old.start === rec.start && old.end === rec.end && old.owner === rec.owner) continue;
-      if (!old && rec.pr === tpl.pr && !rec.start && !rec.owner) continue;
+      // the person: handed over when it is not who the plan's role gives (the team's person follows the role)
+      const owner = (c.owner ?? old?.owner ?? '').trim().slice(0, 80);
+      if (owner && owner !== roleOwner(r, tpl.owner)) rec.owner = owner;
+      if (aStart) rec.aStart = aStart;
+      if (aEnd) rec.aEnd = aEnd;
+      const same = (x: TaskProg) => x.pr === rec.pr && prPut(x) === set && x.start === rec.start && x.end === rec.end && x.owner === rec.owner && x.aStart === rec.aStart && x.aEnd === rec.aEnd;
+      if (old ? same(old) : !set && !rec.start && !rec.owner && !rec.aStart && !rec.aEnd) continue;
       next.push([k, rec]);
     }
     next.forEach(([k, rec]) => {
@@ -3267,7 +3281,7 @@ export class GccEngine {
     }
     return true;
   }
-  setTask(pid: string, wbs: string, c: { pr?: number; start?: string; end?: string; owner?: string }): boolean {
+  setTask(pid: string, wbs: string, c: Omit<TaskChange, 'wbs'>): boolean {
     return this.setTasks(pid, [{ wbs, ...c }]);
   }
   /**
