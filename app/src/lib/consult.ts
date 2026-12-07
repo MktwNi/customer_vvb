@@ -564,17 +564,6 @@ export function taskOwners(ps: Project[]): string[] {
   return ks.sort((a, b) => rank(a) - rank(b) || ownerOf(a).name.localeCompare(ownerOf(b).name, 'th'));
 }
 
-/**
- * Who has unfinished tasks in a project, and how many (เปลี่ยนผู้รับผิดชอบ, owner, Dec 2569: "อยากให้ปรับผู้รับผิดชอบ"):
- * GCC's people first, the most tasks first. A finished task keeps the person who did it.
- */
-export function openOwners(p: Project): { owner: string; n: number }[] {
-  const by = new Map<string, number>();
-  p.phases.forEach((ph) => ph.tasks.forEach((t) => t.pr < 1 && t.owner && by.set(t.owner, (by.get(t.owner) || 0) + 1)));
-  const rank = (k: string) => ['gcc', 'client', 'ext', 'tgo'].indexOf(ownerOf(k).group);
-  return [...by].map(([owner, n]) => ({ owner, n })).sort((a, b) => rank(a.owner) - rank(b.owner) || b.n - a.n || ownerOf(a.owner).name.localeCompare(ownerOf(b.owner).name, 'th'));
-}
-
 /** A handover: every unfinished task of `from` in the project goes to `to` (setTasks' changes; none when the two are one). */
 export function handOver(p: Project, from: string, to: string): { wbs: string; owner: string }[] {
   const who = to.trim();
