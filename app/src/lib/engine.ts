@@ -3208,6 +3208,11 @@ export class GccEngine {
     if (!this.can('cs.edit') || !r) return false;
     if (patch.deal && !this.sales.deals[patch.deal]) return false;
     if (patch.status && patch.status !== 'hold' && patch.status !== 'open') return false;
+    if (patch.owner != null) {
+      const owner = patch.owner.trim().slice(0, 80);
+      if (!owner) return false; // a project is always someone's
+      patch = { ...patch, owner };
+    }
     const next: ProjRec = { ...r, ...patch };
     if (JSON.stringify(next) === JSON.stringify(r)) return true;
     this.cproj[id] = next;

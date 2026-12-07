@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { dashTodo, ganttWindow, makeProject, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg } from './consult';
+import { dashTodo, ganttWindow, handOver, makeProject, openOwners, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg } from './consult';
 import type { Dataset, RoundRaw } from './types';
 
 const call = (s: GasSim, tok: string, action: string, extra: Record<string, unknown> = {}) => s.post({ action, cv: 5, tok, ...extra });
@@ -35,6 +35,23 @@ describe('a project record', () => {
     expect(p.status).toBe('open');
     expect(toProjRec(JSON.parse(JSON.stringify(p)))).toEqual(p);
     expect(JSON.stringify(p).length).toBeLessThan(44000);
+  });
+  it('เปลี่ยนผู้รับผิดชอบ: who has unfinished tasks, and one person\'s unfinished tasks handed to another', () => {
+    const p = recToProject(proj('p1'), {});
+    const all = p.phases.flatMap((ph) => ph.tasks);
+    const mine = all.filter((t) => t.owner === 'หมิว');
+    expect(openOwners(p)[0]).toEqual({ owner: 'หมิว', n: mine.length }); // GCC's people first, the most tasks first
+    expect(openOwners(p).reduce((s, x) => s + x.n, 0)).toBe(all.length);
+    // a finished task keeps the person who did it
+    mine[0].pr = 1;
+    const moves = handOver(p, 'หมิว', ' ฝน ');
+    expect(moves).toEqual(mine.slice(1).map((t) => ({ wbs: t.wbs, owner: 'ฝน' })));
+    expect(openOwners(p).find((x) => x.owner === 'หมิว')!.n).toBe(mine.length - 1);
+    // a template role (ที่ปรึกษา A) to a real name
+    expect(handOver(p, 'ca', 'ฝน').length).toBe(all.filter((t) => t.owner === 'ca').length);
+    expect(handOver(p, 'หมิว', 'หมิว')).toEqual([]);
+    expect(handOver(p, 'หมิว', '  ')).toEqual([]);
+    expect(handOver(p, '', 'ฝน')).toEqual([]);
   });
   it('one that does not read is no project', () => {
     expect(toProjRec(null)).toBeNull();
@@ -213,6 +230,19 @@ describe('from one browser to another', () => {
     expect(A.updateProject(p!.id, { deal: 'no-such-job' })).toBe(false);
     expect(A.updateProject(p!.id, { status: 'open' })).toBe(true);
     expect(A.projectOf(A.projects()[0]).status).toBe('going');
+    // the project handed to someone else, and its person's unfinished tasks with it; never to no one
+    const was = A.projectOf(A.projects()[0]);
+    const hand = handOver(was, was.owner, 'ต้น');
+    expect(hand.length).toBeGreaterThan(0);
+    expect(A.setTasks(p!.id, hand)).toBe(true);
+    expect(A.updateProject(p!.id, { owner: '  ต้น ' })).toBe(true);
+    expect(A.updateProject(p!.id, { owner: '   ' })).toBe(false);
+    await A.teamSync();
+    await B.teamSync();
+    const handed = B.projectOf(B.projects()[0]);
+    expect(handed.owner).toBe('ต้น');
+    expect(handed.phases.flatMap((ph) => ph.tasks).filter((t) => hand.some((x) => x.wbs === t.wbs)).every((t) => t.owner === 'ต้น')).toBe(true);
+    expect(handed.phases[0].tasks.find((t) => t.wbs === '1.2')!.pr).toBe(1); // progress kept
     // deleting the project takes its tasks' progress with it
     A.deleteProject(p!.id);
     await A.teamSync();
