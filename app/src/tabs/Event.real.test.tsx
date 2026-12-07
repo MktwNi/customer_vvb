@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppProvider } from '../state';
-import { Event, RunPage, type Ctx } from './Event';
+import { AssetPanel, Event, RunPage, type Ctx } from './Event';
 import { AssetForm, NewRun, OrderForm, attendeeMiss } from './EventEdit';
 import { ImportPanel } from './EvImport';
 import { GccEngine } from '../lib/engine';
@@ -325,7 +325,7 @@ describe('นำเข้าผู้สมัครจาก Excel', () => {
 
 describe('แผนโปรโมต of a team\'s run: its pieces from Brief to โพสต์แล้ว', () => {
   const piece = { title: 'Infographic เปิดรับสมัคร', kind: 'Infographic', ch: 'Facebook / IG', d: -45, stage: 'brief' as const };
-  it('no piece yet: the usual set listed with its days, to start from or add one at a time; no empty time line', () => {
+  it('no piece yet: the usual set in a table with its days, to start from or add one at a time; no empty time line', () => {
     const { e } = team();
     const html = page(e, 'promo');
     expect(html).toContain('รุ่นนี้ยังไม่มีชิ้นงาน');
@@ -334,37 +334,61 @@ describe('แผนโปรโมต of a team\'s run: its pieces from Brief to
     expect(html).toContain('T-45');
     expect(html).not.toContain('ไทม์ไลน์');
   });
-  it('with pieces: the time line, each in its stage with the way on; a late one says so; posted has no way on', () => {
+  it('with pieces: the time line, then one row a piece by its day with its stage as every status of the site; a late one says so', () => {
     const { e, r } = team();
     e.saveAsset(r.id, piece);
     e.saveAsset(r.id, { ...piece, title: 'Story นับถอยหลัง', kind: 'Story', d: -7, stage: 'review', url: 'https://www.canva.com/design/a' });
     e.saveAsset(r.id, { ...piece, title: 'โพสต์แรก', d: -50, stage: 'posted' });
     const html = page(e, 'promo');
     expect(html).toContain('ไทม์ไลน์');
-    expect(html).toContain('Facebook / IG');
-    expect(html).toContain('ย้ายไป กำลังออกแบบ');
-    expect(html).toContain('ย้ายไป ตั้งเวลาแล้ว');
-    expect(html).not.toContain('ย้ายไป โพสต์แล้ว');
+    for (const th of ['วันโพสต์', 'ชิ้นงาน', 'ช่องทาง', 'ขั้น', 'ไฟล์']) expect(html).toContain(`<th>${th}</th>`);
+    const rows = html.split('<tr class="ev-click"').slice(1).map((x) => x.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '));
+    expect(rows.map((x) => x.match(/(โพสต์แรก|Infographic เปิดรับสมัคร|Story นับถอยหลัง)/)?.[1])).toEqual(['โพสต์แรก', 'Infographic เปิดรับสมัคร', 'Story นับถอยหลัง']);
+    expect(html).toContain('<span class="st todo">Brief</span>');
+    expect(html).toContain('<span class="st wait">รออนุมัติ</span>');
+    expect(html).toContain('<span class="st done">โพสต์แล้ว</span>');
     expect(html).toContain('เปิดไฟล์');
-    expect(html).toContain('เลยวันโพสต์มา 15 วัน');
+    expect(html).toContain('เลยมา 15 วัน');
+    expect(html).toContain('เลยวันโพสต์');
+    expect(html).toContain('กดแถวเพื่อเปิดดูรายละเอียดของชิ้นงาน ย้ายไปขั้นถัดไป แก้ไข หรือลบ');
     expect(html).toContain('เพิ่มชิ้นงาน');
     expect(html).not.toContain('Speaker card วิทยากร 2');
   });
-  it('an account that only views: the pieces, no button to add, change or move them', () => {
+  it('an account that only views: the pieces to open, no button to add or change them', () => {
     const { e, r } = team();
     e.saveAsset(r.id, piece);
     const html = page(only(e, ['ev.view']), 'promo');
     expect(html).toContain('Infographic เปิดรับสมัคร');
-    expect(html).not.toContain('ย้ายไป');
+    expect(html).toContain('กดแถวเพื่อเปิดดูรายละเอียดของชิ้นงาน</p>');
     expect(html).not.toContain('เพิ่มชิ้นงาน');
-    expect(html).not.toContain('ev-a-t');
   });
   it('the samples while the team has no run: the sample pieces, read only', () => {
     const html = page(new GccEngine(), 'promo');
     expect(html).toContain('Speaker card วิทยากร 2');
-    expect(html).not.toContain('ย้ายไป');
+    expect(html).not.toContain('เพิ่มชิ้นงาน');
   });
-  it('the panel: four numbered steps; the day shown as days from the run; delete only for a piece that is there', () => {
+  it('a piece opened: its stage among the five with the way on, when and where, its file and brief, who changed it; แก้ไข for an editor', () => {
+    const { e, r } = team();
+    const a = e.saveAsset(r.id, { ...piece, url: 'https://www.canva.com/design/a', note: 'ข้อความหลัก: เปิดรับสมัครรุ่น 1' })!;
+    const run = evData(e.ev, TODAY).runs[0];
+    const html = (x: typeof a, edit: boolean) => renderToStaticMarkup(<AppProvider engine={e}><AssetPanel a={x} r={run} late={15} real onClose={() => {}} onMove={edit ? () => {} : undefined} onEdit={edit ? () => {} : undefined} /></AppProvider>);
+    const ed = html(a, true);
+    expect(ed).toContain('aria-current="step"');
+    expect(ed).toContain('ย้ายไป กำลังออกแบบ');
+    expect(ed).toContain('T-45');
+    expect(ed).toContain('เลยวันโพสต์มา 15 วัน');
+    expect(ed).toContain('เปิดไฟล์ (www.canva.com)');
+    expect(ed).toContain('ข้อความหลัก: เปิดรับสมัครรุ่น 1');
+    expect(ed).toContain('แก้ไขล่าสุด');
+    expect(ed).toContain('แก้ไขชิ้นงาน');
+    const view = html(a, false);
+    expect(view).not.toContain('ย้ายไป');
+    expect(view).not.toContain('แก้ไขชิ้นงาน');
+    expect(view).toContain('แก้ชิ้นงานได้เมื่อมีสิทธิ์ แก้ไขคอร์สอบรม');
+    expect(html({ ...a, stage: 'posted', note: undefined }, true)).toContain('โพสต์แล้ว ครบทุกขั้น');
+    expect(html({ ...a, note: undefined }, true)).toContain('ยังไม่มี Brief');
+  });
+  it('the form: four numbered steps; the day shown as days from the run; delete only for a piece that is there', () => {
     const { e, r } = team();
     const a = e.saveAsset(r.id, piece)!;
     const html = (x: typeof a | null) => renderToStaticMarkup(<AppProvider engine={e}><AssetForm run={r.id} start={r.start} a={x} onClose={() => {}} /></AppProvider>);

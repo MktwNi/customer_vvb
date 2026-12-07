@@ -1708,6 +1708,12 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
   r: Run; assets: Asset[]; items: PromoItem[]; setRid?: (id: string) => void;
   onAdd?: () => void; onEdit?: (a: Asset) => void; onMove?: (a: Asset, s: AssetStage) => void; onStarter?: () => void;
 }) {
+  const [f, setF] = useState<'all' | 'late' | AssetStage>('all');
+  const [openId, setOpenId] = useState<string | null>(null);
+  const lateOf = (a: Asset) => (real && a.stage !== 'posted' && addDays(r.start, a.d) < today ? daysBetween(addDays(r.start, a.d), today) : 0);
+  const lateN = assets.filter((a) => lateOf(a) > 0).length;
+  const shown = assets.filter((a) => (f === 'all' ? true : f === 'late' ? lateOf(a) > 0 : a.stage === f)).sort((x, y) => x.d - y.d);
+  const open = openId ? assets.find((a) => a.id === openId) : undefined;
   const [from, to] = promoSpan(items);
   const at = (d: number) => ((d - from) / (to - from)) * 100;
   const now = daysBetween(r.start, today);
@@ -1736,7 +1742,7 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
       {items.length > 0 && (
         <Card title="ไทม์ไลน์" id="ev-gantt" sub={`${tDay(from)} ถึง ${tDay(to)}`}>
           <div className="ev-gw">
-            <div className="ev-gantt" role="table" aria-label="แผนโปรโมตตามช่องทาง">
+            <div className={'ev-gantt' + (real ? ' pt' : '')} role="table" aria-label="แผนโปรโมตตามช่องทาง">
               <div className="ev-g-row ev-g-head" role="row">
                 <span role="columnheader">ช่องทาง</span>
                 <span className="ev-g-track" role="columnheader">
@@ -1776,14 +1782,25 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
           </div>
         </Card>
       )}
-      <Card title="ชิ้นงาน" id="ev-assets" sub={onEdit ? 'กดชื่อชิ้นงานเพื่อแก้ไข กดปุ่มใต้การ์ดเพื่อย้ายไปขั้นถัดไป' : 'จาก Brief จนโพสต์แล้ว'}>
-        {assets.length === 0 ? (
+      {assets.length === 0 ? (
+        <Card title="ชิ้นงาน" id="ev-assets" sub="ทุกชิ้นที่จะลง พร้อมวันโพสต์และช่องทาง">
           <div className="ev-a-empty">
-            <p>{real ? 'รุ่นนี้ยังไม่มีชิ้นงาน' : 'ยังไม่มีชิ้นงาน'}{onStarter ? ` เริ่มจากชุดมาตรฐาน ${fmtN(starter.length)} ชิ้นที่ใช้บ่อย ระบบลงวันให้ตามวันอบรม แก้หรือลบทีหลังได้ หรือเพิ่มทีละชิ้นเอง` : ''}</p>
+            <p>{real ? 'รุ่นนี้ยังไม่มีชิ้นงาน' : 'ยังไม่มีชิ้นงาน'}{onStarter ? ` เริ่มจากชุดมาตรฐาน ${fmtN(starter.length)} ชิ้นด้านล่าง ระบบลงวันโพสต์ให้ตามวันอบรม แก้หรือลบทีหลังได้ หรือเพิ่มทีละชิ้นเอง` : ''}</p>
             {onStarter && (
-              <ul className="ev-a-starter">
-                {starter.map((x) => <li key={x.title}><b>{tDay(x.d)}</b>{x.title}<span className="ev-t2">{x.ch}</span></li>)}
-              </ul>
+              <div className="ev-box ev-tw flush">
+                <table className="ev-tbl">
+                  <thead><tr><th>วันโพสต์</th><th>ชิ้นงาน</th><th>ช่องทาง</th></tr></thead>
+                  <tbody>
+                    {starter.map((x) => (
+                      <tr key={x.title}>
+                        <td className="ev-a-d"><span>{dmTh(addDays(r.start, x.d))}</span><small className="ev-t2">{tDay(x.d)}</small></td>
+                        <td><span className="ev-nm">{x.title}</span><small className="ev-t2">{x.kind}</small></td>
+                        <td>{x.ch}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
             {onStarter && onAdd && (
               <div className="ev-a-go">
@@ -1792,39 +1809,153 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
               </div>
             )}
           </div>
-        ) : (
-          <div className="ev-kan">
-            {ASSET_STAGES.map(([k, l], si) => {
-              const xs = assets.filter((a) => a.stage === k);
-              const next = nextStage(k);
-              return (
-                <div className="ev-kan-c" key={k} role="group" aria-label={l}>
-                  <b>{l}<small className="ev-t2">{xs.length}</small></b>
-                  {xs.map((a) => {
-                    const date = addDays(r.start, a.d);
-                    const late = real && k !== 'posted' && date < today ? daysBetween(date, today) : 0;
-                    return (
-                      <div className={'ev-asset' + (late ? ' late' : '')} key={a.id}>
-                        <span className={'ev-thumb k' + (si % 5)}>{a.kind || 'ชิ้นงาน'}</span>
-                        {onEdit ? <button type="button" className="ev-nm ev-a-t" onClick={() => onEdit(a)}>{a.title}</button> : <b className="ev-nm">{a.title}</b>}
-                        <small className="ev-t2">{tDay(a.d)} · {dmTh(date)}{a.ch ? ` · ${a.ch}` : ''}</small>
-                        {a.note && <small className="ev-t2 ev-a-n">{a.note}</small>}
-                        {late > 0 && <small className="ev-a-late">เลยวันโพสต์มา {fmtN(late)} วัน</small>}
-                        {(a.url || (onMove && next)) && (
-                          <div className="ev-a-f">
-                            {a.url && <a className="lnk" href={a.url} target="_blank" rel="noopener noreferrer">เปิดไฟล์</a>}
-                            {onMove && next && <button type="button" className="btn xs" onClick={() => onMove(a, next)}>ย้ายไป {ASSET_STAGE_TH[next]}</button>}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })}
+        </Card>
+      ) : (
+        <Card title="ชิ้นงาน" id="ev-assets" sub={`${fmtN(assets.length)} ชิ้น · เรียงตามวันโพสต์`} flush>
+          <div className="ev-a-bar">
+            <Segmented
+              label="ขั้นของชิ้นงาน"
+              value={f}
+              onChange={setF}
+              options={[
+                { v: 'all', label: 'ทั้งหมด', n: assets.length },
+                ...(lateN ? [{ v: 'late' as const, label: 'เลยวันโพสต์', n: lateN, od: true }] : []),
+                ...ASSET_STAGES.map(([k, l]) => ({ v: k, label: l, n: assets.filter((a) => a.stage === k).length })),
+              ]}
+            />
           </div>
-        )}
-      </Card>
+          <div className="ev-tw">
+            <table className="ev-tbl ev-stk ev-stk-asset">
+              <thead><tr><th>วันโพสต์</th><th>ชิ้นงาน</th><th>ช่องทาง</th><th>ขั้น</th><th>ไฟล์</th></tr></thead>
+              <tbody>
+                {shown.map((a) => {
+                  const late = lateOf(a);
+                  return (
+                    <tr key={a.id} className="ev-click" onClick={() => setOpenId(a.id)}>
+                      <td className="ev-a-d">
+                        <span>{dmTh(addDays(r.start, a.d))}</span>
+                        <small className="ev-t2">{tDay(a.d)}{late > 0 && <> · <span className="ev-a-late">เลยมา {fmtN(late)} วัน</span></>}</small>
+                      </td>
+                      <td>
+                        <button type="button" className="lnk ev-nm" onClick={(ev) => (ev.stopPropagation(), setOpenId(a.id))}>{a.title}</button>
+                        <small className="ev-t2">{a.kind || 'ชิ้นงาน'}</small>
+                      </td>
+                      <td>{a.ch || '—'}</td>
+                      <td><Status kind={ASSET_KIND[a.stage]}>{ASSET_STAGE_TH[a.stage]}</Status></td>
+                      <td className={a.url ? undefined : 'ev-ph-no'}>{a.url ? <a className="lnk" href={a.url} target="_blank" rel="noopener noreferrer" onClick={(ev) => ev.stopPropagation()}>เปิดไฟล์</a> : <span className="ev-t2">—</span>}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            {!shown.length && <p className="ev-empty ev-pad">ไม่มีชิ้นงานในขั้นนี้</p>}
+          </div>
+          <p className="ev-note ev-a-foot">กดแถวเพื่อเปิดดูรายละเอียดของชิ้นงาน{onMove ? ' ย้ายไปขั้นถัดไป แก้ไข หรือลบ' : ''}</p>
+        </Card>
+      )}
+      {open && (
+        <AssetPanel
+          a={open}
+          r={r}
+          late={lateOf(open)}
+          real={!!real}
+          onClose={() => setOpenId(null)}
+          onMove={onMove && ((s) => onMove(open, s))}
+          onEdit={onEdit && (() => (setOpenId(null), onEdit(open)))}
+        />
+      )}
+    </>
+  );
+}
+
+const ASSET_KIND: Record<AssetStage, StatusKind> = { brief: 'todo', design: 'doing', review: 'wait', sched: 'doing', posted: 'done' };
+/** "8 ธ.ค. 2569 เวลา 14:05" for a time a record was saved (Bangkok); '' when it does not read. */
+function savedTh(at: string): string {
+  const t = new Date(at);
+  if (!at || isNaN(t.getTime())) return '';
+  const iso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(t);
+  return `${isoTh(iso)} เวลา ${bkkHhmm(t)} น.`;
+}
+
+/**
+ * A piece opened from its row (owner, Dec 2569: "จะเปิดเข้าไปดูได้มั้ย"): its stage among the five with the way to the
+ * next, when and where it goes out, its file and brief, and who changed it last; แก้ไข opens its form. Read only
+ * without แก้ไขคอร์สอบรม (and for the sample).
+ */
+export function AssetPanel({ a, r, late, real, onClose, onMove, onEdit }: { a: Asset; r: Run; late: number; real: boolean; onClose: () => void; onMove?: (s: AssetStage) => void; onEdit?: () => void }) {
+  const ref = useRef<HTMLElement>(null);
+  useDialog(ref, { focus: 'dialog' });
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const kd = (ev: KeyboardEvent) => {
+      if (ev.key !== 'Escape' || !isTopDialog(ref.current)) return;
+      ev.stopPropagation();
+      commitFocus();
+      close.current();
+    };
+    document.addEventListener('keydown', kd, true);
+    return () => document.removeEventListener('keydown', kd, true);
+  }, []);
+  const at = ASSET_STAGES.findIndex(([k]) => k === a.stage);
+  const next = nextStage(a.stage);
+  const rec = a as Partial<AssetRec>;
+  const saved = rec.at ? savedTh(rec.at) : '';
+  return (
+    <>
+      <div className="ev-dr-back" onClick={onClose} />
+      <aside ref={ref} className="ev-drawer" role="dialog" aria-modal="true" aria-label={a.title} tabIndex={-1}>
+        <div className="ev-dr-h">
+          <div className="ev-grow">
+            <b className="ev-dr-t">{a.title}</b>
+            <small className="ev-t2">{[a.kind, a.ch].filter(Boolean).join(' · ')}</small>
+          </div>
+          {onEdit && <button type="button" className="btn sm" onClick={onEdit}>แก้ไขชิ้นงาน</button>}
+          <button type="button" className="dlg-x" onClick={onClose} aria-label="ปิด"><Icon name="close" size={18} /></button>
+        </div>
+        <div className="ev-dr-b">
+          <div className="ev-box">
+            <h3 className="ev-h3">ขั้นตอน</h3>
+            <ol className="ev-pstep" aria-label="ขั้นของชิ้นงาน">
+              {ASSET_STAGES.map(([k, l], i) => (
+                <li key={k} className={i < at ? 'done' : i === at ? 'now' : undefined} aria-current={i === at ? 'step' : undefined}>
+                  <i aria-hidden="true" />
+                  <span>{l}</span>
+                </li>
+              ))}
+            </ol>
+            {onMove && next ? (
+              <div className="ev-pstep-go">
+                <span className="ev-t2">ตอนนี้: {ASSET_STAGE_TH[a.stage]}</span>
+                <button type="button" className="btn pri sm" onClick={() => onMove(next)}>ย้ายไป {ASSET_STAGE_TH[next]}</button>
+              </div>
+            ) : (
+              <p className="ev-t2 ev-pstep-go">{next ? `ตอนนี้: ${ASSET_STAGE_TH[a.stage]}` : 'โพสต์แล้ว ครบทุกขั้น'}</p>
+            )}
+          </div>
+          <div className="ev-box">
+            <h3 className="ev-h3">รายละเอียด</h3>
+            <dl className="ev-kv">
+              <dt>วันโพสต์</dt>
+              <dd>
+                {isoTh(addDays(r.start, a.d))} ({tDay(a.d)})
+                {late > 0 && <><br /><Status kind="urgent">เลยวันโพสต์มา {fmtN(late)} วัน</Status></>}
+              </dd>
+              <dt>ช่องทาง</dt><dd>{a.ch || '—'}</dd>
+              <dt>ประเภท</dt><dd>{a.kind || '—'}</dd>
+              <dt>ไฟล์</dt>
+              <dd>{a.url ? <a className="lnk" href={a.url} target="_blank" rel="noopener noreferrer">เปิดไฟล์ ({a.url.replace(/^https:\/\//, '').split(/[/?#]/)[0]})</a> : 'ยังไม่มีลิงก์ไฟล์'}</dd>
+              <dt>รุ่น</dt><dd>{r.name}</dd>
+            </dl>
+          </div>
+          <div className="ev-box">
+            <h3 className="ev-h3">Brief หรือโน้ต</h3>
+            <p className={'ev-a-brief' + (a.note ? '' : ' ev-t2')}>{a.note || 'ยังไม่มี Brief'}</p>
+          </div>
+          {saved && <p className="ev-note">แก้ไขล่าสุด {saved}{rec.by ? ` โดย ${rec.by}` : ''}</p>}
+          {!onEdit && <p className="ev-note">{real ? 'แก้ชิ้นงานได้เมื่อมีสิทธิ์ แก้ไขคอร์สอบรม' : 'ชิ้นงานตัวอย่าง เปิดดูได้อย่างเดียว'}</p>}
+        </div>
+      </aside>
     </>
   );
 }
