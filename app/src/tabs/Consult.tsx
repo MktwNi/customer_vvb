@@ -2,14 +2,15 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { scrollTop, useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { NewProject } from '../components/ConsultNew';
+import { TeamPicker } from '../components/ConsultTeam';
 import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
 import { CsBill, LinkDeal, ProjMoneyBlock } from '../components/ConsultMoney';
 import { projMoney } from '../lib/money';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, actualSpan, dueWords, handOver, planPct, teamRoles, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
-  type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task, type TaskChange,
+  STATUS_TH, TEAM_ROLES, actualSpan, dueWords, handOver, planPct, roleOwner, teamPeople, teamRoles, tidyTeam, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task, type TaskChange, type Team,
 } from '../lib/consult';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
@@ -247,8 +248,8 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
           <div className="cs-dl-team">
             <dt>ทีมโครงการ</dt>
             <dd>
-              {teamRoles(p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => ({ ...t, owner: t.role || t.owner })) }))).map((k) => (
-                <span key={k} className="cs-team-m"><small>{ownerOf(k).name}</small> {p.team?.[k] || <i>ยังไม่ระบุ</i>}</span>
+              {[...new Set([...teamRoles(p.phases), ...TEAM_ROLES.filter((k) => p.team?.[k]?.length)])].map((k) => (
+                <span key={k} className="cs-team-m"><small>{ownerOf(k).name}</small> {p.team?.[k]?.join(', ') || <i>ยังไม่ระบุ</i>}</span>
               ))}
               {edit && !who && <button type="button" className="lnk cs-who-btn" onClick={() => setWho(true)}>แก้ทีม</button>}
             </dd>
@@ -403,8 +404,8 @@ function PlanRow({ t, today, hold, bar, barOf, now, onEdit, open }: { t: Task; t
 /** Who may be put on a task of this project: its team as set when it was made (owner, Dec 2569: "อ้างอิงจากการสร้างตั้งแต่
  *  เริ่มโครงการ ว่าในแต่ละโครงการมีใครบ้าง"), the roles still unnamed, then the client, the verifier and TGO. */
 function projectPeople(p: Project, also: string[] = []): string[] {
-  const roles = teamRoles(p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => ({ ...t, owner: t.role || t.owner })) })));
-  return [...new Set([...also, p.owner, ...roles.map((k) => p.team?.[k] || k), 'org', 'ver', 'tgo'].filter(Boolean))];
+  const open = teamRoles(p.phases).filter((k) => !p.team?.[k]?.length); // roles no one is in yet
+  return [...new Set([...also, p.owner, ...teamPeople(p.team), ...open, 'org', 'ver', 'tgo'].filter(Boolean))];
 }
 const daysTh = (s: string, e: string) => `${fmtN(daysBetween(s, e) + 1)} วัน`;
 
@@ -515,18 +516,18 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
 }
 
 /**
- * ทีมโครงการ (owner, Dec 2569): who the project is, and who does each of the template's GCC roles. Set when the project
- * is made; changed here, the role's unfinished tasks follow the new person and its finished tasks keep the one who did
- * them. Plans made before the team keep their consultant's name on the tasks: those that are unfinished move too.
+ * ทีมโครงการ (owner, Dec 2569): who the project is, and who is in each of the template's GCC roles, role first, then
+ * its people (TeamPicker). Changed here, a role's unfinished tasks follow its new lead and its finished tasks keep the one
+ * who did them. Plans made before the team keep their consultant's name on the tasks: those that are unfinished move too.
  */
 function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () => void }) {
   const { engine: e } = useApp();
-  const roles = teamRoles(p.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => ({ ...t, owner: t.role || t.owner })) })));
+  const roles = teamRoles(p.phases);
   const [owner, setOwner] = useState(p.owner);
-  const [team, setTeam] = useState<Record<string, string>>(() => ({ ...p.team }));
-  const names = [...new Set([...e.crm.team, e.me(), p.owner, ...Object.values(p.team || {})].filter(Boolean))];
+  const [team, setTeam] = useState<Team>(() => ({ ...p.team }));
+  const names = [...new Set([...e.crm.team, e.me(), p.owner, ...teamPeople(p.team)].filter(Boolean))];
   const all = p.phases.flatMap((ph) => ph.tasks);
-  const changed = owner !== p.owner || roles.some((k) => (team[k] || '') !== (p.team?.[k] || ''));
+  const changed = owner !== p.owner || JSON.stringify(tidyTeam(team) || {}) !== JSON.stringify(p.team || {});
   const save = () => {
     const ch: TaskChange[] = [];
     // a finished task keeps the person who did it
@@ -535,11 +536,10 @@ function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () 
       keep('cb', p.owner);
       handOver(p, p.owner, owner).forEach((x) => ch.push(x)); // plans made before the team
     }
-    roles.forEach((k) => (team[k] || '') !== (p.team?.[k] || '') && keep(k, p.team?.[k] || k));
+    roles.forEach((k) => roleOwner({ owner, team }, k) !== roleOwner(p, k) && keep(k, roleOwner(p, k)));
     if (ch.length && !e.setTasks(pid, ch)) return;
     if (e.updateProject(pid, { owner, team })) onClose();
   };
-  const count = (k: string) => all.filter((t) => t.role === k && t.pr < 1).length;
   return (
     <div className="cs-ted cs-who" role="group" aria-label="ทีมโครงการ">
       <label className="cs-ted-f">
@@ -548,16 +548,8 @@ function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () 
           {names.map((k) => <option key={k} value={k}>{k}</option>)}
         </select>
       </label>
-      {roles.map((k) => (
-        <label className="cs-ted-f" key={k}>
-          <span>{ownerOf(k).name} <small>{fmtN(count(k))} งานค้าง</small></span>
-          <select className="fld" value={team[k] || ''} onChange={(ev) => setTeam({ ...team, [k]: ev.target.value })}>
-            <option value="">ยังไม่ระบุ</option>
-            {names.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
-        </label>
-      ))}
-      <small className="cs-who-note">งานที่ยังไม่เสร็จเปลี่ยนเป็นคนใหม่ งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องานในแผนโครงการ</small>
+      <TeamPicker value={team} onChange={setTeam} roles={roles} names={names} tasks={(k) => all.filter((t) => t.role === k).length} />
+      <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องาน</small>
       <span className="cs-ted-btns">
         <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
         <button type="button" className="btn pri" disabled={!changed} onClick={save}>บันทึก</button>

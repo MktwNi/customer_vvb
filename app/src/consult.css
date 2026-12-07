@@ -488,13 +488,20 @@ button.csm-src{cursor:pointer}
 .cs-ted-behind{color:var(--bad)}
 .cs-ted-auto{color:var(--ink-2);font-size:var(--fs-sec)}
 .cs-ted-ft{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-meta)}
-/* เพิ่มโครงการ: ทีมโครงการ, one person per role of the template */
+/* เพิ่มโครงการ: the field's hint */
 .cn-l small{color:var(--muted);font-size:var(--fs-meta);margin-left:6px}
-.cn-team{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px 12px}
-.cn-tm{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-meta);color:var(--ink-2)}
-.cn-tm small{color:var(--muted)}
 /* actual days past the plan's end: a red edge, finished or not */
 .cs-gt > i.act.over{box-shadow:inset 0 0 0 2px #A3301A}
 .cs-ted-sl{max-width:560px}
 /* the plan scrolls sideways on a phone: the task editor stays in view at its left edge, as wide as the screen */
 @media (max-width:1100px){.cs-g .cs-ted{position:sticky;left:0;width:min(100%,calc(100vw - 64px));box-sizing:border-box}}
+/* ทีมโครงการ: a role, then who is in it */
+.tm-pick{display:flex;flex-direction:column;gap:10px;flex-basis:100%}
+.tm-row{display:grid;grid-template-columns:minmax(150px,200px) 1fr auto;gap:8px 14px;align-items:start;padding:10px 12px;border:1px solid var(--divider);border-radius:12px;background:#fff}
+.tm-role{display:flex;flex-direction:column;gap:4px}
+.tm-role small,.tm-none{color:var(--muted);font-size:var(--fs-meta)}
+.tm-who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px}
+.tm-drop{font-size:var(--fs-meta);align-self:center}
+.tm-add{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-sec)}
+@media (max-width:600px){.tm-row{grid-template-columns:1fr}}
+.tm-role b{font-weight:500;font-size:var(--fs-sec);color:var(--ink);line-height:40px}

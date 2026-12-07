@@ -56,8 +56,8 @@ export interface Money { budget: number; billed: number; paid: number; exp: numb
 export interface Project {
   id: string; name: string; client: string; owner: string; status: ProjStatus; tpl: TemplateId;
   priority: string; level: string; holdNote?: string; phases: Phase[]; money: Money;
-  /** ทีมโครงการ: the person for each of the template's GCC roles (ที่ปรึกษาของโครงการ is `owner`) */
-  team?: Record<string, string>;
+  /** ทีมโครงการ: the people in each of the template's GCC roles (ที่ปรึกษาของโครงการ is `owner`) */
+  team?: Team;
 }
 export interface Invoice { no: string; project: string; date: string; amount: number; paid: number; terms: string }
 export interface Expense { item: string; project: string; date: string; amount: number }
@@ -365,26 +365,33 @@ export function moneyTotals(ps: Project[]) {
 export interface ProjRec {
   id: string; name: string; client: string; gid: number | null; deal: string; owner: string; status: ProjStatus; tpl: TemplateId;
   start: string; budget: number; phases: Phase[]; at: string; by: string;
-  /** ทีมโครงการ, set when the project is made (owner, Dec 2569: "ผู้รับผิดชอบ อยากให้อ้างอิงจากการสร้างตั้งแต่เริ่มโครงการ"):
-   *  role key (exec, ca, cc, cd, it) to the person; the plan keeps the role keys, so a task follows its role's person */
-  team?: Record<string, string>;
+  /** ทีมโครงการ, set when the project is made (owner, Dec 2569: "ผู้รับผิดชอบ อยากให้อ้างอิงจากการสร้างตั้งแต่เริ่มโครงการ";
+   *  then "เลือกก่อนว่าตำแหน่งอะไร แล้วเลือกอีกครั้งว่าใครบ้าง"): each role (exec, ca, cc, cd, it) and the people in it, the
+   *  first leading. The plan keeps the role keys, so a task follows its role's lead. */
+  team?: Team;
 }
+export type Team = Record<string, string[]>;
 /** The GCC roles a project team fills (ที่ปรึกษาของโครงการ, cb, is the project's owner). */
 export const TEAM_ROLES = ['exec', 'ca', 'cc', 'cd', 'it'];
+/** People in one role, at most. */
+export const TEAM_ROLE_MAX = 10;
 /** The template's GCC roles this plan uses, in TEAM_ROLES order. */
 export function teamRoles(phases: Phase[]): string[] {
-  const used = new Set(phases.flatMap((ph) => ph.tasks.map((t) => t.owner)));
+  const used = new Set(phases.flatMap((ph) => ph.tasks.map((t) => t.role || t.owner)));
   return TEAM_ROLES.filter((k) => used.has(k));
 }
-/** Who does a role's tasks in a project: ที่ปรึกษาของโครงการ is its owner, the others its team (the role itself while no one is named). */
-export const roleOwner = (r: Pick<ProjRec, 'owner' | 'team'>, k: string) => (k === 'cb' ? r.owner || 'cb' : r.team?.[k] || k);
-/** A team as kept: known roles, a name of at most 80 characters, no empty ones. */
-export function tidyTeam(v: unknown): Record<string, string> | undefined {
+/** Who does a role's tasks in a project: ที่ปรึกษาของโครงการ is its owner, the others the role's lead (the role itself while no one is named). */
+export const roleOwner = (r: { owner: string; team?: Team }, k: string) => (k === 'cb' ? r.owner || 'cb' : r.team?.[k]?.[0] || k);
+/** Everyone in a team, each once, in role order. */
+export const teamPeople = (team: Team | undefined) => [...new Set(TEAM_ROLES.flatMap((k) => team?.[k] || []))];
+/** A team as kept: known roles, names of at most 80 characters, each once, no empty roles (a name alone, as kept before, is a role of one). */
+export function tidyTeam(v: unknown): Team | undefined {
   if (!v || typeof v !== 'object') return undefined;
-  const out: Record<string, string> = {};
+  const out: Team = {};
   for (const k of TEAM_ROLES) {
     const n = (v as Record<string, unknown>)[k];
-    if (typeof n === 'string' && n.trim()) out[k] = n.trim().slice(0, 80);
+    const list = (Array.isArray(n) ? n : [n]).filter((x): x is string => typeof x === 'string').map((x) => x.trim().slice(0, 80)).filter(Boolean);
+    if (list.length) out[k] = [...new Set(list)].slice(0, TEAM_ROLE_MAX);
   }
   return Object.keys(out).length ? out : undefined;
 }
@@ -432,7 +439,7 @@ export function toProjRec(v: unknown): ProjRec | null {
 }
 
 /** A new project from a template: its plan starts on `start`, its consultant (`owner`) takes ที่ปรึกษา B's tasks. */
-export function makeProject(x: { id: string; name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; at: string; by: string; team?: Record<string, string> }): ProjRec {
+export function makeProject(x: { id: string; name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; at: string; by: string; team?: Team }): ProjRec {
   const team = tidyTeam(x.team);
   return {
     ...(team ? { team } : {}),

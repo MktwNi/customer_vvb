@@ -8,7 +8,7 @@ import {
   ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type CiRec, type EvRecs, type EvVal, type OrderRec,
   type RunRec, type StepRec,
 } from './evStore';
-import { makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
+import { makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type Team, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
@@ -3179,7 +3179,7 @@ export class GccEngine {
     return Object.values(this.cproj).sort((a, b) => b.at.localeCompare(a.at) || a.id.localeCompare(b.id));
   }
   /** A new project from a template (its plan from `start`): null for an account that may not add one. */
-  addProject(x: { name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; team?: Record<string, string> }): ProjRec | null {
+  addProject(x: { name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; team?: Team }): ProjRec | null {
     if (!this.can('cs.edit') || !x.client.trim()) return null;
     const rec = makeProject({ ...x, id: opId(), at: new Date().toISOString(), by: this.me() });
     this.cproj[rec.id] = rec;
