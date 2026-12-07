@@ -3119,6 +3119,18 @@ export class GccEngine {
   /** Add or change a registration of a run (ev.edit): its payer and attendees, each attendee given an id (the key of
    *  their check-ins). Null when it may not be saved or does not read. */
   saveOrder(run: string, o: Omit<OrderRec, 'id' | 'at' | 'by'> & { id?: string }): OrderRec | null {
+    const v = this.putOrder(run, o);
+    if (v) this.evSaved();
+    return v;
+  }
+  /** Many new registrations at once (นำเข้าจาก Excel, lib/evImport.ts): each as saveOrder makes it, saved together.
+   *  The ones made, in order; none for an account that may not. */
+  saveOrders(run: string, list: (Omit<OrderRec, 'id' | 'at' | 'by'>)[]): OrderRec[] {
+    const made = list.map((o) => this.putOrder(run, o)).filter((v): v is OrderRec => !!v);
+    if (made.length) this.evSaved();
+    return made;
+  }
+  private putOrder(run: string, o: Omit<OrderRec, 'id' | 'at' | 'by'> & { id?: string }): OrderRec | null {
     if (!this.can('ev.edit') || !this.ev[run] || run.includes('/')) return null;
     const id = o.id || shortId();
     const people = o.people.map((p) => toAttendee({ ...p, id: p.id || shortId() })).filter((p): p is NonNullable<typeof p> => !!p);
@@ -3126,7 +3138,6 @@ export class GccEngine {
     const v = toEvVal(orderKey(run, id), { ...o, id, people, at: new Date().toISOString(), by: this.me() }) as OrderRec | null;
     if (!v) return null;
     this.evPut(orderKey(run, id), v, !o.id);
-    this.evSaved();
     return v;
   }
   deleteOrder(run: string, id: string) {

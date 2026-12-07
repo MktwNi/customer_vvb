@@ -443,3 +443,22 @@
   .ev-stk-mats td:nth-child(4){grid-area:1/2;justify-self:end}
   .ev-stk-mats td:nth-child(2),.ev-stk-mats td:nth-child(3){grid-column:1/-1}
 }
+/* นำเข้าผู้สมัครจาก Excel (tabs/EvImport.tsx): the file, the columns, every row and what becomes of it */
+.ev-imp-f{display:flex;align-items:center;flex-wrap:wrap;gap:12px 18px}
+.ev-imp-f label.btn{cursor:pointer}
+.ev-imp-f label.btn:focus-within{outline:2px solid var(--brand);outline-offset:2px}
+.ev-map{display:flex;flex-direction:column;gap:10px}
+.ev-map-r{display:grid;grid-template-columns:160px minmax(0,1fr);gap:4px 12px;align-items:start}
+.ev-map-r>.cn-l{padding-top:10px}
+.ev-map-v{display:flex;flex-direction:column;gap:4px;min-width:0}
+.ev-imp-sum{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;font-size:var(--fs-sec);color:var(--ink-2)}
+.ev-imp-n{font-size:var(--fs-title);font-weight:500;color:var(--ink)}
+.ev-imp-list{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:var(--r-inner)}
+.ev-imp-r{display:flex;align-items:flex-start;gap:12px;padding:10px 14px;border-top:1px solid var(--divider)}
+.ev-imp-r:first-child{border-top:0}
+.ev-imp-r.bad{background:var(--band)}
+.ev-imp-r .ev-nm{display:block}
+.ev-imp-line{display:inline-block;min-width:52px;margin-right:6px;font-size:var(--fs-meta);font-weight:400;color:var(--muted)}
+.ev-imp-r .st{flex:none;margin-top:2px}
+@media (max-width:600px){.ev-map-r{grid-template-columns:1fr}.ev-map-r>.cn-l{padding-top:0}}
+.ev-added{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;padding:10px 14px;border-radius:var(--r-inner);background:var(--ok-bg)}

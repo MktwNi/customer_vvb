@@ -22,6 +22,7 @@ import { QrCode } from '../components/QrCode';
 import { checkRecOf, checksOf, evData, ordersCsv, type RunRec } from '../lib/evStore';
 import { CONFIG } from '../lib/constants';
 import { MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
+import { ImportPanel } from './EvImport';
 
 /**
  * คอร์สอบรม & Event, a system of its own (lib/systems.ts; owner, Dec 2569: the training courses GCC runs, "มีคน
@@ -419,7 +420,7 @@ function RunSteps({ r, rec, os, today, setTab, goCheckin }: { r: Run; rec: RunRe
   const steps: { t: string; sub: string; done: boolean; go: () => void; b: string }[] = [
     { t: 'ตั้งรุ่น', sub: 'วัน เวลา สถานที่ ที่นั่ง และราคา', done: true, go: () => setTab('set'), b: 'ตั้งค่ารุ่น' },
     { t: 'เปิดรับสมัคร', sub: 'เปลี่ยนสถานะรุ่นจาก ร่าง เป็น เปิดรับสมัคร', done: r.status !== 'draft', go: () => setTab('set'), b: 'เปลี่ยนสถานะ' },
-    { t: 'ใส่รายชื่อผู้สมัคร', sub: 'พร้อมเบอร์มือถือหรืออีเมลของแต่ละคน ใช้ค้นหาชื่อตอนเช็กอิน', done: os.length > 0, go: () => setTab('reg'), b: 'ผู้สมัคร' },
+    { t: 'ใส่รายชื่อผู้สมัคร', sub: 'ทีละรายหรือนำเข้าจาก Excel พร้อมเบอร์มือถือหรืออีเมลของแต่ละคน ใช้ค้นหาชื่อตอนเช็กอิน', done: os.length > 0, go: () => setTab('reg'), b: 'ผู้สมัคร' },
     { t: 'ใส่เอกสารประกอบการบรรยาย', sub: 'ลิงก์สไลด์และ Workbook ผู้เรียนเปิดได้หลังเช็กอิน', done: (rec.mats?.length || 0) > 0, go: () => setTab('doc'), b: 'เอกสาร' },
     { t: 'ซ้อมเช็กอินด้วยมือถือ', sub: 'เปิดโหมดซ้อมที่ตั้งค่ารุ่น ลองสแกน QR แล้วยกเลิกเช็กอินที่ซ้อม', done: checks || today >= r.start, go: () => setTab('set'), b: 'โหมดซ้อม' },
     { t: 'วันอบรม: เปิดจอ QR หน้าห้อง', sub: 'ผู้เรียนสแกนเช็กอินเอง ยอดขึ้นที่หน้าเช็กอินวันงาน', done: today > r.end, go: goCheckin, b: 'หน้าเช็กอิน' },
@@ -526,7 +527,27 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
   // the payer open: its id, '' for a new one (a team's run only)
   const [openId, setOpenId] = useState<string | null>(null);
   const edit = !!rec && canEdit;
+  // นำเข้าจาก Excel: its panel open, and what the last import added (said above the list until another change)
+  const [imp, setImp] = useState(false);
+  const [added, setAdded] = useState<{ people: number; orders: number } | null>(null);
   const o = openId ? os.find((x) => x.id === openId) || null : null;
+  const importer = imp && edit && (
+    <ImportPanel
+      run={r.id}
+      price={r.price.normal}
+      others={os}
+      onClose={() => setImp(false)}
+      onDone={(m) => {
+        setImp(false);
+        setAdded(m);
+        setF('all');
+      }}
+    />
+  );
+  const openImp = () => {
+    setAdded(null);
+    setImp(true);
+  };
   const panel =
     openId == null ? null : edit && (openId === '' || o) ? (
       <OrderForm run={r.id} price={r.price.normal} hybrid={r.mode === 'hybrid'} o={o} others={os.filter((x) => x.id !== openId)} onClose={() => setOpenId(null)} />
@@ -537,9 +558,15 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
     return rec ? (
       <section className="card ev-card ev-first">
         <b className="ev-nm">ยังไม่มีผู้สมัคร</b>
-        <p className="ev-note">ใส่รายชื่อทีละผู้จ่ายเงิน (บริษัทหรือบุคคล) พร้อมเบอร์มือถือหรืออีเมลของผู้เรียนแต่ละคน ผู้เรียนใช้เบอร์หรืออีเมลนี้ค้นหาชื่อตอนสแกน QR หน้าห้อง</p>
-        {edit && <button type="button" className="btn pri" onClick={() => setOpenId('')}><Icon name="plus" size={18} />เพิ่มผู้สมัคร</button>}
+        <p className="ev-note">ใส่รายชื่อทีละผู้จ่ายเงิน (บริษัทหรือบุคคล) หรือนำเข้าทั้งรายชื่อจากไฟล์ Excel พร้อมเบอร์มือถือหรืออีเมลของผู้เรียนแต่ละคน ผู้เรียนใช้เบอร์หรืออีเมลนี้ค้นหาชื่อตอนสแกน QR หน้าห้อง</p>
+        {edit && (
+          <div className="ev-acts">
+            <button type="button" className="btn pri" onClick={() => setOpenId('')}><Icon name="plus" size={18} />เพิ่มผู้สมัคร</button>
+            <button type="button" className="btn" onClick={openImp}><Icon name="upload" size={18} />นำเข้าจาก Excel</button>
+          </div>
+        )}
         {panel}
+        {importer}
       </section>
     ) : (
       <NoOrders />
@@ -568,6 +595,7 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
           {rec ? (
             <>
               <button type="button" className="btn sm" onClick={csv}><Icon name="download" size={18} />ดาวน์โหลดรายชื่อ</button>
+              {edit && <button type="button" className="btn sm" onClick={openImp}><Icon name="upload" size={18} />นำเข้าจาก Excel</button>}
               {edit && <button type="button" className="btn pri sm" onClick={() => setOpenId('')}><Icon name="plus" size={18} />เพิ่มผู้สมัคร</button>}
             </>
           ) : (
@@ -578,6 +606,12 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
           )}
         </div>
       </div>
+      {added && (
+        <p className="ev-ok ev-added" role="status">
+          นำเข้าแล้ว {fmtN(added.people)} คน เป็น {fmtN(added.orders)} รายการผู้จ่ายเงิน สถานะ สมัครแล้ว กดแต่ละแถวเพื่อใส่การชำระเงินและเลขเอกสาร
+          <button type="button" className="lnk" onClick={() => setAdded(null)}>ปิด</button>
+        </p>
+      )}
       <div className="card ev-tw">
         <table className="ev-tbl ev-stk ev-stk-reg">
           <thead>
@@ -608,6 +642,7 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
           : `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อดูผู้เรียน ข้อมูลออกใบกำกับภาษี และความยินยอม PDPA · ตัวอย่างนี้แสดงผู้สมัครบางส่วน ${fmtN(c.all)} จาก ${fmtN(r.reg)} คนของ ${r.name}`}
       </p>
       {panel}
+      {importer}
     </div>
   );
 }
