@@ -19,6 +19,7 @@ import {
   realLink, runDays, runPeople, twoParts, withPre, type CheckRec, type Seat,
 } from '../lib/evCheckin';
 import { QrCode } from '../components/QrCode';
+import { DoorPoster } from './EvPoster';
 import { checkRecOf, checksOf, evData, ordersCsv, type RunRec } from '../lib/evStore';
 import { CONFIG } from '../lib/constants';
 import { MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
@@ -1398,19 +1399,12 @@ function QrScreen({ r, day, date, link, came, total, onClose }: { r: Run; day: n
   }, []);
   return createPortal(
     <div ref={ref} className="ev-poster" role="dialog" aria-modal="true" aria-label={`จอ QR เช็กอิน ${r.name}`} tabIndex={-1}>
-      <div className="ev-poster-in">
-        <span className="ev-poster-k">GCC · คอร์สอบรม</span>
-        <h2>{r.name}</h2>
-        <p className="ev-poster-d">วันที่ {day} · {isoTh(date)} · {r.venue}</p>
-        <QrCode text={link} size={340} label={`QR เช็กอิน ${r.name} วันที่ ${day}`} className="ev-poster-qr" />
-        <b className="ev-poster-t">สแกนด้วยกล้องมือถือเพื่อเช็กอิน</b>
-        <p className="ev-poster-d">กรอกเบอร์มือถือหรืออีเมลที่ใช้สมัคร ไม่ต้องลงแอป</p>
+      <div className="ev-poster-bar">
         <p className="ev-poster-n">มาแล้ว <b>{fmtN(came)}</b> / {fmtN(total)} คน</p>
-      </div>
-      <div className="ev-poster-acts">
-        <button type="button" className="btn" onClick={() => window.print()}><Icon name="print" size={18} />พิมพ์ป้าย QR</button>
+        <button type="button" className="btn" onClick={() => window.print()}><Icon name="print" size={18} />พิมพ์ป้าย QR (A4)</button>
         <button type="button" className="btn pri" onClick={onClose}>ปิดจอ QR</button>
       </div>
+      <DoorPoster name={r.name} venue={r.venue} day={day} date={date} link={link} twoParts={twoParts(r)} />
     </div>,
     document.body,
   );
