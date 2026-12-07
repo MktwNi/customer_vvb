@@ -37,7 +37,7 @@ function team(start = addDays(TODAY, 30)) {
 }
 const order = (e: GccEngine, run: string, payer = 'บริษัท ทดสอบ จำกัด', phone = '0811111111') =>
   e.saveOrder(run, {
-    payer, juristic: true, gcc: '', amount: 8000, doc: '', pay: 'paid', wht: 'later', src: '', consent: { course: true, news: false, sales: false },
+    payer, juristic: true, gcc: '', amount: 8000, pay: 'paid', src: '', consent: { course: true, news: false, sales: false },
     people: [{ name: 'สมชาย ใจดี', en: '', role: 'วิศวกร', table: 2, phone, pre: 'นาย' }, { name: 'สมหญิง ใจงาม', en: 'Somying', role: '', table: null, email: 'somying@example.com' }],
   })!;
 /** Only these capabilities (an account of a team with roles). */
@@ -103,7 +103,7 @@ describe('สร้างรุ่นใหม่', () => {
   it('four numbered steps, then what will be made; nothing saved until the place is in', () => {
     const e = new GccEngine();
     const html = renderToStaticMarkup(<AppProvider engine={e}><NewRun onClose={() => {}} onMade={() => {}} /></AppProvider>);
-    for (const s of ['หลักสูตร', 'วันและเวลาอบรม', 'รูปแบบและสถานที่', 'ราคาต่อคน', 'CFO พื้นฐาน รุ่น 1', 'Checklist 22 งาน', 'ยังขาด: สถานที่', 'สร้างรุ่น (ร่าง)'])
+    for (const s of ['หลักสูตร', 'วันและเวลาอบรม', 'รูปแบบและสถานที่', 'ราคาต่อคน', 'CFO พื้นฐาน รุ่น 1', 'Checklist 21 งาน', 'ยังขาด: สถานที่', 'สร้างรุ่น (ร่าง)'])
       expect(html, s).toContain(s);
     expect(html).toMatch(/<button type="button" class="btn pri" disabled="">สร้างรุ่น \(ร่าง\)/);
     expect(e.evRuns()).toEqual([]);
@@ -221,7 +221,7 @@ describe('เช็กอินวันงาน of a team\'s run', () => {
 });
 
 describe('ผู้สมัคร: each attendee findable at the door', () => {
-  const other: Order[] = [{ id: 'o1', run: 'x', payer: 'บริษัท ก', juristic: true, gcc: '', amount: 0, doc: '', pay: 'paid', wht: 'later', src: '', consent: { course: true, news: false, sales: false }, people: [{ name: 'คนเดิม', en: '', role: '', table: null, phone: '0811111111', email: 'a@x.co' }] }];
+  const other: Order[] = [{ id: 'o1', run: 'x', payer: 'บริษัท ก', juristic: true, gcc: '', amount: 0, pay: 'paid', src: '', consent: { course: true, news: false, sales: false }, people: [{ name: 'คนเดิม', en: '', role: '', table: null, phone: '0811111111', email: 'a@x.co' }] }];
   it('needs a name and a phone or an e-mail that reads', () => {
     expect(attendeeMiss({ name: '', phone: '', email: '' }, [], [])).toEqual(['ชื่อ - นามสกุล', 'เบอร์มือถือหรืออีเมล (ใช้ค้นหาตอนเช็กอิน)']);
     expect(attendeeMiss({ name: 'ก', phone: '0812', email: 'a@' }, [], [])).toEqual(['เบอร์มือถือ 9 หลักขึ้นไป', 'อีเมลให้ถูกต้อง']);
@@ -238,6 +238,14 @@ describe('ผู้สมัคร: each attendee findable at the door', () => {
     for (const s of ['เพิ่มผู้สมัคร', 'ผู้จ่ายเงิน', 'ผู้เรียน 1 คน', 'เบอร์มือถือ', 'อีเมล', 'การชำระเงิน', 'ความยินยอม (PDPA)', '4,000 บาท × 1 คน', 'เพิ่มผู้สมัคร 1 คน']) expect(html, s).toContain(s);
     expect(html).not.toContain('เรียนออนไลน์'); // only for a hybrid run
   });
+  it('the payment is the amount and whether it is paid: no invoice number, tax invoice, VAT or withholding tax', () => {
+    const { e, r } = team();
+    const html = renderToStaticMarkup(<AppProvider engine={e}><OrderForm run={r.id} price={4000} hybrid={false} o={null} others={[]} onClose={() => {}} /></AppProvider>);
+    expect(html).toContain('ยอดเงิน (บาท)');
+    expect(html).toContain('ชื่อบริษัท');
+    for (const s of ['ใบแจ้งหนี้', 'ใบกำกับ', 'หัก ณ ที่จ่าย', 'VAT']) expect(html, s).not.toContain(s);
+    expect([...html.matchAll(/<option value="(\w+)"/g)].map((m) => m[1])).toEqual(['reg', 'paid', 'wait', 'cancel']);
+  });
   it('downloaded: one attendee a line, the amount on its first', () => {
     const { e, r } = team();
     order(e, r.id);
@@ -247,6 +255,8 @@ describe('ผู้สมัคร: each attendee findable at the door', () => {
     expect(csv[1]).toContain('8000');
     expect(csv[2]).not.toContain('8000');
     expect(csv[2]).toContain('somying@example.com');
+    expect(csv[0]).toContain('ยอดเงิน (บาท)');
+    expect(csv[0]).not.toContain('เลขเอกสาร');
   });
 });
 
@@ -268,9 +278,9 @@ describe('นำเข้าผู้สมัครจาก Excel', () => {
   it('the ready rows are saved together: each order as one made by hand, with its attendees findable at the door', () => {
     const { e, r } = team();
     const made = e.saveOrders(r.id, [
-      { payer: 'บริษัท เอ จำกัด', juristic: true, gcc: '', amount: 8000, doc: '', pay: 'reg', wht: 'later', src: '', consent: { course: true, news: false, sales: false },
+      { payer: 'บริษัท เอ จำกัด', juristic: true, gcc: '', amount: 8000, pay: 'reg', src: '', consent: { course: true, news: false, sales: false },
         people: [{ name: 'ก หนึ่ง', role: '', en: '', table: null, phone: '0811111111' }, { name: 'ข สอง', role: '', en: '', table: null, email: 'b@x.co', pre: 'นาง' }] },
-      { payer: 'ค สาม', juristic: false, gcc: '', amount: 4000, doc: '', pay: 'reg', wht: 'none', src: '', consent: { course: true, news: false, sales: false },
+      { payer: 'ค สาม', juristic: false, gcc: '', amount: 4000, pay: 'reg', src: '', consent: { course: true, news: false, sales: false },
         people: [{ name: 'ค สาม', role: '', en: '', table: null, phone: '0833333333' }] },
     ]);
     expect(made.map((o) => [o.payer, o.people.length, o.pay])).toEqual([['บริษัท เอ จำกัด', 2, 'reg'], ['ค สาม', 1, 'reg']]);

@@ -5,8 +5,8 @@ import { DateField, Status } from '../components/ui';
 import { Icon } from '../components/icons';
 import { addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_COURSES, WHT_TH, okUrl, stepDates,
-  type Course, type EvMode, type Material, type MatKind, type Order, type PayState, type RunStatus, type WhtState,
+  MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_COURSES, okUrl, stepDates,
+  type Course, type EvMode, type Material, type MatKind, type Order, type PayState, type RunStatus,
 } from '../lib/event';
 import { MATS_MAX, PEOPLE_MAX, nextNo, shortId, type RunRec } from '../lib/evStore';
 import { PREFIXES, okEmail, okPhone } from '../lib/evCheckin';
@@ -177,7 +177,7 @@ export function NewRun({ onClose, onMade }: { onClose: () => void; onMade: (id: 
             </label>
           </div>
         </Sec>
-        <Sec n={4} id="evn-$" title="ราคาต่อคน" hint="ไม่รวม VAT · เว้น Early bird ว่างไว้ถ้าไม่มี">
+        <Sec n={4} id="evn-$" title="ราคาต่อคน" hint="เว้น Early bird ว่างไว้ถ้าไม่มี">
           <div className="cn-row ev-r3">
             <label className="cn-f">
               <span className="cn-l">ราคาปกติ (บาท)</span>
@@ -333,7 +333,7 @@ export function RunForm({ rec, onDeleted }: { rec: RunRec; onDeleted: () => void
           </Sec>
         </section>
         <section className="card ev-card">
-          <Sec n={3} id="evf-p" title="ราคาต่อคน" hint="ไม่รวม VAT · เว้น Early bird ว่างไว้ถ้าไม่มี">
+          <Sec n={3} id="evf-p" title="ราคาต่อคน" hint="เว้น Early bird ว่างไว้ถ้าไม่มี">
             <div className="cn-row ev-r3">
               <label className="cn-f">
                 <span className="cn-l">ราคาปกติ (บาท)</span>
@@ -524,13 +524,12 @@ export function attendeeMiss(r: Pick<PRow, 'name' | 'phone' | 'email'>, earlier:
   }
   return out;
 }
-const PAYS: PayState[] = ['reg', 'invoiced', 'paid', 'late', 'wait', 'cancel'];
-const WHTS: WhtState[] = ['later', 'wait', 'got', 'none'];
+const PAYS: PayState[] = ['reg', 'paid', 'wait', 'cancel'];
 
 /**
  * A registration of a team's run, in a panel: who pays (a company or a person), each attendee with the phone or e-mail
  * they check in with at the door (no two attendees of the run with the same one: the QR page finds one person by it),
- * then the payment and the consent. Saved with engine.saveOrder; deleted with engine.deleteOrder.
+ * then the amount and whether it is paid (no receipts or withholding tax), and the consent. Saved with engine.saveOrder; deleted with engine.deleteOrder.
  */
 export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: string; price: number; hybrid: boolean; o: Order | null; others: Order[]; onClose: () => void }) {
   const { engine: e } = useApp();
@@ -541,8 +540,6 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
   const [amount, setAmount] = useState(o ? String(o.amount) : '');
   const [auto, setAuto] = useState(!o);
   const [pay, setPay] = useState<PayState>(o?.pay || 'reg');
-  const [doc, setDoc] = useState(o?.doc || '');
-  const [wht, setWht] = useState<WhtState>(o?.wht || 'later');
   const [src, setSrc] = useState(o?.src || '');
   const [consent, setConsent] = useState(o?.consent || { course: true, news: false, sales: false });
   const [err, setErr] = useState('');
@@ -550,13 +547,13 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
   const upRow = (k: string, p: Partial<PRow>) => setRows((rs) => rs.map((r) => (r.key === k ? { ...r, ...p } : r)));
   const perRow = rows.map((r, i) => attendeeMiss(r, rows.slice(0, i), others));
   const miss = [
-    !payer.trim() && (juristic ? 'ชื่อบริษัทที่ออกใบกำกับภาษี' : 'ชื่อผู้จ่ายเงิน'),
+    !payer.trim() && (juristic ? 'ชื่อบริษัท' : 'ชื่อผู้จ่ายเงิน'),
     perRow.some((x) => x.length) && 'ข้อมูลผู้เรียนที่ทำเครื่องหมายไว้',
   ].filter((x): x is string => !!x);
   const save = () => {
     setErr('');
     const v = e.saveOrder(run, {
-      id: o?.id, payer: payer.trim(), juristic, gcc: o?.gcc || '', amount: Number(amt) || 0, doc: doc.trim(), pay, wht: juristic ? wht : 'none', src: src.trim(), consent,
+      id: o?.id, payer: payer.trim(), juristic, gcc: o?.gcc || '', amount: Number(amt) || 0, pay, src: src.trim(), consent,
       people: rows.map((r) => {
         const p: Order['people'][number] = { name: r.name.trim(), en: r.en.trim(), role: r.role.trim(), table: Number(r.table) >= 1 ? Number(r.table) : null };
         if (r.id) p.id = r.id;
@@ -586,7 +583,7 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
         <Sec n={1} id="evo-p" title="ผู้จ่ายเงิน">
           <Chips name="evo-j" label="ประเภทผู้จ่าย" value={juristic ? 'j' : 'p'} onChange={(v) => setJuristic(v === 'j')} options={[['j', 'บริษัท (นิติบุคคล)'], ['p', 'บุคคลธรรมดา']]} />
           <label className="cn-f">
-            <span className="cn-l">{juristic ? 'ชื่อบริษัทตามใบกำกับภาษี' : 'ชื่อผู้จ่ายเงิน'}</span>
+            <span className="cn-l">{juristic ? 'ชื่อบริษัท' : 'ชื่อผู้จ่ายเงิน'}</span>
             <input className="fld" value={payer} maxLength={200} onChange={(ev) => setPayer(ev.target.value)} placeholder={juristic ? 'บริษัท … จำกัด' : 'ชื่อ - นามสกุล'} />
           </label>
         </Sec>
@@ -651,7 +648,7 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
         <Sec n={3} id="evo-m" title="การชำระเงิน">
           <div className="cn-row">
             <div className="cn-f">
-              <label className="cn-l" htmlFor="evo-amt">ยอดก่อน VAT (บาท)</label>
+              <label className="cn-l" htmlFor="evo-amt">ยอดเงิน (บาท)</label>
               <input id="evo-amt" className="fld" inputMode="numeric" value={amt} onChange={(ev) => (setAuto(false), setAmount(digits(ev.target.value, 9)))} aria-describedby={auto ? 'evo-amt-h' : undefined} />
               {auto && <small className="ev-t2" id="evo-amt-h">{fmtN(price)} บาท × {fmtN(rows.length)} คน แก้ได้</small>}
             </div>
@@ -661,20 +658,6 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
                 {PAYS.map((x) => <option key={x} value={x}>{PAY_TH[x]}</option>)}
               </select>
             </label>
-          </div>
-          <div className="cn-row">
-            <label className="cn-f">
-              <span className="cn-l">เลขใบแจ้งหนี้หรือใบกำกับ</span>
-              <input className="fld" value={doc} maxLength={40} onChange={(ev) => setDoc(ev.target.value)} placeholder="ยังไม่ออก" />
-            </label>
-            {juristic && (
-              <label className="cn-f">
-                <span className="cn-l">หนังสือหัก ณ ที่จ่าย</span>
-                <select className="fld" value={wht} onChange={(ev) => setWht(ev.target.value as WhtState)}>
-                  {WHTS.map((x) => <option key={x} value={x}>{WHT_TH[x]}</option>)}
-                </select>
-              </label>
-            )}
           </div>
           <label className="cn-f">
             <span className="cn-l">มาจาก (ไม่บังคับ)</span>

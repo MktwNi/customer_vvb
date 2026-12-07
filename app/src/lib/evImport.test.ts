@@ -66,7 +66,7 @@ describe('each row as it will be registered', () => {
 
 describe('every row judged before anything is added', () => {
   const run: Order[] = [{
-    id: 'o1', payer: 'บริษัท เดิม จำกัด', juristic: true, gcc: '', amount: 0, doc: '', pay: 'reg', wht: 'later', src: '', consent: { course: true, news: false, sales: false },
+    id: 'o1', payer: 'บริษัท เดิม จำกัด', juristic: true, gcc: '', amount: 0, pay: 'reg', src: '', consent: { course: true, news: false, sales: false },
     people: [{ name: 'คนเดิม มีแล้ว', en: '', role: '', table: null, phone: '0899999999', email: 'old@x.co' }],
   } as Order];
   const rows = (cells: string[][]) => checkRows(readRows(g([['ชื่อ-นามสกุล', 'เบอร์', 'อีเมล', 'บริษัท'], ...cells]), 0, { name: 0, phone: 1, email: 2, company: 3 }), run);
