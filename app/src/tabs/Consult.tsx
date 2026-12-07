@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { scrollTop, useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { NewProject } from '../components/ConsultNew';
-import { TeamPicker } from '../components/ConsultTeam';
+import { Ava, TeamPicker } from '../components/ConsultTeam';
 import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
 import { CsBill, LinkDeal, ProjMoneyBlock } from '../components/ConsultMoney';
 import { projMoney } from '../lib/money';
@@ -249,7 +249,10 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
             <dt>ทีมโครงการ</dt>
             <dd>
               {[...new Set([...teamRoles(p.phases), ...TEAM_ROLES.filter((k) => p.team?.[k]?.length)])].map((k) => (
-                <span key={k} className="cs-team-m"><small>{ownerOf(k).name}</small> {p.team?.[k]?.join(', ') || <i>ยังไม่ระบุ</i>}</span>
+                <span key={k} className="cs-team-m">
+                  <small>{ownerOf(k).name}</small>
+                  {p.team?.[k]?.length ? p.team[k].map((n) => <span key={n} className="cs-team-p"><Ava name={n} />{n}</span>) : <i>ยังไม่ระบุ</i>}
+                </span>
               ))}
               {edit && !who && <button type="button" className="lnk cs-who-btn" onClick={() => setWho(true)}>แก้ทีม</button>}
             </dd>
@@ -542,14 +545,12 @@ function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () 
   };
   return (
     <div className="cs-ted cs-who" role="group" aria-label="ทีมโครงการ">
-      <div className="tm-row tm-own">
-        <span className="tm-role"><b>ผู้รับผิดชอบโครงการ</b></span>
-        <span className="tm-who">
-          <select className="tm-sel" value={owner} onChange={(ev) => setOwner(ev.target.value)} aria-label="ผู้รับผิดชอบโครงการ">
-            {names.map((k) => <option key={k} value={k}>{k}</option>)}
-          </select>
-        </span>
-      </div>
+      <label className="tm-own">
+        <b>ผู้รับผิดชอบโครงการ</b>
+        <select className="tm-rsel" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
+          {names.map((k) => <option key={k} value={k}>{k}</option>)}
+        </select>
+      </label>
       <TeamPicker value={team} onChange={setTeam} roles={roles} names={names} tasks={(k) => all.filter((t) => t.role === k).length} />
       <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องาน</small>
       <span className="cs-ted-btns">
