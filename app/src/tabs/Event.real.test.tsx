@@ -116,13 +116,13 @@ describe('สร้างรุ่นใหม่', () => {
 });
 
 describe('a run, step by step to its day', () => {
-  it('ภาพรวม: the steps, the next one marked; no หลังอบรม tab and no budget for a team\'s run', () => {
+  it('ภาพรวม: the steps, the next one marked; หลังอบรม is the team\'s own (not the sample\'s), and no budget for a team\'s run', () => {
     const { e, r } = team();
     let html = runPage(e, r.id, 'ov');
     expect(html).toContain('เตรียมรุ่นนี้ทีละขั้น');
     expect(html).toMatch(/<li class="now" aria-current="step">.*?เปิดรับสมัคร/);
     expect(html).toContain('ทำแล้ว 1 จาก 6 ขั้น');
-    expect(html).not.toMatch(/role="tab"[^>]*>หลังอบรม/);
+    expect(html).toMatch(/role="tab"[^>]*>หลังอบรม</);
     expect(html).toMatch(/role="tab"[^>]*>Checklist</);
     expect(html).not.toContain('ต้นทุนถึงวันนี้');
     e.updateRun(r.id, { status: 'open', mats: [{ id: 'm1', t: 'สไลด์', url: 'https://example.com/s.pdf', kind: 'slide', when: 'ci' }] });
@@ -185,6 +185,37 @@ describe('a run, step by step to its day', () => {
     e.staffCheckIn(r.id, 1, 0, o.people[0].id!, o.people[0].name, '08:41');
     const html = runPage(e, r.id, 'att');
     for (const s of ['08:41', 'ขาด', 'วัน 1 เช้า', 'วัน 2 บ่าย', 'ผ่านเกณฑ์ 80%', 'ไม่ถึง 80%']) expect(html, s).toContain(s);
+  });
+});
+
+describe('หลังอบรม of a team\'s run: who gets the certificate', () => {
+  it('a tab of its own, after เอกสาร', () => {
+    const { e, r } = team();
+    const html = runPage(e, r.id, 'post');
+    expect(html.indexOf('>เอกสาร<')).toBeLessThan(html.indexOf('>หลังอบรม<'));
+    expect(html.indexOf('>หลังอบรม<')).toBeLessThan(html.indexOf('>Checklist<'));
+  });
+  it('before the run is over: the names to check ahead, nobody counted yet, nothing to download', () => {
+    const { e, r } = team();
+    order(e, r.id);
+    const html = runPage(e, r.id, 'post');
+    for (const s of ['หน้านี้บอกว่าใครได้ใบประกาศ', 'นับเมื่อจบอบรม', 'นาย สมชาย ใจดี', 'สมหญิง ใจงาม', 'Somying', 'รอจบอบรม', '0/4 ช่วง · 0 ชม.', 'ช่วงละ 3 ชม.']) expect(html, s).toContain(s);
+    expect(html).not.toContain('ดาวน์โหลดรายชื่อทำใบประกาศ');
+    expect(html).not.toContain('ตัวอย่างจากรุ่น'); // not the sample
+  });
+  it('once over: who reached the line, the rest apart, and the list to download', () => {
+    const { e, r } = team(addDays(TODAY, -3));
+    order(e, r.id);
+    const p = evData(e.ev, TODAY).orders[0].people;
+    for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, p[0].id!, p[0].name, '09:00');
+    const html = runPage(e, r.id, 'post');
+    for (const s of ['ได้ใบประกาศ', 'ไม่ถึงเกณฑ์', 'ดาวน์โหลดรายชื่อทำใบประกาศ', 'นาย สมชาย ใจดี', '4/4 ช่วง · 12 ชม.']) expect(html, s).toContain(s);
+    expect(html).toMatch(/ได้ใบประกาศ.*?1.*?\/ 2 คน/);
+    expect(html).not.toContain('สมหญิง ใจงาม'); // shown under ไม่ถึงเกณฑ์, not the first view
+  });
+  it('no registration yet: says where to add them', () => {
+    const { e, r } = team();
+    expect(runPage(e, r.id, 'post')).toContain('รุ่นนี้ยังไม่มีผู้สมัคร');
   });
 });
 

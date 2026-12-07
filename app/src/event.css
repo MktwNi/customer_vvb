@@ -438,6 +438,9 @@
   .ev-stk-reg td:nth-child(2){grid-area:2/1}
   .ev-stk-reg td:nth-child(3){grid-area:2/2;justify-self:end}
   .ev-stk-reg td:nth-child(4){grid-column:1/-1;font-size:var(--fs-sec);color:var(--ink-2)}
+  .ev-stk-cert td:nth-child(1){grid-area:1/1}
+  .ev-stk-cert td:nth-child(5){grid-area:1/2;justify-self:end}
+  .ev-stk-cert td:nth-child(2),.ev-stk-cert td:nth-child(3),.ev-stk-cert td:nth-child(4){grid-column:1/-1;font-size:var(--fs-sec);color:var(--ink-2)}
   .ev-stk-mats td:nth-child(1){grid-area:1/1}
   .ev-stk-mats td:nth-child(4){grid-area:1/2;justify-self:end}
   .ev-stk-mats td:nth-child(2),.ev-stk-mats td:nth-child(3){grid-column:1/-1}
