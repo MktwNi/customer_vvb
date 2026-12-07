@@ -378,8 +378,7 @@ function PlanRow({ t, today, hold, bar, barOf, now, onEdit, open }: { t: Task; t
       <span className="cs-wbs">{t.wbs}</span>
       {onEdit ? (
         <button type="button" className="cs-tn cs-tn-ed" title={`แก้งาน ${t.name}`} aria-expanded={!!open} onClick={onEdit}>
-          <span>{t.name}</span>
-          <Icon name="pencil" size={14} />
+          {t.name}
         </button>
       ) : (
         <span className="cs-tn" title={t.name}>{t.name}</span>
@@ -458,36 +457,34 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
         <b>{t.wbs} {t.name}</b>
         {t.deliver && <span className="cs-chip">เอกสารส่งมอบ</span>}
       </div>
-      <fieldset className="cs-ted-g">
-        <legend>แผน <small>{daysTh(start, end)}</small></legend>
-        <div className="cs-ted-f">
-          <span>เริ่ม</span>
-          <DateField value={start} onChange={(v) => v && (setStart(v), v > end && setEnd(v))} label={`วันเริ่มตามแผน ${t.wbs}`} />
-        </div>
-        <div className="cs-ted-f">
-          <span>เสร็จ</span>
-          <DateField value={end} onChange={(v) => v && setEnd(v)} label={`วันเสร็จตามแผน ${t.wbs}`} />
-        </div>
-      </fieldset>
-      <fieldset className="cs-ted-g">
-        <legend>จริง {aStart && aEnd ? <small>{daysTh(aStart, aEnd)}</small> : <small>ใส่เมื่อเริ่มหรือเสร็จ</small>}</legend>
-        <div className="cs-ted-f">
-          <span>เริ่ม{aStart && <button type="button" className="lnk cs-ted-clr" onClick={() => setAStart('')}>ล้าง</button>}</span>
-          <DateField value={aStart} onChange={(v) => setAStart(v)} label={`วันเริ่มจริง ${t.wbs}`} placeholder="ยังไม่เริ่ม" />
-        </div>
-        <div className="cs-ted-f">
-          <span>เสร็จ{aEnd && <button type="button" className="lnk cs-ted-clr" onClick={() => setAEnd('')}>ล้าง</button>}</span>
-          <DateField value={aEnd} onChange={finished} label={`วันเสร็จจริง ${t.wbs}`} placeholder="ยังไม่เสร็จ" />
-        </div>
-      </fieldset>
-      <label className="cs-ted-f cs-ted-who">
-        <span>ผู้รับผิดชอบ <small>จากทีมโครงการ</small></span>
-        <select className="fld" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
+      {/* one form, each row's name on its left (owner: "textข้างบนมันลอยๆ"): แผน and จริง under one เริ่ม / เสร็จ heading */}
+      <div className="cs-tf">
+        <span className="cs-tf-h" aria-hidden="true" />
+        <span className="cs-tf-h" aria-hidden="true">เริ่ม</span>
+        <span className="cs-tf-h" aria-hidden="true">เสร็จ</span>
+        <span className="cs-tf-h" aria-hidden="true" />
+
+        <span className="cs-tf-l">แผน</span>
+        <span className="cs-tf-d"><small className="cs-tf-c">เริ่ม</small><DateField value={start} onChange={(v) => v && (setStart(v), v > end && setEnd(v))} label={`วันเริ่มตามแผน ${t.wbs}`} /></span>
+        <span className="cs-tf-d"><small className="cs-tf-c">เสร็จ</small><DateField value={end} onChange={(v) => v && setEnd(v)} label={`วันเสร็จตามแผน ${t.wbs}`} /></span>
+        <small className="cs-tf-n">{daysTh(start, end)}</small>
+
+        <span className="cs-tf-l">จริง</span>
+        <span className="cs-tf-d"><small className="cs-tf-c">เริ่ม</small><DateField value={aStart} onChange={(v) => setAStart(v)} label={`วันเริ่มจริง ${t.wbs}`} placeholder="ยังไม่เริ่ม" /></span>
+        <span className="cs-tf-d"><small className="cs-tf-c">เสร็จ</small><DateField value={aEnd} onChange={finished} label={`วันเสร็จจริง ${t.wbs}`} placeholder="ยังไม่เสร็จ" /></span>
+        <small className="cs-tf-n">
+          {aStart && aEnd ? daysTh(aStart, aEnd) : 'ใส่เมื่อเริ่มหรือเสร็จ'}
+          {(aStart || aEnd) && <button type="button" className="lnk cs-ted-clr" onClick={() => (setAStart(''), setAEnd(''))}>ล้างวันจริง</button>}
+        </small>
+
+        <span className="cs-tf-l" id={`own-${t.wbs}`}>ผู้รับผิดชอบ</span>
+        <select className="fld cs-tf-w" value={owner} onChange={(ev) => setOwner(ev.target.value)} aria-labelledby={`own-${t.wbs}`}>
           {people.map((k) => <option key={k} value={k}>{ownerOf(k).name}</option>)}
         </select>
-      </label>
-      <div className="cs-ted-pr">
-        <span className="cs-ted-pl">ความคืบหน้า</span>
+        <small className="cs-tf-n">จากทีมโครงการ</small>
+
+        <span className="cs-tf-l">ความคืบหน้า</span>
+        <div className="cs-tf-pr">
         <Segmented label="ความคืบหน้า" value={put ? 'put' : 'plan'} onChange={(v) => (setPut(v === 'put'), v === 'put' && !put && setPr(plan))} options={[{ v: 'plan', label: `ตามแผน ${plan}%` }, { v: 'put', label: 'ใส่เอง' }]} />
         {put ? (
           <span className="cs-ted-sl">
@@ -497,8 +494,9 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
             <small className={behind ? 'cs-ted-behind' : ''}>{pr === plan ? 'เท่ากับแผน' : behind ? `ช้ากว่าแผน ${plan - pr}%` : `เร็วกว่าแผน ${pr - plan}%`}</small>
           </span>
         ) : (
-          <small className="cs-ted-auto">คำนวณจากวันเริ่ม ถึงวันเสร็จตามแผน ใส่เองเมื่องานไม่เป็นไปตามแผน</small>
+          <small className="cs-ted-auto">คำนวณจากวันตามแผน ใส่เองเมื่องานไม่เป็นไปตามแผน</small>
         )}
+        </div>
       </div>
       {delta !== 0 && later.length > 0 && (
         <label className="cs-ted-shift">
