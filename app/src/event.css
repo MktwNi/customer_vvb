@@ -252,22 +252,54 @@
   .ev-qr{flex-direction:column;align-items:flex-start}
   .ev-qr-acts .btn{flex:1 1 100%;justify-content:center}
 }
-.ev-poster{position:fixed;inset:0;z-index:200;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:24px;overflow:auto;outline:0}
-.ev-poster::before{content:'';position:absolute;left:0;right:0;top:0;height:10px;background:var(--brand)}
-.ev-poster-in{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;max-width:720px}
-.ev-poster-k{font-size:var(--fs-sec);font-weight:500;color:var(--link);letter-spacing:.02em}
-.ev-poster h2{margin:0;font-size:var(--fs-hero);font-weight:500;line-height:var(--lh-head);color:var(--ink)}
-.ev-poster-d{margin:0;font-size:var(--fs-section);color:var(--ink-2)}
-.ev-poster-qr{width:min(340px,70vw,46vh);height:auto;margin:12px 0}
-.ev-poster-t{font-size:var(--fs-kpi);font-weight:500;color:var(--ink)}
-.ev-poster-n{margin:6px 0 0;padding:8px 18px;border-radius:var(--r-pill);background:var(--tint);font-size:var(--fs-section);color:var(--ink)}
+/* the door: the check-in poster (tabs/EvPoster.tsx) on a grey desk, its count and buttons under it; printing gives the page
+   alone on A4. The page is drawn in its own width: --u is 1/794 of it (A4 at 96 px), so every size below is a size on the
+   design scale times --u, and the screen shows the very page that prints */
+.ev-poster{position:fixed;inset:0;z-index:200;background:#E9EDF3;display:flex;flex-direction:column;align-items:center;gap:14px;padding:20px 16px;overflow:auto;outline:0}
+.ev-poster-bar{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;justify-content:center}
+.ev-poster-n{margin:0;padding:6px 16px;border-radius:var(--r-pill);background:#fff;font-size:var(--fs-body);color:var(--ink)}
 .ev-poster-n b{font-weight:500;color:var(--link)}
-.ev-poster-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.evp{container-type:inline-size;flex:none;width:min(794px,100%,calc((100dvh - 110px) * .7071))}
+.evp-page{--u:calc(100cqw / 794);aspect-ratio:210/297;background:#fff;box-shadow:0 8px 30px rgba(20,21,31,.14);display:flex;flex-direction:column;align-items:center;text-align:center;padding:calc(34 * var(--u)) calc(48 * var(--u)) calc(26 * var(--u));overflow:hidden;color:var(--ink);-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.evp-top{width:100%;display:flex;align-items:center;gap:calc(12 * var(--u))}
+.evp-mark{width:calc(44 * var(--u));height:calc(44 * var(--u));flex:none}
+.evp-top .brand-word{align-self:center;font-size:calc(18 * var(--u));color:#1745B8}
+.evp-pill{margin-left:auto;padding:calc(6 * var(--u)) calc(14 * var(--u));border-radius:999px;background:#FBEAF0;color:#B4235A;font-size:calc(14 * var(--u));font-weight:500}
+.evp-k{margin-top:calc(18 * var(--u));font-size:calc(14 * var(--u));font-weight:500;letter-spacing:.04em;color:#B4235A}
+.evp-h{margin:calc(2 * var(--u)) 0 0;font-size:calc(40 * var(--u));font-weight:500;line-height:1.25;overflow-wrap:anywhere}
+.evp-d{margin:calc(4 * var(--u)) 0 0;font-size:calc(18 * var(--u));color:var(--ink-2)}
+.evp-art{display:block;width:calc(600 * var(--u));height:auto;margin-top:calc(6 * var(--u))}
+.evp-scan{font-size:calc(24 * var(--u));font-weight:500;color:#1E5E3A}
+.evp-steps{list-style:none;margin:auto 0 0;padding:0;width:100%;display:grid;grid-template-columns:repeat(3,1fr);gap:calc(18 * var(--u))}
+.evp-steps li{display:flex;flex-direction:column;align-items:center;gap:calc(4 * var(--u));font-size:calc(14 * var(--u));line-height:1.4;color:var(--ink-2)}
+.evp-steps i{font-style:normal;width:calc(32 * var(--u));height:calc(32 * var(--u));border-radius:50%;display:grid;place-items:center;font-size:calc(16 * var(--u));font-weight:500;color:#fff}
+.evp-steps i.g{background:#3DAE49}.evp-steps i.b{background:#1BB7E6}.evp-steps i.y{background:#F2A91D}
+.evp-steps b{font-size:calc(16 * var(--u));font-weight:500;color:var(--ink)}
+.evp-foot{margin-top:calc(14 * var(--u));width:100%;border-top:1px solid var(--line);padding-top:calc(12 * var(--u));display:flex;justify-content:space-between;gap:calc(16 * var(--u));text-align:left;font-size:calc(12 * var(--u));color:var(--muted)}
+.evp-foot span:last-child{text-align:right}
+/* a landscape screen at the door: the same parts side by side, the tree as tall as the screen allows (a bigger QR than
+   the portrait page would give); --u is then 1/1270 of the width, so the words keep their design sizes */
+@media screen and (min-aspect-ratio:5/4){
+  .ev-poster .evp{width:min(100%,calc((100dvh - 96px) * 1.6))}
+  .ev-poster .evp-page{--u:calc(100cqw / 1270);aspect-ratio:16/10;display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr auto;column-gap:calc(48 * var(--u));align-items:start;justify-items:start;text-align:left;padding:calc(36 * var(--u)) calc(56 * var(--u)) calc(32 * var(--u)) calc(28 * var(--u))}
+  .ev-poster .evp-page>*{grid-column:2}
+  .ev-poster .evp-art{grid-column:1;grid-row:1/-1;height:100%;width:auto;min-height:0;margin:0;align-self:center}
+  .ev-poster .evp-k{margin-top:calc(40 * var(--u))}
+  .ev-poster .evp-scan{margin-top:calc(28 * var(--u));font-size:calc(28 * var(--u))}
+  .ev-poster .evp-steps{grid-template-columns:1fr;gap:calc(16 * var(--u));margin-top:calc(24 * var(--u))}
+  .ev-poster .evp-steps li{display:grid;grid-template-columns:auto 1fr;column-gap:calc(14 * var(--u));align-items:center;text-align:left;font-size:calc(16 * var(--u))}
+  .ev-poster .evp-steps i{grid-row:1/3;width:calc(40 * var(--u));height:calc(40 * var(--u));font-size:calc(18 * var(--u))}
+  .ev-poster .evp-steps b{font-size:calc(18 * var(--u))}
+  .ev-poster .evp-foot{align-self:end;flex-direction:column;gap:calc(4 * var(--u));font-size:calc(13 * var(--u))}
+  .ev-poster .evp-foot span:last-child{text-align:left}
+}
+@page evp{size:A4 portrait;margin:0}
 @media print{
   body:has(.ev-poster)>:not(.ev-poster){display:none!important}
-  .ev-poster{position:relative;inset:auto;min-height:0;padding:40px 0 0;justify-content:flex-start}
-  .ev-poster-acts,.ev-poster-n{display:none}
-  .ev-poster-qr{width:12cm;margin:24px 0}
+  .ev-poster{position:static;inset:auto;display:block;padding:0;background:none;overflow:visible}
+  .ev-poster-bar{display:none}
+  .evp{width:210mm;page:evp}
+  .evp-page{box-shadow:none;height:297mm;break-inside:avoid}
 }
 
 /* the attendee's page, opened by the QR (tabs/EvSelfCheckIn.tsx): phone first, none of the app around it */

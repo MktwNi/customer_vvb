@@ -8,7 +8,7 @@ import { projMoney } from '../lib/money';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, dueWords, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  STATUS_TH, dueWords, handOver, openOwners, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
   type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task,
 } from '../lib/consult';
 
@@ -209,6 +209,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
   const [grp, setGrp] = useState<GroupF>('all');
   const edit = !!rec && e.can('cs.edit');
   const [ed, setEd] = useState<string | null>(null); // the task being changed (its wbs)
+  const [who, setWho] = useState(false); // เปลี่ยนผู้รับผิดชอบ open
   const v = projectView(p, today), tpl = templateOf(p.tpl), hold = p.status === 'hold';
   // the timeline: the 1st of the plan's first month to the end of its last
   const from = v.from.slice(0, 8) + '01';
@@ -239,10 +240,17 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
         </div>
         <dl className="cs-dl">
           <div><dt>ลูกค้า</dt><dd>{p.client}</dd></div>
-          <div><dt>ผู้รับผิดชอบโครงการ</dt><dd>{ownerOf(p.owner).name}</dd></div>
+          <div>
+            <dt>ผู้รับผิดชอบโครงการ</dt>
+            <dd>
+              {ownerOf(p.owner).name}
+              {edit && !who && <button type="button" className="lnk cs-who-btn" onClick={() => setWho(true)}>เปลี่ยน</button>}
+            </dd>
+          </div>
           <div><dt>ช่วงโครงการตามแผน</dt><dd>{isoTh(v.from)} ถึง {isoTh(v.to)}</dd></div>
           {hold && <div><dt>หมายเหตุ</dt><dd>{p.holdNote}</dd></div>}
         </dl>
+        {edit && rec && who && <OwnerEditor pid={rec.id} p={p} onClose={() => setWho(false)} />}
         {(edit || onDelete) && (
           <div className="cs-tools">
             {edit && rec && (rec.status === 'hold'
@@ -425,6 +433,63 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
       <span className="cs-ted-btns">
         <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
         <button type="button" className="btn pri" disabled={!ok} onClick={save}>บันทึก</button>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * เปลี่ยนผู้รับผิดชอบ (owner, Dec 2569: "ถ้าอยากให้ปรับผู้รับผิดชอบต้องปรับยังไง"): the project's person, and in the same
+ * save the unfinished tasks of one person (or a template role, such as ที่ปรึกษา C) handed to another, so a plan made
+ * from the template takes the team's real names without opening its tasks one by one. Finished tasks keep their person.
+ */
+function OwnerEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () => void }) {
+  const { engine: e } = useApp();
+  const open = openOwners(p);
+  const [owner, setOwner] = useState(p.owner);
+  // the tasks to hand over: at first the project person's own, the usual case when the project changes hands
+  const [from, setFrom] = useState(() => (open.some((x) => x.owner === p.owner) ? p.owner : ''));
+  const [to, setTo] = useState<string | null>(null); // null: whoever the project goes to
+  const dest = to ?? owner;
+  const people = [...new Set([p.owner, ...e.crm.team, e.me(), ...ROLE_KEYS].filter(Boolean))];
+  const moves = handOver(p, from, dest);
+  const same = owner === p.owner && !moves.length;
+  const save = () => {
+    if (moves.length && !e.setTasks(pid, moves)) return;
+    if (owner !== p.owner && !e.updateProject(pid, { owner })) return;
+    onClose();
+  };
+  return (
+    <div className="cs-ted cs-who" role="group" aria-label="เปลี่ยนผู้รับผิดชอบ">
+      <label className="cs-ted-f">
+        <span>ผู้รับผิดชอบโครงการ</span>
+        <select className="fld" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
+          {people.map((k) => <option key={k} value={k}>{ownerOf(k).name}</option>)}
+        </select>
+      </label>
+      <label className="cs-ted-f">
+        <span>ย้ายงานที่ยังไม่เสร็จของ</span>
+        <select className="fld" value={from} onChange={(ev) => setFrom(ev.target.value)}>
+          <option value="">ไม่ย้ายงาน</option>
+          {open.map((x) => <option key={x.owner} value={x.owner}>{ownerOf(x.owner).name} ({fmtN(x.n)} งาน)</option>)}
+        </select>
+      </label>
+      {from && (
+        <label className="cs-ted-f">
+          <span>ไปให้</span>
+          <select className="fld" value={dest} onChange={(ev) => setTo(ev.target.value)}>
+            {people.map((k) => <option key={k} value={k}>{ownerOf(k).name}</option>)}
+          </select>
+        </label>
+      )}
+      <small className="cs-who-note">
+        {moves.length
+          ? `งาน ${moves.map((x) => x.wbs).join(', ')} จะเปลี่ยนเป็น ${ownerOf(dest).name} · งานที่เสร็จแล้วยังเป็นชื่อเดิม`
+          : 'แก้ทีละงานได้ด้วยการกดชื่องานในแผนโครงการ'}
+      </small>
+      <span className="cs-ted-btns">
+        <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
+        <button type="button" className="btn pri" disabled={same} onClick={save}>บันทึก</button>
       </span>
     </div>
   );

@@ -449,3 +449,7 @@ button.csm-src{cursor:pointer}
 .cs-tr.one .cs-name .lnk,.cs-tr.one .cs-nx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow-wrap:normal}
 .cs-tr.one .cs-nx b{font-weight:400;font-size:var(--fs-body)}
 .cs-tr.one .cs-nx .st{flex:none}
+/* เปลี่ยนผู้รับผิดชอบ: the project's person and a handover of one person's unfinished tasks */
+.cs-who-btn{margin-left:8px;font-size:var(--fs-sec)}
+.cs-who{margin:12px 0 4px}
+.cs-who-note{flex:1 1 320px;align-self:center;color:var(--ink-2);font-size:var(--fs-sec)}

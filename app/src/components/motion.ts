@@ -29,3 +29,9 @@ export function crossFade(change: () => void) {
   if (!d?.startViewTransition || lessMotion()) return change();
   d.startViewTransition(() => flushSync(change));
 }
+
+/**
+ * The GCC mark between two systems (components/SysSplash.tsx): it holds the window this long once the new page is there
+ * underneath, then fades this long. The page itself is not held back: it opens at once and takes clicks all along.
+ */
+export const SPLASH = { hold: 520, out: 240 } as const;

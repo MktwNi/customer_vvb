@@ -3,6 +3,8 @@ import { useApp, useEngineVersion } from '../state';
 import { CONFIG } from '../lib/constants';
 import { dtTh, fmtN } from '../lib/format';
 import { deploymentId, type TeamStatus } from '../lib/teamSync';
+import { UAT } from '../lib/uat';
+import { scriptGuide, scriptLacks } from './Systems';
 import { Notice, labelCol } from './ui';
 
 /** [label, dot colour on white, dot colour on the dark header] */
@@ -14,6 +16,8 @@ export const TEAM_ST: Record<TeamStatus, [string, string, string]> = {
   error: ['ซิงก์ไม่สำเร็จ', '#C4501A', '#FF9E8A'],
   offline: ['ออฟไลน์', '#7F88A3', '#C9D4FF'],
 };
+/** "ก, ข และ ค" */
+const andList = (a: string[]) => (a.length > 1 ? `${a.slice(0, -1).join(', ')} และ ${a[a.length - 1]}` : a[0] || '');
 const hhmm = (iso: string) => (iso ? dtTh(iso).split(' ').slice(-2).join(' ') : '');
 
 /** The link that brings a teammate to `url`'s team: the site itself for its home team (`home`). */
@@ -175,9 +179,15 @@ export function TeamSyncCard() {
       </section>
     );
 
+  // the systems (UAT only) this sheet's script is too old for, as its admin sees them; the sheet's code lets them check the
+  // script they updated is the one at this link (Manage deployments' Web app URL ends with it)
+  const lacks = UAT && acct ? scriptLacks(e) : [];
+  const sheetId = deploymentId(cfg.url);
+  const scriptOk = UAT && !!acct && e.can('set.users') && !lacks.length;
+
   return (
     // a problem keeps it open (it needs the person's attention)
-    <details id="team-sync" className="card upd-fold" open={bad || !!e.teamNeedKey || stuck || undefined}>
+    <details id="team-sync" className="card upd-fold" open={bad || !!e.teamNeedKey || stuck || lacks.length > 0 || undefined}>
       <summary className="hv">
         <span className="upd-head" style={{ padding: '18px 22px' }}>
           <span className="upd-t">
@@ -191,8 +201,18 @@ export function TeamSyncCard() {
         <span className="upd-line">
           <span><span className="t-muted">ซิงก์ล่าสุด</span> {t.last ? dtTh(t.last) : '—'}</span>
           <span><span className="t-muted">รอส่งขึ้นชีต</span> {fmtN(e.teamPendingN)} รายการ</span>
-          <span title={cfg.url}><span className="t-muted">รหัสชีตของทีม</span> …{deploymentId(cfg.url)}</span>
+          <span title={cfg.url}><span className="t-muted">รหัสชีตของทีม</span> …{sheetId}</span>
+          {scriptOk && <span><span className="t-muted">สคริปต์ของทีม</span> รู้จักทุกระบบแล้ว</span>}
         </span>
+        {lacks.length > 0 && (
+          <div className="sc-lack" role="status">
+            <span className="sc-lack-h">สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า จึงยังเปิด {andList(lacks.map((s) => s.name))} ไม่ได้</span>
+            <span>1. ตรวจว่าแก้ถูกสคริปต์: ใน Apps Script กด Deploy แล้วเลือก Manage deployments ลิงก์ Web app ต้องลงท้ายด้วย <code>{sheetId}/exec</code></span>
+            <span>2. วางโค้ดใหม่แล้วกดบันทึก จากนั้นกดรูปดินสอ (Edit) ที่รายการนั้น เลือก Version เป็น New version แล้วกด Deploy</span>
+            <span>3. กลับมากด ซิงก์ตอนนี้ ข้อความนี้จะหายไปเมื่อสคริปต์อัปเดตแล้ว</span>
+            <a href={scriptGuide(lacks[0].key)} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูวิธีอัปเดตทีละขั้น</a>
+          </div>
+        )}
         {e.teamJoinUrl && e.teamJoinUrl !== cfg.url && !home && (
           <Notice kind="error" role="alert">
             ลิงก์เชิญที่เปิดมาชี้ไปชีตอื่น (…{deploymentId(e.teamJoinUrl)}) ไม่ใช่ชีตที่เชื่อมอยู่ (…{deploymentId(cfg.url)}) ถ้าหัวหน้าทีมย้ายชีตจริง ให้กด ยกเลิกการเชื่อมต่อ แล้วเชื่อมใหม่ด้วยลิงก์เชิญ (รายการที่ยังค้างส่งจะตามไปที่ลิงก์ใหม่)
