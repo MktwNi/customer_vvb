@@ -15,14 +15,15 @@
  */
 import { addDays, daysBetween } from './format';
 import type { Phase, Project, Task } from './consult';
-import type { PlanJob, PlanSource } from './masterPlan';
+import type { PlanJob } from './masterPlan';
 
 export type EvMode = 'onsite' | 'online' | 'hybrid';
 export const MODE_TH: Record<EvMode, string> = { onsite: 'Onsite', online: 'Online', hybrid: 'Hybrid' };
 export type RunStatus = 'draft' | 'open' | 'full' | 'closed' | 'done' | 'cancel';
 export const RUN_TH: Record<RunStatus, string> = { draft: 'ร่าง', open: 'เปิดรับสมัคร', full: 'เต็มแล้ว', closed: 'ปิดรับสมัคร', done: 'จบแล้ว', cancel: 'ยกเลิก' };
 
-export interface Course { id: string; title: string; days: number; hours: number; modes: EvMode[]; price: number; runs: number; people: number }
+/** `code`: the start of its runs' codes (CFO-B05 is CFO พื้นฐาน's fifth run). */
+export interface Course { id: string; code: string; title: string; days: number; hours: number; modes: EvMode[]; price: number; runs: number; people: number }
 export interface Agenda { day: number; time: string; title: string; who?: string }
 export interface Price { early: number; earlyEnd: string; normal: number; group: number; alumni: number }
 export interface Budget { item: string; plan: number; actual: number }
@@ -39,12 +40,36 @@ export type PayState = 'reg' | 'invoiced' | 'paid' | 'late' | 'wait' | 'cancel';
 export const PAY_TH: Record<PayState, string> = { reg: 'สมัครแล้ว', invoiced: 'ออกใบแจ้งหนี้', paid: 'ชำระแล้ว', late: 'เลยกำหนดโอน', wait: 'Waitlist', cancel: 'ยกเลิก / โอนรุ่น' };
 export type WhtState = 'got' | 'wait' | 'none' | 'later';
 export const WHT_TH: Record<WhtState, string> = { got: 'ได้หนังสือแล้ว', wait: 'รอหนังสือ', none: 'ไม่หัก', later: 'ยังไม่ถึง' };
-export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean }
+/** `phone` and `email`: as typed on the registration form; self check-in finds a person by either (lib/evCheckin.ts).
+ *  `pre`: คำนำหน้าชื่อ (นาย นาง นางสาว ดร. …), as on the certificate; `id`: a stored attendee's (lib/evStore.ts), the
+ *  key of their check-ins. */
+export interface Attendee { name: string; en: string; role: string; table: number | null; online?: boolean; phone?: string; email?: string; pre?: string; id?: string }
 export interface Order {
   id: string; run: string; payer: string; juristic: boolean; gcc: string; amount: number; doc: string;
   pay: PayState; wht: WhtState; src: string; people: Attendee[];
   consent: { course: boolean; news: boolean; sales: boolean };
 }
+
+/**
+ * เอกสารประกอบการบรรยาย (owner, Dec 2569: "QR code ต้องมีเรื่องของเอกสารประกอบการบรรยายด้วย"): the run's documents an
+ * attendee's phone lists once they have checked in from the QR at the door, so no QR per table and no paper to hand out
+ * for them. A document opens right after check-in ('ci': its link is shown), or is sent by e-mail once the run is over
+ * ('end': the title shows, the link does not).
+ */
+export type MatKind = 'slide' | 'doc' | 'sheet' | 'form' | 'link';
+export const MAT_KIND_TH: Record<MatKind, string> = { slide: 'สไลด์', doc: 'เอกสาร', sheet: 'ไฟล์ Excel', form: 'แบบฟอร์ม', link: 'ลิงก์' };
+export interface Material { id: string; t: string; url: string; kind: MatKind; when: 'ci' | 'end' }
+export const MAT_WHEN_TH: Record<Material['when'], string> = { ci: 'เปิดได้ทันทีหลังเช็กอิน', end: 'ส่งทางอีเมลหลังจบอบรม' };
+/** A link an attendee may be sent to: https only. */
+export const okUrl = (u: string) => /^https:\/\/[^\s"<>]+$/.test(u) && u.length <= 500;
+/** The sample runs' documents (example.com links: nothing real behind them). */
+export const SAMPLE_MATS: Material[] = [
+  { id: 'm1', t: 'สไลด์บรรยาย ฉบับ PDF', url: 'https://example.com/gcc/cfo-slides.pdf', kind: 'slide', when: 'ci' },
+  { id: 'm2', t: 'Workbook Excel คำนวณ CFO', url: 'https://example.com/gcc/cfo-workbook.xlsx', kind: 'sheet', when: 'ci' },
+  { id: 'm3', t: 'สรุปขั้นตอนขอขึ้นทะเบียน CFO', url: 'https://example.com/gcc/cfo-steps.pdf', kind: 'doc', when: 'ci' },
+  { id: 'm4', t: 'แบบประเมินหลังอบรม', url: 'https://example.com/gcc/survey', kind: 'form', when: 'end' },
+  { id: 'm5', t: 'ตาราง Emission Factor', url: 'https://example.com/gcc/ef-table.xlsx', kind: 'sheet', when: 'end' },
+];
 
 /** WHT on a juristic person's training fee (ภ.ง.ด.53 service): 3% of the amount before VAT. To be confirmed with
  *  accounting before real runs use it. */
@@ -78,11 +103,11 @@ export const RUN_PLAN: StepPhase[] = [
     { wbs: '3.2', name: 'ตามเงินค้างจ่ายให้ครบก่อนวันอบรม', owner: 'บัญชี', day: -14, days: 14 },
     { wbs: '3.3', name: 'Last call และ Story นับถอยหลัง', owner: 'การตลาด', day: -7, days: 7 },
     { wbs: '3.4', name: 'ส่งเอกสารก่อนเรียน (Pre-reading)', owner: 'ฝ่ายจัดงาน', day: -7, days: 1 },
-    { wbs: '3.5', name: 'จัดผังที่นั่ง พิมพ์เอกสารและป้ายชื่อ', owner: 'ฝ่ายจัดงาน', day: -4, days: 3 },
+    { wbs: '3.5', name: 'จัดผังที่นั่ง พิมพ์เอกสาร ป้ายชื่อ และป้าย QR เช็กอิน', owner: 'ฝ่ายจัดงาน', day: -4, days: 3 },
     { wbs: '3.6', name: 'ทดสอบ Zoom และส่งลิงก์ห้อง', owner: 'IT', day: -1, days: 1 },
   ] },
   { name: 'วันอบรม', short: 'อบรม', steps: [
-    { wbs: '4.1', name: 'อบรม และเช็กอิน QR ทุกช่วง', owner: 'ฝ่ายจัดงาน', day: 0, days: 0 },
+    { wbs: '4.1', name: 'อบรม และให้ผู้เรียนสแกน QR เช็กอินทุกช่วง', owner: 'ฝ่ายจัดงาน', day: 0, days: 0 },
   ] },
   { name: 'หลังอบรม', short: 'หลังอบรม', steps: [
     { wbs: '5.1', name: 'ส่งแบบประเมิน', owner: 'ฝ่ายจัดงาน', day: 1, days: 1, after: true },
@@ -115,13 +140,15 @@ export function tWords(day: string, start: string, end: string): string {
  * พักไว้ for a cancelled run, เสร็จ when every task is done, else กำลังทำ (a run that has ended still has its
  * certificates and its leads to finish).
  */
-export function runPlan(r: Run, today: string, pr: Record<string, number> = {}): Project {
+/** `past`: a step whose days are over counts as done unless `pr` says otherwise (the samples); a real run's steps are
+ *  done only when the team says so (lib/evStore.ts realPlan). */
+export function runPlan(r: Run, today: string, pr: Record<string, number> = {}, past = true): Project {
   const draft = r.status === 'draft';
   const phases: Phase[] = RUN_PLAN.map((ph, i) => ({
     no: i + 1, name: ph.name, short: ph.short,
     tasks: ph.steps.map((st): Task => {
       const d = stepDates(st, r.start, r.end);
-      const p = pr[st.wbs] ?? (!draft && d.end < today ? 1 : 0);
+      const p = pr[st.wbs] ?? (past && !draft && d.end < today ? 1 : 0);
       return { wbs: st.wbs, name: st.name, owner: st.owner, start: d.start, end: d.end, pr: p, deliver: !!st.deliver };
     }),
   }));
@@ -136,13 +163,13 @@ export function runPlan(r: Run, today: string, pr: Record<string, number> = {}):
 // ---------------------------------------------------------------- samples (anonymous names, dates from today)
 
 export const SAMPLE_COURSES: Course[] = [
-  { id: 'cfo-basic', title: 'CFO พื้นฐาน', days: 2, hours: 12, modes: ['onsite', 'online'], price: 4000, runs: 4, people: 207 },
-  { id: 'cfo-verify', title: 'เตรียมรับการทวนสอบ CFO', days: 1, hours: 6, modes: ['hybrid'], price: 4500, runs: 1, people: 34 },
-  { id: 'cfo-exec', title: 'CFO สำหรับผู้บริหาร', days: 1, hours: 3, modes: ['online'], price: 1500, runs: 1, people: 71 },
+  { id: 'cfo-basic', code: 'CFO-B', title: 'CFO พื้นฐาน', days: 2, hours: 12, modes: ['onsite', 'online'], price: 4000, runs: 4, people: 207 },
+  { id: 'cfo-verify', code: 'CFO-V', title: 'เตรียมรับการทวนสอบ CFO', days: 1, hours: 6, modes: ['hybrid'], price: 4500, runs: 1, people: 34 },
+  { id: 'cfo-exec', code: 'CFO-X', title: 'CFO สำหรับผู้บริหาร', days: 1, hours: 3, modes: ['online'], price: 1500, runs: 1, people: 71 },
 ];
 
 const AGENDA: Agenda[] = [
-  { day: 1, time: '08:30', title: 'ลงทะเบียน สแกน QR รับเอกสาร' },
+  { day: 1, time: '08:30', title: 'สแกน QR หน้าห้องเช็กอิน รับเอกสาร' },
   { day: 1, time: '09:00', title: 'หลักการและมาตรฐาน CFO (ISO 14064-1 แนวทาง อบก.)', who: 'วิทยากร 1' },
   { day: 1, time: '10:30', title: 'ขอบเขตองค์กรและการระบุแหล่งปล่อย', who: 'วิทยากร 1' },
   { day: 1, time: '13:00', title: 'Workshop 1: เก็บข้อมูลกิจกรรม Scope 1 และ 2', who: 'วิทยากร 2 · กลุ่มโต๊ะ' },
@@ -191,31 +218,28 @@ export function samplePlans(today: string): Project[] {
 /**
  * The runs' plans for Master Plan, in the shape of its PlanJob (lib/masterPlan.ts: a job, its stages, their dated
  * items): a run is a job, a phase a stage, a step an item; the run's days and its certificate are its milestones. A run
- * opens on its Checklist. Master Plan's training lane is trainingPlans, one of its PLAN_SOURCES.
+ * opens on its Checklist. Master Plan's training lane is trainingPlans (lib/evStore.ts), one of its PLAN_SOURCES: the
+ * team's runs, or these samples while it has none.
  */
-export const EV_SERVICE = { key: 'event', name: 'งานอบรม', color: '#B4235A', unit: 'รุ่น', note: 'ระบบคอร์สอบรมยังไม่เก็บรุ่นจริง รุ่นที่เห็นเป็นตัวอย่าง' } as const;
-export function runJobs(today: string): PlanJob[] {
-  const title = (id: string) => SAMPLE_COURSES.find((c) => c.id === id)?.title || id;
-  return samplePlans(today).map((p) => ({
-    id: p.id, name: p.name, client: title(p.client), owner: p.owner, status: p.status,
+export const EV_SERVICE = { key: 'event', name: 'งานอบรม', color: '#B4235A', unit: 'รุ่น' } as const;
+export const courseTitle = (id: string) => SAMPLE_COURSES.find((c) => c.id === id)?.title || id;
+export function planJob(p: Project): PlanJob {
+  return {
+    id: p.id, name: p.name, client: courseTitle(p.client), owner: p.owner, status: p.status,
     link: { tab: 'event', ui: { evPage: 'batches', evBatch: p.id, evTab: 'task' } },
     stages: p.phases.map((ph) => ({
       name: ph.name, short: ph.short,
       items: ph.tasks.map((t) => ({ id: t.wbs, code: t.wbs, name: t.name, owner: t.owner, start: t.start, end: t.end, pr: t.pr, milestone: t.deliver || t.wbs === '4.1' })),
     })),
-  }));
+  };
 }
-
-/** งานอบรม in Master Plan: the runs and their plans, as คอร์สอบรม keeps them (samples until runs are stored). */
-export const trainingPlans: PlanSource = (_e, today) => ({
-  ...EV_SERVICE, source: 'sample', link: { tab: 'event', ui: { evPage: 'dash' } }, linkLabel: 'เปิดคอร์สอบรม', jobs: runJobs(today),
-});
+export const runJobs = (today: string): PlanJob[] => samplePlans(today).map(planJob);
 
 /** The sample orders of the run open 40 days ahead. */
 export function sampleOrders(): Order[] {
   const p = (name: string, en: string, role: string, table: number | null, online = false): Attendee => ({ name, en, role, table, online });
   const yes = { course: true, news: true, sales: false };
-  return [
+  const list: Order[] = [
     { id: 'o1', run: 'r5', payer: 'บริษัท ตัวอย่างพลาสติก จำกัด', juristic: true, gcc: 'GCC-000412', amount: 12000, doc: 'INV-0451', pay: 'paid', wht: 'got', src: 'Facebook แอด · EARLY5', consent: yes,
       people: [p('คุณตัวอย่าง หนึ่ง', 'Sample One', 'ผู้จัดการความยั่งยืน', 3), p('คุณตัวอย่าง สอง', 'Sample Two', 'วิศวกรสิ่งแวดล้อม', 5), p('คุณตัวอย่าง สาม', '', 'เจ้าหน้าที่ ESG', null)] },
     { id: 'o2', run: 'r5', payer: 'บริษัท ตัวอย่างอาหาร จำกัด (มหาชน)', juristic: true, gcc: 'GCC-000088', amount: 18000, doc: 'INV-0455', pay: 'paid', wht: 'wait', src: 'LINE OA', consent: { course: true, news: true, sales: true },
@@ -231,6 +255,12 @@ export function sampleOrders(): Order[] {
     { id: 'o7', run: 'r5', payer: 'บริษัท ตัวอย่างสิ่งทอ จำกัด', juristic: true, gcc: 'GCC-000671', amount: 8000, doc: '', pay: 'wait', wht: 'later', src: 'Facebook แอด', consent: yes,
       people: [p('คุณตัวอย่าง สิบเจ็ด', 'Sample Seventeen', 'ผู้จัดการโรงงาน', null), p('คุณตัวอย่าง สิบแปด', '', 'วิศวกร', null)] },
   ];
+  // made-up numbers in order (080-000-0001, …) and example.com addresses, so self check-in can be tried
+  let n = 0;
+  return list.map((o) => ({
+    ...o,
+    people: o.people.map((x) => ({ ...x, phone: '0800000' + String(++n).padStart(3, '0'), email: x.en ? x.en.toLowerCase().replace(/\s+/g, '.') + '@example.com' : undefined })),
+  }));
 }
 
 /** The orders by what they wait for: the counts of each tab of ผู้สมัคร. */
@@ -260,7 +290,7 @@ export const SAMPLE_PROMO: PromoItem[] = [
   { lane: 'LINE OA', from: -1, to: -1, label: '', state: 'todo' },
   { lane: 'LINE OA', from: 2, to: 2, label: 'Recap', state: 'todo' },
   { lane: 'อีเมล', from: -44, to: -44, label: 'ลูกค้า CFO ใกล้หมดอายุ', state: 'done' },
-  { lane: 'อีเมล', from: -28, to: 0, label: 'อีเมลยืนยันและ QR อัตโนมัติ', state: 'todo' },
+  { lane: 'อีเมล', from: -28, to: 0, label: 'อีเมลยืนยันและวิธีเช็กอินอัตโนมัติ', state: 'todo' },
   { lane: 'หลังอบรม', from: 0, to: 30, label: 'รูป Recap ใบประกาศ ส่งต่อขาย เปิดรุ่นถัดไป', state: 'todo' },
 ];
 

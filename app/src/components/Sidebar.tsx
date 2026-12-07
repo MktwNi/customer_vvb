@@ -234,9 +234,9 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
           </button>
         </div>
         <div className="side-cta">
-          {ev ? (
-            // a new run starts from ตั้งค่ารุ่น (sample runs only for now: it opens the form as a run shows it)
-            <button type="button" className="side-add" disabled={!ready} title={rail ? 'สร้างรุ่นใหม่' : undefined} aria-label={rail ? 'สร้างรุ่นใหม่' : undefined} onClick={() => (onClose(), go('event', { evPage: 'batches', evBatch: 'r5', evTab: 'set' }))}>
+          {ev && e.can('ev.edit') ? (
+            // a new run: its panel over whatever page of คอร์สอบรม is open (tabs/EventEdit.tsx NewRun)
+            <button type="button" className="side-add" disabled={!ready} title={rail ? 'สร้างรุ่นใหม่' : undefined} aria-label={rail ? 'สร้างรุ่นใหม่' : undefined} onClick={() => (onClose(), go('event', { evAdd: true }))}>
               <Icon name="plus" />
               <span className="lbl">สร้างรุ่นใหม่</span>
             </button>
@@ -245,13 +245,13 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
               <Icon name="plus" />
               <span className="lbl">เพิ่มโครงการ</span>
             </button>
-          ) : addCo ? (
+          ) : addCo && !ev ? (
             // one button, one form (ฟอร์มแบบ A): a job and its customer, or the customer alone for an account without jobs
             <button type="button" className="side-add" disabled={!ready} title={rail ? addWord : undefined} aria-label={rail ? addWord : undefined} onClick={() => (onClose(), set({ addCust: { deal: e.can('edit.deal') } }))}>
               <Icon name="plus" />
               <span className="lbl">{addWord}</span>
             </button>
-          ) : cs || !e.canWrite() ? (
+          ) : cs || ev || !e.canWrite() ? (
             // a view-only account adds nothing: say so where the add button would be
             <span className="side-ro" title="บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้" aria-label={rail ? 'ดูอย่างเดียว: บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้' : undefined} role={rail ? 'img' : undefined}>
               <Icon name="eye" />

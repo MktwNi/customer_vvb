@@ -7,6 +7,7 @@
  * tombstone {k, del:true}. The server keeps an append-only log ordered by `seq` — the last op
  * that reaches the server for a key wins. Clients pull rows with seq > cursor and push queued ops.
  */
+import { toEvVal, type EvRecs } from './evStore';
 import type { ContactEdit, Crm, CustomCo, LogEntry, Person, StageKey, Task } from './types';
 import { intoValue, pcoValue, personKey, toPCo, toPInto, toPLink, toPerson, type PCo, type PInto, type PLink } from './people';
 import { PLAN_FIELDS, toAct, toCust, toDeal, toDoc, toJqm, toJqt, toLog, toPay, toStep, type SalesCfg, type SalesState } from './sales';
@@ -337,6 +338,8 @@ export const keyOf = {
   cprog: (id: string, wbs: string) => `cproj/${id}/${wbs}`,
   /** a plan template (lib/consult.ts TplRec): under cproj/ too, so แก้ไขงานที่ปรึกษา writes it; a project's id has no dot */
   ctpl: (id: string) => `cproj/tpl.${id}`,
+  /** คอร์สอบรม (lib/evStore.ts): a run, or under it a registration, a plan step or a check-in (`rest` as evStore keys it) */
+  ev: (rest: string) => `evrun/${rest}`,
   /** part n of the registry's phone numbers and email addresses (lib/privateData.ts): off the public files, for the team */
   pdata: (n: number) => `pdata/${n}`,
 };
@@ -378,7 +381,7 @@ export function uniqueTaskIds(tasks: Task[]) {
 
 /** `plinks`: the deals' contacts, keyed `<pid>/<dealId>` (lib/people.ts PLink), with a person's other companies
  *  (`<pid>/co/<gid>`, PCo) and merge aliases (`<gone>/into/<keep>`). */
-export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec> }
+export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec>; ev?: EvRecs }
 
 /** Every shared record currently held locally, keyed like the server. */
 export function localRecords(s: SharedState): Map<string, unknown> {
@@ -433,12 +436,13 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   Object.entries(s.cprog || {}).forEach(([k, v]) => m.set('cproj/' + k, { ...v }));
   Object.entries(s.ctpl || {}).forEach(([id, v]) => m.set(keyOf.ctpl(id), { ...v }));
   Object.entries(s.pdata || {}).forEach(([n, v]) => m.set('pdata/' + n, { ...v }));
+  Object.entries(s.ev || {}).forEach(([k, v]) => m.set(keyOf.ev(k), { ...v }));
   [...m].forEach(([k, v]) => isLocalOnly(k, v) && m.delete(k));
   return m;
 }
 
-export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean }
-export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false, pdata: false });
+export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean; ev: boolean }
+export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false, pdata: false, ev: false });
 
 /** Apply one server row to local state (mutates `s`); records what needs recomputing in `fx`. */
 export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
@@ -754,6 +758,19 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
         (s.cproj || (s.cproj = {}))[rest] = v;
       }
       fx.cproj = true;
+      break;
+    }
+    case 'evrun': {
+      // คอร์สอบรม (lib/evStore.ts): a run, its registrations, plan steps and check-ins; one that does not read is skipped
+      if (del) {
+        if (!s.ev || !(rest in s.ev)) return;
+        delete s.ev[rest];
+      } else {
+        const v = toEvVal(rest, row.v);
+        if (!v) return;
+        (s.ev || (s.ev = {}))[rest] = v;
+      }
+      fx.ev = true;
       break;
     }
     case 'pdata': {

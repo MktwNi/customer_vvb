@@ -11,10 +11,11 @@ import {
   type PlanJob, type PlanService, type PlanSource,
 } from './masterPlan';
 import type { GccEngine } from './engine';
+import { makeRun } from './evStore';
 
 const TODAY = '2026-12-05'; // a Saturday: this week ends tomorrow, next week is 7 to 13 Dec
 const fake = (caps: string[], projects: unknown[] = []) =>
-  ({ can: (k: string) => caps.includes(k), projects: () => projects, projectOf: (r: unknown) => r }) as unknown as GccEngine;
+  ({ can: (k: string) => caps.includes(k), projects: () => projects, projectOf: (r: unknown) => r, evRuns: () => [], ev: {} }) as unknown as GccEngine;
 
 const job = (id: string, status: PlanJob['status'], items: [string, string, string, number, string?][]): PlanJob => ({
   id, name: 'งาน ' + id, status, owner: 'เจ้าของ',
@@ -73,7 +74,7 @@ describe('the services', () => {
   });
   it('งานทวนสอบ and งานอบรม: samples, each saying why, with something late and something due', () => {
     for (const f of [verifyPlans, trainingPlans]) {
-      const s = f(fake(['mp.view']), TODAY)!;
+      const s = f(fake(['mp.view', 'ev.view']), TODAY)!;
       expect(s.source).toBe('sample');
       expect(s.note).toBeTruthy();
       const c = svcCounts(s, TODAY);
@@ -82,13 +83,24 @@ describe('the services', () => {
       expect(planTodo([s], TODAY).next.length).toBeGreaterThan(0);
     }
   });
+  it('งานอบรม: the team\'s runs once it has one, each opening on its Checklist; nothing without ดูคอร์สอบรม', () => {
+    const rec = makeRun({ id: 'run1', course: 'cfo-basic', start: '2027-01-14', days: 2, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง A', seats: 40, normal: 4000, early: 0, earlyDays: 0, no: 1, at: '', by: '', ck: 'x'.repeat(24), hours: 12 });
+    const e = { can: (k: string) => k === 'ev.view', evRuns: () => [rec], ev: { run1: rec } } as unknown as GccEngine;
+    const s = trainingPlans(e, TODAY)!;
+    expect(s).toMatchObject({ source: 'real', jobs: [{ id: 'run1', name: 'CFO พื้นฐาน รุ่น 1', client: 'CFO พื้นฐาน', status: 'open' }] });
+    expect(s.jobs[0].link).toEqual({ tab: 'event', ui: { evPage: 'batches', evBatch: 'run1', evTab: 'task' } });
+    expect(s.note).toBeUndefined();
+    expect(trainingPlans(fake([]), TODAY)).toMatchObject({ source: 'none', jobs: [], note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูคอร์สอบรม' });
+  });
   it('the samples move with today, so they never go stale', () => {
     const later = addDays(TODAY, 98); // the same weekday, 14 weeks on
-    expect(svcCounts(trainingPlans(fake([]), later)!, later)).toEqual(svcCounts(trainingPlans(fake([]), TODAY)!, TODAY));
+    const ev = fake(['ev.view']);
+    expect(svcCounts(trainingPlans(ev, later)!, later)).toEqual(svcCounts(trainingPlans(ev, TODAY)!, TODAY));
+    expect(svcCounts(trainingPlans(ev, TODAY)!, TODAY).going).toBeGreaterThan(0);
   });
   it('a new service is one more source: it shows with the others, in order; a source may leave itself out', () => {
     const extra: PlanSource = () => svc('new', []);
     const none: PlanSource = () => null;
-    expect(planServices(fake(['cs.view', 'mp.view']), TODAY, [...PLAN_SOURCES, none, extra]).map((s) => s.key)).toEqual(['consult', 'verify', 'event', 'new']);
+    expect(planServices(fake(['cs.view', 'mp.view', 'ev.view']), TODAY, [...PLAN_SOURCES, none, extra]).map((s) => s.key)).toEqual(['consult', 'verify', 'event', 'new']);
   });
 });

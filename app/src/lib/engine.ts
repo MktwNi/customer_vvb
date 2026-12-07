@@ -4,6 +4,10 @@
  * storage.ts. React subscribes via `subscribe` / `getVersion` (useSyncExternalStore).
  */
 import { mergePriv, packPriv, publicContacts, PARTS_MAX as PRIV_PARTS_MAX, type Priv, type PrivRec } from './privateData';
+import {
+  ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type CiRec, type EvRecs, type EvVal, type OrderRec,
+  type RunRec, type StepRec,
+} from './evStore';
 import { makeProject, progKey, recToProject, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
@@ -188,6 +192,8 @@ export class GccEngine {
   ctpl: Record<string, TplRec> = {};
   /** The registry's phone numbers and email addresses kept by the team (pdata/<n>, lib/privateData.ts), as parts… */
   pdata: Record<string, PrivRec> = {};
+  /** คอร์สอบรม: the team's runs and what hangs from them (evrun/, lib/evStore.ts), by their key after "evrun/". */
+  ev: EvRecs = {};
   /** …and as one, laid on the registry at each rebuild. */
   priv: Priv | null = null;
   /** Every detail block of the registry (core.allDetails; the tests read the files). */
@@ -422,7 +428,7 @@ export class GccEngine {
       if (this.auth === 'connect') this.teamRetry();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -444,6 +450,7 @@ export class GccEngine {
         this.store.get<Record<string, TaskProg>>('cprog'),
         this.store.get<Record<string, TplRec>>('ctpl'),
         this.store.get<Record<string, PrivRec>>('pdata'),
+        this.store.get<EvRecs>('ev'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -463,6 +470,7 @@ export class GccEngine {
       this.ctpl = ctpl || {};
       setTeamTemplates(this.ctpl);
       this.pdata = pdata || {};
+      this.ev = ev || {};
       this.privChanged();
       this.setSnap = setSnap || null;
       this.sources = sources;
@@ -3056,6 +3064,101 @@ export class GccEngine {
   saveSales() {
     this.persist('sales', this.sales);
     this.emit();
+  }
+
+  // ---- คอร์สอบรม (lib/evStore.ts): the team's runs, evrun/… (written and deleted with ev.edit, read with ev.view)
+
+  /** The team's runs, the earliest first (none for an account without ev.view: the script leaves them out). */
+  evRuns(): RunRec[] {
+    return runRecs(this.ev);
+  }
+  private evPut(rest: string, v: EvVal, nx = false) {
+    this.ev[rest] = v;
+    this.op(keyOf.ev(rest), JSON.parse(JSON.stringify(v)), nx ? { nx: true } : undefined);
+  }
+  private evDrop(rest: string) {
+    if (!(rest in this.ev)) return;
+    delete this.ev[rest];
+    this.op(keyOf.ev(rest));
+  }
+  private evSaved() {
+    this.persist('ev', this.ev);
+    this.emit();
+  }
+  /** A new run of a course (its first draft, its own check-in secret): null for an account that may not add one, or
+   *  a run that does not read (no date, no place). */
+  addRun(x: { course: string; start: string; days: number; time: string; mode: RunRec['mode']; venue: string; seats: number; normal: number; early: number; earlyDays: number; hours: number; name?: string }): RunRec | null {
+    if (!this.can('ev.edit') || !x.venue.trim()) return null;
+    const rec = makeRun({ ...x, id: shortId(), no: nextNo(this.evRuns(), x.course), at: new Date().toISOString(), by: this.me(), ck: newSecret() });
+    const v = toEvVal(rec.id, rec);
+    if (!v) return null;
+    this.evPut(rec.id, v, true);
+    this.evSaved();
+    return v as RunRec;
+  }
+  /** Change a run (ev.edit): its details, status, documents, rehearsal. False when it may not be changed or would not
+   *  read (an end before the start, a document without a title or an https link): nothing is then changed. */
+  updateRun(id: string, patch: Partial<Omit<RunRec, 'id' | 'ck' | 'at' | 'by'>>): boolean {
+    const r = this.ev[id] as RunRec | undefined;
+    if (!this.can('ev.edit') || !r || id.includes('/')) return false;
+    const next = { ...r, ...patch, id, ck: r.ck, at: new Date().toISOString(), by: this.me() } as RunRec;
+    if (!patch.rehearse && 'rehearse' in patch) delete next.rehearse;
+    if (patch.mats && !patch.mats.length) delete next.mats;
+    const v = toEvVal(id, next) as RunRec | null;
+    if (!v || (patch.mats && (v.mats?.length || 0) !== patch.mats.length)) return false;
+    this.evPut(id, v);
+    this.evSaved();
+    return true;
+  }
+  /** Delete a run with its registrations, steps and check-ins (ev.edit). */
+  deleteRun(id: string) {
+    if (!this.can('ev.edit') || !this.ev[id]) return;
+    Object.keys(this.ev).filter((k) => k === id || k.startsWith(id + '/')).forEach((k) => this.evDrop(k));
+    this.evSaved();
+  }
+  /** Add or change a registration of a run (ev.edit): its payer and attendees, each attendee given an id (the key of
+   *  their check-ins). Null when it may not be saved or does not read. */
+  saveOrder(run: string, o: Omit<OrderRec, 'id' | 'at' | 'by'> & { id?: string }): OrderRec | null {
+    if (!this.can('ev.edit') || !this.ev[run] || run.includes('/')) return null;
+    const id = o.id || shortId();
+    const people = o.people.map((p) => toAttendee({ ...p, id: p.id || shortId() })).filter((p): p is NonNullable<typeof p> => !!p);
+    if (!people.length) return null;
+    const v = toEvVal(orderKey(run, id), { ...o, id, people, at: new Date().toISOString(), by: this.me() }) as OrderRec | null;
+    if (!v) return null;
+    this.evPut(orderKey(run, id), v, !o.id);
+    this.evSaved();
+    return v;
+  }
+  deleteOrder(run: string, id: string) {
+    if (!this.can('ev.edit')) return;
+    this.evDrop(orderKey(run, id));
+    this.evSaved();
+  }
+  /** Move a step of a run's plan on (0 to 1; ev.edit). */
+  setRunStep(run: string, wbs: string, pr: number): boolean {
+    if (!this.can('ev.edit') || !this.ev[run] || !isFinite(pr)) return false;
+    const v: StepRec = { pr: Math.min(1, Math.max(0, Math.round(pr * 100) / 100)), at: new Date().toISOString(), by: this.me() };
+    if (!toEvVal(stepKey(run, wbs), v)) return false;
+    this.evPut(stepKey(run, wbs), v);
+    this.evSaved();
+    return true;
+  }
+  /** Check an attendee in by hand at the door (ev.edit): `at` HH:MM, the session (0 morning, 1 afternoon). False when
+   *  they are in for that session already, or it may not be written. */
+  staffCheckIn(run: string, day: number, part: 0 | 1, pid: string, name: string, at: string): boolean {
+    const k = ciKey(run, day, part, pid);
+    if (!this.can('ev.edit') || !this.ev[run] || this.ev[k]) return false;
+    const v: CiRec = { at, by: 'staff', name, pid, who: this.me() };
+    if (!toEvVal(k, v)) return false;
+    this.evPut(k, v, true);
+    this.evSaved();
+    return true;
+  }
+  /** Take a check-in back (ev.edit): one made by mistake. */
+  undoCheckIn(key: string) {
+    if (!this.can('ev.edit') || evKind(key)?.kind !== 'ci') return;
+    this.evDrop(key);
+    this.evSaved();
   }
 
   // ---- งานที่ปรึกษา (lib/consult.ts): the team's projects, cproj/<id> (written and deleted with cs.edit)
@@ -6023,7 +6126,7 @@ export class GccEngine {
   }
   /** This browser's shared records as stored (every tab saves there); this tab's copy if unreadable. */
   private async storedShared(): Promise<SharedState> {
-    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl, pdata] = await Promise.all([
+    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl, pdata, ev] = await Promise.all([
       this.store.get<Partial<Crm>>('crm'),
       this.store.get<Record<string, ContactEdit>>('contacts'),
       this.store.get<Record<string, string>>('dedup'),
@@ -6037,6 +6140,7 @@ export class GccEngine {
       this.store.get<Record<string, TaskProg>>('cprog'),
       this.store.get<Record<string, TplRec>>('ctpl'),
       this.store.get<Record<string, PrivRec>>('pdata'),
+      this.store.get<EvRecs>('ev'),
     ]);
     // where this tab's own last save failed, the stored copy is older than this tab's: use this tab's
     const ok = (k: string, v: unknown) => !!v && !this.unstored.has(k);
@@ -6054,6 +6158,7 @@ export class GccEngine {
       cprog: ok('cprog', cprog) ? cprog! : this.cprog,
       ctpl: ok('ctpl', ctpl) ? ctpl! : this.ctpl,
       pdata: ok('pdata', pdata) ? pdata! : this.pdata,
+      ev: ok('ev', ev) ? ev! : this.ev,
     };
   }
   /** The stored queue of a team session: per sheet, and per account when the team signs in (one
@@ -6810,6 +6915,11 @@ export class GccEngine {
       const [pid, wbs] = [a.split('/')[0], a.split('/').slice(1).join('/')];
       w = this.cproj[pid] && (wbs ? `ความคืบหน้างาน ${wbs} โครงการ ${this.cproj[pid].name}` : `โครงการ ${this.cproj[pid].name}`);
     }
+    else if (kind === 'evrun') {
+      const kd = evKind(a), run = kd && (this.ev[kd.run] as RunRec | undefined);
+      const what = !kd ? '' : kd.kind === 'order' ? 'ผู้สมัคร' : kd.kind === 'step' ? `งาน ${kd.sub} ของ` : kd.kind === 'ci' ? 'เช็กอิน' : '';
+      w = run ? `${what ? what + ' ' : ''}รุ่นอบรม ${run.name}` : undefined;
+    }
     else if (kind === 'scfg') w = `รายการตั้งค่า ${a}`;
     else if (kind === 'task') w = 'นัดหมาย';
     return w || (k.length > 60 ? k.slice(0, 60) + '…' : k);
@@ -6847,7 +6957,8 @@ export class GccEngine {
       unmark(s.sales);
       return s;
     };
-    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {}, pdata: {} };
+    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {}, pdata: {}, ev: {} };
+    if (fx.ev) this.store.update<EvRecs>('ev', (cur) => (cur ? merged({ ...none, ev: cur }).ev! : this.ev)).catch(() => {});
     if (fx.pdata) {
       this.privChanged();
       this.store.update<Record<string, PrivRec>>('pdata', (cur) => (cur ? merged({ ...none, pdata: cur }).pdata! : this.pdata)).catch(() => {});

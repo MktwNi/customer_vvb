@@ -5,7 +5,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { AppProvider } from '../state';
-import { Event, spanTh, whenWords } from './Event';
+import { Docs, Event, spanTh, whenWords } from './Event';
+import { sampleRuns } from '../lib/event';
 import { GccEngine } from '../lib/engine';
 import { PREF } from '../lib/storage';
 import { EV_PAGES, type EvPage } from '../lib/systems';
@@ -31,7 +32,7 @@ describe('คอร์สอบรม & Event', () => {
     dash: ['ภาพรวมคอร์สอบรม', 'รุ่นที่กำลังจะถึง', 'ต้องทำตอนนี้', 'จองห้องและอาหาร', 'เลยกำหนด'],
     batches: ['รุ่นอบรม', 'CFO พื้นฐาน รุ่น 5', 'CFO-B05', 'เปิดรับสมัคร'],
     cal: ['ปฏิทินอบรม', 'แผนงานทุกรุ่น', 'csx-g-grp'],
-    checkin: ['เช็กอินวันงาน', 'ลองสแกน'],
+    checkin: ['เช็กอินวันงาน', 'QR เช็กอิน · วันที่ 1', 'เปิดจอ QR หน้าห้อง', 'ลองเป็นผู้เรียน', 'ยังไม่มา', 'คุณตัวอย่าง หนึ่ง', 'role="img"', 'ใช้แทนแบบฟอร์มลงทะเบียนวันอบรมเดิม', 'เอกสารหลังเช็กอิน', 'ดูรายการเอกสาร'],
     promo: ['แผนโปรโมต', 'ปิด Early bird', 'กำลังออกแบบ'],
     ads: ['แคมเปญและลิงก์สมัคร', 'utm_source=facebook'],
     people: ['ผู้เรียนทั้งหมด', 'คุณตัวอย่าง หนึ่ง'],
@@ -45,6 +46,14 @@ describe('คอร์สอบรม & Event', () => {
       for (const s of SEEN[p]) expect(html, s).toContain(s);
       expect(html).toContain('ข้อมูลตัวอย่าง');
     });
+  it('a run\'s เอกสาร: the documents an attendee gets after checking in, then when each document goes out', () => {
+    const r5 = sampleRuns('2026-12-05').find((r) => r.id === 'r5')!;
+    const html = renderToStaticMarkup(<Docs r={r5} today="2026-12-05" />);
+    for (const s of ['เอกสารประกอบการบรรยาย', 'สไลด์บรรยาย ฉบับ PDF', 'เปิดได้ทันทีหลังเช็กอิน', 'ส่งทางอีเมลหลังจบอบรม', 'ดูหน้าที่ผู้เรียนเห็น', '#checkin=r5.1.', 'กำหนดส่งและวางเอกสาร', 'ลิงก์หลังเช็กอิน'])
+      expect(html, s).toContain(s);
+    expect(html.indexOf('เอกสารประกอบการบรรยาย')).toBeLessThan(html.indexOf('กำหนดส่งและวางเอกสาร'));
+    expect(html).not.toContain('QR Workbook ติดโต๊ะ'); // the check-in page gives the workbook's link
+  });
   it('says a run\'s days and how far they are', () => {
     expect(spanTh('2027-01-14', '2027-01-15')).toBe('14–15 ม.ค. 2570');
     expect(spanTh('2027-03-04', '2027-03-04')).toBe('4 มี.ค. 2570');
