@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { dashTodo, ganttWindow, handOver, makeProject, openOwners, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg } from './consult';
+import { actualSpan, dashTodo, ganttWindow, handOver, makeProject, planPct, roleOwner, tidyTeam, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg } from './consult';
 import type { Dataset, RoundRaw } from './types';
 
 const call = (s: GasSim, tok: string, action: string, extra: Record<string, unknown> = {}) => s.post({ action, cv: 5, tok, ...extra });
@@ -30,28 +30,62 @@ describe('a project record', () => {
     const p = proj('p1');
     expect(p.phases.flatMap((ph) => ph.tasks)).toHaveLength(25);
     expect(p.phases.flatMap((ph) => ph.tasks).map((t) => t.start).sort()[0]).toBe('2026-12-07');
-    expect(p.phases.flatMap((ph) => ph.tasks).some((t) => t.owner === 'หมิว')).toBe(true);
-    expect(p.phases.flatMap((ph) => ph.tasks).some((t) => t.owner === 'cb')).toBe(false);
+    // the plan keeps the template's roles; read back, ที่ปรึกษาของโครงการ's tasks are the consultant's
+    expect(p.phases.flatMap((ph) => ph.tasks).some((t) => t.owner === 'cb')).toBe(true);
+    const shown = recToProject(p).phases.flatMap((ph) => ph.tasks);
+    expect(shown.some((t) => t.owner === 'หมิว')).toBe(true);
+    expect(shown.some((t) => t.owner === 'cb')).toBe(false);
     expect(p.status).toBe('open');
     expect(toProjRec(JSON.parse(JSON.stringify(p)))).toEqual(p);
     expect(JSON.stringify(p).length).toBeLessThan(44000);
   });
-  it('เปลี่ยนผู้รับผิดชอบ: who has unfinished tasks, and one person\'s unfinished tasks handed to another', () => {
+  it('เปลี่ยนผู้รับผิดชอบ: one person\'s unfinished tasks handed to another', () => {
     const p = recToProject(proj('p1'), {});
     const all = p.phases.flatMap((ph) => ph.tasks);
     const mine = all.filter((t) => t.owner === 'หมิว');
-    expect(openOwners(p)[0]).toEqual({ owner: 'หมิว', n: mine.length }); // GCC's people first, the most tasks first
-    expect(openOwners(p).reduce((s, x) => s + x.n, 0)).toBe(all.length);
     // a finished task keeps the person who did it
     mine[0].pr = 1;
     const moves = handOver(p, 'หมิว', ' ฝน ');
     expect(moves).toEqual(mine.slice(1).map((t) => ({ wbs: t.wbs, owner: 'ฝน' })));
-    expect(openOwners(p).find((x) => x.owner === 'หมิว')!.n).toBe(mine.length - 1);
     // a template role (ที่ปรึกษา A) to a real name
     expect(handOver(p, 'ca', 'ฝน').length).toBe(all.filter((t) => t.owner === 'ca').length);
     expect(handOver(p, 'หมิว', 'หมิว')).toEqual([]);
     expect(handOver(p, 'หมิว', '  ')).toEqual([]);
     expect(handOver(p, '', 'ฝน')).toEqual([]);
+  });
+  it('progress follows the plan\'s days until someone puts the real figure', () => {
+    const t = { start: '2026-12-01', end: '2026-12-10' };
+    expect(planPct(t, '2026-11-30')).toBe(0);
+    expect(planPct(t, '2026-12-01')).toBe(0.1);
+    expect(planPct(t, '2026-12-05')).toBe(0.5);
+    expect(planPct(t, '2026-12-10')).toBe(1);
+    const r = proj('p1');
+    const first = r.phases[0].tasks[0];
+    const at = addDays(first.end, 1);
+    expect(recToProject(r, {}, at).phases[0].tasks[0]).toMatchObject({ pr: 1, prPlan: 1, prSet: false });
+    // put behind the plan, the figure stands; an old record above 0 counts as put, one at 0 does not
+    const k = progKey('p1', first.wbs);
+    expect(recToProject(r, { [k]: { pr: 0.4, set: true, at: '', by: 'x' } }, at).phases[0].tasks[0]).toMatchObject({ pr: 0.4, prSet: true });
+    expect(recToProject(r, { [k]: { pr: 0.4, at: '', by: 'x' } }, at).phases[0].tasks[0].prSet).toBe(true);
+    expect(recToProject(r, { [k]: { pr: 0, at: '', by: 'x' } }, at).phases[0].tasks[0]).toMatchObject({ pr: 1, prSet: false });
+  });
+  it('ทีมโครงการ: role first, then its people; the first leads the role\'s tasks', () => {
+    expect(tidyTeam({ ca: ['หมิว', ' ต้น ', 'หมิว', ''], exec: 'คุณเอ', xx: ['ไม่ใช่'], it: [] })).toEqual({ ca: ['หมิว', 'ต้น'], exec: ['คุณเอ'] });
+    expect(tidyTeam({})).toBeUndefined();
+    const r = { ...proj('p1'), team: { ca: ['หมิว', 'ต้น'] } };
+    expect(roleOwner(r, 'ca')).toBe('หมิว');
+    expect(roleOwner(r, 'cc')).toBe('cc'); // no one yet: the role
+    expect(roleOwner(r, 'cb')).toBe('หมิว'); // ที่ปรึกษาของโครงการ is the project's owner
+    const ca = recToProject(r).phases.flatMap((ph) => ph.tasks).find((t) => t.role === 'ca')!;
+    expect(ca.owner).toBe('หมิว');
+  });
+  it('actual days: either alone, never a finish before the start; late past the plan\'s end', () => {
+    expect(toTaskProg({ pr: 1, aStart: '2026-12-05', aEnd: '2026-12-01' })).toMatchObject({ aStart: '2026-12-05' });
+    expect(toTaskProg({ pr: 1, aStart: '2026-12-05', aEnd: '2026-12-01' })!.aEnd).toBeUndefined();
+    const t = { wbs: '1', name: '', owner: '', start: '2026-12-01', end: '2026-12-03', pr: 1, deliver: false };
+    expect(actualSpan(t, '2026-12-20')).toBeNull();
+    expect(actualSpan({ ...t, aStart: '2026-12-01', aEnd: '2026-12-05' }, '2026-12-20')).toEqual({ from: '2026-12-01', to: '2026-12-05', late: true });
+    expect(actualSpan({ ...t, aStart: '2026-12-02' }, '2026-12-03')).toEqual({ from: '2026-12-02', to: '2026-12-03', late: false });
   });
   it('one that does not read is no project', () => {
     expect(toProjRec(null)).toBeNull();
@@ -243,6 +277,19 @@ describe('from one browser to another', () => {
     expect(handed.owner).toBe('ต้น');
     expect(handed.phases.flatMap((ph) => ph.tasks).filter((t) => hand.some((x) => x.wbs === t.wbs)).every((t) => t.owner === 'ต้น')).toBe(true);
     expect(handed.phases[0].tasks.find((t) => t.wbs === '1.2')!.pr).toBe(1); // progress kept
+    // a figure put, then given back to the plan; actual days kept and taken away; a finish before the start refused
+    expect(A.setTasks(p!.id, [{ wbs: '1.3', pr: 0.3, aStart: '2026-12-15' }])).toBe(true);
+    expect(A.projectOf(A.projects()[0]).phases[0].tasks.find((t) => t.wbs === '1.3')).toMatchObject({ pr: 0.3, prSet: true, aStart: '2026-12-15' });
+    expect(A.setTasks(p!.id, [{ wbs: '1.3', aEnd: '2026-12-10' }])).toBe(false);
+    expect(A.setTasks(p!.id, [{ wbs: '1.3', pr: null, aStart: '' }])).toBe(true);
+    const back = A.projectOf(A.projects()[0]).phases[0].tasks.find((t) => t.wbs === '1.3')!;
+    expect(back.prSet).toBe(false);
+    expect(back.aStart).toBeUndefined();
+    // the team: a role's lead takes its tasks
+    expect(A.updateProject(p!.id, { team: { ca: ['ฝน', 'ต้น'] } })).toBe(true);
+    await A.teamSync();
+    await B.teamSync();
+    expect(B.projectOf(B.projects()[0]).phases.flatMap((ph) => ph.tasks).filter((t) => t.role === 'ca').every((t) => t.owner === 'ฝน')).toBe(true);
     // deleting the project takes its tasks' progress with it
     A.deleteProject(p!.id);
     await A.teamSync();

@@ -41,7 +41,8 @@ const withProject = () => {
   const e = engine(all());
   const start = addDays(todayISO(), -60);
   e.cproj = { p1: makeProject({ id: 'p1', name: 'โครงการทดสอบ', client: 'บริษัททดสอบ', gid: null, deal: '', owner: 'cb', tpl: 'cfo', start, budget: 0, at: start, by: 'u1' }) };
-  e.cprog = { 'p1/1.1': { pr: 1, at: start, by: 'u1' } };
+  // progress follows the plan's days unless someone puts the real figure: 1.2 is put behind, so it is late
+  e.cprog = { 'p1/1.1': { pr: 1, at: start, by: 'u1' }, 'p1/1.2': { pr: 0, set: true, at: start, by: 'u1' } };
   return e;
 };
 
