@@ -46,6 +46,7 @@ import { docById, parseGo } from './lib/notify';
 import { planDayLink } from './lib/planCal';
 import { ns } from './lib/uat';
 import { BottomBar, SectionTabs } from './components/Sections';
+import { SysSplash, modOf } from './components/SysSplash';
 
 /** A link from an e-mail (#go=…) waiting to be opened: kept through signing in, in this tab only. */
 const GO_KEY = ns('gcc-go');
@@ -279,6 +280,8 @@ export default function App() {
         </div>
         {bar && <BottomBar sys={sys} menuOpen={open} onMenu={() => setNavOpen(true)} />}
       </div>
+      {/* the GCC mark for a moment when the window moves to another system (components/SysSplash.tsx) */}
+      {UAT && <SysSplash mod={modOf(ui.tab, sys)} />}
       {ready && ui.deal && e.can('view.sales') && (
         <ErrorBoundary resetKey={ui.deal}>
           <DealPanel />

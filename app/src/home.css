@@ -107,9 +107,28 @@ body:has(.uat-badge) .cn-panel{padding-bottom:64px}
 .hm-portal>.hm-hello,.hm-portal>.hm-sys{grid-column:1/-1}
 .hm-portal>.hm-hello{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 20px}
 .hm-links{display:flex;gap:18px}
-.hm-portal .hm-sys{grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:var(--sp-3)}
+/* the system cards (owner, 7 Dec 2569: "text and alignment the same"): six across a page at least 1260px wide, where every name
+   fits one line, three a row below that, two on a phone, so no card is left alone on a row. Each card shares four rows of the grid with the cards beside it (subgrid): when a name or a line
+   of words wraps in one card, that row grows in all of them, so the names, the words, the divider and the bottom line stay level.
+   Without subgrid the cards keep the older layout, words at the bottom. A seventh system would wrap to a second row of six. */
+.hm.hm-portal{container:hmp/inline-size}
+.hm-portal .hm-sys{grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-3)}
+@container hmp (min-width:1260px){.hm-portal .hm-sys{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .hm-portal .hm-tile{min-height:178px;padding:18px}
 .hm-live{margin-top:10px;padding-top:9px;border-top:1px solid rgba(255,255,255,.28);font-size:var(--fs-sec);line-height:var(--lh-row)}
+@supports (grid-template-rows:subgrid){
+  .hm-portal .hm-tile{grid-row:span 4;display:grid;grid-template-rows:subgrid;row-gap:4px;justify-content:stretch;min-height:0}
+  .hm-portal .hm-ic{grid-row:1;margin-bottom:0}
+  /* a one-line name sits on the lower line, right above its words, when another card's name takes two */
+  .hm-portal .hm-tile b{grid-row:2;align-self:end}
+  .hm-portal .hm-sub{grid-row:3}
+  .hm-portal .hm-live{grid-row:4}
+  .hm-portal .hm-sub,.hm-portal .hm-live{text-wrap:pretty}
+  /* on a phone the words row is hidden and its two gaps already part the name from the line */
+  @media (max-width:760px){.hm-portal .hm-live{margin-top:0}}
+}
+/* a phrase between spaces moves to the next line whole (Home.tsx phrases) */
+.hm-ph{display:inline-block;max-width:100%}
 .hm-tile.soon .hm-live,.hm-tile.locked .hm-live{border-top-color:var(--line);color:var(--ink-2)}
 button.hm-tile.locked .hm-live{color:var(--link);font-weight:500}
 button.hm-tile.locked .hm-sub{color:var(--ink-2);font-weight:400}

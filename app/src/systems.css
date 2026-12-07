@@ -48,7 +48,30 @@
 .sys-ic{transition:transform .22s cubic-bezier(.2,.8,.2,1)}
 @media (hover:hover){.apps-i:not(.off):hover .sys-ic{transform:translateY(-2px)}}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.3s;animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+/* moving to another system (owner, 7 Dec 2569: "โลโก้ GCC ... เหมือนเป็นฟิล loading", components/SysSplash.tsx): the window
+   in the colour of the page, a glow of the system opening behind the GCC mark, which turns into place while a ring in
+   that colour fills around it; the system's name under them. It takes no clicks: the page is already there underneath. */
+.sys-splash{position:fixed;inset:0;z-index:300;display:grid;place-items:center;pointer-events:none;
+  background:radial-gradient(circle at 50% 46%,color-mix(in srgb,var(--to) 16%,transparent),transparent 38%),rgba(246,248,254,.94);
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.sys-splash.out{animation:sys-splash-out .24s cubic-bezier(.4,0,1,1) forwards}
+.sys-splash-c{display:flex;flex-direction:column;align-items:center;gap:14px;animation:sys-splash-in .36s cubic-bezier(.2,.8,.2,1) both}
+.sys-splash.out .sys-splash-c{animation:sys-splash-c-out .24s cubic-bezier(.4,0,1,1) forwards}
+.sys-splash-ring{position:relative;width:104px;height:104px;display:grid;place-items:center}
+.sys-splash-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.sys-splash-ring circle{fill:none;stroke-width:3.5}
+.sys-splash-ring .tr{stroke:color-mix(in srgb,var(--to) 18%,transparent)}
+.sys-splash-ring .arc{stroke:var(--to);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100;animation:sys-splash-arc .46s cubic-bezier(.45,0,.2,1) .04s forwards}
+.sys-splash-ring img{display:block;width:64px;height:64px;animation:sys-splash-mark .56s cubic-bezier(.2,.8,.2,1) both}
+.sys-splash b{font-size:var(--fs-section);font-weight:500;line-height:1.4;color:var(--to);animation:sys-splash-name .36s cubic-bezier(.2,.8,.2,1) .08s both}
+@keyframes sys-splash-in{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+@keyframes sys-splash-out{to{opacity:0}}
+@keyframes sys-splash-c-out{to{opacity:0;transform:scale(1.04)}}
+@keyframes sys-splash-arc{to{stroke-dashoffset:0}}
+@keyframes sys-splash-mark{from{transform:rotate(-150deg) scale(.82)}to{transform:none}}
+@keyframes sys-splash-name{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
+  .sys-splash{display:none}
   .apps-pop,.apps-pop.leave,.apps-pop .apps-i{animation:none}
   .apps .tb-round,.apps-i,.sys-ic{transition:none}
   .apps-i:not(.off):active,.apps-i:not(.off):hover .sys-ic{transform:none}
@@ -172,3 +195,8 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
 /* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม · Cashflow) */
 .mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
 .mn-tabs{margin-top:calc(var(--sp-4) * -0.5)}
+/* หน้าอัปเดตข้อมูล, the team card: an admin's script too old for some systems (TeamSync.tsx scriptLacks), what to check
+   in its own steps; the sheet's code as it shows in Apps Script's Manage deployments */
+.sc-lack{display:flex;flex-direction:column;align-items:flex-start;gap:4px;background:var(--warn-bg);border-radius:var(--r-field);padding:12px 16px;font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2);overflow-wrap:anywhere}
+.sc-lack-h{color:var(--warn);font-weight:500}
+.sc-lack code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--ink);background:#fff;border-radius:4px;padding:0 4px}
