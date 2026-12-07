@@ -35,30 +35,35 @@ export function TeamPicker({ value, onChange, roles, names, tasks }: { value: Te
       {rows.map((k, i) => {
         const n = tasks?.(k) ?? 0;
         const who = value[k] || [];
+        const rest = names.filter((x) => !who.includes(x));
         return (
           <div className="tm-row" key={k}>
-            <div className="tm-role">
+            <span className="tm-role">
               {n ? (
                 <b>{ownerOf(k).name}</b>
               ) : (
-                <select className="fld" value={k} onChange={(ev) => setRole(i, ev.target.value)} aria-label="ตำแหน่ง">
+                <select className="tm-sel" value={k} onChange={(ev) => setRole(i, ev.target.value)} aria-label="ตำแหน่ง">
                   {[k, ...free].map((x) => <option key={x} value={x}>{ownerOf(x).name}</option>)}
                 </select>
               )}
-              <small>{n ? `${fmtN(n)} งานในแผน` : 'ไม่มีงานในแม่แบบ'}</small>
-            </div>
-            <div className="tm-who" role="group" aria-label={`ใครเป็น${ownerOf(k).name}`}>
-              {names.map((x) => {
-                const at = who.indexOf(x);
-                return (
-                  <button key={x} type="button" className={'cn-chip' + (at >= 0 ? ' on' : '')} aria-pressed={at >= 0} onClick={() => toggle(k, x)}>
-                    {x}{at === 0 && who.length > 1 ? ' · หลัก' : ''}
-                  </button>
-                );
-              })}
-              {!who.length && <small className="tm-none">ยังไม่ระบุ งานของตำแหน่งนี้จะขึ้นชื่อตำแหน่งไว้ก่อน</small>}
-            </div>
-            {!n && <button type="button" className="lnk tm-drop" onClick={() => drop(i)} aria-label={`เอาตำแหน่ง${ownerOf(k).name}ออก`}>เอาออก</button>}
+              <small>{n ? `${fmtN(n)} งาน` : 'เพิ่มเอง'}</small>
+            </span>
+            <span className="tm-who" role="group" aria-label={`ใครเป็น${ownerOf(k).name}`}>
+              {who.map((x, j) => (
+                <span className="tm-p" key={x}>
+                  {x}
+                  {j === 0 && who.length > 1 && <small>หลัก</small>}
+                  <button type="button" className="tm-x" onClick={() => toggle(k, x)} aria-label={`เอา ${x} ออกจาก${ownerOf(k).name}`}><Icon name="close" size={12} /></button>
+                </span>
+              ))}
+              {rest.length > 0 && (
+                <select className="tm-sel tm-addp" value="" onChange={(ev) => ev.target.value && toggle(k, ev.target.value)} aria-label={`เพิ่มคนใน${ownerOf(k).name}`}>
+                  <option value="">{who.length ? 'เพิ่มคน' : 'เลือกคน'}</option>
+                  {rest.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select>
+              )}
+            </span>
+            {!n && <button type="button" className="lnk tm-drop" onClick={() => drop(i)}>เอาออก</button>}
           </div>
         );
       })}

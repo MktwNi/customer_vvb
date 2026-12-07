@@ -542,12 +542,14 @@ function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () 
   };
   return (
     <div className="cs-ted cs-who" role="group" aria-label="ทีมโครงการ">
-      <label className="cs-ted-f">
-        <span>ผู้รับผิดชอบโครงการ <small>ที่ปรึกษาของโครงการ</small></span>
-        <select className="fld" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
-          {names.map((k) => <option key={k} value={k}>{k}</option>)}
-        </select>
-      </label>
+      <div className="tm-row tm-own">
+        <span className="tm-role"><b>ผู้รับผิดชอบโครงการ</b></span>
+        <span className="tm-who">
+          <select className="tm-sel" value={owner} onChange={(ev) => setOwner(ev.target.value)} aria-label="ผู้รับผิดชอบโครงการ">
+            {names.map((k) => <option key={k} value={k}>{k}</option>)}
+          </select>
+        </span>
+      </div>
       <TeamPicker value={team} onChange={setTeam} roles={roles} names={names} tasks={(k) => all.filter((t) => t.role === k).length} />
       <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องาน</small>
       <span className="cs-ted-btns">

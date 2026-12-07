@@ -495,13 +495,23 @@ button.csm-src{cursor:pointer}
 .cs-ted-sl{max-width:560px}
 /* the plan scrolls sideways on a phone: the task editor stays in view at its left edge, as wide as the screen */
 @media (max-width:1100px){.cs-g .cs-ted{position:sticky;left:0;width:min(100%,calc(100vw - 64px));box-sizing:border-box}}
-/* ทีมโครงการ: a role, then who is in it */
-.tm-pick{display:flex;flex-direction:column;gap:10px;flex-basis:100%}
-.tm-row{display:grid;grid-template-columns:minmax(150px,200px) 1fr auto;gap:8px 14px;align-items:start;padding:10px 12px;border:1px solid var(--divider);border-radius:12px;background:#fff}
-.tm-role{display:flex;flex-direction:column;gap:4px}
-.tm-role small,.tm-none{color:var(--muted);font-size:var(--fs-meta)}
-.tm-who{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px}
-.tm-drop{font-size:var(--fs-meta);align-self:center}
-.tm-add{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-sec)}
-@media (max-width:600px){.tm-row{grid-template-columns:1fr}}
-.tm-role b{font-weight:500;font-size:var(--fs-sec);color:var(--ink);line-height:40px}
+/* ทีมโครงการ: one line per role, its people as small tags, a quiet list to add one (owner: "หลายกล่องจนมันรก") */
+.tm-pick{display:flex;flex-direction:column;flex-basis:100%}
+.tm-row{display:grid;grid-template-columns:150px 1fr auto;gap:6px 12px;align-items:center;padding:8px 0;border-top:1px solid var(--divider)}
+.tm-row:first-child{border-top:0}
+.tm-role{display:flex;align-items:baseline;gap:6px;font-size:var(--fs-sec);color:var(--ink)}
+.tm-role b{font-weight:500}
+.tm-role small{color:var(--muted);font-size:var(--fs-meta)}
+.tm-who{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tm-p{display:inline-flex;align-items:center;gap:4px;height:28px;padding:0 4px 0 10px;border-radius:999px;background:#E6F4F1;color:var(--cs);font-size:var(--fs-sec)}
+.tm-p small{font-size:var(--fs-meta);color:var(--muted)}
+.tm-x{display:inline-grid;place-items:center;width:22px;height:22px;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+@media (hover:hover){.tm-x:hover{background:rgba(15,118,110,.12)}}
+.tm-sel{height:28px;border:1px dashed var(--line);border-radius:999px;background:#fff;padding:0 8px;font:inherit;font-size:var(--fs-sec);color:var(--ink-2);cursor:pointer}
+.tm-role .tm-sel{border-style:solid;color:var(--ink)}
+.tm-drop{font-size:var(--fs-meta)}
+.tm-add{align-self:flex-start;display:inline-flex;align-items:center;gap:4px;font-size:var(--fs-sec);margin-top:6px}
+@media (max-width:600px){.tm-row{grid-template-columns:1fr auto}.tm-who{grid-column:1 / -1}}
+.tm-own{flex-basis:100%;border-top:0;padding-bottom:0}
+.tm-own .tm-sel{border-style:solid;color:var(--ink)}
+.cs-who .tm-pick .tm-row:first-child{border-top:1px solid var(--divider)}
