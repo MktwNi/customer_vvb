@@ -28,7 +28,7 @@ const DAYS = [1, 2, 3, 4, 5];
 const MODES: EvMode[] = ['onsite', 'online', 'hybrid'];
 
 /** A side panel that closes with Escape (as every dialog of the site). */
-function usePanel(onClose: () => void) {
+export function usePanel(onClose: () => void) {
   const ref = useRef<HTMLElement>(null);
   useDialog(ref);
   const closeRef = useRef(onClose);
@@ -47,7 +47,7 @@ function usePanel(onClose: () => void) {
 }
 
 /** One numbered step of a form: its number, what it asks, its fields. */
-function Sec({ n, id, title, hint, children }: { n: number; id: string; title: string; hint?: ReactNode; children: ReactNode }) {
+export function Sec({ n, id, title, hint, children }: { n: number; id: string; title: string; hint?: ReactNode; children: ReactNode }) {
   return (
     <div className="ev-sf" role="group" aria-labelledby={id}>
       <h3 id={id} className="ev-sf-h"><span className="ev-sn" aria-hidden="true">{n}</span>{title}</h3>
@@ -70,7 +70,7 @@ function Chips<V extends string>({ name, value, options, onChange, label }: { na
   );
 }
 /** What is missing before a form can be saved, as one line. */
-const Missing = ({ list }: { list: string[] }) => (list.length ? <p className="ev-need" role="status">ยังขาด: {list.join(' · ')}</p> : null);
+export const Missing = ({ list }: { list: string[] }) => (list.length ? <p className="ev-need" role="status">ยังขาด: {list.join(' · ')}</p> : null);
 
 // ---------------------------------------------------------------- สร้างรุ่นใหม่
 

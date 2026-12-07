@@ -272,6 +272,16 @@ async function sheetRows(file: XlsxInput, sheet: string): Promise<{ rowNo: numbe
   return out;
 }
 
+/** A workbook's sheet names, in their tab order (คอร์สอบรม: นำเข้าผู้สมัคร lets one be picked). */
+export async function sheetNames(file: XlsxInput): Promise<string[]> {
+  return (await sheetList(await openZip(file))).map((x) => x.name);
+}
+/** One sheet's non-empty rows as text, each with its row number in the sheet: a number as Excel holds it (0812… typed
+ *  into a number cell is 812…), line breaks kept. */
+export async function sheetGrid(file: XlsxInput, sheet: string): Promise<{ rowNo: number; cells: string[] }[]> {
+  return (await sheetRows(file, sheet)).map((r) => ({ rowNo: r.rowNo, cells: Array.from(r.cells, (c) => (c ? (c.t === 'n' ? String(+c.v) : c.v) : '')) }));
+}
+
 /** A text cell as text (a number as it is written, no thousands separators added). */
 const textOf = (c: Cell) => (c ? txtOf(c.t === 'n' ? String(+c.v) : c.v) : '');
 /** A cell's text as written, its line breaks kept: an e-mail cell may list one address to a line (R8). */

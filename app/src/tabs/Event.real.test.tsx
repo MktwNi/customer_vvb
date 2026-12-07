@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppProvider } from '../state';
 import { Event, RunPage, type Ctx } from './Event';
 import { NewRun, OrderForm, attendeeMiss } from './EventEdit';
+import { ImportPanel } from './EvImport';
 import { GccEngine } from '../lib/engine';
 import { PREF } from '../lib/storage';
 import { addDays, todayISO } from '../lib/format';
@@ -140,6 +141,13 @@ describe('a run, step by step to its day', () => {
     for (const s of ['บริษัท ทดสอบ จำกัด', '2 คน', 'ชำระแล้ว', 'ดาวน์โหลดรายชื่อ', 'เพิ่มผู้สมัคร']) expect(html, s).toContain(s);
     expect(runPage(e, r.id, 'reg', false)).not.toContain('เพิ่มผู้สมัคร');
   });
+  it('ผู้สมัคร: นำเข้าจาก Excel beside เพิ่มผู้สมัคร, empty or not, for an account that may add', () => {
+    const { e, r } = team();
+    expect(runPage(e, r.id, 'reg')).toContain('นำเข้าจาก Excel');
+    order(e, r.id);
+    expect(runPage(e, r.id, 'reg')).toContain('นำเข้าจาก Excel');
+    expect(runPage(e, r.id, 'reg', false)).not.toContain('นำเข้าจาก Excel');
+  });
   it('เอกสาร: none yet says how to add one; then each with its link and when the attendee gets it', () => {
     const { e, r } = team();
     expect(runPage(e, r.id, 'doc')).toContain('ยังไม่มีเอกสาร');
@@ -247,4 +255,28 @@ it('a run as kept carries its secret, never shown on its pages', () => {
   const ck = (e.ev[r.id] as RunRec).ck;
   for (const t of ['ov', 'reg', 'att', 'seat', 'doc', 'task', 'set'] as EvTab[]) expect(runPage(e, r.id, t), t).not.toContain(ck);
   expect(page(e, 'checkin')).not.toContain(ck);
+});
+
+describe('นำเข้าผู้สมัครจาก Excel', () => {
+  it('opens on step 1: the file (Excel or CSV, the Google Form\'s answers as they are) and the template; nothing to add yet', () => {
+    const { e, r } = team();
+    const html = renderToStaticMarkup(<AppProvider engine={e}><ImportPanel run={r.id} price={4000} others={[]} onClose={() => {}} onDone={() => {}} /></AppProvider>);
+    for (const s of ['นำเข้าผู้สมัครจาก Excel', 'เลือกไฟล์', 'Google Form', 'ดาวน์โหลดแบบฟอร์ม Excel', 'accept=".xlsx,.csv']) expect(html, s).toContain(s);
+    expect(html).not.toContain('จับคู่คอลัมน์');
+    expect(html).toMatch(/<button type="button" class="btn pri" disabled="">นำเข้า<\/button>/);
+  });
+  it('the ready rows are saved together: each order as one made by hand, with its attendees findable at the door', () => {
+    const { e, r } = team();
+    const made = e.saveOrders(r.id, [
+      { payer: 'บริษัท เอ จำกัด', juristic: true, gcc: '', amount: 8000, doc: '', pay: 'reg', wht: 'later', src: '', consent: { course: true, news: false, sales: false },
+        people: [{ name: 'ก หนึ่ง', role: '', en: '', table: null, phone: '0811111111' }, { name: 'ข สอง', role: '', en: '', table: null, email: 'b@x.co', pre: 'นาง' }] },
+      { payer: 'ค สาม', juristic: false, gcc: '', amount: 4000, doc: '', pay: 'reg', wht: 'none', src: '', consent: { course: true, news: false, sales: false },
+        people: [{ name: 'ค สาม', role: '', en: '', table: null, phone: '0833333333' }] },
+    ]);
+    expect(made.map((o) => [o.payer, o.people.length, o.pay])).toEqual([['บริษัท เอ จำกัด', 2, 'reg'], ['ค สาม', 1, 'reg']]);
+    expect(made.every((o) => o.people.every((p) => !!p.id))).toBe(true);
+    const { orders } = evData(e.ev, TODAY);
+    expect(runPeople(orders, r.id).map((p) => p.name).sort()).toEqual(['ก หนึ่ง', 'ข สอง', 'ค สาม']);
+    expect(only(e, ['ev.view']).saveOrders(r.id, [made[0]])).toEqual([]);
+  });
 });

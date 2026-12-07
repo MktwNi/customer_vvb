@@ -2707,6 +2707,14 @@ export function decodeTrackerText(bytes: ArrayBuffer | Uint8Array): { text: stri
  *  The separator is the one the header row has most of: ',' or, as Excel saves with some regional
  *  settings, ';' or a tab. */
 export function parseCsv(text: string): Record<string, string>[] {
+  const [head, ...body] = csvGrid(text).filter((r) => r.some((x) => x.trim()));
+  if (!head) return [];
+  const H = head.map((h) => h.trim());
+  return body.map((r) => Object.fromEntries(H.map((h, i) => [h, r[i] ?? ''])));
+}
+/** The rows of a CSV as cells (parseCsv without the header step), blank lines too: row i is line i + 1 of the file
+ *  (a line break inside quotes aside). */
+export function csvGrid(text: string): string[][] {
   const t = text.replace(/^﻿/, '');
   const head0 = t.split(/\r?\n|\r/, 1)[0].replace(/"[^"]*"/g, '');
   const sep = [';', '\t'].reduce((a, s) => (head0.split(s).length > head0.split(a).length ? s : a), ',');
@@ -2737,10 +2745,7 @@ export function parseCsv(text: string): Record<string, string>[] {
     row.push(cell);
     rows.push(row);
   }
-  const [head, ...body] = rows.filter((r) => r.some((x) => x.trim()));
-  if (!head) return [];
-  const H = head.map((h) => h.trim());
-  return body.map((r) => Object.fromEntries(H.map((h, i) => [h, r[i] ?? ''])));
+  return rows;
 }
 
 /** THB amount for display: thousands separators, up to 2 decimals. */
