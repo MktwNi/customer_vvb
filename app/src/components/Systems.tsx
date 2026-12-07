@@ -49,6 +49,15 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
 const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตสคริปต์-งานที่ปรึกษา', mp: 'อัปเดตสคริปต์-master-plan', verify: 'อัปเดตสคริปต์-master-plan', event: 'อัปเดตสคริปต์-คอร์สอบรม' };
 export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
 export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ · ดูวิธีอัปเดต';
+/**
+ * The systems the team script is too old for, as an admin sees them (the same rule as OLD_SCRIPT): [] for any other
+ * account, whose locked systems are only theirs not to see. หน้าอัปเดตข้อมูล says which, with the sheet's code to check
+ * the update reached the link this site calls (owner, Dec 2569: updated the script, the tiles stayed locked).
+ */
+export function scriptLacks(e: Pick<GccEngine, 'can' | 'session'>): SysDef[] {
+  if (!e.session || !e.can('set.users')) return [];
+  return SYSTEMS.filter((s) => (s.key === 'consult' || s.key === 'mp' || s.key === 'event') && sysState(e, s.key) === 'locked');
+}
 
 /** Open a system (its first page) or, locked, ask for it where this account can ask (not an admin: see GUIDE). */
 export function useOpenSystem() {
