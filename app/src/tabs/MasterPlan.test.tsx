@@ -61,19 +61,17 @@ describe('Master Plan, every service on one page', () => {
     expect(html).not.toContain('<iframe');
     expect(html).not.toContain('<input type="text"');
   });
-  it('no service with plans of its own yet: every service shows its samples, and says so', () => {
+  it('no service with plans of its own yet: no made-up work (owner, Dec 8 2569), each service says why it is empty', () => {
     const html = render(engine(all()));
-    expect(html).toContain('ข้อมูลตัวอย่าง');
-    expect(html).toContain('งานของบริการเหล่านี้จึงเป็นงานตัวอย่าง');
-    expect(html).toContain('เคสตัวอย่าง P');
-    expect(html).toContain('CFO พื้นฐาน รุ่น 5');
+    for (const s of ['ยังไม่มีโครงการที่ปรึกษา', 'ยังไม่มีรุ่นอบรม', 'ระบบงาน VVB GCC ยังไม่ส่งแผนเข้ามา']) expect(html, s).toContain(s);
+    for (const s of ['ข้อมูลตัวอย่าง', 'แสดงงานตัวอย่าง', 'เคสตัวอย่าง P', 'CFO พื้นฐาน รุ่น 5', 'บริษัท ตัวอย่าง']) expect(html, s).not.toContain(s);
   });
-  it('the team\'s own project: its late work under เลยกำหนด, its row in the lane; the other services\' samples set aside', () => {
+  it('the team\'s own project: its late work under เลยกำหนด, its row in the lane', () => {
     const html = render(withProject());
     expect(html).toContain('งานที่ปรึกษา · โครงการทดสอบ · ช่วงที่');
     expect(html).toContain('เลยกำหนด');
     expect(html).toContain('>โครงการทดสอบ</button>');
-    expect(html).toContain('จึงยังไม่แสดงงาน');
+    expect(html).not.toContain('ข้อมูลตัวอย่าง');
     expect(html).not.toContain('เคสตัวอย่าง P');
     expect(html).not.toContain('บริษัท ตัวอย่าง G');
     expect(html).toContain('ระบบงาน VVB GCC ยังไม่ส่งแผนเข้ามา');
@@ -88,7 +86,7 @@ describe('Master Plan, every service on one page', () => {
     expect(html).toContain('บัญชีนี้ยังไม่มีสิทธิ์ ดูงานที่ปรึกษา');
     expect(html).not.toContain('บริษัท ตัวอย่าง G');
     expect(html).toContain(`href="${VVB_URL}"`);
-    expect(html).toContain('CFO พื้นฐาน รุ่น 5');
+    expect(html).toContain('ยังไม่มีรุ่นอบรม');
   });
   it('a new service: one more source, and it is on the page with its tile and lane', () => {
     const extra: PlanSource = (_e, today) => ({

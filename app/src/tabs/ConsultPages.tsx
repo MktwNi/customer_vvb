@@ -14,8 +14,8 @@ import {
 
 /**
  * งานที่ปรึกษา's pages besides โครงการ and วางบิล (tabs/Consult.tsx; the designs the owner took, Dec 2569: "แบบ 1 ครับแล้ว
- * เขียนเริ่มทำได้เลย UAT ก่อน"): ภาพรวม, แผนงานรวม, งานของฉัน and แม่แบบแผนงาน, all read from the projects shown (the team's,
- * or the samples while it has none).
+ * เขียนเริ่มทำได้เลย UAT ก่อน"): ภาพรวม, แผนงานรวม, งานของฉัน and แม่แบบแผนงาน, all read from the team's projects
+ * (with none, Consult.tsx shows CsEmpty instead).
  */
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
@@ -41,7 +41,7 @@ export function TaskRow({ x, today, openP, who = true, sys }: { x: TaskAt; today
 
 // ---------------------------------------------------------------- ภาพรวม
 
-export function CsDash({ projects, real, today, openP, onAdd }: { projects: Project[]; real: boolean; today: string; openP: (id: string) => void; onAdd?: () => void }) {
+export function CsDash({ projects, today, openP, onAdd }: { projects: Project[]; today: string; openP: (id: string) => void; onAdd?: () => void }) {
   const { engine: e, set } = useApp();
   const going = projects.filter((p) => p.status === 'going');
   const { late, week } = dashTodo(projects, today);
@@ -49,12 +49,12 @@ export function CsDash({ projects, real, today, openP, onAdd }: { projects: Proj
   const todo = [...late, ...week];
   const load = weekLoad(projects, today);
   const loadMax = Math.max(1, ...load.map((x) => x.n));
-  // jobs won in the Sales Tracker waiting to start (with the team's projects: the samples are no one's jobs)
-  const won = real || e.projects().length === 0 ? wonWaiting(e) : [];
+  // jobs won in the Sales Tracker waiting to start
+  const won = wonWaiting(e);
   const money = e.can('view.money');
   const [all, setAll] = useState(false);
   // installments of the projects' jobs late or due within a week (วางบิลและค่าใช้จ่าย has them all)
-  const dueIn = money && real
+  const dueIn = money
     ? projects.flatMap((p) => {
         const r = e.cproj[p.id];
         const x = r ? projMoney(e.sales, r, today) : null;
@@ -257,7 +257,7 @@ export function ProjTimeline({ projects, today, openP, span, heading, group, aft
 
 type MineF = 'all' | 'late' | 'week' | 'next';
 
-export function CsMine({ projects, real, today, openP }: { projects: Project[]; real: boolean; today: string; openP: (id: string) => void }) {
+export function CsMine({ projects, today, openP }: { projects: Project[]; today: string; openP: (id: string) => void }) {
   const { engine: e, set } = useApp();
   const me = e.me();
   const owners = taskOwners(projects.filter((p) => p.status !== 'done'));
@@ -265,7 +265,7 @@ export function CsMine({ projects, real, today, openP }: { projects: Project[]; 
   const [f, setF] = useState<MineF>('all');
   // tasks marked done here: they leave the list, so they stay under เพิ่งทำเสร็จ to be put back
   const [recent, setRecent] = useState<{ x: TaskAt; prev: number }[]>([]);
-  const edit = real && e.can('cs.edit');
+  const edit = e.can('cs.edit');
   const T = tasksOf(projects, who, today);
   const groups: [Exclude<MineF, 'all'>, string, TaskAt[]][] = [['late', 'เลยกำหนด', T.late], ['week', 'สัปดาห์นี้', T.week], ['next', 'ถัดไป', T.next]];
   const setPr = (x: TaskAt, v: number) => {
@@ -296,7 +296,7 @@ export function CsMine({ projects, real, today, openP }: { projects: Project[]; 
           </label>
         )}
       </div>
-      {!edit && <p className="cs-note">{real ? 'บัญชีนี้ดูได้อย่างเดียว การบันทึกความคืบหน้าต้องมีสิทธิ์ แก้ไขงานที่ปรึกษา' : 'โครงการตัวอย่าง: บันทึกความคืบหน้าได้เมื่อทีมมีโครงการจริง'}</p>}
+      {!edit && <p className="cs-note">บัญชีนี้ดูได้อย่างเดียว การบันทึกความคืบหน้าต้องมีสิทธิ์ แก้ไขงานที่ปรึกษา</p>}
       <Segmented
         label="แสดง"
         value={f}

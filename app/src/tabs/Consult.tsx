@@ -1,15 +1,16 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { scrollTop, useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
-import { NewProject } from '../components/ConsultNew';
+import { NewProject, wonWaiting } from '../components/ConsultNew';
 import { Ava, TeamPicker } from '../components/ConsultTeam';
 import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
 import { CsBill, LinkDeal, ProjMoneyBlock } from '../components/ConsultMoney';
 import { projMoney } from '../lib/money';
+import { dealMoney } from '../lib/sales';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, TEAM_ROLES, actualSpan, dueWords, handOver, planPct, roleOwner, teamPeople, teamRoles, tidyTeam, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  STATUS_TH, TEAM_ROLES, actualSpan, dueWords, handOver, planPct, roleOwner, teamPeople, teamRoles, tidyTeam, templateList, ownerOf, projectView, taskState, templateOf, weekLoad,
   type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task, type TaskChange, type Team,
 } from '../lib/consult';
 
@@ -25,8 +26,8 @@ const shortDate = (iso: string, today: string) => dmTh(iso) + (iso.slice(0, 4) =
  * ภาพรวม, โครงการ (a project with its plan, แผนโครงการ), แผนงานรวม, งานของฉัน, วางบิลและค่าใช้จ่าย (the module's only page
  * with money, owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่เดียว", for the accounts that see amounts) and แม่แบบแผนงาน.
  * Where the systems are on (lib/uat.ts SYSTEMS_ON). The team's projects (cproj/, engine.projects; their tasks' progress, cprog) for the accounts with
- * ดูงานที่ปรึกษา (cs.view), added (เพิ่มโครงการ, owner's pick B) and updated with แก้ไขงานที่ปรึกษา (cs.edit); the sample
- * projects show while the team has none, and say so. Billing is the next step: real projects have their value only.
+ * ดูงานที่ปรึกษา (cs.view), added (เพิ่มโครงการ, owner's pick B) and updated with แก้ไขงานที่ปรึกษา (cs.edit). With none
+ * yet, every page but แม่แบบแผนงาน is one quiet card that starts the first (CsEmpty; no made-up projects any more). Billing is the next step: real projects have their value only.
  */
 export function Consult() {
   const { engine: e, ui, set } = useApp();
@@ -35,7 +36,7 @@ export function Consult() {
   const canView = e.can('cs.view'), canEdit = e.can('cs.edit');
   const recs = canView ? e.projects() : [];
   const real = recs.length > 0;
-  const projects = useMemo(() => (real ? recs.map((r) => e.projectOf(r)) : sampleProjects(today)), [ver, today, real]); // eslint-disable-line react-hooks/exhaustive-deps
+  const projects = useMemo(() => recs.map((r) => e.projectOf(r)), [ver, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const money = e.can('view.money');
   const page = ui.csPage;
   const open = page === 'list' && ui.csProj ? projects.find((p) => p.id === ui.csProj) || null : null;
@@ -69,22 +70,17 @@ export function Consult() {
   const add = canEdit ? () => set({ csAdd: '' }) : undefined;
   return (
     <div className="cs">
-      {!real && (
-        <div className="cs-sample" role="note">
-          <span><b>ข้อมูลตัวอย่าง</b> ทีมยังไม่มีโครงการจริง ทุกหน้าของงานที่ปรึกษาจึงแสดงโครงการตัวอย่างไว้ให้ลองดู{canEdit ? ' กด เพิ่มโครงการ เพื่อเริ่มโครงการจริง' : ''}</span>
-          {add && <button type="button" className="btn" onClick={add}>เพิ่มโครงการ</button>}
-        </div>
-      )}
-      {page === 'dash' && <CsDash projects={projects} real={real} today={today} openP={openP} onAdd={add} />}
-      {page === 'list' &&
+      {!real && page !== 'tpl' && <CsEmpty onAdd={add} />}
+      {real && page === 'dash' && <CsDash projects={projects} today={today} openP={openP} onAdd={add} />}
+      {real && page === 'list' &&
         (open ? (
-          <ProjectPage p={open} rec={real ? e.cproj[open.id] : undefined} today={today} back={() => openP(null)} onDelete={real && canEdit ? () => del(open.id) : undefined} />
+          <ProjectPage p={open} rec={e.cproj[open.id]} today={today} back={() => openP(null)} onDelete={canEdit ? () => del(open.id) : undefined} />
         ) : (
           <ProjectList projects={projects} today={today} openP={openP} toMoney={money ? () => set({ csPage: 'bill' }) : undefined} onAdd={add} />
         ))}
-      {page === 'gantt' && <CsGantt projects={projects} today={today} openP={openP} />}
-      {page === 'mine' && <CsMine projects={projects} real={real} today={today} openP={openP} />}
-      {page === 'bill' && (real && money ? <CsBill recs={recs} projects={projects} today={today} openP={openP} /> : <Finance projects={projects} today={today} money={money} openP={openP} sample={!real} />)}
+      {real && page === 'gantt' && <CsGantt projects={projects} today={today} openP={openP} />}
+      {real && page === 'mine' && <CsMine projects={projects} today={today} openP={openP} />}
+      {real && page === 'bill' && (money ? <CsBill recs={recs} projects={projects} today={today} openP={openP} /> : <MoneyLock />)}
       {page === 'tpl' && <CsTpl />}
       {ui.csAdd != null && <NewProject deal={ui.csAdd} onClose={() => set({ csAdd: null })} onMade={(id) => (set({ csAdd: null }), openP(id))} />}
     </div>
@@ -563,82 +559,46 @@ function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () 
   );
 }
 
-/** 3C: the money of every project in one place: value, billed, received, still owed, expenses; invoices; expenses. */
-function Finance({ projects, today, money, openP, sample }: { projects: Project[]; today: string; money: boolean; openP: (id: string) => void; sample: boolean }) {
-  if (!money)
-    return (
-      <section className="card cs-card cs-lock">
-        <span className="cs-mark" aria-hidden="true"><Icon name="lock" /></span>
-        <h1 id="page-title">วางบิลและค่าใช้จ่าย</h1>
-        <p>หน้านี้รวมยอดเงินของงานที่ปรึกษาทั้งหมด เปิดได้เฉพาะบัญชีที่มีสิทธิ์ดูยอดเงิน เช่น ผู้บริหารและบัญชี</p>
-      </section>
-    );
-  const T = moneyTotals(projects);
-  // billing is the next step: the team's projects have their value only, no invoice or expense yet
-  const { invoices, expenses } = sample ? sampleBills(today) : { invoices: [], expenses: [] };
-  const nameOf = (id: string) => projects.find((p) => p.id === id)?.name || id;
-  const m = (x: number) => fmtN(x);
+/**
+ * No project yet (owner, Dec 2569: "ถ้าไม่มีโครงการจริงๆ ไม่ต้องเอามาแสดง ลบออกเลย"): no made-up projects, one quiet card on
+ * every page but แม่แบบแผนงาน: how to start, and the jobs won in the Sales Tracker that wait to become one.
+ */
+function CsEmpty({ onAdd }: { onAdd?: () => void }) {
+  const { engine: e, set } = useApp();
+  const won = wonWaiting(e);
+  const money = e.can('view.money');
   return (
-    <>
-      <div className="cs-h">
-        <div>
-          <h1 id="page-title">วางบิลและค่าใช้จ่าย</h1>
-          <p>ยอดเงินของงานที่ปรึกษาทั้งหมดอยู่ที่หน้านี้หน้าเดียว · หน่วยเป็นบาท</p>
-        </div>
-      </div>
-      <section className="cs-kpis five" aria-label="ยอดรวม">
-        <div className="cs-kpi hero"><span>มูลค่าโครงการรวม</span><b>{m(T.budget)}</b></div>
-        <div className="cs-kpi"><span>วางบิลแล้ว</span><b>{m(T.billed)}</b><small>{pctW(T.billedShare)} ของมูลค่า</small></div>
-        <div className="cs-kpi"><span>รับเงินแล้ว</span><b>{m(T.paid)}</b></div>
-        <div className={'cs-kpi' + (T.due ? ' late' : '')}><span>ค้างรับ</span><b>{m(T.due)}</b><small>วางบิลแล้ว ยังไม่ได้รับ</small></div>
-        <div className="cs-kpi"><span>ค่าใช้จ่าย</span><b>{m(T.exp)}</b></div>
-      </section>
-      <section className="card cs-card" aria-labelledby="cs-mp-t">
-        <h2 id="cs-mp-t">รายโครงการ</h2>
-        <div className="cs-tbl money" role="table" aria-label="ยอดเงินรายโครงการ">
-          <div className="cs-tr cs-th" role="row">
-            <span role="columnheader">โครงการ</span><span role="columnheader">มูลค่า</span><span role="columnheader">วางบิลแล้ว</span>
-            <span role="columnheader">รับแล้ว</span><span role="columnheader">ค้างรับ</span><span role="columnheader">ยังไม่วางบิล</span><span role="columnheader">ค่าใช้จ่าย</span>
-          </div>
-          {projects.map((p) => {
-            const x = p.money, due = x.billed - x.paid;
+    <section className="card cs-card cs-lock cs-none" aria-labelledby="page-title">
+      <span className="cs-mark" aria-hidden="true"><Icon name="briefcase" /></span>
+      <h1 id="page-title">ยังไม่มีโครงการ</h1>
+      <p>{onAdd ? 'เพิ่มโครงการแรกจากงานที่ได้ใน Sales Tracker หรือกรอกเอง' : 'เมื่อทีมเพิ่มโครงการ จะแสดงที่หน้านี้ การเพิ่มโครงการต้องมีสิทธิ์ แก้ไขงานที่ปรึกษา'}</p>
+      {onAdd && <button type="button" className="btn pri" onClick={onAdd}>เพิ่มโครงการ</button>}
+      {won.length > 0 && (
+        <div className="cs-none-won" aria-labelledby="cs-none-won">
+          <h2 id="cs-none-won">รอเริ่มโครงการ <small>งานที่ได้ (YES) ใน Sales Tracker</small></h2>
+          {won.slice(0, 6).map((d) => {
+            const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
             return (
-              <div className="cs-tr" role="row" key={p.id}>
-                <span role="cell" className="cs-name"><button type="button" className="lnk" onClick={() => openP(p.id)}>{p.name}</button><small>{ownerOf(p.owner).name}</small></span>
-                <span role="cell" className="num">{x.budget ? m(x.budget) : 'ยังไม่กำหนด'}</span>
-                <span role="cell" className="num cs-pr">
-                  <small>{m(x.billed)}</small>
-                  <span className="cs-meter" aria-hidden="true"><i style={{ width: x.budget ? pctW(Math.min(1, x.billed / x.budget)) : '0%' }} /></span>
-                </span>
-                <span role="cell" className="num">{m(x.paid)}</span>
-                <span role="cell" className={'num' + (due > 0 ? ' due' : '')}>{m(due)}</span>
-                <span role="cell" className="num">{m(Math.max(0, x.budget - x.billed))}</span>
-                <span role="cell" className="num">{m(x.exp)}</span>
+              <div className="csx-won" key={d.id}>
+                <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' · ')}</small></span>
+                {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
               </div>
             );
           })}
+          {won.length > 6 && <small className="cs-note">และอีก {fmtN(won.length - 6)} งาน (เลือกได้ในเพิ่มโครงการ)</small>}
         </div>
-      </section>
-      <div className="cs-2">
-        <section className="card cs-card" aria-labelledby="cs-inv-t">
-          <h2 id="cs-inv-t">ใบแจ้งหนี้</h2>
-          {invoices.map((v) => (
-            <div className="cs-li" key={v.no}>
-              <span><b>{v.no}</b><small>{nameOf(v.project)} · {isoTh(v.date)} · {v.terms}</small></span>
-              <span className="num"><b>{m(v.amount)}</b><small className={v.amount - v.paid > 0 ? 'due' : ''}>{v.amount - v.paid > 0 ? `ค้างรับ ${m(v.amount - v.paid)}` : 'รับครบแล้ว'}</small></span>
-            </div>
-          ))}
-        </section>
-        <section className="card cs-card" aria-labelledby="cs-exp-t">
-          <h2 id="cs-exp-t">ค่าใช้จ่าย</h2>
-          {expenses.map((x, i) => (
-            <div className="cs-li" key={i}>
-              <span><b>{x.item}</b><small>{nameOf(x.project)} · {isoTh(x.date)}</small></span>
-              <span className="num"><b>{m(x.amount)}</b></span>
-            </div>
-          ))}
-        </section>
-      </div>
-    </>
+      )}
+    </section>
+  );
+}
+
+/** วางบิลและค่าใช้จ่าย for an account that sees no amounts (the others get CsBill, components/ConsultMoney.tsx). */
+function MoneyLock() {
+  return (
+    <section className="card cs-card cs-lock">
+      <span className="cs-mark" aria-hidden="true"><Icon name="lock" /></span>
+      <h1 id="page-title">วางบิลและค่าใช้จ่าย</h1>
+      <p>หน้านี้รวมยอดเงินของงานที่ปรึกษาทั้งหมด เปิดได้เฉพาะบัญชีที่มีสิทธิ์ดูยอดเงิน เช่น ผู้บริหารและบัญชี</p>
+    </section>
   );
 }
