@@ -203,6 +203,8 @@ const PATHS = {
       <path d="M7 14h10v7H7z" />
     </>
   ),
+  // an arrow to the right: a card of หน้าแรก that opens its system
+  go: <path d="M5 12h14M13 6l6 6-6 6" />,
   // a building: the companies worked for (the Dashboard's ทำงานให้ card)
   company: (
     <>
