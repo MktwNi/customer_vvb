@@ -369,8 +369,14 @@ export interface ProjRec {
    *  then "เลือกก่อนว่าตำแหน่งอะไร แล้วเลือกอีกครั้งว่าใครบ้าง"): each role (exec, ca, cc, cd, it) and the people in it, the
    *  first leading. The plan keeps the role keys, so a task follows its role's lead. */
   team?: Team;
+  /** ความสำคัญ and ความซับซ้อน, set with แก้ไขโครงการ (PRIORITIES, LEVELS; none until then) */
+  priority?: string; level?: string;
 }
 export type Team = Record<string, string[]>;
+/** ความสำคัญ of a project, low to high. */
+export const PRIORITIES = ['ต่ำ', 'ปานกลาง', 'สูง'];
+/** ความซับซ้อน of a project. */
+export const LEVELS = ['ระดับ 1', 'ระดับ 2', 'ระดับ 3'];
 /** The GCC roles a project team fills (ที่ปรึกษาของโครงการ, cb, is the project's owner). */
 export const TEAM_ROLES = ['exec', 'ca', 'cc', 'cd', 'it'];
 /** People in one role, at most. */
@@ -435,6 +441,7 @@ export function toProjRec(v: unknown): ProjRec | null {
     id: o.id, name: str(o.name, PROJ_NAME_MAX), client: str(o.client, PROJ_CLIENT_MAX), gid: typeof o.gid === 'number' && isFinite(o.gid) ? o.gid : null,
     deal: str(o.deal, 80), owner: str(o.owner, 80), status: STATUSES.includes(o.status as ProjStatus) ? (o.status as ProjStatus) : 'open', tpl: o.tpl,
     start: str(o.start), budget, phases, at: str(o.at, 40), by: str(o.by, 80), ...(tidyTeam(o.team) ? { team: tidyTeam(o.team) } : {}),
+    ...(PRIORITIES.includes(o.priority as string) ? { priority: o.priority as string } : {}), ...(LEVELS.includes(o.level as string) ? { level: o.level as string } : {}),
   };
 }
 
@@ -518,7 +525,7 @@ export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}, to
     if (ts.length && ts.every((t) => t.pr >= 1)) status = 'done';
     else if (ts.some((t) => t.pr > 0)) status = 'going';
   }
-  return { id: r.id, name: r.name, client: r.client, owner: r.owner, status, tpl: r.tpl, priority: '', level: '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
+  return { id: r.id, name: r.name, client: r.client, owner: r.owner, status, tpl: r.tpl, priority: r.priority || '', level: r.level || '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
 }
 
 // ---- the system's pages (tabs/ConsultPages.tsx)

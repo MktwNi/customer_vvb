@@ -9,7 +9,7 @@ import { projMoney } from '../lib/money';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  STATUS_TH, TEAM_ROLES, actualSpan, dueWords, handOver, planPct, roleOwner, teamPeople, teamRoles, tidyTeam, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
+  LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, STATUS_TH, TEAM_ROLES, actualSpan, dueWords, handOver, planPct, roleOwner, teamPeople, teamRoles, templateList, moneyTotals, ownerOf, projectView, sampleBills, sampleProjects, taskState, templateOf, weekLoad,
   type OwnerGroup, type Project, type ProjRec, type ProjStatus, type Task, type TaskChange, type Team,
 } from '../lib/consult';
 
@@ -210,7 +210,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
   const [grp, setGrp] = useState<GroupF>('all');
   const edit = !!rec && e.can('cs.edit');
   const [ed, setEd] = useState<string | null>(null); // the task being changed (its wbs)
-  const [who, setWho] = useState(false); // เปลี่ยนผู้รับผิดชอบ open
+  const [pe, setPe] = useState(false); // แก้ไขโครงการ open
   const v = projectView(p, today), tpl = templateOf(p.tpl), hold = p.status === 'hold';
   // the timeline: the 1st of the plan's first month to the end of its last
   const from = v.from.slice(0, 8) + '01';
@@ -228,6 +228,8 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
     <>
       <button type="button" className="lnk cs-back" onClick={back}>กลับไปรายการโครงการ</button>
       <section className="card cs-card cs-proj" aria-labelledby="page-title">
+        {/* แก้ไขโครงการ (owner, Dec 8 2569: "แก้ไขข้อมูลโครงการยังไง"): one button, everything about the project changed in place */}
+        {edit && rec && pe ? <ProjectEditor p={p} rec={rec} today={today} onClose={() => setPe(false)} /> : <>
         <div className="cs-sec">
           <div>
             <h1 id="page-title">{p.name}</h1>
@@ -238,6 +240,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
               <span className="cs-chip">แม่แบบ {tpl.code} · {tpl.phases} ช่วง {tpl.tasks} งาน</span>
             </div>
           </div>
+          {edit && !pe && <button type="button" className="btn csx-sm" onClick={() => setPe(true)}>แก้ไขโครงการ</button>}
         </div>
         <dl className="cs-dl">
           <div><dt>ลูกค้า</dt><dd>{p.client}</dd></div>
@@ -254,14 +257,13 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
                   {p.team?.[k]?.length ? p.team[k].map((n) => <span key={n} className="cs-team-p"><Ava name={n} />{n}</span>) : <i>ยังไม่ระบุ</i>}
                 </span>
               ))}
-              {edit && !who && <button type="button" className="lnk cs-who-btn" onClick={() => setWho(true)}>แก้ทีม</button>}
             </dd>
           </div>
           <div><dt>ช่วงโครงการตามแผน</dt><dd>{isoTh(v.from)} ถึง {isoTh(v.to)}</dd></div>
           {hold && <div><dt>หมายเหตุ</dt><dd>{p.holdNote}</dd></div>}
         </dl>
-        {edit && rec && who && <TeamEditor pid={rec.id} p={p} onClose={() => setWho(false)} />}
-        {(edit || onDelete) && (
+        </>}
+        {(edit || onDelete) && !pe && (
           <div className="cs-tools">
             {edit && rec && (rec.status === 'hold'
               ? <button type="button" className="btn csx-sm" onClick={() => e.updateProject(rec.id, { status: 'open' })}>ทำงานต่อ</button>
@@ -521,18 +523,29 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
 }
 
 /**
- * ทีมโครงการ (owner, Dec 2569): who the project is, and who is in each of the template's GCC roles, role first, then
- * its people (TeamPicker). Changed here, a role's unfinished tasks follow its new lead and its finished tasks keep the one
- * who did them. Plans made before the team keep their consultant's name on the tasks: those that are unfinished move too.
+ * แก้ไขโครงการ (owner, Dec 8 2569: "แก้ไขข้อมูลโครงการยังไง"): the project's name, client, ความสำคัญ, ความซับซ้อน, start
+ * (the whole plan moves with it; actual days stay), value (for the accounts that see amounts), its consultant and ทีมโครงการ
+ * (Dec 2569: role first, then its people, TeamPicker). Changed here, a role's unfinished tasks follow its new lead and its
+ * finished tasks keep the one who did them; plans made before the team move their consultant's unfinished tasks too.
  */
-function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () => void }) {
+function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; today: string; onClose: () => void }) {
   const { engine: e } = useApp();
+  const pid = rec.id;
   const roles = teamRoles(p.phases);
+  const money = e.can('view.money');
+  const [name, setName] = useState(rec.name);
+  const [client, setClient] = useState(rec.client);
+  const [priority, setPriority] = useState(rec.priority || '');
+  const [level, setLevel] = useState(rec.level || '');
+  const [start, setStart] = useState(rec.start);
+  const [budget, setBudget] = useState(rec.budget ? String(rec.budget) : '');
   const [owner, setOwner] = useState(p.owner);
   const [team, setTeam] = useState<Team>(() => ({ ...p.team }));
   const names = [...new Set([...e.crm.team, e.me(), p.owner, ...teamPeople(p.team)].filter(Boolean))];
   const all = p.phases.flatMap((ph) => ph.tasks);
-  const changed = owner !== p.owner || JSON.stringify(tidyTeam(team) || {}) !== JSON.stringify(p.team || {});
+  const shift = daysBetween(rec.start, start);
+  const end = addDays(projectView(p, today).to, shift);
+  const ok = !!name.trim() && !!client.trim();
   const save = () => {
     const ch: TaskChange[] = [];
     // a finished task keeps the person who did it
@@ -543,22 +556,55 @@ function TeamEditor({ pid, p, onClose }: { pid: string; p: Project; onClose: () 
     }
     roles.forEach((k) => roleOwner({ owner, team }, k) !== roleOwner(p, k) && keep(k, roleOwner(p, k)));
     if (ch.length && !e.setTasks(pid, ch)) return;
-    if (e.updateProject(pid, { owner, team })) onClose();
+    const value = money ? Number(budget) || 0 : rec.budget;
+    if (e.updateProject(pid, { name, client, priority, level, start, budget: value, owner, team })) onClose();
   };
+  const opts = (xs: string[]) => [{ v: '', label: 'ไม่ระบุ' }, ...xs.map((x) => ({ v: x, label: x }))];
   return (
-    <div className="cs-ted cs-who" role="group" aria-label="ทีมโครงการ">
-      <label className="tm-own">
-        <b>ผู้รับผิดชอบโครงการ</b>
-        <select className="tm-rsel" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
-          {names.map((k) => <option key={k} value={k}>{k}</option>)}
+    <div className="cs-pe" role="group" aria-label="แก้ไขโครงการ">
+      <input className="fld cs-pe-name" value={name} maxLength={PROJ_NAME_MAX} onChange={(ev) => setName(ev.target.value)} aria-label="ชื่อโครงการ" placeholder="ชื่อโครงการ" />
+      <div className="cs-pe-g">
+        <label className="cs-tq-l" htmlFor="pe-client">ลูกค้า</label>
+        <input id="pe-client" className="fld" value={client} maxLength={PROJ_CLIENT_MAX} onChange={(ev) => setClient(ev.target.value)} placeholder="ชื่อบริษัทหรือหน่วยงาน" />
+        <label className="cs-tq-l" htmlFor="pe-owner">ผู้รับผิดชอบโครงการ</label>
+        <select id="pe-owner" className="fld" value={owner} onChange={(ev) => setOwner(ev.target.value)}>
+          {names.map((k) => <option key={k} value={k}>{ownerOf(k).name}</option>)}
         </select>
-      </label>
-      <TeamPicker value={team} onChange={setTeam} roles={roles} names={names} tasks={(k) => all.filter((t) => t.role === k).length} />
-      <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องาน</small>
-      <span className="cs-ted-btns">
-        <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-        <button type="button" className="btn pri" disabled={!changed} onClick={save}>บันทึก</button>
-      </span>
+
+        <span className="cs-tq-l">ความสำคัญ</span>
+        <Segmented label="ความสำคัญ" value={priority} onChange={setPriority} options={opts(PRIORITIES)} />
+        <span className="cs-tq-l">ความซับซ้อน</span>
+        <Segmented label="ความซับซ้อน" value={level} onChange={setLevel} options={opts(LEVELS)} />
+
+        <span className="cs-tq-l">วันเริ่มโครงการ</span>
+        <span className="cs-tq-c">
+          <DateField value={start} onChange={(v) => v && setStart(v)} label="วันเริ่มโครงการ" />
+          <small className="cs-tq-n">ถึง {isoTh(end)}{shift ? ` · เลื่อนทั้งแผน${shift > 0 ? 'ช้าลง' : 'เร็วขึ้น'} ${fmtN(Math.abs(shift))} วัน` : ''}</small>
+        </span>
+        {money && (
+          <>
+            <label className="cs-tq-l" htmlFor="pe-budget">มูลค่างาน</label>
+            <span className="cs-tq-c">
+              <input id="pe-budget" className="fld cs-pe-num" inputMode="numeric" value={budget} onChange={(ev) => setBudget(ev.target.value.replace(/[^\d]/g, '').slice(0, 12))} placeholder="0" />
+              <small className="cs-pe-u">บาท</small>
+            </span>
+          </>
+        )}
+      </div>
+      {roles.length > 0 && (
+        <div className="cs-pe-team">
+          <span className="cs-tq-l">ทีมโครงการ</span>
+          <TeamPicker value={team} onChange={setTeam} roles={roles} names={names} tasks={(k) => all.filter((t) => t.role === k).length} />
+          <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องาน</small>
+        </div>
+      )}
+      <div className="cs-ted-ft">
+        <small>{shift ? 'วันเริ่มใหม่เลื่อนวันตามแผนของทุกงาน วันจริงที่ใส่ไว้ไม่เปลี่ยน' : ''}</small>
+        <span className="cs-ted-btns">
+          <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
+          <button type="button" className="btn xs pri" disabled={!ok} onClick={save}>บันทึก</button>
+        </span>
+      </div>
     </div>
   );
 }
