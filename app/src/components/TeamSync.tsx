@@ -1,4 +1,5 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useRef, useState, type FormEvent, type ReactNode } from 'react';
+import { usePopover } from './usePopover';
 import { useApp, useEngineVersion } from '../state';
 import { CONFIG } from '../lib/constants';
 import { dtTh, fmtN } from '../lib/format';
@@ -303,35 +304,87 @@ export function TeamSyncCard() {
   );
 }
 
-/** Small status chip for the top bar; renders nothing until a team sheet is connected. */
+type CloudSt = 'ok' | 'sync' | 'bad' | 'off';
+/** The small glyph inside the cloud: a tick, an up arrow (sending), "!" or a slash (offline). */
+const GLYPH: Record<CloudSt, ReactNode> = {
+  ok: <path d="M9.6 14.2l1.8 1.8 3.2-3.3" />,
+  sync: <path className="tb-sync-up" d="M12 16.4v-4.6M10 13.6l2-2 2 2" />,
+  bad: <path d="M12 11.4v2.7M12 16.4h.01" />,
+  off: <path d="M3.5 4.5l17 15" />,
+};
+function CloudIcon({ st }: { st: CloudSt }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d="M7.2 19h10.3a4.2 4.2 0 0 0 .7-8.35 6.2 6.2 0 0 0-11.9 1.6A3.7 3.7 0 0 0 7.2 19z" />
+      {GLYPH[st]}
+    </svg>
+  );
+}
+
+/**
+ * The team sync in the top bar: a small cloud whose glyph says the state (owner, Dec 2569: the pill
+ * "● ทีม ซิงก์แล้ว 13:52 น." was too big). A press opens a small card with the time, what waits to be
+ * sent, ซิงก์ตอนนี้ and the way to the full settings (`onClick`). Nothing until a team sheet is connected.
+ */
 export function TeamChip({ onClick }: { onClick: () => void }) {
   const { engine: e, set } = useApp();
   useEngineVersion();
+  const [open, setOpen] = useState(false);
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  usePopover(open, () => setOpen(false), btn, pop);
   if (!e.teamCfg) return null;
   const n = e.teamPendingN;
-  if (e.auth === 'expired') {
-    // the session ended: edits are queuing on this browser until the account signs in again
-    const text = 'ต้องเข้าสู่ระบบ' + (n ? ` · ${fmtN(n)} รายการรอส่ง` : '');
-    const red = TEAM_ST.error[1];
-    return (
-      <button className="tb-btn tb-chip-bad" onClick={() => set({ hideRelogin: false })} title={text} aria-label={'ข้อมูลทีม: ' + text + ' (เข้าสู่ระบบ)'}>
-        <span style={{ width: 8, height: 8, borderRadius: '50%', background: red, flex: 'none', boxShadow: `0 0 0 3px ${red}40` }} />
-        <span className="tb-hide-sm">{text}</span>
-        <span className="tb-show-sm">ต้องเข้าสู่ระบบ</span>
-      </button>
-    );
-  }
   const t = e.team;
-  const [label, dot] = TEAM_ST[t.status];
-  const bad = t.status === 'error' || t.status === 'offline';
-  const text = label + (t.status === 'ok' && t.last ? ' ' + hhmm(t.last) : '') + (bad && n ? ` · ${fmtN(n)} รายการยังไม่ถึงทีม` : '');
+  const expired = e.auth === 'expired';
+  const st: CloudSt = expired || t.status === 'error' ? 'bad' : t.status === 'offline' ? 'off' : t.status === 'ok' ? 'ok' : 'sync';
+  const [label0, dot0] = TEAM_ST[t.status];
+  const label = expired ? 'ต้องเข้าสู่ระบบ' : label0 + (t.status === 'ok' && t.last ? ' ' + hhmm(t.last) : '');
+  const dot = expired ? TEAM_ST.error[1] : dot0;
+  // edits not reaching the team: say how many, on the cloud and in its name
+  const warn = (st === 'bad' || st === 'off') && n > 0;
+  const name = 'ข้อมูลทีม: ' + label + (warn ? ` · ${fmtN(n)} รายการยังไม่ถึงทีม` : '');
+  const close = () => {
+    setOpen(false);
+    btn.current?.focus();
+  };
   return (
-    <button className="tb-btn" onClick={onClick} title={t.msg || 'ข้อมูลทีม: ' + text} aria-label={'ข้อมูลทีม: ' + text}>
-      <span style={{ width: 8, height: 8, borderRadius: '50%', background: dot, flex: 'none', boxShadow: bad ? `0 0 0 3px ${dot}40` : undefined }} />
-      <span className="tb-muted">ทีม</span>
-      <span className="tb-hide-sm">{text}</span>
-      {/* on a phone the label above is hidden: say it when edits are not reaching the team */}
-      {bad && <span className="tb-show-sm">{t.status === 'error' ? 'ซิงก์ไม่ได้' : 'ออฟไลน์'}</span>}
-    </button>
+    <div className="tb-sync-w">
+      <button
+        ref={btn}
+        type="button"
+        className={'tb-round tb-sync is-' + st}
+        onClick={() => setOpen(!open)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={name}
+        title={t.msg || name}
+      >
+        <CloudIcon st={st} />
+        {(st === 'bad' || warn) && <span className="tb-sync-n" aria-hidden="true">{warn ? (n > 99 ? '99+' : n) : ''}</span>}
+      </button>
+      {open && (
+        <div ref={pop} role="dialog" aria-label="ข้อมูลทีม" className="menu tb-sync-pop">
+          <div className="tb-sync-h">
+            <span className="tb-sync-dot" style={{ background: dot }} aria-hidden="true" />
+            <span>{label}</span>
+          </div>
+          <span className="t-meta">
+            ซิงก์ล่าสุด {t.last ? dtTh(t.last) : '—'} · รอส่ง {fmtN(n)} รายการ
+          </span>
+          {!expired && t.status !== 'ok' && t.msg && <span className="tb-sync-msg">{t.msg}</span>}
+          <div className="tb-sync-act">
+            {expired ? (
+              <button type="button" className="btn sm pri" onClick={() => (close(), set({ hideRelogin: false }))}>เข้าสู่ระบบ</button>
+            ) : (
+              <button type="button" className="btn sm" onClick={() => e.teamSync()} disabled={t.status === 'syncing' || !!e.auth}>
+                {t.status === 'syncing' ? 'กำลังซิงก์…' : 'ซิงก์ตอนนี้'}
+              </button>
+            )}
+            <button type="button" className="lnk" onClick={() => (setOpen(false), onClick())}>ตั้งค่าการซิงก์</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

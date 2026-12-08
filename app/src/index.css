@@ -2230,9 +2230,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .acct-item:focus-visible{background:var(--tint);outline:none}@media (hover:hover){.acct-item:hover{background:var(--tint)}}
 .acct-item:focus-visible{box-shadow:inset 0 0 0 2px var(--brand)}
 .acct-sep{display:block;height:1px;background:var(--divider);margin:4px 8px}
-.tb-chip-bad{border-color:#F2C4B8;background:#FFF6F3;color:var(--bad)}
-@media (hover:hover){.tb-chip-bad:hover{border-color:var(--bad);background:var(--bad-bg)}}
-@media (max-width:900px){.tb-chip-bad{border-color:transparent}}
 /* menu: a view-only account's pill where the add button would be; the account on phones */
 .side-ro{width:100%;height:44px;border-radius:999px;border:1.5px dashed rgba(255,255,255,.6);background:rgba(6,22,90,.14);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px;font-size:14px;font-weight:400;white-space:nowrap;cursor:default}
 .side-ro svg{width:20px;height:20px;flex:none}

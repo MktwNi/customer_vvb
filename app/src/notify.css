@@ -228,3 +228,32 @@
   .na-f{grid-template-columns:minmax(0,1fr)}
   .na-quota{min-width:0;flex:1 1 100%}
 }
+
+/* ---- the team sync cloud in the top bar (TeamSync.tsx TeamChip) ---- */
+.tb-sync-w{position:relative;flex:none}
+.tb-sync{position:relative}
+.tb-sync[aria-expanded=true]{background:var(--tint-2)}
+.tb-sync.is-off{color:var(--muted)}
+.tb-sync.is-bad{color:var(--bad)}
+.tb-sync-n{position:absolute;top:4px;right:2px;min-width:10px;height:10px;padding:0;box-sizing:border-box;border-radius:999px;background:var(--bad);color:#fff;font-size:12px;font-weight:500;line-height:16px;text-align:center;box-shadow:0 0 0 2px var(--frame);font-variant-numeric:tabular-nums;pointer-events:none}
+.tb-sync-n:not(:empty){min-width:16px;height:16px;padding:0 4px;top:1px;right:-1px}
+.tb-sync-up{animation:tb-sync-up 1.2s ease-in-out infinite}
+@keyframes tb-sync-up{0%,100%{transform:translateY(1px);opacity:.55}50%{transform:translateY(-1px);opacity:1}}
+.tb-sync-pop{position:absolute;top:calc(100% + 8px);right:-6px;z-index:40;width:min(300px,calc(100vw - 24px));padding:14px 16px;gap:8px;color:var(--ink);text-align:left}
+.tb-sync-h{display:flex;align-items:center;gap:8px;font-size:var(--fs-body);font-weight:500}
+.tb-sync-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.tb-sync-msg{font-size:var(--fs-sec);color:var(--bad);line-height:1.5}
+.tb-sync-act{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}
+.tb-sync-act .lnk{font-size:var(--fs-sec)}
+@media (max-width:900px){
+  .tb-round.tb-sync{display:flex;color:#fff}
+  .tb-sync svg{width:24px;height:24px}
+  .tb-sync.is-off{color:rgba(255,255,255,.7)}
+  .tb-sync.is-bad{color:#FFC9BC}
+  .tb-sync[aria-expanded=true]{background:rgba(255,255,255,.18)}
+  .tb-sync:focus-visible{outline-color:#fff}
+  .tb-sync-n{box-shadow:0 0 0 2px var(--brand)}
+}
+@media (max-width:900px) and (hover:hover){.tb-round.tb-sync:hover{background:var(--hv-w)}}
+@media (prefers-reduced-motion:reduce){.tb-sync-up{animation:none}}
+@media (max-width:560px){.tb-sync-pop{position:fixed;left:8px;right:8px;top:calc(var(--topbar-h) + 8px);width:auto}}
