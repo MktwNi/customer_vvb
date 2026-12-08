@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GccEngine } from './engine';
-import { EMPTY_FILTERS, VAL_SEP, filterAll, joinVals, splitVals } from './search';
+import { EMPTY_FILTERS, VAL_SEP, filterAll, joinVals, mailedIds, splitVals } from './search';
 import type { Company } from './types';
 
 // Synthetic companies: only the fields the filters read. rndKey is the round a company's CFO renewal falls in.
@@ -60,5 +60,33 @@ describe('the value string of a several-value filter', () => {
     expect([...splitVals('6/2569')]).toEqual(['6/2569']);
     expect(joinVals([])).toBe('');
     expect([...splitVals('')]).toEqual([]);
+  });
+});
+
+describe('อีเมล filter: sent / not yet', () => {
+  // company 2 was sent an offer (an e-mail), 3 only called, 4 e-mailed under a merged row (alias 40 → 4),
+  // 5's person (p-5) e-mailed: a person's log is not the company's
+  const log = {
+    2: [{ at: '2026-12-01T03:00:00Z', by: 'a', type: 'email', result: 'รอติดต่อกลับ', text: 'เสนอบริการงานทวนสอบผ่านอีเมล' }],
+    3: [{ at: '2026-12-01T03:00:00Z', by: 'a', type: 'call', result: 'คุยแล้ว' }],
+    40: [{ at: '2026-12-02T03:00:00Z', by: 'a', type: 'email', result: 'ส่งข้อมูลแล้ว' }],
+    'p-5': [{ at: '2026-12-02T03:00:00Z', by: 'a', type: 'email' }],
+  };
+  const alias = new Map([[40, 4]]);
+  const eng = { crm: { stages: {}, owners: {}, log }, B: { companies: ROWS, certs: [] }, canonical: (id: number) => alias.get(id) ?? id } as unknown as GccEngine;
+  const ids = (mail: string) => filterAll(eng, { ...EMPTY_FILTERS, mail }).out.map((c) => (c as Company).id);
+
+  it('ส่งอีเมลแล้ว keeps the companies with an e-mail contact recorded, merged rows read as their company', () => {
+    expect(ids('1')).toEqual([2, 4]);
+    expect([...mailedIds(eng)].sort()).toEqual([2, 4]);
+  });
+
+  it('ยังไม่ได้ส่งอีเมล keeps the rest: a call alone, or a person\'s own e-mail, is not the company e-mailed', () => {
+    expect(ids('0')).toEqual([1, 3, 5]);
+  });
+
+  it('no choice keeps every company, and a company with no log at all is not sent', () => {
+    expect(ids('')).toEqual([1, 2, 3, 4, 5]);
+    expect(ids('0')).toContain(1);
   });
 });

@@ -7,6 +7,8 @@ export interface Filters {
   view: 'co' | 'cert';
   q: string; tgt: string; src: string; ind: string; prov: string; type: string; cfo: string; gi: string; ph: string; inv: string;
   feed: FeedKey | ''; ym: string; rnd: string; stage: string; owner: string; sort: string;
+  /** อีเมล: '1' a company the team has sent an e-mail (an e-mail contact is recorded, เสนอบริการ included), '0' none yet. */
+  mail: string;
   // certificate-level filters set from the CFO dashboard
   expM: string; cInd: string; cFy: string; cProv: string;
 }
@@ -22,15 +24,31 @@ export function splitVals(s: string): readonly string[] {
 }
 export const joinVals = (v: readonly string[]) => v.join(VAL_SEP);
 export const EMPTY_FILTERS: Filters = {
-  view: 'co', q: '', tgt: '', src: '', ind: '', prov: '', type: '', cfo: '', gi: '', ph: '', inv: '', feed: '', ym: '', rnd: '', stage: '', owner: '', sort: 'default',
+  view: 'co', q: '', tgt: '', src: '', ind: '', prov: '', type: '', cfo: '', gi: '', ph: '', inv: '', feed: '', ym: '', rnd: '', stage: '', owner: '', mail: '', sort: 'default',
   expM: '', cInd: '', cFy: '', cProv: '',
 };
 /** Everything except view/sort — used by "ล้างตัวกรอง". */
 export const CLEAR_FILTERS: Partial<Filters> = {
-  expM: '', cInd: '', cFy: '', cProv: '', q: '', tgt: '', src: '', ind: '', prov: '', type: '', cfo: '', gi: '', ph: '', inv: '', feed: '', ym: '', rnd: '', stage: '', owner: '',
+  expM: '', cInd: '', cFy: '', cProv: '', q: '', tgt: '', src: '', ind: '', prov: '', type: '', cfo: '', gi: '', ph: '', inv: '', feed: '', ym: '', rnd: '', stage: '', owner: '', mail: '',
 };
 
-function matchCo(e: GccEngine, c: Company, s: Filters, q: string[] | null, skipTgt: boolean, skipCfo = false) {
+/** The type a contact by e-mail is recorded in (บันทึกการติดต่อ, and เสนอบริการผ่านอีเมล: lib/offer.ts). */
+const MAIL_TYPE = 'email';
+/**
+ * The companies the team has sent an e-mail: any e-mail contact recorded on them (merged rows read as the company
+ * they were merged into). People's own logs ('p-…') are not companies'.
+ */
+export function mailedIds(e: GccEngine): Set<number> {
+  const out = new Set<number>();
+  for (const [k, logs] of Object.entries(e.crm.log || {})) {
+    if (k.startsWith('p-') || !(logs || []).some((l) => l.type === MAIL_TYPE)) continue;
+    const id = Number(k);
+    if (Number.isFinite(id)) out.add(e.canonical(id));
+  }
+  return out;
+}
+
+function matchCo(e: GccEngine, c: Company, s: Filters, q: string[] | null, skipTgt: boolean, skipCfo = false, mailed: Set<number> | null = null) {
   const C = e.crm;
   if (!skipTgt && s.tgt !== '' && c.tgt !== +s.tgt) return false;
   if (s.src !== '' && !(c.src & (1 << +s.src))) return false;
@@ -57,6 +75,7 @@ function matchCo(e: GccEngine, c: Company, s: Filters, q: string[] | null, skipT
   }
   if (s.stage && (C.stages[c.id] || 'none') !== s.stage) return false;
   if (s.owner && (s.owner === '-' ? !!C.owners[c.id] : C.owners[c.id] !== s.owner)) return false;
+  if (mailed && (s.mail === '1') !== mailed.has(e.canonical(c.id))) return false;
   if (q) for (const w of q) if (!c.hay.includes(w)) return false;
   return true;
 }
@@ -74,6 +93,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
   const sorted = o.sort !== false;
   const q = s.q.toLowerCase().split(/\s+/).filter(Boolean);
   const tc = Array(9).fill(0);
+  const mailed = s.mail === '1' || s.mail === '0' ? mailedIds(e) : null;
   if (s.view === 'cert') {
     const certs: Cert[] = [];
     e.B.certs.forEach((ct) => {
@@ -85,7 +105,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
       if (s.cFy && ct.yr !== s.cFy) return;
       if (s.cProv && ct.provName !== s.cProv) return;
       const qq = q.filter((w) => !ct.hay.includes(w));
-      if (!matchCo(e, c, s, qq.length ? qq : null, true, true)) return;
+      if (!matchCo(e, c, s, qq.length ? qq : null, true, true, mailed)) return;
       tc[c.tgt]++;
       if (s.tgt === '' || c.tgt === +s.tgt) certs.push(ct);
     });
@@ -100,7 +120,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
   const cos: Company[] = [];
   e.B.companies.forEach((c) => {
     if (s.expM && (c.cfoEx || '').slice(0, 7) !== s.expM) return;
-    if (!matchCo(e, c, s, q, true)) return;
+    if (!matchCo(e, c, s, q, true, false, mailed)) return;
     tc[c.tgt]++;
     if (s.tgt === '' || c.tgt === +s.tgt) cos.push(c);
   });
