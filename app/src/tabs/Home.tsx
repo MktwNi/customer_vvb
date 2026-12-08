@@ -1,9 +1,9 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useLayoutEffect, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { OLD_SCRIPT, SYSTEMS, VVB_URL, scriptGuide, sysState, useOpenSystem, type SysId } from '../components/Systems';
 import { TT } from '../lib/constants';
-import { TH_M, addDays, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
+import { addDays, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
@@ -11,9 +11,39 @@ import { recontactOf } from '../lib/recontact';
 import { overdueDays } from '../lib/sales';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 import { beYear } from '../lib/sales';
-import { KINDS, moneyYear, owedOf } from '../lib/money';
+import { moneyYear, owedOf } from '../lib/money';
+import { planServices, planTodo } from '../lib/masterPlan';
+import { lessMotion } from '../components/motion';
 
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+const DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+/** "อังคาร 8 ธันวาคม 2569" */
+const longDate = (d: string) => `${DAYS[dow(d)]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(0, 4) + 543}`;
+/** สวัสดีตอนเช้า before noon, ตอนบ่าย until five, ตอนเย็น after, by this computer's clock */
+const greet = () => {
+  const h = new Date().getHours();
+  return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
+};
+/** A number that counts up from 0 when the page opens (about 0.7 s, easing out); with less motion, or on the server, it
+ *  is the number at once. A later change of the number shows at once. */
+function CountUp({ n }: { n: number }) {
+  const [v, setV] = useState(n);
+  useLayoutEffect(() => {
+    if (lessMotion() || !n || typeof requestAnimationFrame !== 'function') return setV(n);
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const k = Math.min(1, (t - t0) / 700);
+      setV(Math.round(n * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(step);
+    };
+    setV(0);
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [n]);
+  return <>{fmtN(v)}</>;
+}
 const byTime = (a: Task, b: Task) => (a.time || '99').localeCompare(b.time || '99');
 const byWhen = (a: Task, b: Task) => a.date.localeCompare(b.date) || byTime(a, b);
 /** A card's words, each phrase between spaces kept whole when it fits a line: Thai has no spaces between words, so the browser
@@ -75,17 +105,22 @@ export function Home() {
   // คอร์สอบรม: the team's runs still to come (no made-up runs, owner Dec 8 2569)
   const evRuns = e.can('ev.view') ? e.evRuns().filter((r) => r.status !== 'cancel') : [];
   const evComing = evRuns.filter((r) => (r.end || r.start) >= today).length;
-  const evNext = evRuns.length ? `รุ่นที่กำลังจะถึง ${fmtN(evComing)} รุ่น` : 'ยังไม่มีรุ่นอบรมของทีม';
-  const live: Partial<Record<SysId, string>> = {
-    sales: [e.can('view.sales') ? `ค้างติดตาม ${fmtN(owed)} ราย` : 'ทะเบียนบริษัท ค้นหา ติดตาม', plan ? `นัดวันนี้ ${fmtN(todays.length)}` : ''].filter(Boolean).join(' · '),
-    consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
-    mp: 'งานที่ต้องทำของทุกระบบในที่เดียว',
-    event: evNext,
+  // each card's number and its words under the line; a card without a number keeps its words
+  const live: Partial<Record<SysId, { n?: number; w: string }>> = {
+    sales: e.can('view.sales') ? { n: owed, w: 'รายค้างติดตาม' } : { w: 'ทะเบียนบริษัท ค้นหา ติดตาม' },
+    consult: projects.length ? { n: csGoing, w: 'โครงการกำลังทำ' } : { w: 'ยังไม่มีโครงการของทีม' },
+    mp: { w: 'ยังไม่มีแผนงานของทีม' },
+    event: evRuns.length ? { n: evComing, w: 'รุ่นที่กำลังจะถึง' } : { w: 'ยังไม่มีรุ่นอบรมของทีม' },
   };
+  // Master Plan: the items of the team's real plans due by Sunday (samples are not counted)
+  if (e.can('mp.view')) {
+    const real = planServices(e, today).filter((v) => v.source === 'real');
+    if (real.some((v) => v.jobs.length)) live.mp = { n: planTodo(real, today).week.length, w: 'งานถึงกำหนดสัปดาห์นี้' };
+  }
   // การเงินรวม of this year, for the accounts that see amounts (tabs/Money.tsx)
   const be = beYear();
   const M = e.can('view.money') ? moneyYear(e.sales, csOn ? e.projects() : [], be, today) : null;
-  if (M) live.money = `ค้างรับ ${fmtN(Math.round(owedOf(M.total)))} บาท` + (M.total.late ? ` · เลยกำหนด ${fmtN(Math.round(M.total.late))}` : '');
+  if (M) live.money = { n: Math.round(owedOf(M.total)), w: 'บาทค้างรับ' };
 
   // today and tomorrow across the systems: the calendar's items, then this account's consulting tasks late or due by tomorrow
   const tmr = addDays(today, 1);
@@ -97,99 +132,127 @@ export function Home() {
   const payLate = M ? M.follow.filter((x) => x.status === 'late') : [];
   const nItems = csItems.length + payDue.length + (payLate.length ? 1 : 0) + days.reduce((n, x) => n + x.items.length, 0);
 
+  // the band on top (owner's pick A, Dec 8 2569: "ทำให้ปังๆ"): the date, a greeting for the time of day, how many things wait
+  // today, and the numbers that matter today, each only for the accounts that see it
+  const todayN = csItems.filter((x) => x.t.end <= today).length + payDue.filter((x) => x.due === today).length + (payLate.length ? 1 : 0) + days[0].items.length;
+  const kpis: { n: number; unit?: string; w: string; late?: boolean }[] = [];
+  if (plan) kpis.push({ n: todays.length, w: 'นัดวันนี้' });
+  if (e.can('view.sales')) kpis.push({ n: owed, unit: 'ราย', w: 'ค้างติดตาม' });
+  if (csOn && projects.length) kpis.push({ n: csLate, unit: 'งาน', w: 'งานเลยกำหนด', late: csLate > 0 });
+  if (M) kpis.push({ n: Math.round(owedOf(M.total)), w: 'ค้างรับ (บาท)' });
+  // today and tomorrow side by side, each from every system
+  const csRow = (x: (typeof csItems)[number]) => {
+    const late = x.t.end < today && x.p.status !== 'hold';
+    return (
+      <button key={x.p.id + x.t.wbs} type="button" className="hm-it" onClick={() => go('consult', { csPage: 'mine' })}>
+        <span className={'hm-it-tm cs' + (late ? ' late' : '')}>{late ? 'เลยกำหนด' : x.t.end === today ? 'วันนี้' : 'พรุ่งนี้'}</span>
+        <span className="hm-it-t"><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} · {dueWords(x.t.end, today)} · ที่ปรึกษา</small></span>
+      </button>
+    );
+  };
+  const payRow = (x: (typeof payDue)[number]) => (
+    <button key={x.id} type="button" className="hm-it" onClick={() => (e.can('view.sales') ? set({ deal: x.deal.id, dpPlan: '' }) : go('money'))}>
+      <span className="hm-it-tm money">รับเงิน</span>
+      <span className="hm-it-t"><b>{x.deal.client}</b><small>{x.code || 'ค้างรับ'} · {fmtN(Math.round(x.amt))} บาท · การเงินรวม</small></span>
+    </button>
+  );
+  const dayRow = (d: string) => (x: (typeof days)[number]['items'][number]) => {
+    const t = (
+      <>
+        <span className={'hm-it-tm' + (x.tgo ? ' tgo' : x.deal ? ' rc' : '')}>{x.tm}</span>
+        <span className="hm-it-t"><b>{x.t}</b><small>{x.sub}{x.tgo ? '' : ' · งานขาย'}</small></span>
+      </>
+    );
+    if (x.tgo) return <div key={x.k} className="hm-it">{t}</div>;
+    if (x.deal) return <button key={x.k} type="button" className="hm-it" onClick={() => set({ deal: x.deal })}>{t}</button>;
+    return <button key={x.k} type="button" className="hm-it" onClick={() => go('plan', planDayLink(d))}>{t}</button>;
+  };
+  const cols = [
+    {
+      d: today, h: 'วันนี้',
+      rows: [
+        ...csItems.filter((x) => x.t.end <= today).map(csRow),
+        ...(payLate.length ? [
+          <button key="pay-late" type="button" className="hm-it" onClick={() => go('money')}>
+            <span className="hm-it-tm money late">เลยกำหนด</span>
+            <span className="hm-it-t"><b>เลยกำหนดรับ {fmtN(payLate.length)} งวด</b><small>รวม {fmtN(Math.round(payLate.reduce((a, x) => a + x.amt, 0)))} บาท · การเงินรวม</small></span>
+          </button>,
+        ] : []),
+        ...payDue.filter((x) => x.due === today).map(payRow),
+        ...days[0].items.map(dayRow(today)),
+      ],
+    },
+    {
+      d: tmr, h: 'พรุ่งนี้',
+      rows: [...csItems.filter((x) => x.t.end === tmr).map(csRow), ...payDue.filter((x) => x.due === tmr).map(payRow), ...days[1].items.map(dayRow(tmr))],
+    },
+  ];
+
   return (
     <div className="hm hm-portal">
-      <header className="hm-hello">
-        <div>
-          <h1 id="page-title">{me ? `สวัสดี คุณ${me}` : 'สวัสดี'}</h1>
-          <span className="hm-bar" aria-hidden="true" />
-          <p>{isoTh(today)} · วันนี้จะทำงานส่วนไหน เลือกระบบงานได้เลย</p>
+      <header className="hm-hero">
+        <div className="hm-hero-t">
+          <span className="hm-date">{longDate(today)}</span>
+          <h1 id="page-title">{greet()}{me ? ` คุณ${me}` : ''}</h1>
+          <p>{todayN ? `วันนี้มี ${fmtN(todayN)} เรื่องรอคุณ จากทุกระบบ` : 'วันนี้ยังไม่มีนัดหรืองานถึงกำหนด เลือกระบบงานได้เลย'}</p>
         </div>
+        {kpis.length > 0 && (
+          <dl className="hm-kpis" data-n={kpis.length} style={{ '--n': kpis.length } as React.CSSProperties}>
+            {kpis.map((k) => (
+              <div key={k.w} className={'hm-kpi' + (k.late ? ' late' : '')}>
+                <dt>{k.w}</dt>
+                <dd><CountUp n={k.n} />{k.unit && <small>{k.unit}</small>}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </header>
+
+      <div className="hm-sys-h">
+        <h2>ระบบงาน</h2>
         <span className="hm-links">
           <button type="button" className="lnk" onClick={() => go('news')}>มีอะไรใหม่</button>
           <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
         </span>
-      </header>
-
+      </div>
       <section className="hm-sys" aria-label="ระบบงาน">
-        {SYSTEMS.map((x) => {
+        {SYSTEMS.map((x, i) => {
           const st = sysState(e, x.key);
+          const lv = live[x.key];
+          const words = st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : null;
           const body = (
             <>
-              <span className="hm-ic"><Icon name={st === 'locked' ? 'lock' : x.icon} /></span>
+              <span className="hm-ic" style={st === 'open' || st === 'link' ? { background: x.color } : undefined}><Icon name={st === 'locked' ? 'lock' : x.icon} /></span>
               <b>{x.name}</b>
               <span className="hm-sub">{phrases(x.sub)}</span>
               <span className="hm-live">
-                {phrases(st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : live[x.key] || 'เปิดระบบ')}
+                <span className="hm-lv">{words != null ? phrases(words) : lv?.n != null ? <><em className="hm-n"><CountUp n={lv.n} /></em>{phrases(lv.w)}</> : phrases(lv?.w || 'เปิดระบบ')}</span>
               </span>
             </>
           );
-          if (st === 'open') return <button key={x.key} type="button" className={'hm-tile ' + x.key} onClick={() => openSys(x)}>{body}</button>;
-          if (st === 'link') return <a key={x.key} className={'hm-tile ' + x.key} href={VVB_URL} target="_blank" rel="noopener">{body}</a>;
-          if (st === 'locked' && admin) return <a key={x.key} className="hm-tile locked" href={scriptGuide(x.key)} target="_blank" rel="noopener noreferrer">{body}</a>;
-          if (st === 'locked' && canAsk) return <button key={x.key} type="button" className="hm-tile locked" onClick={() => openSys(x)}>{body}</button>;
-          return <div key={x.key} className={'hm-tile ' + (st === 'locked' ? 'locked' : 'soon')}>{body}</div>;
+          const sty = { '--i': i } as React.CSSProperties;
+          if (st === 'open') return <button key={x.key} type="button" style={sty} className={'hm-tile ' + x.key} onClick={() => openSys(x)}>{body}</button>;
+          if (st === 'link') return <a key={x.key} style={sty} className={'hm-tile ' + x.key} href={VVB_URL} target="_blank" rel="noopener">{body}</a>;
+          if (st === 'locked' && admin) return <a key={x.key} style={sty} className="hm-tile locked" href={scriptGuide(x.key)} target="_blank" rel="noopener noreferrer">{body}</a>;
+          if (st === 'locked' && canAsk) return <button key={x.key} type="button" style={sty} className="hm-tile locked" onClick={() => openSys(x)}>{body}</button>;
+          return <div key={x.key} style={sty} className={'hm-tile ' + (st === 'locked' ? 'locked' : 'soon')}>{body}</div>;
         })}
       </section>
 
       <div className="hm-main">
-        <section className="card hm-card" aria-labelledby="hm-day2-t">
+        <section className="card hm-card hm-agenda" aria-labelledby="hm-day2-t">
           <div className="hm-sec">
             <h2 id="hm-day2-t">วันนี้และพรุ่งนี้</h2>
             <span className="hm-note">{nItems ? `${fmtN(nItems)} รายการ จากทุกระบบ` : 'รวมจากทุกระบบ'}</span>
           </div>
-          {csItems.length > 0 && (
-            <div className="hm-grp">
-              <h3>งานที่ปรึกษาของฉัน</h3>
-              {csItems.map((x) => {
-                const late = x.t.end < today && x.p.status !== 'hold';
-                return (
-                  <button key={x.p.id + x.t.wbs} type="button" className="hm-x cs" onClick={() => go('consult', { csPage: 'mine' })}>
-                    <span className="hm-x-t"><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name}</small></span>
-                    <span className="hm-tag cs">ที่ปรึกษา</span>
-                    <span className={'hm-x-due' + (late ? ' late' : '')}>{dueWords(x.t.end, today)}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-          {(payDue.length > 0 || payLate.length > 0) && (
-            <div className="hm-grp">
-              <h3>รับเงิน</h3>
-              {payLate.length > 0 && (
-                <button type="button" className="hm-x money" onClick={() => go('money')}>
-                  <span className="hm-x-t"><b>เลยกำหนดรับ {fmtN(payLate.length)} งวด</b><small>รวม {fmtN(Math.round(payLate.reduce((a, x) => a + x.amt, 0)))} บาท · ดูได้ที่การเงินรวม</small></span>
-                  <span className="hm-tag money">การเงิน</span>
-                  <span className="hm-x-due late">เลยกำหนด</span>
-                </button>
-              )}
-              {payDue.map((x) => (
-                <button key={x.id} type="button" className="hm-x money" onClick={() => (e.can('view.sales') ? set({ deal: x.deal.id, dpPlan: '' }) : go('money'))}>
-                  <span className="hm-x-t"><b>{x.deal.client}</b><small>{x.code || 'ค้างรับ'} · {fmtN(Math.round(x.amt))} บาท</small></span>
-                  <span className="hm-tag money">การเงิน</span>
-                  <span className="hm-x-due">ครบกำหนด{x.due === today ? 'วันนี้' : 'พรุ่งนี้'}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {days.map(({ d, items }) => (
-            <div className="hm-grp" key={d}>
-              <h3>{d === today ? 'วันนี้' : 'พรุ่งนี้'} · {WD[dow(d)]} {dmTh(d)}</h3>
-              {items.length ? items.map((x) => {
-                const tag = x.tgo ? <span className="hm-tag tgo">TGO</span> : <span className="hm-tag sales">งานขาย</span>;
-                const t = (
-                  <>
-                    <span className="hm-x-t"><b>{x.t}</b><small>{x.sub}</small></span>
-                    {tag}
-                    <span className="hm-x-due">{x.tm}</span>
-                  </>
-                );
-                if (x.tgo) return <div key={x.k} className="hm-x tgo">{t}</div>;
-                if (x.deal) return <button key={x.k} type="button" className="hm-x sales" onClick={() => set({ deal: x.deal })}>{t}</button>;
-                return <button key={x.k} type="button" className="hm-x sales" onClick={() => go('plan', planDayLink(d))}>{t}</button>;
-              }) : <p className="hm-empty">{plan ? 'ไม่มีนัดหรือกำหนดการ' : 'ไม่มีกำหนดการ TGO'}</p>}
-            </div>
-          ))}
+          <div className="hm-cols">
+            {cols.map((c) => (
+              <div key={c.d} className="hm-col">
+                <h3>{c.h}<span>{WD[dow(c.d)]} {dmTh(c.d)}</span></h3>
+                {c.rows.length ? c.rows : <p className="hm-empty">{plan ? 'ไม่มีนัดหรือกำหนดการ' : 'ไม่มีกำหนดการ TGO'}</p>}
+              </div>
+            ))}
+          </div>
         </section>
       </div>
 
@@ -210,20 +273,23 @@ export function Home() {
               <h2 id="hm-money-t">การเงินรวม ปี {be}</h2>
               <button type="button" className="lnk" onClick={() => go('money')}>เปิด</button>
             </div>
-            <div className="hm-mini"><span>มูลค่างานที่ได้</span><b>{fmtN(Math.round(M.total.value))}</b></div>
-            <span className="mn-split" aria-hidden="true">
-              {KINDS.map((k) => (M.total.value && M.kinds[k.k].value > 0 ? <i key={k.k} style={{ width: `${(M.kinds[k.k].value / M.total.value) * 100}%`, background: k.color }} /> : null))}
+            <dl className="hm-m3">
+              <div><dt>มูลค่างานที่ได้</dt><dd>{fmtN(Math.round(M.total.value))}</dd></div>
+              <div><dt>รับเงินแล้ว</dt><dd>{fmtN(Math.round(M.total.got))}</dd></div>
+              <div className={M.total.late ? 'late' : ''}><dt>ค้างรับ</dt><dd>{fmtN(Math.round(owedOf(M.total)))}</dd></div>
+            </dl>
+            <span className="hm-got" aria-hidden="true"><i style={{ width: `${M.total.value ? Math.min(100, (M.total.got / M.total.value) * 100) : 0}%` }} /></span>
+            <span className="hm-note">
+              {M.total.value ? `รับแล้ว ${fmtN(Math.round((M.total.got / M.total.value) * 100))}% ของมูลค่างานปีนี้` : 'ปีนี้ยังไม่มีมูลค่างาน'}
+              {M.total.late ? ` · เลยกำหนด ${fmtN(Math.round(M.total.late))} บาท` : ''}
             </span>
-            <div className="hm-key" aria-hidden="true">{KINDS.map((k) => <span key={k.k}><i style={{ background: k.color }} />{k.name}</span>)}</div>
-            <div className="hm-mini"><span>รับเงินแล้ว</span><b>{fmtN(Math.round(M.total.got))}</b></div>
-            <div className={'hm-mini' + (M.total.late ? ' late' : '')}><span>ค้างรับ{M.total.late ? ` · เลยกำหนด ${fmtN(Math.round(M.total.late))}` : ''}</span><b>{fmtN(Math.round(owedOf(M.total)))}</b></div>
           </section>
         )}
 
         {plan && (
           <section className="card hm-card" aria-labelledby="hm-cal-t">
             <div className="hm-sec">
-              <h2 id="hm-cal-t">{TH_M[mm - 1]} {yy + 543}</h2>
+              <h2 id="hm-cal-t">{MONTHS[mm - 1]} {yy + 543}</h2>
               <span className="hm-note">{monthN ? `นัดเดือนนี้ ${fmtN(monthN)}` : 'เดือนนี้ยังไม่มีนัด'}</span>
             </div>
             <div className="hm-cal">
