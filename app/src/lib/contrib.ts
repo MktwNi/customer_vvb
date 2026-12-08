@@ -368,11 +368,14 @@ export function rateEntry(u: Pick<UnitRec, 'rates'>, iso: string): UnitRate | nu
   return hit;
 }
 /** The rate (%) for money received on `iso` of a job with `services`: a service's own rate replaces the unit's
- *  (the highest when several match); null = no commission. */
+ *  (the highest when several match); null = no commission. A verification service of one standard (VVB-CFO,
+ *  VVB-CFP, VVB-T-VER) with no rate of its own takes VVB's, so a unit's VVB rate covers them until one is set. */
+/** A service's own rate in an entry (a VVB-… one without its own: VVB's); undefined for none. */
+export const svcRate = (e: UnitRate, x: string): number | undefined => e.svc?.[x] ?? (/^vvb-/i.test(x.trim()) ? e.svc?.['VVB'] : undefined);
 export function rateOn(u: Pick<UnitRec, 'rates'>, iso: string, services: string[] = []): number | null {
   const e = rateEntry(u, iso);
   if (!e) return null;
-  const svc = services.map((x) => e.svc?.[x]).filter((x): x is number => x != null);
+  const svc = services.map((x) => svcRate(e, x)).filter((x): x is number => x != null);
   return svc.length ? Math.max(...svc) : e.r;
 }
 /** Whether a unit pays commission at all (now): a rate of its own or by service. */
@@ -540,7 +543,7 @@ export function rateParts(row: Pick<CommRow, 'unit' | 'items'>): RatePart[] {
     p.comm += x.comm;
     const e = row.unit ? rateEntry(row.unit, x.line.date) : null;
     if (e && !p.from.includes(e.from)) p.from.push(e.from);
-    const s = x.rate != null && e?.svc ? x.deal.service.find((k) => e.svc![k] === x.rate) : undefined;
+    const s = x.rate != null && e?.svc ? x.deal.service.find((k) => svcRate(e, k) === x.rate) : undefined;
     if (s && e!.r !== x.rate && !p.svc.includes(s)) p.svc.push(s);
   }
   return [...by.values()]

@@ -6,6 +6,7 @@ import { newPlan, planSpan, teamRoles, templateList, templateOf, type Team, type
 import { TeamPicker } from './ConsultTeam';
 import { dealMoney, dealResult, jobServices, type Deal, type SalesState } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
+import { isVvb } from '../lib/svcType';
 import type { GccEngine } from '../lib/engine';
 import { addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 
@@ -16,11 +17,11 @@ const nextMonday = (iso: string) => {
 };
 
 /** Jobs won in the Sales Tracker (YES), still open and not made into a project yet: a project starts from one. A
- *  verification (VVB) or a training (Course Training only) is no consulting job (lib/money.ts KIND_RULE); one with no
+ *  verification (VVB, VVB-CFO, …) or a training (Course Training only) is no consulting job (lib/money.ts KIND_RULE); one with no
  *  service yet may be. */
 const consultable = (s: SalesState, d: Deal) => {
   const sv = jobServices(s, d).map((x) => x.trim().toUpperCase()).filter(Boolean);
-  return !sv.includes('VVB') && !(sv.length && sv.every((x) => x === 'COURSE TRAINING'));
+  return !isVvb(sv) && !(sv.length && sv.every((x) => x === 'COURSE TRAINING'));
 };
 export function wonWaiting(e: GccEngine): Deal[] {
   const used = new Set(e.projects().map((p) => p.deal).filter(Boolean));

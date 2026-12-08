@@ -33,11 +33,11 @@ describe('the names the picker offers', () => {
     expect(usedServices(s)).toEqual(['CFO', 'Net Zero Workshop', 'CFP']);
   });
 
-  it('svcChoices: the team list, then every service the jobs hold that the list lacks', () => {
+  it('svcChoices: the team list, the verification services, then every service the jobs hold that the list lacks', () => {
     const s = emptySales();
     s.cfg = { ...s.cfg, services: ['CFO', 'T-VER'] };
-    deal(s, 'a', { service: ['Carbon Label Review', 't-ver'] });
-    expect(svcChoices(s)).toEqual(['CFO', 'T-VER', 'Carbon Label Review']);
+    deal(s, 'a', { service: ['Carbon Label Review', 't-ver', 'vvb-cfo'] });
+    expect(svcChoices(s)).toEqual(['CFO', 'T-VER', 'VVB', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER', 'Carbon Label Review']);
   });
 });
 

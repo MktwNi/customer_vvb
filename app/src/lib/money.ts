@@ -1,6 +1,7 @@
 import { beOf, cashLines, cashYear, dealMoney, dealResult, jobServices, jointRole, planOf, type CashLine, type Deal, type LineView, type SalesState } from './sales';
 import { expLines, expYear } from './expenseMoney';
 import type { ProjRec } from './consult';
+import { isVvb } from './svcType';
 
 /**
  * การเงินรวม (owner, Dec 2569: "ยอดเงินหรืออะไรเอามารวมกัน แต่ตอนทำงานให้ทำแยกกัน", layout 1): the money of every job of the
@@ -17,13 +18,13 @@ export const KINDS: { k: JobKind; name: string; color: string }[] = [
   { k: 'vv', name: 'งานทวนสอบ', color: '#B45309' },
   { k: 'tr', name: 'อบรมและอื่น ๆ', color: '#1F5BD8' },
 ];
-export const KIND_RULE = 'แบ่งจากบริการของงานใน Sales Tracker: VVB เป็นงานทวนสอบ, Course Training และงานที่ไม่ได้ระบุบริการเป็นอบรมและอื่น ๆ, บริการอื่นทั้งหมดและงานที่เป็นโครงการที่ปรึกษาเป็นงานที่ปรึกษา';
+export const KIND_RULE = 'แบ่งจากบริการของงานใน Sales Tracker: VVB, VVB-CFO, VVB-CFP และ VVB-T-VER เป็นงานทวนสอบ, Course Training และงานที่ไม่ได้ระบุบริการเป็นอบรมและอื่น ๆ, บริการอื่นทั้งหมดและงานที่เป็นโครงการที่ปรึกษาเป็นงานที่ปรึกษา';
 
 /** The kind of a job: one a consulting project is made from is consulting; else by its services (KIND_RULE). */
 export function jobKind(s: SalesState, d: Deal, linked: Set<string>): JobKind {
   if (linked.has(d.id)) return 'cs';
   const sv = jobServices(s, d).map((x) => x.trim().toUpperCase()).filter(Boolean);
-  if (sv.includes('VVB')) return 'vv';
+  if (isVvb(sv)) return 'vv';
   if (sv.some((x) => x !== 'COURSE TRAINING')) return 'cs';
   return 'tr';
 }
