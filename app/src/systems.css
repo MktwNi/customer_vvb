@@ -183,15 +183,6 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
   .shell.has-bar .uat-badge{bottom:calc(72px + env(safe-area-inset-bottom))}
 }
 
-/* back to หน้าแรก from a page with no menu (components/Header.tsx) */
-.tb-back{cursor:pointer;flex:none;display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px 0 12px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--link);font:inherit;font-size:var(--fs-body)}
-.tb-back svg{width:18px;height:18px}
-@media (hover:hover){.tb-back:hover{background:var(--tint)}}
-.tb-back:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-@media (max-width:900px){
-  .tb-back{height:38px;padding:0 12px 0 10px;background:transparent;color:#fff;border-color:rgba(255,255,255,.55)}
-  .tb-back:focus-visible{outline-color:#fff}
-}
 /* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม · Cashflow) */
 .mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
 .mn-tabs{margin-top:calc(var(--sp-4) * -0.5)}
