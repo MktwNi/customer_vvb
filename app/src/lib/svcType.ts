@@ -42,13 +42,20 @@ export const SVC_TYPES: readonly SvcType[] = Object.freeze(
     { id: 'cfo', n: 'CFO', d: 'คาร์บอนฟุตพริ้นท์องค์กร', ink: '#1E4BAF', tint: '#EAF0FC', mark: '#2F6BD6', svc: ['CFO', 'CF'] },
     { id: 'cfp', n: 'CFP', d: 'คาร์บอนฟุตพริ้นท์ผลิตภัณฑ์', ink: '#056E64', tint: '#E1F3F0', mark: '#14A08C', svc: ['CFP'] },
     { id: 'con', n: 'ที่ปรึกษา', d: 'งานที่ปรึกษา', ink: '#6236A8', tint: '#F1EBFA', mark: '#7E57C9', svc: ['LESS', 'Program Development'] },
-    { id: 'vvb', n: 'ทวนสอบ', d: 'งานทวนสอบ (VVB)', ink: '#952866', tint: '#FAE9F2', mark: '#B83686', svc: ['VVB'] },
+    { id: 'vvb', n: 'ทวนสอบ', d: 'งานทวนสอบ (VVB)', ink: '#952866', tint: '#FAE9F2', mark: '#B83686', svc: ['VVB', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER'] },
     { id: 'plt', n: 'แพลตฟอร์ม', d: 'ใช้แพลตฟอร์มของเรา', ink: '#00627A', tint: '#DDF3F8', mark: '#119CBC', svc: ['GCT'] },
     { id: 'tvr', n: 'T-VER', d: 'โครงการคาร์บอนเครดิต T-VER', ink: '#2F6E2C', tint: '#E7F3E5', mark: '#3E8E2E', svc: ['T-VER', 'CC'] },
     { id: 'oth', n: 'อื่นๆ', d: 'บริการที่ไม่อยู่ในหกประเภท เช่น Course Training หรือ CF-EVENT', ink: '#475069', tint: '#EEF1F7', mark: '#5F6984', svc: [] },
     { id: 'none', n: 'ยังไม่ระบุประเภท', d: 'ยังไม่มีงานใน Sales Tracker หรืองานยังไม่ได้เลือก Services', ink: '#5E6680', tint: '#F6F7FA', mark: '#8A92A6', svc: [] },
   ].map((x) => Object.freeze({ ...x, svc: Object.freeze(x.svc) }) as SvcType),
 );
+/** The verification services every team is offered (owner, Dec 2569: "ทวนสอบ ... จะมีทวนสอบ CFO CFP T-VER ด้วย"),
+ *  one per standard verified. Plain VVB names none ("ไม่ต้องมี VVB อันแรกสิครับเพราะไม่มีหมวดหมู่"): it is still
+ *  ทวนสอบ for a job that holds it, and listed only on such a job (OLD_VVB). */
+export const VVB_SERVICES: readonly string[] = Object.freeze(['VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
+export const OLD_VVB = 'VVB';
+/** Does a job with these services count as verification (งานทวนสอบ: lib/money.ts KIND_RULE)? */
+export const isVvb = (svc: readonly string[]) => svc.some((x) => typeOfService(x) === 'vvb');
 const BY_ID = new Map(SVC_TYPES.map((t) => [t.id, t]));
 const ORDER = new Map(SVC_TYPES.map((t, i) => [t.id, i]));
 /** A type by id (an unknown one reads as อื่นๆ). */

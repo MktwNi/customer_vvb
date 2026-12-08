@@ -12,6 +12,9 @@ import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import { svcChoices, svcClean, svcKey } from './jobs';
 import { DEFAULT_SERVICES } from './sales';
+import { VVB_SERVICES } from './svcType';
+// what the picker lists before the jobs' own names: the team's list and the verification services
+const OFFERED = svcClean([...DEFAULT_SERVICES, ...VVB_SERVICES]).filter((x) => x !== 'VVB');
 import { CV, type Role } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
 
@@ -127,7 +130,7 @@ describe('the names a job holds are listed for every job; the team list is not w
     expect(L.e.sales.deals[d1.id].service).toEqual(['CFO', 'Net Zero Workshop']);
 
     // another job, another account: the name is offered; the team's list is unchanged
-    const offered = [...DEFAULT_SERVICES, 'Net Zero Workshop'];
+    const offered = [...OFFERED, 'Net Zero Workshop'];
     expect(svcChoices(L.e.sales)).toEqual(offered);
     expect(svcChoices(S.e.sales)).toEqual(offered);
     expect(L.e.sales.deals[d2.id].service).toEqual([]);
@@ -175,8 +178,8 @@ describe('the names a job holds are listed for every job; the team list is not w
     for (const t of [L, S, O]) expect([...t.e.sales.deals[d.id].service].sort()).toEqual(['CFO', 'Carbon Label Review', 'Lab Audit']);
     // the team's list first, then the names the jobs hold (in the order the job stores them)
     const offered = svcChoices(O.e.sales);
-    expect(offered.slice(0, DEFAULT_SERVICES.length)).toEqual(DEFAULT_SERVICES);
-    expect(offered.slice(DEFAULT_SERVICES.length).sort()).toEqual(['Carbon Label Review', 'Lab Audit']);
+    expect(offered.slice(0, OFFERED.length)).toEqual(OFFERED);
+    expect(offered.slice(OFFERED.length).sort()).toEqual(['Carbon Label Review', 'Lab Audit']);
   });
 
   it('two accounts add one name in two spellings to a job before either syncs: the job, the picker and the CSV name it once', async () => {

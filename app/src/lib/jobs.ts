@@ -19,6 +19,7 @@
  * Pure functions only (no engine, no DOM).
  */
 import { norm } from './core';
+import { OLD_VVB, VVB_SERVICES } from './svcType';
 import { docNoKey, docsOf, jobServices, jointRole, placeholderName, svcKey, type Deal, type SalesState } from './sales';
 
 export const SVC_LABEL = 'บริการ';
@@ -67,8 +68,14 @@ export function svcOptions(team: readonly string[], used: readonly string[]): st
 export function usedServices(s: SalesState): string[] {
   return svcClean(Object.values(s.deals).flatMap((d) => d.service ?? []));
 }
-/** What the service picker offers for the tracker `s`: the team's list with every service its jobs hold. */
-export const svcChoices = (s: SalesState) => svcOptions(s.cfg.services, usedServices(s));
+/** What the service picker offers for the tracker `s`: the team's list, the verification services (lib/svcType.ts
+ *  VVB_SERVICES: offered whatever the team's list holds, so ทวนสอบ CFO, CFP and T-VER need no setting) and every
+ *  service its jobs hold. Plain VVB is left out (it names no standard): the picker still lists it on a job that
+ *  holds it (SvcPick adds the job's own), so it can be taken off there. */
+export const svcChoices = (s: SalesState) => {
+  const old = svcKey(OLD_VVB);
+  return svcOptions([...s.cfg.services, ...VVB_SERVICES], usedServices(s)).filter((x) => svcKey(x) !== old);
+};
 
 /** The picker's add field (components/SvcChips.tsx SvcPick), in words. */
 export const SVC_ADD = Object.freeze({
