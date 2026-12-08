@@ -3,7 +3,7 @@
  * out by hand from the fixture below.
  */
 import { describe, expect, it } from 'vitest';
-import { bizOverview, lineOf, NO_SERVICE, type BizSrc } from './bizOverview';
+import { bizOverview, lineOf, NO_SERVICE, servicesByLine, type BizSrc } from './bizOverview';
 import { emptySales, newDeal, type Deal, type SalesState } from './sales';
 import { makeProject, recToProject, type ProjStatus } from './consult';
 import type { Run } from './event';
@@ -103,5 +103,21 @@ describe('bizOverview', () => {
     expect(z.total).toMatchObject({ sell: 0, doing: 0, done: 0, fc: 0, ac: 0 });
     expect(z.lines.map((l) => l.key)).toEqual(['verify', 'consult', 'train']);
     expect(z.active).toEqual([]);
+  });
+});
+
+describe('ลูกค้าตามบริการ by line (Sales Tracker Dashboard)', () => {
+  it('groups services into ทวนสอบ, ที่ปรึกษา, อบรม; a customer once per line; empty lines left out', () => {
+    const s = tracker();
+    // a customer that lists two consulting services and one verification service
+    s.deals.dX = newDeal({ id: 'dX', year: YEAR, section: 'Partner', order: 99, client: 'Company X', service: ['CFO', 'T-VER', 'VVB-T-VER'] }, 'ทดสอบ', '2026-09-01T05:00:00.000Z');
+    const g = servicesByLine(s, Object.values(s.deals));
+    expect(g.map((x) => [x.key, x.n])).toEqual([['verify', 3], ['consult', 4], ['train', 1]]);
+    expect(g[0].rows).toEqual([['VVB-CFO', 2], ['VVB-T-VER', 1]]);
+    expect(g[1].rows).toEqual([['CFO', 3], ['CFP', 1], ['T-VER', 1]]);
+    expect(g[2].rows).toEqual([['Course Training', 1]]);
+  });
+  it('says nothing for no customers', () => {
+    expect(servicesByLine(tracker(), [])).toEqual([]);
   });
 });

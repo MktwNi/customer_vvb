@@ -22,6 +22,7 @@ import { payIn, payMonthCounts } from '../lib/cashUi';
 import { customersOf, jobServices, jointAttr, jointCashLines, jointRole } from '../lib/sales';
 import { JobSvc } from '../components/SvcChips';
 import { workCardRows, workCardSub } from '../lib/workUi';
+import { servicesByLine, type SvcGroup } from '../lib/bizOverview';
 import { shareOf } from '../lib/joint';
 // units, % contribution and commission (package dash, items 8 and 9b)
 import { commPeriod0, unitQuarters, unitsOf, type CommPeriod } from '../lib/contrib';
@@ -58,6 +59,31 @@ function Bars({ items, fmt = fmtN, unit = '', keepZero }: { items: [string, numb
           <span className="sd-bar-t"><i style={{ width: `${Math.max(2, (v / max) * 100)}%` }} /></span>
           <span className="sd-bar-v">{fmt(v)}{unit}</span>
         </div>
+      ))}
+    </div>
+  );
+}
+
+/** ลูกค้าตามบริการ by line (lib/bizOverview.ts servicesByLine): a heading per line with its customers, its services'
+ *  bars under it, every bar on one scale so the lines compare. */
+function SvcGroups({ groups }: { groups: SvcGroup[] }) {
+  if (!groups.length) return <span className="sd-muted">ยังไม่มีข้อมูล</span>;
+  const max = Math.max(1, ...groups.flatMap((g) => g.rows.map((r) => r[1])));
+  return (
+    <div className="sd-svcg">
+      {groups.map((g) => (
+        <section key={g.key} aria-label={g.name}>
+          <h4 className="sd-svcg-h"><span>{g.name}</span><span>{fmtN(g.n)} ราย</span></h4>
+          <div role="list" className="sd-bars">
+            {g.rows.map(([k, v]) => (
+              <div key={k} role="listitem" title={`${k}: ${fmtN(v)}`} className="sd-bar-row">
+                <span className="sd-bar-k">{k}</span>
+                <span className="sd-bar-t"><i style={{ width: `${Math.max(2, (v / max) * 100)}%` }} /></span>
+                <span className="sd-bar-v">{fmtN(v)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
       ))}
     </div>
   );
@@ -569,6 +595,9 @@ export function SalesDash({ S, deals, today, year }: { S: SalesState; deals: Dea
           </Acc>
           <Acc title="ลูกค้าตามบริการ" sub="Services" open={!!acc.svc} onToggle={() => setAcc({ ...acc, svc: !acc.svc })}>
             <Bars items={Object.entries(st.byService)} />
+          </Acc>
+          <Acc title="ลูกค้าตามหมวดงาน" sub="แยกหมวด ทวนสอบ · ที่ปรึกษา · อบรม" open={!!acc.line} onToggle={() => setAcc({ ...acc, line: !acc.line })}>
+            <SvcGroups groups={servicesByLine(S, list)} />
           </Acc>
           <Acc title="ขั้นตอนการขาย (ตาราง)" sub="จำนวนลูกค้าที่มีวันที่หรือโน้ตในแต่ละขั้น" open={!!acc.stg} onToggle={() => setAcc({ ...acc, stg: !acc.stg })}>
             <Bars items={st.stages.map((x) => [x.th ? `${x.code} · ${x.th}` : x.code, x.n])} keepZero />
