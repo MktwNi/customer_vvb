@@ -2378,6 +2378,41 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .hp-role{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
 .hp-ans{margin:0;max-width:820px;padding:0 20px 18px;font-size:var(--fs-body);line-height:1.7;color:var(--ink-2)}
 .hp-end{margin:0;padding-top:16px;border-top:1px solid var(--line);font-size:var(--fs-sec);color:var(--muted);line-height:1.6}
+/* วิดีโอสอน (components/HelpVideos.tsx): the player, which stays in view on wide screens while the list scrolls and is
+   never so wide that what it plays and its title cannot be seen together, and the clips by system: the one playing
+   marked like the current menu item, the watched ones with a ✓. */
+.hpv{display:grid;grid-template-columns:minmax(0,min(960px,calc((100vh - 300px) * 16 / 9))) minmax(300px,1fr);gap:16px;align-items:start}
+.hpv-play{position:sticky;top:calc(var(--sticky-top) + 16px);scroll-margin-top:calc(var(--sticky-top) + 16px);overflow:hidden}
+.hpv-vid{display:block;width:100%;aspect-ratio:16/9;background:#141A33}
+.hpv-info{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;padding:14px 20px 16px}
+.hpv-what{flex:1 1 260px;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hpv-meta{font-size:var(--fs-sec);color:var(--muted);line-height:1.5;font-variant-numeric:tabular-nums}
+.hpv-t{margin:0;font-size:var(--fs-card);font-weight:500;line-height:1.4;color:var(--ink)}
+.hpv-c{margin:0;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
+.hpv-nav{flex:none;display:flex;align-items:center;gap:8px}
+.hpv-list{padding:4px 0 6px}
+.hpv-sum{display:flex;align-items:baseline;justify-content:space-between;gap:2px 12px;flex-wrap:wrap;padding:12px 20px 12px}
+.hpv-sum-t{font-size:var(--fs-body);font-weight:500;color:var(--ink);line-height:1.5}
+.hpv-prog{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5;font-variant-numeric:tabular-nums}
+.hpv-sum-s{flex-basis:100%;font-size:var(--fs-sec);color:var(--muted);line-height:1.5}
+.hpv-g{border-top:1px solid var(--divider)}
+.hpv-gh{margin:0;padding:12px 20px 4px;font-size:var(--fs-meta);font-weight:400;color:var(--muted);line-height:1.4}
+.hpv-ol{list-style:none;margin:0;padding:0 8px 6px}
+.hpv-row{cursor:pointer;width:100%;display:flex;align-items:center;gap:10px;border:0;border-radius:10px;padding:7px 12px;font:inherit;font-size:var(--fs-body);line-height:1.45;color:var(--ink);text-align:left}
+.hpv-row.on{--bg:var(--tint-2);--hv:var(--hv2);color:var(--link)}
+.hpv-n{flex:none;box-sizing:border-box;width:24px;height:24px;border-radius:50%;border:1px solid var(--field);display:inline-flex;align-items:center;justify-content:center;font-size:var(--fs-meta);color:var(--muted);font-variant-numeric:tabular-nums}
+.hpv-row.on .hpv-n{border-color:var(--link);color:var(--link)}
+.hpv-n.done,.hpv-row.on .hpv-n.done{border-color:transparent;background:var(--ok-bg);color:var(--ok)}
+.hpv-n svg{width:14px;height:14px}
+.hpv-rt{flex:1;min-width:0}
+.hpv-d{flex:none;font-size:var(--fs-sec);color:var(--muted);font-variant-numeric:tabular-nums}
+@media (max-width:900px){
+  .hpv{grid-template-columns:minmax(0,1fr)}
+  .hpv-play{position:static}
+  .hpv-info{padding:12px 16px 14px}
+  .hpv-sum{padding:12px 16px}
+  .hpv-gh{padding:12px 16px 4px}
+}
 /* over the sign-in screens */
 .hp-ov{position:fixed;inset:0;z-index:70;overflow-y:auto;overscroll-behavior:contain;background:var(--frame);color:var(--ink);font-size:var(--fs-body);outline:none}
 .hp-ov-bar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:10px max(24px,calc((100% - 1052px) / 2));background:var(--card);border-bottom:1px solid var(--line)}
@@ -2385,6 +2420,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .hp.in-ov .hp-head{justify-content:flex-start}
 .hp-ov-main{max-width:1100px;margin:0 auto;padding:20px 24px 56px}
 .hp-ov :is(.hp-t,.hp-sec){scroll-margin-top:80px}
+.hp-ov .hpv-play{top:80px;scroll-margin-top:80px}
 @media (max-width:900px){
   .hp{gap:24px}
   .hp-head{align-items:stretch}

@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import type { Tab } from '../state';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, searchHelp, type HelpFaq, type HelpTopic } from '../lib/helpContent';
 import { CONFIG } from '../lib/constants';
-import { PageHead, SectionHead } from './ui';
+import { PageHead, SectionHead, Segmented } from './ui';
+import { HelpVideos } from './HelpVideos';
+import { siteTutorials, type Tutorial } from '../lib/tutorials';
 import { Icon } from './icons';
 import { isTopDialog, useDialog } from './useDialog';
 
@@ -21,14 +23,19 @@ export interface HelpProps {
   overlay?: boolean;
   /** Show the one-time team setup quick start: before signing in, and to whoever can manage the team. */
   setup?: boolean;
+  /** Whether this person sees a วิดีโอสอน clip (the systems they can open); left out, every clip of this site. */
+  videoOk?: (t: Tutorial) => boolean;
 }
+
+/** คู่มือ (to read) or วิดีโอสอน (clips). */
+type HelpView = 'read' | 'video';
 
 /** Where the reader was: kept while they visit another page ("ไปที่หน้านี้" or the menu) and come back,
  *  so they land on the topic they left, as they left it (in the app and over the sign-in screen apart).
  *  `at`: the topic ("t:id") or question ("f:id") opened or used last. */
-const saved: Record<'page' | 'ov', { q: string; open: Record<string, true>; at: string }> = {
-  page: { q: '', open: {}, at: '' },
-  ov: { q: '', open: {}, at: '' },
+const saved: Record<'page' | 'ov', { q: string; open: Record<string, true>; at: string; view: HelpView }> = {
+  page: { q: '', open: {}, at: '', view: 'read' },
+  ov: { q: '', open: {}, at: '', view: 'read' },
 };
 
 /**
@@ -36,9 +43,10 @@ const saved: Record<'page' | 'ov', { q: string; open: Record<string, true>; at: 
  * links; on phones the groups only), the quick starts, the topics by group, the FAQ and who to contact.
  * Topics and questions open one by one (closed at first: title and summary); what is open stays open
  * while searching, and while the reader is on another page. Needs no data, so it also works before
- * signing in (HelpOverlay).
+ * signing in (HelpOverlay). A switch above it all shows วิดีโอสอน instead (components/HelpVideos.tsx), the clips this
+ * person may see; typing a search goes back to the text.
  */
-export function Help({ onGo, canGo, tabName, overlay, setup }: HelpProps) {
+export function Help({ onGo, canGo, tabName, overlay, setup, videoOk }: HelpProps) {
   const pfx = 'hp' + useId().replace(/[^a-zA-Z0-9]/g, '');
   const tId = (id: string) => `${pfx}-t-${id}`;
   const fId = (id: string) => `${pfx}-f-${id}`;
@@ -47,6 +55,8 @@ export function Help({ onGo, canGo, tabName, overlay, setup }: HelpProps) {
   const rowId = (k: string) => (k.startsWith('f:') ? fId : tId)(k.slice(2));
   const keep = saved[overlay ? 'ov' : 'page'];
   const [q, setQ] = useState(keep.q);
+  const [view, setView] = useState<HelpView>(keep.view);
+  const nVideo = useMemo(() => siteTutorials().filter((t) => !videoOk || videoOk(t)).length, [videoOk]);
   const [open, setOpen] = useState<Record<string, true>>(keep.open);
   // where to go after the next render: scroll to it and give its button the keyboard (back from another
   // page: straight to the topic left, without the smooth scroll)
@@ -60,7 +70,8 @@ export function Help({ onGo, canGo, tabName, overlay, setup }: HelpProps) {
   useEffect(() => {
     keep.q = q;
     keep.open = open;
-  }, [keep, q, open]);
+    keep.view = view;
+  }, [keep, q, open, view]);
 
   useEffect(() => {
     if (!jump) return;
@@ -213,7 +224,11 @@ export function Help({ onGo, canGo, tabName, overlay, setup }: HelpProps) {
         type="search"
         className="fld"
         value={q}
-        onChange={(ev) => setQ(ev.target.value)}
+        onChange={(ev) => {
+          setQ(ev.target.value);
+          // (a search is in the text: from วิดีโอสอน it shows the topics found)
+          if (ev.target.value.trim()) setView('read');
+        }}
         onKeyDown={onSearchKey}
         placeholder="ค้นหาในคู่มือ เช่น แผนชำระ โทร"
         aria-label="ค้นหาในคู่มือ"
@@ -226,6 +241,8 @@ export function Help({ onGo, canGo, tabName, overlay, setup }: HelpProps) {
   const n = res.topics.length + res.faq.length;
   const found = [res.topics.length && `${res.topics.length} หัวข้อ`, res.faq.length && `${res.faq.length} คำถาม`].filter(Boolean).join(' และ ');
 
+  const reading = view === 'read' || nVideo === 0;
+
   return (
     <div className={'hp' + (overlay ? ' in-ov' : '')}>
       {/* (over the sign-in screen the overlay's bar says the title and the line under it) */}
@@ -234,126 +251,144 @@ export function Help({ onGo, canGo, tabName, overlay, setup }: HelpProps) {
         {search}
       </div>
 
-      {/* (always there, so a screen reader hears the count change; out of sight until there is a search) */}
-      <div className={'hp-count' + (searching ? '' : ' sr-only')}>
-        <span id={`${pfx}-count`} role="status">
-          {searching ? (n ? `พบ ${found}` : `ไม่พบหัวข้อที่ตรงกับ “${q.trim()}”`) : ''}
-        </span>
-        {searching && (
-          <button type="button" className="quiet" onClick={clear}>
-            ล้างคำค้น
-          </button>
-        )}
-      </div>
+      {nVideo > 0 && (
+        <Segmented<HelpView>
+          label="รูปแบบคู่มือ"
+          value={reading ? 'read' : 'video'}
+          onChange={setView}
+          options={[
+            { v: 'read', label: 'อ่านวิธีทำ' },
+            { v: 'video', label: 'วิดีโอสอน', n: nVideo },
+          ]}
+        />
+      )}
 
-      {searching ? (
+      {reading ? (
         <>
-          {res.topics.length > 0 && (
-            <section className="hp-sec" aria-labelledby={`${pfx}-res-h`}>
-              <SectionHead id={`${pfx}-res-h`} title="หัวข้อที่พบ" />
-              <div className="card hp-list">{res.topics.map((t) => topicRow(t, true))}</div>
-            </section>
+          {/* (always there, so a screen reader hears the count change; out of sight until there is a search) */}
+          <div className={'hp-count' + (searching ? '' : ' sr-only')}>
+            <span id={`${pfx}-count`} role="status">
+              {searching ? (n ? `พบ ${found}` : `ไม่พบหัวข้อที่ตรงกับ “${q.trim()}”`) : ''}
+            </span>
+            {searching && (
+              <button type="button" className="quiet" onClick={clear}>
+                ล้างคำค้น
+              </button>
+            )}
+          </div>
+
+          {searching ? (
+            <>
+              {res.topics.length > 0 && (
+                <section className="hp-sec" aria-labelledby={`${pfx}-res-h`}>
+                  <SectionHead id={`${pfx}-res-h`} title="หัวข้อที่พบ" />
+                  <div className="card hp-list">{res.topics.map((t) => topicRow(t, true))}</div>
+                </section>
+              )}
+              {res.faq.length > 0 && (
+                <section className="hp-sec" aria-labelledby={`${pfx}-faq-h`}>
+                  <SectionHead id={`${pfx}-faq-h`} title="คำถามที่พบบ่อย" />
+                  <div className="card hp-list">{res.faq.map(faqRow)}</div>
+                </section>
+              )}
+              {!n && <p className="hp-none">ลองคำที่สั้นลง เช่น แผนชำระ โทร รหัสผ่าน หรือกด “ล้างคำค้น” เพื่อกลับไปดูสารบัญ</p>}
+            </>
+          ) : (
+            <>
+              <section className="hp-sec" id={`${pfx}-toc`} tabIndex={-1} aria-labelledby={`${pfx}-toc-h`}>
+                {/* (phones: each group is one card that goes to its section, which lists its topics; the
+                    topics' links are for wider screens, see .hp-gc in index.css) */}
+                <SectionHead
+                  id={`${pfx}-toc-h`}
+                  title="สารบัญ"
+                  sub={
+                    <>
+                      <span className="hp-wide">กดชื่อหัวข้อเพื่ออ่านวิธีทำ</span>
+                      <span className="hp-narrow">กดหมวดเพื่อดูหัวข้อในหมวดนั้น</span>
+                    </>
+                  }
+                />
+                <div className="hp-toc">
+                  {HELP_GROUPS.map((g) => {
+                    const list = HELP_TOPICS.filter((t) => t.group === g.id);
+                    return (
+                      <div key={g.id} className="card hp-gc">
+                        <h3 className="hp-gc-h">
+                          <button type="button" className="hv-tx" onClick={() => goGroup(g.id)}>
+                            {g.name}
+                          </button>
+                        </h3>
+                        <p className="hp-gc-d">{g.desc}</p>
+                        <span className="hp-gc-n">{list.length} หัวข้อ</span>
+                        <ul className="hp-gc-l">
+                          {list.map((t) => (
+                            <li key={t.id}>
+                              <button type="button" className="lnk" onClick={() => goTopic(t.id)}>
+                                {t.title}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
+
+              <section className="hp-sec" aria-labelledby={`${pfx}-qs-h`}>
+                <SectionHead id={`${pfx}-qs-h`} title="เริ่มต้นใช้งาน" sub="กดแต่ละขั้นเพื่ออ่านวิธีทำ" />
+                <div className="hp-qs">
+                  {QUICK_STARTS.filter((s) => !s.setup || setup).map((s) => (
+                    <div key={s.id} className="card hp-qc">
+                      <h3 className="card-t">{s.title}</h3>
+                      <p className="hp-qc-who">{s.who}</p>
+                      <ol className="hp-qsteps">
+                        {s.steps.map((st, i) => (
+                          <li key={i}>
+                            <button type="button" className="hp-qstep hv" onClick={() => goTopic(st.topic)}>
+                              <span className="hp-n" aria-hidden="true">{i + 1}.</span>
+                              <span>{st.text}</span>
+                            </button>
+                          </li>
+                        ))}
+                      </ol>
+                      {s.setup && (
+                        <p className="hp-dev">
+                          <a className="lnk" href={CONFIG.teamGuideUrl} target="_blank" rel="noopener noreferrer">
+                            คู่มือตั้งค่าสำหรับผู้พัฒนา
+                          </a>
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {HELP_GROUPS.map((g) => (
+                <section key={g.id} className="hp-sec" id={gId(g.id)} tabIndex={-1} aria-labelledby={gId(g.id) + '-h'}>
+                  <SectionHead
+                    id={gId(g.id) + '-h'}
+                    title={g.name}
+                    sub={g.desc}
+                    link={
+                      <button type="button" className="quiet" onClick={toToc}>
+                        กลับไปสารบัญ
+                      </button>
+                    }
+                  />
+                  <div className="card hp-list">{HELP_TOPICS.filter((t) => t.group === g.id).map((t) => topicRow(t))}</div>
+                </section>
+              ))}
+
+              <section className="hp-sec" aria-labelledby={`${pfx}-faq-h`}>
+                <SectionHead id={`${pfx}-faq-h`} title="คำถามที่พบบ่อย" />
+                <div className="card hp-list">{HELP_FAQ.map(faqRow)}</div>
+              </section>
+            </>
           )}
-          {res.faq.length > 0 && (
-            <section className="hp-sec" aria-labelledby={`${pfx}-faq-h`}>
-              <SectionHead id={`${pfx}-faq-h`} title="คำถามที่พบบ่อย" />
-              <div className="card hp-list">{res.faq.map(faqRow)}</div>
-            </section>
-          )}
-          {!n && <p className="hp-none">ลองคำที่สั้นลง เช่น แผนชำระ โทร รหัสผ่าน หรือกด “ล้างคำค้น” เพื่อกลับไปดูสารบัญ</p>}
         </>
       ) : (
-        <>
-          <section className="hp-sec" id={`${pfx}-toc`} tabIndex={-1} aria-labelledby={`${pfx}-toc-h`}>
-            {/* (phones: each group is one card that goes to its section, which lists its topics; the
-                topics' links are for wider screens, see .hp-gc in index.css) */}
-            <SectionHead
-              id={`${pfx}-toc-h`}
-              title="สารบัญ"
-              sub={
-                <>
-                  <span className="hp-wide">กดชื่อหัวข้อเพื่ออ่านวิธีทำ</span>
-                  <span className="hp-narrow">กดหมวดเพื่อดูหัวข้อในหมวดนั้น</span>
-                </>
-              }
-            />
-            <div className="hp-toc">
-              {HELP_GROUPS.map((g) => {
-                const list = HELP_TOPICS.filter((t) => t.group === g.id);
-                return (
-                  <div key={g.id} className="card hp-gc">
-                    <h3 className="hp-gc-h">
-                      <button type="button" className="hv-tx" onClick={() => goGroup(g.id)}>
-                        {g.name}
-                      </button>
-                    </h3>
-                    <p className="hp-gc-d">{g.desc}</p>
-                    <span className="hp-gc-n">{list.length} หัวข้อ</span>
-                    <ul className="hp-gc-l">
-                      {list.map((t) => (
-                        <li key={t.id}>
-                          <button type="button" className="lnk" onClick={() => goTopic(t.id)}>
-                            {t.title}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          <section className="hp-sec" aria-labelledby={`${pfx}-qs-h`}>
-            <SectionHead id={`${pfx}-qs-h`} title="เริ่มต้นใช้งาน" sub="กดแต่ละขั้นเพื่ออ่านวิธีทำ" />
-            <div className="hp-qs">
-              {QUICK_STARTS.filter((s) => !s.setup || setup).map((s) => (
-                <div key={s.id} className="card hp-qc">
-                  <h3 className="card-t">{s.title}</h3>
-                  <p className="hp-qc-who">{s.who}</p>
-                  <ol className="hp-qsteps">
-                    {s.steps.map((st, i) => (
-                      <li key={i}>
-                        <button type="button" className="hp-qstep hv" onClick={() => goTopic(st.topic)}>
-                          <span className="hp-n" aria-hidden="true">{i + 1}.</span>
-                          <span>{st.text}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ol>
-                  {s.setup && (
-                    <p className="hp-dev">
-                      <a className="lnk" href={CONFIG.teamGuideUrl} target="_blank" rel="noopener noreferrer">
-                        คู่มือตั้งค่าสำหรับผู้พัฒนา
-                      </a>
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {HELP_GROUPS.map((g) => (
-            <section key={g.id} className="hp-sec" id={gId(g.id)} tabIndex={-1} aria-labelledby={gId(g.id) + '-h'}>
-              <SectionHead
-                id={gId(g.id) + '-h'}
-                title={g.name}
-                sub={g.desc}
-                link={
-                  <button type="button" className="quiet" onClick={toToc}>
-                    กลับไปสารบัญ
-                  </button>
-                }
-              />
-              <div className="card hp-list">{HELP_TOPICS.filter((t) => t.group === g.id).map((t) => topicRow(t))}</div>
-            </section>
-          ))}
-
-          <section className="hp-sec" aria-labelledby={`${pfx}-faq-h`}>
-            <SectionHead id={`${pfx}-faq-h`} title="คำถามที่พบบ่อย" />
-            <div className="card hp-list">{HELP_FAQ.map(faqRow)}</div>
-          </section>
-        </>
+        <HelpVideos ok={videoOk} overlay={overlay} />
       )}
 
       <p className="hp-end">ใช้งานไม่ได้ หรือไม่เจอคำตอบที่ต้องการ ติดต่อผู้ดูแลระบบของทีม</p>
