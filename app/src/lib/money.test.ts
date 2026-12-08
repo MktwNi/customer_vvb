@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, type Deal, type PayLine, type SalesState } from './sales';
-import { jobKind, moneyYear, moneyYears, owedOf, projMoney } from './money';
+import { jobKind, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
 import { makeProject } from './consult';
 
 const at = '2026-10-01T03:00:00.000Z';
@@ -77,6 +77,23 @@ describe('การเงินรวม', () => {
     expect(Y.follow.slice(0, 2).map((x) => [x.deal.id, x.lateDays])).toEqual([['w2', 13], ['w3', 3]]);
     // without the expenses capability, none counted
     expect(moneyYear(s, [], '2569', today).total.exp).toBe(0);
+  });
+  it("each kind's services (the dropdown): jobs won, value, money in; a project typed in is its own row", () => {
+    const s = state();
+    const Y = moneyYear(s, [proj('p1', 'w1', 120000), proj('p2', 'w2', 95000), proj('p3', '', 80000)], '2569', today);
+    expect(Y.kinds.cs.svc).toEqual([
+      { name: 'CFO', jobs: 2, value: 208000, got: 60000 },
+      { name: 'CF-EVENT', jobs: 1, value: 95000, got: 0 },
+      { name: OWN_SVC, jobs: 1, value: 80000, got: 0 },
+    ]);
+    // w7 (a 2568 job) paid in 2569: its money in shows, with no job of this year
+    expect(Y.kinds.vv.svc).toEqual([{ name: 'VVB', jobs: 2, value: 330000, got: 320000 }]);
+    expect(Y.kinds.tr.svc).toEqual([{ name: 'Course Training', jobs: 1, value: 45000, got: 0 }]);
+    // the rows add up to their kind
+    for (const k of ['cs', 'vv', 'tr'] as const) {
+      expect(Y.kinds[k].svc.reduce((a, r) => a + r.value, 0)).toBe(Y.kinds[k].value);
+      expect(Y.kinds[k].svc.reduce((a, r) => a + r.got, 0)).toBe(Y.kinds[k].got);
+    }
   });
   it('the years to choose from, the newest first', () => {
     expect(moneyYears(state(), '2569')).toEqual(['2569', '2568']);

@@ -5,7 +5,7 @@ import { Segmented, Status, type StatusKind } from '../components/ui';
 import { addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import { beYear } from '../lib/sales';
 import { CashView } from './SalesCash';
-import { KINDS, KIND_RULE, moneyYear, moneyYears, owedOf, type JobKind, type KindSum } from '../lib/money';
+import { KINDS, KIND_HOLDS, moneyYear, moneyYears, owedOf, type JobKind, type KindSum } from '../lib/money';
 
 /**
  * การเงินรวม (owner, Dec 2569: "ยอดเงินหรืออะไรอ่ะครับเอามารวมกัน แต่ตอนทำงานให้ทำแยกกัน", layout 1 of two, "แบบ 1 ครับ"): every
@@ -48,6 +48,9 @@ export function Money() {
   const in30 = Y.follow.filter((x) => x.status !== 'late' && x.due && x.due >= today && x.due <= addDays(today, 30));
   const [table, setTable] = useState(false);
   const [allF, setAllF] = useState(false);
+  // แยกตามประเภทงาน: the kinds opened to their services, and the ? beside the title
+  const [openK, setOpenK] = useState<Partial<Record<JobKind, boolean>>>({});
+  const [help, setHelp] = useState(false);
   const qMax = Math.max(1, ...KINDS.flatMap((k) => K[k.k].quarters.map((q) => q.got + q.owed)));
   const tick = niceStep(qMax);
   const ticks = Array.from({ length: Math.floor(qMax / tick) + 1 }, (_, i) => i * tick);
@@ -188,22 +191,45 @@ export function Money() {
 
         <aside className="cs-side">
           <section className="card cs-card" aria-labelledby="mn-k-t">
-            <h2 id="mn-k-t">แยกตามประเภทงาน</h2>
+            <div className="mn-k-h">
+              <h2 id="mn-k-t">แยกตามประเภทงาน</h2>
+              <span className="mn-help" onMouseLeave={() => setHelp(false)}>
+                <button type="button" className="mn-help-b" aria-label="แต่ละประเภทรวมอะไรบ้าง" aria-expanded={help} aria-controls="mn-help-t" onClick={() => setHelp(!help)}>?</button>
+                <span id="mn-help-t" role="tooltip" className={'mn-help-t' + (help ? ' on' : '')}>
+                  {KINDS.map((k) => <span key={k.k}><b>{k.name}</b>{KIND_HOLDS[k.k]}</span>)}
+                </span>
+              </span>
+            </div>
             {KINDS.map((k) => {
               const s: KindSum = K[k.k];
+              const on = !!openK[k.k];
               return (
-                <div className="mn-kind" key={k.k}>
-                  <i style={{ background: k.color }} aria-hidden="true" />
-                  <span className="csx-tt">
-                    <b>{k.name}</b>
-                    <small>{fmtN(s.jobs)} งาน · รับแล้ว {m(s.got)}{owedOf(s) ? ` · ค้างรับ ${m(owedOf(s))}` : ''}</small>
-                  </span>
-                  <b className="csx-num">{m(s.value)}</b>
-                  <button type="button" className="lnk" onClick={() => openSys(k.k)} aria-label={`เปิด ${k.name}`}>เปิด</button>
+                <div className="mn-kw" key={k.k}>
+                  <div className="mn-kind">
+                    <button type="button" className="mn-k-tg" aria-expanded={on} aria-controls={`mn-ks-${k.k}`} onClick={() => setOpenK({ ...openK, [k.k]: !on })}>
+                      <span className="mn-chev" aria-hidden="true"><Icon name="down" /></span>
+                      <i style={{ background: k.color }} aria-hidden="true" />
+                      <span className="csx-tt">
+                        <b>{k.name}</b>
+                        <small>{fmtN(s.jobs)} งาน · รับแล้ว {m(s.got)}{owedOf(s) ? ` · ค้างรับ ${m(owedOf(s))}` : ''}</small>
+                      </span>
+                    </button>
+                    <b className="csx-num">{m(s.value)}</b>
+                    <button type="button" className="lnk" onClick={() => openSys(k.k)} aria-label={`เปิด ${k.name}`}>เปิด</button>
+                  </div>
+                  {on && (
+                    <div className="mn-ks" id={`mn-ks-${k.k}`} role="list" aria-label={`บริการใน${k.name}`}>
+                      {s.svc.length ? s.svc.map((r) => (
+                        <div className="mn-ks-r" role="listitem" key={r.name}>
+                          <span className="csx-tt"><span className="mn-ks-n">{r.name}</span><small>{fmtN(r.jobs)} งาน{r.got ? ` · รับแล้ว ${m(r.got)}` : ''}</small></span>
+                          <span className="csx-num">{m(r.value)}</span>
+                        </div>
+                      )) : <p className="cs-note">ยังไม่มีงานในปี {be}</p>}
+                    </div>
+                  )}
                 </div>
               );
             })}
-            <p className="cs-note">{KIND_RULE}{Y.ownN ? ` · รวมโครงการที่ปรึกษาที่กรอกเอง ${fmtN(Y.ownN)} โครงการ มูลค่า ${m(Y.ownValue)} บาท (ยังไม่มีงวดเงิน)` : ''}</p>
           </section>
         </aside>
       </div>
