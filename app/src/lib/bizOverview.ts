@@ -14,7 +14,7 @@
  *   then กำลังทำ until its last day, then เสร็จแล้ว; a cancelled run is left out. Its Forecast is what its registrations
  *   come to (not the waitlist, not cancelled), its Actual what was paid.
  */
-import { beYear, customersOf, dealResult, dealSteps, filterDeals, jobServices, moneySum, overdueDays, svcKey, withActIndex, type SalesState } from './sales';
+import { beYear, customersOf, dealResult, dealSteps, filterDeals, jobServices, jointRole, moneySum, overdueDays, svcKey, withActIndex, type Deal, type SalesState } from './sales';
 import { teamSteps } from './steps';
 import { projectView, ownerOf, templateOf, type Project } from './consult';
 import { courseTitle, RUN_TH, type Run } from './event';
@@ -40,6 +40,32 @@ export function lineOf(service: string): BizLineKey {
   if (CONSULT_SVC.has(k)) return 'consult';
   return 'other';
 }
+/** ลูกค้าตามบริการ on the Sales Tracker's Dashboard, grouped by line (owner's team, Dec 2569: "จัดกลุ่มให้แยกหมวด
+ *  ที่ปรึกษากับทวนสอบ"): each line its customers (a customer once, however many of the line's services it lists) and
+ *  its services with how many customers list each, most first. A joint quotation's header is not a customer. Lines in
+ *  BIZ_LINES order, the same as ภาพรวมธุรกิจ; a line no customer lists is left out. */
+export interface SvcGroup { key: BizLineKey; name: string; n: number; rows: [string, number][] }
+export function servicesByLine(S: SalesState, deals: Deal[]): SvcGroup[] {
+  const svc = new Map<string, number>();
+  const cust = new Map<BizLineKey, number>();
+  for (const d of deals) {
+    if (jointRole(S, d) === 'header') continue;
+    const seen = new Set<BizLineKey>();
+    for (const x of jobServices(S, d)) {
+      if (!x.trim()) continue;
+      svc.set(x, (svc.get(x) || 0) + 1);
+      seen.add(lineOf(x));
+    }
+    seen.forEach((k) => cust.set(k, (cust.get(k) || 0) + 1));
+  }
+  return BIZ_LINES.filter((l) => cust.get(l.key)).map((l) => ({
+    key: l.key,
+    name: l.name,
+    n: cust.get(l.key)!,
+    rows: [...svc].filter(([x]) => lineOf(x) === l.key).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'th')),
+  }));
+}
+
 /** A row with no service is shown as this. */
 export const NO_SERVICE = 'ไม่ระบุบริการ';
 
