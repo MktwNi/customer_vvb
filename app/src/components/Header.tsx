@@ -6,8 +6,9 @@ import { TEAM_ST, TeamChip } from './TeamSync';
 import { Icon } from './icons';
 import { RoleChip, hhmm, nameLetter, sessionLine } from './Login';
 import { menuKeys, usePopover } from './usePopover';
-import { TABS, csLabel, evLabel, useDataLine } from './Sidebar';
+import { HOME_LABEL, TABS, csLabel, evLabel, useDataLine } from './Sidebar';
 import { AppGrid } from './Systems';
+import { crossFade } from './motion';
 import { evShown, noMenu, type SysKey } from '../lib/systems';
 import { SYSTEMS_ON } from '../lib/uat';
 import { DateField } from './ui';
@@ -31,24 +32,42 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
   const menu = !noMenu(sys);
   // the reference date only changes what these pages count (or a date other than today is in use)
   const dateHere = ready && sys === 'sales' && (['overview', 'search', 'track'].includes(ui.tab) || e.ref !== todayISO());
+  // the company's logo and name lead to หน้าแรก where the systems are on (owner, Dec 2569: "ตรง logo ทำให้กดไปแล้วกลายเป็นหน้าแรกได้มั้ยครับ")
+  const home = ready && SYSTEMS_ON;
+  const toHome = () => crossFade(() => go('home'));
+  const brand = (
+    <>
+      <img src={mark} alt={home ? '' : 'Global Carbon Corporation'} width={38} height={38} />
+      <span className="tb-brand-text">
+        {/* the full name on two lines (one span per line; the space keeps copy and screen readers right) */}
+        <b><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
+        <small>{SYS_NAME[sys]}</small>
+      </span>
+    </>
+  );
 
   return (
     <header className="topbar">
-      <div className="tb-brand">
-        <img src={mark} alt="Global Carbon Corporation" width={38} height={38} />
-        <span className="tb-brand-text">
-          {/* the full name on two lines (one span per line; the space keeps copy and screen readers right) */}
-          <b><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
-          <small>{SYS_NAME[sys]}</small>
-        </span>
-      </div>
+      {home ? (
+        <button type="button" className="tb-brand tb-home" onClick={toHome} aria-label={HOME_LABEL} title="หน้าแรก">
+          {brand}
+        </button>
+      ) : (
+        <div className="tb-brand">{brand}</div>
+      )}
       {menu && <button id="rail-btn" className="tb-round" onClick={onToggle} aria-label={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} title={docked || navOpen ? 'ย่อเมนู' : 'ขยายเมนู'} aria-expanded={docked || navOpen} aria-controls="side-nav">
         <Icon name="menu" />
       </button>}
       {menu && burger && <button id="menu-btn" className="menu-btn" onClick={onMenu} aria-label="เปิดเมนู" aria-expanded={navOpen} aria-controls="side-nav">
         <Icon name="menu" />
       </button>}
-      <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />
+      {home ? (
+        <button type="button" className="tb-mark-btn tb-home" onClick={toHome} aria-label={HOME_LABEL} title="หน้าแรก">
+          <img className="tb-mark" src={mark} alt="" width={32} height={32} />
+        </button>
+      ) : (
+        <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />
+      )}
       {/* the pages with no menu beside them (มีอะไรใหม่, คู่มือ and การเงินรวม from หน้าแรก; Master Plan): the way back to หน้าแรก
           in plain sight (owner, Dec 2569: "พอเข้ามีอะไรใหม่แล้ว มันไม่มีกลับไปหน้าแรก") */}
       {ready && SYSTEMS_ON && !menu && ui.tab !== 'home' && (

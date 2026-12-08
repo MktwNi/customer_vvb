@@ -13,6 +13,10 @@ import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
 import { EV_DRAFT, evShown, type CsPage, type EvPage, type SysKey } from '../lib/systems';
 import { SECTIONS, tabsOf, useOpenSection } from './Sections';
+import { crossFade } from './motion';
+
+/** What the logo says to a screen reader where it leads to หน้าแรก (the top bar's logo and name, the drawer's head). */
+export const HOME_LABEL = 'Global Carbon Corporation · ไปหน้าแรก';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */
@@ -219,16 +223,28 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
     return () => document.removeEventListener('keydown', kd, true);
   }, [open, mobile, onClose]);
 
+  const brand = (
+    <>
+      <img className="side-mark" src={mark} alt={ready && SYSTEMS_ON ? '' : 'Global Carbon Corporation'} width={36} height={36} />
+      <span className="side-brand-text lbl">
+        <b className="brand-word"><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
+        <small>ฐานข้อมูลลูกค้า GCC</small>
+      </span>
+    </>
+  );
   return (
     <>
       <div className={'side-backdrop' + (open ? ' open' : '')} onClick={onClose} />
       <aside id="side-nav" className={'side' + mode + (open ? ' open' : '')} aria-label="เมนูหลัก">
         <div className="side-brand">
-          <img className="side-mark" src={mark} alt="Global Carbon Corporation" width={36} height={36} />
-          <span className="side-brand-text lbl">
-            <b className="brand-word"><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
-            <small>ฐานข้อมูลลูกค้า GCC</small>
-          </span>
+          {ready && SYSTEMS_ON ? (
+            // the drawer's head leads to หน้าแรก too, like the logo in the top bar (Header.tsx)
+            <button type="button" className="side-home" onClick={() => (onClose(), crossFade(() => go('home')))} aria-label={HOME_LABEL} title="หน้าแรก">
+              {brand}
+            </button>
+          ) : (
+            brand
+          )}
           <button ref={closeRef} className="side-close" onClick={onClose} aria-label="ปิดเมนู">
             <Icon name="close" />
           </button>

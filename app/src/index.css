@@ -556,6 +556,7 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 @media (hover:hover){.side-item:hover{background:rgba(255,255,255,.14)}}
 .side-item[aria-current=page]{background:#fff;color:var(--link);font-weight:500}
 .side-item:focus-visible,.side-close:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.side-home:focus-visible{outline:2px solid #fff;outline-offset:2px}
 /* rail + docked menu: the open page is a tab that runs into the content, with concave corners */
 /* (no fade here: the tab and its corners must change as one shape) */
 .side.tabs .side-item{transition:none}
@@ -625,6 +626,13 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 .tb-brand-text b{font-family:'Montserrat','IBM Plex Sans Thai',sans-serif;font-weight:700;font-size:18px;line-height:1.12;color:var(--brand-deep);letter-spacing:-.005em}
 .tb-brand-text b .bw{display:block}
 .tb-brand-text small{font-size:12px;color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* the logo and name lead to หน้าแรก (Header.tsx, Sidebar.tsx HOME_LABEL): a button that looks like the logo, a light fade on hover */
+.tb-home,.side-home{cursor:pointer;border:0;background:transparent;font:inherit;color:inherit;text-align:left;padding:0;transition:opacity .12s}
+@media (hover:hover){.tb-home:hover,.side-home:hover{opacity:.78}}
+.tb-mark-btn{display:none}
+.tb-brand.tb-home{padding-top:6px;padding-bottom:6px}
+.tb-brand.tb-home:focus-visible{outline-offset:-2px;border-radius:16px}
+.side-home{flex:1;min-width:0;display:flex;align-items:center;gap:12px;border-radius:12px}
 .tb-title{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
 .tb-h{font-size:16px;font-weight:500;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -672,6 +680,8 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
   .topbar{position:sticky;top:0;z-index:30;gap:10px;padding:0 12px;background:var(--brand);color:#fff;border-radius:0 0 24px 24px;box-shadow:0 12px 28px -18px rgba(6,22,90,.8)}
   .tb-brand,.tb-round{display:none}
   .tb-mark{display:block;width:32px;height:32px;flex:none;border-radius:50%;background:#fff;padding:2px}
+  /* the phone's logo: a 40px target round the 32px mark, the bar's layout unchanged */
+  .tb-mark-btn{display:flex;flex:none;width:40px;height:40px;margin:-4px;align-items:center;justify-content:center;border-radius:50%}
   .tb-h{color:#fff}
   .tb-sub{display:none}
   .menu-btn{display:flex}
@@ -682,7 +692,7 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
   .tb-btn .tb-muted{color:#fff}
   @media (hover:hover){.tb-btn:hover{background:var(--hv-w);border-color:#fff}}
   /* focus rings on the blue bar are white */
-  .menu-btn:focus-visible,.tb-btn:focus-visible,.tb-me:focus-visible{outline-color:#fff}
+  .menu-btn:focus-visible,.tb-btn:focus-visible,.tb-me:focus-visible,.tb-mark-btn:focus-visible{outline-color:#fff}
   .side,.side.open{width:min(290px,86vw)}
   .side{position:fixed;top:0;bottom:0;border-radius:0 28px 28px 0;transform:translateX(-105%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s;z-index:45;box-shadow:20px 0 60px -20px rgba(6,22,90,.6)}
   .side.open{transform:none;visibility:visible;transition:transform .22s ease}
@@ -697,7 +707,7 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 }
 .tb-show-sm{display:none}
 @media (max-width:560px){.tb-hide-sm{display:none}.tb-show-sm{display:inline}.tb-btn{padding:0 12px}.tb-me{display:none}}
-@media (prefers-reduced-motion:reduce){.side,.side.open,.side-item,.side.tabs .side-nav[data-ind=on] .side-item,.tb-brand,.frame-body,.side-add{transition:none}}
+@media (prefers-reduced-motion:reduce){.tb-home,.side-home,.side,.side.open,.side-item,.side.tabs .side-nav[data-ind=on] .side-item,.tb-brand,.frame-body,.side-add{transition:none}}
 
 /* hero cards (overview, panel headers): soft light circles behind the content */
 .hero{position:relative;overflow:hidden;isolation:isolate}
