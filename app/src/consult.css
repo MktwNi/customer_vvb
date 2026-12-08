@@ -553,3 +553,8 @@ button.csm-src{cursor:pointer}
   .cs-tq .cs-tq-w{min-width:0;max-width:100%;width:100%}
   .cs-tq-c .cs-tq-n{flex-basis:100%}
 }
+/* no project yet (tabs/Consult.tsx CsEmpty): one quiet card, the jobs won waiting under it */
+.cs-none{padding:40px 24px 32px}
+.cs-none-won{align-self:stretch;max-width:560px;width:100%;margin:12px auto 0;padding-top:14px;border-top:1px solid var(--divider);display:flex;flex-direction:column;gap:8px;text-align:left}
+.cs-none-won h2{margin:0;font-size:var(--fs-sec);font-weight:500;color:var(--ink)}
+.cs-none-won h2 small{font-weight:400;color:var(--muted);font-size:var(--fs-meta);margin-left:6px}

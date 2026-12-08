@@ -69,7 +69,7 @@ describe('the services', () => {
   it('งานที่ปรึกษา: the team\'s projects; its samples while it has none; nothing without ดูงานที่ปรึกษา', () => {
     const real = sampleProjects(TODAY).slice(0, 2);
     expect(consultPlans(fake(['cs.view'], real), TODAY)).toMatchObject({ source: 'real', jobs: [{ id: 'e' }, { id: 'f' }] });
-    expect(consultPlans(fake(['cs.view']), TODAY)!.source).toBe('sample');
+    expect(consultPlans(fake(['cs.view']), TODAY)).toMatchObject({ source: 'none', jobs: [], note: 'ยังไม่มีโครงการที่ปรึกษา' });
     expect(consultPlans(fake([]), TODAY)).toMatchObject({ source: 'none', jobs: [], note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูงานที่ปรึกษา' });
   });
   it('งานทวนสอบ and งานอบรม: samples, each saying why, with something late and something due', () => {

@@ -1,7 +1,7 @@
 import type { Tab, UIState } from '../state';
 import type { GccEngine } from './engine';
 import { VVB_URL } from '../components/Systems';
-import { ownerOf, sampleProjects, type Project } from './consult';
+import { ownerOf, type Project } from './consult';
 import { addDays } from './format';
 import { weekStart } from './dateRange';
 import { trainingPlans } from './evStore';
@@ -130,12 +130,13 @@ export function projectJob(p: Project): PlanJob {
   };
 }
 
-export const consultPlans: PlanSource = (e, today) => {
+export const consultPlans: PlanSource = (e) => {
   const base = { ...CONSULT, link: { tab: 'consult', ui: { csPage: 'dash' } } as PlanLink, linkLabel: 'เปิดงานที่ปรึกษา' };
   if (!e.can('cs.view')) return { ...base, link: undefined, source: 'none', note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูงานที่ปรึกษา', jobs: [] };
   const recs = e.projects();
   if (recs.length) return { ...base, source: 'real', jobs: recs.map((r) => projectJob(e.projectOf(r))) };
-  return { ...base, source: 'sample', note: 'ทีมยังไม่มีโครงการที่ปรึกษาจริง', jobs: sampleProjects(today).map(projectJob) };
+  // no made-up projects (owner, Dec 2569: "ถ้าไม่มีโครงการจริงๆ ไม่ต้องเอามาแสดง")
+  return { ...base, source: 'none', note: 'ยังไม่มีโครงการที่ปรึกษา', jobs: [] };
 };
 
 /** A sample job's items from [stage, its short name, [name, owner, from day, days, milestone?]]: done before today,
