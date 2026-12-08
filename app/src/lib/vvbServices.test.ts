@@ -12,8 +12,8 @@ import { VVB_SERVICES, isVvb, svcGroups, typeOfService } from './svcType';
 
 describe('VVB-CFO, VVB-CFP and VVB-T-VER', () => {
   it('are of the type ทวนสอบ, not CFO, CFP or T-VER', () => {
-    expect(VVB_SERVICES).toEqual(['VVB', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
-    for (const x of ['VVB-CFO', 'vvb-cfp', ' VVB-T-VER ']) expect(typeOfService(x)).toBe('vvb');
+    expect(VVB_SERVICES).toEqual(['VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
+    for (const x of ['VVB', 'VVB-CFO', 'vvb-cfp', ' VVB-T-VER ']) expect(typeOfService(x)).toBe('vvb');
     expect(typeOfService('CFO')).toBe('cfo');
     expect(isVvb(['CFO', 'VVB-CFO'])).toBe(true);
     expect(isVvb(['CFO', 'T-VER'])).toBe(false);
@@ -22,7 +22,15 @@ describe('VVB-CFO, VVB-CFP and VVB-T-VER', () => {
     const s = emptySales();
     s.cfg = { ...s.cfg, services: ['CFO', 'CFP', 'T-VER'] };
     const g = svcGroups(svcChoices(s), s.cfg.services).find((x) => x.id === 'vvb');
-    expect(g?.items).toEqual(['VVB', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
+    expect(g?.items).toEqual(['VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
+  });
+  it('leave plain VVB out of the list, even from the team list or another job', () => {
+    const s = emptySales();
+    s.cfg = { ...s.cfg, services: ['CFO', 'VVB'] };
+    const d = newDeal({ id: 'd0', client: 'ข', service: ['VVB'] }, 'me');
+    s.deals[d.id] = d;
+    expect(svcChoices(s)).toEqual(['CFO', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
+    expect(jobKind(s, d, new Set())).toBe('vv');
   });
   it('count as งานทวนสอบ', () => {
     const s = emptySales();

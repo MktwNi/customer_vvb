@@ -49,9 +49,11 @@ export const SVC_TYPES: readonly SvcType[] = Object.freeze(
     { id: 'none', n: 'ยังไม่ระบุประเภท', d: 'ยังไม่มีงานใน Sales Tracker หรืองานยังไม่ได้เลือก Services', ink: '#5E6680', tint: '#F6F7FA', mark: '#8A92A6', svc: [] },
   ].map((x) => Object.freeze({ ...x, svc: Object.freeze(x.svc) }) as SvcType),
 );
-/** The verification services every team is offered (owner, Dec 2569: "ทวนสอบ ... จะมีทวนสอบ CFO CFP T-VER ด้วย"):
- *  VVB (a job entered before these, or not said which) and one per standard verified. */
-export const VVB_SERVICES: readonly string[] = SVC_TYPES.find((t) => t.id === 'vvb')!.svc;
+/** The verification services every team is offered (owner, Dec 2569: "ทวนสอบ ... จะมีทวนสอบ CFO CFP T-VER ด้วย"),
+ *  one per standard verified. Plain VVB names none ("ไม่ต้องมี VVB อันแรกสิครับเพราะไม่มีหมวดหมู่"): it is still
+ *  ทวนสอบ for a job that holds it, and listed only on such a job (OLD_VVB). */
+export const VVB_SERVICES: readonly string[] = Object.freeze(['VVB-CFO', 'VVB-CFP', 'VVB-T-VER']);
+export const OLD_VVB = 'VVB';
 /** Does a job with these services count as verification (งานทวนสอบ: lib/money.ts KIND_RULE)? */
 export const isVvb = (svc: readonly string[]) => svc.some((x) => typeOfService(x) === 'vvb');
 const BY_ID = new Map(SVC_TYPES.map((t) => [t.id, t]));

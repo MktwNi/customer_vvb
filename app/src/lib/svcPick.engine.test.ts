@@ -14,7 +14,7 @@ import { svcChoices, svcClean, svcKey } from './jobs';
 import { DEFAULT_SERVICES } from './sales';
 import { VVB_SERVICES } from './svcType';
 // what the picker lists before the jobs' own names: the team's list and the verification services
-const OFFERED = svcClean([...DEFAULT_SERVICES, ...VVB_SERVICES]);
+const OFFERED = svcClean([...DEFAULT_SERVICES, ...VVB_SERVICES]).filter((x) => x !== 'VVB');
 import { CV, type Role } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
 

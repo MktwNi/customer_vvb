@@ -37,7 +37,7 @@ describe('the names the picker offers', () => {
     const s = emptySales();
     s.cfg = { ...s.cfg, services: ['CFO', 'T-VER'] };
     deal(s, 'a', { service: ['Carbon Label Review', 't-ver', 'vvb-cfo'] });
-    expect(svcChoices(s)).toEqual(['CFO', 'T-VER', 'VVB', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER', 'Carbon Label Review']);
+    expect(svcChoices(s)).toEqual(['CFO', 'T-VER', 'VVB-CFO', 'VVB-CFP', 'VVB-T-VER', 'Carbon Label Review']);
   });
 });
 
