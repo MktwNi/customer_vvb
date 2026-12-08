@@ -71,11 +71,10 @@ export function MasterPlan({ sources = PLAN_SOURCES }: { sources?: PlanSource[] 
         </div>
       )}
 
-      <section className="mpv-svcs" aria-label="บริการ">
+      <section className="card mpv-svcs" aria-label="บริการ">
         <button type="button" className="mpv-svc" aria-pressed={!pick} onClick={() => setPick('')}>
           <span className="mpv-svc-n">ทุกบริการ</span>
-          <b>{fmtN(tot.going)}</b>
-          <small>งานที่กำลังทำ</small>
+          <span className="mpv-svc-k"><b>{fmtN(tot.going)}</b><small>งานที่กำลังทำ</small></span>
           <Counts late={tot.late} week={tot.week} />
         </button>
         {svcs.map((s) => {
@@ -88,8 +87,7 @@ export function MasterPlan({ sources = PLAN_SOURCES }: { sources?: PlanSource[] 
                 <small className="mpv-svc-note">{s.source === 'sample' ? `${s.note || ''} ตัวอย่างซ่อนอยู่` : s.note || `ยังไม่มี${s.unit || 'งาน'}`}</small>
               ) : (
                 <>
-                  <b>{fmtN(c.going)}</b>
-                  <small>{s.unit || 'งาน'}ที่กำลังทำ</small>
+                  <span className="mpv-svc-k"><b>{fmtN(c.going)}</b><small>{s.unit || 'งาน'}ที่กำลังทำ</small></span>
                   <Counts late={c.late} week={c.week} />
                 </>
               )}
@@ -128,18 +126,18 @@ const SampleTag = () => <span className="mpv-tag">ตัวอย่าง</span
 function Counts({ late, week }: { late: number; week: number }) {
   return (
     <span className="mpv-svc-f">
-      <span className={late ? 'late' : undefined}>เลยกำหนด {fmtN(late)}</span>
+      {late > 0 ? <span className="late">เลยกำหนด {fmtN(late)}</span> : <span>ไม่มีงานเลยกำหนด</span>}
       <span>สัปดาห์นี้ {fmtN(week)}</span>
     </span>
   );
 }
 
 /** A job or a service, opened where it lives: a page here (a button) or its own site (a link); else plain text. */
-function Go({ to, className, style, children }: { to?: PlanLink; className: string; style?: CSSProperties; children: ReactNode }) {
+function Go({ to, className, style, title, children }: { to?: PlanLink; className: string; style?: CSSProperties; title?: string; children: ReactNode }) {
   const { go } = useApp();
-  if (!to) return <span className={className + ' off'} style={style}>{children}</span>;
-  if ('url' in to) return <a className={className} style={style} href={to.url} target="_blank" rel="noopener noreferrer">{children}</a>;
-  return <button type="button" className={className} style={style} onClick={() => go(to.tab, to.ui)}>{children}</button>;
+  if (!to) return <span className={className + ' off'} style={style} title={title}>{children}</span>;
+  if ('url' in to) return <a className={className} style={style} title={title} href={to.url} target="_blank" rel="noopener noreferrer">{children}</a>;
+  return <button type="button" className={className} style={style} title={title} onClick={() => go(to.tab, to.ui)}>{children}</button>;
 }
 
 function TodoCol({ kind, title, sub, list, today, mark, empty }: { kind: string; title: string; sub?: string; list: ItemAt[]; today: string; mark: boolean; empty: string }) {
@@ -150,12 +148,15 @@ function TodoCol({ kind, title, sub, list, today, mark, empty }: { kind: string;
       {list.length ? (more ? list : list.slice(0, SHOW)).map((x) => {
         const late = x.item.end < today;
         return (
-          <Go key={x.svc.key + x.job.id + x.item.id} to={x.job.link} className="mpv-item" style={svcStyle(x.svc)}>
-            <b>{x.item.code ? x.item.code + ' ' : ''}{x.item.name}</b>
-            <small>{x.svc.name}{mark && x.svc.source === 'sample' ? ' (ตัวอย่าง)' : ''} · {x.job.name} · ช่วงที่ {x.no}</small>
-            <span className="mpv-item-f">
-              <span>{x.item.owner || '—'}</span>
-              <span className={'csx-due' + (late ? ' late' : '')}>{dueWords(x.item.end, today)}</span>
+          <Go key={x.svc.key + x.job.id + x.item.id} to={x.job.link} className="mpv-item" style={svcStyle(x.svc)} title={`${x.svc.name} · ${x.job.name} · ช่วงที่ ${x.no}`}>
+            <span className="mpv-item-t">
+              <b>{x.item.code ? x.item.code + ' ' : ''}{x.item.name}</b>
+              <span className={'mpv-due' + (late ? ' late' : '')}>{late ? dueWords(x.item.end, today).replace('เลยกำหนด', 'เลย') : dueWords(x.item.end, today)}</span>
+            </span>
+            <span className="mpv-item-m">
+              <i className="mpv-sw" aria-hidden="true" />
+              <span className="mpv-item-job">{x.svc.name}{mark && x.svc.source === 'sample' ? ' (ตัวอย่าง)' : ''} · {x.job.name}</span>
+              {x.item.owner && <span className="mpv-who">{x.item.owner}</span>}
             </span>
           </Go>
         );

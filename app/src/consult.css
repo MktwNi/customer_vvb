@@ -225,42 +225,51 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 /* Master Plan (tabs/MasterPlan.tsx): every service's plans on one page. The page keeps its own purple for "ทุกบริการ";
    each service brings its colour (--svc) to its tile, its tasks' edge and its lane on the time line. */
 .mpv{--svc:var(--hero)}
-.mpv-svcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:var(--sp-3)}
-.mpv-svc{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0;padding:14px 18px 14px 22px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);font:inherit;color:inherit;text-align:left;cursor:pointer;overflow:hidden}
-.mpv-svc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:6px;background:var(--svc)}
-.mpv-svc[aria-pressed=true]{background:color-mix(in srgb,var(--svc) 8%,var(--card));border-color:var(--svc);box-shadow:inset 0 0 0 1px var(--svc)}
-@media (hover:hover){.mpv-svc:hover{border-color:var(--svc)}}
-.mpv-svc:focus-visible{outline:2px solid var(--svc);outline-offset:2px}
-.mpv-svc-n{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-sec);color:var(--ink-2)}
-.mpv-svc>b{font-size:var(--fs-kpi);font-weight:500;line-height:1.15;color:var(--ink)}
-.mpv-svc>small{font-size:var(--fs-meta);color:var(--muted)}
-.mpv-svc-f{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:6px;font-size:var(--fs-sec);color:var(--ink-2)}
+/* the services: one quiet card, a cell each; the picked one tinted, a line in its colour under it */
+.mpv-svcs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));padding:0;overflow:hidden}
+.mpv-svc{--svc:var(--hero);position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;padding:16px 20px 18px;background:transparent;border:0;border-left:1px solid var(--line);border-radius:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mpv-svc:first-child{border-left:0}
+.mpv-svc::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--svc);opacity:0}
+.mpv-svc[aria-pressed=true]{background:color-mix(in srgb,var(--svc) 6%,var(--card))}
+.mpv-svc[aria-pressed=true]::after{opacity:1}
+@media (hover:hover){.mpv-svc:hover{background:var(--tint)}}
+.mpv-svc:focus-visible{outline:2px solid var(--svc);outline-offset:-2px}
+.mpv-svc-n{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:var(--fs-sec);color:var(--ink-2)}
+.mpv-svc-k{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
+.mpv-svc-k>b{font-size:var(--fs-kpi);font-weight:500;line-height:1.15;color:var(--ink)}
+.mpv-svc-k>small{font-size:var(--fs-meta);color:var(--muted)}
+.mpv-svc-f{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:var(--fs-meta);color:var(--muted)}
 .mpv-svc-f .late{color:var(--bad);font-weight:500}
-.mpv-svc .mpv-svc-note{margin-top:8px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.4}
+.mpv-svc .mpv-svc-note{margin-top:4px;font-size:var(--fs-meta);color:var(--muted);line-height:1.4}
 .mpv-sw{width:10px;height:10px;border-radius:3px;flex:none;background:var(--svc)}
-.mpv-tag{display:inline-flex;align-items:center;padding:0 7px;border:1px dashed var(--muted);border-radius:var(--r-pill);font-size:var(--fs-meta);color:var(--ink-2);line-height:18px;font-weight:400}
+.mpv-tag{font-size:var(--fs-meta);color:var(--muted);font-weight:400}
 .mpv-sample{background:var(--tint)}
 .mpv-sample b{color:var(--hero)}
 
 /* ต้องทำตอนนี้: three columns, late / this week / next week; one under the other in a narrow card */
 .mpv-todo{container:mpv-todo/inline-size}
-.mpv-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4) var(--sp-6)}
+.mpv-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4)}
 @container mpv-todo (max-width:760px){.mpv-cols{grid-template-columns:minmax(0,1fr)}}
-.mpv-col{display:flex;flex-direction:column;min-width:0}
-.mpv-col h3{display:flex;align-items:baseline;gap:8px;margin:0;padding-bottom:8px;font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.mpv-col{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 3%,var(--card))}
+.mpv-col.late{background:color-mix(in srgb,var(--bad) 6%,var(--card))}
+.mpv-col h3{display:flex;align-items:center;gap:8px;margin:0;padding:2px 4px 4px;font-size:var(--fs-body);font-weight:500;color:var(--ink)}
 .mpv-col h3 small{margin-left:auto;font-size:var(--fs-meta);font-weight:400;color:var(--muted);white-space:nowrap}
-.mpv-n{font-size:var(--fs-sec);color:var(--ink-2)}
-.mpv-col.late h3,.mpv-col.late h3 .mpv-n{color:var(--bad)}
-.mpv-col .cs-empty{padding:12px 0;border-top:1px solid var(--line);font-size:var(--fs-sec)}
-.mpv-item{position:relative;display:flex;flex-direction:column;gap:3px;width:100%;padding:10px 4px 10px 16px;border:0;border-top:1px solid var(--line);border-radius:0;background:transparent;font:inherit;color:inherit;text-align:left;text-decoration:none;line-height:1.4}
-.mpv-item::before{content:'';position:absolute;left:0;top:11px;bottom:11px;width:4px;border-radius:2px;background:var(--svc)}
+.mpv-n{min-width:22px;padding:0 7px;border-radius:var(--r-pill);background:var(--card);font-size:var(--fs-meta);line-height:20px;text-align:center;color:var(--ink-2)}
+.mpv-col.late h3{color:var(--bad)}
+.mpv-col.late .mpv-n{background:var(--bad);color:#fff}
+.mpv-col .cs-empty{padding:12px 4px;font-size:var(--fs-sec)}
+.mpv-item{display:flex;flex-direction:column;gap:6px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);font:inherit;color:inherit;text-align:left;text-decoration:none;line-height:1.4}
 button.mpv-item,a.mpv-item{cursor:pointer}
-@media (hover:hover){button.mpv-item:hover,a.mpv-item:hover{background:var(--tint)}}
-.mpv-item>b{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
-.mpv-item>small{font-size:var(--fs-meta);color:var(--ink-2)}
-.mpv-item-f{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:2px 12px;font-size:var(--fs-sec);color:var(--ink-2)}
-.mpv-item-f .csx-due{min-width:0}
-.mpv-col .csx-more{margin-top:8px}
+@media (hover:hover){button.mpv-item:hover,a.mpv-item:hover{border-color:color-mix(in srgb,var(--svc) 50%,var(--line))}}
+.mpv-item-t{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.mpv-item-t>b{min-width:0;font-size:var(--fs-sec);font-weight:500;color:var(--ink)}
+.mpv-due{flex:none;font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;line-height:1.6}
+.mpv-due.late{color:var(--bad);font-weight:500}
+.mpv-item-m{display:flex;align-items:flex-start;gap:6px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
+.mpv-item-m .mpv-sw{width:8px;height:8px;border-radius:50%;margin-top:4px}
+.mpv-item-job{min-width:0}
+.mpv-who{flex:none;margin:-2px 0 -2px auto;padding:0 8px;border-radius:var(--r-pill);background:var(--tint);color:var(--ink-2);line-height:20px;white-space:nowrap}
+.mpv-col .csx-more{align-self:flex-start;margin:2px 4px 0}
 
 /* the time line: a lane for each service, its bars in the service's colour, done to come from dark to light */
 .mpv-gantt{--g-name:280px}
@@ -291,7 +300,9 @@ button.mpv-item,a.mpv-item{cursor:pointer}
 .mpv-more{padding-top:4px}
 @media (max-width:640px){
   .mpv-svcs{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .mpv-svc{padding:12px 12px 12px 18px}
+  .mpv-svc{padding:12px 14px 14px;border-top:1px solid var(--line)}
+  .mpv-svc:nth-child(-n+2){border-top:0}
+  .mpv-svc:nth-child(odd){border-left:0}
   .mpv-gantt{--g-name:170px}
   .mpv-gantt .csx-g-name,.mpv-grp-n{position:sticky;left:0;z-index:2;background:var(--card)}
   .mpv-gantt .csx-g-name{padding-right:8px}
