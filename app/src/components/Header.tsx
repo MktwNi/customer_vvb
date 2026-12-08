@@ -82,9 +82,10 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
       </div>
       {ready && ui.tab !== 'search' && sys === 'sales' && <QuickSearch />}
       <div className="tb-actions">
-        {ready && <TeamChip onClick={() => go('update')} />}
         {dateHere && <RefDate />}
         {ready && SYSTEMS_ON && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'event' ? 'event' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
+        {/* the team's sync cloud sits beside the bell (owner, Dec 2569: "ย้ายไปข้างๆกระดิ่ง") */}
+        {ready && <TeamChip onClick={() => go('update')} />}
         {ready && <Bell />}
         {ready && (e.role() ? <AccountMenu /> : <MeButton />)}
       </div>
