@@ -89,7 +89,8 @@ const add = (a: BizCount, s: BizState, fc: number, ac: number) => {
 const plus = (a: BizCount, b: BizCount): BizCount => ({
   sell: a.sell + b.sell, doing: a.doing + b.doing, done: a.done + b.done, fc: a.fc + b.fc, ac: a.ac + b.ac, sellFc: a.sellFc + b.sellFc, wonFc: a.wonFc + b.wonFc,
 });
-export const ACTIVE_MAX = 12;
+/** The jobs under way a line's card lists; the rest are counted under them. */
+export const ACTIVE_MAX = 3;
 
 export function bizOverview(src: BizSrc, today: string, year = beYear(today)): BizOverview {
   const S = src.sales;
@@ -201,7 +202,7 @@ function build(src: BizSrc, S: SalesState, today: string, year: string): BizOver
   const total = lines.reduce<BizCount>(plus, zero());
 
   active.sort((a, b) => Number(b.late) - Number(a.late) || (a.due || '9999').localeCompare(b.due || '9999') || a.name.localeCompare(b.name, 'th'));
-  return { year, lines, total, lost, late: active.filter((a) => a.late).length, stages, active: active.slice(0, ACTIVE_MAX) };
+  return { year, lines, total, lost, late: active.filter((a) => a.late).length, stages, active };
 }
 
 /** A project's row: the template it was made from ("CFO", "CFP" …), as a service is named. */

@@ -86,6 +86,7 @@ export function Summary() {
           else if (a.kind === 'project') go('consult', { csPage: 'list', csProj: a.id });
           else go('event', { evPage: 'batches', evBatch: a.id, evTab: 'ov' });
         }}
+        onGoLine={(k) => (k === 'consult' ? go('consult', { csPage: 'dash' }) : k === 'train' ? go('event', { evPage: 'dash' }) : go('track'))}
       />
     );
   }

@@ -252,7 +252,9 @@ describe('the routed page', () => {
     expect(page).toContain('aria-pressed="true">ภาพรวมธุรกิจ</button>');
     expect(page).toContain('aria-pressed="false">การติดต่อและการขาย</button>');
     expect(page).toContain('สรุปผู้บริหาร');
-    expect(page).toContain('แยกตามบริการ');
+    expect(page).toContain('งานทวนสอบ (VVB)');
+    expect(page).toContain('งานที่ปรึกษา');
+    expect(page).toContain('คอร์สอบรม');
     expect(page).not.toContain('ตัวอย่าง');
   });
 
