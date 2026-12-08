@@ -20,6 +20,7 @@ import { toTgoRec, type TgoRec } from './tgoSync';
 import { toReviewRec, type ReviewRec } from './sheetReview';
 import { toPrivRec, type PrivRec } from './privateData';
 import { toProjRec, toTaskProg, toTplRec, type ProjRec, type TaskProg, type TplRec } from './consult';
+import { toRoundRec, type RoundRec } from './rounds';
 
 /** `id` identifies this queued change locally (for acknowledging it across tabs), `t` (ms) orders
  *  changes to the same record, and `sent` is the sheet's seq when it was last pushed; the server
@@ -342,6 +343,8 @@ export const keyOf = {
   ev: (rest: string) => `evrun/${rest}`,
   /** part n of the registry's phone numbers and email addresses (lib/privateData.ts): off the public files, for the team */
   pdata: (n: number) => `pdata/${n}`,
+  /** a รอบ อบก. the team keeps (lib/rounds.ts RoundRec), by roundId */
+  tround: (id: string) => `tround/${id}`,
 };
 const CFG_KEYS = ['sections', 'sources', 'services', 'stages'];
 
@@ -381,7 +384,7 @@ export function uniqueTaskIds(tasks: Task[]) {
 
 /** `plinks`: the deals' contacts, keyed `<pid>/<dealId>` (lib/people.ts PLink), with a person's other companies
  *  (`<pid>/co/<gid>`, PCo) and merge aliases (`<gone>/into/<keep>`). */
-export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec>; ev?: EvRecs }
+export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec>; ev?: EvRecs; tround?: Record<string, RoundRec> }
 
 /** Every shared record currently held locally, keyed like the server. */
 export function localRecords(s: SharedState): Map<string, unknown> {
@@ -437,12 +440,13 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   Object.entries(s.ctpl || {}).forEach(([id, v]) => m.set(keyOf.ctpl(id), { ...v }));
   Object.entries(s.pdata || {}).forEach(([n, v]) => m.set('pdata/' + n, { ...v }));
   Object.entries(s.ev || {}).forEach(([k, v]) => m.set(keyOf.ev(k), { ...v }));
+  Object.entries(s.tround || {}).forEach(([id, v]) => m.set(keyOf.tround(id), { ...v }));
   [...m].forEach(([k, v]) => isLocalOnly(k, v) && m.delete(k));
   return m;
 }
 
-export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean; ev: boolean }
-export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false, pdata: false, ev: false });
+export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean; ev: boolean; tround: boolean }
+export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false, pdata: false, ev: false, tround: false });
 
 /** Apply one server row to local state (mutates `s`); records what needs recomputing in `fx`. */
 export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
@@ -771,6 +775,19 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
         (s.ev || (s.ev = {}))[rest] = v;
       }
       fx.ev = true;
+      break;
+    }
+    case 'tround': {
+      // รอบ อบก. (lib/rounds.ts): a round the team keeps; one that does not read is skipped
+      if (del) {
+        if (!s.tround || !(rest in s.tround)) return;
+        delete s.tround[rest];
+      } else {
+        const v = toRoundRec(rest, row.v);
+        if (!v) return;
+        (s.tround || (s.tround = {}))[rest] = v;
+      }
+      fx.tround = true;
       break;
     }
     case 'pdata': {

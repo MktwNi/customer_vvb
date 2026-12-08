@@ -70,6 +70,7 @@ const TABLE: [string, string | string[] | null, string | string[] | null][] = [
   ['dedup/', 'set.dedup', 'set.dedup'],
   ['team/', 'set.users', 'set.users'],
   ['pdata/', 'set.users', 'set.users'],
+  ['tround/', 'set.users', 'set.users'],
   ['dundo/', 'set.data', 'set.data'],
   ['cproj/', 'cs.edit', 'cs.edit'],
   ['evrun/', 'ev.edit', 'ev.edit'],
