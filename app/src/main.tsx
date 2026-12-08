@@ -37,10 +37,10 @@ import './recontact.css';
 // หน้าแรก (tabs/Home) and the UAT copy's badge
 import './home.css';
 import './consult.css';
-// คอร์สอบรม & Event (tabs/Event.tsx), on the UAT copy
+// คอร์สอบรม & Event (tabs/Event.tsx)
 import './event.css';
 import './systems.css';
-import { UAT } from './lib/uat';
+import { SYSTEMS_ON, UAT } from './lib/uat';
 import { UatBadge } from './components/UatBadge';
 import { parsePass, remoteDesk } from './lib/evCheckin';
 import { CONFIG } from './lib/constants';
@@ -51,9 +51,9 @@ import { SelfCheckIn } from './tabs/EvSelfCheckIn';
 if (UAT) document.title = 'UAT · ' + document.title;
 
 // a training day's QR, scanned at the door with an attendee's own phone (lib/evCheckin.ts): the check-in page alone,
-// no sign-in and no app around it. The UAT copy only, while คอร์สอบรม is there only. A stored run's QR is answered
+// no sign-in and no app around it. Wherever คอร์สอบรม is (lib/uat.ts SYSTEMS_ON). A stored run's QR is answered
 // by this site's team script (its embedded address: the attendee's phone has no settings); a sample run's here.
-const pass = UAT ? parsePass(window.location.hash) : null;
+const pass = SYSTEMS_ON ? parsePass(window.location.hash) : null;
 if (pass) {
   document.documentElement.dataset.sys = 'event';
   document.title = 'เช็กอินเข้าอบรม · GCC';

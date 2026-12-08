@@ -1,4 +1,4 @@
-import { UAT } from './uat';
+import { SYSTEMS_ON } from './uat';
 
 /**
  * วิดีโอสอน (owner, Dec 2569: "ช่วยทำคลิปการสอนหน่อย พร้อมให้เสียงด้วย" then "เอาไปไว้ในระบบเลย เพื่อใช้ในการเรียนรู้"):
@@ -8,8 +8,8 @@ import { UAT } from './uat';
  *
  * `sec`: the clip's length in whole seconds, as the player shows it.
  * `sys`: the system a clip teaches, so a person sees the clips of the systems they can open (components/Help.tsx).
- * `live`: shown on the real site too, which has the Sales Tracker only (the other systems stay on UAT, owner's pick
- * "เก็บที่ UAT"): clip 1 shows หน้าแรก and the systems, 9–15 the systems themselves.
+ * `live`: kept on a copy of the site without the other systems (lib/uat.ts SYSTEMS_ON false: the Sales Tracker only),
+ * where clip 1 (หน้าแรก and the systems) and 9–15 (the systems themselves) have nothing to show.
  */
 export type TutSys = 'start' | 'sales' | 'consult' | 'money' | 'mp' | 'event' | 'admin';
 export interface Tutorial { n: number; title: string; covers: string; sys: TutSys; sec: number; live?: true }
@@ -43,8 +43,8 @@ export const TUTORIALS: Tutorial[] = [
   { n: 16, sys: 'admin', sec: 80, live: true, title: 'ผู้ใช้และสิทธิ์', covers: 'เพิ่มผู้ใช้ บทบาท คำขอสิทธิ์ และการแจ้งเตือน' },
 ];
 
-/** The clips this copy of the site has (the real site: the Sales Tracker's and the admin's). */
-export const siteTutorials = (uat = UAT) => TUTORIALS.filter((t) => uat || t.live);
+/** The clips this copy of the site has: all with the systems on (lib/uat.ts), else the Sales Tracker's and the admin's. */
+export const siteTutorials = (systems: boolean = SYSTEMS_ON) => TUTORIALS.filter((t) => systems || t.live);
 
 /** "1:27". */
 export const tutTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;

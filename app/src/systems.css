@@ -1,4 +1,4 @@
-/* The company's systems (lib/systems.ts, owner's pick B, Dec 2569; on the UAT copy): each in its own colour, the
+/* The company's systems (lib/systems.ts, owner's pick B, Dec 2569; lib/uat.ts SYSTEMS_ON): each in its own colour, the
    whole window's (the canvas, the menu, the open page's tab, the primary buttons); หน้าแรก and Master Plan have no menu
    beside their pages; the top bar's ระบบงาน grid moves between them. */
 :root[data-sys=consult]{--brand:#0F766E;--brand-deep:#0B5F58;--canvas:#12857A;--link:#0F766E;--hero:#0F766E;--tint:#E7F4F1;--hv2:#D7ECE8}

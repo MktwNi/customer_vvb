@@ -3,7 +3,7 @@ import { Icon, type IconName } from './icons';
 import { pageOk, TABS } from './Sidebar';
 import { fmtN, todayISO } from '../lib/format';
 import { overdueDays } from '../lib/sales';
-import { UAT } from '../lib/uat';
+import { SYSTEMS_ON } from '../lib/uat';
 import type { GccEngine } from '../lib/engine';
 import type { CsPage, EvPage, SysKey } from '../lib/systems';
 
@@ -80,17 +80,17 @@ export function BottomBar({ sys, menuOpen, onMenu }: { sys: SysKey; menuOpen: bo
   const ev = (k: EvPage, l: string, icon: IconName) => items.push({ id: 'ev-' + k, label: l, icon, on: ui.tab === 'event' && ui.evPage === k, open: () => go('event', { evPage: k, evBatch: null }) });
   const page = (t: Tab, l: string, icon: IconName) => pageOk(e, t) && items.push({ id: t, label: l, icon, on: ui.tab === t, open: () => go(t) });
   if (sys === 'consult') {
-    if (UAT) page('home', 'หน้าแรก', 'home');
+    if (SYSTEMS_ON) page('home', 'หน้าแรก', 'home');
     cs('dash', 'ภาพรวม', 'overview');
     cs('list', 'โครงการ', 'briefcase');
     cs('mine', 'งานของฉัน', 'check');
   } else if (sys === 'event') {
-    if (UAT) page('home', 'หน้าแรก', 'home');
+    if (SYSTEMS_ON) page('home', 'หน้าแรก', 'home');
     ev('dash', 'ภาพรวม', 'overview');
     ev('batches', 'รุ่นอบรม', 'ticket');
     ev('checkin', 'เช็กอิน', 'qr');
   } else if (sys === 'sales') {
-    if (UAT) page('home', 'หน้าแรก', 'home');
+    if (SYSTEMS_ON) page('home', 'หน้าแรก', 'home');
     else sec('ov');
     sec('sales', overdue);
     sec('cust');

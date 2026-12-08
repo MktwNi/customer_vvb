@@ -3,8 +3,8 @@ import type { Tab } from '../state';
 /**
  * The company's systems (owner, Dec 2569: "อยากให้แยกงานที่ปรึกษาเป็นอีกอันนึงเลย ... แยกฟังค์ชั่นออกจากกัน", pick B; "ยอดเงิน
  * เอามารวมกัน แต่ตอนทำงานให้ทำแยกกัน"): each system has its own menu and colour, the top bar's ระบบงาน grid moves between
- * them, and หน้าแรก stands above them all. On the UAT copy of the site only for now (lib/uat.ts); the real site stays
- * the one system it has always been (ฐานลูกค้าและงานขาย).
+ * them, and หน้าแรก stands above them all. On UAT first, then the real site too (lib/uat.ts SYSTEMS_ON; owner, Dec 8
+ * 2569: "อยากให้เวปจริงเหมือน UAT"); with it off a site is the one system it was (ฐานลูกค้าและงานขาย).
  *
  *  portal   หน้าแรก: choose a system; today across them (no system menu); การเงินรวม, the money of them all
  *  sales    ฐานลูกค้าและงานขาย: every page of the registry and the Sales Tracker

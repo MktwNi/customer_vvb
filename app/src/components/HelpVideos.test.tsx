@@ -13,32 +13,34 @@ const count = (html: string, s: string) => html.split(s).length - 1;
 
 describe('วิดีโอสอน', () => {
   it('one player that loads nothing until played, on the first clip, with its title and the next one', () => {
-    // (the test build is the real site's: the Sales Tracker's clips and the admin's)
+    // (the test build is the real site's, which has the systems too: lib/uat.ts SYSTEMS_ON, so every clip)
     const html = renderToStaticMarkup(<HelpVideos />);
     expect(count(html, '<video')).toBe(1);
     expect(html).toContain('preload="metadata"');
-    expect(html).toMatch(/src="[^"]*tutorials\/02\.mp4"/);
-    expect(html).toMatch(/poster="[^"]*tutorials\/02\.jpg"/);
-    expect(html).toContain('aria-label="บทที่ 2 เข้าสู่ระบบและบัญชีของฉัน"');
-    expect(html).toContain('title="บทที่ 3 ค้นหาและดูข้อมูลบริษัท">บทถัดไป</button>');
+    expect(html).toMatch(/src="[^"]*tutorials\/01\.mp4"/);
+    expect(html).toMatch(/poster="[^"]*tutorials\/01\.jpg"/);
+    expect(html).toContain('aria-label="บทที่ 1 เริ่มต้นใช้งาน"');
+    expect(html).toContain('title="บทที่ 2 เข้าสู่ระบบและบัญชีของฉัน">บทถัดไป</button>');
     expect(html).not.toContain('บทก่อนหน้า');
-    expect(html).toContain('8 บท · ราว 10 นาที');
-    expect(html).toContain('ดูแล้ว 0/8');
+    expect(html).toContain('16 บท · ราว 22 นาที');
+    expect(html).toContain('ดูแล้ว 0/16');
   });
 
   it('lists the clips by system, the one playing marked', () => {
     const html = renderToStaticMarkup(<HelpVideos />);
-    expect(count(html, 'class="hpv-row hv')).toBe(8);
+    expect(count(html, 'class="hpv-row hv')).toBe(16);
     expect(count(html, 'aria-current="true"')).toBe(1);
+    expect(count(html, '<h3 class="hpv-gh">')).toBe(7);
     expect(html).toContain('<h3 class="hpv-gh">เริ่มต้น</h3>');
     expect(html).toContain('<h3 class="hpv-gh">ฐานลูกค้าและงานขาย</h3>');
+    expect(html).toContain('<h3 class="hpv-gh">งานที่ปรึกษา</h3>');
+    expect(html).toContain('<h3 class="hpv-gh">คอร์สอบรม &amp; Event</h3>');
     expect(html).toContain('<h3 class="hpv-gh">สำหรับผู้ดูแลระบบ</h3>');
-    expect(html).not.toContain('งานที่ปรึกษา');
   });
 
   it('only the clips this person may see', () => {
     const html = renderToStaticMarkup(<HelpVideos ok={(t) => t.sys !== 'admin'} />);
-    expect(count(html, 'class="hpv-row hv')).toBe(7);
+    expect(count(html, 'class="hpv-row hv')).toBe(15);
     expect(html).not.toContain('สำหรับผู้ดูแลระบบ');
     expect(renderToStaticMarkup(<HelpVideos ok={() => false} />)).toBe('');
   });
@@ -47,7 +49,7 @@ describe('วิดีโอสอน', () => {
     const html = renderToStaticMarkup(<Help />);
     expect(html).toContain('aria-label="รูปแบบคู่มือ"');
     expect(html).toMatch(/aria-pressed="true"[^>]*>อ่านวิธีทำ/);
-    expect(html).toMatch(/วิดีโอสอน<span class="n">8<\/span>/);
+    expect(html).toMatch(/วิดีโอสอน<span class="n">16<\/span>/);
     expect(html).toContain('สารบัญ');
     expect(html).not.toContain('<video');
     expect(renderToStaticMarkup(<Help videoOk={() => false} />)).not.toContain('รูปแบบคู่มือ');

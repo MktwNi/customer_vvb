@@ -11,7 +11,7 @@ import { KINDS, KIND_RULE, moneyYear, moneyYears, owedOf, type JobKind, type Kin
  * การเงินรวม (owner, Dec 2569: "ยอดเงินหรืออะไรอ่ะครับเอามารวมกัน แต่ตอนทำงานให้ทำแยกกัน", layout 1 of two, "แบบ 1 ครับ"): every
  * job's money in one page above the systems, counted once (lib/money.ts): the totals first, each split by the kind of
  * job; money in by quarter; then what to chase. For the accounts that see amounts (ดูยอดเงิน); the jobs' expenses for
- * those who see them too (ดูค่าใช้จ่าย). On the UAT copy only for now.
+ * those who see them too (ดูค่าใช้จ่าย). Where the systems are on (lib/uat.ts SYSTEMS_ON).
  */
 
 const m = (n: number) => fmtN(Math.round(n));

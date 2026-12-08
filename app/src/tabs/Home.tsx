@@ -27,7 +27,7 @@ const phrases = (t: string) => t.split(' ').map((w, i) => <Fragment key={i}>{i >
  * contact again, and this account's consulting tasks due. The side column is this month's calendar (owner's pick A, "มันดู
  * โล่งๆ" with one card there): a day picked on it (today at first) lists its appointments and TGO round dates under it (owner's
  * pick A, Nov 2569: "เมื่อกดแล้วอยากให้มีกำหนดการหรืออะไรให้ดูคร่าวๆ ด้านล่าง"); แผนติดต่อ is one more tap.
- * On the UAT copy of the site only for now (lib/uat.ts); การเงินรวม and Event are not built yet.
+ * Where the systems are on (lib/uat.ts SYSTEMS_ON).
  */
 export function Home() {
   const { engine: e, go, set } = useApp();

@@ -24,7 +24,7 @@ const shortDate = (iso: string, today: string) => dmTh(iso) + (iso.slice(0, 4) =
  * งานที่ปรึกษา, a system of its own (lib/systems.ts; owner's pick B, Dec 2569): its menu (components/Sidebar CS_NAV) opens
  * ภาพรวม, โครงการ (a project with its plan, แผนโครงการ), แผนงานรวม, งานของฉัน, วางบิลและค่าใช้จ่าย (the module's only page
  * with money, owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่เดียว", for the accounts that see amounts) and แม่แบบแผนงาน.
- * On the UAT copy only. The team's projects (cproj/, engine.projects; their tasks' progress, cprog) for the accounts with
+ * Where the systems are on (lib/uat.ts SYSTEMS_ON). The team's projects (cproj/, engine.projects; their tasks' progress, cprog) for the accounts with
  * ดูงานที่ปรึกษา (cs.view), added (เพิ่มโครงการ, owner's pick B) and updated with แก้ไขงานที่ปรึกษา (cs.edit); the sample
  * projects show while the team has none, and say so. Billing is the next step: real projects have their value only.
  */
