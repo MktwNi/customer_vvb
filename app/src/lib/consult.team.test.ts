@@ -290,6 +290,27 @@ describe('from one browser to another', () => {
     await A.teamSync();
     await B.teamSync();
     expect(B.projectOf(B.projects()[0]).phases.flatMap((ph) => ph.tasks).filter((t) => t.role === 'ca').every((t) => t.owner === 'ฝน')).toBe(true);
+    // แก้ไขโครงการ: name, client, ความสำคัญ, ความซับซ้อน, value; a new start moves every plan day (the template's and a
+    // task's own), actual days stay; nothing empty or unknown
+    expect(A.setTasks(p!.id, [{ wbs: '1.1', aStart: '2026-12-02' }])).toBe(true);
+    const pre = A.projectOf(A.projects()[0]).phases.flatMap((ph) => ph.tasks);
+    const r0 = A.cproj[p!.id];
+    expect(A.updateProject(p!.id, { name: '  โครงการใหม่ ', client: 'บริษัท ใหม่ จำกัด', priority: 'สูง', level: 'ระดับ 2', budget: 120000, start: addDays(r0.start, 7) })).toBe(true);
+    for (const bad of [{ name: ' ' }, { client: '' }, { priority: 'ด่วนมาก' }, { level: 'ระดับ 9' }, { budget: -1 }, { start: '8/12/2026' }]) expect(A.updateProject(p!.id, bad), JSON.stringify(bad)).toBe(false);
+    await A.teamSync();
+    await B.teamSync();
+    const ed = B.projectOf(B.projects()[0]);
+    expect(ed).toMatchObject({ name: 'โครงการใหม่', client: 'บริษัท ใหม่ จำกัด', priority: 'สูง', level: 'ระดับ 2' });
+    expect(B.cproj[p!.id]).toMatchObject({ start: addDays(r0.start, 7), budget: 120000, gid: null });
+    const post = ed.phases.flatMap((ph) => ph.tasks);
+    for (const w of ['1.1', '1.4', after[0].wbs]) {
+      const a = pre.find((t) => t.wbs === w)!, b = post.find((t) => t.wbs === w)!;
+      expect([b.start, b.end], w).toEqual([addDays(a.start, 7), addDays(a.end, 7)]);
+    }
+    expect(post.find((t) => t.wbs === '1.1')!.aStart).toBe('2026-12-02'); // actual days stay
+    expect(A.updateProject(p!.id, { priority: '', level: '' })).toBe(true); // ไม่ระบุ again
+    expect(A.projectOf(A.projects()[0])).toMatchObject({ priority: '', level: '' });
+    expect(A.cproj[p!.id].priority).toBeUndefined();
     // deleting the project takes its tasks' progress with it
     A.deleteProject(p!.id);
     await A.teamSync();

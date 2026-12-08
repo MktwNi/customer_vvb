@@ -8,7 +8,7 @@ import {
   assetKey, ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type AssetRec, type CiRec, type EvRecs, type EvVal, type OrderRec,
   type RunRec, type StepRec,
 } from './evStore';
-import { makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type Team, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
+import { LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type Team, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
@@ -3228,8 +3228,10 @@ export class GccEngine {
     this.emit();
   }
   /** Change a project (cs.edit): the Sales Tracker job its money comes from ('' none), พักไว้ or back to work ('open': the
-   *  work says whether it is under way), its consultant. False when it may not be changed. */
-  updateProject(id: string, patch: Partial<Pick<ProjRec, 'deal' | 'status' | 'owner' | 'team'>>): boolean {
+   *  work says whether it is under way), its consultant and team; with แก้ไขโครงการ also its name, client, value,
+   *  ความสำคัญ and ความซับซ้อน ('' none), and its start: the whole plan moves by as many days, the days changed on a task
+   *  too, its actual days stay. False when it may not be changed. */
+  updateProject(id: string, patch: Partial<Pick<ProjRec, 'deal' | 'status' | 'owner' | 'team' | 'name' | 'client' | 'budget' | 'priority' | 'level' | 'start'>>): boolean {
     const r = this.cproj[id];
     if (!this.can('cs.edit') || !r) return false;
     if (patch.deal && !this.sales.deals[patch.deal]) return false;
@@ -3239,16 +3241,45 @@ export class GccEngine {
       if (!owner) return false; // a project is always someone's
       patch = { ...patch, owner };
     }
+    if (patch.name != null) {
+      const name = patch.name.trim().slice(0, PROJ_NAME_MAX);
+      if (!name) return false;
+      patch = { ...patch, name };
+    }
+    if (patch.client != null) {
+      const client = patch.client.trim().slice(0, PROJ_CLIENT_MAX);
+      if (!client) return false;
+      patch = { ...patch, client };
+    }
+    if (patch.budget != null && !(isFinite(patch.budget) && patch.budget >= 0)) return false;
+    if (patch.priority && !PRIORITIES.includes(patch.priority)) return false;
+    if (patch.level && !LEVELS.includes(patch.level)) return false;
+    if (patch.start != null && !/^\d{4}-\d{2}-\d{2}$/.test(patch.start)) return false;
     const next: ProjRec = { ...r, ...patch };
     if ('team' in patch) {
       const team = tidyTeam(patch.team);
       if (team) next.team = team;
       else delete next.team;
     }
+    for (const k of ['priority', 'level'] as const) if (k in patch && !patch[k]) delete next[k];
+    if (patch.client != null && patch.client !== r.client) next.gid = null; // another client: no longer the registry's company
+    // a new start: every day of the plan by as many days (the template's and those changed on a task); actual days stay
+    const shift = patch.start ? Math.round((Date.parse(patch.start) - Date.parse(r.start)) / DAY) : 0;
+    const moved: [string, TaskProg][] = [];
+    if (shift) {
+      next.phases = r.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t) => ({ ...t, start: addDays(t.start, shift), end: addDays(t.end, shift) })) }));
+      for (const [k, v] of Object.entries(this.cprog))
+        if (k.startsWith(id + '/') && v.start && v.end) moved.push([k, { ...v, start: addDays(v.start, shift), end: addDays(v.end, shift) }]);
+    }
     if (JSON.stringify(next) === JSON.stringify(r)) return true;
     this.cproj[id] = next;
     this.op(keyOf.cproj(id), { ...next });
+    moved.forEach(([k, v]) => {
+      this.cprog[k] = v;
+      this.op('cproj/' + k, { ...v });
+    });
     this.persist('cproj', this.cproj);
+    if (moved.length) this.persist('cprog', this.cprog);
     this.emit();
     return true;
   }
