@@ -21,6 +21,11 @@ export const CS_PAGES: CsPage[] = ['dash', 'list', 'gantt', 'mine', 'bill', 'tpl
 /** คอร์สอบรม & Event's pages (tabs/Event.tsx); a course run (รุ่น) opens on รุ่นอบรม with its own tabs (EvTab). */
 export type EvPage = 'dash' | 'batches' | 'cal' | 'checkin' | 'promo' | 'ads' | 'people' | 'leads' | 'courses';
 export const EV_PAGES: EvPage[] = ['dash', 'batches', 'cal', 'checkin', 'promo', 'ads', 'people', 'leads', 'courses'];
+/** คอร์สอบรม's pages not built on the team's data yet (แคมเปญและลิงก์สมัคร, ส่งต่อฝ่ายขาย, หลักสูตรและแม่แบบ): kept as
+ *  designs on sample runs, off the menu until they are (owner, Dec 8 2569: no made-up data on the site, "เอาออกทุกระบบ"). */
+export const EV_DRAFT: EvPage[] = ['ads', 'leads', 'courses'];
+/** The page shown for the one kept (a page off the menu opens ภาพรวม). */
+export const evShown = (p: EvPage): EvPage => (EV_DRAFT.includes(p) ? 'dash' : p);
 export type EvTab = 'ov' | 'reg' | 'att' | 'seat' | 'doc' | 'post' | 'task' | 'set';
 
 /**

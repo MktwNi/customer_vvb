@@ -72,11 +72,15 @@ export function Home() {
   const csLate = dashTodo(projects, today).late.length;
   const csGoing = projects.filter((p) => p.status === 'going').length;
   const owed = e.can('view.sales') ? Object.values(e.sales.deals).filter((d) => d.year === String(+today.slice(0, 4) + 543) && overdueDays(e.sales, d, today) != null).length : 0;
+  // คอร์สอบรม: the team's runs still to come (no made-up runs, owner Dec 8 2569)
+  const evRuns = e.can('ev.view') ? e.evRuns().filter((r) => r.status !== 'cancel') : [];
+  const evComing = evRuns.filter((r) => (r.end || r.start) >= today).length;
+  const evNext = evRuns.length ? `รุ่นที่กำลังจะถึง ${fmtN(evComing)} รุ่น` : 'ยังไม่มีรุ่นอบรมของทีม';
   const live: Partial<Record<SysId, string>> = {
     sales: [e.can('view.sales') ? `ค้างติดตาม ${fmtN(owed)} ราย` : 'ทะเบียนบริษัท ค้นหา ติดตาม', plan ? `นัดวันนี้ ${fmtN(todays.length)}` : ''].filter(Boolean).join(' · '),
     consult: projects.length ? `กำลังทำ ${fmtN(csGoing)} · เลยกำหนด ${fmtN(csLate)} งาน` : 'ยังไม่มีโครงการของทีม',
     mp: 'งานที่ต้องทำของทุกระบบในที่เดียว',
-    event: 'รุ่นตัวอย่าง ลองดูรุ่นอบรม เช็กอิน โปรโมต',
+    event: evNext,
   };
   // การเงินรวม of this year, for the accounts that see amounts (tabs/Money.tsx)
   const be = beYear();

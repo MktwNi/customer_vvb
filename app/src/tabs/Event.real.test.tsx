@@ -45,9 +45,9 @@ const only = (e: GccEngine, caps: CapId[]) => {
   e.can = (k: CapId) => caps.includes(k);
   return e;
 };
-const page = (e: GccEngine, p: EvPage) => {
+const page = (e: GccEngine, p: EvPage, demo = false) => {
   withPage(p);
-  return renderToStaticMarkup(<AppProvider engine={e}><Event /></AppProvider>);
+  return renderToStaticMarkup(<AppProvider engine={e}><Event demo={demo} /></AppProvider>);
 };
 function runPage(e: GccEngine, id: string, tab: EvTab, canEdit = true) {
   const d = evData(e.ev, TODAY);
@@ -60,13 +60,17 @@ describe('who opens คอร์สอบรม', () => {
     expect(page(only(new GccEngine(), []), 'dash')).toContain('หน้านี้เปิดได้เฉพาะบัญชีที่มีสิทธิ์ ดูคอร์สอบรม');
     expect(page(only(new GccEngine(), ['set.users']), 'dash')).toContain('อัปเดตสคริปต์: คอร์สอบรม');
   });
-  it('the samples, while the team has no run: สร้างรุ่นใหม่ for an account that may make one only', () => {
+  it('no run yet: no made-up runs, one card; สร้างรุ่นใหม่ for an account that may make one only', () => {
     const can = page(new GccEngine(), 'dash');
-    expect(can).toContain('ข้อมูลตัวอย่าง');
-    expect(can).toContain('กด สร้างรุ่นใหม่ เพื่อเริ่มรุ่นจริง');
+    expect(can).toContain('ยังไม่มีรุ่นอบรม');
+    expect(can).toContain('สร้างรุ่นใหม่');
+    expect(can).not.toContain('ข้อมูลตัวอย่าง');
     const view = page(only(new GccEngine(), ['ev.view']), 'dash');
-    expect(view).toContain('ข้อมูลตัวอย่าง');
+    expect(view).toContain('ยังไม่มีรุ่นอบรม');
+    expect(view).toContain('การสร้างรุ่นต้องมีสิทธิ์ แก้ไขคอร์สอบรม');
     expect(view).not.toContain('สร้างรุ่นใหม่');
+    // the designs on the sample runs, as before
+    expect(page(new GccEngine(), 'dash', true)).toContain('กด สร้างรุ่นใหม่ เพื่อเริ่มรุ่นจริง');
   });
 });
 
@@ -83,11 +87,13 @@ describe('the team\'s runs in place of the samples', () => {
     for (const s of ['CFO พื้นฐาน รุ่น 1', 'CFO-B01', 'ร่าง']) expect(html, s).toContain(s);
     expect(html).not.toContain('Clone');
   });
-  it('the pages not kept yet still show the samples, and say this page is one', () => {
+  it('the pages not kept yet are off: ภาพรวม opens in their place, no sample; the designs keep saying what they are', () => {
     const { e } = team();
     for (const p of ['ads', 'leads', 'courses'] as EvPage[]) {
       const html = page(e, p);
-      expect(html, p).toContain('หน้านี้ยังเป็นตัวอย่าง');
+      expect(html, p).toContain('ภาพรวมคอร์สอบรม');
+      expect(html, p).not.toContain('หน้านี้ยังเป็นตัวอย่าง');
+      expect(page(e, p, true), p).toContain('หน้านี้ยังเป็นตัวอย่าง');
     }
     expect(page(e, 'promo')).not.toContain('หน้านี้ยังเป็นตัวอย่าง');
   });
@@ -362,8 +368,9 @@ describe('แผนโปรโมต of a team\'s run: its pieces from Brief to
     expect(html).toContain('กดแถวเพื่อเปิดดูรายละเอียดของชิ้นงาน</p>');
     expect(html).not.toContain('เพิ่มชิ้นงาน');
   });
-  it('the samples while the team has no run: the sample pieces, read only', () => {
-    const html = page(new GccEngine(), 'promo');
+  it('no run yet: no sample pieces; the design on the sample run (demo) is read only', () => {
+    expect(page(new GccEngine(), 'promo')).not.toContain('Speaker card วิทยากร 2');
+    const html = page(new GccEngine(), 'promo', true);
     expect(html).toContain('Speaker card วิทยากร 2');
     expect(html).not.toContain('เพิ่มชิ้นงาน');
   });

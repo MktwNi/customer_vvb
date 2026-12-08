@@ -11,7 +11,7 @@ import type { CapId } from '../lib/caps';
 import { SYSTEMS_ON } from '../lib/uat';
 import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
-import type { CsPage, EvPage, SysKey } from '../lib/systems';
+import { EV_DRAFT, evShown, type CsPage, type EvPage, type SysKey } from '../lib/systems';
 import { SECTIONS, tabsOf, useOpenSection } from './Sections';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
@@ -181,7 +181,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
     ...(ev
       ? EV_NAV.map((g) => ({
           title: g.title,
-          items: g.items.map((it): Entry => ({ id: 'ev-' + it.ev, label: it.label, icon: it.icon, on: ready && ui.tab === 'event' && ui.evPage === it.ev, open: () => go('event', { evPage: it.ev, evBatch: null }), b: 0, rq: false, nw: false })),
+          items: g.items.filter((it) => !EV_DRAFT.includes(it.ev)).map((it): Entry => ({ id: 'ev-' + it.ev, label: it.label, icon: it.icon, on: ready && ui.tab === 'event' && evShown(ui.evPage) === it.ev, open: () => go('event', { evPage: it.ev, evBatch: null }), b: 0, rq: false, nw: false })),
         }))
       : cs
       ? CS_NAV.map((g) => ({
@@ -261,7 +261,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
         </div>
         <nav className="side-nav" ref={navRef}>
           <span className="slide-ind" aria-hidden="true" />
-          {groups.map((g, gi) => (
+          {groups.filter((g) => g.items.length).map((g, gi) => (
             <div key={g.title || gi} className={'side-group' + (g.title ? '' : ' foot')} role={g.title ? 'group' : undefined} aria-label={g.title || undefined}>
               {g.title && <span className="side-group-title lbl" aria-hidden="true">{g.title}</span>}
               {g.items.map((it) => {

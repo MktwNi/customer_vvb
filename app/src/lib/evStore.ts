@@ -1,6 +1,6 @@
 import { addDays, daysBetween } from './format';
 import {
-  ASSET_DAY_MAX, ASSET_DAY_MIN, ASSET_STAGES, EV_SERVICE, okUrl, planJob, runJobs, runPlan, SAMPLE_COURSES,
+  ASSET_DAY_MAX, ASSET_DAY_MIN, ASSET_STAGES, EV_SERVICE, okUrl, planJob, runPlan, SAMPLE_COURSES,
   type Asset, type AssetStage, type Attendee, type EvMode, type Material, type MatKind, type Order, type PayState, type Run, type RunStatus,
 } from './event';
 import type { Project } from './consult';
@@ -243,13 +243,13 @@ export function evData(ev: EvRecs, today: string): { runs: Run[]; plans: Project
   return { runs, plans: runs.map((r) => realPlan(r, ev, today)), orders };
 }
 
-/** งานอบรม in Master Plan (lib/masterPlan.ts PLAN_SOURCES): the team's runs and their plans; the sample runs while the
- *  team has none; nothing for an account without ดูคอร์สอบรม (ev.view). */
+/** งานอบรม in Master Plan (lib/masterPlan.ts PLAN_SOURCES): the team's runs and their plans; nothing while the team has
+ *  none (no made-up runs, owner Dec 8 2569) or for an account without ดูคอร์สอบรม (ev.view). */
 export const trainingPlans: PlanSource = (e: GccEngine, today) => {
   const base = { ...EV_SERVICE, link: { tab: 'event', ui: { evPage: 'dash' } } as PlanLink, linkLabel: 'เปิดคอร์สอบรม' };
   if (!e.can('ev.view')) return { ...base, link: undefined, source: 'none', note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูคอร์สอบรม', jobs: [] };
   if (e.evRuns().length) return { ...base, source: 'real', jobs: evData(e.ev, today).plans.map(planJob) };
-  return { ...base, source: 'sample', note: 'ทีมยังไม่มีรุ่นอบรมจริง รุ่นที่เห็นเป็นตัวอย่าง', jobs: runJobs(today) };
+  return { ...base, source: 'none', note: 'ยังไม่มีรุ่นอบรม', jobs: [] };
 };
 
 /** A new record's id: 10 random letters and digits (short, so the day's QR stays easy to scan). */
