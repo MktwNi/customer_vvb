@@ -1,7 +1,10 @@
+import { useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { GDESC, TGT, tgtName } from '../lib/constants';
 import { fmtN, isoTh } from '../lib/format';
 import { PageHead, SectionHead } from '../components/ui';
+import { RoundForm, TGO_ROUNDS_URL } from '../components/RoundForm';
+import type { RoundRaw } from '../lib/types';
 
 const DEDUP_NOTES = [
   '1 บริษัท = 1 แถว รวมทุกแหล่ง (TGO, GI, กรอ., SET) ด้วยเลขนิติบุคคลและชื่อบริษัทจากไฟล์ต้นทาง',
@@ -11,6 +14,8 @@ const DEDUP_NOTES = [
 ];
 const srcCols = 'minmax(0,1.4fr) minmax(0,2fr) 110px 90px minmax(0,2fr)';
 const rndCols = '96px repeat(4,minmax(110px,1fr)) 110px minmax(150px,1.3fr)';
+/** with แก้ไข at the end of each row, for an account that may change the rounds */
+const rndColsEd = rndCols + ' 64px';
 /** null/undefined render as empty, like the prototype runtime */
 const txt = (v: unknown) => (v == null ? '' : String(v));
 
@@ -18,6 +23,10 @@ export function Notes() {
   const { engine: e, setF } = useApp();
   useEngineVersion();
   const W = e.W, T = e.T;
+  // the round form: undefined closed, null a new round
+  const [form, setForm] = useState<RoundRaw | null | undefined>(undefined);
+  const ed = e.canRounds();
+  const cols = ed ? rndColsEd : rndCols;
   const by: Record<string, number> = {};
   e.B.companies.forEach((c) => {
     if (c.rnd) by[c.rnd] = (by[c.rnd] || 0) + 1;
@@ -30,7 +39,7 @@ export function Notes() {
     const st = x.docT >= T ? `เปิดรับเอกสาร · เหลือ ${fmtN(left)} วัน` : x.annT >= T ? 'ปิดรับเอกสาร · รอประกาศผล' : 'ประกาศผลแล้ว';
     const n = by[x.no] || 0;
     return (
-      <div key={x.no} className={'nt-rnd' + (nextOpen && nextOpen.no === x.no ? ' next' : '')} style={{ gridTemplateColumns: rndCols }}>
+      <div key={x.no} className={'nt-rnd' + (nextOpen && nextOpen.no === x.no ? ' next' : '')} style={{ gridTemplateColumns: cols }}>
         <span className="t-name">รอบ {x.no}</span>
         <span>{isoTh(x.doc)}</span>
         <span>{isoTh(x.fee)}</span>
@@ -38,12 +47,13 @@ export function Notes() {
         <span>{isoTh(x.dl)}</span>
         <span>{n > 0 ? <button onClick={() => setF({ rnd: x.no, view: 'co', sort: 'exp', tgt: '' })} className="lnk">{fmtN(n)} บริษัท</button> : <span className="t-muted">0</span>}</span>
         <span className={x.docT >= T && left <= 14 ? 't-warn' : 't-sec'} style={{ fontSize: 13 }}>{st}</span>
+        {ed && <button type="button" onClick={() => setForm(x)} className="lnk" aria-label={`แก้ไขรอบ ${x.no}`}>แก้ไข</button>}
       </div>
     );
   };
   const head = (
-    <div className="nt-rnd thead" style={{ gridTemplateColumns: rndCols }}>
-      <span>รอบ</span><span>ส่งเอกสาร</span><span>ชำระค่าธรรมเนียม</span><span>ประกาศผล</span><span>ดาวน์โหลด</span><span>ต้องยื่น</span><span>สถานะ</span>
+    <div className="nt-rnd thead" style={{ gridTemplateColumns: cols }}>
+      <span>รอบ</span><span>ส่งเอกสาร</span><span>ชำระค่าธรรมเนียม</span><span>ประกาศผล</span><span>ดาวน์โหลด</span><span>ต้องยื่น</span><span>สถานะ</span>{ed && <span />}
     </div>
   );
 
@@ -73,12 +83,21 @@ export function Notes() {
       </section>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <SectionHead title="รอบการพิจารณาของ อบก." sub="รอบที่ต้องยื่นต่ออายุ = รอบสุดท้ายที่ประกาศผลไม่เกินวันหมดอายุ ถ้าปิดรับเอกสารแล้วเลื่อนไปรอบถัดไป" />
+        <SectionHead
+          title="รอบการพิจารณาของ อบก."
+          sub="รอบที่ต้องยื่นต่ออายุ = รอบสุดท้ายที่ประกาศผลไม่เกินวันหมดอายุ ถ้าปิดรับเอกสารแล้วเลื่อนไปรอบถัดไป"
+          link={
+            <span style={{ display: 'inline-flex', gap: 14, alignItems: 'center', flexWrap: 'wrap' }}>
+              <a href={TGO_ROUNDS_URL} target="_blank" rel="noreferrer" className="lnk">ตารางของ อบก.</a>
+              {ed && <button type="button" onClick={() => setForm(null)} className="btn sm">เพิ่มรอบ</button>}
+            </span>
+          }
+        />
         <div className="card" style={{ overflowX: 'auto' }}>
           <div style={{ minWidth: 860 }}>
             {head}
             {live.map(round)}
-            {!live.length && <div className="empty" style={{ padding: '14px 20px' }}>ยังไม่มีรอบที่กำลังเปิด</div>}
+            {!live.length && <div className="empty" style={{ padding: '14px 20px' }}>{ed ? 'ยังไม่มีรอบที่กำลังเปิด กด เพิ่มรอบ เมื่อ อบก. ประกาศรอบใหม่' : 'ยังไม่มีรอบที่กำลังเปิด'}</div>}
           </div>
         </div>
         {past.length > 0 && (
@@ -92,6 +111,7 @@ export function Notes() {
             </div>
           </details>
         )}
+        {form !== undefined && <RoundForm round={form} onClose={() => setForm(undefined)} />}
       </section>
 
       <section style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

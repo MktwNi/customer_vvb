@@ -3,6 +3,7 @@
  * monitor/sync state; recomputes statuses for the reference date; persists through
  * storage.ts. React subscribes via `subscribe` / `getVersion` (useSyncExternalStore).
  */
+import { mergeRounds, roundWrites, type RoundRec } from './rounds';
 import { mergePriv, packPriv, publicContacts, PARTS_MAX as PRIV_PARTS_MAX, type Priv, type PrivRec } from './privateData';
 import {
   assetKey, ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type AssetRec, type CiRec, type EvRecs, type EvVal, type OrderRec,
@@ -200,6 +201,10 @@ export class GccEngine {
   loadDetails = allDetails;
   setSnap: SetSnap | null = null;
   R: Round[] = [];
+  /** รอบ อบก. as the site's file has them (project/data/rounds.json); R = these with the team's records over them */
+  roundsFile: RoundRaw[] = [];
+  /** รอบ อบก. the team keeps (tround/<id>, lib/rounds.ts): added, changed or taken away on หมายเหตุ (set.users) */
+  tround: Record<string, RoundRec> = {};
   sources: unknown[][] = [];
   /** Sales Tracker: deals, stage notes, attached documents, change log and lists (lib/sales.ts). */
   sales: SalesState = emptySales();
@@ -428,7 +433,7 @@ export class GccEngine {
       if (this.auth === 'connect') this.teamRetry();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -451,6 +456,7 @@ export class GccEngine {
         this.store.get<Record<string, TplRec>>('ctpl'),
         this.store.get<Record<string, PrivRec>>('pdata'),
         this.store.get<EvRecs>('ev'),
+        this.store.get<Record<string, RoundRec>>('tround'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -471,6 +477,7 @@ export class GccEngine {
       setTeamTemplates(this.ctpl);
       this.pdata = pdata || {};
       this.ev = ev || {};
+      this.tround = tround || {};
       this.privChanged();
       this.setSnap = setSnap || null;
       this.sources = sources;
@@ -510,7 +517,8 @@ export class GccEngine {
         if (this.teamCfg && Array.isArray(pending)) pending.forEach((op) => this.pending.set(op.k, op));
       }
       if (this.teamCfg && renamed) this.teamCfg.seeded = false; // upload the renamed tasks
-      this.R = R.map((x) => ({ ...x, annT: Date.parse(x.ann), docT: Date.parse(x.doc) })).sort((a, b) => a.annT - b.annT);
+      this.roundsFile = Array.isArray(R) ? R : [];
+      this.R = mergeRounds(this.roundsFile, this.tround);
       this.loadMsg = 'กำลังรวมข้อมูลและตรวจข้อมูลซ้ำ…';
       this.emit();
       await new Promise((r) => setTimeout(r, 30));
@@ -3364,6 +3372,43 @@ export class GccEngine {
     this.emit();
     return { ok: next };
   }
+  // ---- รอบ อบก. (lib/rounds.ts): the file's rounds with the team's records over them (tround/<id>, set.users)
+
+  /** May this account add, change or take away a round? */
+  canRounds() {
+    return this.can('set.users');
+  }
+  /**
+   * Save round `r` (null: take it away) in place of the round numbered `prev` (null: a new round). Each company's
+   * round to file in is worked out again at once. The problem when it cannot be done ('' when it was saved).
+   */
+  saveRound(prev: string | null, r: RoundRaw | null): string {
+    if (!this.canRounds()) return 'เฉพาะบัญชีที่จัดการผู้ใช้ได้';
+    const writes = roundWrites(prev, r, this.roundsFile, this.tround, { by: this.me(), at: new Date().toISOString() });
+    if (!writes.length) return '';
+    this.batchOps(() =>
+      writes.forEach(([id, v]) => {
+        if (v) this.tround[id] = v;
+        else delete this.tround[id];
+        this.op(keyOf.tround(id), v ? JSON.parse(JSON.stringify(v)) : undefined);
+      }),
+    );
+    this.persist('tround', this.tround);
+    this.R = mergeRounds(this.roundsFile, this.tround);
+    if (this.B) this.recalc();
+    this.emit();
+    return '';
+  }
+  /** Is round `no` as the file has it (false: added or changed by the team)? */
+  roundFromFile(no: string) {
+    return !this.tround[no.replace('/', '-')] && this.roundsFile.some((x) => x.no === no);
+  }
+  /** Who changed round `no` last, and when (the team's record), or null. */
+  roundBy(no: string) {
+    const rec = this.tround[no.replace('/', '-')];
+    return rec && !rec.off ? { by: rec.by || '', at: rec.at || '' } : null;
+  }
+
   // ---- เบอร์โทรและอีเมลของทะเบียน (lib/privateData.ts): off the public files, kept by the team (pdata/<n>, set.users)
 
   /** The team's parts as one again, for the rebuild and the factory rows (core.getDetail). */
@@ -6213,7 +6258,7 @@ export class GccEngine {
   }
   /** This browser's shared records as stored (every tab saves there); this tab's copy if unreadable. */
   private async storedShared(): Promise<SharedState> {
-    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl, pdata, ev] = await Promise.all([
+    const [crm, contacts, dec, sales, custom, people, plinks, tgo, sheetrev, cproj, cprog, ctpl, pdata, ev, tround] = await Promise.all([
       this.store.get<Partial<Crm>>('crm'),
       this.store.get<Record<string, ContactEdit>>('contacts'),
       this.store.get<Record<string, string>>('dedup'),
@@ -6228,6 +6273,7 @@ export class GccEngine {
       this.store.get<Record<string, TplRec>>('ctpl'),
       this.store.get<Record<string, PrivRec>>('pdata'),
       this.store.get<EvRecs>('ev'),
+      this.store.get<Record<string, RoundRec>>('tround'),
     ]);
     // where this tab's own last save failed, the stored copy is older than this tab's: use this tab's
     const ok = (k: string, v: unknown) => !!v && !this.unstored.has(k);
@@ -6246,6 +6292,7 @@ export class GccEngine {
       ctpl: ok('ctpl', ctpl) ? ctpl! : this.ctpl,
       pdata: ok('pdata', pdata) ? pdata! : this.pdata,
       ev: ok('ev', ev) ? ev! : this.ev,
+      tround: ok('tround', tround) ? tround! : this.tround,
     };
   }
   /** The stored queue of a team session: per sheet, and per account when the team signs in (one
@@ -6996,6 +7043,7 @@ export class GccEngine {
     else if (kind === 'contact' || kind === 'stage' || kind === 'owner' || kind === 'watch') w = co();
     else if (kind === 'tgo') w = this.tgo[a] && `ใบรับรอง ${this.tgo[a].cert} ${this.tgo[a].org}`;
     else if (kind === 'sheetrev') w = this.sheetrev[a] && `แถวตรวจทะเบียน ${this.sheetrev[a].cert} ${this.sheetrev[a].org}`;
+    else if (kind === 'tround') w = `รอบ อบก. ${a.replace('-', '/')}`;
     else if (kind === 'pdata') w = `เบอร์โทรและอีเมลของทะเบียน ส่วนที่ ${+a + 1}`;
     else if (kind === 'cproj' && a.startsWith('tpl.')) w = `แม่แบบแผนงาน ${tplRec(a.slice(4))?.code || a.slice(4)}`;
     else if (kind === 'cproj') {
@@ -7044,7 +7092,11 @@ export class GccEngine {
       unmark(s.sales);
       return s;
     };
-    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {}, pdata: {}, ev: {} };
+    const none = { crm: emptyCrm(), contacts: {}, dec: {}, sales: emptySales(), custom: {}, people: {}, plinks: {}, tgo: {}, sheetrev: {}, cproj: {}, cprog: {}, ctpl: {}, pdata: {}, ev: {}, tround: {} };
+    if (fx.tround) {
+      this.R = mergeRounds(this.roundsFile, this.tround);
+      this.store.update<Record<string, RoundRec>>('tround', (cur) => (cur ? merged({ ...none, tround: cur }).tround! : this.tround)).catch(() => {});
+    }
     if (fx.ev) this.store.update<EvRecs>('ev', (cur) => (cur ? merged({ ...none, ev: cur }).ev! : this.ev)).catch(() => {});
     if (fx.pdata) {
       this.privChanged();
@@ -7085,6 +7137,8 @@ export class GccEngine {
         const w = new Set(this.crm.watch.map((id) => this.canonical(id)));
         this.B.companies.forEach((c) => (c.fl.watch = w.has(c.id)));
       }
+      // รอบ อบก. changed: each company's round to file in is worked out again
+      if (fx.tround && this.B) this.recalc();
     }
     this.emit();
   }
