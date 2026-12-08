@@ -91,13 +91,13 @@ describe('engine', () => {
 
   it('assigns the renewal round announced on/before expiry while it is still open', () => {
     const r = e.roundOf('2027-01-10', e.T)!;
-    expect(r.key).toBe('6/2569'); // announced 23 Dec 2026, docs due 20 Nov 2026
+    expect(r.key).toBe('2/2570'); // announced 23 Dec 2026, docs due 20 Nov 2026
     expect(r.lapse).toBe(0);
   });
   it('moves to the next open round with a lapse when the ideal one has closed', () => {
-    const r = e.roundOf('2026-10-25', e.T)!; // ideal 5/2569 (docs closed 28 Sep)
-    expect(r.ideal).toBe('5/2569');
-    expect(r.key).toBe('6/2569');
+    const r = e.roundOf('2026-10-25', e.T)!; // ideal 1/2570 (docs closed 28 Sep)
+    expect(r.ideal).toBe('1/2570');
+    expect(r.key).toBe('2/2570');
     expect(r.lapse).toBeGreaterThan(0);
   });
   it('flags certificates whose expiry is < 300 days after approval', () => {

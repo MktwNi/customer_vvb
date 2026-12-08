@@ -9,13 +9,13 @@ const R: Round[] = (JSON.parse(readFileSync(join(DATA, 'rounds.json'), 'utf8')) 
 const T = (id: string, date: string, time: string, done = false): Task => ({ id, gid: 1, title: 'บริษัท ' + id, type: 'call', date, time, note: '', done });
 const who = (t: Task) => t.title;
 const kind = () => 'โทร';
-const r6 = R.find((r) => r.no === '6/2569')!;
+const r6 = R.find((r) => r.no === '2/2570')!;
 
 describe('a day picked on หน้าแรก', () => {
   it("the TGO round's dates first, then the appointments by time, one with no time last", () => {
     const tasks = [T('ข', r6.fee, ''), T('ก', r6.fee, '13:00'), T('ค', r6.fee, '09:30', true), T('ง', '2026-12-31', '10:00')];
     expect(dayItems(r6.fee, tasks, R, who, kind).map((x) => [x.tm, x.t, x.sub])).toEqual([
-      ['TGO', 'TGO รอบ 6/2569', 'ชำระค่าธรรมเนียม'],
+      ['TGO', 'TGO รอบ 2/2570', 'ชำระค่าธรรมเนียม'],
       ['09:30', 'บริษัท ค', 'โทร · ทำแล้ว'],
       ['13:00', 'บริษัท ก', 'โทร'],
       ['ทั้งวัน', 'บริษัท ข', 'โทร'],
@@ -39,7 +39,7 @@ describe('a job kept for a follow-up on หน้าแรก', () => {
     const kept = [{ id: 'j2', name: 'บริษัท ข จำกัด', year: '2569', date: r6.fee }, { id: 'j1', name: 'บริษัท ก จำกัด', year: '2568', date: r6.fee }, { id: 'j3', name: 'บริษัท ค จำกัด', year: '2569', date: '2026-12-31' }];
     const items = dayItems(r6.fee, [T('x', r6.fee, '10:00')], R, who, kind, kept);
     expect(items.map((x) => [x.tm, x.t, x.deal || ''])).toEqual([
-      ['TGO', 'TGO รอบ 6/2569', ''],
+      ['TGO', 'TGO รอบ 2/2570', ''],
       ['ติดต่อใหม่', 'บริษัท ก จำกัด', 'j1'],
       ['ติดต่อใหม่', 'บริษัท ข จำกัด', 'j2'],
       ['10:00', 'บริษัท x', ''],
