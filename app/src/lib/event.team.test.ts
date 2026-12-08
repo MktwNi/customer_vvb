@@ -94,6 +94,15 @@ describe('who sees the runs in the team script', () => {
     expect(call(s, admin, 'grant_save', { u: 'nong', c: [{ k: 'ev.view' }, { k: 'ev.edit' }] })).toMatchObject(ok);
     expect(call(s, tok, 'push', { ops: [{ k: 'evrun/run2', v: run({ id: 'run2' }) }] })).toMatchObject({ ok: true, denied: [] });
   });
+  it('a piece of the run\'s promotion (แผนโปรโมต) needs nothing new of the script: ev.edit writes it, ev.view reads it, others get a deletion', () => {
+    const { s, admin } = team();
+    const a = { id: 'x1', title: 'Infographic เปิดรับสมัคร', kind: 'Infographic', ch: 'Facebook / IG', d: -45, stage: 'brief', at: 'x', by: 'x' };
+    expect(call(s, admin, 'push', { ops: [{ k: 'evrun/run1/a.x1', v: a }] })).toMatchObject({ ok: true, denied: [] });
+    expect(toEvVal('run1/a.x1', rows(call(s, admin, 'pull', { since: 0 })).find((r) => r.k === 'evrun/run1/a.x1')?.v)).toMatchObject({ title: a.title, d: -45 });
+    const sales = member(s, admin, 'somchai', 'sales');
+    expect(rows(call(s, sales, 'pull', { since: 0 })).find((r) => r.k === 'evrun/run1/a.x1')?.del).toBe(true);
+    expect(call(s, sales, 'push', { ops: [{ k: 'evrun/run1/a.x2', v: { ...a, id: 'x2' } }] }).denied).toEqual(['evrun/run1/a.x2']);
+  });
   it('says it keeps คอร์สอบรม', () => {
     expect(createGasSim({ kdfIter: 1000 }).post({ action: 'hello' })).toMatchObject({ ok: true, ev: 1 });
   });

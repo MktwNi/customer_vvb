@@ -288,16 +288,58 @@ export const SAMPLE_PROMO: PromoItem[] = [
   { lane: 'หลังอบรม', from: 0, to: 30, label: 'รูป Recap ใบประกาศ ส่งต่อขาย เปิดรุ่นถัดไป', state: 'todo' },
 ];
 
-export interface Asset { title: string; meta: string; kind: string; stage: 'brief' | 'design' | 'review' | 'sched' | 'posted' }
-export const ASSET_STAGES: [Asset['stage'], string][] = [['brief', 'Brief'], ['design', 'กำลังออกแบบ'], ['review', 'รออนุมัติ'], ['sched', 'ตั้งเวลาแล้ว'], ['posted', 'โพสต์แล้ว']];
+/** ชิ้นงานโปรโมต (owner, Dec 2569: "แก้ไขยังไงหรอครับ" about the board): a piece of promotion of a run, from its brief to
+ *  posted. `d`: the day it goes out, counted from the run's first day (-21 = T-21), so it moves with the run's date;
+ *  `ch`: where it goes out (a lane of the time line); `kind`: what it is (the label on its thumbnail). */
+export type AssetStage = 'brief' | 'design' | 'review' | 'sched' | 'posted';
+export interface Asset { id: string; title: string; kind: string; ch: string; d: number; stage: AssetStage; url?: string; note?: string }
+export const ASSET_STAGES: [AssetStage, string][] = [['brief', 'Brief'], ['design', 'กำลังออกแบบ'], ['review', 'รออนุมัติ'], ['sched', 'ตั้งเวลาแล้ว'], ['posted', 'โพสต์แล้ว']];
+export const ASSET_STAGE_TH = Object.fromEntries(ASSET_STAGES) as Record<AssetStage, string>;
+/** The channels a piece goes out on, in the order of the time line's lanes. */
+export const ASSET_CHANNELS = ['Facebook / IG', 'LinkedIn', 'LINE OA', 'อีเมล', 'เว็บไซต์', 'ทุกช่องทาง'];
+/** What a piece usually is (suggestions: any other words do too). */
+export const ASSET_KINDS = ['Infographic', 'Story', 'Speaker card', 'LINE', 'อีเมล', 'FAQ', 'วิดีโอ', 'บทความ', 'Recap'];
+export const ASSET_DAY_MIN = -365, ASSET_DAY_MAX = 365;
+/** The stage after this one; none after โพสต์แล้ว. */
+export function nextStage(s: AssetStage): AssetStage | null {
+  const i = ASSET_STAGES.findIndex(([k]) => k === s);
+  return i >= 0 && i < ASSET_STAGES.length - 1 ? ASSET_STAGES[i + 1][0] : null;
+}
+/** A piece on the time line: posted is done, still a brief is not started, anything between is under way. */
+export const assetState = (s: AssetStage): PromoItem['state'] => (s === 'posted' ? 'done' : s === 'brief' ? 'todo' : 'doing');
+/** The time line of a run's pieces: one point a piece, a lane a channel (in ASSET_CHANNELS order, others after). */
+export function assetPromo(xs: Pick<Asset, 'ch' | 'd' | 'title' | 'stage'>[]): PromoItem[] {
+  const lane = (c: string) => (ASSET_CHANNELS.includes(c) ? ASSET_CHANNELS.indexOf(c) : ASSET_CHANNELS.length);
+  return [...xs]
+    .sort((a, b) => lane(a.ch) - lane(b.ch) || a.ch.localeCompare(b.ch) || a.d - b.d)
+    .map((a) => ({ lane: a.ch, from: a.d, to: a.d, label: a.title, state: assetState(a.stage) }));
+}
+/** "T-21", "วันอบรม", "T+2". */
+export const tDay = (d: number) => (d === 0 ? 'วันอบรม' : d > 0 ? `T+${d}` : `T${d}`);
+/** The pieces most runs need, to start a run's board from (ชุดมาตรฐาน): all briefs, each on its usual day; the
+ *  early-bird one on the day the early price ends, and only when the run has one. */
+export function starterAssets(r: { start: string; price: { early: number; earlyEnd: string } }): Omit<Asset, 'id'>[] {
+  const eb = r.price.early > 0 && r.price.earlyEnd ? daysBetween(r.start, r.price.earlyEnd) : null;
+  const xs: (Omit<Asset, 'id'> | null)[] = [
+    { title: 'Infographic เปิดรับสมัคร 4:5', kind: 'Infographic', ch: 'Facebook / IG', d: -45, stage: 'brief' },
+    { title: 'LINE เปิดรับสมัคร', kind: 'LINE', ch: 'LINE OA', d: -45, stage: 'brief' },
+    { title: 'อีเมลเชิญลูกค้า CFO', kind: 'อีเมล', ch: 'อีเมล', d: -44, stage: 'brief' },
+    { title: 'แนะนำวิทยากร', kind: 'Speaker card', ch: 'LinkedIn', d: -35, stage: 'brief' },
+    eb != null && eb < 0 ? { title: 'วันสุดท้ายราคา Early bird', kind: 'LINE', ch: 'LINE OA', d: Math.max(ASSET_DAY_MIN, eb), stage: 'brief' } : null,
+    { title: 'FAQ ค่าอบรมและการชำระเงิน', kind: 'FAQ', ch: 'ทุกช่องทาง', d: -14, stage: 'brief' },
+    { title: 'Story นับถอยหลัง 9:16', kind: 'Story', ch: 'Facebook / IG', d: -7, stage: 'brief' },
+    { title: 'Recap ภาพบรรยากาศ', kind: 'Recap', ch: 'ทุกช่องทาง', d: 2, stage: 'brief' },
+  ];
+  return xs.filter((x): x is Omit<Asset, 'id'> => !!x);
+}
 export const SAMPLE_ASSETS: Asset[] = [
-  { title: 'Story นับถอยหลัง 9:16', meta: 'T-7 · Facebook / IG', kind: 'Story', stage: 'brief' },
-  { title: 'FAQ ค่าอบรมและการชำระเงิน', meta: 'T-14 · ทุกช่องทาง', kind: 'FAQ', stage: 'brief' },
-  { title: 'Speaker card วิทยากร 2', meta: 'T-30 · LinkedIn', kind: 'Speaker', stage: 'design' },
-  { title: 'LINE rich message ปิด Early bird', meta: 'T-21 · 1040x1040', kind: 'LINE', stage: 'review' },
-  { title: 'อีเมลปิด Early bird', meta: 'T-21 · 09:00', kind: 'อีเมล', stage: 'sched' },
-  { title: 'Infographic เปิดตัว 4:5', meta: 'T-45 · reach 18,240', kind: 'Infographic', stage: 'posted' },
-  { title: 'แนะนำวิทยากร 1', meta: 'T-35 · LinkedIn', kind: 'Speaker', stage: 'posted' },
+  { id: 's1', title: 'Story นับถอยหลัง 9:16', kind: 'Story', ch: 'Facebook / IG', d: -7, stage: 'brief' },
+  { id: 's2', title: 'FAQ ค่าอบรมและการชำระเงิน', kind: 'FAQ', ch: 'ทุกช่องทาง', d: -14, stage: 'brief' },
+  { id: 's3', title: 'Speaker card วิทยากร 2', kind: 'Speaker card', ch: 'LinkedIn', d: -30, stage: 'design' },
+  { id: 's4', title: 'LINE rich message ปิด Early bird', kind: 'LINE', ch: 'LINE OA', d: -21, stage: 'review', note: '1040x1040' },
+  { id: 's5', title: 'อีเมลปิด Early bird', kind: 'อีเมล', ch: 'อีเมล', d: -21, stage: 'sched', note: 'ตั้งส่ง 09:00' },
+  { id: 's6', title: 'Infographic เปิดตัว 4:5', kind: 'Infographic', ch: 'Facebook / IG', d: -45, stage: 'posted', note: 'reach 18,240' },
+  { id: 's7', title: 'แนะนำวิทยากร 1', kind: 'Speaker card', ch: 'LinkedIn', d: -35, stage: 'posted' },
 ];
 
 export interface Campaign { name: string; channel: string; span: string; budget: number; spent: number; clicks: number; reg: number; paid: number; state: 'doing' | 'done' }

@@ -5,10 +5,10 @@ import { DateField, Status } from '../components/ui';
 import { Icon } from '../components/icons';
 import { addDays, daysBetween, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_COURSES, okUrl, stepDates,
-  type Course, type EvMode, type Material, type MatKind, type Order, type PayState, type RunStatus,
+  ASSET_CHANNELS, ASSET_DAY_MAX, ASSET_DAY_MIN, ASSET_KINDS, ASSET_STAGES, MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_COURSES, okUrl, stepDates, tDay,
+  type AssetStage, type Course, type EvMode, type Material, type MatKind, type Order, type PayState, type RunStatus,
 } from '../lib/event';
-import { MATS_MAX, PEOPLE_MAX, nextNo, shortId, type RunRec } from '../lib/evStore';
+import { ASSET_NOTE_MAX, ASSET_TITLE_MAX, MATS_MAX, PEOPLE_MAX, nextNo, shortId, type AssetRec, type RunRec } from '../lib/evStore';
 import { PREFIXES, okEmail, okPhone } from '../lib/evCheckin';
 
 /**
@@ -19,6 +19,7 @@ import { PREFIXES, okEmail, okPhone } from '../lib/evCheckin';
  *   RunForm    ตั้งค่ารุ่น: the run's details, its status, the rehearsal of check-in, deleting it
  *   MatsEdit   เอกสารประกอบการบรรยาย: the documents an attendee's phone lists once checked in
  *   OrderForm  a registration: who pays, and each attendee with the phone or e-mail they check in with
+ *   AssetForm  a piece of the run's promotion (แผนโปรโมต): what it is, where and when it goes out, how far it is
  */
 
 const digits = (s: string, n = 7) => s.replace(/[^\d]/g, '').slice(0, n);
@@ -678,6 +679,90 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
           <span className="ev-grow" />
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
           <button type="button" className="btn pri" disabled={miss.length > 0} onClick={save}>{o ? 'บันทึก' : `เพิ่มผู้สมัคร ${fmtN(rows.length)} คน`}</button>
+        </div>
+      </aside>
+    </>
+  );
+}
+
+/**
+ * A piece of a run's promotion (แผนโปรโมต), in a panel: what it is, where and on which day it goes out (kept as days from
+ * the run, so it moves with the run's date), how far it is from brief to posted, and its file and brief if any. Saved
+ * with engine.saveAsset; deleted with engine.deleteAsset.
+ */
+export function AssetForm({ run, start, a, onClose }: { run: string; start: string; a: AssetRec | null; onClose: () => void }) {
+  const { engine: e } = useApp();
+  const ref = usePanel(onClose);
+  const [title, setTitle] = useState(a?.title || '');
+  const [kind, setKind] = useState(a?.kind || '');
+  const [ch, setCh] = useState(a?.ch || ASSET_CHANNELS[0]);
+  const [day, setDay] = useState(addDays(start, a ? a.d : -14));
+  const [stage, setStage] = useState<AssetStage>(a?.stage || 'brief');
+  const [url, setUrl] = useState(a?.url || '');
+  const [note, setNote] = useState(a?.note || '');
+  const [err, setErr] = useState('');
+  const d = daysBetween(start, day);
+  const badUrl = !!url.trim() && !okUrl(url.trim());
+  const outside = d < ASSET_DAY_MIN || d > ASSET_DAY_MAX;
+  const miss = [!title.trim() && 'ชื่อชิ้นงาน', badUrl && 'ลิงก์ไฟล์ที่ขึ้นต้นด้วย https://', outside && 'วันโพสต์ภายใน 1 ปีจากวันอบรม'].filter((x): x is string => !!x);
+  const save = () => {
+    setErr('');
+    const v = e.saveAsset(run, { id: a?.id, title: title.trim(), kind: kind.trim(), ch, d, stage, url: url.trim() || undefined, note: note.trim() || undefined });
+    if (v) onClose();
+    else setErr('บันทึกไม่ได้ ตรวจข้อมูลอีกครั้ง หรือบัญชีนี้ยังไม่มีสิทธิ์ แก้ไขคอร์สอบรม');
+  };
+  const del = () => {
+    if (!a || !window.confirm(`ลบชิ้นงาน “${a.title}”?`)) return;
+    e.deleteAsset(run, a.id);
+    onClose();
+  };
+  return (
+    <>
+      <div className="dlg-back" onClick={onClose} />
+      <aside ref={ref} className="cn-panel ev-pn" role="dialog" aria-modal="true" aria-labelledby="eva-t" tabIndex={-1}>
+        <div className="cn-ph">
+          <h2 id="eva-t">{a ? 'แก้ไขชิ้นงาน' : 'เพิ่มชิ้นงาน'}</h2>
+          <button type="button" className="quiet" onClick={onClose}>ปิด</button>
+        </div>
+        <Sec n={1} id="eva-w" title="ชิ้นงาน">
+          <label className="cn-f">
+            <span className="cn-l">ชื่อชิ้นงาน</span>
+            <input className="fld" value={title} maxLength={ASSET_TITLE_MAX} onChange={(ev) => setTitle(ev.target.value)} placeholder="เช่น Infographic เปิดรับสมัคร" />
+          </label>
+          <label className="cn-f">
+            <span className="cn-l">ประเภท</span>
+            <input className="fld" list="eva-kinds" value={kind} maxLength={40} onChange={(ev) => setKind(ev.target.value)} placeholder="เลือกหรือพิมพ์เอง" />
+          </label>
+          <datalist id="eva-kinds">{ASSET_KINDS.map((x) => <option key={x} value={x} />)}</datalist>
+        </Sec>
+        <Sec n={2} id="eva-c" title="ลงที่ไหน วันไหน" hint="วันโพสต์นับจากวันอบรม เลื่อนวันอบรมแล้ววันโพสต์เลื่อนตามเอง">
+          <Chips name="eva-ch" label="ช่องทาง" value={ch} onChange={setCh} options={(ASSET_CHANNELS.includes(ch) ? ASSET_CHANNELS : [...ASSET_CHANNELS, ch]).map((x) => [x, x] as [string, string])} />
+          <div className="cn-f">
+            <span className="cn-l">วันโพสต์</span>
+            <DateField value={day} onChange={(v) => v && setDay(v)} label="วันโพสต์" />
+            <small className="ev-t2">{tDay(d)}{d < 0 ? ` · ก่อนวันอบรม ${fmtN(-d)} วัน` : d > 0 ? ` · หลังวันอบรม ${fmtN(d)} วัน` : ''}</small>
+          </div>
+        </Sec>
+        <Sec n={3} id="eva-s" title="ถึงขั้นไหนแล้ว">
+          <Chips name="eva-st" label="ขั้นของชิ้นงาน" value={stage} onChange={setStage} options={ASSET_STAGES} />
+        </Sec>
+        <Sec n={4} id="eva-f" title="ไฟล์และ Brief (ไม่บังคับ)">
+          <label className="cn-f">
+            <span className="cn-l">ลิงก์ไฟล์ (Canva, Google Drive)</span>
+            <input className="fld" type="url" inputMode="url" value={url} maxLength={500} onChange={(ev) => setUrl(ev.target.value)} placeholder="https://" />
+          </label>
+          <label className="cn-f">
+            <span className="cn-l">Brief หรือโน้ต</span>
+            <textarea className="fld ev-ta" rows={3} value={note} maxLength={ASSET_NOTE_MAX} onChange={(ev) => setNote(ev.target.value)} placeholder="ข้อความหลัก ขนาด สิ่งที่ต้องมีในชิ้นงาน" />
+          </label>
+        </Sec>
+        <Missing list={miss} />
+        {err && <p className="ev-need" role="alert">{err}</p>}
+        <div className="cn-foot">
+          {a && <button type="button" className="quiet ev-del" onClick={del}>ลบชิ้นงานนี้</button>}
+          <span className="ev-grow" />
+          <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
+          <button type="button" className="btn pri" disabled={miss.length > 0} onClick={save}>{a ? 'บันทึก' : 'เพิ่มชิ้นงาน'}</button>
         </div>
       </aside>
     </>
