@@ -62,13 +62,13 @@ describe('the system cards (owner, 7 Dec 2569: text and alignment the same)', ()
     expect(html).toContain('<span class="hm-sub"><span class="hm-ph">รุ่นอบรม</span> <span class="hm-ph">ผู้สมัคร</span>');
     // every card has the same four parts in the same order, which the grid lines up across a row (home.css subgrid)
     const sys = html.slice(html.indexOf('class="hm-sys"'), html.indexOf('</section>'));
-    const tiles = sys.split('class="hm-tile').slice(1).map((t) => (t.match(/class="hm-(ic|sub|live)"|<b>/g) || []).join(' '));
+    const tiles = sys.split('class="hm-tile').slice(1).map((t) => (t.match(/class="hm-(sub|live|go)"|<b>/g) || []).join(' '));
     expect(tiles).toHaveLength(6);
-    for (const t of tiles) expect(t).toBe('class="hm-ic" <b> class="hm-sub" class="hm-live"');
+    for (const t of tiles) expect(t).toBe('<b> class="hm-sub" class="hm-live" class="hm-go"');
   });
 });
 
-describe('the band on top of หน้าแรก (owner\'s pick A, 8 Dec 2569)', () => {
+describe('the greeting and today\'s numbers on หน้าแรก (8 Dec 2569)', () => {
   const all = () => homeFor('admin', Object.fromEntries(CAP_IDS.map((k) => [k, 'all'])) as CapSet);
   it('the long date, a greeting with the name, and the numbers this account may see', () => {
     const w = words(all());
@@ -76,16 +76,20 @@ describe('the band on top of หน้าแรก (owner\'s pick A, 8 Dec 2569)
     expect(w).toMatch(/สวัสดีตอน(เช้า|บ่าย|เย็น) คุณทดสอบ/);
     expect(w).toContain('นัดวันนี้');
     expect(w).toContain('ค้างติดตาม');
-    expect(w).toContain('ค้างรับ (บาท)');
+    expect(w).toContain('เรื่องรอคุณวันนี้');
   });
   it('no number for an account that may not see it', () => {
     const w = words(homeFor('sales', {} as CapSet));
-    expect(w).not.toContain('ค้างรับ (บาท)');
     expect(w).not.toContain('ค้างติดตาม');
+    expect(w).not.toContain('บาทค้างรับ');
   });
   it('a card says where its system stands with a number, never a made-up one', () => {
     const html = all();
     expect(html).toMatch(/<em class="hm-n">\d[\d,]*<\/em><span class="hm-ph">รายค้างติดตาม<\/span>/);
     expect(words(html)).not.toContain('ตัวอย่าง');
+  });
+  it('each open system has its faded photo, from the site\'s own files', () => {
+    const html = all();
+    for (const k of ['sales', 'consult', 'money', 'mp', 'event']) expect(html).toContain(`home/${k}.jpg`);
   });
 });

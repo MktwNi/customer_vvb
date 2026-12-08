@@ -287,6 +287,9 @@ export function keyRule(k: string, del: boolean): KeyRule | null | 'never' {
     case 'pdata/':
       // the registry's phone numbers and email addresses, off the public files (lib/privateData.ts)
       return r('set.users', 'set.users');
+    case 'tround/':
+      // รอบ อบก. the team keeps (lib/rounds.ts): read by every account, written by one that manages users
+      return r('set.users', 'set.users');
     case 'dundo/':
       return r('set.data', 'set.data');
     case 'cproj/':
@@ -311,7 +314,7 @@ export function keyRule(k: string, del: boolean): KeyRule | null | 'never' {
   return null;
 }
 /** The record prefixes the allow-list knows (for tests and the parity check). */
-export const KNOWN_PREFIXES = ['stage/', 'owner/', 'watch/', 'contact/', 'ccol/', 'cust/', 'person/', 'log/', 'task/', 'deal/', 'dstep/', 'dact/', 'dlog/exp.', 'dlog/', 'ddoc/', 'dpay/', 'dexp/', 'ctag/', 'jqt/', 'jqm/', 'dshare/', 'dchk/', 'mclose/', 'dedup/', 'team/', 'dundo/', 'tgo/', 'sheetrev/', 'cproj/', 'evrun/', 'scfg/', 'qchk/'];
+export const KNOWN_PREFIXES = ['stage/', 'owner/', 'watch/', 'contact/', 'ccol/', 'cust/', 'person/', 'log/', 'task/', 'deal/', 'dstep/', 'dact/', 'dlog/exp.', 'dlog/', 'ddoc/', 'dpay/', 'dexp/', 'ctag/', 'jqt/', 'jqm/', 'dshare/', 'dchk/', 'mclose/', 'dedup/', 'team/', 'tround/', 'dundo/', 'tgo/', 'sheetrev/', 'cproj/', 'evrun/', 'scfg/', 'qchk/'];
 
 /**
  * May this account write (or delete) record `k`? `own`: whether the record is the account's, for a rule

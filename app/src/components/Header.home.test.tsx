@@ -11,7 +11,7 @@ import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import type { Dataset, RoundRaw } from '../lib/types';
 import { TopBar } from './Header';
-import { HOME_LABEL, Sidebar } from './Sidebar';
+import { HOME_LABEL, Sidebar, sysName } from './Sidebar';
 
 const DATA = join(__dirname, '..', '..', '..', 'project', 'data');
 const json = (f: string) => JSON.parse(readFileSync(join(DATA, f), 'utf8'));
@@ -49,5 +49,22 @@ describe('the logo leads to หน้าแรก', () => {
     const html = render(false);
     expect(homeButtons(html)).toHaveLength(0);
     expect(html).toContain('alt="Global Carbon Corporation"');
+  });
+});
+
+describe('the line under the logo names the module that is open (owner, Dec 8 2569)', () => {
+  it('each system its own name, การเงินรวม its own', () => {
+    expect(sysName('sales', 'overview')).toBe('ระบบการจัดการลูกค้า');
+    expect(sysName('portal', 'home')).toBe('ระบบงาน GCC');
+    expect(sysName('portal', 'money')).toBe('การเงินรวม');
+    expect(sysName('consult', 'consult')).toBe('งานที่ปรึกษา');
+    expect(sysName('event', 'event')).toBe('คอร์สอบรม & Event');
+    expect(sysName('mp', 'mp')).toBe('Master Plan');
+  });
+  it('the top bar and the phone drawer say it', () => {
+    const html = render(true);
+    expect(html).toContain('<small>ระบบงาน GCC</small>');
+    expect(html).toContain('<small>ระบบการจัดการลูกค้า</small>');
+    expect(html).not.toContain('ฐานข้อมูลลูกค้า GCC');
   });
 });

@@ -352,6 +352,9 @@ const KEY_CAP = [
   // the registry's phone numbers and email addresses, off the public web files: every account of the team reads them
   // (web app lib/privateData.ts); the same as an unknown prefix, named here so the rule is plain
   { p: 'pdata/', w: 'set.users', d: 'set.users' },
+  // รอบ อบก. the team keeps (web app lib/rounds.ts): every account reads them, one that manages users writes them; the
+  // same as an unknown prefix (an older copy of this script allows the same), named here so the rule is plain
+  { p: 'tround/', w: 'set.users', d: 'set.users' },
   { p: 'dundo/', w: 'set.data', d: 'set.data' },
   // งานที่ปรึกษา: a consulting project with its plan (cs.edit; pull leaves it out without cs.view, redact_)
   { p: 'cproj/', w: 'cs.edit', d: 'cs.edit' },

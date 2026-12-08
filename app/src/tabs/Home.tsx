@@ -132,14 +132,13 @@ export function Home() {
   const payLate = M ? M.follow.filter((x) => x.status === 'late') : [];
   const nItems = csItems.length + payDue.length + (payLate.length ? 1 : 0) + days.reduce((n, x) => n + x.items.length, 0);
 
-  // the band on top (owner's pick A, Dec 8 2569: "ทำให้ปังๆ"): the date, a greeting for the time of day, how many things wait
-  // today, and the numbers that matter today, each only for the accounts that see it
+  // beside the greeting (owner, Dec 8 2569, the big tiles): today's numbers in rings, each only for the accounts that see it
   const todayN = csItems.filter((x) => x.t.end <= today).length + payDue.filter((x) => x.due === today).length + (payLate.length ? 1 : 0) + days[0].items.length;
-  const kpis: { n: number; unit?: string; w: string; late?: boolean }[] = [];
+  const kpis: { n: number; w: string; late?: boolean }[] = [];
   if (plan) kpis.push({ n: todays.length, w: 'นัดวันนี้' });
-  if (e.can('view.sales')) kpis.push({ n: owed, unit: 'ราย', w: 'ค้างติดตาม' });
-  if (csOn && projects.length) kpis.push({ n: csLate, unit: 'งาน', w: 'งานเลยกำหนด', late: csLate > 0 });
-  if (M) kpis.push({ n: Math.round(owedOf(M.total)), w: 'ค้างรับ (บาท)' });
+  if (e.can('view.sales')) kpis.push({ n: owed, w: 'ค้างติดตาม' });
+  if (csOn && projects.length) kpis.push({ n: csLate, w: 'งานเลยกำหนด', late: csLate > 0 });
+  kpis.push({ n: todayN, w: 'เรื่องรอคุณวันนี้' });
   // today and tomorrow side by side, each from every system
   const csRow = (x: (typeof csItems)[number]) => {
     const late = x.t.end < today && x.p.status !== 'hold';
@@ -190,42 +189,40 @@ export function Home() {
 
   return (
     <div className="hm hm-portal">
-      <header className="hm-hero">
-        <div className="hm-hero-t">
+      <header className="hm-hello">
+        <div className="hm-hello-t">
           <span className="hm-date">{longDate(today)}</span>
           <h1 id="page-title">{greet()}{me ? ` คุณ${me}` : ''}</h1>
-          <p>{todayN ? `วันนี้มี ${fmtN(todayN)} เรื่องรอคุณ จากทุกระบบ` : 'วันนี้ยังไม่มีนัดหรืองานถึงกำหนด เลือกระบบงานได้เลย'}</p>
+          <span className="hm-links">
+            <button type="button" className="lnk" onClick={() => go('news')}>มีอะไรใหม่</button>
+            <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
+          </span>
         </div>
         {kpis.length > 0 && (
-          <dl className="hm-kpis" data-n={kpis.length} style={{ '--n': kpis.length } as React.CSSProperties}>
+          <dl className="hm-kpis">
             {kpis.map((k) => (
               <div key={k.w} className={'hm-kpi' + (k.late ? ' late' : '')}>
                 <dt>{k.w}</dt>
-                <dd><CountUp n={k.n} />{k.unit && <small>{k.unit}</small>}</dd>
+                <dd><CountUp n={k.n} /></dd>
               </div>
             ))}
           </dl>
         )}
       </header>
 
-      <div className="hm-sys-h">
-        <h2>ระบบงาน</h2>
-        <span className="hm-links">
-          <button type="button" className="lnk" onClick={() => go('news')}>มีอะไรใหม่</button>
-          <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
-        </span>
-      </div>
       <section className="hm-sys" aria-label="ระบบงาน">
         {SYSTEMS.map((x, i) => {
           const st = sysState(e, x.key);
           const lv = live[x.key];
+          const on = st === 'open' || st === 'link';
           const words = st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : null;
           const body = (
             <>
-              <span className="hm-ic" style={st === 'open' || st === 'link' ? { background: x.color } : undefined}><Icon name={st === 'locked' ? 'lock' : x.icon} /></span>
+              {on && <img className="hm-photo" src={`${import.meta.env.BASE_URL}home/${x.key}.jpg`} alt="" decoding="async" />}
               <b>{x.name}</b>
               <span className="hm-sub">{phrases(x.sub)}</span>
               <span className="hm-live">
+                <span className="hm-go"><Icon name={on ? 'go' : 'lock'} /></span>
                 <span className="hm-lv">{words != null ? phrases(words) : lv?.n != null ? <><em className="hm-n"><CountUp n={lv.n} /></em>{phrases(lv.w)}</> : phrases(lv?.w || 'เปิดระบบ')}</span>
               </span>
             </>
@@ -233,9 +230,9 @@ export function Home() {
           const sty = { '--i': i } as React.CSSProperties;
           if (st === 'open') return <button key={x.key} type="button" style={sty} className={'hm-tile ' + x.key} onClick={() => openSys(x)}>{body}</button>;
           if (st === 'link') return <a key={x.key} style={sty} className={'hm-tile ' + x.key} href={VVB_URL} target="_blank" rel="noopener">{body}</a>;
-          if (st === 'locked' && admin) return <a key={x.key} style={sty} className="hm-tile locked" href={scriptGuide(x.key)} target="_blank" rel="noopener noreferrer">{body}</a>;
-          if (st === 'locked' && canAsk) return <button key={x.key} type="button" style={sty} className="hm-tile locked" onClick={() => openSys(x)}>{body}</button>;
-          return <div key={x.key} style={sty} className={'hm-tile ' + (st === 'locked' ? 'locked' : 'soon')}>{body}</div>;
+          if (st === 'locked' && admin) return <a key={x.key} style={sty} className={'hm-tile locked ' + x.key} href={scriptGuide(x.key)} target="_blank" rel="noopener noreferrer">{body}</a>;
+          if (st === 'locked' && canAsk) return <button key={x.key} type="button" style={sty} className={'hm-tile locked ' + x.key} onClick={() => openSys(x)}>{body}</button>;
+          return <div key={x.key} style={sty} className={'hm-tile ' + (st === 'locked' ? 'locked ' : 'soon ') + x.key}>{body}</div>;
         })}
       </section>
 
