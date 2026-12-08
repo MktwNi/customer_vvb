@@ -4,6 +4,18 @@ import { execSummary, type ExecChange, type ExecFollowUp, type ExecPeriodKind, t
 import { TH_M, dmTh, dow, fmtN, isoTh, money, todayISO } from '../lib/format';
 import { rangeTh } from '../lib/dateRange';
 import { Kpi, PageHead, SectionHead, Segmented, Status, type StatusKind } from '../components/ui';
+import { bizOverview } from '../lib/bizOverview';
+import { evData } from '../lib/evStore';
+import { BizPage } from './BizOverview';
+import type { ReactNode } from 'react';
+
+/** The two pages of สรุปผู้บริหาร: ภาพรวมธุรกิจ (every service, lib/bizOverview.ts) first, then the contacts and sales. */
+export type SummaryView = 'biz' | 'sales';
+const VIEWS: { v: SummaryView; label: string }[] = [
+  { v: 'biz', label: 'ภาพรวมธุรกิจ' },
+  { v: 'sales', label: 'การติดต่อและการขาย' },
+];
+export const DEFAULT_VIEW: SummaryView = 'biz';
 
 /** The period buttons, in order, and the word each one compares with. */
 const PERIODS: { v: ExecPeriodKind; label: string; before: string }[] = [
@@ -48,12 +60,38 @@ const STATUS: Record<string, StatusKind> = { bad: 'bad', warn: 'warn', '': 'neut
 export function Summary() {
   const { engine: e, ui, go, open, set } = useApp();
   const v = useEngineVersion();
+  const [view, setView] = useState<SummaryView>(DEFAULT_VIEW);
   const [kind, setKind] = useState<ExecPeriodKind>(DEFAULT_PERIOD);
   const today = todayISO();
-  const s = useMemo(() => execSummary(e, kind, today, { year: ui.slYear }), [e, kind, today, ui.slYear, v]);
+  const canCs = e.can('cs.view'), canEv = e.can('ev.view');
+  const s = useMemo(() => (view === 'sales' ? execSummary(e, kind, today, { year: ui.slYear }) : null), [e, view, kind, today, ui.slYear, v]);
+  const o = useMemo(
+    () => (view === 'biz'
+      ? bizOverview({
+        sales: e.sales,
+        projects: canCs ? e.projects().map((r) => ({ p: e.projectOf(r), deal: r.deal })) : [],
+        runs: canEv ? evData(e.ev, today).runs : [],
+      }, today, ui.slYear)
+      : null),
+    [e, view, today, ui.slYear, canCs, canEv, v],
+  );
+  const pageSwitch = <Segmented value={view} label="หน้าสรุป" options={VIEWS} onChange={setView} />;
+  if (o) {
+    return (
+      <BizPage
+        o={o} today={today} canMoney={e.can('view.money')} pageSwitch={pageSwitch}
+        hidden={[!canCs && 'งานที่ปรึกษา', !canEv && 'คอร์สอบรม'].filter((x): x is string => !!x)}
+        onOpen={(a) => {
+          if (a.kind === 'deal') set({ deal: a.id });
+          else if (a.kind === 'project') go('consult', { csPage: 'list', csProj: a.id });
+          else go('event', { evPage: 'batches', evBatch: a.id, evTab: 'ov' });
+        }}
+      />
+    );
+  }
   return (
     <SummaryPage
-      s={s} kind={kind} year={ui.slYear} today={today} canMoney={e.can('view.money')}
+      s={s!} kind={kind} year={ui.slYear} today={today} canMoney={e.can('view.money')} pageSwitch={pageSwitch}
       onKind={setKind}
       onOpen={(id) => open(id)}
       onOpenDeal={(id) => set({ deal: id })}
@@ -74,10 +112,12 @@ export interface SummaryPageProps {
   onOpen: (companyId: number) => void;
   onOpenDeal: (dealId: string) => void;
   onGo: (t: Tab) => void;
+  /** The switch between the two pages: in the head, the period buttons then under it. */
+  pageSwitch?: ReactNode;
 }
 
 /** The one-page summary as markup: no state, no engine. */
-export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, onOpenDeal, onGo }: SummaryPageProps) {
+export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, onOpenDeal, onGo, pageSwitch }: SummaryPageProps) {
   const P = s.period;
   const before = PERIODS.find((p) => p.v === kind)?.before ?? '';
   const { won } = s.kpis;
@@ -85,14 +125,16 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
   const wkMax = Math.max(0, ...s.weeks.map((w) => w.count));
   const stMax = Math.max(0, ...s.funnel.map((f: ExecStage) => f.count));
   const late = s.kpis.followOverdue, due = s.kpis.followDue;
+  const periods = <Segmented value={kind} label="ช่วงเวลา" options={PERIODS.map((p) => ({ v: p.v, label: p.label }))} onChange={onKind} />;
 
   return (
     <>
       <PageHead
         title="สรุปผู้บริหาร"
         sub={`${rangeTh({ from: P.from, to: P.to })} · เทียบกับช่วงเดียวกันของ${before}`}
-        right={<Segmented value={kind} label="ช่วงเวลา" options={PERIODS.map((p) => ({ v: p.v, label: p.label }))} onChange={onKind} />}
+        right={pageSwitch ?? periods}
       />
+      {pageSwitch && <div className="ex-period">{periods}</div>}
 
       <section className="kpis k5" aria-label="ตัวเลขหลัก">
         <Kpi label="ติดต่อทั้งหมด" value={fmtN(s.kpis.contacts.value)} unit="ครั้ง" foot={changeWords(s.kpis.contacts, 'ครั้ง')} />
