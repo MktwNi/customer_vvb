@@ -12,7 +12,7 @@ import {
   SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, assetPromo, nextStage, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, starterAssets, stepDates, tDay, tWords,
   type Asset, type AssetStage, type EvMode, type Lead, type Order, type PayState, type PromoItem, type Run, type RunStatus,
 } from '../lib/event';
-import type { EvPage, EvTab } from '../lib/systems';
+import { evShown, type EvPage, type EvTab } from '../lib/systems';
 import {
   CLOSE_AT, OPEN_AT, addCheck, bareName, bkkHhmm, checkCsv, clearChecks, hhmm, inFor, inToday, loadChecks, normContact, onChecks, partAt, passLink, phoneTh,
   realLink, runDays, runPeople, twoParts, withPre, type CheckRec, type Seat,
@@ -34,12 +34,14 @@ import { ImportPanel } from './EvImport';
  * ส่งต่อฝ่ายขาย and หลักสูตรและแม่แบบ.
  *
  * The team's runs (lib/evStore.ts, evrun/) for the accounts with ดูคอร์สอบรม (ev.view), made and changed with
- * แก้ไขคอร์สอบรม (ev.edit; tabs/EventEdit.tsx); the sample runs (lib/event.ts) show while the team has none, and say
- * so. The pages not kept yet (แคมเปญ, ส่งต่อฝ่ายขาย, หลักสูตร) stay samples and say so; แผนโปรโมต keeps a run's pieces. A run's
+ * แก้ไขคอร์สอบรม (ev.edit; tabs/EventEdit.tsx). With none yet every page is one quiet card that starts the first (EvEmpty;
+ * owner, Dec 8 2569: no made-up data on the site, "เอาออกทุกระบบ"). The pages not kept yet (แคมเปญ, ส่งต่อฝ่ายขาย, หลักสูตร;
+ * lib/systems.ts EV_DRAFT) are off the menu. `demo` draws every page on the sample runs (lib/event.ts), as designed, for
+ * the tests and the next step of those pages; แผนโปรโมต keeps a run's pieces. A run's
  * plan is its checklist counted from its dates (runPlan), the same shape as a consulting project's, so Master Plan
  * reads it too.
  */
-export function Event() {
+export function Event({ demo: demoOn = false }: { demo?: boolean } = {}) {
   const { engine: e, ui, set } = useApp();
   const ver = useEngineVersion();
   const today = todayISO();
@@ -62,7 +64,7 @@ export function Event() {
       </section>
     );
   }
-  const page = ui.evPage;
+  const page = demoOn ? ui.evPage : evShown(ui.evPage);
   const run = page === 'batches' && ui.evBatch ? data.runs.find((r) => r.id === ui.evBatch) || null : null;
   const openRun = (id: string | null, tab: EvTab = 'ov') => {
     set({ evPage: 'batches', evBatch: id, evTab: tab });
@@ -77,6 +79,13 @@ export function Event() {
   // the pages not kept yet show the sample runs, in either mode
   const demo: Ctx = { ...ctx, ...sample, real: false, canEdit: false, onAdd: undefined };
   const demoPage = page === 'ads' || page === 'leads' || page === 'courses';
+  if (!real && !demoOn)
+    return (
+      <div className="ev">
+        <EvEmpty onAdd={onAdd} />
+        {ui.evAdd && canEdit && <NewRun onClose={() => set({ evAdd: false })} onMade={(id) => (set({ evAdd: false }), openRun(id))} />}
+      </div>
+    );
   return (
     <div className="ev">
       {!real ? (
@@ -100,6 +109,18 @@ export function Event() {
       {page === 'courses' && <Courses {...demo} />}
       {ui.evAdd && canEdit && <NewRun onClose={() => set({ evAdd: false })} onMade={(id) => (set({ evAdd: false }), openRun(id))} />}
     </div>
+  );
+}
+
+/** No run yet: one quiet card, สร้างรุ่นใหม่ for an account that may make one. */
+function EvEmpty({ onAdd }: { onAdd?: () => void }) {
+  return (
+    <section className="card cs-card cs-lock cs-none ev-none" aria-labelledby="page-title">
+      <span className="cs-mark" aria-hidden="true"><Icon name="ticket" /></span>
+      <h1 id="page-title">ยังไม่มีรุ่นอบรม</h1>
+      <p>{onAdd ? 'สร้างรุ่นแรกแล้วรับผู้สมัคร เช็กอิน และวางแผนโปรโมตได้ที่นี่' : 'เมื่อทีมสร้างรุ่นอบรม จะแสดงที่หน้านี้ การสร้างรุ่นต้องมีสิทธิ์ แก้ไขคอร์สอบรม'}</p>
+      {onAdd && <button type="button" className="btn pri" onClick={onAdd}>สร้างรุ่นใหม่</button>}
+    </section>
   );
 }
 
