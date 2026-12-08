@@ -593,7 +593,10 @@ export function SalesDash({ S, deals, today, year }: { S: SalesState; deals: Dea
           <Acc title="Win rate ตามช่องทาง" sub="ปิดได้ ÷ รู้ผลแล้ว" open={!!acc.wsrc} onToggle={() => setAcc({ ...acc, wsrc: !acc.wsrc })}>
             <Bars items={winRateBySource(st.bySource)} unit="%" keepZero />
           </Acc>
-          <Acc title="ลูกค้าตามบริการ" sub="แยกหมวดทวนสอบ ที่ปรึกษา และอบรม" open={!!acc.svc} onToggle={() => setAcc({ ...acc, svc: !acc.svc })}>
+          <Acc title="ลูกค้าตามบริการ" sub="Services" open={!!acc.svc} onToggle={() => setAcc({ ...acc, svc: !acc.svc })}>
+            <Bars items={Object.entries(st.byService)} />
+          </Acc>
+          <Acc title="ลูกค้าตามหมวดงาน" sub="แยกหมวด ทวนสอบ · ที่ปรึกษา · อบรม" open={!!acc.line} onToggle={() => setAcc({ ...acc, line: !acc.line })}>
             <SvcGroups groups={servicesByLine(S, list)} />
           </Acc>
           <Acc title="ขั้นตอนการขาย (ตาราง)" sub="จำนวนลูกค้าที่มีวันที่หรือโน้ตในแต่ละขั้น" open={!!acc.stg} onToggle={() => setAcc({ ...acc, stg: !acc.stg })}>
