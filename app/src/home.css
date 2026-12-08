@@ -1,79 +1,97 @@
 /* หน้าแรก (tabs/Home.tsx) and the UAT copy's badge (components/UatBadge.tsx, lib/uat.ts).
-   Owner's pick A (Dec 8 2569, "ทำให้ปังๆ"): a navy band on top with the date, the greeting and today's numbers; the six
-   systems as white cards, each with its own colour only on its icon and a big number of where it stands; today and
-   tomorrow side by side; the money and the calendar beside them. No decoration: no circles, no dots, no coloured tops. */
-.hm{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--sp-6);align-items:start}
-.hm.hm-portal{max-width:1320px;width:100%;margin:0 auto;container:hmp/inline-size}
-.hm-portal>.hm-hero,.hm-portal>.hm-sys-h,.hm-portal>.hm-sys{grid-column:1/-1}
-.hm-main{display:flex;flex-direction:column;gap:var(--sp-5);min-width:0}
+   The owner's big tiles (Dec 8 2569, from a reference he sent): the greeting with today's numbers in rings; the six systems as
+   one field of blue tiles of mixed widths, each a faded photo of its work (public/home/, Unsplash, free licence) under its name,
+   an arrow in a ring and its number; the field starts at the content's left edge with a big curve and runs to the right edge
+   of the screen. Below it today and tomorrow side by side, the money and the calendar beside them. */
+/* the page itself sets the width: the content is capped and centred, the tiles run past it to the right */
+.main:has(>.hm-portal),.main:has(.hm-portal){max-width:none;padding-left:0;padding-right:0}
+.hm{display:grid;gap:var(--sp-6) 0;align-items:start;container:hmp/inline-size;
+  grid-template-columns:minmax(var(--main-px),1fr) minmax(0,936px) var(--sp-6) 360px minmax(var(--main-px),1fr)}
+.hm-hello{grid-column:2/5}
+.hm-sys{grid-column:2/-1}
+.hm-main{grid-column:2;display:flex;flex-direction:column;gap:var(--sp-5);min-width:0}
+.hm-side{grid-column:4}
+@media (max-width:1100px){
+  .hm{grid-template-columns:minmax(var(--main-px),1fr) minmax(0,1320px) minmax(var(--main-px),1fr)}
+  .hm-hello,.hm-main,.hm-side{grid-column:2}
+}
+/* a tablet: the money and the calendar side by side under today and tomorrow */
+@media (min-width:761px) and (max-width:1100px){.hm .hm-side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
 .hm-sec{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
-.hm-sec h2,.hm-card h2,.hm-sys-h h2{margin:0;font-size:var(--fs-section);font-weight:500;color:var(--ink)}
+.hm-sec h2,.hm-card h2{margin:0;font-size:var(--fs-section);font-weight:500;color:var(--ink)}
 .hm-note{font-size:var(--fs-sec);color:var(--muted)}
 .hm-empty{margin:0;padding:12px 0;font-size:var(--fs-body);color:var(--ink-2);border-top:1px solid var(--divider)}
 
-/* the band: words on the left, the numbers on the right on one line, parted by thin rules */
-.hm-hero{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:24px 48px;padding:32px 36px;border-radius:28px;color:#fff;
-  background:linear-gradient(120deg,#0B2470 0%,#1745B8 62%,#1F5BD8 100%);box-shadow:0 24px 48px -28px rgba(11,36,112,.8)}
-.hm-hero-t{min-width:0}
-.hm-date{display:block;font-size:var(--fs-body);color:#C9D7FA;margin-bottom:6px}
-.hm-hero h1{margin:0;font-size:var(--fs-hero);font-weight:500;line-height:var(--lh-head);color:#fff}
-.hm-hero p{margin:10px 0 0;font-size:var(--fs-card);line-height:var(--lh-row);color:var(--on-hero-2)}
-.hm-kpis{display:grid;grid-template-columns:repeat(var(--n),minmax(120px,auto));margin:0}
-.hm-kpi{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:4px 24px;border-left:1px solid rgba(255,255,255,.22)}
-.hm-kpi:first-child{border-left:0;padding-left:0}
-.hm-kpi:last-child{padding-right:0}
-.hm-kpi dt{font-size:var(--fs-sec);color:#C9D7FA}
-.hm-kpi dd{margin:0;font-size:var(--fs-kpi);font-weight:500;line-height:var(--lh-num);font-variant-numeric:tabular-nums;white-space:nowrap}
-.hm-kpi dd small{font-size:var(--fs-body);font-weight:400;margin-left:6px;color:var(--on-hero-2)}
-.hm-kpi.late dd{color:#FFD9CF}
-@container hmp (min-width:1100px){.hm-kpi dd{font-size:var(--fs-hero)}}
-
-.hm-sys-h{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:8px 20px;margin-bottom:-8px}
+/* the greeting on the left, today's numbers in rings on the right */
+.hm-hello{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 32px}
+.hm-hello-t{display:flex;flex-direction:column;min-width:0}
+.hm-date{font-size:var(--fs-body);color:var(--muted)}
+.hm-hello h1{margin:2px 0 4px;font-size:var(--fs-kpi);font-weight:500;line-height:var(--lh-head);color:var(--ink)}
 .hm-links{display:flex;gap:18px}
+.hm-kpis{display:flex;flex-wrap:wrap;gap:10px;margin:0}
+.hm-kpi{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:10px;padding:6px 16px 6px 6px;border:1px solid var(--line);border-radius:var(--r-pill);background:var(--card)}
+.hm-kpi dt{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
+.hm-kpi dd{margin:0;min-width:40px;height:40px;padding:0 8px;box-sizing:border-box;border:2px solid var(--brand);border-radius:var(--r-pill);display:grid;place-items:center;
+  color:var(--link);font-size:var(--fs-body);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hm-kpi.late dd{border-color:#D9664A;color:var(--bad)}
 
-/* the system cards (owner, 7 Dec 2569: "text and alignment the same"): six across a page at least 1260px wide, three a row
-   below that, two on a phone. Each card shares four rows of the grid with the cards beside it (subgrid), so the names, the
-   words, the line and the numbers stay level when one of them wraps. */
-.hm-sys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-4)}
-@container hmp (min-width:1260px){.hm-sys{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.hm-tile{position:relative;box-sizing:border-box;min-height:212px;padding:18px;display:flex;flex-direction:column;gap:4px;text-align:left;font:inherit;color:var(--ink);text-decoration:none;
-  background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);cursor:pointer;
-  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
-/* the icon in the system's colour (inline, components/Systems.tsx SYSTEMS), an arrow in the corner */
-.hm-ic{display:grid;place-items:center;width:44px;height:44px;margin-bottom:10px;border-radius:14px;background:var(--neutral-bg);color:#fff}
-.hm-ic svg{width:22px;height:22px}
-.hm-tile::after{content:'';position:absolute;top:26px;right:18px;width:28px;height:28px;border-radius:50%;background:var(--frame) no-repeat center/16px
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235E6680' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 17 17 7M9 7h8v8'/%3E%3C/svg%3E");
-  transition:transform .2s ease,background-color .2s ease}
-.hm-tile b{font-size:var(--fs-card);font-weight:500;line-height:var(--lh-head)}
-.hm-sub{font-size:var(--fs-sec);line-height:var(--lh-row);color:var(--ink-2)}
-.hm-live{display:block;margin-top:12px;padding-top:12px;border-top:1px solid var(--divider);font-size:var(--fs-sec);line-height:var(--lh-row);color:var(--ink-2)}
-.hm-n{font-style:normal;font-size:var(--fs-kpi);font-weight:500;line-height:1.1;color:var(--ink);margin-right:6px;font-variant-numeric:tabular-nums}
-.hm-tile:focus-visible{outline:3px solid var(--brand);outline-offset:3px}
+/* the tiles: twelve columns, rows of 5 4 3 and 4 3 5 (owner's reference), one field with no gaps; a big curve where it starts */
+.hm-sys{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:minmax(260px,auto);overflow:hidden;
+  border-radius:var(--curve) 0 0 0;box-shadow:0 24px 48px -30px rgba(11,36,112,.6)}
+.hm-tile{grid-column:span 4;position:relative;overflow:hidden;isolation:isolate;box-sizing:border-box;padding:28px 30px;display:flex;flex-direction:column;gap:6px;
+  text-align:left;font:inherit;color:#fff;text-decoration:none;border:0;border-radius:0;cursor:pointer;background:#1F5BD8}
+.hm-tile.sales{grid-column:span 5;background:linear-gradient(135deg,#3F7FD0 0%,#2A66BE 100%)}
+.hm-tile.consult{grid-column:span 4;background:linear-gradient(135deg,#66738F 0%,#4E5A75 100%)}
+.hm-tile.money{grid-column:span 3;background:linear-gradient(135deg,#2F78CF 0%,#1D5DB8 100%)}
+.hm-tile.mp{grid-column:span 4;background:linear-gradient(135deg,#173B6C 0%,#24577F 100%)}
+.hm-tile.verify{grid-column:span 3;background:linear-gradient(135deg,#2C6FB8 0%,#1C4F96 100%)}
+.hm-tile.event{grid-column:span 5;background:linear-gradient(135deg,#1F5BD8 0%,#1745B8 100%)}
+/* the photo, faded into the tile's blue; a soft shade on the left keeps the words clear */
+.hm-photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;opacity:.18;mix-blend-mode:luminosity;filter:grayscale(1);transition:transform .6s cubic-bezier(.2,.7,.2,1),opacity .3s ease}
+/* the words stay clear on any photo (owner: "ตัวหนังสือกลืนกับภาพ"): a deep shade behind the words on the left, thinning out to the right */
+.hm-tile::before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(5,18,60,.42) 0%,rgba(5,18,60,.22) 45%,rgba(5,18,60,0) 80%)}
+.hm-tile b{font-size:var(--fs-title);font-weight:500;line-height:var(--lh-head);color:#fff}
+.hm-tile b,.hm-sub,.hm-live{text-shadow:0 1px 3px rgba(5,18,60,.45)}
+.hm-sub{font-size:var(--fs-sec);line-height:var(--lh-row);color:#fff;max-width:24em}
+.hm-live{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:24px;font-size:var(--fs-sec);line-height:var(--lh-row);color:#fff}
+.hm-go{flex:none;width:40px;height:40px;box-sizing:border-box;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;transition:background-color .2s ease,color .2s ease,transform .2s ease}
+.hm-go svg{width:18px;height:18px}
+.hm-lv{min-width:0}
+.hm-n{font-style:normal;font-size:var(--fs-title);font-weight:500;line-height:1.1;color:#fff;margin-right:8px;font-variant-numeric:tabular-nums}
+.hm-tile:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 @media (hover:hover){
-  .hm-tile:hover{color:var(--ink);border-color:var(--tint-line);box-shadow:0 18px 36px -22px rgba(16,40,120,.45);transform:translateY(-3px)}
-  .hm-tile:hover::after{transform:translate(2px,-2px);background-color:var(--tint-2)}
-  .hm-tile.soon:hover,.hm-tile.locked:hover{transform:none;border-color:var(--field);box-shadow:none}
+  .hm-tile:hover{color:#fff}
+  .hm-tile:hover .hm-photo{transform:scale(1.04);opacity:.22}
+  .hm-tile:hover .hm-go{background-color:#fff;color:var(--link)}
+  .hm-tile.soon:hover .hm-go,.hm-tile.locked:hover .hm-go{background-color:transparent;color:inherit;transform:none}
 }
-.hm-tile.soon,.hm-tile.locked{background:var(--card);border:1.5px dashed var(--field);box-shadow:none;cursor:default}
-.hm-tile.soon::after,.hm-tile.locked::after{display:none}
-.hm-tile.soon .hm-ic,.hm-tile.locked .hm-ic{color:var(--muted)}
+/* a system this account can't open: grey, no photo, a lock in the ring */
+.hm-tile.soon,.hm-tile.locked{background:linear-gradient(135deg,#C5CCDA 0%,#A9B2C4 100%);cursor:default}
 button.hm-tile.locked,a.hm-tile.locked{cursor:pointer}
-button.hm-tile.locked .hm-live,a.hm-tile.locked .hm-live{color:var(--link);font-weight:500}
-@supports (grid-template-rows:subgrid){
-  .hm-tile{grid-row:span 4;display:grid;grid-template-rows:subgrid;row-gap:4px;min-height:0}
-  .hm-ic{grid-row:1}
-  .hm-tile b{grid-row:2;align-self:end}
-  .hm-sub{grid-row:3}
-  /* the line level in every card, its words or number at the bottom */
-  .hm-live{grid-row:4;display:flex;align-items:flex-end}
-  .hm-sub,.hm-live{text-wrap:pretty}
-}
+button.hm-tile.locked .hm-lv,a.hm-tile.locked .hm-lv{font-weight:500}
 /* a phrase between spaces moves to the next line whole (Home.tsx phrases) */
 .hm-ph{display:inline-block;max-width:100%}
+/* narrower: two tiles a row; a phone: one, shorter, without the line under the name */
+@container hmp (max-width:1000px){
+  .hm-sys{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(220px,auto)}
+  .hm-tile.hm-tile{grid-column:span 1}
+}
+@media (max-width:760px){
+  .hm-sys{grid-template-columns:minmax(0,1fr);grid-auto-rows:minmax(150px,auto);border-radius:var(--r-panel) 0 0 0}
+  .hm-tile{padding:20px 22px;gap:4px}
+  .hm-tile b{font-size:var(--fs-section)}
+  .hm-tile .hm-sub{display:none}
+  .hm-live{padding-top:16px}
+  .hm-go{width:34px;height:34px}
+  .hm-n{font-size:var(--fs-section)}
+  .hm-hello h1{font-size:var(--fs-title)}
+  .hm-kpis{gap:8px}
+  .hm-kpi{padding-right:12px}
+}
 
-/* today and tomorrow, two columns parted by a rule */
+/* the cards below */
 .hm-card{padding:20px;display:flex;flex-direction:column;gap:12px}
+/* today and tomorrow, two columns parted by a rule */
 .hm-agenda{padding:22px 24px;gap:16px}
 .hm-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 .hm-col{display:flex;flex-direction:column;min-width:0;padding:0 20px;border-left:1px solid var(--line)}
@@ -144,40 +162,19 @@ div.hm-ap:hover{background:none}
 .hm-ap.tgo .hm-tm{background:var(--warn-bg);color:var(--warn)}
 
 
-/* opening the page: the band, then the cards one after another, rise into place (none with less motion) */
+/* opening the page: the greeting, then the tiles one after another, rise into place; pointing at a tile nudges its arrow
+   back and forth (owner, Dec 8 2569: "ลูกศรขยับดิ้นๆนิดหน่อย"). None of it with less motion. */
 @media (prefers-reduced-motion:no-preference){
   @keyframes hm-rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-  .hm-hero{animation:hm-rise .5s cubic-bezier(.2,.7,.2,1) both}
+  @keyframes hm-nudge{0%,100%{transform:translateX(0)}30%{transform:translateX(4px)}60%{transform:translateX(-1px)}80%{transform:translateX(2px)}}
+  .hm-hello{animation:hm-rise .5s cubic-bezier(.2,.7,.2,1) both}
   .hm-tile{animation:hm-rise .5s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(80ms + var(--i,0) * 50ms)}
   .hm-main,.hm-side{animation:hm-rise .5s cubic-bezier(.2,.7,.2,1) .35s both}
+  @media (hover:hover){.hm-tile:not(.soon):not(.locked):hover .hm-go svg{animation:hm-nudge .9s ease-in-out infinite}}
 }
-@media (prefers-reduced-motion:reduce){.hm-tile,.hm-tile::after{transition:none}}
+@media (prefers-reduced-motion:reduce){.hm-photo,.hm-go{transition:none}.hm-tile:hover .hm-photo{transform:none}}
 
-@media (max-width:1100px){.hm{grid-template-columns:minmax(0,1fr)}}
-@container hmp (max-width:1000px){
-  .hm-hero{grid-template-columns:minmax(0,1fr)}
-  .hm-kpis{border-top:1px solid rgba(255,255,255,.22);padding-top:16px}
-}
 @media (max-width:760px){
-  .hm-hero{padding:22px 20px;border-radius:24px}
-  .hm-hero h1{font-size:var(--fs-kpi)}
-  .hm-hero p{font-size:var(--fs-body)}
-  /* up to three numbers on one line, four as two lines of two */
-  .hm-kpis{grid-template-columns:repeat(var(--n),minmax(0,1fr));row-gap:14px}
-  .hm-kpi{padding:0 0 0 14px}
-  .hm-kpi:first-child{padding-left:0}
-  .hm-kpi dd{font-size:var(--fs-title)}
-  .hm-kpis[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .hm-kpis[data-n="4"] .hm-kpi:nth-child(3){border-left:0;padding-left:0}
-  .hm-sys{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  .hm-tile{padding:14px;border-radius:18px}
-  .hm-tile::after{top:20px;right:14px}
-  .hm-ic{width:38px;height:38px;border-radius:12px;margin-bottom:6px}
-  .hm-ic svg{width:20px;height:20px}
-  .hm-tile .hm-sub{display:none}
-  .hm-tile b{font-size:var(--fs-body)}
-  .hm-live{margin-top:6px;padding-top:8px;font-size:var(--fs-meta)}
-  .hm-n{font-size:var(--fs-section)}
   .hm-agenda{padding:18px}
   .hm-cols{grid-template-columns:minmax(0,1fr);row-gap:16px}
   .hm-col{padding:0;border-left:0}
