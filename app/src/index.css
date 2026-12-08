@@ -374,6 +374,59 @@ button.kpi{cursor:pointer}
 .ex-fu-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;min-width:0}
 .ex-more{align-self:flex-start}
 .ex-foot{margin:0;font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
+/* the sales page of สรุปผู้บริหาร: its period buttons under the head (the head holds the page switch) */
+.ex-period{display:flex}
+/* ---- ภาพรวมธุรกิจ (tabs/BizOverview.tsx): the KPI row, one table by service, the sales steps as equal columns, the
+   jobs under way. The three states share one blue from light to dark (.s1 เสนอขาย, .s2 กำลังทำ, .s3 เสร็จแล้ว); a
+   late job's bar is --bar-warn. Phones: the tables become lists (.bz-m) */
+.bz-stack{display:flex;width:100%;height:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--bar-track)}
+.bz-stack.thin{height:6px}
+.bz-stack i,.bz-leg i{display:block;height:100%}
+.bz-stack .s1,.bz-leg .s1{background:#C9D7F8}.bz-stack .s2,.bz-leg .s2{background:#6E93E8}.bz-stack .s3,.bz-leg .s3{background:var(--link)}
+.bz-leg{display:inline-flex;flex-wrap:wrap;gap:4px 12px;align-items:center}
+.bz-leg span{display:inline-flex;gap:6px;align-items:center}
+.bz-leg i{width:10px;height:10px;border-radius:3px}
+.bz-tbl{width:100%;border-collapse:collapse;font-size:var(--fs-body);color:var(--ink)}
+.bz-tbl th{font-size:var(--fs-meta);font-weight:400;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+.bz-tbl td{padding:9px 10px;border-bottom:1px solid var(--divider);vertical-align:middle}
+.bz-tbl .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bz-tbl .bar{width:22%;min-width:140px}
+.bz-tbl.nomoney .bar{width:34%}
+.bz-tbl tr.grp td{font-weight:500;padding-top:14px}
+.bz-tbl tr.sub td{color:var(--ink-2);font-size:var(--fs-sec)}
+.bz-tbl tr.sub td:first-child{padding-left:26px}
+.bz-tbl tfoot td{font-weight:500;border-bottom:0;border-top:1px solid var(--line);padding-top:12px}
+.bz-act td:first-child{display:grid;gap:2px}
+.bz-act .pg{width:20%}
+.bz-pg{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;align-items:center}
+.bz-pg .t-sec{text-align:right}
+.ex-bar.late i{background:var(--bar-warn)}
+.bz-name{font-weight:500;color:var(--ink)}
+.bz-bad,.bz-m-h .bz-bad{color:var(--bad)}
+.bz-st{display:grid;border:1px solid var(--divider);border-radius:12px}
+.bz-st>div{display:grid;gap:4px;align-content:start;padding:14px 16px;border-left:1px solid var(--divider);min-width:0}
+.bz-st>div:first-child{border-left:0}
+.bz-st-l{color:var(--ink-2)}
+.bz-st b{font-size:var(--fs-title);font-weight:500;line-height:1.2}
+.bz-m{display:none}
+.bz-m-l{display:grid;gap:6px;padding:12px 0;border-bottom:1px solid var(--divider)}
+.bz-m-l:first-child{padding-top:0}
+.bz-m-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}
+.bz-m-sub{display:grid;gap:4px;padding:6px 0 0 16px}
+.bz-m-sub div{display:flex;justify-content:space-between;gap:8px;font-size:var(--fs-sec);color:var(--ink-2)}
+.bz-m-tot{padding-top:12px;font-weight:500}
+.bz-m-act{gap:14px}
+.bz-ai{display:grid;gap:4px}
+.bz-thin{height:6px}
+@media (max-width:640px){
+  .bz-tbl{display:none}
+  .bz-m{display:grid}
+  .bz-st{grid-template-columns:minmax(0,1fr)!important}
+  .bz-st>div{grid-template-columns:minmax(0,1fr) auto;border-left:0;border-top:1px solid var(--divider);padding:10px 14px;align-items:baseline}
+  .bz-st>div:first-child{border-top:0}
+  .bz-st .t-meta{display:none}
+  .bz-st b{grid-row:span 2;font-size:var(--fs-section);text-align:right}
+}
 @media (max-width:900px){.ex-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
   .ex-card{padding:var(--sp-4)}

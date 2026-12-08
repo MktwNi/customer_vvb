@@ -1,7 +1,7 @@
 import type { Tab, UIState } from '../state';
 import type { GccEngine } from './engine';
 import { VVB_URL } from '../components/Systems';
-import { ownerOf, sampleProjects, type Project } from './consult';
+import { ownerOf, type Project } from './consult';
 import { addDays } from './format';
 import { weekStart } from './dateRange';
 import { trainingPlans } from './evStore';
@@ -130,53 +130,23 @@ export function projectJob(p: Project): PlanJob {
   };
 }
 
-export const consultPlans: PlanSource = (e, today) => {
+export const consultPlans: PlanSource = (e) => {
   const base = { ...CONSULT, link: { tab: 'consult', ui: { csPage: 'dash' } } as PlanLink, linkLabel: 'เปิดงานที่ปรึกษา' };
   if (!e.can('cs.view')) return { ...base, link: undefined, source: 'none', note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูงานที่ปรึกษา', jobs: [] };
   const recs = e.projects();
   if (recs.length) return { ...base, source: 'real', jobs: recs.map((r) => projectJob(e.projectOf(r))) };
-  return { ...base, source: 'sample', note: 'ทีมยังไม่มีโครงการที่ปรึกษาจริง', jobs: sampleProjects(today).map(projectJob) };
+  // no made-up projects (owner, Dec 2569: "ถ้าไม่มีโครงการจริงๆ ไม่ต้องเอามาแสดง")
+  return { ...base, source: 'none', note: 'ยังไม่มีโครงการที่ปรึกษา', jobs: [] };
 };
 
-/** A sample job's items from [stage, its short name, [name, owner, from day, days, milestone?]]: done before today,
- *  under way where today falls, still open where `late` names it (so it shows late). */
-type Row = [string, string, number, number, boolean?];
-function sampleStages(day0: string, today: string, plan: [string, string, Row[]][], late: string[] = []): PlanStage[] {
-  return plan.map(([name, short, rows], i) => ({
-    name, short,
-    items: rows.map(([n, owner, d, days, ms], k) => {
-      const start = addDays(day0, d), end = addDays(day0, d + days - 1);
-      const pr = late.includes(n) ? 0.5 : end < today ? 1 : start <= today ? 0.4 : 0;
-      return { id: `${i + 1}.${k + 1}`, name: n, owner, start, end, pr, milestone: !!ms };
-    }),
-  }));
-}
-
 /**
- * The verification case's plan, in the steps of the GCC forms (F-GCC-30 to 39). Samples until the VVB system (its own
- * site, accounts and database) gives a summary this site may read: its cases are opened there.
+ * งานทวนสอบ: its cases are opened in the VVB GCC system (its own site, accounts and database); until it gives a summary
+ * this site may read, the lane says so and links there (no made-up cases, owner Dec 8 2569).
  */
-const VV_PLAN: [string, string, Row[]][] = [
-  ['รับงานและทบทวนเอกสาร', 'ทบทวนเอกสาร', [['ทบทวนเอกสาร F-GCC-30', 'ผู้ทวนสอบ A', 0, 6], ['ประเมินความเสี่ยง SARA F-GCC-31', 'ผู้ทวนสอบ A', 5, 5]]],
-  ['วางแผนการทวนสอบ', 'วางแผน', [['จัดทำแผนการทวนสอบ F-GCC-32', 'ผู้ทวนสอบ A', 10, 4], ['ส่งแผนและนัดวันตรวจกับลูกค้า', 'ผู้ทวนสอบ A', 14, 3, true]]],
-  ['ตรวจหน้างาน', 'หน้างาน', [['ตรวจประเมินหน้างาน', 'ผู้ทวนสอบ B', 17, 2, true], ['บันทึกหน้างาน F-GCC-34', 'ผู้ทวนสอบ B', 18, 4]]],
-  ['ข้อแก้ไขและปิดประเด็น', 'ปิดประเด็น', [['แจ้งข้อแก้ไขให้ลูกค้า', 'ผู้ทวนสอบ B', 22, 3], ['ปิดประเด็น F-GCC-36', 'ผู้ทวนสอบ A', 25, 12]]],
-  ['รายงานและ Independent Review', 'รายงาน', [['ร่างรายงานทวนสอบ F-GCC-38', 'ผู้ทวนสอบ A', 37, 5], ['Independent Review', 'ผู้ทบทวนอิสระ', 42, 5], ['ออกถ้อยแถลงทวนสอบ F-GCC-39', 'ผู้ทวนสอบ A', 47, 3, true]]],
-];
-
-export const verifyPlans: PlanSource = (e, today) => {
+export const verifyPlans: PlanSource = (e) => {
   const base = { ...VERIFY, link: { url: VVB_URL } as PlanLink, linkLabel: 'เปิดระบบงาน VVB GCC' };
   if (!e.can('mp.view')) return { ...base, link: undefined, source: 'none', note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูงานทวนสอบ', jobs: [] };
-  const job = (id: string, name: string, client: string, from: number, status: PlanStatus, late: string[] = []): PlanJob =>
-    ({ id, name, client, owner: 'ผู้ทวนสอบ A', status, link: { url: VVB_URL }, stages: sampleStages(addDays(today, from), today, VV_PLAN, late) });
-  return {
-    ...base, source: 'sample', note: 'ระบบงาน VVB GCC ยังไม่ส่งแผนเข้ามา เคสจริงดูที่ระบบนั้น',
-    jobs: [
-      job('v1', 'เคสตัวอย่าง P · ทวนสอบ CFO', 'บริษัท ตัวอย่าง P จำกัด', -38, 'going', ['ปิดประเด็น F-GCC-36']),
-      job('v2', 'เคสตัวอย่าง Q · ทวนสอบ CFO', 'บริษัท ตัวอย่าง Q จำกัด', -12, 'going'),
-      job('v3', 'เคสตัวอย่าง R · ทวนสอบ CFO ปีที่ 2', 'บริษัท ตัวอย่าง R จำกัด', 16, 'open'),
-    ],
-  };
+  return { ...base, source: 'none', note: 'ระบบงาน VVB GCC ยังไม่ส่งแผนเข้ามา เคสจริงดูที่ระบบนั้น', jobs: [] };
 };
 
 /** งานอบรม: the runs of คอร์สอบรม (lib/evStore.ts), each with its run plan from T-60 to after the course. */

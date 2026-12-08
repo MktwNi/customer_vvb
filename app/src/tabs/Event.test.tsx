@@ -1,6 +1,7 @@
 /**
- * คอร์สอบรม & Event, a system of its own on the UAT copy (owner, Dec 2569: "ลองทำเข้า UAT ให้หน่อย"): every page of its
- * menu shows, on the sample runs, and says they are samples.
+ * คอร์สอบรม & Event, a system of its own (owner, Dec 2569: "ลองทำเข้า UAT ให้หน่อย"). The site shows no made-up runs (owner,
+ * Dec 8 2569: "เอาออกทุกระบบ"): with none, one card that starts the first; the pages not kept yet are off the menu. The
+ * designs on the sample runs (Event demo) stay tested, for the next step of those pages.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -9,7 +10,7 @@ import { Docs, Event, spanTh, whenWords } from './Event';
 import { sampleRuns } from '../lib/event';
 import { GccEngine } from '../lib/engine';
 import { PREF } from '../lib/storage';
-import { EV_PAGES, type EvPage } from '../lib/systems';
+import { EV_DRAFT, EV_PAGES, evShown, type EvPage } from '../lib/systems';
 import { EV_NAV } from '../components/Sidebar';
 
 /** The page opened last, as this browser keeps it (state.tsx reads it when the app starts). */
@@ -22,7 +23,7 @@ function withPage(p: EvPage) {
   };
 }
 afterEach(() => void delete (globalThis as { localStorage?: unknown }).localStorage);
-const render = () => renderToStaticMarkup(<AppProvider engine={new GccEngine()}><Event /></AppProvider>);
+const render = (demo = false) => renderToStaticMarkup(<AppProvider engine={new GccEngine()}><Event demo={demo} /></AppProvider>);
 
 describe('คอร์สอบรม & Event', () => {
   it('has a page for every entry of its menu', () => {
@@ -39,10 +40,22 @@ describe('คอร์สอบรม & Event', () => {
     leads: ['ส่งต่อฝ่ายขาย', 'ส่งใบเสนอราคา'],
     courses: ['หลักสูตรและแม่แบบ', 'แม่แบบแผนงานรุ่น', 'T-60'],
   };
-  for (const p of EV_PAGES)
-    it(`${p}: shows its page on the sample runs, and says they are samples`, () => {
+  it('no run yet: every page is one card that starts the first, no sample anywhere; the pages not kept yet are off', () => {
+    for (const p of EV_PAGES) {
       withPage(p);
       const html = render();
+      expect(html, p).toContain('ยังไม่มีรุ่นอบรม');
+      expect(html, p).toContain('สร้างรุ่นใหม่');
+      for (const s of ['ข้อมูลตัวอย่าง', 'CFO พื้นฐาน รุ่น 5', 'คุณตัวอย่าง', 'utm_source']) expect(html, `${p} ${s}`).not.toContain(s);
+    }
+    expect(EV_DRAFT).toEqual(['ads', 'leads', 'courses']);
+    for (const p of EV_DRAFT) expect(evShown(p)).toBe('dash');
+    expect(evShown('promo')).toBe('promo');
+  });
+  for (const p of EV_PAGES)
+    it(`${p}: the design on the sample runs (demo) shows, and says they are samples`, () => {
+      withPage(p);
+      const html = render(true);
       for (const s of SEEN[p]) expect(html, s).toContain(s);
       expect(html).toContain('ข้อมูลตัวอย่าง');
     });

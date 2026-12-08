@@ -8,7 +8,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '../state';
-import { Summary, SummaryPage, DEFAULT_PERIOD, changeWords, type SummaryPageProps } from './Summary';
+import { Summary, SummaryPage, DEFAULT_PERIOD, DEFAULT_VIEW, changeWords, type SummaryPageProps } from './Summary';
 import { GccEngine } from '../lib/engine';
 import { execSummary, type ExecPeriodKind, type ExecSummary } from '../lib/execSummary';
 import { memoryStore } from '../lib/storage';
@@ -244,13 +244,22 @@ describe('the rows open what they name', () => {
 });
 
 describe('the routed page', () => {
-  it('draws the month with the data of today, with the period on the month', () => {
+  it('opens on ภาพรวมธุรกิจ, with the switch to the contacts and sales page in its head', () => {
     const e = populated();
     e.can = () => true;
     const page = html(<AppProvider engine={e}><Summary /></AppProvider>);
-    expect(page).toContain('aria-pressed="true">เดือนนี้</button>');
+    expect(DEFAULT_VIEW).toBe('biz');
+    expect(page).toContain('aria-pressed="true">ภาพรวมธุรกิจ</button>');
+    expect(page).toContain('aria-pressed="false">การติดต่อและการขาย</button>');
     expect(page).toContain('สรุปผู้บริหาร');
+    expect(page).toContain('แยกตามบริการ');
     expect(page).not.toContain('ตัวอย่าง');
+  });
+
+  it('on the contacts and sales page the switch is in the head and the period buttons, on the month, under it', () => {
+    const page = html(<SummaryPage {...props(execSummary(populated(), DEFAULT_PERIOD, TODAY, { year: YEAR }))} pageSwitch={<span className="sw">switch</span>} />);
+    expect(page).toMatch(/<div class="pg-row">.*<span class="sw">switch<\/span><\/div><div class="ex-period">/);
+    expect(page).toContain('aria-pressed="true">เดือนนี้</button>');
   });
 
   it('makes no network call and writes nothing: the stores and the engine are the same before and after', () => {
