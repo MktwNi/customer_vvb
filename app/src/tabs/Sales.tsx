@@ -109,7 +109,7 @@ export function Sales() {
   // not memoised: the engine changes S.deals in place (an import or a team sync can add a year)
   const all = Object.values(S.deals);
   const v = ui.slView;
-  // Cashflow moved to การเงินรวม (owner, Dec 2569: "ย้าย Cashflow ไปไว้การเงิน", on UAT first): where that page
+  // Cashflow moved to การเงินรวม (owner, Dec 2569: "ย้าย Cashflow ไปไว้การเงิน", UAT first, then the real site): where that page
   // opens, the tab here and every link to Cashflow (slView 'cash': the Dashboard, a plan, a notification) go there
   const cashMoved = e.can('view.cash') && pageOk(e, 'money');
   useEffect(() => {

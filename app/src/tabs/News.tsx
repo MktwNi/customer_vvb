@@ -1,5 +1,5 @@
 import { useApp } from '../state';
-import { UAT } from '../lib/uat';
+import { SYSTEMS_ON } from '../lib/uat';
 import { newsFor } from '../lib/whatsNew';
 import { fmtN, isoTh } from '../lib/format';
 import { pageOk } from '../components/Sidebar';
@@ -7,7 +7,7 @@ import { pageOk } from '../components/Sidebar';
 /** มีอะไรใหม่ (lib/whatsNew.ts): every round, newest first, each line with a way to its page. */
 export function News() {
   const { engine: e, go } = useApp();
-  const rounds = newsFor(UAT);
+  const rounds = newsFor(SYSTEMS_ON);
   return (
     <div className="wn-page">
       <header className="wn-head">

@@ -4,7 +4,7 @@ import { isTeamUrl } from './lib/teamSync';
 import { Banners, TopBar } from './components/Header';
 import { MOBILE_NAV, Sidebar, WIDE_NAV, pageOk, useMedia } from './components/Sidebar';
 import { noMenu } from './lib/systems';
-import { UAT } from './lib/uat';
+import { SYSTEMS_ON } from './lib/uat';
 import { PREF, prefs } from './lib/storage';
 import { CompanyDrawer } from './components/CompanyDrawer';
 import { ScheduleModal } from './components/ScheduleModal';
@@ -228,18 +228,18 @@ export default function App() {
 
   // checking the home team, signed out, first-admin setup, a password to set, account disabled: a
   // screen instead of the app (the data keeps loading behind it, so the app is there right after signing in)
-  // the system open (lib/systems.ts, UAT): its menu beside the page (หน้าแรก and Master Plan have none), its colour
+  // the system open (lib/systems.ts, lib/uat.ts SYSTEMS_ON): its menu beside the page (หน้าแรก and Master Plan have none), its colour
   // (the canvas behind the window too: on the root)
-  const sys = UAT ? ui.sys : 'sales';
+  const sys = SYSTEMS_ON ? ui.sys : 'sales';
   const side = !noMenu(sys);
   // (as it renders, so a change of system cross-fades with its colours: components/motion.ts crossFade)
   useLayoutEffect(() => {
-    if (!UAT) return;
+    if (!SYSTEMS_ON) return;
     document.documentElement.dataset.sys = sys;
   }, [sys]);
 
-  // phones: the menu at the foot of the screen (components/Sections.tsx); the portal's only on the UAT copy
-  const bar = mobile && (side || UAT);
+  // phones: the menu at the foot of the screen (components/Sections.tsx); the portal's only where the systems are (lib/uat.ts)
+  const bar = mobile && (side || SYSTEMS_ON);
   if (gate) return <AuthScreen invited={invited} />;
   return (
     <div className={'shell' + (docked && side ? ' docked' : '') + (side ? '' : ' noside') + (bar ? ' has-bar' : '')}>
@@ -281,7 +281,7 @@ export default function App() {
         {bar && <BottomBar sys={sys} menuOpen={open} onMenu={() => setNavOpen(true)} />}
       </div>
       {/* the GCC mark for a moment when the window moves to another system (components/SysSplash.tsx) */}
-      {UAT && <SysSplash mod={modOf(ui.tab, sys)} />}
+      {SYSTEMS_ON && <SysSplash mod={modOf(ui.tab, sys)} />}
       {ready && ui.deal && e.can('view.sales') && (
         <ErrorBoundary resetKey={ui.deal}>
           <DealPanel />

@@ -3,7 +3,7 @@ import { useApp, useEngineVersion } from '../state';
 import { CONFIG } from '../lib/constants';
 import { dtTh, fmtN } from '../lib/format';
 import { deploymentId, type TeamStatus } from '../lib/teamSync';
-import { UAT } from '../lib/uat';
+import { SYSTEMS_ON } from '../lib/uat';
 import { scriptGuide, scriptLacks } from './Systems';
 import { Notice, labelCol } from './ui';
 
@@ -179,11 +179,11 @@ export function TeamSyncCard() {
       </section>
     );
 
-  // the systems (UAT only) this sheet's script is too old for, as its admin sees them; the sheet's code lets them check the
+  // the systems (lib/uat.ts SYSTEMS_ON) this sheet's script is too old for, as its admin sees them; the sheet's code lets them check the
   // script they updated is the one at this link (Manage deployments' Web app URL ends with it)
-  const lacks = UAT && acct ? scriptLacks(e) : [];
+  const lacks = SYSTEMS_ON && acct ? scriptLacks(e) : [];
   const sheetId = deploymentId(cfg.url);
-  const scriptOk = UAT && !!acct && e.can('set.users') && !lacks.length;
+  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length;
 
   return (
     // a problem keeps it open (it needs the person's attention)

@@ -9,6 +9,16 @@
  */
 export const UAT = String(import.meta.env?.VITE_UAT ?? '') === '1';
 
+/**
+ * The company's systems beside the Sales Tracker (lib/systems.ts: หน้าแรก and the ระบบงาน grid, งานที่ปรึกษา,
+ * Master Plan, การเงินรวม with Cashflow, คอร์สอบรม & Event) on this copy of the site. They came to UAT first and stayed
+ * there ("เก็บที่ UAT", owner Dec 6 2569); the owner then asked for the real site to be like UAT ("อยากให้เวปจริงเหมือน
+ * UAT", Dec 8 2569), so they are on both. LIVE_SYSTEMS = false takes them off the real site again (UAT keeps them).
+ * Each still opens only for the accounts given its capability, and the team script must know it (Systems.tsx).
+ */
+const LIVE_SYSTEMS: boolean = true;
+export const SYSTEMS_ON: boolean = UAT || LIVE_SYSTEMS;
+
 /** A storage or lock name for one copy of the site: unchanged on the real site, prefixed on UAT. */
 export const nsWith = (uat: boolean, name: string) => (uat ? 'uat:' + name : name);
 

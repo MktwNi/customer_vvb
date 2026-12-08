@@ -9,7 +9,7 @@ import { menuKeys, usePopover } from './usePopover';
 import { TABS, csLabel, evLabel, useDataLine } from './Sidebar';
 import { AppGrid } from './Systems';
 import { noMenu, type SysKey } from '../lib/systems';
-import { UAT } from '../lib/uat';
+import { SYSTEMS_ON } from '../lib/uat';
 import { DateField } from './ui';
 import { Bell } from './Bell';
 import { SelField } from './Select';
@@ -21,7 +21,7 @@ const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', 
 const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงานทั้งหมดของ GCC', consult: 'โครงการ แผนงาน และวางบิลของทีมที่ปรึกษา', mp: 'งานที่ต้องทำของทุกระบบ', event: 'รุ่นอบรม ผู้สมัคร เช็กอิน และโปรโมตของคอร์สอบรม CFO' };
 
 /** Top bar across the window: logo, menu button, page name + data line, quick search, team status,
- *  the reference-date picker, the ระบบงาน grid (UAT) and who is using this browser ("ฉันคือ"). */
+ *  the reference-date picker, the ระบบงาน grid (lib/uat.ts SYSTEMS_ON) and who is using this browser ("ฉันคือ"). */
 export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burger = true }: { navOpen: boolean; docked: boolean; onMenu: () => void; onToggle: () => void; sys?: SysKey; burger?: boolean }) {
   const { engine: e, ui, go } = useApp();
   useEngineVersion();
@@ -51,7 +51,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
       <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />
       {/* the pages with no menu beside them (มีอะไรใหม่, คู่มือ and การเงินรวม from หน้าแรก; Master Plan): the way back to หน้าแรก
           in plain sight (owner, Dec 2569: "พอเข้ามีอะไรใหม่แล้ว มันไม่มีกลับไปหน้าแรก") */}
-      {ready && UAT && !menu && ui.tab !== 'home' && (
+      {ready && SYSTEMS_ON && !menu && ui.tab !== 'home' && (
         <button type="button" className="tb-back" onClick={() => go('home')}>
           <Icon name="home" />
           <span>หน้าแรก</span>
@@ -65,7 +65,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
       <div className="tb-actions">
         {ready && <TeamChip onClick={() => go('update')} />}
         {dateHere && <RefDate />}
-        {ready && UAT && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'event' ? 'event' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
+        {ready && SYSTEMS_ON && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'event' ? 'event' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
         {ready && <Bell />}
         {ready && (e.role() ? <AccountMenu /> : <MeButton />)}
       </div>

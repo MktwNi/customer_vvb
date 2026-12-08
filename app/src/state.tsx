@@ -7,7 +7,7 @@ import { EMPTY_FILTERS, type Filters } from './lib/search';
 import { prefs, PREF } from './lib/storage';
 import { beYear, type SalesFilter } from './lib/sales';
 import { withoutDate } from './lib/salesUi';
-import { UAT } from './lib/uat';
+import { SYSTEMS_ON } from './lib/uat';
 import { CS_PAGES, EV_PAGES, sysOf, type CsPage, type EvPage, type EvTab, type SysKey } from './lib/systems';
 
 export type Tab = 'home' | 'consult' | 'event' | 'money' | 'overview' | 'exec' | 'sales' | 'people' | 'search' | 'track' | 'plan' | 'map' | 'dedup' | 'update' | 'notes' | 'users' | 'mp' | 'news' | 'help';
@@ -18,12 +18,12 @@ export interface SchedReq { ids: number[]; taskId?: string; pid?: string; stay?:
 
 export interface UIState {
   tab: Tab;
-  /** The system open (lib/systems.ts; UAT): where มีอะไรใหม่ and คู่มือ open, which menu is beside the page. */
+  /** The system open (lib/systems.ts; lib/uat.ts SYSTEMS_ON): where มีอะไรใหม่ and คู่มือ open, which menu is beside the page. */
   sys: SysKey;
   /** งานที่ปรึกษา: its page, the project open on โครงการ, and เพิ่มโครงการ open ('' typed in, else the Sales Tracker
    *  job it starts from). */
   csPage: CsPage; csProj: string | null; csAdd: string | null;
-  /** คอร์สอบรม & Event (UAT): its page, the course run open on รุ่นอบรม, that run's tab, and สร้างรุ่นใหม่ open. */
+  /** คอร์สอบรม & Event: its page, the course run open on รุ่นอบรม, that run's tab, and สร้างรุ่นใหม่ open. */
   evPage: EvPage; evBatch: string | null; evTab: EvTab; evAdd: boolean;
   /** The job whose YES this user just recorded and that lacks documents (components/WonDocs.tsx WonDialog). */
   wonDlg: string | null;
@@ -47,7 +47,7 @@ export interface UIState {
   // Dedup tab
   ddF: 'pending' | 'auto' | 'decided' | 'all'; ddPage: number;
   // Sales Tracker
-  /** การเงินรวม's tab (tabs/Money.tsx): the summary, or Cashflow (moved here from the Sales Tracker on UAT, owner Dec 2569). */
+  /** การเงินรวม's tab (tabs/Money.tsx): the summary, or Cashflow (moved here from the Sales Tracker, owner Dec 2569). */
   mnTab: 'sum' | 'cash';
   slView: 'table' | 'dash' | 'cash' | 'closed' | 'log'; slYear: string; slF: Omit<SalesFilter, 'year'>; slCollapsed: Record<string, 1>;
   /** How the table counts money ("นับยอด"): by the deal's year (as always) or "เงินเข้าตามปี" (each
@@ -138,12 +138,12 @@ export interface ToastAct {
 export interface SalesToast { text: string; acts?: ToastAct[]; /** gone after this long; 0 = until acted on */ ms: number; /** a new message restarts its timer */ n: number }
 
 // 'users' is kept too: App shows the overview instead when this browser isn't signed in as an admin
-// 'home' (หน้าแรก, tabs/Home.tsx) and 'consult' (งานที่ปรึกษา, tabs/Consult.tsx) are on the UAT copy only for now (lib/uat.ts)
-const TAB_KEYS: Tab[] = [...(UAT ? (['home', 'consult', 'event', 'mp', 'money'] as Tab[]) : []), 'overview', 'exec', 'sales', 'people', 'search', 'track', 'plan', 'map', 'dedup', 'update', 'notes', 'users', 'news', 'help'];
+// 'home' (หน้าแรก, tabs/Home.tsx) and 'consult' (งานที่ปรึกษา, tabs/Consult.tsx) are there only with the systems on (lib/uat.ts SYSTEMS_ON)
+const TAB_KEYS: Tab[] = [...(SYSTEMS_ON ? (['home', 'consult', 'event', 'mp', 'money'] as Tab[]) : []), 'overview', 'exec', 'sales', 'people', 'search', 'track', 'plan', 'map', 'dedup', 'update', 'notes', 'users', 'news', 'help'];
 
 const initial = (): UIState => {
   const s = prefs.get<{ tab?: unknown; view?: unknown; plColor?: unknown; sys?: unknown; csPage?: unknown; evPage?: unknown } | null>(PREF.ui, {}) || {};
-  const tab = TAB_KEYS.includes(s.tab as Tab) ? (s.tab as Tab) : UAT ? 'home' : 'overview';
+  const tab = TAB_KEYS.includes(s.tab as Tab) ? (s.tab as Tab) : SYSTEMS_ON ? 'home' : 'overview';
   const sys0: SysKey = s.sys === 'consult' || s.sys === 'portal' || s.sys === 'event' ? s.sys : 'sales';
   const view = s.view === 'cert' ? 'cert' : 'co';
   return {

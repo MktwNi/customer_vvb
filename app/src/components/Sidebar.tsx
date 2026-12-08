@@ -8,7 +8,7 @@ import { useSlide } from './useSlide';
 import { RoleChip, nameLetter } from './Login';
 import type { GccEngine } from '../lib/engine';
 import type { CapId } from '../lib/caps';
-import { UAT } from '../lib/uat';
+import { SYSTEMS_ON } from '../lib/uat';
 import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
 import type { CsPage, EvPage, SysKey } from '../lib/systems';
@@ -23,12 +23,12 @@ export interface NavItem { key: Tab; label: string; icon: IconName; cap?: CapId;
  * render it in App.tsx, and add an entry here (in an existing group or a new one). A group with no
  * title stands apart at the foot of the menu (the help center: not a page of data).
  */
-/** The UAT copy's systems (lib/systems.ts): their pages open from หน้าแรก and the top bar's ระบบงาน grid, not this menu. */
+/** The company's systems (lib/systems.ts, lib/uat.ts SYSTEMS_ON): their pages open from หน้าแรก and the top bar's ระบบงาน grid, not this menu. */
 const SYS_GROUP = 'ระบบงาน GCC';
 export const NAV: { title: string; items: NavItem[] }[] = [
   // หน้าแรก: the systems this account may open and today across them (tabs/Home.tsx) —
-  // on the UAT copy of the site only for now (lib/uat.ts)
-  ...(UAT
+  // where the systems are on (lib/uat.ts SYSTEMS_ON)
+  ...(SYSTEMS_ON
     ? [{ title: SYS_GROUP, items: [{ key: 'home', label: 'หน้าแรก', icon: 'home' }, { key: 'consult', label: 'งานที่ปรึกษา', icon: 'briefcase' }, { key: 'mp', label: 'Master Plan', icon: 'audit', cap: 'mp.view' }, { key: 'money', label: 'การเงินรวม', icon: 'summary', cap: 'view.money' }] as NavItem[] }]
     : []),
   {
@@ -93,11 +93,11 @@ export const TABS: [Tab, string][] = NAV.flatMap((g) => g.items.map((i): [Tab, s
 const ITEM = new Map(NAV.flatMap((g) => g.items.map((i): [Tab, NavItem] => [i.key, i])));
 /** May this account open page `t`? (the menu shows it, App renders it, the help center links to it) */
 export function pageOk(e: Pick<GccEngine, 'can' | 'role'>, t: Tab) {
-  if (t === 'home' || t === 'consult' || t === 'event') return UAT;
-  // Master Plan, the work of every system on one page (tabs/MasterPlan.tsx): on UAT for now, for the accounts given ดู Master Plan
-  if (t === 'mp') return UAT && e.can('mp.view');
+  if (t === 'home' || t === 'consult' || t === 'event') return SYSTEMS_ON;
+  // Master Plan, the work of every system on one page (tabs/MasterPlan.tsx): for the accounts given ดู Master Plan
+  if (t === 'mp') return SYSTEMS_ON && e.can('mp.view');
   // การเงินรวม (tabs/Money.tsx): every job's money, for the accounts that see amounts
-  if (t === 'money') return UAT && e.can('view.money');
+  if (t === 'money') return SYSTEMS_ON && e.can('view.money');
   const it = ITEM.get(t);
   if (!it) return true;
   if (it.accounts && e.role() == null) return false;
@@ -157,7 +157,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   }
   if (s && e.can('set.users')) badges.users = s.rq || 0;
   // มีอะไรใหม่: "ใหม่" until this browser opens the newest round (lib/whatsNew.ts)
-  const latest = latestNews(newsFor(UAT));
+  const latest = latestNews(newsFor(SYSTEMS_ON));
   const [seen, setSeen] = useState(() => prefs.get<string>(PREF.news, ''));
   useEffect(() => {
     if (ui.tab !== 'news' || !latest || seen === latest) return;

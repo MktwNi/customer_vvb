@@ -6,8 +6,8 @@ import type { Tab } from '../state';
  * first, in the words of the people who use the site. Each PR that changes what they see adds its lines here, so
  * the list travels with the code: the real site lists what its own version has.
  *
- * `to`: the page it is on (a ไปดู link). `uat`: only on the UAT copy for now (หน้าแรก, งานที่ปรึกษา: lib/uat.ts):
- * the real site leaves the line out, and a round with nothing left.
+ * `to`: the page it is on (a ไปดู link). `uat`: about the systems beside the Sales Tracker (หน้าแรก, งานที่ปรึกษา, …), so
+ * only where they are on (lib/uat.ts SYSTEMS_ON): a copy without them leaves the line out, and a round with nothing left.
  */
 export interface WnItem { area: string; text: string; to?: Tab; uat?: true }
 export interface WnRound { id: string; date: string; items: WnItem[] }
@@ -17,6 +17,7 @@ export const WHATS_NEW: WnRound[] = [
     id: '2026-12-08',
     date: '2026-12-08',
     items: [
+      { area: 'ระบบงาน', text: 'เว็บจริงมีทุกระบบเหมือน UAT แล้ว: หน้าแรก งานที่ปรึกษา Master Plan การเงินรวม (Cashflow ย้ายมาเป็นแท็บของหน้านี้) และคอร์สอบรม & Event เปิดจากหน้าแรกหรือปุ่มระบบงานที่แถบบน แต่ละระบบเปิดให้บัญชีที่ได้รับสิทธิ์ของระบบนั้น ข้อมูลที่ลองไว้บน UAT ไม่ย้ายมาเว็บจริง', to: 'home' },
       { area: 'คู่มือการใช้งาน', text: 'วิดีโอสอน: เปิดคู่มือการใช้งาน แล้วกด วิดีโอสอน ด้านบน คลิปละ 1–2 นาที มีเสียงพากย์และคำบรรยาย เรียงตามบทของแต่ละระบบ กดบทในรายการแล้วเล่นทันที มีปุ่มบทถัดไป และมีเครื่องหมายถูกที่บทที่ดูแล้ว ทุกคลิปใช้ข้อมูลตัวอย่าง', to: 'help' },
     ],
   },
