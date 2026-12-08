@@ -18,7 +18,7 @@ import { EMPTY_FILTERS } from '../lib/search';
 import mark from '../assets/gcc-mark.png';
 
 /** What each system says under the company's name, and as the line under the page's name (lib/systems.ts). */
-const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ฐานข้อมูลลูกค้า GCC', consult: 'งานที่ปรึกษา', mp: 'Master Plan', event: 'คอร์สอบรม & Event' };
+const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ระบบการจัดการลูกค้า', consult: 'งานที่ปรึกษา', mp: 'Master Plan', event: 'คอร์สอบรม & Event' };
 const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงานทั้งหมดของ GCC', consult: 'โครงการ แผนงาน และวางบิลของทีมที่ปรึกษา', mp: 'งานที่ต้องทำของทุกระบบ', event: 'รุ่นอบรม ผู้สมัคร เช็กอิน และโปรโมตของคอร์สอบรม CFO' };
 
 /** Top bar across the window: logo, menu button, page name + data line, quick search, team status,

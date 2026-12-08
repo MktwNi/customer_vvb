@@ -228,7 +228,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
       <img className="side-mark" src={mark} alt={ready && SYSTEMS_ON ? '' : 'Global Carbon Corporation'} width={36} height={36} />
       <span className="side-brand-text lbl">
         <b className="brand-word"><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
-        <small>ฐานข้อมูลลูกค้า GCC</small>
+        <small>ระบบการจัดการลูกค้า</small>
       </span>
     </>
   );
