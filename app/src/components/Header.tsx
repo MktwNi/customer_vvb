@@ -6,7 +6,7 @@ import { TEAM_ST, TeamChip } from './TeamSync';
 import { Icon } from './icons';
 import { RoleChip, hhmm, nameLetter, sessionLine } from './Login';
 import { menuKeys, usePopover } from './usePopover';
-import { HOME_LABEL, TABS, csLabel, evLabel, useDataLine } from './Sidebar';
+import { HOME_LABEL, TABS, sysName, csLabel, evLabel, useDataLine } from './Sidebar';
 import { AppGrid } from './Systems';
 import { crossFade } from './motion';
 import { evShown, noMenu, type SysKey } from '../lib/systems';
@@ -17,8 +17,6 @@ import { SelField } from './Select';
 import { EMPTY_FILTERS } from '../lib/search';
 import mark from '../assets/gcc-mark.png';
 
-/** What each system says under the company's name, and as the line under the page's name (lib/systems.ts). */
-const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ระบบการจัดการลูกค้า', consult: 'งานที่ปรึกษา', mp: 'Master Plan', event: 'คอร์สอบรม & Event' };
 const SYS_LINE: Partial<Record<SysKey, string>> = { portal: 'ระบบงานทั้งหมดของ GCC', consult: 'โครงการ แผนงาน และวางบิลของทีมที่ปรึกษา', mp: 'งานที่ต้องทำของทุกระบบ', event: 'รุ่นอบรม ผู้สมัคร เช็กอิน และโปรโมตของคอร์สอบรม CFO' };
 
 /** Top bar across the window: logo, menu button, page name + data line, quick search, team status,
@@ -41,7 +39,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
       <span className="tb-brand-text">
         {/* the full name on two lines (one span per line; the space keeps copy and screen readers right) */}
         <b><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
-        <small>{SYS_NAME[sys]}</small>
+        <small>{sysName(sys, ui.tab)}</small>
       </span>
     </>
   );

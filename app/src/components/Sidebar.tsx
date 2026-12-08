@@ -17,6 +17,11 @@ import { crossFade } from './motion';
 
 /** What the logo says to a screen reader where it leads to หน้าแรก (the top bar's logo and name, the drawer's head). */
 export const HOME_LABEL = 'Global Carbon Corporation · ไปหน้าแรก';
+/** What each system says under the company's name (the top bar's logo, the phone drawer's head): the module that is open
+ *  (owner, Dec 8 2569: "ปรับให้เป็นไปตาม Module นั้น ๆ"; the customer system is ระบบการจัดการลูกค้า). การเงินรวม opens from
+ *  หน้าแรก's frame but is its own module. */
+const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ระบบการจัดการลูกค้า', consult: 'งานที่ปรึกษา', mp: 'Master Plan', event: 'คอร์สอบรม & Event' };
+export const sysName = (sys: SysKey, tab: Tab) => (tab === 'money' ? 'การเงินรวม' : SYS_NAME[sys]);
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */
@@ -228,7 +233,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
       <img className="side-mark" src={mark} alt={ready && SYSTEMS_ON ? '' : 'Global Carbon Corporation'} width={36} height={36} />
       <span className="side-brand-text lbl">
         <b className="brand-word"><span className="bw">Global Carbon</span> <span className="bw">Corporation</span></b>
-        <small>ระบบการจัดการลูกค้า</small>
+        <small>{sysName(sys, ui.tab)}</small>
       </span>
     </>
   );
