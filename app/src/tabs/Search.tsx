@@ -90,7 +90,7 @@ export function Search() {
       .filter((o) => o.l && o.n)
       .sort((a, b) => (byName ? a.l.localeCompare(b.l, 'th') : b.n - a.n));
   const rndOpts = e.R.filter((x) => x.docT >= e.T || x.annT >= e.T).map((x) => ({ v: x.no, label: 'รอบ ' + x.no })).concat([{ v: 'later', label: 'หลังรอบในตาราง' }]);
-  // the five filters most used come first in the field menu, then a hairline and the other seven
+  // the five filters most used come first in the field menu, then a hairline and the others
   const MAIN: (keyof Filters)[] = ['prov', 'ind', 'cfo', 'stage', 'owner'];
   const selects: [string, keyof Filters, { v: string; label: string }[]][] = [
     ['พบในแหล่งข้อมูล', 'src', SRCC.map(([t], i) => ({ v: String(i), label: t }))],
@@ -105,6 +105,8 @@ export function Search() {
     ['ผู้รับผิดชอบ', 'owner', [{ v: '-', label: 'ยังไม่มีผู้รับผิดชอบ' }].concat(C.team.map((v) => ({ v, label: v })))],
     ['เงินลงทุนโรงงานใหม่', 'inv', [['5000000', '≥ 5 ล้านบาท'], ['50000000', '≥ 50 ล้านบาท'], ['500000000', '≥ 500 ล้านบาท']].map(([v, label]) => ({ v, label }))],
     ['ข้อมูลติดต่อ', 'ph', [{ v: '1', label: 'มีเบอร์โทร' }, { v: '0', label: 'ยังไม่มีเบอร์โทร' }]],
+    // อีเมล: an e-mail contact recorded on the company (เสนอบริการผ่านอีเมล included: lib/search.ts mailedIds)
+    ['อีเมล', 'mail', [{ v: '1', label: 'ส่งอีเมลแล้ว' }, { v: '0', label: 'ยังไม่ได้ส่งอีเมล' }]],
   ];
 
   const tgtChips = [{ label: 'ทุกกลุ่ม', n: F.tc.reduce((a, b) => a + b, 0), act: s.tgt === '', i: null as number | null }].concat(
@@ -125,6 +127,7 @@ export function Search() {
   // the rounds take several ticks; every other field is one choice
   const fields: FField[] = [...mainSel, ...moreSel].map(([label, k, options], i) => ({
     key: k, label, kind: k === 'rnd' ? 'multi' : 'single', all: 'ทั้งหมด', sep: i === MAIN.length,
+    hint: k === 'mail' ? 'มีบันทึกติดต่อแบบอีเมล รวมเสนอบริการ' : undefined,
     options: options.map((o) => ({ v: o.v, label: 'l' in o ? String(o.l) : o.label, n: 'n' in o ? Number(o.n) : undefined })),
   }));
   // a field's value in the filter state: several values comma-joined (lib/search.ts), one value as it is
