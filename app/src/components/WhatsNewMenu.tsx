@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import { useApp } from '../state';
 import { SYSTEMS_ON } from '../lib/uat';
 import { newsFor, recentNews, wnTitle } from '../lib/whatsNew';
-import { isoTh } from '../lib/format';
 import { Pop } from './Pop';
 import { menuKeys } from './usePopover';
 import { pageOk } from './Sidebar';
@@ -41,7 +40,6 @@ export function WhatsNewMenu() {
                       {i === 0 && <span className="wnm-new">ใหม่</span>}
                       <span className="wnm-tt">{wnTitle(x)}</span>
                     </span>
-                    <small>{x.area} · {isoTh(x.date)}</small>
                   </span>
                 </button>
               );

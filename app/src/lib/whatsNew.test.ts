@@ -39,6 +39,7 @@ describe('มีอะไรใหม่', () => {
     expect(wnTitle({ area: 'a', text: 'แก้ไขโครงการ: ในหน้าโครงการ', title: 'สั้น' })).toBe('สั้น');
     expect(wnTitle({ area: 'a', text: 'วิดีโอสอน: เปิดคู่มือ' })).toBe('วิดีโอสอน');
     expect(wnTitle({ area: 'a', text: 'ไม่มีโคลอน' })).toBe('ไม่มีโคลอน');
-    for (const x of WHATS_NEW.slice(0, 2).flatMap((w) => w.items)) expect(wnTitle(x).length).toBeLessThanOrEqual(48);
+    // the newest rounds name each line in a few words (owner: headings, not sentences)
+    for (const x of WHATS_NEW.slice(0, 3).flatMap((w) => w.items)) expect(x.title && x.title.length <= 28).toBe(true);
   });
 });
