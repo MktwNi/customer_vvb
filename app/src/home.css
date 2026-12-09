@@ -187,3 +187,25 @@ div.hm-ap:hover{background:none}
 body:has(.uat-badge) .cn-panel{padding-bottom:64px}
 @media (max-width:900px){body:has(.shell.has-bar .uat-badge) .cn-panel{padding-bottom:calc(124px + env(safe-area-inset-bottom))}}
 
+
+/* หน้าแรก › มีอะไรใหม่ (components/WhatsNewMenu.tsx): a short time line of the newest lines, a dot per line on one
+   rail, the newest in brand blue with its ใหม่ tag; the last row ดูทั้งหมด. On a phone: the sheet (Pop). */
+.pop.wnm{padding:6px 6px 8px}
+.wnm-h{padding:8px 12px 4px;font-size:var(--fs-sec);color:var(--muted)}
+.pop-sheet.wnm .wnm-h{display:none}
+.wnm-list{position:relative;display:flex;flex-direction:column}
+.wnm-list::before{content:'';position:absolute;left:16px;top:24px;bottom:26px;width:2px;border-radius:1px;background:var(--divider)}
+.wnm-it{position:relative;cursor:pointer;display:flex;align-items:flex-start;gap:12px;width:100%;border:0;border-radius:10px;padding:9px 12px;background-color:transparent;font:inherit;color:var(--ink);text-align:left;transition:background-color .12s}
+.wnm-it:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+@media (hover:hover){.wnm-it:hover{background-color:var(--hv)}}
+.wnm-dot{position:relative;z-index:1;flex:none;width:8px;height:8px;margin:8px 1px 0 1px;border-radius:50%;background:var(--muted);box-shadow:0 0 0 3px var(--card)}
+.wnm-it.first .wnm-dot{background:var(--brand);box-shadow:0 0 0 3px var(--card),0 0 0 6px var(--tint-2)}
+.wnm-tx{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.wnm-t{display:flex;align-items:center;gap:8px;min-width:0;font-size:var(--fs-body);line-height:1.6}
+.wnm-tt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.wnm-it small{font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
+.wnm-new{flex:none;padding:1px 8px;border-radius:6px;background:var(--tint-2);color:var(--link);font-size:var(--fs-meta);font-weight:500;line-height:1.6}
+.wnm-all{align-items:center;margin-top:2px}
+.wnm-ic{position:relative;z-index:1;flex:none;width:10px;margin-left:0;display:grid;place-items:center;color:var(--link);background:var(--card);box-shadow:0 0 0 4px var(--card)}
+.wnm-all .wnm-t{color:var(--link)}
+.pop-sheet.wnm .wnm-list{padding-bottom:4px}
