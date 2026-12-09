@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WHATS_NEW, latestNews, newsFor } from './whatsNew';
+import { WHATS_NEW, latestNews, newsFor, recentNews, wnTitle } from './whatsNew';
 import { NAV } from '../components/Sidebar';
 
 const pages = new Set(NAV.flatMap((g) => g.items.map((i) => i.key)));
@@ -29,5 +29,16 @@ describe('มีอะไรใหม่', () => {
   it('the menu says ใหม่ for the newest round of the copy it is on', () => {
     expect(latestNews(newsFor(true))).toBe(WHATS_NEW[0].id);
     expect(latestNews([])).toBe('');
+  });
+  it("หน้าแรก's short list: the newest lines across rounds, each a few words on one line", () => {
+    const r = recentNews(newsFor(true), 4);
+    expect(r).toHaveLength(4);
+    expect(r[0].latest).toBe(true);
+    expect(r[0].date).toBe(WHATS_NEW[0].date);
+    // its own title, else the words before ":", else the line
+    expect(wnTitle({ area: 'a', text: 'แก้ไขโครงการ: ในหน้าโครงการ', title: 'สั้น' })).toBe('สั้น');
+    expect(wnTitle({ area: 'a', text: 'วิดีโอสอน: เปิดคู่มือ' })).toBe('วิดีโอสอน');
+    expect(wnTitle({ area: 'a', text: 'ไม่มีโคลอน' })).toBe('ไม่มีโคลอน');
+    for (const x of WHATS_NEW.slice(0, 2).flatMap((w) => w.items)) expect(wnTitle(x).length).toBeLessThanOrEqual(48);
   });
 });
