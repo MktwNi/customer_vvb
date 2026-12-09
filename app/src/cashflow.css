@@ -159,6 +159,8 @@
 .fval-lead{margin:-4px 8px 8px;font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
 .cf-ex{margin:8px 4px 2px;padding:12px 14px;border-radius:12px;background:var(--frame);border:1px solid var(--line);font-size:var(--fs-sec);color:var(--ink-2);line-height:1.6}
 .cf-ex b{font-weight:500;color:var(--ink)}
+/* "ใช้อยู่": on the way the table counts now (not the one being picked) */
+.cf-cur{margin-left:8px;font-size:var(--fs-meta);color:var(--link);white-space:nowrap}
 /* a sheet has its own title row: the popover's header would only leave a gap there */
 .pop-sheet .cf-lens-h{display:none}
 .cf-elsewhere .lnk{font-size:var(--fs-sec)}
