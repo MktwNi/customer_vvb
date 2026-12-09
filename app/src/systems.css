@@ -125,7 +125,26 @@
 .mn-tr small{color:var(--ink-2);font-size:var(--fs-meta)}
 .mn-tr.tot{border-top:2px solid var(--line);font-weight:500}
 .mn-kind{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
-.mn-kind>i{width:12px;height:12px;border-radius:4px;flex:none}
+.mn-kind>i,.mn-k-tg>i{width:12px;height:12px;border-radius:4px;flex:none}
+/* แยกตามประเภทงาน: a kind opens to its services; the ? says what each kind holds */
+.mn-k-h{display:flex;align-items:center;gap:8px;position:relative}
+.mn-help{display:inline-flex}
+.mn-help-b{width:20px;height:20px;border-radius:50%;border:1px solid var(--line);background:var(--surface,#fff);color:var(--ink-2);font:inherit;font-size:12px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
+@media (hover:hover){.mn-help-b:hover{color:var(--brand);border-color:var(--brand)}}
+.mn-help-t{display:none;position:absolute;z-index:20;top:calc(100% + 8px);left:0;right:0;padding:12px 14px;border-radius:12px;background:var(--ink);color:#fff;font-size:var(--fs-meta);line-height:1.5;flex-direction:column;gap:8px;box-shadow:0 8px 24px rgba(15,23,42,.18)}
+.mn-help-t b{display:block;font-weight:500}
+.mn-help-t.on,.mn-help:hover .mn-help-t,.mn-help-b:focus-visible+.mn-help-t{display:flex}
+.mn-k-tg{display:flex;align-items:center;gap:10px;flex:1;min-width:0;border:0;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.mn-chev{display:inline-flex;color:var(--ink-2);transition:transform .15s}
+.mn-chev svg{width:16px;height:16px}
+.mn-k-tg[aria-expanded=true] .mn-chev{transform:rotate(180deg)}
+@media (hover:hover){.mn-k-tg:hover b{color:var(--brand)}}
+@media (prefers-reduced-motion:reduce){.mn-chev{transition:none}}
+.mn-ks{display:flex;flex-direction:column;margin:0 0 10px 32px;padding-left:12px;border-left:2px solid var(--line)}
+.mn-ks-r{display:flex;align-items:center;gap:12px;padding:6px 0}
+.mn-ks-n{font-size:var(--fs-sec);color:var(--ink)}
+.mn-ks-r .csx-num{font-weight:400;font-size:var(--fs-sec);min-width:96px}
+.mn-ks .cs-note{margin:6px 0}
 .mn-kind .csx-num{min-width:96px}
 .mn-f{display:flex;align-items:center;gap:12px;width:100%;padding:10px 0;border:0;border-top:1px solid var(--line);background:transparent;font:inherit;color:inherit;text-align:left}
 button.mn-f{cursor:pointer}
