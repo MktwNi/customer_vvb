@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useState } from 'react';
+import { WhatsNewMenu } from '../components/WhatsNewMenu';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { OLD_SCRIPT, SYSTEMS, VVB_URL, scriptGuide, sysState, useOpenSystem, type SysId } from '../components/Systems';
@@ -194,7 +195,7 @@ export function Home() {
           <span className="hm-date">{longDate(today)}</span>
           <h1 id="page-title">{greet()}{me ? ` คุณ${me}` : ''}</h1>
           <span className="hm-links">
-            <button type="button" className="lnk" onClick={() => go('news')}>มีอะไรใหม่</button>
+            <WhatsNewMenu />
             <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
           </span>
         </div>

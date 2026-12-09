@@ -30,6 +30,6 @@ describe('the systems on the real site', () => {
   it('has every clip and every line of มีอะไรใหม่', () => {
     expect(siteTutorials()).toHaveLength(TUTORIALS.length);
     expect(newsFor(SYSTEMS_ON)).toEqual(WHATS_NEW);
-    expect(newsFor(SYSTEMS_ON)[0].items[0].text).toContain('เว็บจริงมีทุกระบบเหมือน UAT แล้ว');
+    expect(newsFor(SYSTEMS_ON).find((r) => r.id === '2026-12-08')!.items[0].text).toContain('เว็บจริงมีทุกระบบเหมือน UAT แล้ว');
   });
 });

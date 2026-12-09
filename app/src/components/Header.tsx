@@ -66,14 +66,8 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
       ) : (
         <img className="tb-mark" src={mark} alt="Global Carbon Corporation" width={32} height={32} />
       )}
-      {/* the pages with no menu beside them (มีอะไรใหม่, คู่มือ and การเงินรวม from หน้าแรก; Master Plan): the way back to หน้าแรก
-          in plain sight (owner, Dec 2569: "พอเข้ามีอะไรใหม่แล้ว มันไม่มีกลับไปหน้าแรก") */}
-      {ready && SYSTEMS_ON && !menu && ui.tab !== 'home' && (
-        <button type="button" className="tb-back" onClick={() => go('home')}>
-          <Icon name="home" />
-          <span>หน้าแรก</span>
-        </button>
-      )}
+      {/* the way back to หน้าแรก is the logo (owner, Dec 8 2569: "โลโก้กดได้แล้วหน้าแรกก็ไม่ต้องมีก็ได้"); phones also have
+          หน้าแรก in the bar at the foot of the screen (Sections.tsx BottomBar) */}
       <div className="tb-title">
         <span className="tb-h" id="page-title">{ready ? title : 'ฐานข้อมูลลูกค้า GCC'}</span>
         <span className="tb-sub" title={SYS_LINE[sys] || dataLine}>{SYS_LINE[sys] || dataLine}</span>

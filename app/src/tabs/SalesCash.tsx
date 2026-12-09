@@ -425,7 +425,7 @@ export function LensChip({ S, year, today, value, onChange, onCashTab }: { S: Sa
     <label className={'fck' + (draft === v ? ' on' : '')} data-hl="">
       <input type="radio" name="cf-lens" className="sr-only" checked={draft === v} onChange={() => setDraft(v)} data-autofocus={draft === v ? '' : undefined} />
       <Radio />
-      <span className="fck-l">{title}<small className="fck-d">{desc}</small></span>
+      <span className="fck-l">{title}{v === value && <span className="cf-cur">ใช้อยู่</span>}<small className="fck-d">{desc}</small></span>
     </label>
   );
   return (
@@ -443,21 +443,26 @@ export function LensChip({ S, year, today, value, onChange, onCashTab }: { S: Sa
             <div className="fval-h cf-lens-h"><span className="fval-t">นับยอดแบบ</span></div>
             <div className="fval-line">ใช้กับตัวเลขบนการ์ดและยอดเงินในตาราง</div>
             <div className="hl-list fval-list fval-rich cf-opts" role="radiogroup" aria-label="นับยอดแบบ">
-              {opt('deal', 'ยอดขายตามปีของงาน', `งานของปี ${year} นับยอดเต็ม ไม่ว่าเงินเข้าปีไหน · แบบที่ใช้อยู่`)}
+              {opt('deal', 'ยอดขายตามปีของงาน', `งานของปี ${year} นับยอดเต็ม ไม่ว่าเงินเข้าปีไหน`)}
               {opt('cash', 'เงินเข้าตามปี (Cashflow)', `นับเฉพาะงวดที่รับหรือครบกำหนดในปี ${year} รวมงานของปีอื่น`)}
             </div>
-            <div className="cf-ex">
+            {/* the example follows the choice before "ใช้": what the picked way counts, not both */}
+            <div className="cf-ex" aria-live="polite">
               {ex ? (
                 <>
                   ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b> · {fmtN(ex.n)} งวด งวดสุดท้าย {monthYearTh(ex.last)}
-                  <br />ตามปีของงาน: ปี {ex.deal.year} นับ <b>{m0(ex.total)}</b>
-                  <br />เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' · ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}
+                  <br />
+                  {draft === 'deal' ? (
+                    <>ตามปีของงาน: ปี {ex.deal.year} นับเต็ม <b>{m0(ex.total)}</b></>
+                  ) : (
+                    <>เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' · ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</>
+                  )}
                 </>
               ) : (
                 <>
                   ตัวอย่าง งาน 300,000 บาท แบ่ง 3 งวด งวดสุดท้ายข้ามไปปีหน้า
-                  <br />ตามปีของงาน: ปีของงานนับ <b>300,000</b>
-                  <br />เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> · ปีหน้านับ <b>100,000</b>
+                  <br />
+                  {draft === 'deal' ? <>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></> : <>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> · ปีหน้านับ <b>100,000</b></>}
                 </>
               )}
             </div>
