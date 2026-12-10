@@ -46,6 +46,8 @@ import { parsePass, remoteDesk } from './lib/evCheckin';
 import { CONFIG } from './lib/constants';
 import { fetchTransport } from './lib/teamSync';
 import { SelfCheckIn } from './tabs/EvSelfCheckIn';
+import { certDesk, parseCertPass } from './lib/evCertGive';
+import { SelfCert } from './tabs/EvSelfCert';
 
 // the UAT copy of the site says so in the browser tab too
 if (UAT) document.title = 'UAT · ' + document.title;
@@ -54,7 +56,17 @@ if (UAT) document.title = 'UAT · ' + document.title;
 // no sign-in and no app around it. Wherever คอร์สอบรม is (lib/uat.ts SYSTEMS_ON). A stored run's QR is answered
 // by this site's team script (its embedded address: the attendee's phone has no settings); a sample run's here.
 const pass = SYSTEMS_ON ? parsePass(window.location.hash) : null;
-if (pass) {
+// a run's certificates, from the link the team sends after it (lib/evCertGive.ts): the attendee's page alone, as above
+const certPass = SYSTEMS_ON && !pass ? parseCertPass(window.location.hash) : null;
+if (certPass) {
+  document.documentElement.dataset.sys = 'event';
+  document.title = 'ใบประกาศนียบัตร · GCC';
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <SelfCert desk={certDesk(certPass, CONFIG.teamUrl, fetchTransport)} />
+    </StrictMode>,
+  );
+} else if (pass) {
   document.documentElement.dataset.sys = 'event';
   document.title = 'เช็กอินเข้าอบรม · GCC';
   createRoot(document.getElementById('root')!).render(

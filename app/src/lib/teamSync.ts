@@ -96,7 +96,8 @@ export function parseMe(me: unknown): Partial<Pick<Session, 'name' | 'role' | 'r
 }
 /** What the team script supports (from `hello`): v2 = the team code only; v3 = accounts possible.
  *  `nf`: notifications (a script with them says `notify`; null = a script without). */
-export interface Caps { v: 2 | 3; mode?: 'legacy' | 'setup' | 'accounts'; tid?: string; it?: number; files?: boolean; nf?: NotifyLive | null }
+/** `evc`: the script hands an attendee their certificate (ci_cert; lib/evCertGive.ts). */
+export interface Caps { v: 2 | 3; mode?: 'legacy' | 'setup' | 'accounts'; tid?: string; it?: number; files?: boolean; nf?: NotifyLive | null; evc?: boolean }
 export type TeamStatus = 'off' | 'connecting' | 'syncing' | 'ok' | 'error' | 'offline';
 export interface TeamState { status: TeamStatus; msg: string; last: string }
 
@@ -268,7 +269,7 @@ export async function hello(t: Transport, url: string): Promise<Caps> {
   const r = await t(url, { action: 'hello', cv: CV });
   if (r && r.ok === true && Number(r.v) >= 3) {
     const mode = r.mode === 'accounts' || r.mode === 'setup' ? r.mode : 'legacy';
-    return { v: 3, mode, tid: String(r.tid || ''), it: Number(r.it) || 0, files: !!r.files, ...('notify' in r ? { nf: parseNotifyFlag(r.notify) } : {}) };
+    return { v: 3, mode, tid: String(r.tid || ''), it: Number(r.it) || 0, files: !!r.files, ...('notify' in r ? { nf: parseNotifyFlag(r.notify) } : {}), ...(r.evc === 1 ? { evc: true } : {}) };
   }
   const code = String((r && r.error) || 'unknown');
   if (['unauthorized', 'no_team_key', 'unknown_action'].includes(code)) return { v: 2 };

@@ -25,12 +25,16 @@ import type { PlanLink, PlanSource } from './masterPlan';
  *   evrun/<run>/a.<piece>          a piece of its promotion (AssetRec, แผนโปรโมต): what it is, where and on which day it
  *                                  goes out, and how far it is from brief to posted (the script needs nothing new: any
  *                                  key under evrun/ is ev.edit's)
+ *   evrun/<run>/g.<k>              a certificate the attendees may download themselves (CertRec, lib/evCertGive.ts):
+ *                                  what it says, its file for one made outside, hashes of the contacts it is found by;
+ *                                  the team script's public ci_cert reads them while the run's cg is on
+ *   evrun/<run>/d.<k>              when that certificate was first looked at (SeenRec), written by ci_cert
  *
  * The engine keeps them as they came (key after "evrun/" → value, validated by `toEvVal`); the screens read them through
  * the functions below. The samples (lib/event.ts) show only while the team has no run.
  */
 
-export type EvKind = 'run' | 'order' | 'step' | 'ci' | 'asset';
+export type EvKind = 'run' | 'order' | 'step' | 'ci' | 'asset' | 'cert' | 'seen';
 export interface RunRec {
   id: string; course: string; name: string; no: number; start: string; end: string; time: string; mode: EvMode; venue: string;
   seats: number; status: RunStatus; price: { normal: number; early: number; earlyEnd: string }; hours: number; certPct: number;
@@ -40,9 +44,84 @@ export interface RunRec {
   rehearse?: boolean;
   /** เอกสารประกอบการบรรยาย: what an attendee's phone shows once checked in (the script hands the links out only then) */
   mats?: Material[];
+  /** ใบประกาศ: who signs it, one or two people (tabs/EvCert.tsx) */
+  sign?: Signer[];
+  /** ใบประกาศ made outside the system and attached (tabs/EvCertFile.tsx): one PDF, a page a person */
+  cf?: CertFile;
+  /** ใบประกาศ the attendees download themselves (lib/evCertGive.ts): open or closed, which kind, what every one says */
+  cg?: CertGive;
   at: string; by: string;
 }
 export const MATS_MAX = 12;
+/**
+ * The run's certificates made outside the system (owner, Dec 10 2569: "ใบประกาศขอให้มีการทำด้านนอกแล้วแนบเข้าไปได้"; in
+ * Canva or Word from the list to download, then attached as one PDF): the file in the team's Drive (`id`, the documents
+ * folder the script keeps; '' while it is only in the browser that attached it, a browser on no team), its name, size and
+ * pages, and whose certificate each page is (`map`: a row of the attendance, lib/evCert.ts AttendRow.k, to its page, from
+ * 1), matched by the name found on the page or by the list's order (`how`).
+ */
+export interface CertFile { id: string; name: string; size: number; pages: number; map: Record<string, number>; how: 'name' | 'order'; at: string; by: string }
+export const CERT_FILE_PAGES = 500;
+/** An attached certificate file as read back: null when it does not read (no pages, a page that is not in it). */
+export function toCertFile(v: unknown): CertFile | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const pages = typeof o.pages === 'number' && Number.isInteger(o.pages) ? o.pages : 0;
+  if (pages < 1 || pages > CERT_FILE_PAGES || typeof o.id !== 'string' || !/^[\w-]{0,200}$/.test(o.id) || !o.map || typeof o.map !== 'object') return null;
+  const map: Record<string, number> = {};
+  for (const [k, n] of Object.entries(o.map as Record<string, unknown>).slice(0, CERT_FILE_PAGES)) {
+    if (!/^[A-Za-z0-9_-]{1,41}$/.test(k) || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > pages) return null;
+    map[k] = n;
+  }
+  return {
+    id: o.id, name: str(o.name, 120).trim() || 'ใบประกาศ.pdf', size: Math.round(num(o.size, 0, 1e9)), pages, map,
+    how: o.how === 'name' ? 'name' : 'order', at: str(o.at, 40), by: str(o.by, 80),
+  };
+}
+/** A signer of a run's certificates: their name and position, printed under the line they sign on. */
+/**
+ * The run's certificates as its attendees download them (owner, Dec 10 2569: "เราจะให้คนที่มาอบรมเข้ามาดาวน์โหลดได้ยังไง",
+ * then "ทำต่อทั้งหมด" on ลิงก์โหลดเอง): whether the link the team sends takes requests (`on`), whether a certificate is
+ * made on the attendee's page from what it says (src 'sys', as พิมพ์จากระบบ prints it) or is the page of the file made
+ * outside (src 'file', cut from the attached file `fid`), and what every certificate of the run says alike (`doc`).
+ * Each person's own is a record of its own (CertRec).
+ */
+export interface CertGive {
+  on: boolean; src: 'sys' | 'file'; fid?: string;
+  doc: { course: string; batch: string; when: string; where: string; issued: string; signers: Signer[] };
+  at: string; by: string;
+}
+export function toCertGive(v: unknown): CertGive | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>, d = (o.doc || {}) as Record<string, unknown>;
+  if (typeof o.on !== 'boolean' || typeof d !== 'object') return null;
+  const signers = Array.isArray(d.signers) ? (d.signers as unknown[]).slice(0, SIGN_MAX).map(toSigner).filter((x): x is Signer => !!x) : [];
+  const g: CertGive = {
+    on: o.on, src: o.src === 'file' ? 'file' : 'sys',
+    doc: { course: str(d.course, 200), batch: str(d.batch, 40), when: str(d.when, 120), where: str(d.where, 220), issued: str(d.issued, 80), signers },
+    at: str(o.at, 40), by: str(o.by, 80),
+  };
+  if (g.src === 'file' && typeof o.fid === 'string' && /^[\w-]{1,200}$/.test(o.fid)) g.fid = o.fid;
+  return g;
+}
+/** One person's certificate to download (evrun/<run>/g.<k>, k = lib/evCert.ts AttendRow.k): the name as it is written on
+ *  it (prefix joined), the English name, the hours and its number; `h`, the contacts it is found by, hashed with the run's
+ *  secret (lib/evCertGive.ts contactHash: the phone numbers and e-mails stay in the registrations); for one made outside,
+ *  its page of the attached file (`pg`) and that page's own PDF in the team's Drive (`f`, `sz`). */
+export interface CertRec { h: string[]; name: string; en: string; hours: string; no: string; pg?: number; f?: string; sz?: number }
+export const CERT_HASH_MAX = 6;
+/** When the attendee first looked at their certificate (yyyy-mm-dd HH:mm, Bangkok): the script writes it. */
+export interface SeenRec { at: string }
+export interface Signer { name: string; title: string }
+export const SIGN_MAX = 2, SIGN_NAME_MAX = 80, SIGN_TITLE_MAX = 80;
+/** A signer as read back: null without a name. */
+export function toSigner(v: unknown): Signer | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const name = typeof o.name === 'string' ? o.name.trim().replace(/\s+/g, ' ').slice(0, SIGN_NAME_MAX) : '';
+  const title = typeof o.title === 'string' ? o.title.trim().replace(/\s+/g, ' ').slice(0, SIGN_TITLE_MAX) : '';
+  return name ? { name, title } : null;
+}
 const MAT_KINDS: MatKind[] = ['slide', 'doc', 'sheet', 'form', 'link'];
 /** A document of the run (lib/event.ts Material) as read back: null when it does not read (no title, not https). */
 export function toMaterial(v: unknown): Material | null {
@@ -66,7 +145,7 @@ export interface CiRec {
 }
 /** A piece of a run's promotion (lib/event.ts Asset) with who changed it last. */
 export interface AssetRec extends Asset { at: string; by: string }
-export type EvVal = RunRec | OrderRec | StepRec | CiRec | AssetRec;
+export type EvVal = RunRec | OrderRec | StepRec | CiRec | AssetRec | CertRec | SeenRec;
 export const ASSET_TITLE_MAX = 120, ASSET_NOTE_MAX = 500;
 
 export const RUN_NAME_MAX = 120, PAYER_MAX = 200, PEOPLE_MAX = 60;
@@ -87,6 +166,8 @@ export function evKind(rest: string): { kind: EvKind; run: string; sub: string }
   if (/^t\.[0-9.]{1,10}$/.test(sub)) return { kind: 'step', run, sub: sub.slice(2) };
   if (/^c\.\d{1,2}\.[01]\.[A-Za-z0-9_-]{1,40}$/.test(sub)) return { kind: 'ci', run, sub: sub.slice(2) };
   if (/^a\.[A-Za-z0-9_-]{1,40}$/.test(sub)) return { kind: 'asset', run, sub: sub.slice(2) };
+  if (/^g\.[A-Za-z0-9_-]{1,41}$/.test(sub)) return { kind: 'cert', run, sub: sub.slice(2) };
+  if (/^d\.[A-Za-z0-9_-]{1,41}$/.test(sub)) return { kind: 'seen', run, sub: sub.slice(2) };
   return null;
 }
 
@@ -128,8 +209,27 @@ export function toEvVal(rest: string, v: unknown): EvVal | null {
     if (o.rehearse === true) r.rehearse = true;
     const mats = Array.isArray(o.mats) ? (o.mats as unknown[]).slice(0, MATS_MAX).map(toMaterial).filter((x): x is Material => !!x) : [];
     if (mats.length) r.mats = mats;
+    const sign = Array.isArray(o.sign) ? (o.sign as unknown[]).slice(0, SIGN_MAX).map(toSigner).filter((x): x is Signer => !!x) : [];
+    if (sign.length) r.sign = sign;
+    const cf = toCertFile(o.cf);
+    if (cf) r.cf = cf;
+    const cg = toCertGive(o.cg);
+    if (cg) r.cg = cg;
     return r;
   }
+  if (kd.kind === 'cert') {
+    const h = Array.isArray(o.h) ? (o.h as unknown[]).filter((x): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{16}$/.test(x)).slice(0, CERT_HASH_MAX) : [];
+    const name = str(o.name, 160).trim();
+    if (!h.length || !name) return null;
+    const c: CertRec = { h, name, en: str(o.en, 120), hours: str(o.hours, 40), no: str(o.no, 40) };
+    if (typeof o.pg === 'number' && o.pg >= 1 && o.pg <= CERT_FILE_PAGES) c.pg = Math.round(o.pg);
+    if (typeof o.f === 'string' && /^[\w-]{1,200}$/.test(o.f)) {
+      c.f = o.f;
+      c.sz = Math.round(num(o.sz, 0, 1e9));
+    }
+    return c;
+  }
+  if (kd.kind === 'seen') return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(str(o.at)) ? { at: str(o.at) } : null;
   if (kd.kind === 'order') {
     if (o.id !== kd.sub || !Array.isArray(o.people)) return null;
     const people = (o.people as unknown[]).slice(0, PEOPLE_MAX).map(toAttendee).filter((x): x is Attendee => !!x);
@@ -185,6 +285,8 @@ export const orderKey = (run: string, id: string) => `${run}/o.${id}`;
 export const stepKey = (run: string, wbs: string) => `${run}/t.${wbs}`;
 export const ciKey = (run: string, day: number, part: 0 | 1, pid: string) => `${run}/c.${day}.${part}.${pid}`;
 export const assetKey = (run: string, id: string) => `${run}/a.${id}`;
+export const giveKey = (run: string, k: string) => `${run}/g.${k}`;
+export const seenKey = (run: string, k: string) => `${run}/d.${k}`;
 
 export function runRecs(ev: EvRecs): RunRec[] {
   return Object.entries(ev)
@@ -200,6 +302,10 @@ export const ordersOf = (ev: EvRecs, run: string): Order[] =>
 export const stepsOf = (ev: EvRecs, run: string): Record<string, number> =>
   Object.fromEntries(under(ev, run, 't').map(([k, v]) => [k.slice(run.length + 3), (v as StepRec).pr]));
 /** The pieces of a run's promotion, by the day they go out (then the order they were made in). */
+/** The run's certificates to download, by AttendRow.k. */
+export const givenOf = (ev: EvRecs, run: string): Record<string, CertRec> => Object.fromEntries(under(ev, run, 'g').map(([k, v]) => [k.slice(run.length + 3), v as CertRec]));
+/** When each certificate was first looked at, by AttendRow.k. */
+export const seenOf = (ev: EvRecs, run: string): Record<string, string> => Object.fromEntries(under(ev, run, 'd').map(([k, v]) => [k.slice(run.length + 3), (v as SeenRec).at]));
 export const assetsOf = (ev: EvRecs, run: string): AssetRec[] =>
   under(ev, run, 'a')
     .map(([, v]) => v as AssetRec)
