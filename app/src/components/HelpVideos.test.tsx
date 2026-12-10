@@ -22,7 +22,7 @@ describe('วิดีโอสอน', () => {
     expect(html).toContain('aria-label="บทที่ 1 เริ่มต้นใช้งาน"');
     expect(html).toContain('title="บทที่ 2 เข้าสู่ระบบและบัญชีของฉัน">บทถัดไป</button>');
     expect(html).not.toContain('บทก่อนหน้า');
-    expect(html).toContain('16 บท · ราว 22 นาที');
+    expect(html).toContain('16 บท · ราว 23 นาที');
     expect(html).toContain('ดูแล้ว 0/16');
   });
 
