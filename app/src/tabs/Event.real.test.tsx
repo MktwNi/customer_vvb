@@ -207,9 +207,11 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     order(e, r.id);
     const html = runPage(e, r.id, 'post');
     for (const s of ['หน้านี้บอกว่าใครได้ใบประกาศ', 'นับเมื่อจบอบรม', 'นาย สมชาย ใจดี', 'สมหญิง ใจงาม', 'Somying', 'รอจบอบรม', '0/4 ช่วง · 0 ชม.', 'ช่วงละ 3 ชม.']) expect(html, s).toContain(s);
-    expect(html).not.toContain('ดาวน์โหลดรายชื่อทำใบประกาศ');
     expect(html).not.toContain('ตัวอย่างจากรุ่น'); // not the sample
-    expect(html).toContain('ตั้งผู้ลงนามและดูตัวอย่างใบประกาศ'); // the signers can be set ahead
+    // the two ways to make them: the signers can be set ahead; the list and the file wait for the run's end
+    for (const s of ['ทำใบประกาศ', 'ก. พิมพ์จากระบบ', 'ตั้งผู้ลงนามและดูตัวอย่าง', 'ข. ทำเองแล้วแนบไฟล์', 'ดาวน์โหลดรายชื่อและแนบไฟล์ได้หลังจบอบรม']) expect(html, s).toContain(s);
+    expect(html).toMatch(/<button type="button" class="btn sm" disabled="">.*?ดาวน์โหลดรายชื่อ<\/button>/);
+    expect(html).toMatch(/<button type="button" class="btn sm" disabled="">.*?แนบไฟล์ PDF<\/button>/);
     expect(html).not.toMatch(/>พิมพ์ใบประกาศ</);
   });
   it('once over: who reached the line, the rest apart, and the list to download', () => {
@@ -218,10 +220,28 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     const p = evData(e.ev, TODAY).orders[0].people;
     for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, p[0].id!, p[0].name, '09:00');
     const html = runPage(e, r.id, 'post');
-    for (const s of ['ได้ใบประกาศ', 'ไม่ถึงเกณฑ์', 'ดาวน์โหลดรายชื่อทำใบประกาศ', 'นาย สมชาย ใจดี', '4/4 ช่วง · 12 ชม.']) expect(html, s).toContain(s);
+    for (const s of ['ได้ใบประกาศ', 'ไม่ถึงเกณฑ์', 'นาย สมชาย ใจดี', '4/4 ช่วง · 12 ชม.']) expect(html, s).toContain(s);
     expect(html).toMatch(/ได้ใบประกาศ.*?1.*?\/ 2 คน/);
-    expect(html).toMatch(/<button type="button" class="btn pri sm">.*?พิมพ์ใบประกาศ<\/button>/); // the certificates, to print
-    expect(html).not.toContain('ตั้งผู้ลงนามและดูตัวอย่างใบประกาศ');
+    // ก. print from the system; ข. the list to make them outside, and the PDF to attach
+    expect(html).toMatch(/<button type="button" class="btn sm">.*?พิมพ์ใบประกาศ<\/button>/);
+    expect(html).toMatch(/<button type="button" class="btn sm">.*?ดาวน์โหลดรายชื่อ<\/button>/);
+    expect(html).toMatch(/<button type="button" class="btn sm">.*?แนบไฟล์ PDF<\/button>/);
+    expect(html).not.toContain('ตั้งผู้ลงนามและดูตัวอย่าง');
+    expect(html).not.toContain('เปิดใบประกาศ'); // nothing attached yet
+  });
+  it('once a file is attached: when and what, a new one or none, and each person\'s certificate to open', async () => {
+    const { e, r } = team(addDays(TODAY, -3));
+    order(e, r.id);
+    const p = evData(e.ev, TODAY).orders[0].people;
+    for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, p[0].id!, p[0].name, '09:00');
+    await e.attachCertFile(r.id, Object.assign(new Blob(['%PDF-1.4']), { name: 'ใบประกาศจาก Canva.pdf' }), { pages: 1, map: { [p[0].id!]: 1 }, how: 'name' });
+    const html = runPage(e, r.id, 'post');
+    for (const s of ['แนบแล้ว', 'ใบประกาศจาก Canva.pdf · 1 ใบ จาก 1 หน้า', 'แนบไฟล์ใหม่', 'เอาไฟล์ออก', 'เปิดใบประกาศ']) expect(html, s).toContain(s);
+    // an account that may only look: no attaching, the reason said
+    const v = only(e, ['ev.view']);
+    const ro = runPage(v, r.id, 'post', false);
+    expect(ro).toContain('แนบได้เมื่อมีสิทธิ์ แก้ไขคอร์สอบรม');
+    expect(ro).not.toContain('เอาไฟล์ออก');
     expect(html).not.toContain('สมหญิง ใจงาม'); // shown under ไม่ถึงเกณฑ์, not the first view
   });
   it('no registration yet: says where to add them', () => {

@@ -315,6 +315,36 @@
   .evp-page{box-shadow:none;height:297mm;break-inside:avoid}
 }
 
+/* หลังอบรม: the two ways to make the certificates (print from the system, or make them outside and attach the PDF) */
+.evm-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.evm-w{border:1px solid var(--line);border-radius:var(--r-inner);padding:16px 18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.evm-h{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.evm-p{margin:0;font-size:var(--fs-sec);line-height:var(--lh-row);color:var(--ink-2)}
+.evm-steps{margin:0;padding-left:20px;font-size:var(--fs-sec);line-height:var(--lh-row);color:var(--ink-2);display:flex;flex-direction:column;gap:2px}
+.evm-file{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-sec);color:var(--ink-2);overflow-wrap:anywhere}
+.evm-w>.ev-acts{margin-top:auto}
+.evm-open{display:block;margin-top:4px;font-size:var(--fs-sec)}
+@media (max-width:760px){.evm-g{grid-template-columns:1fr}}
+/* แนบไฟล์ใบประกาศ (tabs/EvCertFile.tsx): each person of the list beside a picture of their page */
+.evf-pn{width:min(560px,calc(100vw - 28px))}
+.evf-pick{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.evf-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.evf-list li{display:grid;grid-template-columns:24px 132px minmax(0,1fr);align-items:center;gap:12px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-field)}
+.evf-no{font-size:var(--fs-sec);color:var(--muted);text-align:right}
+.evf-pic{display:block;width:100%;padding:0;aspect-ratio:297/210;background:var(--tint);border-radius:6px;overflow:hidden;border:1px solid var(--line)}
+button.evf-pic{cursor:zoom-in}
+button.evf-pic[aria-expanded=true]{outline:2px solid var(--link);outline-offset:1px}
+.evf-pic-big{grid-column:1/-1;display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:6px;background:#fff}
+.evf-pic img{display:block;width:100%;height:100%;object-fit:contain;background:#fff}
+.evf-pic i{display:block;width:100%;height:100%}
+.evf-who{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
+.evf-who b{font-weight:500;overflow-wrap:anywhere}
+.evf-ok{display:flex;align-items:flex-start;gap:8px;font-size:var(--fs-body);color:var(--ink);cursor:pointer}
+.evf-ok input{margin-top:3px}
+.evf-view{width:min(720px,calc(100vw - 28px))}
+.evf-big{border:1px solid var(--line);border-radius:var(--r-inner);overflow:hidden;background:var(--tint);min-height:120px;display:grid;place-items:center}
+.evf-big img{display:block;width:100%;height:auto;background:#fff}
+
 /* ใบประกาศ (tabs/EvCert.tsx): the screen to set the signers and print, and the certificate itself, one A4 landscape
    page (1123 × 794 at 96 dpi): every size is its design size times --u, so the screen shows the very page that prints */
 .ev-cert-scr{position:fixed;inset:0;z-index:200;background:#E9EDF3;display:flex;flex-direction:column;overflow:hidden;outline:0}

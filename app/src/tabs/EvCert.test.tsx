@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '../state';
 import { CertPage, CertScreen } from './EvCert';
+import { CertAttach, CertView } from './EvCertFile';
 import { GccEngine } from '../lib/engine';
 import { addDays, todayISO } from '../lib/format';
 import { attendRows, certDocs, passes } from '../lib/evCert';
@@ -106,5 +107,26 @@ describe('the screen to set the signers and print', () => {
     expect(html).toContain('<b>นายธนกร ใจกว้าง</b>');
     expect(html).not.toContain('<input');
     expect(html).toMatch(/<button type="button" class="btn pri">.*?พิมพ์ใบประกาศ 1 ใบ/);
+  });
+});
+
+describe('the certificates made outside, attached as one PDF', () => {
+  it('three steps; nothing to attach until a file is chosen and read', () => {
+    const { e, id } = run();
+    const d = evData(e.ev, TODAY);
+    const r = d.runs.find((x) => x.id === id)!;
+    const ok = attendRows(e.ev, r, d.orders, TODAY).filter((x) => passes(r, x, TODAY));
+    const html = renderToStaticMarkup(<AppProvider engine={e}><CertAttach rec={e.ev[id] as RunRec} rows={ok} onList={() => {}} onClose={() => {}} /></AppProvider>);
+    for (const s of ['แนบไฟล์ใบประกาศ', 'เลือกไฟล์ PDF', 'Canva (Bulk create) หรือ Word (Mail merge)', 'ไฟล์รายชื่อ', '1 คน 1 หน้า เรียงตามรายชื่อ', 'ตรวจว่าแต่ละหน้าเป็นของใคร', 'เลือกไฟล์ก่อน ระบบจะอ่านชื่อในแต่ละหน้าให้', 'ไฟล์เก็บใน Google Drive ของทีม'])
+      expect(html, s).toContain(s);
+    expect(html).toContain('accept="application/pdf,.pdf"');
+    expect(html).toMatch(/<button type="button" class="btn pri" disabled="">แนบไฟล์ใบประกาศ<\/button>/);
+    expect(html).not.toContain('ไฟล์ใหม่จะใช้แทนไฟล์เดิม');
+  });
+  it('one person\'s certificate opens from the file: its page, to download alone or the whole file', async () => {
+    const { e, id } = run();
+    await e.attachCertFile(id, Object.assign(new Blob(['%PDF-1.4']), { name: 'canva.pdf' }), { pages: 2, map: { x: 2 }, how: 'order' });
+    const html = renderToStaticMarkup(<AppProvider engine={e}><CertView rec={e.ev[id] as RunRec} row={{ k: 'x', name: 'นาย สมชาย ใจดี' }} onClose={() => {}} /></AppProvider>);
+    for (const s of ['นาย สมชาย ใจดี', 'ใบประกาศจากไฟล์ที่แนบ · หน้า 2 จาก 2', 'กำลังเปิดไฟล์…', 'ดาวน์โหลดใบนี้ (PDF)', 'ดาวน์โหลดทั้งไฟล์', 'จับคู่ตามลำดับรายชื่อ']) expect(html, s).toContain(s);
   });
 });

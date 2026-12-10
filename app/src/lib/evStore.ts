@@ -42,9 +42,36 @@ export interface RunRec {
   mats?: Material[];
   /** ใบประกาศ: who signs it, one or two people (tabs/EvCert.tsx) */
   sign?: Signer[];
+  /** ใบประกาศ made outside the system and attached (tabs/EvCertFile.tsx): one PDF, a page a person */
+  cf?: CertFile;
   at: string; by: string;
 }
 export const MATS_MAX = 12;
+/**
+ * The run's certificates made outside the system (owner, Dec 10 2569: "ใบประกาศขอให้มีการทำด้านนอกแล้วแนบเข้าไปได้"; in
+ * Canva or Word from the list to download, then attached as one PDF): the file in the team's Drive (`id`, the documents
+ * folder the script keeps; '' while it is only in the browser that attached it, a browser on no team), its name, size and
+ * pages, and whose certificate each page is (`map`: a row of the attendance, lib/evCert.ts AttendRow.k, to its page, from
+ * 1), matched by the name found on the page or by the list's order (`how`).
+ */
+export interface CertFile { id: string; name: string; size: number; pages: number; map: Record<string, number>; how: 'name' | 'order'; at: string; by: string }
+export const CERT_FILE_PAGES = 500;
+/** An attached certificate file as read back: null when it does not read (no pages, a page that is not in it). */
+export function toCertFile(v: unknown): CertFile | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const pages = typeof o.pages === 'number' && Number.isInteger(o.pages) ? o.pages : 0;
+  if (pages < 1 || pages > CERT_FILE_PAGES || typeof o.id !== 'string' || !/^[\w-]{0,200}$/.test(o.id) || !o.map || typeof o.map !== 'object') return null;
+  const map: Record<string, number> = {};
+  for (const [k, n] of Object.entries(o.map as Record<string, unknown>).slice(0, CERT_FILE_PAGES)) {
+    if (!/^[A-Za-z0-9_-]{1,41}$/.test(k) || typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > pages) return null;
+    map[k] = n;
+  }
+  return {
+    id: o.id, name: str(o.name, 120).trim() || 'ใบประกาศ.pdf', size: Math.round(num(o.size, 0, 1e9)), pages, map,
+    how: o.how === 'name' ? 'name' : 'order', at: str(o.at, 40), by: str(o.by, 80),
+  };
+}
 /** A signer of a run's certificates: their name and position, printed under the line they sign on. */
 export interface Signer { name: string; title: string }
 export const SIGN_MAX = 2, SIGN_NAME_MAX = 80, SIGN_TITLE_MAX = 80;
@@ -143,6 +170,8 @@ export function toEvVal(rest: string, v: unknown): EvVal | null {
     if (mats.length) r.mats = mats;
     const sign = Array.isArray(o.sign) ? (o.sign as unknown[]).slice(0, SIGN_MAX).map(toSigner).filter((x): x is Signer => !!x) : [];
     if (sign.length) r.sign = sign;
+    const cf = toCertFile(o.cf);
+    if (cf) r.cf = cf;
     return r;
   }
   if (kd.kind === 'order') {

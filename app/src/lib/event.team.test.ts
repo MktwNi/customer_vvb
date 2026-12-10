@@ -305,6 +305,32 @@ describe('from one browser to another', () => {
     await B.teamSync();
     expect(Object.keys(B.ev)).toEqual([]);
   });
+  it('certificates made outside and attached on one browser go to the team\'s Drive and open on the other; a new file trashes the old', async () => {
+    vi.useRealTimers();
+    const r = A.addRun({ course: 'cfo-basic', start: '2026-11-10', days: 1, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง ก', seats: 40, normal: 4000, early: 0, earlyDays: 0, hours: 6 })!;
+    const pdf = new Blob(['%PDF-1.4 two pages'], { type: 'application/pdf' });
+    const cf = await A.attachCertFile(r.id, Object.assign(pdf, { name: 'ใบประกาศ รุ่น 1.pdf' }), { pages: 2, map: { p1: 2, p2: 1 }, how: 'name' });
+    expect(cf).toMatchObject({ name: 'ใบประกาศ รุ่น 1.pdf', pages: 2, map: { p1: 2, p2: 1 }, how: 'name', size: pdf.size });
+    expect(cf.id).not.toBe('');
+    await A.teamSync();
+    await B.teamSync();
+    expect((B.ev[r.id] as RunRec).cf).toMatchObject({ id: cf.id, map: { p1: 2, p2: 1 } });
+    expect(await (await B.certFileBlob(r.id)).text()).toBe('%PDF-1.4 two pages'); // downloaded from the Drive
+    const next = await A.attachCertFile(r.id, Object.assign(new Blob(['%PDF-1.4 new']), { name: 'ใหม่.pdf' }), { pages: 1, map: { p1: 1 }, how: 'order' });
+    expect(next.id).not.toBe(cf.id);
+    await new Promise((ok) => setTimeout(ok, 10));
+    const drive = (id: string) => sim.drive.list().find((x) => x.id === id);
+    expect(drive(cf.id)?.trashed).toBe(true);
+    expect(drive(next.id)?.trashed).toBe(false);
+    expect(A.removeCertFile(r.id)).toBe(true);
+    await new Promise((ok) => setTimeout(ok, 10));
+    expect(drive(next.id)?.trashed).toBe(true);
+    expect((A.ev[r.id] as RunRec).cf).toBeUndefined();
+    await expect(A.certFileBlob(r.id)).rejects.toThrow('รุ่นนี้ยังไม่ได้แนบไฟล์ใบประกาศ');
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
 });
 
 it('a registration stored before amounts-only reads as not paid yet; its document number and withholding tax are dropped', () => {

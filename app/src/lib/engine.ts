@@ -6,7 +6,7 @@
 import { mergeRounds, roundWrites, type RoundRec } from './rounds';
 import { mergePriv, packPriv, publicContacts, PARTS_MAX as PRIV_PARTS_MAX, type Priv, type PrivRec } from './privateData';
 import {
-  assetKey, ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toEvVal, type AssetRec, type CiRec, type EvRecs, type EvVal, type OrderRec,
+  assetKey, ciKey, evKind, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toCertFile, toEvVal, type CertFile, type AssetRec, type CiRec, type EvRecs, type EvVal, type OrderRec,
   type RunRec, type StepRec,
 } from './evStore';
 import { LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type Team, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
@@ -3119,6 +3119,73 @@ export class GccEngine {
     this.evPut(id, v);
     this.evSaved();
     return true;
+  }
+  /** This browser's key for its copy of a run's attached certificates (lib/evStore.ts CertFile). */
+  private certFileKey = (run: string) => 'evcert:' + run;
+  /**
+   * Attach a run's certificates made outside the system (ev.edit; on a team also แนบเอกสาร, as every file the script
+   * keeps): one PDF, `map` whose page is whose. Kept in this browser, and uploaded to the team's Drive now when on a
+   * team (a certificate is wanted where it is printed or sent, not after the next sync); the file it replaces goes to
+   * the Drive's trash. Rejects with a Thai message when it can't be kept.
+   */
+  async attachCertFile(run: string, file: Blob & { name?: string }, x: { pages: number; map: Record<string, number>; how: CertFile['how'] }): Promise<CertFile> {
+    const r = this.ev[run] as RunRec | undefined;
+    if (!this.can('ev.edit') || !r || run.includes('/')) throw new Error('บัญชีของคุณแนบใบประกาศของรุ่นนี้ไม่ได้');
+    const cfg = this.teamCfg;
+    if (cfg && !this.can('docs.up')) throw new Error('บัญชีของคุณแนบไฟล์ไม่ได้ (ต้องมีสิทธิ์ “แนบเอกสาร”)');
+    if (file.size > DOC_MAX_BYTES) throw new Error('ไฟล์ใหญ่เกิน 10 MB ลองบันทึก PDF แบบขนาดเล็กลง (ใน Canva เลือก PDF มาตรฐาน)');
+    const name = (file.name || 'ใบประกาศ.pdf').slice(0, 120);
+    let id = '';
+    if (cfg) {
+      try {
+        id = (await this.netTurn(() => uploadDocFile(this.fileTransport, cfg.url, this.cred(cfg), { docId: 'evc-' + run, name, mime: 'application/pdf', blob: file }))).fileId;
+      } catch (e) {
+        throw new Error('ส่งไฟล์ขึ้น Drive ของทีมไม่สำเร็จ: ' + fileErrText(e));
+      }
+    }
+    const cf = toCertFile({ id, name, size: file.size, pages: x.pages, map: x.map, how: x.how, at: new Date().toISOString(), by: this.me() });
+    if (!cf) throw new Error('จับคู่หน้ากับรายชื่อไม่ครบ ลองเลือกไฟล์ใหม่');
+    await this.store.set(this.certFileKey(run), { id, data: await file.arrayBuffer() }).catch(() => {});
+    const old = (this.ev[run] as RunRec | undefined)?.cf;
+    if (!this.updateRun(run, { cf })) throw new Error('บันทึกไม่ได้ ลองใหม่อีกครั้ง');
+    if (old?.id && old.id !== id) this.dropDriveFile(old.id);
+    return cf;
+  }
+  /** Take a run's attached certificates off (ev.edit): the file goes to the Drive's trash. */
+  removeCertFile(run: string): boolean {
+    const old = (this.ev[run] as RunRec | undefined)?.cf;
+    if (!old || !this.updateRun(run, { cf: undefined })) return false;
+    this.store.del(this.certFileKey(run)).catch(() => {});
+    if (old.id) this.dropDriveFile(old.id);
+    return true;
+  }
+  /** A run's attached certificates: this browser's copy of that very file, else downloaded from the team's Drive
+   *  (เปิดเอกสารแนบ, as every file the script keeps) and kept. */
+  async certFileBlob(run: string): Promise<Blob> {
+    const cf = (this.ev[run] as RunRec | undefined)?.cf;
+    if (!cf) throw new Error('รุ่นนี้ยังไม่ได้แนบไฟล์ใบประกาศ');
+    const b = await this.store.get<{ id: string; data: ArrayBuffer }>(this.certFileKey(run)).catch(() => null);
+    if (b && b.id === cf.id && b.data.byteLength === cf.size) return new Blob([b.data], { type: 'application/pdf' });
+    if (!cf.id) throw new Error('ไฟล์นี้อยู่ในเครื่องของคนที่แนบ ยังไม่ได้อยู่ใน Drive ของทีม');
+    const cfg = this.teamCfg;
+    if (!cfg) throw new Error('เชื่อมต่อทีม (แท็บอัปเดตข้อมูล) ก่อน จึงจะเปิดไฟล์ใน Drive ของทีมได้');
+    if (!this.can('docs.open')) throw new Error('บัญชีของคุณเปิดไฟล์แนบไม่ได้ (ขอสิทธิ์ “เปิดเอกสารแนบ” ได้ที่ สิทธิ์ของฉัน)');
+    let r: Awaited<ReturnType<typeof downloadDocFile>>;
+    try {
+      r = await downloadDocFile(this.fileTransport, cfg.url, this.cred(cfg), cf.id);
+    } catch (e) {
+      throw new Error('เปิดไฟล์จาก Drive ของทีมไม่ได้: ' + fileErrText(e));
+    }
+    this.store.set(this.certFileKey(run), { id: cf.id, data: await r.blob.arrayBuffer() }).catch(() => {});
+    return new Blob([r.blob], { type: 'application/pdf' });
+  }
+  /** Whether this account may attach a run's certificates, and open the attached ones (null: it may). */
+  certFileWhy(): { up: string | null; open: string | null } {
+    const team = !!this.teamCfg;
+    return {
+      up: !this.can('ev.edit') ? 'แนบได้เมื่อมีสิทธิ์ แก้ไขคอร์สอบรม' : team && !this.can('docs.up') ? 'แนบได้เมื่อมีสิทธิ์ แนบเอกสาร' : null,
+      open: team && !this.can('docs.open') ? 'เปิดได้เมื่อมีสิทธิ์ เปิดเอกสารแนบ' : null,
+    };
   }
   /** Delete a run with its registrations, steps and check-ins (ev.edit). */
   deleteRun(id: string) {

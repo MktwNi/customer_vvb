@@ -31,7 +31,7 @@ const OCR_FAILED = 'อ่านภาพด้วย OCR ไม่สำเร�
  *  wrong for a page in a sub-folder — so then it is resolved from this chunk, which always sits in
  *  <site>/assets/. (A variable, so Vite does not try to bundle the folder as an asset.) */
 const OCR_FROM_CHUNK = '../ocr/';
-const assetBase = () => {
+export const assetBase = () => {
   const base = import.meta.env.BASE_URL;
   return /^(\/|[a-z]+:)/i.test(base) ? new URL(base + 'ocr/', location.href).href : new URL(OCR_FROM_CHUNK, import.meta.url).href;
 };

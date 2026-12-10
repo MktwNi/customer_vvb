@@ -6,7 +6,7 @@ import { Kpi, Segmented, Status, type StatusKind } from '../components/ui';
 import { commitFocus, isTopDialog, useDialog } from '../components/useDialog';
 import { ProjTimeline, SpanPick, TaskRow, type GanttSpan } from './ConsultPages';
 import { dashTodo, dueWords, projectView, taskState, type Project, type TaskState } from '../lib/consult';
-import { TH_M, addDays, daysBetween, dmTh, dow, downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
+import { TH_M, addDays, daysBetween, dmTh, dow, downloadBlob, fmtN, isoTh, stampTh, todayISO } from '../lib/format';
 import {
   ASSET_STAGES, ASSET_STAGE_TH, LEAD_TH, MAT_KIND_TH, MAT_WHEN_TH, MODE_TH, PAY_TH, RUN_PLAN, RUN_TH, SAMPLE_ASSETS, SAMPLE_CAMPAIGNS, SAMPLE_COURSES, SAMPLE_FUNNEL,
   SAMPLE_LEADS, SAMPLE_MATS, SAMPLE_PROMO, SAMPLE_SOURCES, assetPromo, nextStage, orderCounts, perSeat, sampleOrders, samplePlans, sampleRuns, starterAssets, stepDates, tDay, tWords,
@@ -20,6 +20,7 @@ import {
 import { QrCode } from '../components/QrCode';
 import { DoorPoster } from './EvPoster';
 import { CertScreen } from './EvCert';
+import { CertAttach, CertView } from './EvCertFile';
 import { assetsOf, checkRecOf, checksOf, evData, ordersCsv, type AssetRec, type RunRec } from '../lib/evStore';
 import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
@@ -1074,8 +1075,12 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
   const over = today > r.end;
   const [f, setF] = useState<CertF>('pass');
   const [print, setPrint] = useState(false);
+  const [attach, setAttach] = useState(false);
+  const [view, setView] = useState<{ k: string; name: string } | null>(null);
   const rows = attendRows(e.ev, r, os, today);
   const rec = e.ev[r.id] as RunRec | undefined;
+  const why = e.certFileWhy();
+  const unattach = () => rec?.cf && window.confirm(`เอาไฟล์ใบประกาศ “${rec.cf.name}” ออกจากรุ่นนี้?`) && e.removeCertFile(r.id);
   const ss = sessionsOf(r);
   if (!rows.length) return <NoOrders real />;
   const ok = rows.filter((x) => passes(r, x, today));
@@ -1099,6 +1104,43 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
         <Kpi label="เกณฑ์" value={`${r.certPct}%`} foot={`ของ ${fmtN(ss.length)} ช่วงอบรม`} />
         <Kpi label="ชั่วโมงบนใบประกาศ" value={fmtN(r.hours)} unit="ชม." foot={ss.length > 1 ? `ช่วงละ ${each} ชม. นับเฉพาะช่วงที่เข้าเรียน` : 'เมื่อเข้าเรียน'} />
       </div>
+      {rec && (
+        <Card title="ทำใบประกาศ" id="ev-mk" sub="เลือกทางที่สะดวก ทางใดทางหนึ่ง">
+          <div className="evm-g">
+            <div className="evm-w">
+              <b className="evm-h">ก. พิมพ์จากระบบ</b>
+              <p className="evm-p">ใช้แบบใบประกาศของ GCC ใส่ชื่อผู้ลงนาม แล้วพิมพ์หรือบันทึกเป็น PDF ได้ทันที</p>
+              <div className="ev-acts">
+                {over ? (
+                  <button type="button" className="btn sm" onClick={() => setPrint(true)} disabled={!ok.length}><Icon name="print" size={18} />พิมพ์ใบประกาศ</button>
+                ) : (
+                  <button type="button" className="btn sm" onClick={() => setPrint(true)}><Icon name="print" size={18} />ตั้งผู้ลงนามและดูตัวอย่าง</button>
+                )}
+              </div>
+            </div>
+            <div className="evm-w">
+              <b className="evm-h">ข. ทำเองแล้วแนบไฟล์</b>
+              <ol className="evm-steps">
+                <li>ดาวน์โหลดรายชื่อ</li>
+                <li>ทำใน Canva หรือ Word 1 คน 1 หน้า เรียงตามรายชื่อ</li>
+                <li>แนบเป็น PDF ไฟล์เดียว ระบบจับคู่หน้ากับชื่อให้</li>
+              </ol>
+              {rec.cf && (
+                <p className="evm-file">
+                  <Status kind="done">แนบแล้ว</Status>
+                  <span>{rec.cf.name} · {fmtN(Object.keys(rec.cf.map).length)} ใบ จาก {fmtN(rec.cf.pages)} หน้า · {stampTh(rec.cf.at)}</span>
+                </p>
+              )}
+              <div className="ev-acts">
+                <button type="button" className="btn sm" onClick={csv} disabled={!over || !ok.length}><Icon name="download" size={18} />ดาวน์โหลดรายชื่อ</button>
+                <button type="button" className="btn sm" onClick={() => setAttach(true)} disabled={!over || !ok.length || !!why.up}><Icon name="upload" size={18} />{rec.cf ? 'แนบไฟล์ใหม่' : 'แนบไฟล์ PDF'}</button>
+                {rec.cf && !why.up && <button type="button" className="quiet ev-del" onClick={unattach}>เอาไฟล์ออก</button>}
+              </div>
+              {!over ? <small className="ev-t2">ดาวน์โหลดรายชื่อและแนบไฟล์ได้หลังจบอบรม เมื่อรู้ว่าใครได้ใบประกาศ</small> : why.up && <small className="ev-t2">{why.up}</small>}
+            </div>
+          </div>
+        </Card>
+      )}
       {over && (
         <div className="pg-row">
           <Segmented
@@ -1111,18 +1153,6 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
               { v: 'all', label: 'ทั้งหมด', n: rows.length },
             ]}
           />
-          <div className="ev-acts">
-            <button type="button" className="btn sm" onClick={csv} disabled={!ok.length}><Icon name="download" size={18} />ดาวน์โหลดรายชื่อทำใบประกาศ</button>
-            {rec && <button type="button" className="btn pri sm" onClick={() => setPrint(true)} disabled={!ok.length}><Icon name="print" size={18} />พิมพ์ใบประกาศ</button>}
-          </div>
-        </div>
-      )}
-      {!over && rec && (
-        <div className="pg-row">
-          <span className="ev-grow" />
-          <div className="ev-acts">
-            <button type="button" className="btn sm" onClick={() => setPrint(true)}><Icon name="print" size={18} />ตั้งผู้ลงนามและดูตัวอย่างใบประกาศ</button>
-          </div>
         </div>
       )}
       <div className="card ev-tw">
@@ -1140,7 +1170,12 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
                   <td>{x.co || '—'}</td>
                   <td>{fmtN(x.n)}/{fmtN(x.of)} ช่วง · {x.hours} ชม.</td>
                   <td className={x.cert.email ? undefined : 'ev-ph-no'}>{x.cert.email || '—'}</td>
-                  <td>{over ? <Status kind={passes(r, x, today) ? 'done' : 'urgent'}>{passes(r, x, today) ? 'ได้' : `ไม่ถึง ${r.certPct}%`}</Status> : <Status kind="todo">รอจบอบรม</Status>}</td>
+                  <td>
+                    {over ? <Status kind={passes(r, x, today) ? 'done' : 'urgent'}>{passes(r, x, today) ? 'ได้' : `ไม่ถึง ${r.certPct}%`}</Status> : <Status kind="todo">รอจบอบรม</Status>}
+                    {over && rec?.cf?.map[x.k] && passes(r, x, today) && (
+                      <button type="button" className="lnk evm-open" onClick={() => setView({ k: x.k, name: withPre(x.cert.pre, x.cert.name) })} disabled={!!why.open} title={why.open || undefined}>เปิดใบประกาศ</button>
+                    )}
+                  </td>
                 </tr>
             ))}
           </tbody>
@@ -1149,6 +1184,8 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
       </div>
       <p className="ev-note">ชื่อและอีเมลบนใบประกาศใช้ตามที่ผู้เรียนยืนยันตอนสแกน QR หน้าห้อง ถ้าไม่ได้แก้ใช้ตามใบสมัคร · แก้ชื่อในใบสมัครได้ที่แท็บ ผู้สมัคร</p>
       {print && rec && <CertScreen r={r} rec={rec} rows={over ? ok : rows} over={over} onClose={() => setPrint(false)} />}
+      {attach && rec && <CertAttach rec={rec} rows={ok} onList={csv} onClose={() => setAttach(false)} />}
+      {view && rec?.cf && <CertView rec={rec} row={view} onClose={() => setView(null)} />}
     </div>
   );
 }
