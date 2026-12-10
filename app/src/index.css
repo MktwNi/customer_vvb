@@ -756,22 +756,38 @@ body{background:radial-gradient(900px 520px at -8% -12%,rgba(255,255,255,.2),tra
 .sx-body{padding:10px 14px 12px;display:flex;flex-direction:column;gap:14px}
 .sx-groups{container-type:inline-size;display:flex;flex-direction:column;gap:10px}
 .sx-groups>.card-t{padding:0 4px}
-/* the target groups: ten quiet tiles, 5 × 2 (the rule of each is in its tooltip) */
-.sx-chips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
-.sx-chip{cursor:pointer;text-align:left;min-width:0;display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#fff;color:var(--ink);transition:background .12s,border-color .12s}
-@media (hover:hover){.sx-chip:hover{border-color:var(--tint-line);background:var(--tint)}}
-.sx-chip[aria-pressed=true]{background:var(--tint);border:1.5px solid var(--brand);padding:11.5px 13.5px}
-@media (hover:hover){.sx-chip[aria-pressed=true]:hover{background:var(--tint-2);border-color:var(--brand)}}
-.sx-chip-label{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
-.sx-chip[aria-pressed=true] .sx-chip-label{color:var(--ink)}
-.sx-n{font-size:var(--fs-section);font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums;line-height:1.2}
-.sx-n.zero{color:var(--muted);font-weight:400}
-.sx-chip[aria-pressed=true] .sx-n{color:var(--link)}
-/* narrower: one row of tiles that scrolls sideways */
-@container (max-width:819px){
-  .sx-chips{display:flex;overflow-x:auto;margin:0 -6px;padding:4px 6px 6px;scroll-padding:0 6px}
-  .sx-chip{flex:none;width:170px}
-}
+/* the target groups in two soft panels, one per kind (blue: have had a CFO, teal: not yet); each group a row
+   with its count and a bar against the panel's largest, อื่นๆ a quiet line under them; ทุกกลุ่ม by the heading */
+.tg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}
+.tg-all{cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:var(--r-pill);border:1px solid var(--line);background:#fff;color:var(--ink-2);font:inherit;font-size:var(--fs-sec);transition:background .12s,border-color .12s}
+.tg-all-n{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+@media (hover:hover){.tg-all:hover{border-color:var(--tint-line);background:var(--tint)}}
+.tg-all[aria-pressed=true]{background:var(--tint);border-color:var(--brand);color:var(--link)}
+.tg-all[aria-pressed=true] .tg-all-n{color:var(--link)}
+.tg-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.tg-p{--k:#1F5BD8;--k-bg:#F2F5FE;--k-bar:#C9D7F6;border-radius:18px;background:var(--k-bg);padding:16px 14px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tg-p.k1{--k:#0B6E66;--k-bg:#EFF7F5;--k-bar:#BFE0DA}
+.tg-ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 8px}
+.tg-pt,.tg-pn{font-size:var(--fs-card);font-weight:500;color:var(--k)}
+.tg-pn{font-variant-numeric:tabular-nums}
+.tg-pd{font-size:var(--fs-sec);color:var(--ink-2);padding:0 8px 8px}
+.tg-rows{display:flex;flex-direction:column;gap:2px}
+.tg-r{cursor:pointer;font:inherit;text-align:left;border:1px solid transparent;background:transparent;border-radius:12px;padding:7px 10px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:5px;column-gap:12px;align-items:baseline;color:var(--ink);transition:background .12s,border-color .12s}
+@media (hover:hover){.tg-r:hover{background:rgba(255,255,255,.7)}}
+.tg-r[aria-pressed=true]{background:#fff;border-color:var(--k)}
+.tg-l,.tg-n{font-size:var(--fs-body);color:var(--ink);min-width:0}
+.tg-n{font-weight:500;font-variant-numeric:tabular-nums}
+.tg-r[aria-pressed=true] :is(.tg-l,.tg-n){color:var(--k)}
+.tg-bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.9);overflow:hidden}
+.tg-bar i{display:block;height:100%;border-radius:3px;background:var(--k-bar)}
+.tg-r[aria-pressed=true] .tg-bar{background:var(--k-bg)}
+.tg-r[aria-pressed=true] .tg-bar i{background:var(--k)}
+.tg-r.zero :is(.tg-l,.tg-n){color:var(--muted)}
+.tg-r.zero .tg-n{font-weight:400}
+.tg-r.quiet{margin-top:4px;border-top:1px dashed var(--k-bar);border-radius:0 0 12px 12px;padding-top:10px}
+.tg-r.quiet :is(.tg-l,.tg-n){color:var(--ink-2);font-size:var(--fs-sec);font-weight:400}
+.tg-r.quiet[aria-pressed=true]{border-top-style:solid}
+.tg-r.quiet[aria-pressed=true] :is(.tg-l,.tg-n){color:var(--k)}
 .sx-filters{min-width:0}
 .sx-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:0 4px}
 .sx-total{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:var(--fs-body);color:var(--ink-2)}
@@ -795,7 +811,6 @@ button.sx-mcard{cursor:pointer}
 .sx-mcol{display:flex;flex-direction:column;gap:2px;align-items:flex-start}
 @media (prefers-reduced-motion:reduce){.sxr{transition:none}}
 @media (forced-colors:active){.sxr:is(:hover,:has(:focus-visible)){outline:2px solid Highlight;outline-offset:-2px}}
-@media (pointer:coarse){.sx-chips{scrollbar-width:none}.sx-chips::-webkit-scrollbar{display:none}}
 @media (max-width:760px){
   .sx-band{padding:10px 6px 4px;gap:12px}
   .sx-input{flex-basis:100%}
@@ -806,7 +821,7 @@ button.sx-mcard{cursor:pointer}
 @media (forced-colors:active){
   .sx-input{border:1px solid CanvasText}
   .sx-input:focus-within{outline:2px solid Highlight;outline-offset:2px}
-  .sx-chip[aria-pressed=true],.sx-toggle button[aria-pressed=true]{outline:2px dashed Highlight;outline-offset:-2px}
+  .tg-r[aria-pressed=true],.tg-all[aria-pressed=true],.sx-toggle button[aria-pressed=true]{outline:2px dashed Highlight;outline-offset:-2px}
 }
 /* the browser's own "choose file" button, as one of ours */
 input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:10px;padding:0 14px;border-radius:999px;border:1.5px solid #D5DBEA;background:#fff;color:var(--ink);font:inherit;font-size:13px;transition:background-color .12s}
@@ -2372,9 +2387,9 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 /* hover feedback of the class-based controls above, as the .hv system does it: in high contrast an outline in
    place of the tint, and no fades for reduced motion */
 @media (forced-colors:active) and (hover:hover){
-  :is(.side-item,.side-add,.side-close,.side-acct-btns button,.menu-btn,.tb-btn,.tb-round,.tb-me,.sx-toggle button,.sx-clear,.sx-btn,.sx-chip,.sx-tag,.map-zoom button,.pl-nav button,.pl-cell,.sd-col,.sd-win-i,.sd-acc-h,.sd-fi,.sd-wk-nav button,.sd-more,.sl-chev,.sl-owner,.sl-yn button,.sl-toast button,.sl-drop,.sl-search,.sl-datechip,.sl-nm-b,.pe-views button,.pe-tablist button,.pe-res,.pe-edit,.pe-row,.pe-round,.pe-cobox,.pe-other,.pe-deal,.pe-doc,.pe-act,.pe-del,.pe-crumb button,.pe-colink,.pe-more summary,.auth-eye,.auth-btn,.auth-back,.auth-check,.acct-item,.us-btn,.us-more-btn,.us-mi,.us-rc):hover:not(:disabled){outline:2px solid Highlight;outline-offset:-2px}
+  :is(.side-item,.side-add,.side-close,.side-acct-btns button,.menu-btn,.tb-btn,.tb-round,.tb-me,.sx-toggle button,.sx-clear,.sx-btn,.tg-r,.tg-all,.sx-tag,.map-zoom button,.pl-nav button,.pl-cell,.sd-col,.sd-win-i,.sd-acc-h,.sd-fi,.sd-wk-nav button,.sd-more,.sl-chev,.sl-owner,.sl-yn button,.sl-toast button,.sl-drop,.sl-search,.sl-datechip,.sl-nm-b,.pe-views button,.pe-tablist button,.pe-res,.pe-edit,.pe-row,.pe-round,.pe-cobox,.pe-other,.pe-deal,.pe-doc,.pe-act,.pe-del,.pe-crumb button,.pe-colink,.pe-more summary,.auth-eye,.auth-btn,.auth-back,.auth-check,.acct-item,.us-btn,.us-more-btn,.us-mi,.us-rc):hover:not(:disabled){outline:2px solid Highlight;outline-offset:-2px}
 }
-@media (prefers-reduced-motion:reduce){.map-zoom button,.tb-search,.tb-btn,.sx-chip,.pl-cell,.sx-toggle button,.sx-btn,.pl-nav button,.pe-views button,.pe-q,.pe-crumb button,.pe-colink,.pe-edit,.pe-del,.pe-act,.pe-tablist button,.pe-res,.pe-more summary,.pe-deal,.pe-cobox,.pe-other,.pe-doc,.auth-check,.dp-name,input[type=file]::file-selector-button{transition:none}}
+@media (prefers-reduced-motion:reduce){.map-zoom button,.tb-search,.tb-btn,.tg-r,.tg-all,.pl-cell,.sx-toggle button,.sx-btn,.pl-nav button,.pe-views button,.pe-q,.pe-crumb button,.pe-colink,.pe-edit,.pe-del,.pe-act,.pe-tablist button,.pe-res,.pe-more summary,.pe-deal,.pe-cobox,.pe-other,.pe-doc,.auth-check,.dp-name,input[type=file]::file-selector-button{transition:none}}
 
 /* ---- help center (คู่มือการใช้งาน, components/Help.tsx): the contents as group cards, the quick starts,
    the topics and the FAQ as rows that open with a word ("วิธีทำ" / "ซ่อน", no caret). Also full screen over
