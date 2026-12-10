@@ -25,21 +25,21 @@ export const TUT_GROUPS: { id: TutSys; name: string }[] = [
 ];
 
 export const TUTORIALS: Tutorial[] = [
-  { n: 1, sys: 'start', sec: 86, title: 'เริ่มต้นใช้งาน', covers: 'หน้าแรก เมนู และการสลับระบบงาน' },
-  { n: 2, sys: 'start', sec: 73, live: true, title: 'เข้าสู่ระบบและบัญชีของฉัน', covers: 'จดจำฉัน ลืมรหัสผ่าน เปลี่ยนรหัสผ่าน และออกจากระบบ' },
-  { n: 3, sys: 'sales', sec: 91, live: true, title: 'ค้นหาและดูข้อมูลบริษัท', covers: 'กลุ่มเป้าหมาย หน้าข้อมูลบริษัท การติดต่อ และติดตาม' },
+  { n: 1, sys: 'start', sec: 100, title: 'เริ่มต้นใช้งาน', covers: 'หน้าแรก เมนู และการสลับระบบงาน' },
+  { n: 2, sys: 'start', sec: 77, live: true, title: 'เข้าสู่ระบบและบัญชีของฉัน', covers: 'จดจำฉัน ลืมรหัสผ่าน เปลี่ยนรหัสผ่าน และออกจากระบบ' },
+  { n: 3, sys: 'sales', sec: 103, live: true, title: 'ค้นหาและดูข้อมูลบริษัท', covers: 'กลุ่มเป้าหมาย ตัวกรองอีเมล หน้าข้อมูลบริษัท การติดต่อ และติดตาม' },
   { n: 4, sys: 'sales', sec: 61, live: true, title: 'เพิ่มลูกค้าและงานขาย', covers: 'เพิ่มลูกค้าใหม่ แล้วเปิดงานขายของลูกค้า' },
   { n: 5, sys: 'sales', sec: 100, live: true, title: 'เดินขั้นตอนงานขาย', covers: 'ติดต่อ ใบเสนอราคา ติดตาม จนได้งาน' },
   { n: 6, sys: 'sales', sec: 82, live: true, title: 'แผนชำระเงินและปิดงาน', covers: 'แบ่งงวด บันทึกรับเงิน และปิดงาน' },
   { n: 7, sys: 'sales', sec: 70, live: true, title: 'แผนติดต่อและนัดหมาย', covers: 'ปฏิทิน นัดหมาย เลื่อนนัด และบันทึกการติดต่อ' },
   { n: 8, sys: 'sales', sec: 62, live: true, title: 'จัดการข้อมูล', covers: 'ซิงก์ข้อมูลทีม นำเข้าและดึงใบรับรอง CFO และตรวจข้อมูลซ้ำ' },
-  { n: 9, sys: 'consult', sec: 111, title: 'เพิ่มโครงการและแผนโครงการ', covers: 'เริ่มโครงการจากงานที่ได้ เลือกทีมโครงการ และดูแลแผนงาน' },
+  { n: 9, sys: 'consult', sec: 114, title: 'เพิ่มโครงการและแผนโครงการ', covers: 'เริ่มโครงการจากงานที่ได้ เลือกทีมโครงการ และดูแลแผนงาน' },
   { n: 10, sys: 'consult', sec: 106, title: 'งานของฉัน แผนงานรวม และวางบิล', covers: 'งานประจำวัน รายการโครงการ วางบิล และแม่แบบแผนงาน' },
   { n: 11, sys: 'money', sec: 77, title: 'การเงินรวมและ Cashflow', covers: 'เงินที่ต้องตาม ตรวจรับเงิน และดาวน์โหลด Excel' },
-  { n: 12, sys: 'mp', sec: 62, title: 'Master Plan', covers: 'งานที่ต้องทำของทุกระบบในหน้าเดียว' },
+  { n: 12, sys: 'mp', sec: 56, title: 'Master Plan', covers: 'งานที่ต้องทำของทุกระบบในหน้าเดียว' },
   { n: 13, sys: 'event', sec: 105, title: 'สร้างรุ่นอบรมและผู้สมัคร', covers: 'สร้างรุ่น เปิดรับสมัคร และใส่ผู้สมัคร' },
   { n: 14, sys: 'event', sec: 103, title: 'เตรียมวันงานและเช็กอิน', covers: 'เอกสาร ผังที่นั่ง โหมดซ้อม และเช็กอินด้วย QR' },
-  { n: 15, sys: 'event', sec: 76, title: 'หลังอบรมและเมนูอื่น', covers: 'ใบประกาศ Checklist ปฏิทินอบรม และผู้เรียน' },
+  { n: 15, sys: 'event', sec: 73, title: 'หลังอบรมและเมนูอื่น', covers: 'ใบประกาศ Checklist ปฏิทินอบรม แผนโปรโมต และผู้เรียน' },
   { n: 16, sys: 'admin', sec: 80, live: true, title: 'ผู้ใช้และสิทธิ์', covers: 'เพิ่มผู้ใช้ บทบาท คำขอสิทธิ์ และการแจ้งเตือน' },
 ];
 
@@ -49,7 +49,7 @@ export const siteTutorials = (systems: boolean = SYSTEMS_ON) => TUTORIALS.filter
 /** "1:27". */
 export const tutTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-/** Total minutes of a list of clips, rounded ("ราว 22 นาที"). */
+/** Total minutes of a list of clips, rounded ("ราว 23 นาที"). */
 export const tutMinutes = (list: Tutorial[]) => Math.max(1, Math.round(list.reduce((s, t) => s + t.sec, 0) / 60));
 
 /**
