@@ -605,3 +605,51 @@ button.evf-pic[aria-expanded=true]{outline:2px solid var(--link);outline-offset:
 .ev-imp-r .st{flex:none;margin-top:2px}
 @media (max-width:600px){.ev-map-r{grid-template-columns:1fr}.ev-map-r>.cn-l{padding-top:0}}
 .ev-added{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;padding:10px 14px;border-radius:var(--r-inner);background:var(--ok-bg)}
+
+/* the attendee's certificate page, from the link the team sends after the run (tabs/EvSelfCert.tsx) */
+.evs-steps.two{grid-template-columns:repeat(2,1fr)}
+.evsc-one{gap:12px}
+.evsc-who{display:flex;flex-direction:column;gap:2px}
+.evsc-who b{font-size:var(--fs-section);font-weight:500;color:var(--ink);line-height:var(--lh-head)}
+.evsc-who small{font-size:var(--fs-sec);color:var(--muted);line-height:var(--lh-row)}
+.evsc-pic{border:1px solid var(--line);border-radius:var(--r-inner);overflow:hidden;background:#fff}
+.evsc-pic .evc{width:100%}
+.evsc-pic .evc-page{box-shadow:none}
+.evsc-pic>img{display:block;width:100%;height:auto}
+.evsc-wait{display:grid;place-items:center;aspect-ratio:297/210;padding:16px;text-align:center;font-size:var(--fs-sec);color:var(--muted)}
+.evsc-print{display:none}
+@media print{
+  body:has(.evsc-print)>:not(.evsc-print){display:none!important}
+  .evsc-print{display:block}
+  .evsc-print .evc{width:297mm;page:evc}
+  .evsc-print .evc-page{box-shadow:none;height:210mm}
+}
+
+/* หลังอบรม: ให้ผู้เรียนโหลดใบประกาศเอง (tabs/EvCertGive.tsx) */
+.evg-off,.evg-on{display:flex;flex-direction:column;gap:10px}
+.evg-st{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:var(--fs-sec);color:var(--ink-2)}
+.evg-stale{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 14px;border-radius:var(--r-inner);background:var(--warn-bg);color:var(--warn);line-height:var(--lh-row)}
+.evg-link{display:flex;gap:20px;align-items:center;min-width:0}
+.evg-qr{flex:none;width:132px;height:132px;border-radius:var(--r-inner);border:1px solid var(--line);background:#fff}
+.evg-qr.ev-qr-wait{width:132px;height:132px}
+.evg-lw{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+.evg-seen{font-size:var(--fs-sec);color:var(--ink-2)}
+.evg-seen b{font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.evg-url{width:100%;min-width:0;font-size:var(--fs-sec);color:var(--ink-2)}
+.evg-saw{display:block;margin-top:4px}
+.evg-pn{width:min(560px,calc(100vw - 28px))}
+.evg-ch{display:flex;flex-direction:column;gap:8px}
+.evg-opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:var(--r-inner);cursor:pointer}
+.evg-opt.on{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+.evg-opt.off{cursor:default;opacity:.6}
+.evg-opt input{margin-top:3px;accent-color:var(--brand)}
+.evg-opt span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.evg-opt b{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.evg-opt small{font-size:var(--fs-sec);color:var(--ink-2);line-height:var(--lh-row)}
+.evg-n{margin:0;font-size:var(--fs-sec);color:var(--ink-2)}
+.evg-n b{font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.evg-left{display:flex;flex-direction:column;gap:4px}
+.evg-left ul{margin:0;padding-left:20px;font-size:var(--fs-sec);color:var(--ink);line-height:var(--lh-row)}
+@media (max-width:640px){
+  .evg-link{flex-direction:column;align-items:flex-start}
+}

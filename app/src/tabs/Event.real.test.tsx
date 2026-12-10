@@ -12,7 +12,7 @@ import { ImportPanel } from './EvImport';
 import { GccEngine } from '../lib/engine';
 import { PREF } from '../lib/storage';
 import { addDays, todayISO } from '../lib/format';
-import { checkRecOf, checksOf, evData, ordersCsv, type RunRec } from '../lib/evStore';
+import { checkRecOf, checksOf, evData, giveKey, ordersCsv, seenKey, toEvVal, type EvVal, type RunRec } from '../lib/evStore';
 import { PAY_TH, type Order } from '../lib/event';
 import { checkCsv, runPeople } from '../lib/evCheckin';
 import type { CapId } from '../lib/caps';
@@ -247,6 +247,54 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
   it('no registration yet: says where to add them', () => {
     const { e, r } = team();
     expect(runPage(e, r.id, 'post')).toContain('รุ่นนี้ยังไม่มีผู้สมัคร');
+  });
+});
+
+describe('หลังอบรม: the attendees download their own certificate', () => {
+  function over() {
+    const { e, r } = team(addDays(TODAY, -3));
+    order(e, r.id);
+    const p = evData(e.ev, TODAY).orders[0].people;
+    for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, p[0].id!, p[0].name, '09:00');
+    return { e, r, p };
+  }
+  it('before the run is over: what it does, in three steps, and when it opens', () => {
+    const { e, r } = team();
+    order(e, r.id);
+    const html = runPage(e, r.id, 'post');
+    for (const s of ['ให้ผู้เรียนโหลดใบประกาศเอง', 'ส่งลิงก์เดียวให้ทุกคน', 'เลือกใบที่ผู้เรียนจะได้', 'ดูได้ที่นี่ว่าใครเปิดดูใบของตัวเองแล้ว', 'เปิดได้หลังจบอบรม เมื่อรู้ว่าใครได้ใบประกาศ']) expect(html, s).toContain(s);
+    expect(html).toMatch(/<button type="button" class="btn sm" disabled="">.*?เปิดลิงก์ให้ผู้เรียนโหลด<\/button>/);
+  });
+  it('once over, on no team: the link needs the team\'s script, and says so', () => {
+    const { e, r } = over();
+    const html = runPage(e, r.id, 'post');
+    expect(html).toContain('เชื่อมต่อทีมก่อน (แท็บอัปเดตข้อมูล)');
+    expect(html).toMatch(/disabled="">.*?เปิดลิงก์ให้ผู้เรียนโหลด<\/button>/);
+  });
+  it('open: which certificate and since when, the link with its QR and a message to send, who has looked; closed by an account that may', () => {
+    const { e, r, p } = over();
+    const put = (k: string, v: unknown) => (e.ev[k] = toEvVal(k, v) as EvVal);
+    const rec = e.ev[r.id] as RunRec;
+    put(r.id, { ...rec, cg: { on: true, src: 'sys', doc: { course: 'CFO พื้นฐาน', batch: 'รุ่นที่ 1', when: '', where: '', issued: '', signers: [] }, at: new Date().toISOString(), by: 'หัวหน้า' } });
+    put(giveKey(r.id, p[0].id!), { h: ['abcdefghijklmnop'], name: 'นายสมชาย ใจดี', en: '', hours: 'รวม 12 ชั่วโมง', no: 'X-001' });
+    let html = runPage(e, r.id, 'post');
+    for (const s of ['เปิดอยู่', 'ใบที่ระบบทำ · 1 ใบ · เปิดเมื่อ', '0</b> จาก 1 คน เปิดดูใบประกาศแล้ว', 'คัดลอกข้อความส่งผู้เรียน', 'คัดลอกลิงก์', 'ปิดลิงก์', 'กำลังสร้าง QR']) expect(html, s).toContain(s);
+    expect(html).not.toContain('ผู้เรียนเปิดดูแล้ว');
+    put(seenKey(r.id, p[0].id!), { at: `${TODAY} 10:15` });
+    html = runPage(e, r.id, 'post');
+    expect(html).toContain('1</b> จาก 1 คน เปิดดูใบประกาศแล้ว');
+    expect(html).toContain('ผู้เรียนเปิดดูแล้ว');
+    const ro = runPage(only(e, ['ev.view']), r.id, 'post', false);
+    expect(ro).toContain('เปิดอยู่');
+    expect(ro).not.toContain('ปิดลิงก์');
+  });
+  it('closed after being open: says when, and opens again with the same link', () => {
+    const { e, r } = over();
+    const rec = e.ev[r.id] as RunRec;
+    e.ev[r.id] = toEvVal(r.id, { ...rec, cg: { on: false, src: 'sys', doc: { course: '', batch: '', when: '', where: '', issued: '', signers: [] }, at: new Date().toISOString(), by: 'x' } }) as EvVal;
+    const html = runPage(e, r.id, 'post');
+    expect(html).toContain('ปิดลิงก์แล้ว');
+    expect(html).toContain('เปิดลิงก์อีกครั้ง');
   });
 });
 

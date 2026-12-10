@@ -24,6 +24,7 @@
  * Public (no key or token):
  *   { action: 'hello' }                          -> { ok, app: 'gcc-team-sync', v: 4, files: true, ev: 1, mode, tid, it, notify }
  *     ev: 1 = this script keeps คอร์สอบรม (evrun/, ev.view / ev.edit) and answers self check-in (ci_*)
+ *     evc: 1 = it also hands an attendee their certificate after the run (ci_cert); scripts before it send no evc
  *     notify = { on: 1 | 0, since: 'yyyy-mm-dd' | '', now: 1 | 0 }: on = setupNotify() has installed the e-mail trigger;
  *     since = the go-live day (quotations confirmed before it need no check); now = a push mails a new quotation's
  *     checkers itself (scripts before this one: no now). Scripts before notifications send no notify.
@@ -53,6 +54,18 @@
  *     mats = the run's documents open from check-in (links), later = those sent after the run (titles only)
  *     Errors: bad_pass (not a key of this run and day), closed (+ run: outside its hours), not_found, need_ok,
  *     bad_email, bad_walk, busy (more than CI_PER_MIN a minute for one run-day, or CI_WALK_MAX walk-ins).
+ *   คอร์สอบรม certificates, from the link the team sends after the run (run, key = the run's certificate key, see cc_):
+ *   { action: 'ci_cert', run, key }              -> { ok, run: { name, course, when, src } }
+ *     src = 'sys' (the page makes the certificate from what it is given) | 'file' (made outside, a PDF a person)
+ *   { action: 'ci_cert', run, key, c }           -> { ok, run, certs: [{ k, name, en, hours, no, file }], doc }
+ *     c = a phone number or e-mail the person was registered or checked in with; every certificate it finds (a
+ *     company's coordinator may have registered several people with one e-mail, at most CC_MAX); doc = { course,
+ *     batch, when, where, issued, signers: [{ name, title }] }, the same on every certificate of the run. The first
+ *     look at each is kept, evrun/<run>/d.<k> = { at }, so the team sees who has theirs
+ *   { action: 'ci_cert', run, key, c, k }        -> { ok, run, file: { name, mime, size, data } }   src 'file': the
+ *     PDF of certificate k (one of c's), data base64
+ *     Errors: bad_pass (not this run's certificate key, or a cancelled run), closed (+ run: the team has not opened
+ *     the certificates, or closed them), not_found (+ run), not_ready (+ run: the certificate's file is gone), busy.
  * Token (accounts mode):
  *   { action: 'me', tok }                        -> { ok, me, mc, roles }   (roles: every role, as in `users` below)
  *   { action: 'passwd', tok, old, pk, rm? }      -> { ok, tok, exp, me }   (other devices are signed out)
@@ -565,6 +578,8 @@ function doPost(e) {
     if (action === 'claim') return json_(claim_(req));
     // คอร์สอบรม: an attendee's phone, from the day's QR at the door (no account; the QR's key and the time are checked)
     if (action === 'ci_open' || action === 'ci_find' || action === 'ci_check' || action === 'ci_walk') return json_(ci_(action, req));
+    // คอร์สอบรม: an attendee's certificate, from the link the team sends after the run (its key, and the team opened it)
+    if (action === 'ci_cert') return json_(cc_(req));
     let A = auth_(false);
     let actor;
     if (req.tok) {
@@ -1077,9 +1092,9 @@ function hello_() {
     }
     tid = p.TEAM_ID;
     it = Number(p.KDF_ITER || KDF_ITER_DEFAULT);
-    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
+    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
   }
-  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
+  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
 }
 
 /** hello's notify: { on, since } (see the protocol); from the cached directory, else from Properties. */
@@ -4951,4 +4966,89 @@ function ci_(action, req) {
     write(k, rec);
     return { ok: true, run: info, d: done(rec, hit.p, hit.o, false) };
   });
+}
+
+// ---- คอร์สอบรม: certificates an attendee downloads (public; see the protocol at the top)
+//
+// Once a run is over the team opens its certificates to the attendees (the run's cg, on: true) and sends them a link to
+// the web app with the run and a key made from the run's secret (evrun/<id> ck, as the check-in QR). An attendee types
+// the phone number or e-mail they registered with. The team stored a record a certificate, evrun/<run>/g.<k>: what it
+// says (name, en, hours, no), for one made outside the system the file of its own page (f, in the documents folder),
+// and only hashes of the contacts it is found by (h, ccHash_). Nothing else of the team's data is read or answered.
+
+const CC_MAX = 20; // certificates one contact finds: a coordinator who registered a company's people
+const CC_KEY_DAY = 'cert'; // the certificate key is made as a day key is, with this in place of the date
+
+/** A run's certificate key, as its link carries it (lib/evCertGive.ts ccKey). */
+function ccKey_(ck, rid) {
+  return ciKey_(ck, rid, CC_KEY_DAY);
+}
+/** A contact as a certificate is found by it: an e-mail in full, a phone number by its last 9 digits, hashed with the
+ *  run's secret (lib/evCertGive.ts contactHash). `c` as ciNorm_ makes it. */
+function ccHash_(ck, rid, c) {
+  const n = c.indexOf('@') >= 0 ? c : c.slice(-9);
+  const d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, ck + '|' + rid + '|c|' + n, Utilities.Charset.UTF_8);
+  return Utilities.base64EncodeWebSafe(d).replace(/=+$/, '').slice(0, 16);
+}
+
+function cc_(req) {
+  const rid = String(req.run == null ? '' : req.run), key = String(req.key == null ? '' : req.key);
+  if (!CI_ID_RE.test(rid) || !CI_KEY_RE.test(key)) return { ok: false, error: 'bad_pass' };
+  const cache = CacheService.getScriptCache();
+  const slot = 'CC_' + rid + '.' + Math.floor(Date.now() / 60000);
+  const n = Number(cache.get(slot) || 0);
+  if (n >= CI_PER_MIN) return { ok: false, error: 'busy' };
+  cache.put(slot, String(n + 1), 120);
+  const pre = 'evrun/' + rid, gPre = pre + '/g.';
+  const t = (x, max) => String(x == null ? '' : x).slice(0, max);
+  const got = withLock_(() => {
+    const L = latestOf_((k) => k === pre || k.indexOf(gPre) === 0 || k.indexOf(pre + '/d.') === 0);
+    const run = rowVal_(L[pre]);
+    if (!run || typeof run !== 'object' || typeof run.ck !== 'string' || run.ck.length < 16 || run.status === 'cancel') return { ok: false, error: 'bad_pass' };
+    if (ccKey_(run.ck, rid) !== key) return { ok: false, error: 'bad_pass' };
+    const cg = run.cg && typeof run.cg === 'object' ? run.cg : null;
+    const doc = cg && cg.doc && typeof cg.doc === 'object' ? cg.doc : {};
+    const info = { name: t(run.name, 120), course: t(doc.course || run.name, 200), when: t(doc.when, 120), src: cg && cg.src === 'file' ? 'file' : 'sys' };
+    if (!cg || cg.on !== true) return { ok: false, error: 'closed', run: info };
+    if (req.c == null || req.c === '') return { ok: true, run: info };
+    const c = ciNorm_(req.c);
+    if (!c || (c.indexOf('@') < 0 && (c.length < 9 || c.length > 15))) return { ok: false, error: 'not_found', run: info };
+    const h = ccHash_(run.ck, rid, c);
+    const mine = [];
+    for (const k in L) {
+      if (k.indexOf(gPre) !== 0) continue;
+      const v = rowVal_(L[k]);
+      if (v && typeof v === 'object' && Array.isArray(v.h) && v.h.indexOf(h) >= 0) mine.push({ k: k.slice(gPre.length), v: v });
+    }
+    if (!mine.length) return { ok: false, error: 'not_found', run: info };
+    mine.sort((a, b) => String(a.v.no).localeCompare(String(b.v.no)));
+    const list = mine.slice(0, CC_MAX);
+    if (req.k != null) {
+      const one = list.filter((x) => x.k === String(req.k))[0];
+      if (!one || info.src !== 'file' || !one.v.f) return { ok: false, error: 'not_found', run: info };
+      return { ok: true, run: info, fid: String(one.v.f), fname: t(one.v.name, 160) };
+    }
+    // the first look at each certificate, for the team (written once)
+    const props = PropertiesService.getScriptProperties();
+    const at = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm');
+    let seq = Number(props.getProperty('SEQ') || 0);
+    const add = [];
+    list.forEach((x) => {
+      if (rowVal_(L[pre + '/d.' + x.k])) return;
+      seq++;
+      add.push([String(seq), pre + '/d.' + x.k, JSON.stringify({ at: at }), '0', 'โหลดใบประกาศ', new Date().toISOString()]);
+    });
+    if (add.length) appendRows_(props, add, seq);
+    const signers = (Array.isArray(doc.signers) ? doc.signers : []).slice(0, 2).filter((x) => x && typeof x === 'object' && x.name).map((x) => ({ name: t(x.name, 80), title: t(x.title, 80) }));
+    return {
+      ok: true, run: info,
+      certs: list.map((x) => ({ k: x.k, name: t(x.v.name, 160), en: t(x.v.en, 120), hours: t(x.v.hours, 40), no: t(x.v.no, 40), file: x.v.f ? 1 : 0 })),
+      doc: { course: info.course, batch: t(doc.batch, 40), when: info.when, where: t(doc.where, 220), issued: t(doc.issued, 80), signers: signers },
+    };
+  });
+  if (!got.fid) return got;
+  // the page's file, read after the lock is let go
+  const f = docFile_(got.fid);
+  if (!f || f.getSize() > MAX_FILE) return { ok: false, error: 'not_ready', run: got.run };
+  return { ok: true, run: got.run, file: { name: 'ใบประกาศ ' + got.fname + '.pdf', mime: f.getMimeType(), size: f.getSize(), data: Utilities.base64Encode(f.getBlob().getBytes()) } };
 }

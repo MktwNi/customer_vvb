@@ -21,7 +21,8 @@ import { QrCode } from '../components/QrCode';
 import { DoorPoster } from './EvPoster';
 import { CertScreen } from './EvCert';
 import { CertAttach, CertView } from './EvCertFile';
-import { assetsOf, checkRecOf, checksOf, evData, ordersCsv, type AssetRec, type RunRec } from '../lib/evStore';
+import { GIVE_SUB, GiveBody } from './EvCertGive';
+import { assetsOf, checkRecOf, checksOf, evData, ordersCsv, seenOf, type AssetRec, type RunRec } from '../lib/evStore';
 import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
 import { AssetForm, MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
@@ -1082,6 +1083,7 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
   const why = e.certFileWhy();
   const unattach = () => rec?.cf && window.confirm(`เอาไฟล์ใบประกาศ “${rec.cf.name}” ออกจากรุ่นนี้?`) && e.removeCertFile(r.id);
   const ss = sessionsOf(r);
+  const seen = seenOf(e.ev, r.id);
   if (!rows.length) return <NoOrders real />;
   const ok = rows.filter((x) => passes(r, x, today));
   const short = over ? rows.filter((x) => !passes(r, x, today)) : [];
@@ -1141,6 +1143,11 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
           </div>
         </Card>
       )}
+      {rec && (
+        <Card title="ให้ผู้เรียนโหลดใบประกาศเอง" id="ev-give" sub={GIVE_SUB}>
+          <GiveBody r={r} rec={rec} ok={ok} os={os} over={over} onSign={() => setPrint(true)} />
+        </Card>
+      )}
       {over && (
         <div className="pg-row">
           <Segmented
@@ -1175,6 +1182,7 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
                     {over && rec?.cf?.map[x.k] && passes(r, x, today) && (
                       <button type="button" className="lnk evm-open" onClick={() => setView({ k: x.k, name: withPre(x.cert.pre, x.cert.name) })} disabled={!!why.open} title={why.open || undefined}>เปิดใบประกาศ</button>
                     )}
+                    {over && seen[x.k] && passes(r, x, today) && <small className="ev-t2 evg-saw">ผู้เรียนเปิดดูแล้ว {dmTh(seen[x.k].slice(0, 10))}</small>}
                   </td>
                 </tr>
             ))}

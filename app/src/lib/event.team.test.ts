@@ -11,7 +11,9 @@ import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import { checksOf, makeRun, newSecret, ordersOf, runOf, toEvVal, type RunRec } from './evStore';
-import { realKey, realLink, remoteDesk, parsePass, type CiForm } from './evCheckin';
+import { realKey, realLink, remoteDesk, parsePass, runPeople, type CiForm } from './evCheckin';
+import { ccKey, certDesk, certLink, contactHash, givePlan, parseCertPass } from './evCertGive';
+import type { AttendRow, CertDoc } from './evCert';
 import type { Dataset, RoundRaw } from './types';
 
 const call = (s: GasSim, tok: string, action: string, extra: Record<string, unknown> = {}) => s.post({ action, cv: 5, tok, ...extra });
@@ -226,6 +228,102 @@ describe('self check-in from the day\'s QR (public: no account)', () => {
   });
 });
 
+describe('certificates the attendees download after the run (public: no account)', () => {
+  const ccOf = (ck: string, rid: string) => keyOf(ck, rid, 'cert');
+  const hashOf = (c: string) => createHash('sha256').update(`${CK}|run1|c|${c}`).digest('base64url').slice(0, 16);
+  const doc = { course: 'CFO พื้นฐาน', batch: 'รุ่นที่ 7', when: 'ระหว่างวันที่ 15–16 มกราคม 2570', where: 'ณ ห้องอบรม ก', issued: 'ให้ไว้ ณ วันที่ 16 มกราคม 2570', signers: [{ name: 'นายธนกร ใจกว้าง', title: 'กรรมการผู้จัดการ' }] };
+  const g = (name: string, no: string, h: string[], x: Record<string, unknown> = {}) => ({ h, name, en: '', hours: 'รวม 12 ชั่วโมง', no, ...x });
+  const cc = (s: GasSim, extra: Record<string, unknown> = {}) => s.post({ action: 'ci_cert', run: 'run1', key: ccOf(CK, 'run1'), ...extra });
+  function opened(src: 'sys' | 'file' = 'sys', more: { k: string; v: unknown }[] = []) {
+    const t = team();
+    expect(call(t.s, t.admin, 'push', { ops: [
+      { k: 'evrun/run1', v: run({ cg: { on: true, src, doc, at: 'x', by: 'x' } } as Partial<RunRec>) },
+      { k: 'evrun/run1/g.p1', v: g('นางสมหญิง ใจดี', 'CFO7-001', [hashOf('811111111'), hashOf('somying@example.com')]) },
+      { k: 'evrun/run1/g.p2', v: g('นายสมชาย ตั้งใจ', 'CFO7-002', [hashOf('822222222'), hashOf('hr@example.com')]) },
+      ...more,
+    ] })).toMatchObject({ ok: true, denied: [] });
+    return t;
+  }
+  it('the web app makes the same certificate key and contact hashes as the script; the link reads back', async () => {
+    expect(await ccKey(CK, 'run1')).toBe(ccOf(CK, 'run1'));
+    expect(await ccKey(CK, 'run1')).not.toBe(keyOf(CK, 'run1', DAY1)); // not a day's check-in key
+    expect(await contactHash(CK, 'run1', '0811111111')).toBe(hashOf('811111111'));
+    expect(await contactHash(CK, 'run1', 'somying@example.com')).toBe(hashOf('somying@example.com'));
+    const link = await certLink('https://example.org/uat/#go=x', { id: 'run1', ck: CK });
+    expect(link).toBe(`https://example.org/uat/#cert=run1.${ccOf(CK, 'run1')}`);
+    expect(parseCertPass(link.slice(link.indexOf('#')))).toEqual({ run: 'run1', key: ccOf(CK, 'run1') });
+    expect(parseCertPass('#cert=run1.short')).toBeNull();
+    expect(parseCertPass('#checkin=run1.1.' + ccOf(CK, 'run1'))).toBeNull();
+    expect(createGasSim({ kdfIter: 1000 }).post({ action: 'hello' })).toMatchObject({ ok: true, ev: 1, evc: 1 });
+  });
+  it('answers only the run\'s certificate key, and only while the team keeps it open', () => {
+    const { s, admin } = team();
+    expect(cc(s)).toMatchObject({ ok: false, error: 'closed', run: { name: run().name, src: 'sys' } }); // never opened
+    expect(cc(s, { key: keyOf(CK, 'run1', DAY1) })).toEqual({ ok: false, error: 'bad_pass' }); // a day's key
+    expect(cc(s, { run: 'nope' })).toEqual({ ok: false, error: 'bad_pass' });
+    expect(cc(s, { key: 'x' })).toEqual({ ok: false, error: 'bad_pass' });
+    const t = opened();
+    expect(cc(t.s)).toEqual({ ok: true, run: { name: run().name, course: 'CFO พื้นฐาน', when: doc.when, src: 'sys' } });
+    vi.setSystemTime(T0 + 60_000);
+    expect(call(t.s, t.admin, 'push', { ops: [{ k: 'evrun/run1', v: run({ cg: { on: false, src: 'sys', doc, at: 'x', by: 'x' } } as Partial<RunRec>) }] })).toMatchObject(ok);
+    expect(cc(t.s, { c: '0811111111' })).toMatchObject({ ok: false, error: 'closed' });
+    vi.setSystemTime(T0 + 120_000);
+    expect(call(t.s, t.admin, 'push', { ops: [{ k: 'evrun/run1', v: run({ status: 'cancel', cg: { on: true, src: 'sys', doc, at: 'x', by: 'x' } } as Partial<RunRec>) }] })).toMatchObject(ok);
+    expect(cc(t.s, { c: '0811111111' })).toEqual({ ok: false, error: 'bad_pass' });
+    void admin;
+  });
+  it('finds a person\'s certificate by phone (any way it is typed) or e-mail, with what every certificate says; a shared e-mail finds each', () => {
+    const { s, admin } = opened('sys', [{ k: 'evrun/run1/g.p3', v: g('นางสาวรอคิว', 'CFO7-003', [hashOf('hr@example.com')]) }]);
+    const one = cc(s, { c: '+66 81-111-1111' });
+    expect(one).toMatchObject({ ok: true, certs: [{ k: 'p1', name: 'นางสมหญิง ใจดี', hours: 'รวม 12 ชั่วโมง', no: 'CFO7-001', file: 0 }], doc });
+    expect(cc(s, { c: 'SOMYING@example.com ' })).toMatchObject({ ok: true, certs: [{ k: 'p1' }] });
+    expect((cc(s, { c: 'hr@example.com' }).certs as { k: string }[]).map((x) => x.k)).toEqual(['p2', 'p3']);
+    expect(cc(s, { c: '0899999999' })).toMatchObject({ ok: false, error: 'not_found', run: { course: 'CFO พื้นฐาน' } });
+    expect(cc(s, { c: '1111' })).toMatchObject({ ok: false, error: 'not_found' });
+    expect(cc(s, { c: '0811111111', k: 'p1' })).toMatchObject({ ok: false, error: 'not_found' }); // nothing to download: made on the page
+    // the first look at each is kept for the team, once
+    const seen = () => rows(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k.startsWith('evrun/run1/d.'));
+    expect(seen().map((r) => [r.k, toEvVal(r.k.slice(6), r.v), r.by])).toEqual([
+      ['evrun/run1/d.p1', { at: '2027-01-15 08:30' }, 'โหลดใบประกาศ'],
+      ['evrun/run1/d.p2', { at: '2027-01-15 08:30' }, 'โหลดใบประกาศ'],
+      ['evrun/run1/d.p3', { at: '2027-01-15 08:30' }, 'โหลดใบประกาศ'],
+    ]);
+    cc(s, { c: '0811111111' });
+    expect(seen()).toHaveLength(3);
+    // the records hold no phone number or e-mail, and only ev.view reads them
+    expect(JSON.stringify(rows(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k.includes('/g.')))).not.toMatch(/0811111111|811111111|somying|hr@/);
+    expect(rows(call(s, member(s, admin, 'somchai', 'sales'), 'pull', { since: 0 })).find((r) => r.k === 'evrun/run1/g.p1')?.del).toBe(true);
+  });
+  it('a certificate made outside: its page\'s own PDF, from the documents folder only; gone, it says so', () => {
+    const t = team();
+    const up = call(t.s, t.admin, 'upload', { docId: 'evg-run1-p1', name: 'ใบประกาศ-CFO7-001.pdf', mime: 'application/pdf', data: Buffer.from('%PDF-1.4 page of p1').toString('base64') });
+    expect(up).toMatchObject({ ok: true });
+    expect(call(t.s, t.admin, 'push', { ops: [
+      { k: 'evrun/run1', v: run({ cg: { on: true, src: 'file', fid: 'whole', doc, at: 'x', by: 'x' } } as Partial<RunRec>) },
+      { k: 'evrun/run1/g.p1', v: g('นางสมหญิง ใจดี', 'CFO7-001', [hashOf('811111111')], { pg: 2, f: up.fileId, sz: 19 }) },
+      { k: 'evrun/run1/g.p2', v: g('นายสมชาย ตั้งใจ', 'CFO7-002', [hashOf('822222222')], { pg: 1, f: 'not-a-file', sz: 9 }) },
+    ] })).toMatchObject({ ok: true, denied: [] });
+    expect(cc(t.s, { c: '0811111111' })).toMatchObject({ ok: true, run: { src: 'file' }, certs: [{ k: 'p1', file: 1 }] });
+    const f = cc(t.s, { c: '0811111111', k: 'p1' });
+    expect(f).toMatchObject({ ok: true, file: { name: 'ใบประกาศ นางสมหญิง ใจดี.pdf', mime: 'application/pdf', size: 19 } });
+    expect(Buffer.from(String((f.file as { data: string }).data), 'base64').toString()).toBe('%PDF-1.4 page of p1');
+    expect(cc(t.s, { c: '0811111111', k: 'p2' })).toMatchObject({ ok: false, error: 'not_found' }); // not theirs
+    expect(cc(t.s, { c: '0822222222', k: 'p2' })).toMatchObject({ ok: false, error: 'not_ready' });
+    expect(call(t.s, t.admin, 'delfile', { fileId: up.fileId })).toMatchObject(ok);
+    expect(cc(t.s, { c: '0811111111', k: 'p1' })).toMatchObject({ ok: false, error: 'not_ready' });
+  });
+  it('the attendee\'s page asks it through certDesk; a script that can\'t be reached is offline', async () => {
+    const { s } = opened();
+    const pass = parseCertPass(`#cert=run1.${ccOf(CK, 'run1')}`)!;
+    const d = certDesk(pass, 'https://x', async (_u, body) => s.post(body));
+    expect(await d.open()).toEqual({ ok: true, v: { name: run().name, course: 'CFO พื้นฐาน', when: doc.when, src: 'sys' } });
+    expect(await d.find('081-111-1111')).toEqual({ ok: true, v: { certs: [{ k: 'p1', name: 'นางสมหญิง ใจดี', en: '', hours: 'รวม 12 ชั่วโมง', no: 'CFO7-001', file: false }], doc } });
+    expect(await d.find('0800000000')).toMatchObject({ ok: false, error: 'not_found' });
+    expect(await certDesk(pass, 'https://x', async () => { throw new Error('down'); }).open()).toEqual({ ok: false, error: 'offline' });
+    expect(await certDesk(pass, '', async (_u, body) => s.post(body)).open()).toEqual({ ok: false, error: 'offline' });
+  });
+});
+
 describe('from one browser to another', () => {
   const DATA = join(__dirname, '..', '..', '..', 'project', 'data');
   const json = (f: string) => JSON.parse(readFileSync(join(DATA, f), 'utf8'));
@@ -327,6 +425,53 @@ describe('from one browser to another', () => {
     expect(drive(next.id)?.trashed).toBe(true);
     expect((A.ev[r.id] as RunRec).cf).toBeUndefined();
     await expect(A.certFileBlob(r.id)).rejects.toThrow('รุ่นนี้ยังไม่ได้แนบไฟล์ใบประกาศ');
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('certificates opened to the attendees on one browser: the link finds them, the other browser sees who looked; made outside, each page goes up alone', async () => {
+    vi.useRealTimers();
+    const r = A.addRun({ course: 'cfo-basic', start: '2026-11-10', days: 1, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง ก', seats: 40, normal: 4000, early: 0, earlyDays: 0, hours: 6 })!;
+    A.saveOrder(r.id, { payer: 'บริษัท ก', juristic: true, gcc: '', amount: 8000, pay: 'paid', src: '', consent: { course: true, news: false, sales: false }, people: [
+      { name: 'คุณก ข', en: 'Kor Khor', role: '', table: null, phone: '081-111-1111', email: 'hr@example.com' },
+      { name: 'คุณค ง', en: '', role: '', table: null, phone: '', email: 'hr@example.com' },
+      { name: 'คุณจ ฉ', en: '', role: '', table: null },
+    ] });
+    const ppl = runPeople(ordersOf(A.ev, r.id), r.id);
+    const rowOf = (i: number) => ({ k: ppl[i].id!, walk: false, cert: { pre: '', name: ppl[i].name, en: ppl[i].en, email: ppl[i].email || '' } }) as AttendRow;
+    const docOf = (i: number) => ({ k: ppl[i].id!, name: ppl[i].name.replace('คุณ', 'นาย'), en: ppl[i].en, course: 'CFO พื้นฐาน', batch: 'รุ่นที่ 1', when: 'เมื่อวันที่ 10 พฤศจิกายน 2569', where: 'ณ ห้อง ก', hours: 'รวม 6 ชั่วโมง', issued: 'ให้ไว้ ณ วันที่ 10 พฤศจิกายน 2569', no: `${r.id}-00${i + 1}`, signers: [] }) as CertDoc;
+    const rows3 = [0, 1, 2].map(rowOf), docs3 = [0, 1, 2].map(docOf);
+    const plan = await givePlan(r, rows3, docs3, ppl, [{ name: 'นายธนกร', title: 'กรรมการ' }], 'sys');
+    expect(plan.list.map((x) => x.k)).toEqual([ppl[0].id, ppl[1].id]);
+    expect(plan.noContact).toEqual(['นายจ ฉ']);
+    expect(plan.doc).toMatchObject({ course: 'CFO พื้นฐาน', signers: [{ name: 'นายธนกร', title: 'กรรมการ' }] });
+    await A.openCertGive(r.id, plan);
+    expect((A.ev[r.id] as RunRec).cg).toMatchObject({ on: true, src: 'sys' });
+    const pass = parseCertPass((await certLink('https://example.org/', r)).replace('https://example.org/', ''))!;
+    const desk = certDesk(pass, 'https://x', async (_u, body) => sim.post(body));
+    expect(await desk.find('0811111111')).toMatchObject({ ok: true, v: { certs: [{ name: 'นายก ข', en: 'Kor Khor', no: `${r.id}-001` }] } });
+    expect(((await desk.find('hr@example.com')) as { v: { certs: unknown[] } }).v.certs).toHaveLength(2);
+    await B.teamSync();
+    expect(Object.keys(B.ev).filter((k) => k.startsWith(r.id + '/d.')).sort()).toEqual([`${r.id}/d.${ppl[0].id}`, `${r.id}/d.${ppl[1].id}`].sort());
+    // closed: the link answers nothing; opened again with nothing changed writes nothing new
+    expect(A.closeCertGive(r.id)).toBe(true);
+    await A.teamSyncNow();
+    expect(await desk.find('0811111111')).toMatchObject({ ok: false, error: 'closed' });
+    // made outside: each person's page cut from the attached file and sent alone
+    const cf = await A.attachCertFile(r.id, Object.assign(new Blob(['%PDF-1.4 whole']), { name: 'ใบประกาศ.pdf' }), { pages: 3, map: { [ppl[0].id!]: 2, [ppl[1].id!]: 1, [ppl[2].id!]: 3 }, how: 'name' });
+    const fplan = await givePlan(r, rows3, docs3, ppl, [], 'file', cf);
+    const steps: string[] = [];
+    await A.openCertGive(r.id, fplan, (n, of) => steps.push(`${n}/${of}`), async (_b, page) => new Blob([`%PDF-1.4 page ${page}`]));
+    expect(steps).toEqual(['0/2', '1/2', '2/2']);
+    const got = await desk.file('0811111111', ppl[0].id!);
+    expect(got.ok && (await got.v.blob.text())).toBe('%PDF-1.4 page 2');
+    expect(got.ok && got.v.name).toBe('ใบประกาศ นายก ข.pdf');
+    // back to the system's certificate: the pages' PDFs go to the Drive's trash
+    const pageIds = Object.keys(A.ev).filter((k) => k.startsWith(r.id + '/g.')).map((k) => (A.ev[k] as { f?: string }).f!);
+    await A.openCertGive(r.id, plan);
+    await new Promise((ok) => setTimeout(ok, 10));
+    expect(pageIds.map((id) => sim.drive.list().find((x) => x.id === id)?.trashed)).toEqual([true, true]);
+    expect(await desk.file('0811111111', ppl[0].id!)).toMatchObject({ ok: false, error: 'not_found' });
     A.deleteRun(r.id);
     await A.teamSync();
     await B.teamSync();
