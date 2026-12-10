@@ -209,6 +209,8 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     for (const s of ['หน้านี้บอกว่าใครได้ใบประกาศ', 'นับเมื่อจบอบรม', 'นาย สมชาย ใจดี', 'สมหญิง ใจงาม', 'Somying', 'รอจบอบรม', '0/4 ช่วง · 0 ชม.', 'ช่วงละ 3 ชม.']) expect(html, s).toContain(s);
     expect(html).not.toContain('ดาวน์โหลดรายชื่อทำใบประกาศ');
     expect(html).not.toContain('ตัวอย่างจากรุ่น'); // not the sample
+    expect(html).toContain('ตั้งผู้ลงนามและดูตัวอย่างใบประกาศ'); // the signers can be set ahead
+    expect(html).not.toMatch(/>พิมพ์ใบประกาศ</);
   });
   it('once over: who reached the line, the rest apart, and the list to download', () => {
     const { e, r } = team(addDays(TODAY, -3));
@@ -218,6 +220,8 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     const html = runPage(e, r.id, 'post');
     for (const s of ['ได้ใบประกาศ', 'ไม่ถึงเกณฑ์', 'ดาวน์โหลดรายชื่อทำใบประกาศ', 'นาย สมชาย ใจดี', '4/4 ช่วง · 12 ชม.']) expect(html, s).toContain(s);
     expect(html).toMatch(/ได้ใบประกาศ.*?1.*?\/ 2 คน/);
+    expect(html).toMatch(/<button type="button" class="btn pri sm">.*?พิมพ์ใบประกาศ<\/button>/); // the certificates, to print
+    expect(html).not.toContain('ตั้งผู้ลงนามและดูตัวอย่างใบประกาศ');
     expect(html).not.toContain('สมหญิง ใจงาม'); // shown under ไม่ถึงเกณฑ์, not the first view
   });
   it('no registration yet: says where to add them', () => {

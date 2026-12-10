@@ -40,9 +40,22 @@ export interface RunRec {
   rehearse?: boolean;
   /** เอกสารประกอบการบรรยาย: what an attendee's phone shows once checked in (the script hands the links out only then) */
   mats?: Material[];
+  /** ใบประกาศ: who signs it, one or two people (tabs/EvCert.tsx) */
+  sign?: Signer[];
   at: string; by: string;
 }
 export const MATS_MAX = 12;
+/** A signer of a run's certificates: their name and position, printed under the line they sign on. */
+export interface Signer { name: string; title: string }
+export const SIGN_MAX = 2, SIGN_NAME_MAX = 80, SIGN_TITLE_MAX = 80;
+/** A signer as read back: null without a name. */
+export function toSigner(v: unknown): Signer | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  const name = typeof o.name === 'string' ? o.name.trim().replace(/\s+/g, ' ').slice(0, SIGN_NAME_MAX) : '';
+  const title = typeof o.title === 'string' ? o.title.trim().replace(/\s+/g, ' ').slice(0, SIGN_TITLE_MAX) : '';
+  return name ? { name, title } : null;
+}
 const MAT_KINDS: MatKind[] = ['slide', 'doc', 'sheet', 'form', 'link'];
 /** A document of the run (lib/event.ts Material) as read back: null when it does not read (no title, not https). */
 export function toMaterial(v: unknown): Material | null {
@@ -128,6 +141,8 @@ export function toEvVal(rest: string, v: unknown): EvVal | null {
     if (o.rehearse === true) r.rehearse = true;
     const mats = Array.isArray(o.mats) ? (o.mats as unknown[]).slice(0, MATS_MAX).map(toMaterial).filter((x): x is Material => !!x) : [];
     if (mats.length) r.mats = mats;
+    const sign = Array.isArray(o.sign) ? (o.sign as unknown[]).slice(0, SIGN_MAX).map(toSigner).filter((x): x is Signer => !!x) : [];
+    if (sign.length) r.sign = sign;
     return r;
   }
   if (kd.kind === 'order') {

@@ -3104,16 +3104,18 @@ export class GccEngine {
     this.evSaved();
     return v as RunRec;
   }
-  /** Change a run (ev.edit): its details, status, documents, rehearsal. False when it may not be changed or would not
-   *  read (an end before the start, a document without a title or an https link): nothing is then changed. */
+  /** Change a run (ev.edit): its details, status, documents, rehearsal, the certificate's signers. False when it may not
+   *  be changed or would not read (an end before the start, a document without a title or an https link, a signer
+   *  without a name): nothing is then changed. */
   updateRun(id: string, patch: Partial<Omit<RunRec, 'id' | 'ck' | 'at' | 'by'>>): boolean {
     const r = this.ev[id] as RunRec | undefined;
     if (!this.can('ev.edit') || !r || id.includes('/')) return false;
     const next = { ...r, ...patch, id, ck: r.ck, at: new Date().toISOString(), by: this.me() } as RunRec;
     if (!patch.rehearse && 'rehearse' in patch) delete next.rehearse;
     if (patch.mats && !patch.mats.length) delete next.mats;
+    if (patch.sign && !patch.sign.length) delete next.sign;
     const v = toEvVal(id, next) as RunRec | null;
-    if (!v || (patch.mats && (v.mats?.length || 0) !== patch.mats.length)) return false;
+    if (!v || (patch.mats && (v.mats?.length || 0) !== patch.mats.length) || (patch.sign && (v.sign?.length || 0) !== patch.sign.length)) return false;
     this.evPut(id, v);
     this.evSaved();
     return true;

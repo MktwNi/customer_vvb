@@ -9,7 +9,7 @@
  * than half a day, lib/evCheckin.ts twoParts), counted for the sessions attended.
  */
 import { bareName, runDays, runPeople, twoParts } from './evCheckin';
-import { checksOf, type CiRec, type EvRecs } from './evStore';
+import { checksOf, type CiRec, type EvRecs, type RunRec, type Signer } from './evStore';
 import { SAMPLE_COURSES, type Order, type Run } from './event';
 import { csvCell } from './sales';
 
@@ -94,4 +94,52 @@ export function certCsv(r: Run, rows: AttendRow[], dates: string): string {
     ].join(',')),
   );
   return lines.join('\r\n');
+}
+
+// ---------------------------------------------------------------- the printed certificate (tabs/EvCert.tsx)
+
+export const TH_MONTH = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+/** "13 มกราคม 2570": a day as a certificate writes it (the month in full, the Buddhist year). */
+export const longTh = (iso: string) => `${+iso.slice(8, 10)} ${TH_MONTH[+iso.slice(5, 7) - 1]} ${+iso.slice(0, 4) + 543}`;
+/** "เมื่อวันที่ 12 มกราคม 2570", "ระหว่างวันที่ 12–13 มกราคม 2570", "ระหว่างวันที่ 30 มกราคม – 2 กุมภาพันธ์ 2570". */
+export function longSpanTh(start: string, end: string) {
+  if (start === end) return `เมื่อวันที่ ${longTh(start)}`;
+  const dm = (iso: string) => `${+iso.slice(8, 10)} ${TH_MONTH[+iso.slice(5, 7) - 1]}`;
+  if (start.slice(0, 7) === end.slice(0, 7)) return `ระหว่างวันที่ ${+start.slice(8, 10)}–${longTh(end)}`;
+  if (start.slice(0, 4) === end.slice(0, 4)) return `ระหว่างวันที่ ${dm(start)} – ${longTh(end)}`;
+  return `ระหว่างวันที่ ${longTh(start)} – ${longTh(end)}`;
+}
+/** The name as a certificate writes it: a Thai prefix joined to the name (นายสมชาย ใจดี, ดร.มาลี ใจงาม), another with a space. */
+export const certName = (pre: string, name: string) => (!pre ? name : /[\u0E00-\u0E7F.]$/.test(pre) ? pre + name : `${pre} ${name}`);
+/** "12", "10.5": the hours as a certificate writes them. */
+const hoursTh = (h: number) => (Number.isInteger(h) ? String(h) : h.toFixed(1));
+
+/** What one certificate says (CertPage). */
+export interface CertDoc {
+  k: string; name: string; en: string;
+  /** หลักสูตร, and รุ่นที่ N when the run is of a known course (else the run's own name says it) */
+  course: string; batch: string;
+  /** "ระหว่างวันที่ …", "ณ <venue>" or "ในรูปแบบออนไลน์", "รวม 12 ชั่วโมง" */
+  when: string; where: string; hours: string;
+  /** ให้ไว้ ณ วันที่: the run's last day */
+  issued: string;
+  /** เลขที่: the run's code and the certificate's place in the list (as the download's ลำดับ) */
+  no: string;
+  signers: Signer[];
+}
+/** The certificates of these rows (those who passed, in the list's order), signed by these signers. */
+export function certDocs(r: Run, rows: AttendRow[], signers: Signer[]): CertDoc[] {
+  const known = SAMPLE_COURSES.some((c) => c.id === r.course);
+  return rows.map((x, i) => ({
+    k: x.k, name: certName(x.cert.pre, x.cert.name), en: x.cert.en,
+    course: courseName(r), batch: known && r.no ? `รุ่นที่ ${r.no}` : '',
+    when: longSpanTh(r.start, r.end), where: r.mode === 'online' ? 'ในรูปแบบออนไลน์' : r.venue ? `ณ ${r.venue}` : '',
+    hours: `รวม ${hoursTh(x.hours)} ชั่วโมง`, issued: `ให้ไว้ ณ วันที่ ${longTh(r.end)}`,
+    no: `${r.code}-${String(i + 1).padStart(3, '0')}`, signers,
+  }));
+}
+/** A new run's signers: the latest other run's that has some (the same people sign run after run), else none. */
+export function lastSigners(recs: RunRec[], except: string): Signer[] {
+  const had = recs.filter((x) => x.id !== except && x.sign?.length).sort((a, b) => b.start.localeCompare(a.start) || b.at.localeCompare(a.at));
+  return had[0]?.sign?.map((s) => ({ ...s })) || [];
 }

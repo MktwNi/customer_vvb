@@ -5,8 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { GccEngine } from './engine';
 import { addDays, todayISO } from './format';
-import { attendRows, certCsv, CERT_CSV_HEAD, courseName, passes, sessionsOf } from './evCert';
-import { ciKey, evData } from './evStore';
+import { attendRows, certCsv, CERT_CSV_HEAD, certDocs, certName, courseName, lastSigners, longSpanTh, longTh, passes, sessionsOf } from './evCert';
+import { ciKey, evData, toEvVal, type RunRec } from './evStore';
 
 const TODAY = todayISO();
 /** A two-day run of 12 hours (a morning and an afternoon a day) that started `ago` days ago, two attendees. */
@@ -95,5 +95,57 @@ describe('who gets the certificate', () => {
     expect(csv).toHaveLength(2);
     expect(csv[1]).toBe('"1","นาย","สมชาย ใจดี","Somchai Jaidee","บริษัท ทดสอบ จำกัด","somchai@example.com","CFO พื้นฐาน","1","5–6 ม.ค. 2570","9","75"');
     expect(courseName({ ...r, course: 'nope' })).toBe(r.name);
+  });
+});
+
+describe('the printed certificate (step 2, owner Dec 10 2569: "ทำต่อได้เลยครับ")', () => {
+  it('writes the days in full, in the Buddhist year', () => {
+    expect(longTh('2027-01-05')).toBe('5 มกราคม 2570');
+    expect(longSpanTh('2027-01-05', '2027-01-05')).toBe('เมื่อวันที่ 5 มกราคม 2570');
+    expect(longSpanTh('2027-01-05', '2027-01-06')).toBe('ระหว่างวันที่ 5–6 มกราคม 2570');
+    expect(longSpanTh('2027-01-30', '2027-02-02')).toBe('ระหว่างวันที่ 30 มกราคม – 2 กุมภาพันธ์ 2570');
+    expect(longSpanTh('2026-12-31', '2027-01-01')).toBe('ระหว่างวันที่ 31 ธันวาคม 2569 – 1 มกราคม 2570');
+  });
+  it('joins a Thai prefix to the name as an official paper does, another with a space', () => {
+    expect(certName('นาย', 'สมชาย ใจดี')).toBe('นายสมชาย ใจดี');
+    expect(certName('ดร.', 'มาลี ศรีสุข')).toBe('ดร.มาลี ศรีสุข');
+    expect(certName('', 'สมหญิง ใจงาม')).toBe('สมหญิง ใจงาม');
+    expect(certName('Mr', 'John Smith')).toBe('Mr John Smith');
+  });
+  it('one a person who passed: their name and hours, the course and run, the place, the day given, a number in the list\'s order', () => {
+    const { e, r, os, p } = run();
+    for (const x of p) for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, x.id!, x.name, '09:00');
+    const ok = attendRows(e.ev, r, os, TODAY).filter((x) => passes(r, x, TODAY));
+    const sign = [{ name: 'นายธนกร ใจกว้าง', title: 'กรรมการผู้จัดการ' }];
+    const ds = certDocs(r, ok, sign);
+    expect(ds.map((d) => [d.name, d.en, d.no])).toEqual([['นายสมชาย ใจดี', 'Somchai Jaidee', 'CFO-B01-001'], ['สมหญิง ใจงาม', '', 'CFO-B01-002']]);
+    expect(ds[0]).toMatchObject({
+      course: 'CFO พื้นฐาน', batch: 'รุ่นที่ 1', where: 'ณ ห้อง A', hours: 'รวม 12 ชั่วโมง', signers: sign,
+      when: longSpanTh(r.start, r.end), issued: `ให้ไว้ ณ วันที่ ${longTh(r.end)}`,
+    });
+    expect(certDocs({ ...r, mode: 'online' }, ok, sign)[0].where).toBe('ในรูปแบบออนไลน์');
+    expect(certDocs(r, [{ ...ok[0], hours: 10.5 }], sign)[0].hours).toBe('รวม 10.5 ชั่วโมง');
+    // a run of no known course: its own name, no รุ่นที่ added
+    expect(certDocs({ ...r, course: 'other', name: 'อบรมพิเศษ รุ่น 2' }, ok, sign)[0]).toMatchObject({ course: 'อบรมพิเศษ รุ่น 2', batch: '' });
+  });
+  it('a new run starts from the latest other run\'s signers', () => {
+    const { e, r } = run();
+    expect(lastSigners(e.evRuns(), r.id)).toEqual([]);
+    const sign = [{ name: 'นายธนกร ใจกว้าง', title: 'กรรมการผู้จัดการ' }];
+    expect(e.updateRun(r.id, { sign })).toBe(true);
+    const r2 = e.addRun({ course: 'cfo-basic', start: addDays(TODAY, 30), days: 1, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง B', seats: 40, normal: 4000, early: 0, earlyDays: 0, hours: 6 })!;
+    expect(lastSigners(e.evRuns(), r2.id)).toEqual(sign);
+    expect(lastSigners(e.evRuns(), r.id)).toEqual([]); // not its own
+  });
+  it('the signers are kept on the run: a name is needed, two at most, spaces tidied; none clears them', () => {
+    const { e, r } = run();
+    expect(e.updateRun(r.id, { sign: [{ name: '  นายธนกร   ใจกว้าง ', title: 'กรรมการผู้จัดการ' }] })).toBe(true);
+    expect((e.ev[r.id] as RunRec).sign).toEqual([{ name: 'นายธนกร ใจกว้าง', title: 'กรรมการผู้จัดการ' }]);
+    expect(e.updateRun(r.id, { sign: [{ name: '', title: 'วิทยากร' }] })).toBe(false); // nothing changed
+    expect((e.ev[r.id] as RunRec).sign).toHaveLength(1);
+    expect(e.updateRun(r.id, { sign: [] })).toBe(true);
+    expect((e.ev[r.id] as RunRec).sign).toBeUndefined();
+    const three = [1, 2, 3].map((i) => ({ name: `คน ${i}`, title: 'ตำแหน่ง' }));
+    expect((toEvVal(r.id, { ...(e.ev[r.id] as RunRec), sign: three }) as RunRec).sign).toHaveLength(2);
   });
 });

@@ -19,6 +19,7 @@ import {
 } from '../lib/evCheckin';
 import { QrCode } from '../components/QrCode';
 import { DoorPoster } from './EvPoster';
+import { CertScreen } from './EvCert';
 import { assetsOf, checkRecOf, checksOf, evData, ordersCsv, type AssetRec, type RunRec } from '../lib/evStore';
 import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
@@ -1063,15 +1064,18 @@ function AfterRun({ r, today }: { r: Run; today: string }) {
 
 type CertF = 'pass' | 'short' | 'all';
 /**
- * หลังอบรม of a team's run, step 1: who gets the certificate. Each attendee (walk-ins too) with the name and e-mail for
- * the certificate as confirmed at the door, the sessions and hours attended (lib/evCert.ts attendRows); once the run is
- * over, who reached its line (certPct) and the list of them to download for making the certificates.
+ * หลังอบรม of a team's run: who gets the certificate. Each attendee (walk-ins too) with the name and e-mail for the
+ * certificate as confirmed at the door, the sessions and hours attended (lib/evCert.ts attendRows); once the run is
+ * over, who reached its line (certPct), the list of them to download, and their certificates to print (tabs/EvCert.tsx;
+ * before then, the signers to set and a sample page).
  */
 function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) {
   const { engine: e } = useApp();
   const over = today > r.end;
   const [f, setF] = useState<CertF>('pass');
+  const [print, setPrint] = useState(false);
   const rows = attendRows(e.ev, r, os, today);
+  const rec = e.ev[r.id] as RunRec | undefined;
   const ss = sessionsOf(r);
   if (!rows.length) return <NoOrders real />;
   const ok = rows.filter((x) => passes(r, x, today));
@@ -1108,7 +1112,16 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
             ]}
           />
           <div className="ev-acts">
-            <button type="button" className="btn pri sm" onClick={csv} disabled={!ok.length}><Icon name="download" size={18} />ดาวน์โหลดรายชื่อทำใบประกาศ</button>
+            <button type="button" className="btn sm" onClick={csv} disabled={!ok.length}><Icon name="download" size={18} />ดาวน์โหลดรายชื่อทำใบประกาศ</button>
+            {rec && <button type="button" className="btn pri sm" onClick={() => setPrint(true)} disabled={!ok.length}><Icon name="print" size={18} />พิมพ์ใบประกาศ</button>}
+          </div>
+        </div>
+      )}
+      {!over && rec && (
+        <div className="pg-row">
+          <span className="ev-grow" />
+          <div className="ev-acts">
+            <button type="button" className="btn sm" onClick={() => setPrint(true)}><Icon name="print" size={18} />ตั้งผู้ลงนามและดูตัวอย่างใบประกาศ</button>
           </div>
         </div>
       )}
@@ -1135,6 +1148,7 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
         {!shown.length && <p className="ev-empty ev-pad">ไม่มีผู้เรียนในกลุ่มนี้</p>}
       </div>
       <p className="ev-note">ชื่อและอีเมลบนใบประกาศใช้ตามที่ผู้เรียนยืนยันตอนสแกน QR หน้าห้อง ถ้าไม่ได้แก้ใช้ตามใบสมัคร · แก้ชื่อในใบสมัครได้ที่แท็บ ผู้สมัคร</p>
+      {print && rec && <CertScreen r={r} rec={rec} rows={over ? ok : rows} over={over} onClose={() => setPrint(false)} />}
     </div>
   );
 }

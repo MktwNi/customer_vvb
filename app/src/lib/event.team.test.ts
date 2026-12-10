@@ -103,6 +103,17 @@ describe('who sees the runs in the team script', () => {
     expect(rows(call(s, sales, 'pull', { since: 0 })).find((r) => r.k === 'evrun/run1/a.x1')?.del).toBe(true);
     expect(call(s, sales, 'push', { ops: [{ k: 'evrun/run1/a.x2', v: { ...a, id: 'x2' } }] }).denied).toEqual(['evrun/run1/a.x2']);
   });
+  it('the certificate\'s signers (ใบประกาศ) live on the run: nothing new of the script, and no one without ev.view sees them', () => {
+    const { s, admin } = team();
+    const sign = [{ name: 'นายธนกร ใจกว้าง', title: 'กรรมการผู้จัดการ' }, { name: 'ดร.ปิยะ รักษ์โลก', title: 'วิทยากร' }];
+    vi.setSystemTime(T0 + 60_000); // a later change of the run
+    expect(call(s, admin, 'push', { ops: [{ k: 'evrun/run1', v: run({ sign }) }] })).toMatchObject({ ok: true, denied: [] });
+    const last = (tok: string) => rows(call(s, tok, 'pull', { since: 0 })).filter((r) => r.k === 'evrun/run1').at(-1);
+    expect((toEvVal('run1', last(admin)?.v) as RunRec).sign).toEqual(sign);
+    expect(last(member(s, admin, 'somchai', 'sales'))?.del).toBe(true);
+    expect(ci(s, 'ci_open')).toMatchObject({ ok: true });
+    expect(JSON.stringify(ci(s, 'ci_open'))).not.toContain('ธนกร'); // the attendee's page is not given them
+  });
   it('says it keeps คอร์สอบรม', () => {
     expect(createGasSim({ kdfIter: 1000 }).post({ action: 'hello' })).toMatchObject({ ok: true, ev: 1 });
   });
