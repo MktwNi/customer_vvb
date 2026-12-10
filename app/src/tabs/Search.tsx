@@ -1,6 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { scrollTop, useApp, useEngineVersion, useNarrow } from '../state';
-import { CONFIG, CST, FEEDS, GDESC, SRCC, STG, TGT, stageOf } from '../lib/constants';
+import { CONFIG, CST, FEEDS, GDESC, SRCC, STG, stageOf } from '../lib/constants';
 import { fmtN, isoTh, ymTh } from '../lib/format';
 import { CLEAR_FILTERS, filterAll, joinVals, splitVals, type Filters } from '../lib/search';
 import type { CfoStatus, Cert, Company } from '../lib/types';
@@ -16,13 +16,14 @@ import { allWord, clearedWord, keyView, pruneSel, selKey, selView, toggleAll, to
 
 const empty = (text: string) => <div className="empty" style={{ padding: '24px 20px' }}>{text}</div>;
 const NONE: ReadonlySet<number> = new Set();
-// PREVIEW ONLY: which design of กลุ่มเป้าหมาย to show
-const TGV = (typeof localStorage !== 'undefined' && localStorage.getItem('gcc-tgt-variant')) || 'old';
-/** The nine target groups in two kinds: those that already have a CFO (renew) and those that don't yet (new). */
-const TG_SECS = [
-  { h: 'มี CFO แล้ว', d: 'ชวนต่ออายุ', ids: [0, 1, 2, 3] },
-  { h: 'ยังไม่มี CFO', d: 'ลูกค้าใหม่', ids: [4, 5, 6, 7, 8] },
+/** The target groups in two kinds: companies that have had a CFO (groups 1–4, renew) and those that have
+ *  not yet (5–9, new); certificates only concern the first. The rule of each group is in its tooltip. */
+const TG_KINDS = [
+  { h: 'มี CFO แล้ว', d: 'ลูกค้าเดิม ชวนต่ออายุหรือทวนสอบรอบถัดไป', ids: [0, 1, 2, 3] },
+  { h: 'ยังไม่มี CFO', d: 'ลูกค้าใหม่ที่ควรเสนอ CFO', ids: [4, 5, 6, 7, 8] },
 ];
+/** อื่นๆ (group 9): not a target, so a quiet line under the others, outside their bars. */
+const OTHERS = 8;
 const TG_SHORT = ['ใกล้หมดอายุ', 'หมดอายุไม่เกิน 12 เดือน', 'หมดอายุเกิน 12 เดือน', 'อยู่ในอายุ', 'บริษัทจดทะเบียน SET/mai', 'GI ระดับ 3–5', 'โรงงานใหม่ ลงทุน ≥ 5 ล้าน', 'GI ระดับ 2', 'อื่นๆ ที่ไม่เข้าเงื่อนไข'];
 /** A CFO status as dot + word; "ใกล้หมดอายุ" is the one that needs action now, so it is a tinted chip. */
 const cfoStatus = (st: CfoStatus, label: string) =>
@@ -32,7 +33,6 @@ export function Search() {
   const { engine: e, ui, set, setF, open } = useApp();
   const v = useEngineVersion();
   const narrow = useNarrow();
-  const chipsRef = useRef<HTMLDivElement>(null);
   const s = ui.f;
   // the white pill slides between บริษัท and ใบรับรอง CFO
   const toggleRef = useRef<HTMLDivElement>(null);
@@ -117,9 +117,8 @@ export function Search() {
     ['อีเมล', 'mail', [{ v: '1', label: 'ส่งอีเมลแล้ว' }, { v: '0', label: 'ยังไม่ได้ส่งอีเมล' }]],
   ];
 
-  const tgtChips = [{ label: 'ทุกกลุ่ม', n: F.tc.reduce((a, b) => a + b, 0), act: s.tgt === '', i: null as number | null }].concat(
-    TGT.map((l, i) => ({ label: `${i + 1}. ${l.replace('ยังไม่มี CFO · ', '')}`, n: F.tc[i], act: s.tgt === String(i), i })),
-  );
+  const tgtAll = F.tc.reduce((a, b) => a + b, 0);
+
   const activeChips: { label: string; p: Partial<Filters> }[] = [];
   if (s.ym) activeChips.push({ label: 'โรงงานใหม่ ' + ymTh(s.ym), p: { ym: '' } });
   if (s.expM) activeChips.push({ label: 'หมดอายุเดือน ' + ymTh(String(+s.expM.slice(0, 4) + 543) + s.expM.slice(4)), p: { expM: '' } });
@@ -152,13 +151,6 @@ export function Search() {
     const t = setTimeout(() => setSaid(sayNow), 800);
     return () => clearTimeout(t);
   }, [sayNow]);
-  // phones scroll the chips sideways: keep the chosen group in view (e.g. when another page set it)
-  useEffect(() => {
-    const r = chipsRef.current, a = r?.querySelector<HTMLElement>('[aria-pressed=true]');
-    if (!r || !a) return;
-    const ar = a.getBoundingClientRect(), rr = r.getBoundingClientRect();
-    if (ar.left < rr.left || ar.right > rr.right) r.scrollLeft += ar.left - rr.left - 6;
-  }, [s.tgt]);
   const sortOpts = s.view === 'cert'
     ? [['ap', 'อนุมัติล่าสุด'], ['exp', 'หมดอายุก่อน'], ['name', 'ชื่อ ก–ฮ']]
     : [['default', 'กลุ่มเป้าหมาย'], ['exp', 'CFO หมดอายุก่อน'], ['invest', 'เงินลงทุนโรงงานใหม่สูงสุด'], ['gi', 'GI ระดับสูงสุด'], ['fac', 'จำนวนโรงงานมากสุด'], ['name', 'ชื่อ ก–ฮ']];
@@ -193,8 +185,6 @@ export function Search() {
       </span>
     );
   };
-  // certificates only concern groups 1–4 (the others have no CFO)
-  const chipsShown = tgtChips.filter((c) => s.view !== 'cert' || c.i == null || c.i < 4);
 
   const coCols = '22px minmax(0,2.3fr) minmax(0,1.2fr) 120px 170px 72px minmax(0,1.2fr)';
   const ctCols = '22px 150px minmax(0,2.2fr) minmax(96px,1fr) 110px 150px 140px';
@@ -234,93 +224,41 @@ export function Search() {
           </div>
         </div>
         <div className="sx-body">
-          {TGV === 'old' ? (
           <div className="sx-groups">
-            <span id="sx-chips-h" className="card-t">กลุ่มเป้าหมาย</span>
-            <div className="sx-chips" ref={chipsRef} role="group" aria-labelledby="sx-chips-h">
-              {chipsShown.map((c) => (
-                <button key={c.label} className="sx-chip" aria-pressed={c.act} title={c.i == null ? 'ทุกบริษัทที่ตรงกับคำค้นและตัวกรอง' : `กลุ่ม ${c.i + 1}: ${GDESC[c.i]} (บริษัทหนึ่งอยู่ได้กลุ่มเดียว ตามข้อแรกที่เข้า)`} onClick={() => setF({ tgt: c.i == null ? '' : String(c.i) })}>
-                  <span className="sx-chip-label">{c.label}</span>
-                  <span className={'sx-n' + (c.n ? '' : ' zero')}>{fmtN(c.n)}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          ) : (
-          <div className={'tg tg-' + TGV}>
             <div className="tg-head">
-              <span id="sx-chips-h" className="card-t">กลุ่มเป้าหมาย</span>
-              {TGV === 'c' && (
-                <button className="tg-all" aria-pressed={s.tgt === ''} onClick={() => setF({ tgt: '' })} title="ทุกบริษัทที่ตรงกับคำค้นและตัวกรอง">
-                  ทุกกลุ่ม <span className="tg-n">{fmtN(tgtChips[0].n)}</span>
-                </button>
-              )}
+              <span className="card-t">กลุ่มเป้าหมาย</span>
+              <button className="tg-all" aria-pressed={s.tgt === ''} onClick={() => setF({ tgt: '' })} title="ทุกบริษัทที่ตรงกับคำค้นและตัวกรอง">
+                ทุกกลุ่ม <span className="tg-all-n">{fmtN(tgtAll)}</span>
+              </button>
             </div>
-            {TGV === 'c' ? (
-              <div className="tgc-panels">
-                {TG_SECS.filter((g) => s.view !== 'cert' || g.ids[0] < 4).map((g, gi) => {
-                  const main = g.ids.filter((i) => i !== 8);
-                  const max = Math.max(1, ...main.map((i) => tgtChips[i + 1].n));
-                  const tot = g.ids.reduce((a, i) => a + tgtChips[i + 1].n, 0);
-                  const row = (i: number, quiet?: boolean) => {
-                    const c = tgtChips[i + 1];
-                    return (
-                      <button key={i} className={'tgc-r' + (c.n ? '' : ' zero') + (quiet ? ' quiet' : '')} aria-pressed={c.act} title={`กลุ่ม ${i + 1}: ${GDESC[i]}`} onClick={() => setF({ tgt: c.act ? '' : String(i) })}>
-                        <span className="tgc-l">{TG_SHORT[i]}</span>
-                        <span className="tgc-n">{fmtN(c.n)}</span>
-                        {!quiet && <span className="tgc-bar" aria-hidden="true"><i style={{ width: c.n ? Math.max(2, (c.n / max) * 100) + '%' : 0 }} /></span>}
-                      </button>
-                    );
-                  };
+            <div className="tg-panels">
+              {TG_KINDS.filter((g) => s.view !== 'cert' || g.ids[0] < 4).map((g, gi) => {
+                const main = g.ids.filter((i) => i !== OTHERS);
+                const max = Math.max(1, ...main.map((i) => F.tc[i]));
+                const row = (i: number) => {
+                  const n = F.tc[i], on = s.tgt === String(i), quiet = i === OTHERS;
                   return (
-                    <div key={g.h} className={'tgc-p k' + gi} role="group" aria-label={g.h}>
-                      <div className="tgc-ph">
-                        <span className="tgc-pt">{g.h}</span>
-                        <span className="tgc-pn">{fmtN(tot)}</span>
-                      </div>
-                      <span className="tgc-pd">{gi ? 'ลูกค้าใหม่ที่ควรเสนอ CFO' : 'ลูกค้าเดิม ชวนต่ออายุหรือทวนสอบรอบถัดไป'}</span>
-                      <div className="tgc-rows">{main.map((i) => row(i))}</div>
-                      {g.ids.includes(8) && row(8, true)}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (() => {
-              const kind = s.tgt === '' ? '' : s.tgt === 'h' || +s.tgt < 4 ? 'h' : 'n';
-              const secs = TG_SECS.filter((g) => s.view !== 'cert' || g.ids[0] < 4);
-              const sec = kind ? TG_SECS[kind === 'h' ? 0 : 1] : null;
-              const sum = (ids: number[]) => ids.reduce((a, i) => a + tgtChips[i + 1].n, 0);
-              return (
-                <>
-                  <div className="tgd-seg" role="group" aria-label="หมวด">
-                    <button aria-pressed={kind === ''} onClick={() => setF({ tgt: '' })}>
-                      <span className="tgd-sl">ทุกกลุ่ม</span><span className="tgd-sn">{fmtN(tgtChips[0].n)}</span>
+                    <button key={i} className={'tg-r' + (n ? '' : ' zero') + (quiet ? ' quiet' : '')} aria-pressed={on} title={`กลุ่ม ${i + 1}: ${GDESC[i]} (บริษัทหนึ่งอยู่ได้กลุ่มเดียว ตามข้อแรกที่เข้า)`} onClick={() => setF({ tgt: on ? '' : String(i) })}>
+                      <span className="tg-l">{TG_SHORT[i]}</span>
+                      <span className="tg-n">{fmtN(n)}</span>
+                      {!quiet && <span className="tg-bar" aria-hidden="true"><i style={{ width: n ? Math.max(2, (n / max) * 100) + '%' : 0 }} /></span>}
                     </button>
-                    {secs.map((g, gi) => (
-                      <button key={g.h} aria-pressed={kind === (gi ? 'n' : 'h')} onClick={() => setF({ tgt: gi ? 'n' : 'h' })}>
-                        <span className="tgd-sl">{g.h}</span><span className="tgd-sn">{fmtN(sum(g.ids))}</span>
-                      </button>
-                    ))}
-                  </div>
-                  {sec ? (
-                    <div className="tgd-chips" role="group" aria-label={sec.h}>
-                      {sec.ids.map((i) => {
-                        const c = tgtChips[i + 1];
-                        return (
-                          <button key={i} className={'tgd-c' + (c.n ? '' : ' zero')} aria-pressed={c.act} title={`กลุ่ม ${i + 1}: ${GDESC[i]}`} onClick={() => setF({ tgt: c.act ? kind : String(i) })}>
-                            {TG_SHORT[i]} <span className="tgd-cn">{fmtN(c.n)}</span>
-                          </button>
-                        );
-                      })}
+                  );
+                };
+                return (
+                  <div key={g.h} className={'tg-p' + (gi ? ' k1' : '')} role="group" aria-label={g.h}>
+                    <div className="tg-ph">
+                      <span className="tg-pt">{g.h}</span>
+                      <span className="tg-pn">{fmtN(g.ids.reduce((a, i) => a + F.tc[i], 0))}</span>
                     </div>
-                  ) : (
-                    <span className="tgd-hint">เลือกหมวดด้านบน เพื่อดูกลุ่มย่อย</span>
-                  )}
-                </>
-              );
-            })()}
+                    <span className="tg-pd">{g.d}</span>
+                    <div className="tg-rows">{main.map(row)}</div>
+                    {g.ids.includes(OTHERS) && row(OTHERS)}
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          )}
           <div className="sx-filters">
             <FilterBar
               fields={fields}

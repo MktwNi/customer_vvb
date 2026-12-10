@@ -281,48 +281,7 @@ export function Track() {
         <h2>เฝ้าดูจากทะเบียน (ข้อมูลสาธารณะ)</h2>
         <span className="t-meta" style={{ fontSize: 13 }}>{`บริษัทที่เข้าเงื่อนไขในข้อมูล อบก. GI กรอ. และ SET · ใกล้หมดอายุ = ${W} วัน · นับหลังตัดข้อมูลซ้ำ`}</span>
       </div>
-      {RGV !== 'old' ? <RegKinds variant={RGV} feeds={feeds} W={W} D={D} setF={setF} open={open} pickHint={pickHint} /> : (
-      <section className="tr-reg" aria-label="เฝ้าดูจากทะเบียน">
-        {feeds.map(({ k, label, desc, all }) => {
-          const months = k === 'newFac' ? Object.entries(all.reduce<Record<string, number>>((m, c) => ((m[c.newYm] = (m[c.newYm] || 0) + 1), m), {})).sort((a, b) => b[0].localeCompare(a[0])) : [];
-          return (
-            <div key={k} className="tr-feed">
-              <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'flex-start' }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
-                  <h3 className="tr-feed-t">{label}</h3>
-                  <span className="t-meta" style={{ textWrap: 'pretty' }}>{k === 'cfoSoon' ? `ใบล่าสุดจะหมดอายุภายใน ${W} วัน` : desc}</span>
-                </div>
-                <span className={'tr-feed-n' + (all.length ? '' : ' zero')}>{fmtN(all.length)}</span>
-              </div>
-              {months.length > 0 && (
-                <div className="no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
-                  {months.map(([ym, n]) => (
-                    <button key={ym} onClick={() => setF({ ym, feed: '', tgt: '', view: 'co', sort: 'invest' })} className="btn xs" style={{ flex: 'none' }}>{ymTh(ym)} · {fmtN(n)}</button>
-                  ))}
-                </div>
-              )}
-              <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                {all.slice(0, 3).map((c) => (
-                  <button key={c.id} className="hv tr-feed-r" onClick={() => open(c.id)} title={c.name}>
-                    <span className="co-name dense">{c.name}</span>
-                    <span className="t-meta">{feedLine(D, k, c)}</span>
-                  </button>
-                ))}
-                {!all.length && <span className="empty" style={{ borderTop: '1px solid var(--divider)', paddingTop: 9 }}>{k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการ'}</span>}
-              </div>
-              {all.length > 0 && (
-                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginTop: 'auto', paddingTop: 4 }}>
-                  {/* แผนติดต่อ lists only what the team works on: the followed companies go there; a registry list is
-                      opened in ค้นหา (one link), where เลือกทั้งหมด or a few ticks, then ติดตาม or ส่งเข้า Sales Tracker on the
-                      bar over the list, put its companies there */}
-                  <button onClick={() => setF({ feed: k, tgt: '', view: 'co', sort: k === 'cfoSoon' || k === 'cfoExp' ? 'exp' : k === 'newFac' ? 'invest' : 'default' })} className="lnk" title={pickHint}>ดูทั้งหมด {fmtN(all.length)}</button>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </section>
-      )}
+      <RegWatch feeds={feeds} W={W} D={D} pickHint={pickHint} />
 
       {/* the automatic status check: folded (its settings are on อัปเดตข้อมูล) */}
       <details className="card tr-mon">
@@ -385,104 +344,73 @@ function Bars({ bars, labelW, ellipsis, onPick }: { bars: BarItem[]; labelW: num
   );
 }
 
-// PREVIEW ONLY: which design of เฝ้าดูจากทะเบียน to show
-const RGV = (typeof localStorage !== 'undefined' && localStorage.getItem('gcc-tgt-variant')) || 'old';
-/** The registry's lists in four kinds. */
-const REG_KINDS: { h: string; ks: FeedKey[] }[] = [
-  { h: 'ใบรับรอง CFO', ks: ['cfoSoon', 'cfoExp'] },
-  { h: 'อุตสาหกรรมสีเขียว (GI)', ks: ['giSoon', 'giDown'] },
-  { h: 'รายใหม่', ks: ['newFac', 'setNew'] },
-  { h: 'ข้อมูลที่ต้องเติม', ks: ['noContact'] },
+/** เฝ้าดูจากทะเบียน in four kinds, a tab each (with its total); the chosen kind's lists side by side. */
+const REG_KINDS: { h: string; ks: FeedKey[]; c: string }[] = [
+  { h: 'ใบรับรอง CFO', ks: ['cfoSoon', 'cfoExp'], c: '#1F5BD8' },
+  { h: 'อุตสาหกรรมสีเขียว (GI)', ks: ['giSoon', 'giDown'], c: '#0B6E66' },
+  { h: 'รายใหม่', ks: ['newFac', 'setNew'], c: '#5B45C9' },
+  { h: 'ข้อมูลที่ต้องเติม', ks: ['noContact'], c: '#5E6680' },
 ];
+/** A list's name under its kind's tab (the kind says CFO or GI). */
 const REG_SHORT: Partial<Record<FeedKey, string>> = { cfoSoon: 'ใกล้หมดอายุ', cfoExp: 'หมดอายุแล้ว ยังไม่ต่อ', giSoon: 'ใกล้หมดอายุ', giDown: 'ถูกลดระดับ / หมดอายุ', newFac: 'โรงงานใหม่ กรอ.', setNew: 'เพิ่งเข้า SET', noContact: 'ยังไม่มีเบอร์โทร' };
 type Feed = { k: FeedKey; label: string; desc: string; all: Company[] };
-function RegKinds({ variant, feeds, W, D, setF, open, pickHint }: { variant: string; feeds: Feed[]; W: number; D: Dicts; setF: (p: Record<string, string>) => void; open: (id: number) => void; pickHint?: string }) {
-  const [openK, setOpenK] = useState<FeedKey | ''>('');
+
+function RegWatch({ feeds, W, D, pickHint }: { feeds: Feed[]; W: number; D: Dicts; pickHint?: string }) {
+  const { setF, open } = useApp();
   const by = (k: FeedKey) => feeds.find((f) => f.k === k)!;
-  const descOf = (f: Feed) => (f.k === 'cfoSoon' ? `ใบล่าสุดจะหมดอายุภายใน ${W} วัน` : f.desc);
+  const total = (g: (typeof REG_KINDS)[number]) => g.ks.reduce((a, k) => a + by(k).all.length, 0);
+  // opens at the first kind with something in it
+  const [picked, setPicked] = useState<number | null>(null);
+  const cur = picked ?? Math.max(0, REG_KINDS.findIndex((g) => total(g) > 0));
+  const kind = REG_KINDS[cur];
   const seeAll = (f: Feed) => setF({ feed: f.k, tgt: '', view: 'co', sort: f.k === 'cfoSoon' || f.k === 'cfoExp' ? 'exp' : f.k === 'newFac' ? 'invest' : 'default' });
-  const names = (f: Feed, n: number) => (
-    <div className="rk-names">
-      {f.all.slice(0, n).map((c) => (
-        <button key={c.id} className="hv rk-name" onClick={() => open(c.id)} title={c.name}>
-          <span className="co-name dense">{c.name}</span>
-          <span className="t-meta">{feedLine(D, f.k, c)}</span>
-        </button>
-      ))}
-    </div>
-  );
-  const months = (f: Feed) => f.k !== 'newFac' ? null : (
-    <div className="no-scrollbar rk-months">
-      {Object.entries(f.all.reduce<Record<string, number>>((m, c) => ((m[c.newYm] = (m[c.newYm] || 0) + 1), m), {})).sort((a, b) => b[0].localeCompare(a[0])).map(([ym, n]) => (
-        <button key={ym} onClick={() => setF({ ym, feed: '', tgt: '', view: 'co', sort: 'invest' })} className="btn xs" style={{ flex: 'none' }}>{ymTh(ym)} · {fmtN(n)}</button>
-      ))}
-    </div>
-  );
-  const KC = ['#1F5BD8', '#0B6E66', '#6B4FD8', '#5E6680'];
-  const first = feeds.find((f) => f.all.length)?.k || 'cfoExp';
-  const cur = by((openK || first) as FeedKey);
-  if (variant === 'c') {
-    return (
-      <section className="rk rk-c" aria-label="เฝ้าดูจากทะเบียน">
-        <div className="rkc-kinds">
-          {REG_KINDS.map((g, gi) => (
-            <div key={g.h} className="rkc-kind" style={{ '--k': KC[gi] } as CSSProperties}>
-              <span className="rkc-kt">{g.h}</span>
-              <div className="rkc-tiles">
-                {g.ks.map(by).map((f) => (
-                  <button key={f.k} className={'rkc-t' + (f.all.length ? '' : ' zero')} aria-pressed={cur.k === f.k} onClick={() => setOpenK(f.k)}>
-                    <span className="rkc-n">{fmtN(f.all.length)}</span>
-                    <span className="rkc-l">{REG_SHORT[f.k]}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="rkc-detail" style={{ '--k': KC[REG_KINDS.findIndex((g) => g.ks.includes(cur.k))] } as CSSProperties}>
-          <div className="rkc-dh">
-            <div className="rkc-dt">
-              <h3>{cur.label}</h3>
-              <span className="t-meta">{descOf(cur)}</span>
-            </div>
-            {cur.all.length > 0 && <button className="btn sm" onClick={() => seeAll(cur)} title={pickHint}>ดูทั้งหมด {fmtN(cur.all.length)} บริษัท</button>}
-          </div>
-          {months(cur)}
-          {cur.all.length ? <div className="rkc-grid">{names(cur, 6)}</div> : <span className="empty">{cur.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการตอนนี้'}</span>}
-        </div>
-      </section>
-    );
-  }
-  const kIdx = Math.max(0, REG_KINDS.findIndex((g) => g.ks.includes((openK || first) as FeedKey)));
-  const kind = REG_KINDS[kIdx];
   return (
-    <section className="rk rk-d" aria-label="เฝ้าดูจากทะเบียน">
-      <div className="rkd-tabs" role="tablist">
-        {REG_KINDS.map((g, gi) => {
-          const n = g.ks.reduce((a, k) => a + by(k).all.length, 0);
+    <section className="tr-reg" aria-label="เฝ้าดูจากทะเบียน">
+      <div className="tr-tabs" role="tablist" aria-label="หมวด">
+        {REG_KINDS.map((g, i) => (
+          <button key={g.h} id={'tr-tab-' + i} role="tab" aria-selected={i === cur} aria-controls="tr-reg-panel" className="tr-tab" style={{ '--k': g.c } as CSSProperties} onClick={() => setPicked(i)}>
+            <span className="tr-tab-l">{g.h}</span>
+            <span className="tr-tab-n">{fmtN(total(g))}</span>
+          </button>
+        ))}
+      </div>
+      <div id="tr-reg-panel" role="tabpanel" aria-labelledby={'tr-tab-' + cur} className="tr-panel" style={{ '--k': kind.c } as CSSProperties}>
+        {kind.ks.map(by).map((f) => {
+          const months = f.k === 'newFac' ? Object.entries(f.all.reduce<Record<string, number>>((m, c) => ((m[c.newYm] = (m[c.newYm] || 0) + 1), m), {})).sort((a, b) => b[0].localeCompare(a[0])) : [];
           return (
-            <button key={g.h} role="tab" aria-selected={gi === kIdx} className="rkd-tab" style={{ '--k': KC[gi] } as CSSProperties} onClick={() => setOpenK(g.ks.find((k) => by(k).all.length) || g.ks[0])}>
-              <span className="rkd-tl">{g.h}</span>
-              <span className="rkd-tn">{fmtN(n)}</span>
-            </button>
+            <div key={f.k} className={'tr-feed' + (f.all.length ? '' : ' zero')}>
+              <div className="tr-feed-h">
+                <span className="tr-feed-n">{fmtN(f.all.length)}</span>
+                <span className="tr-feed-ht">
+                  <h3 className="tr-feed-t">{REG_SHORT[f.k]}</h3>
+                  <span className="t-meta">{f.k === 'cfoSoon' ? `ใบล่าสุดจะหมดอายุภายใน ${W} วัน` : f.desc}</span>
+                </span>
+              </div>
+              {months.length > 0 && (
+                <div className="no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
+                  {months.map(([ym, n]) => (
+                    <button key={ym} onClick={() => setF({ ym, feed: '', tgt: '', view: 'co', sort: 'invest' })} className="btn xs" style={{ flex: 'none' }}>{ymTh(ym)} · {fmtN(n)}</button>
+                  ))}
+                </div>
+              )}
+              {f.all.length ? (
+                <div className="tr-feed-rows">
+                  {f.all.slice(0, 4).map((c) => (
+                    <button key={c.id} className="hv tr-feed-r" onClick={() => open(c.id)} title={c.name}>
+                      <span className="co-name dense">{c.name}</span>
+                      <span className="t-meta">{feedLine(D, f.k, c)}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <span className="empty">{f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการตอนนี้'}</span>
+              )}
+              {/* แผนติดต่อ lists only what the team works on: a registry list is opened in ค้นหา, where เลือกทั้งหมด
+                  or a few ticks, then ติดตาม or ส่งเข้า Sales Tracker on the bar over the list, put its companies there */}
+              {f.all.length > 0 && <button onClick={() => seeAll(f)} className="lnk tr-feed-all" title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} บริษัท</button>}
+            </div>
           );
         })}
-      </div>
-      <div className="rkd-panel" style={{ '--k': KC[kIdx] } as CSSProperties}>
-        {kind.ks.map(by).map((f) => (
-          <div key={f.k} className={'rkd-col' + (f.all.length ? '' : ' zero')}>
-            <div className="rkd-h">
-              <span className="rkd-n">{fmtN(f.all.length)}</span>
-              <span className="rkd-ht">
-                <span className="rk-l">{REG_SHORT[f.k]}</span>
-                <span className="t-meta">{descOf(f)}</span>
-              </span>
-            </div>
-            {months(f)}
-            {f.all.length ? names(f, 4) : <span className="empty">{f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการตอนนี้'}</span>}
-            {f.all.length > 0 && <button className="lnk rk-more" onClick={() => seeAll(f)} title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} บริษัท</button>}
-          </div>
-        ))}
       </div>
     </section>
   );
