@@ -16,6 +16,14 @@ import { allWord, clearedWord, keyView, pruneSel, selKey, selView, toggleAll, to
 
 const empty = (text: string) => <div className="empty" style={{ padding: '24px 20px' }}>{text}</div>;
 const NONE: ReadonlySet<number> = new Set();
+// PREVIEW ONLY: which design of กลุ่มเป้าหมาย to show
+const TGV = (typeof localStorage !== 'undefined' && localStorage.getItem('gcc-tgt-variant')) || 'old';
+/** The nine target groups in two kinds: those that already have a CFO (renew) and those that don't yet (new). */
+const TG_SECS = [
+  { h: 'มี CFO แล้ว', d: 'ชวนต่ออายุ', ids: [0, 1, 2, 3] },
+  { h: 'ยังไม่มี CFO', d: 'ลูกค้าใหม่', ids: [4, 5, 6, 7, 8] },
+];
+const TG_SHORT = ['ใกล้หมดอายุ', 'หมดอายุไม่เกิน 12 เดือน', 'หมดอายุเกิน 12 เดือน', 'อยู่ในอายุ', 'บริษัทจดทะเบียน SET/mai', 'GI ระดับ 3–5', 'โรงงานใหม่ ลงทุน ≥ 5 ล้าน', 'GI ระดับ 2', 'อื่นๆ'];
 /** A CFO status as dot + word; "ใกล้หมดอายุ" is the one that needs action now, so it is a tinted chip. */
 const cfoStatus = (st: CfoStatus, label: string) =>
   st === 'soon' ? <Status kind="warn" chip>{label}</Status> : <Status kind={st === 'active' ? 'ok' : st === 'expired' ? 'closed' : 'neutral'}>{label}</Status>;
@@ -226,6 +234,7 @@ export function Search() {
           </div>
         </div>
         <div className="sx-body">
+          {TGV === 'old' ? (
           <div className="sx-groups">
             <span id="sx-chips-h" className="card-t">กลุ่มเป้าหมาย</span>
             <div className="sx-chips" ref={chipsRef} role="group" aria-labelledby="sx-chips-h">
@@ -237,6 +246,36 @@ export function Search() {
               ))}
             </div>
           </div>
+          ) : (
+          <div className={'tg tg-' + TGV}>
+            <div className="tg-head">
+              <span id="sx-chips-h" className="card-t">กลุ่มเป้าหมาย</span>
+              <button className="tg-all" aria-pressed={s.tgt === ''} onClick={() => setF({ tgt: '' })} title="ทุกบริษัทที่ตรงกับคำค้นและตัวกรอง">
+                ทุกกลุ่ม <span className="tg-n">{fmtN(tgtChips[0].n)}</span>
+              </button>
+            </div>
+            {TG_SECS.filter((g) => s.view !== 'cert' || g.ids[0] < 4).map((g) => (
+              <div key={g.h} className="tg-sec" role="group" aria-label={g.h}>
+                <div className="tg-sec-h">
+                  <span className="tg-sec-t">{g.h}</span>
+                  <span className="tg-sec-d">{g.d}</span>
+                </div>
+                <div className="tg-items">
+                  {g.ids.map((i) => {
+                    const c = tgtChips[i + 1];
+                    return (
+                      <button key={i} className={'tg-it' + (c.n ? '' : ' zero')} aria-pressed={c.act} title={`กลุ่ม ${i + 1}: ${GDESC[i]} (บริษัทหนึ่งอยู่ได้กลุ่มเดียว ตามข้อแรกที่เข้า)`} onClick={() => setF({ tgt: c.act ? '' : String(i) })}>
+                        <span className="tg-no">{i + 1}</span>
+                        <span className="tg-l">{TG_SHORT[i]}</span>
+                        <span className="tg-n">{fmtN(c.n)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </div>
+          )}
           <div className="sx-filters">
             <FilterBar
               fields={fields}

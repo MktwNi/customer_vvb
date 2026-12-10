@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { CST, EV_LBL, FEEDS } from '../lib/constants';
 import { TH_M, addMonths, dtTh, fmtN, isoTh, pad, ymTh } from '../lib/format';
@@ -281,6 +281,7 @@ export function Track() {
         <h2>เฝ้าดูจากทะเบียน (ข้อมูลสาธารณะ)</h2>
         <span className="t-meta" style={{ fontSize: 13 }}>{`บริษัทที่เข้าเงื่อนไขในข้อมูล อบก. GI กรอ. และ SET · ใกล้หมดอายุ = ${W} วัน · นับหลังตัดข้อมูลซ้ำ`}</span>
       </div>
+      {RGV !== 'old' ? <RegKinds variant={RGV} feeds={feeds} W={W} D={D} setF={setF} open={open} pickHint={pickHint} /> : (
       <section className="tr-reg" aria-label="เฝ้าดูจากทะเบียน">
         {feeds.map(({ k, label, desc, all }) => {
           const months = k === 'newFac' ? Object.entries(all.reduce<Record<string, number>>((m, c) => ((m[c.newYm] = (m[c.newYm] || 0) + 1), m), {})).sort((a, b) => b[0].localeCompare(a[0])) : [];
@@ -321,6 +322,7 @@ export function Track() {
           );
         })}
       </section>
+      )}
 
       {/* the automatic status check: folded (its settings are on อัปเดตข้อมูล) */}
       <details className="card tr-mon">
@@ -380,5 +382,99 @@ function Bars({ bars, labelW, ellipsis, onPick }: { bars: BarItem[]; labelW: num
         </button>
       ))}
     </div>
+  );
+}
+
+// PREVIEW ONLY: which design of เฝ้าดูจากทะเบียน to show
+const RGV = (typeof localStorage !== 'undefined' && localStorage.getItem('gcc-tgt-variant')) || 'old';
+/** The registry's lists in four kinds. */
+const REG_KINDS: { h: string; ks: FeedKey[] }[] = [
+  { h: 'ใบรับรอง CFO', ks: ['cfoSoon', 'cfoExp'] },
+  { h: 'อุตสาหกรรมสีเขียว (GI)', ks: ['giSoon', 'giDown'] },
+  { h: 'รายใหม่', ks: ['newFac', 'setNew'] },
+  { h: 'ข้อมูลที่ต้องเติม', ks: ['noContact'] },
+];
+const REG_SHORT: Partial<Record<FeedKey, string>> = { cfoSoon: 'ใกล้หมดอายุ', cfoExp: 'หมดอายุแล้ว ยังไม่ต่อ', giSoon: 'ใกล้หมดอายุ', giDown: 'ถูกลดระดับ / หมดอายุ', newFac: 'โรงงานใหม่ กรอ.', setNew: 'เพิ่งเข้า SET', noContact: 'ยังไม่มีเบอร์โทร' };
+type Feed = { k: FeedKey; label: string; desc: string; all: Company[] };
+function RegKinds({ variant, feeds, W, D, setF, open, pickHint }: { variant: string; feeds: Feed[]; W: number; D: Dicts; setF: (p: Record<string, string>) => void; open: (id: number) => void; pickHint?: string }) {
+  const [openK, setOpenK] = useState<FeedKey | ''>('');
+  const by = (k: FeedKey) => feeds.find((f) => f.k === k)!;
+  const descOf = (f: Feed) => (f.k === 'cfoSoon' ? `ใบล่าสุดจะหมดอายุภายใน ${W} วัน` : f.desc);
+  const seeAll = (f: Feed) => setF({ feed: f.k, tgt: '', view: 'co', sort: f.k === 'cfoSoon' || f.k === 'cfoExp' ? 'exp' : f.k === 'newFac' ? 'invest' : 'default' });
+  const names = (f: Feed, n: number) => (
+    <div className="rk-names">
+      {f.all.slice(0, n).map((c) => (
+        <button key={c.id} className="hv rk-name" onClick={() => open(c.id)} title={c.name}>
+          <span className="co-name dense">{c.name}</span>
+          <span className="t-meta">{feedLine(D, f.k, c)}</span>
+        </button>
+      ))}
+    </div>
+  );
+  const months = (f: Feed) => f.k !== 'newFac' ? null : (
+    <div className="no-scrollbar rk-months">
+      {Object.entries(f.all.reduce<Record<string, number>>((m, c) => ((m[c.newYm] = (m[c.newYm] || 0) + 1), m), {})).sort((a, b) => b[0].localeCompare(a[0])).map(([ym, n]) => (
+        <button key={ym} onClick={() => setF({ ym, feed: '', tgt: '', view: 'co', sort: 'invest' })} className="btn xs" style={{ flex: 'none' }}>{ymTh(ym)} · {fmtN(n)}</button>
+      ))}
+    </div>
+  );
+  if (variant === 'a')
+    return (
+      <section className="rk rk-a" aria-label="เฝ้าดูจากทะเบียน">
+        {REG_KINDS.map((g) => (
+          <div key={g.h} className="rk-box">
+            <h3 className="rk-h">{g.h}</h3>
+            {g.ks.map(by).map((f) => {
+              const on = openK === f.k && f.all.length > 0;
+              return (
+                <div key={f.k} className={'rk-row' + (f.all.length ? '' : ' zero') + (on ? ' on' : '')}>
+                  <button className="rk-head hv" aria-expanded={on} disabled={!f.all.length} onClick={() => setOpenK(on ? '' : f.k)}>
+                    <span className="rk-n">{fmtN(f.all.length)}</span>
+                    <span className="rk-t">
+                      <span className="rk-l">{REG_SHORT[f.k]}</span>
+                      <span className="t-meta">{f.all.length ? descOf(f) : f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการ'}</span>
+                    </span>
+                    {f.all.length > 0 && <span className="rk-chev" aria-hidden="true">{on ? '▴' : '▾'}</span>}
+                  </button>
+                  {on && (
+                    <div className="rk-body">
+                      {months(f)}
+                      {names(f, 5)}
+                      <button className="lnk" onClick={() => seeAll(f)} title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} ในหน้าค้นหา</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+      </section>
+    );
+  return (
+    <section className="rk rk-b" aria-label="เฝ้าดูจากทะเบียน">
+      {REG_KINDS.map((g) => (
+        <div key={g.h} className="rk-col">
+          <h3 className="rk-h">{g.h}</h3>
+          {g.ks.map(by).map((f) => (
+            <div key={f.k} className={'rk-card' + (f.all.length ? '' : ' zero')}>
+              <div className="rk-ch">
+                <span className="rk-l">{REG_SHORT[f.k]}</span>
+                <span className="rk-n">{fmtN(f.all.length)}</span>
+              </div>
+              <span className="t-meta">{descOf(f)}</span>
+              {f.all.length > 0 ? (
+                <>
+                  {months(f)}
+                  {names(f, 3)}
+                  <button className="lnk rk-more" onClick={() => seeAll(f)} title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} ›</button>
+                </>
+              ) : (
+                <span className="empty rk-empty">{f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการ'}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      ))}
+    </section>
   );
 }

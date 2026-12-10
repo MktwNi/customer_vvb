@@ -2732,3 +2732,47 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .svc-chip:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 .svc-ck.compact{border:0;padding:0;margin:0}
 .svc-ck.compact>legend{padding:0;margin-bottom:6px;font-size:var(--fs-sec);color:var(--ink-2)}
+/* กลุ่มเป้าหมาย preview designs */
+.tg{display:flex;flex-direction:column;gap:12px;container-type:inline-size}
+.tg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 4px}
+.tg-all{cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink-2);font:inherit;font-size:var(--fs-sec)}
+.tg-all .tg-n{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.tg-all[aria-pressed=true]{background:var(--tint);border-color:var(--brand);color:var(--link)}
+.tg-all[aria-pressed=true] .tg-n{color:var(--link)}
+.tg-sec-h{display:flex;align-items:baseline;gap:8px;padding:0 4px}
+.tg-sec-t{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.tg-sec-d{font-size:var(--fs-sec);color:var(--muted)}
+.tg-it{cursor:pointer;font:inherit;text-align:left;min-width:0;color:var(--ink);background:#fff;border:1px solid var(--line);transition:background .12s,border-color .12s}
+@media (hover:hover){.tg-it:hover,.tg-all:hover{border-color:var(--tint-line);background:var(--tint)}}
+.tg-it[aria-pressed=true]{background:var(--tint);border-color:var(--brand);box-shadow:inset 0 0 0 .5px var(--brand)}
+.tg-no{flex:none;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:var(--neutral-bg);color:var(--ink-2);font-size:12px;font-variant-numeric:tabular-nums}
+.tg-it[aria-pressed=true] .tg-no{background:var(--brand);color:#fff}
+.tg-l{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.35}
+.tg-it[aria-pressed=true] .tg-l{color:var(--ink)}
+.tg-n{font-variant-numeric:tabular-nums;font-weight:500;color:var(--ink)}
+.tg-it[aria-pressed=true] .tg-n{color:var(--link)}
+.tg-it.zero .tg-n,.tg-it.zero .tg-l{color:var(--muted)}
+.tg-it.zero .tg-n{font-weight:400}
+.tg-it.zero:not([aria-pressed=true]){background:var(--frame);border-style:dashed}
+/* A: two rows of tiles, one per kind; tile = number badge + name on top, count below */
+.tg-a .tg-sec{display:flex;flex-direction:column;gap:8px}
+.tg-a .tg-items{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.tg-a .tg-it{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:8px;row-gap:4px;align-items:center;padding:10px 12px;border-radius:14px;min-height:72px}
+.tg-a .tg-it .tg-n{grid-column:2;font-size:var(--fs-section);line-height:1.2}
+@container (max-width:640px){
+  .tg-a .tg-items{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+/* B: compact pills that wrap, name and count on one line */
+.tg-b{gap:10px}
+.tg-b .tg-sec{display:grid;grid-template-columns:170px 1fr;gap:10px;align-items:start}
+.tg-b .tg-sec-h{flex-direction:column;gap:0;padding-top:8px}
+.tg-b .tg-items{display:flex;flex-wrap:wrap;gap:8px}
+.tg-b .tg-it{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px 0 8px;border-radius:999px}
+.tg-b .tg-n{font-size:var(--fs-body)}
+@container (max-width:640px){
+  .tg-b .tg-sec{grid-template-columns:1fr;gap:6px}
+  .tg-b .tg-sec-h{flex-direction:row;gap:8px;padding-top:0}
+  .tg-b .tg-items{flex-direction:column;gap:6px}
+  .tg-b .tg-it{display:flex;border-radius:12px;padding:0 14px 0 10px;min-height:48px}
+  .tg-b .tg-it .tg-l{flex:1}
+}

@@ -115,3 +115,36 @@
 .tr-cert-t{display:flex;flex-direction:column;gap:1px;min-width:0}
 .tr-cert-t .co-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tr-cert-d{font-size:var(--fs-sec);color:var(--muted);white-space:nowrap}
+/* เฝ้าดูจากทะเบียน preview designs */
+.rk{display:grid;gap:12px;margin-top:-10px;container-type:inline-size}
+.rk-h{margin:0 0 2px;font-size:var(--fs-sec);font-weight:500;color:var(--ink-2);letter-spacing:.01em}
+.rk-n{font-variant-numeric:tabular-nums;font-weight:500;color:var(--ink)}
+.rk-l{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
+.zero .rk-n,.zero .rk-l{color:var(--muted);font-weight:400}
+.rk-names{display:flex;flex-direction:column}
+.rk-name{cursor:pointer;border:0;border-top:1px solid var(--divider);text-align:left;padding:8px;margin:0 -8px;display:flex;flex-direction:column;gap:1px;font:inherit;color:var(--ink);min-width:0}
+.rk-name .co-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-months{display:flex;gap:6px;overflow-x:auto}
+/* A: four boxes, each a short list of rows: count, name and rule; a row opens to its first names */
+.rk-a{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.rk-box{background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);padding:14px 16px 8px;display:flex;flex-direction:column}
+.rk-row{border-top:1px solid var(--divider)}
+.rk-h+.rk-row{border-top:0}
+.rk-head{cursor:pointer;width:100%;border:0;background:transparent;font:inherit;text-align:left;display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 8px;margin:0 -8px;width:calc(100% + 16px);border-radius:10px;min-height:56px;color:var(--ink)}
+.rk-head:disabled{cursor:default}
+.rk-a .rk-n{font-size:var(--fs-section);text-align:right}
+.rk-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.rk-chev{color:var(--muted);font-size:12px}
+.rk-body{display:flex;flex-direction:column;gap:8px;padding:0 0 12px 84px}
+@media (max-width:900px){.rk-a{grid-template-columns:1fr}.rk-body{padding-left:0}.rk-head{grid-template-columns:56px minmax(0,1fr) auto}}
+/* B: four columns by kind; each list a card with its count up top and three names in full */
+.rk-b{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+.rk-col{display:flex;flex-direction:column;gap:10px;min-width:0}
+.rk-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.rk-card.zero{background:var(--frame);border-style:dashed}
+.rk-ch{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.rk-b .rk-n{font-size:var(--fs-section)}
+.rk-more{align-self:flex-start}
+.rk-empty{padding:0}
+@media (max-width:1300px){.rk-b{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.rk-b{grid-template-columns:1fr}}
