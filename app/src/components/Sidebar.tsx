@@ -8,7 +8,7 @@ import { useSlide } from './useSlide';
 import { RoleChip, nameLetter } from './Login';
 import type { GccEngine } from '../lib/engine';
 import type { CapId } from '../lib/caps';
-import { SYSTEMS_ON } from '../lib/uat';
+import { SYSTEMS_ON, UAT } from '../lib/uat';
 import { PREF, prefs } from '../lib/storage';
 import { latestNews, newsFor } from '../lib/whatsNew';
 import { EV_DRAFT, evShown, type CsPage, type EvPage, type SysKey } from '../lib/systems';
@@ -22,6 +22,9 @@ export const HOME_LABEL = 'Global Carbon Corporation · ไปหน้าแร
  *  หน้าแรก's frame but is its own module. */
 const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', sales: 'ระบบการจัดการลูกค้า', consult: 'งานที่ปรึกษา', mp: 'Master Plan', event: 'คอร์สอบรม & Event' };
 export const sysName = (sys: SysKey, tab: Tab) => (tab === 'money' ? 'การเงินรวม' : SYS_NAME[sys]);
+/** The browser tab's name: the module open, then the company (owner, Dec 8 2569: "ชื่อแถบยังเป็นฐานข้อมูลลูกค้าอยู่");
+ *  before signing in, the company's systems (index.html says the same while the app loads). UAT says so first. */
+export const docTitle = (sys: SysKey, tab: Tab, signIn = false) => (UAT ? 'UAT · ' : '') + (signIn ? SYS_NAME.portal : sysName(sys, tab)) + ' · Global Carbon Corporation';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */

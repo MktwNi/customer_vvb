@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { useApp, useEngineVersion } from './state';
 import { isTeamUrl } from './lib/teamSync';
 import { Banners, TopBar } from './components/Header';
-import { MOBILE_NAV, Sidebar, WIDE_NAV, pageOk, useMedia } from './components/Sidebar';
+import { MOBILE_NAV, Sidebar, WIDE_NAV, docTitle, pageOk, useMedia } from './components/Sidebar';
 import { noMenu } from './lib/systems';
 import { SYSTEMS_ON } from './lib/uat';
 import { PREF, prefs } from './lib/storage';
@@ -237,6 +237,10 @@ export default function App() {
     if (!SYSTEMS_ON) return;
     document.documentElement.dataset.sys = sys;
   }, [sys]);
+  // the browser tab names the module open (components/Sidebar.tsx docTitle); the sign-in screens, the company's systems
+  useEffect(() => {
+    document.title = docTitle(sys, ui.tab, gate);
+  }, [sys, ui.tab, gate]);
 
   // phones: the menu at the foot of the screen (components/Sections.tsx); the portal's only where the systems are (lib/uat.ts)
   const bar = mobile && (side || SYSTEMS_ON);

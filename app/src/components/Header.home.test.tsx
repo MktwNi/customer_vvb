@@ -11,7 +11,7 @@ import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import type { Dataset, RoundRaw } from '../lib/types';
 import { TopBar } from './Header';
-import { HOME_LABEL, Sidebar, sysName } from './Sidebar';
+import { HOME_LABEL, Sidebar, docTitle, sysName } from './Sidebar';
 
 const DATA = join(__dirname, '..', '..', '..', 'project', 'data');
 const json = (f: string) => JSON.parse(readFileSync(join(DATA, f), 'utf8'));
@@ -66,5 +66,15 @@ describe('the line under the logo names the module that is open (owner, Dec 8 25
     expect(html).toContain('<small>ระบบงาน GCC</small>');
     expect(html).toContain('<small>ระบบการจัดการลูกค้า</small>');
     expect(html).not.toContain('ฐานข้อมูลลูกค้า GCC');
+  });
+});
+
+describe('the browser tab names the module open (owner, Dec 8 2569)', () => {
+  it('module, then the company; the sign-in screens, the company systems', () => {
+    expect(docTitle('sales', 'sales')).toMatch(/^(UAT · )?ระบบการจัดการลูกค้า · Global Carbon Corporation$/);
+    expect(docTitle('portal', 'home')).toMatch(/^(UAT · )?ระบบงาน GCC · Global Carbon Corporation$/);
+    expect(docTitle('portal', 'money')).toMatch(/^(UAT · )?การเงินรวม · /);
+    expect(docTitle('consult', 'consult', true)).toMatch(/^(UAT · )?ระบบงาน GCC · /);
+    expect(readFileSync(join(__dirname, '..', '..', 'index.html'), 'utf8')).toContain('<title>ระบบงาน GCC · Global Carbon Corporation</title>');
   });
 });

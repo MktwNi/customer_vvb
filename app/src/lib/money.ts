@@ -38,8 +38,21 @@ export interface KindSum {
   quarters: { got: number; owed: number }[];
   /** money out paid in the year (job expenses; 0 unless asked for) */
   exp: number;
+  /** the kind's jobs by service (a job's first service, as ภาพรวมธุรกิจ reads it): the jobs won and their value, what came
+   *  in during the year; most value first. A project typed in with no job is OWN_SVC. */
+  svc: SvcSum[];
 }
-const sum0 = (): KindSum => ({ jobs: 0, value: 0, got: 0, late: 0, wait: 0, undated: 0, quarters: [0, 1, 2, 3].map(() => ({ got: 0, owed: 0 })), exp: 0 });
+export interface SvcSum { name: string; jobs: number; value: number; got: number }
+/** The row of a job that lists no service, and of a consulting project typed in with no job. */
+export const NO_SVC = 'ไม่ระบุบริการ';
+export const OWN_SVC = 'โครงการที่กรอกเองในงานที่ปรึกษา';
+/** What each kind holds (the ? beside แยกตามประเภทงาน), in KIND_RULE's words. */
+export const KIND_HOLDS: Record<JobKind, string> = {
+  cs: 'CFO, CFP, T-VER, LESS และบริการอื่นทั้งหมด รวมงานที่เปิดเป็นโครงการที่ปรึกษา และโครงการที่กรอกเอง',
+  vv: 'VVB-CFO, VVB-CFP, VVB-T-VER (และงาน VVB เดิม)',
+  tr: 'Course Training และงานที่ไม่ได้ระบุบริการ',
+};
+const sum0 = (): KindSum => ({ jobs: 0, value: 0, got: 0, late: 0, wait: 0, undated: 0, quarters: [0, 1, 2, 3].map(() => ({ got: 0, owed: 0 })), exp: 0, svc: [] });
 const r2 = (n: number) => Math.round(n * 100) / 100;
 /** ค้างรับ: owed, dated or not */
 export const owedOf = (k: Pick<KindSum, 'late' | 'wait' | 'undated'>) => r2(k.late + k.wait + k.undated);
@@ -66,12 +79,22 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
   const deals = Object.values(s.deals);
   const kindOf = new Map(deals.map((d) => [d.id, jobKind(s, d, linked)]));
   const kinds = { cs: sum0(), vv: sum0(), tr: sum0() } as Record<JobKind, KindSum>;
+  const svcOf = (d: Deal) => jobServices(s, d).map((x) => x.trim()).find(Boolean) || NO_SVC;
+  const rows = { cs: new Map(), vv: new Map(), tr: new Map() } as Record<JobKind, Map<string, SvcSum>>;
+  const row = (k: JobKind, name: string) => {
+    let r = rows[k].get(name);
+    if (!r) rows[k].set(name, (r = { name, jobs: 0, value: 0, got: 0 }));
+    return r;
+  };
   // the value of the year's jobs won, a joint quotation once (on its header)
   deals.forEach((d) => {
     if (d.year !== be || dealResult(s, d) !== 'YES' || jointRole(s, d) === 'member') return;
     const m = dealMoney(s, d), k = kinds[kindOf.get(d.id)!];
+    const v = m.forecast ?? m.actual ?? 0, r = row(kindOf.get(d.id)!, svcOf(d));
     k.jobs++;
-    k.value = r2(k.value + (m.forecast ?? m.actual ?? 0));
+    k.value = r2(k.value + v);
+    r.jobs++;
+    r.value = r2(r.value + v);
   });
   // a project typed in, started in the year: its value
   let ownValue = 0, ownN = 0;
@@ -82,6 +105,7 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
   });
   kinds.cs.jobs += ownN;
   kinds.cs.value = r2(kinds.cs.value + ownValue);
+  if (ownN) Object.assign(row('cs', OWN_SVC), { jobs: ownN, value: ownValue });
   // money in, as the Cashflow counts it
   const lines = cashLines(s, deals, today);
   const Y = cashYear(lines, be);
@@ -89,6 +113,8 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
     const k = kinds[kindOf.get(l.deal.id) || 'tr'], q = k.quarters[Math.floor((+l.date.slice(5, 7) - 1) / 3)];
     if (l.kind === 'got') {
       k.got = r2(k.got + l.amt);
+      const r = row(kindOf.get(l.deal.id) || 'tr', svcOf(l.deal));
+      r.got = r2(r.got + l.amt);
       q.got = r2(q.got + l.amt);
     } else {
       if (l.status === 'late') k.late = r2(k.late + l.amt);
@@ -106,6 +132,9 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
     if (x.kind !== 'paid') return;
     const k = kinds[kindOf.get(x.deal.id) || 'tr'];
     k.exp = r2(k.exp + x.amt);
+  });
+  (['cs', 'vv', 'tr'] as JobKind[]).forEach((id) => {
+    kinds[id].svc = [...rows[id].values()].sort((a, b) => b.value - a.value || b.jobs - a.jobs || b.got - a.got || a.name.localeCompare(b.name, 'th'));
   });
   const total = sum0();
   (['cs', 'vv', 'tr'] as JobKind[]).forEach((id) => {
