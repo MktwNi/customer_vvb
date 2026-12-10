@@ -3,6 +3,9 @@ import type { GccEngine } from './engine';
 
 /** Search-tab filters. '' = no filter. Selects hold dictionary indices as strings. `rnd` holds one round key, or
  *  several comma-joined (see joinVals). */
+/** The target-group pick: '' every group, 'h' the groups that have a CFO (1–4), 'n' those that don't (5–9), else one group (0-based). */
+export const tgtHit = (pick: string, g: number) => pick === '' || (pick === 'h' ? g < 4 : pick === 'n' ? g >= 4 : g === +pick);
+
 export interface Filters {
   view: 'co' | 'cert';
   q: string; tgt: string; src: string; ind: string; prov: string; type: string; cfo: string; gi: string; ph: string; inv: string;
@@ -50,7 +53,7 @@ export function mailedIds(e: GccEngine): Set<number> {
 
 function matchCo(e: GccEngine, c: Company, s: Filters, q: string[] | null, skipTgt: boolean, skipCfo = false, mailed: Set<number> | null = null) {
   const C = e.crm;
-  if (!skipTgt && s.tgt !== '' && c.tgt !== +s.tgt) return false;
+  if (!skipTgt && !tgtHit(s.tgt, c.tgt)) return false;
   if (s.src !== '' && !(c.src & (1 << +s.src))) return false;
   if (s.ind !== '' && c.ind !== +s.ind) return false;
   if (s.prov !== '' && c.prov !== +s.prov) return false;
@@ -107,7 +110,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
       const qq = q.filter((w) => !ct.hay.includes(w));
       if (!matchCo(e, c, s, qq.length ? qq : null, true, true, mailed)) return;
       tc[c.tgt]++;
-      if (s.tgt === '' || c.tgt === +s.tgt) certs.push(ct);
+      if (tgtHit(s.tgt, c.tgt)) certs.push(ct);
     });
     const S: Record<string, (a: Cert, b: Cert) => number> = {
       exp: (a, b) => (a.days ?? 1e9) - (b.days ?? 1e9),
@@ -122,7 +125,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
     if (s.expM && (c.cfoEx || '').slice(0, 7) !== s.expM) return;
     if (!matchCo(e, c, s, q, true, false, mailed)) return;
     tc[c.tgt]++;
-    if (s.tgt === '' || c.tgt === +s.tgt) cos.push(c);
+    if (tgtHit(s.tgt, c.tgt)) cos.push(c);
   });
   const S: Record<string, (a: Company, b: Company) => number> = {
     default: (a, b) => a.tgt - b.tgt || (a.days ?? 1e9) - (b.days ?? 1e9),

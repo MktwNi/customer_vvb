@@ -2776,3 +2776,48 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .tg-b .tg-it{display:flex;border-radius:12px;padding:0 14px 0 10px;min-height:48px}
   .tg-b .tg-it .tg-l{flex:1}
 }
+/* C: two soft panels, one per kind; each group a row with its count and a bar against the panel's largest */
+.tgc-panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.tgc-p{--k:#1F5BD8;--k-bg:#F2F5FE;--k-bar:#C9D7F6;border-radius:18px;background:var(--k-bg);padding:16px 14px 10px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.tgc-p.k1{--k:#0B6E66;--k-bg:#EFF7F5;--k-bar:#BFE0DA}
+.tgc-ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 8px}
+.tgc-pt{font-size:var(--fs-card);font-weight:500;color:var(--k)}
+.tgc-pn{font-size:var(--fs-card);font-weight:500;color:var(--k);font-variant-numeric:tabular-nums}
+.tgc-pd{font-size:var(--fs-sec);color:var(--ink-2);padding:0 8px 8px}
+.tgc-rows{display:flex;flex-direction:column;gap:2px}
+.tgc-r{cursor:pointer;font:inherit;text-align:left;border:1px solid transparent;background:transparent;border-radius:12px;padding:7px 10px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;row-gap:5px;column-gap:12px;align-items:baseline;color:var(--ink);transition:background .12s,border-color .12s}
+@media (hover:hover){.tgc-r:hover{background:rgba(255,255,255,.7)}}
+.tgc-r[aria-pressed=true]{background:#fff;border-color:var(--k);box-shadow:0 1px 2px rgba(20,40,90,.06)}
+.tgc-l{font-size:var(--fs-body);color:var(--ink);min-width:0}
+.tgc-n{font-size:var(--fs-body);font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tgc-r[aria-pressed=true] .tgc-l,.tgc-r[aria-pressed=true] .tgc-n{color:var(--k)}
+.tgc-bar{grid-column:1/-1;height:6px;border-radius:3px;background:rgba(255,255,255,.9);overflow:hidden}
+.tgc-bar i{display:block;height:100%;border-radius:3px;background:var(--k-bar)}
+.tgc-r[aria-pressed=true] .tgc-bar{background:var(--k-bg)}
+.tgc-r[aria-pressed=true] .tgc-bar i{background:var(--k)}
+.tgc-r.zero .tgc-l,.tgc-r.zero .tgc-n{color:var(--muted)}
+.tgc-r.zero .tgc-n{font-weight:400}
+.tgc-r.quiet{margin-top:4px;border-top:1px dashed var(--k-bar);border-radius:0 0 12px 12px;padding-top:10px}
+.tgc-r.quiet .tgc-l,.tgc-r.quiet .tgc-n{color:var(--ink-2);font-size:var(--fs-sec);font-weight:400}
+/* D: a three-way switch for the kind, then only that kind's groups as chips */
+.tgd-seg{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:4px;padding:4px;border-radius:18px;background:#EEF1F8}
+.tgd-seg button{cursor:pointer;font:inherit;border:0;background:transparent;border-radius:14px;padding:10px 16px;min-height:56px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:0;color:var(--ink-2);transition:background .15s,box-shadow .15s}
+@media (hover:hover){.tgd-seg button:hover{background:rgba(255,255,255,.6)}}
+.tgd-seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(20,40,90,.1);color:var(--ink)}
+.tgd-sl{font-size:var(--fs-sec)}
+.tgd-sn{font-size:var(--fs-section);font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tgd-seg button[aria-pressed=true] .tgd-sn{color:var(--link)}
+.tgd-chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 2px 0}
+.tgd-c{cursor:pointer;font:inherit;font-size:var(--fs-sec);min-height:40px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink-2);display:inline-flex;align-items:center;gap:8px}
+.tgd-cn{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+@media (hover:hover){.tgd-c:hover{border-color:var(--tint-line);background:var(--tint)}}
+.tgd-c[aria-pressed=true]{background:var(--brand);border-color:var(--brand);color:#fff}
+.tgd-c[aria-pressed=true] .tgd-cn{color:#fff}
+.tgd-c.zero{color:var(--muted);border-style:dashed}
+.tgd-c.zero .tgd-cn{color:var(--muted);font-weight:400}
+.tgd-hint{font-size:var(--fs-sec);color:var(--muted);padding:0 6px}
+@media (max-width:640px){
+  .tgd-seg{grid-template-columns:1fr}
+  .tgd-seg button{flex-direction:row;justify-content:space-between;align-items:baseline;min-height:48px}
+}
+@media (max-width:640px){.tgd-seg button{min-height:44px;padding:6px 14px}.tgd-seg .tgd-sn{font-size:var(--fs-card)}}

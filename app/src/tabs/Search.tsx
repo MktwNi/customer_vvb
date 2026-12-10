@@ -23,7 +23,7 @@ const TG_SECS = [
   { h: 'มี CFO แล้ว', d: 'ชวนต่ออายุ', ids: [0, 1, 2, 3] },
   { h: 'ยังไม่มี CFO', d: 'ลูกค้าใหม่', ids: [4, 5, 6, 7, 8] },
 ];
-const TG_SHORT = ['ใกล้หมดอายุ', 'หมดอายุไม่เกิน 12 เดือน', 'หมดอายุเกิน 12 เดือน', 'อยู่ในอายุ', 'บริษัทจดทะเบียน SET/mai', 'GI ระดับ 3–5', 'โรงงานใหม่ ลงทุน ≥ 5 ล้าน', 'GI ระดับ 2', 'อื่นๆ'];
+const TG_SHORT = ['ใกล้หมดอายุ', 'หมดอายุไม่เกิน 12 เดือน', 'หมดอายุเกิน 12 เดือน', 'อยู่ในอายุ', 'บริษัทจดทะเบียน SET/mai', 'GI ระดับ 3–5', 'โรงงานใหม่ ลงทุน ≥ 5 ล้าน', 'GI ระดับ 2', 'อื่นๆ ที่ไม่เข้าเงื่อนไข'];
 /** A CFO status as dot + word; "ใกล้หมดอายุ" is the one that needs action now, so it is a tinted chip. */
 const cfoStatus = (st: CfoStatus, label: string) =>
   st === 'soon' ? <Status kind="warn" chip>{label}</Status> : <Status kind={st === 'active' ? 'ok' : st === 'expired' ? 'closed' : 'neutral'}>{label}</Status>;
@@ -250,30 +250,75 @@ export function Search() {
           <div className={'tg tg-' + TGV}>
             <div className="tg-head">
               <span id="sx-chips-h" className="card-t">กลุ่มเป้าหมาย</span>
-              <button className="tg-all" aria-pressed={s.tgt === ''} onClick={() => setF({ tgt: '' })} title="ทุกบริษัทที่ตรงกับคำค้นและตัวกรอง">
-                ทุกกลุ่ม <span className="tg-n">{fmtN(tgtChips[0].n)}</span>
-              </button>
+              {TGV === 'c' && (
+                <button className="tg-all" aria-pressed={s.tgt === ''} onClick={() => setF({ tgt: '' })} title="ทุกบริษัทที่ตรงกับคำค้นและตัวกรอง">
+                  ทุกกลุ่ม <span className="tg-n">{fmtN(tgtChips[0].n)}</span>
+                </button>
+              )}
             </div>
-            {TG_SECS.filter((g) => s.view !== 'cert' || g.ids[0] < 4).map((g) => (
-              <div key={g.h} className="tg-sec" role="group" aria-label={g.h}>
-                <div className="tg-sec-h">
-                  <span className="tg-sec-t">{g.h}</span>
-                  <span className="tg-sec-d">{g.d}</span>
-                </div>
-                <div className="tg-items">
-                  {g.ids.map((i) => {
+            {TGV === 'c' ? (
+              <div className="tgc-panels">
+                {TG_SECS.filter((g) => s.view !== 'cert' || g.ids[0] < 4).map((g, gi) => {
+                  const main = g.ids.filter((i) => i !== 8);
+                  const max = Math.max(1, ...main.map((i) => tgtChips[i + 1].n));
+                  const tot = g.ids.reduce((a, i) => a + tgtChips[i + 1].n, 0);
+                  const row = (i: number, quiet?: boolean) => {
                     const c = tgtChips[i + 1];
                     return (
-                      <button key={i} className={'tg-it' + (c.n ? '' : ' zero')} aria-pressed={c.act} title={`กลุ่ม ${i + 1}: ${GDESC[i]} (บริษัทหนึ่งอยู่ได้กลุ่มเดียว ตามข้อแรกที่เข้า)`} onClick={() => setF({ tgt: c.act ? '' : String(i) })}>
-                        <span className="tg-no">{i + 1}</span>
-                        <span className="tg-l">{TG_SHORT[i]}</span>
-                        <span className="tg-n">{fmtN(c.n)}</span>
+                      <button key={i} className={'tgc-r' + (c.n ? '' : ' zero') + (quiet ? ' quiet' : '')} aria-pressed={c.act} title={`กลุ่ม ${i + 1}: ${GDESC[i]}`} onClick={() => setF({ tgt: c.act ? '' : String(i) })}>
+                        <span className="tgc-l">{TG_SHORT[i]}</span>
+                        <span className="tgc-n">{fmtN(c.n)}</span>
+                        {!quiet && <span className="tgc-bar" aria-hidden="true"><i style={{ width: c.n ? Math.max(2, (c.n / max) * 100) + '%' : 0 }} /></span>}
                       </button>
                     );
-                  })}
-                </div>
+                  };
+                  return (
+                    <div key={g.h} className={'tgc-p k' + gi} role="group" aria-label={g.h}>
+                      <div className="tgc-ph">
+                        <span className="tgc-pt">{g.h}</span>
+                        <span className="tgc-pn">{fmtN(tot)}</span>
+                      </div>
+                      <span className="tgc-pd">{gi ? 'ลูกค้าใหม่ที่ควรเสนอ CFO' : 'ลูกค้าเดิม ชวนต่ออายุหรือทวนสอบรอบถัดไป'}</span>
+                      <div className="tgc-rows">{main.map((i) => row(i))}</div>
+                      {g.ids.includes(8) && row(8, true)}
+                    </div>
+                  );
+                })}
               </div>
-            ))}
+            ) : (() => {
+              const kind = s.tgt === '' ? '' : s.tgt === 'h' || +s.tgt < 4 ? 'h' : 'n';
+              const secs = TG_SECS.filter((g) => s.view !== 'cert' || g.ids[0] < 4);
+              const sec = kind ? TG_SECS[kind === 'h' ? 0 : 1] : null;
+              const sum = (ids: number[]) => ids.reduce((a, i) => a + tgtChips[i + 1].n, 0);
+              return (
+                <>
+                  <div className="tgd-seg" role="group" aria-label="หมวด">
+                    <button aria-pressed={kind === ''} onClick={() => setF({ tgt: '' })}>
+                      <span className="tgd-sl">ทุกกลุ่ม</span><span className="tgd-sn">{fmtN(tgtChips[0].n)}</span>
+                    </button>
+                    {secs.map((g, gi) => (
+                      <button key={g.h} aria-pressed={kind === (gi ? 'n' : 'h')} onClick={() => setF({ tgt: gi ? 'n' : 'h' })}>
+                        <span className="tgd-sl">{g.h}</span><span className="tgd-sn">{fmtN(sum(g.ids))}</span>
+                      </button>
+                    ))}
+                  </div>
+                  {sec ? (
+                    <div className="tgd-chips" role="group" aria-label={sec.h}>
+                      {sec.ids.map((i) => {
+                        const c = tgtChips[i + 1];
+                        return (
+                          <button key={i} className={'tgd-c' + (c.n ? '' : ' zero')} aria-pressed={c.act} title={`กลุ่ม ${i + 1}: ${GDESC[i]}`} onClick={() => setF({ tgt: c.act ? kind : String(i) })}>
+                            {TG_SHORT[i]} <span className="tgd-cn">{fmtN(c.n)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <span className="tgd-hint">เลือกหมวดด้านบน เพื่อดูกลุ่มย่อย</span>
+                  )}
+                </>
+              );
+            })()}
           </div>
           )}
           <div className="sx-filters">

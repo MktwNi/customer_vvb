@@ -418,63 +418,72 @@ function RegKinds({ variant, feeds, W, D, setF, open, pickHint }: { variant: str
       ))}
     </div>
   );
-  if (variant === 'a')
+  const KC = ['#1F5BD8', '#0B6E66', '#6B4FD8', '#5E6680'];
+  const first = feeds.find((f) => f.all.length)?.k || 'cfoExp';
+  const cur = by((openK || first) as FeedKey);
+  if (variant === 'c') {
     return (
-      <section className="rk rk-a" aria-label="เฝ้าดูจากทะเบียน">
-        {REG_KINDS.map((g) => (
-          <div key={g.h} className="rk-box">
-            <h3 className="rk-h">{g.h}</h3>
-            {g.ks.map(by).map((f) => {
-              const on = openK === f.k && f.all.length > 0;
-              return (
-                <div key={f.k} className={'rk-row' + (f.all.length ? '' : ' zero') + (on ? ' on' : '')}>
-                  <button className="rk-head hv" aria-expanded={on} disabled={!f.all.length} onClick={() => setOpenK(on ? '' : f.k)}>
-                    <span className="rk-n">{fmtN(f.all.length)}</span>
-                    <span className="rk-t">
-                      <span className="rk-l">{REG_SHORT[f.k]}</span>
-                      <span className="t-meta">{f.all.length ? descOf(f) : f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการ'}</span>
-                    </span>
-                    {f.all.length > 0 && <span className="rk-chev" aria-hidden="true">{on ? '▴' : '▾'}</span>}
+      <section className="rk rk-c" aria-label="เฝ้าดูจากทะเบียน">
+        <div className="rkc-kinds">
+          {REG_KINDS.map((g, gi) => (
+            <div key={g.h} className="rkc-kind" style={{ '--k': KC[gi] } as CSSProperties}>
+              <span className="rkc-kt">{g.h}</span>
+              <div className="rkc-tiles">
+                {g.ks.map(by).map((f) => (
+                  <button key={f.k} className={'rkc-t' + (f.all.length ? '' : ' zero')} aria-pressed={cur.k === f.k} onClick={() => setOpenK(f.k)}>
+                    <span className="rkc-n">{fmtN(f.all.length)}</span>
+                    <span className="rkc-l">{REG_SHORT[f.k]}</span>
                   </button>
-                  {on && (
-                    <div className="rk-body">
-                      {months(f)}
-                      {names(f, 5)}
-                      <button className="lnk" onClick={() => seeAll(f)} title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} ในหน้าค้นหา</button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </section>
-    );
-  return (
-    <section className="rk rk-b" aria-label="เฝ้าดูจากทะเบียน">
-      {REG_KINDS.map((g) => (
-        <div key={g.h} className="rk-col">
-          <h3 className="rk-h">{g.h}</h3>
-          {g.ks.map(by).map((f) => (
-            <div key={f.k} className={'rk-card' + (f.all.length ? '' : ' zero')}>
-              <div className="rk-ch">
-                <span className="rk-l">{REG_SHORT[f.k]}</span>
-                <span className="rk-n">{fmtN(f.all.length)}</span>
+                ))}
               </div>
-              <span className="t-meta">{descOf(f)}</span>
-              {f.all.length > 0 ? (
-                <>
-                  {months(f)}
-                  {names(f, 3)}
-                  <button className="lnk rk-more" onClick={() => seeAll(f)} title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} ›</button>
-                </>
-              ) : (
-                <span className="empty rk-empty">{f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการ'}</span>
-              )}
             </div>
           ))}
         </div>
-      ))}
+        <div className="rkc-detail" style={{ '--k': KC[REG_KINDS.findIndex((g) => g.ks.includes(cur.k))] } as CSSProperties}>
+          <div className="rkc-dh">
+            <div className="rkc-dt">
+              <h3>{cur.label}</h3>
+              <span className="t-meta">{descOf(cur)}</span>
+            </div>
+            {cur.all.length > 0 && <button className="btn sm" onClick={() => seeAll(cur)} title={pickHint}>ดูทั้งหมด {fmtN(cur.all.length)} บริษัท</button>}
+          </div>
+          {months(cur)}
+          {cur.all.length ? <div className="rkc-grid">{names(cur, 6)}</div> : <span className="empty">{cur.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการตอนนี้'}</span>}
+        </div>
+      </section>
+    );
+  }
+  const kIdx = Math.max(0, REG_KINDS.findIndex((g) => g.ks.includes((openK || first) as FeedKey)));
+  const kind = REG_KINDS[kIdx];
+  return (
+    <section className="rk rk-d" aria-label="เฝ้าดูจากทะเบียน">
+      <div className="rkd-tabs" role="tablist">
+        {REG_KINDS.map((g, gi) => {
+          const n = g.ks.reduce((a, k) => a + by(k).all.length, 0);
+          return (
+            <button key={g.h} role="tab" aria-selected={gi === kIdx} className="rkd-tab" style={{ '--k': KC[gi] } as CSSProperties} onClick={() => setOpenK(g.ks.find((k) => by(k).all.length) || g.ks[0])}>
+              <span className="rkd-tl">{g.h}</span>
+              <span className="rkd-tn">{fmtN(n)}</span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="rkd-panel" style={{ '--k': KC[kIdx] } as CSSProperties}>
+        {kind.ks.map(by).map((f) => (
+          <div key={f.k} className={'rkd-col' + (f.all.length ? '' : ' zero')}>
+            <div className="rkd-h">
+              <span className="rkd-n">{fmtN(f.all.length)}</span>
+              <span className="rkd-ht">
+                <span className="rk-l">{REG_SHORT[f.k]}</span>
+                <span className="t-meta">{descOf(f)}</span>
+              </span>
+            </div>
+            {months(f)}
+            {f.all.length ? names(f, 4) : <span className="empty">{f.k === 'setNew' ? 'จะเริ่มนับเมื่ออัปโหลดข้อมูลชุดถัดไป' : 'ไม่มีรายการตอนนี้'}</span>}
+            {f.all.length > 0 && <button className="lnk rk-more" onClick={() => seeAll(f)} title={pickHint}>ดูทั้งหมด {fmtN(f.all.length)} บริษัท</button>}
+          </div>
+        ))}
+      </div>
     </section>
   );
 }
