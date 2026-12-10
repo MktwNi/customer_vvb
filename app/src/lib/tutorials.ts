@@ -27,7 +27,7 @@ export const TUT_GROUPS: { id: TutSys; name: string }[] = [
 export const TUTORIALS: Tutorial[] = [
   { n: 1, sys: 'start', sec: 100, title: 'เริ่มต้นใช้งาน', covers: 'หน้าแรก เมนู และการสลับระบบงาน' },
   { n: 2, sys: 'start', sec: 77, live: true, title: 'เข้าสู่ระบบและบัญชีของฉัน', covers: 'จดจำฉัน ลืมรหัสผ่าน เปลี่ยนรหัสผ่าน และออกจากระบบ' },
-  { n: 3, sys: 'sales', sec: 103, live: true, title: 'ค้นหาและดูข้อมูลบริษัท', covers: 'กลุ่มเป้าหมาย ตัวกรองอีเมล หน้าข้อมูลบริษัท การติดต่อ และติดตาม' },
+  { n: 3, sys: 'sales', sec: 117, live: true, title: 'ค้นหาและดูข้อมูลบริษัท', covers: 'กลุ่มเป้าหมาย ตัวกรองอีเมล หน้าข้อมูลบริษัท การติดต่อ และติดตาม' },
   { n: 4, sys: 'sales', sec: 61, live: true, title: 'เพิ่มลูกค้าและงานขาย', covers: 'เพิ่มลูกค้าใหม่ แล้วเปิดงานขายของลูกค้า' },
   { n: 5, sys: 'sales', sec: 100, live: true, title: 'เดินขั้นตอนงานขาย', covers: 'ติดต่อ ใบเสนอราคา ติดตาม จนได้งาน' },
   { n: 6, sys: 'sales', sec: 82, live: true, title: 'แผนชำระเงินและปิดงาน', covers: 'แบ่งงวด บันทึกรับเงิน และปิดงาน' },
