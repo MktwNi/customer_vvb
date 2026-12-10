@@ -55,7 +55,7 @@ describe('the clips', () => {
     expect(tutTime(100)).toBe('1:40');
     expect(tutTime(62)).toBe('1:02');
     expect(tutMinutes(TUTORIALS)).toBe(23);
-    expect(tutTime(TUTORIALS[0].sec)).toBe('1:40');
+    expect(tutTime(TUTORIALS[0].sec)).toBe('1:50');
     expect(tutMinutes([])).toBe(1);
     expect(tutVideo(3)).toMatch(/tutorials\/03\.mp4$/);
     expect(tutPoster(16)).toMatch(/tutorials\/16\.jpg$/);
