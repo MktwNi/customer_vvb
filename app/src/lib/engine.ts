@@ -3081,9 +3081,10 @@ export class GccEngine {
   evRuns(): RunRec[] {
     return runRecs(this.ev);
   }
-  private evPut(rest: string, v: EvVal, nx = false) {
+  /** `opt`: create only, and whether a deletion of the record lets it through (SyncOp.nx, SyncOp.revive). */
+  private evPut(rest: string, v: EvVal, opt?: { nx?: boolean; revive?: boolean }) {
     this.ev[rest] = v;
-    this.op(keyOf.ev(rest), JSON.parse(JSON.stringify(v)), nx ? { nx: true } : undefined);
+    this.op(keyOf.ev(rest), JSON.parse(JSON.stringify(v)), opt);
   }
   private evDrop(rest: string) {
     if (!(rest in this.ev)) return;
@@ -3101,7 +3102,7 @@ export class GccEngine {
     const rec = makeRun({ ...x, id: shortId(), no: nextNo(this.evRuns(), x.course), at: new Date().toISOString(), by: this.me(), ck: newSecret() });
     const v = toEvVal(rec.id, rec);
     if (!v) return null;
-    this.evPut(rec.id, v, true);
+    this.evPut(rec.id, v, { nx: true });
     this.evSaved();
     return v as RunRec;
   }
@@ -3299,7 +3300,7 @@ export class GccEngine {
     if (!people.length) return null;
     const v = toEvVal(orderKey(run, id), { ...o, id, people, at: new Date().toISOString(), by: this.me() }) as OrderRec | null;
     if (!v) return null;
-    this.evPut(orderKey(run, id), v, !o.id);
+    this.evPut(orderKey(run, id), v, { nx: !o.id });
     return v;
   }
   deleteOrder(run: string, id: string) {
@@ -3325,7 +3326,7 @@ export class GccEngine {
     const id = a.id || shortId();
     const v = toEvVal(assetKey(run, id), { ...a, id, at: new Date().toISOString(), by: this.me() }) as AssetRec | null;
     if (!v) return null;
-    this.evPut(assetKey(run, id), v, !a.id);
+    this.evPut(assetKey(run, id), v, { nx: !a.id });
     return v;
   }
   deleteAsset(run: string, id: string) {
@@ -3343,13 +3344,15 @@ export class GccEngine {
     return true;
   }
   /** Check an attendee in by hand at the door (ev.edit): `at` HH:MM, the session (0 morning, 1 afternoon). False when
-   *  they are in for that session already, or it may not be written. */
+   *  they are in for that session already, or it may not be written. One the team has by then (the attendee's own
+   *  phone) stands instead; one taken back, here or by a teammate, does not stop it (revive): the key is the same
+   *  person's, so checking them in again after a mistake finds that deletion in the next pull. */
   staffCheckIn(run: string, day: number, part: 0 | 1, pid: string, name: string, at: string): boolean {
     const k = ciKey(run, day, part, pid);
     if (!this.can('ev.edit') || !this.ev[run] || this.ev[k]) return false;
     const v: CiRec = { at, by: 'staff', name, pid, who: this.me() };
     if (!toEvVal(k, v)) return false;
-    this.evPut(k, v, true);
+    this.evPut(k, v, { nx: true, revive: true });
     this.evSaved();
     return true;
   }
