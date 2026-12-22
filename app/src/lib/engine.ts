@@ -33,7 +33,7 @@ import {
   parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
-  BUILTIN, CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
+  BUILTIN, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
@@ -6705,10 +6705,7 @@ export class GccEngine {
 
   /**
    * The account as the script describes it now (name, role, capabilities, requests). Returns whether
-   * anything changed. A role that gains or loses what the script hides from it (money, commission, job
-   * expenses) pulls everything again — the rows it holds were sent without those fields, or with them — one
-   * that may no longer open documents drops the copies kept in this browser, and one that may no longer see
-   * job expenses drops them at once.
+   * anything changed. What other capabilities change in what this browser holds: sightChanged.
    */
   private adoptMe(s: Session, me: ReturnType<typeof parseMe>) {
     const before = capsOf(s) || {};
@@ -6751,27 +6748,42 @@ export class GccEngine {
       // the same role, other capabilities: the role was edited, or an extra was added or ran out
       this.teamNote = ranOut ? 'สิทธิ์เพิ่มชั่วคราวหมดอายุแล้ว · ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี' : 'สิทธิ์ของคุณเปลี่ยนแล้ว · ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี';
     }
-    // what the script leaves out depends on these three: the rows held here were sent for the old set
-    const real = (c: CapSet) => `${!!c['view.money']}|${!!c['view.comm']}|${!!c['view.exp']}`;
+    this.sightChanged(before, after);
+    return true;
+  }
+  /**
+   * What this account may see went from `before` to `after`, however this tab came to know: a reply said so (adoptMe),
+   * another tab of this browser heard it first (adoptSession), or the account signed in again over the app (signedIn).
+   * One that gains or loses what the script hides (PULL_CAPS) pulls everything again: the rows held here were sent for
+   * the old set. One that may no longer open documents drops the copies kept in this browser, and one that may no
+   * longer see job expenses, or คอร์สอบรม (the attendees' phone numbers and e-mails), drops them at once.
+   */
+  private sightChanged(before: CapSet, after: CapSet) {
     const cfg = this.teamCfg;
-    if (real(before) !== real(after) && cfg && cfg.mode === 'accounts' && cfg.u === s.u) {
+    if (PULL_CAPS.some((k) => !!before[k] !== !!after[k]) && cfg && cfg.mode === 'accounts' && cfg.u === this.session?.u) {
       // the next round pulls every row again (each record is replaced whole); set after this round ends,
       // which may be the one that brought the news
       this.repull = true;
       this.flushSoon();
     }
-    if ((before['docs.open'] && !after['docs.open']) || (before['view.money'] && !after['view.money'])) {
+    const lost = (k: CapId) => !!before[k] && !after[k];
+    if (lost('docs.open') || lost('view.money')) {
       this.purgeDocCopies();
       this.purgeBillCopies(); // the bills' copies the same way (they are attached files too)
     }
     // the job expenses go at once (the pull that follows brings them as deletions anyway)
-    if (before['view.exp'] && !after['view.exp']) {
+    if (lost('view.exp')) {
       this.purgeBillCopies();
       if (purgeExpenses(this.sales)) this.saveSales();
     }
-    return true;
+    // คอร์สอบรม the same way, with this browser's copies of the certificates the team's Drive has
+    if (lost('ev.view')) {
+      this.evRuns().forEach((r) => r.cf?.id && this.store.del(this.certFileKey(r.id)).catch(() => {}));
+      this.ev = {};
+      this.persist('ev', this.ev);
+    }
   }
-  /** The account's capabilities changed what the script sends it: pull everything again (adoptMe). */
+  /** The account's capabilities changed what the script sends it: pull everything again (sightChanged). */
   private repull = false;
   /** Copies of the team's documents kept in this browser (those the team's Drive has: a file not uploaded
    *  yet is someone's only copy and stays). */
@@ -7734,7 +7746,9 @@ export class GccEngine {
     const cfg = this.teamCfg;
     if (cfg && cfg.url === url && cfg.mode === 'accounts' && cfg.u === s.u) {
       // the same person signing in again (session expired): the session and its queue go on
+      const was = capsOf(this.session) || {};
       this.session = s;
+      this.sightChanged(was, capsOf(s) || {}); // an admin may have changed them meanwhile
       this.authMsg = '';
       this.auth = s.mc ? 'change' : '';
       if (!this.auth) {
@@ -7934,7 +7948,7 @@ export class GccEngine {
     this.authMsg = '';
     this.setTeam({ status: 'off', msg: '', last: '' });
   }
-  /** Another tab signed in, out, or got a new token. */
+  /** Another tab signed in, out, got a new token, or heard of the account's new role or capabilities. */
   private adoptSession() {
     const raw = prefs.getRaw(PREF.session);
     if (raw === this.sessionRaw) return;
@@ -7955,7 +7969,9 @@ export class GccEngine {
         if (typeof location !== 'undefined') location.reload(); // someone else signed in on this browser
         return;
       }
+      const was = capsOf(this.session) || {};
       this.session = s;
+      this.sightChanged(was, capsOf(s) || {}); // that tab may have heard of other capabilities
       if (!s.tok) {
         if (this.auth !== 'expired' && this.auth !== 'disabled') this.authLost('session_expired');
       } else if ((this.auth === 'expired' || this.auth === 'change') && !s.mc) {

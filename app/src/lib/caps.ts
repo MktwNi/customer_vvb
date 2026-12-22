@@ -81,6 +81,13 @@ export const LOCKED_CAP: CapId = 'set.users';
 /** Capabilities that let an account send changes at all (pushing needs one of them). */
 export const WRITE_CAPS: CapId[] = [...CAPS.filter((c) => c.g === 'e').map((c) => c.id), 'pay.check', 'set.lists', 'set.units', 'set.dedup', 'set.data', 'cs.edit', 'ev.edit', 'set.users'];
 
+/**
+ * Capabilities that decide what a pull brings (Code.gs redact_; the parity test reads them off the script): without
+ * one, the records it opens come without their figures or as deletions. An account that gains or loses one holds rows
+ * sent for what it could see before, so its browser pulls everything again (engine.ts sightChanged).
+ */
+export const PULL_CAPS: CapId[] = ['view.money', 'view.comm', 'view.exp', 'cs.view', 'ev.view'];
+
 export const MAX_ROLES = 10;
 export const ROLE_NAME_MAX = 30;
 
