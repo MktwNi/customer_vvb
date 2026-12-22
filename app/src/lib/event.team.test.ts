@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { checksOf, makeRun, newSecret, ordersOf, runOf, toEvVal, type RunRec } from './evStore';
+import { checksOf, ciKey, makeRun, newSecret, ordersOf, runOf, toEvVal, type RunRec } from './evStore';
 import { realKey, realLink, remoteDesk, parsePass, runPeople, type CiForm } from './evCheckin';
 import { ccKey, certDesk, certLink, contactHash, givePlan, parseCertPass } from './evCertGive';
 import type { AttendRow, CertDoc } from './evCert';
@@ -402,6 +402,59 @@ describe('from one browser to another', () => {
     await A.teamSync();
     await B.teamSync();
     expect(Object.keys(B.ev)).toEqual([]);
+  });
+  /** A run with one registered attendee, on both browsers. */
+  async function oneAttendee() {
+    const r = A.addRun({ course: 'cfo-basic', start: '2027-02-10', days: 1, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง ก', seats: 40, normal: 4000, early: 0, earlyDays: 0, hours: 6 })!;
+    const o = A.saveOrder(r.id, { payer: 'บริษัท ก', juristic: true, gcc: '', amount: 4000, pay: 'paid', src: '', consent: { course: true, news: false, sales: false }, people: [{ name: 'คุณก ข', en: '', role: '', table: 2, phone: '081-111-1111' }] })!;
+    await A.teamSync();
+    await B.teamSync();
+    return { r, pid: o.people[0].id! };
+  }
+  const inOn = (e: GccEngine, run: string) => checksOf(e.ev, run, 1).map((x) => [x.by, x.part, x.at]);
+  it('checked in by hand, taken back, then checked in again before this browser\'s next sync: the second check-in stands here and for the team', async () => {
+    vi.useRealTimers();
+    const { r, pid } = await oneAttendee();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:05')).toBe(true);
+    await A.teamSync();
+    A.undoCheckIn(ciKey(r.id, 1, 0, pid));
+    await A.teamSync(); // the cancellation is on the sheet; this browser reads its own row back with its next pull
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:06')).toBe(true);
+    await A.teamSync();
+    expect(inOn(A, r.id)).toEqual([['staff', 0, '09:06']]);
+    await B.teamSync();
+    expect(inOn(B, r.id)).toEqual([['staff', 0, '09:06']]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('a teammate checks the same person in and takes it back while this browser\'s check-in waits to be sent: this one stands', async () => {
+    vi.useRealTimers();
+    const { r, pid } = await oneAttendee();
+    expect(B.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:05')).toBe(true);
+    await B.teamSync();
+    B.undoCheckIn(ciKey(r.id, 1, 0, pid));
+    await B.teamSync();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:07')).toBe(true); // A has heard of neither
+    await A.teamSync();
+    await B.teamSync();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['staff', 0, '09:07']], [['staff', 0, '09:07']]]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('in already on the team\'s sheet (a teammate was first): the check-in waiting here gives way to it, as before', async () => {
+    vi.useRealTimers();
+    const { r, pid } = await oneAttendee();
+    expect(B.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:05')).toBe(true);
+    await B.teamSync();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:07')).toBe(true);
+    await A.teamSync();
+    await B.teamSync();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['staff', 0, '09:05']], [['staff', 0, '09:05']]]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
   });
   it('certificates made outside and attached on one browser go to the team\'s Drive and open on the other; a new file trashes the old', async () => {
     vi.useRealTimers();

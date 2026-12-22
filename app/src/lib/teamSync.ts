@@ -37,7 +37,7 @@ export interface SyncOp {
    *  record (rows), which the push rebases on the same way (engine.ts, the push loop). */
   nx?: boolean;
   /** With nx: a deletion the team made of the record does not stop this create (a company made again for a name the
-   *  team had deleted); a live row still does. */
+   *  team had deleted, an attendee checked in again after the check-in was taken back); a live row still does. */
   revive?: boolean;
   /** A company made for certificates (cust/): the queue keys (tgo/) of the decisions that made it. The script stores it
    *  only when one of them is accepted (Code.gs push_, dep), so a refused decision leaves no company behind. */
