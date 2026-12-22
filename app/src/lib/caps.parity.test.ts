@@ -6,12 +6,13 @@
  *   own work or not;
  * - capsOf_ ⇄ resolveCaps over random roles, temporary roles and extras (dates around today);
  * - legacyRole_ ⇄ legacyRole (me.role for builds before capabilities);
+ * - redact_ ⇄ PULL_CAPS (the capabilities that decide what a pull brings);
  * - the quotation check: toDoc_ + fpOf_ ⇄ toDoc + fpOf, fpSame_ ⇄ sameFp, qtNeeds_ ⇄ needsCheck.
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import {
-  BUILTIN, BUILTIN_IDS, CAPS, CAP_IDS, KNOWN_PREFIXES, canWriteKey, capsWire, keyRule, legacyRole, parseCaps, resolveCaps, type CapId, type CapSet, type Grants,
+  BUILTIN, BUILTIN_IDS, CAPS, CAP_IDS, KNOWN_PREFIXES, PULL_CAPS, canWriteKey, capsWire, keyRule, legacyRole, parseCaps, resolveCaps, type CapId, type CapSet, type Grants,
 } from './caps';
 import { fpOf, needsCheck, sameFp, type QtFp } from './notify';
 import { toDeal, toDoc, type SalesState } from './sales';
@@ -140,6 +141,17 @@ describe('what an account may do: capsOf_ in Code.gs = resolveCaps in lib/caps.t
       const gc: Grants = { ...(g.r ? { r: { ...g.r, until: g.r.until || undefined } } : {}), ...(g.c ? { c: g.c } : {}) };
       expect(resolveCaps(base, map, gc, today), JSON.stringify({ base, g, roles })).toEqual(fromWire(srv.caps));
     }
+  });
+});
+
+describe('what a pull leaves out: redact_ in Code.gs = PULL_CAPS in lib/caps.ts', () => {
+  it('every capability the script hides records or figures by is in the list (a browser whose account gains or loses one pulls everything again)', () => {
+    const v = { forecast: 1, amount: 1, amt: 1, share: 1, rates: { cfo: 5 }, n: 'ราคา 5,000 บาท' };
+    const rows = sampleKeys().map((k) => ({ seq: 1, k, v, del: false, by: 'เอก', at: '2026-12-22T03:00:00.000Z' }));
+    /** What an account with every capability but `less` is sent. */
+    const seen = (less?: CapId) => rows.map((r) => sim.run('redact_', r, Object.fromEntries(CAP_IDS.filter((k) => k !== less).map((k) => [k, 1]))));
+    expect(seen()).toEqual(rows); // nothing is hidden from an account with everything
+    expect(CAP_IDS.filter((k) => JSON.stringify(seen(k)) !== JSON.stringify(rows))).toEqual(PULL_CAPS);
   });
 });
 
