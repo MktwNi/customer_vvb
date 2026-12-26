@@ -80,6 +80,16 @@ describe('the preview of a daily TGO file', () => {
     expect(text(h)).toContain('ไม่มีอะไรใหม่ในไฟล์นี้ ข้อมูลในระบบครบแล้ว');
     expect(h).not.toContain('<details');
   });
+  it('with nothing new it still lists the numbers it leaves out, and does not say the system has everything', () => {
+    const t = text(preview(plan({ known: 4784, doubt: full.doubt })));
+    expect(t).toContain('ไม่มีอะไรใหม่ในไฟล์นี้');
+    expect(t).not.toContain('ครบแล้ว');
+    expect(t).toContain('ดูเบอร์และอีเมลที่ไม่ใส่ 1 รายการ');
+    expect(t).toContain('02-000-9999');
+  });
+  it('says so of a certificate without a number', () => {
+    expect(text(preview(plan({ wait: [row('บริษัท ไม่มีเลขที่ จำกัด', '')] })))).toContain('บริษัท ไม่มีเลขที่ จำกัด ไม่มีเลขที่ใบรับรอง · อนุมัติ 23 ธ.ค. 2569');
+  });
 });
 
 describe('the daily TGO file card', () => {

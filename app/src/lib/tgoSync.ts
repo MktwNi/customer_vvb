@@ -166,6 +166,12 @@ const be2iso = (s: string) => {
 // a repeated บริษัท prefix counts once, as a sheet's organisation name is read (core fixName), so both sources key alike
 export const normOrg = (s: string) => String(s || '').trim().replace(/^(บริษัท\s*)+(?=บริษัท)/, '').replace(/\s+/g, '').toLowerCase();
 export const key = (cert: string, org: string) => String(cert || '').replace(/\s+/g, '').toUpperCase() + '|' + normOrg(org);
+/** A certificate's number; '' for what TGO's list has in its place when there is none ("-", a name): nothing with a digit. */
+export const certNo = (cert: string) => (/\d/.test(cert) ? cert : '');
+/** A certificate as a list on screen names it: its number, or without one its web id. */
+export const certName = (it: Pick<TgoItem, 'cert' | 'id'>) => certNo(it.cert) || 'ไม่มีเลขที่ใบรับรอง' + (it.id ? ` (รหัสเว็บ ${it.id})` : '');
+/** What tells one certificate of TGO's list from another: its number and organisation, or without a number its web id. */
+export const listKey = (it: Pick<TgoItem, 'cert' | 'org' | 'id'>) => (it.id && !certNo(it.cert) ? 'id|' + it.id : key(it.cert, it.org));
 
 async function get(url: string, proxy: string) {
   const tries: string[] = [];

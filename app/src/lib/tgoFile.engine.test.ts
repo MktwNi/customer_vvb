@@ -89,6 +89,44 @@ describe('the certificates of a file', () => {
     const made = e.B.companies.find((c) => c.name === NEW)!;
     expect(made.phone).toBe('02-000-1234');
   });
+  const dash = (id: string) => {
+    const r = row(ONE, id);
+    r.it.cert = '-';
+    return r;
+  };
+  it('one without a number whose record has no web id is not brought in a second time: nothing tells the two apart', () => {
+    const e = engine();
+    e.tgo.h1 = { ...dash('').it, st: 'p', gid: null, by: '', at: '', note: '' };
+    e.rebuild();
+    expect(e.tgoFilePlan([dash('9301')])).toMatchObject({ known: 1, wait: [] });
+  });
+  it('two certificates of one organisation without a number are told apart by their web ids', async () => {
+    const e = engine();
+    await e.applyTgoFile(file(dash('9301')));
+    const p = e.tgoFilePlan([dash('9301'), dash('9302')]);
+    expect(p.known).toBe(1);
+    expect(p.wait.map((r) => r.it.id)).toEqual(['9302']);
+  });
+  it('finds a company whose name the registry writes with ำ as two letters', () => {
+    const e = engine();
+    e.base.rows[1][1] = 'บริษัท โรงนํ้าแข็งตัวอย่าง จำกัด';
+    e.rebuild();
+    expect(e.tgoFilePlan([row('บริษัท โรงน้ำแข็งตัวอย่าง จำกัด', '9303')]).accept.map((x) => x.co)).toEqual([2]);
+  });
+  it('gives a waiting certificate the details it lacks, and keeps the ones it has', async () => {
+    const e = engine();
+    const { addr: _a, zip: _z, s3: _s, ...bare } = row(NEW, '9102').it;
+    e.tgo['9102'] = { ...bare, st: 'p', gid: null, by: '', at: '', note: '', fy: 'FY26', s1: 0, s2: 0.4 };
+    e.rebuild();
+    await e.applyTgoFile(file(row(NEW, '9102')));
+    expect(e.tgo['9102']).toMatchObject({ addr: '1 ถนนตัวอย่าง 10110', zip: '10110', fy: 'FY26', s1: 0, s2: 0.4, s3: 0.7 });
+  });
+  it('a day still to come is not the last file\'s: no later file would count as newer', async () => {
+    const e = engine();
+    await e.applyTgoFile({ rows: [row(ONE, '9100')], pulled: '2027-01-30' });
+    expect(e.tgoFile!.d).toBe('2026-12-26');
+    expect(e.tgo['9100'].note).toBe('ดึงจากไฟล์ อบก. 26 ธ.ค. 2569');
+  });
   it('remembers the last file, with what it did', async () => {
     const e = engine();
     expect(e.tgoFile).toBeNull();
@@ -166,5 +204,43 @@ describe('what a person took out stays out', () => {
     e.saveContact(co(e, 1), { phone: co(e, 1).phone, email: co(e, 1).email, web: 'www.example.com', note: 'โทรช่วงเช้า' });
     expect(e.contacts[1]).toMatchObject({ web: 'www.example.com', note: 'โทรช่วงเช้า', line: '@example', at: '2026-12-28T08:00:00.000Z', file: { d: '2026-12-25', at: NOW.toISOString() } });
     expect(e.contacts[1].gone).toBeUndefined();
+  });
+  it('a list of what was taken out that is not one is read as none', async () => {
+    const e = engine();
+    e.contacts[1] = { phone: '081-000-9999', email: '', web: '', note: '', at: '', gone: 'x' as unknown as string[] };
+    e.rebuild();
+    await e.applyTgoFile(f);
+    expect(co(e, 1).phone).toBe('081-000-9999 | 02-000-1234 | 038-000-123');
+  });
+});
+
+describe('a contact form that was open while a file came in', () => {
+  const form = (e: GccEngine) => ({ phone: co(e, 1).phone, email: co(e, 1).email, web: co(e, 1).web, note: '', line: e.contacts[1]?.line || '', fb: e.contacts[1]?.fb || '' });
+  const one = file(row(ONE, '9001', { phones: [src('02-000-1234')] }));
+  const more = file(row(ONE, '9001', { phones: [src('02-000-1234'), src('038-000-123')], emails: [src('sales@example.com')], line: '@example' }));
+  it('keeps what the file added beside what the person typed, and none of it counts as taken out', async () => {
+    const e = engine();
+    await e.applyTgoFile(one);
+    const open = form(e);
+    await e.applyTgoFile(more);
+    e.saveContact(co(e, 1), { ...open, phone: '02-000-1234 | 081-000-9999' }, open);
+    expect(e.contacts[1]).toMatchObject({ phone: '02-000-1234 | 038-000-123 | 081-000-9999', email: 'sales@example.com', line: '@example' });
+    expect(e.contacts[1].gone).toBeUndefined();
+  });
+  it('takes out the number the person took out, and only that one', async () => {
+    const e = engine();
+    await e.applyTgoFile(one);
+    const open = form(e);
+    await e.applyTgoFile(more);
+    e.saveContact(co(e, 1), { ...open, phone: '' }, open);
+    expect(e.contacts[1]).toMatchObject({ phone: '038-000-123', gone: ['020001234'] });
+  });
+  it('writes nothing when the person changed nothing', async () => {
+    const e = engine();
+    const open = form(e);
+    await e.applyTgoFile(more);
+    const before = JSON.stringify(e.contacts);
+    e.saveContact(co(e, 1), { ...open }, open);
+    expect(JSON.stringify(e.contacts)).toBe(before);
   });
 });

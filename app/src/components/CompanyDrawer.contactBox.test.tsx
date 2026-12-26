@@ -52,6 +52,11 @@ describe('the contacts of a company page', () => {
     expect(html).not.toContain('href="javascript');
     expect(html).not.toMatch(/<a [^>]*>LINE/);
   });
+  it('an address, or a LINE name that is no link, wraps inside the box instead of running past its edge on a phone', () => {
+    const { html } = box({ email: 'a.very.long.address@example.com', line: 'a_very_long_name_that_is_no_id' });
+    expect(html).toMatch(/style="[^"]*overflow-wrap:anywhere[^"]*">a\.very\.long\.address@example\.com</);
+    expect(html).toMatch(/style="[^"]*overflow-wrap:anywhere[^"]*">LINE a_very_long_name_that_is_no_id</);
+  });
   it('says where a number or an address of a file was found, beside it; the registry\'s own has none', () => {
     const { text } = box({ phone: '0-2000-3333 | 02-000-1234', email: 'info@example.com', file: FILE });
     expect(text).toContain('0-2000-3333 02-000-1234 เว็บบริษัท');
@@ -65,6 +70,13 @@ describe('the contacts of a company page', () => {
   it('contacts a person edited say so, with the note, and the file after it', () => {
     const { text } = box({ phone: '02-000-1234', note: 'คุณบี', at: '2026-12-27T08:00:00Z', file: FILE });
     expect(text).toContain('แก้ไขด้วยตนเอง 27 ธ.ค. 2569 · คุณบี · เพิ่มจากไฟล์ อบก. 25 ธ.ค. 2569');
+  });
+  it('the day of an edit is the day here, not in London', () => {
+    const at = new Date(2026, 11, 27, 0, 30).toISOString(); // half past midnight on the 27th, local time
+    expect(box({ phone: '02-000-1234', at }).text).toContain('แก้ไขด้วยตนเอง 27 ธ.ค. 2569');
+  });
+  it('a record that does not say where its numbers were found still shows them', () => {
+    expect(box({ phone: '02-000-1234', file: { d: '2026-12-25', at: '' } as ContactEdit['file'] }).text).toContain('02-000-1234');
   });
   it('a company with only a LINE id does not say it has no contacts', () => {
     expect(box({ phone: '', line: '@example', file: FILE }).text).not.toContain('ยังไม่มีเบอร์โทร');

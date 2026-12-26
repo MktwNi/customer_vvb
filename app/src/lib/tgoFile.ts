@@ -13,51 +13,20 @@
  *    another's), and listed.
  * The contacts are for the signed-in team only: they are saved to the team's records, never to the web's public files.
  */
+import { contactKeys, emailKey, httpUrl, lineHref, phoneKey, phoneText, socialHref, type ContactField, type ContactValues } from './contact';
+import { joinAm } from './core';
+import { isDay } from './dateRange';
 import { fmtN } from './format';
 import { SHEET_FILE, branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
-import { dateOf, idOf, key, provName, type TgoItem } from './tgoSync';
+import { certNo, dateOf, idOf, listKey, provName, type TgoItem } from './tgoSync';
 
 /** A value and where the file says it was found ("เว็บบริษัท", "เว็บหางาน", …; '' when it does not say). */
 export interface Src { v: string; src: string }
 export interface FileContact { phones: Src[]; emails: Src[]; web: string; line: string; fb: string }
 /** One certificate of the file; `ct`: its organisation's contacts, null when none were found. */
 export interface FileRow { rowNo: number; it: TgoItem; ct: FileContact | null }
-/** `pulled`: the day the file's data was taken from TGO's site (ISO); `skipped`: rows with no number or no organisation. */
+/** `pulled`: the day the file's data was taken from TGO's site (ISO); `skipped`: rows that name no organisation. */
 export interface TgoFile { rows: FileRow[]; pulled: string; skipped: number }
-
-/* ---------- numbers and addresses ---------- */
-
-/** A Thai phone number as its digits, however it is written: 9 for a landline (02…, 03…–05…, 07…), 10 for a mobile (06, 08,
- *  09). +66 is 0; an extension and the end of a range ("0-2000-1234-9") are left off. '' when it is not a whole number. */
-export function phoneKey(s: string): string {
-  let d = String(s ?? '').split(/ต่อ|ext\.?|#|x(?=\s*\d)/i)[0].replace(/\D/g, '');
-  if (/^66/.test(d)) d = '0' + d.slice(2).replace(/^0/, '');
-  return /^0[2-57]\d{7}/.exec(d)?.[0] ?? /^0[689]\d{8}/.exec(d)?.[0] ?? '';
-}
-/** A phoneKey as it is written on screen: 02-000-1234, 038-000-123, 081-000-1234. */
-export const phoneText = (k: string) => k.replace(/^(02|0\d\d)(\d{3})(\d+)$/, '$1-$2-$3');
-/** An e-mail address in lower case, to compare; '' when it is not one whole address. */
-export function emailKey(s: string): string {
-  const t = String(s ?? '').trim();
-  return /^[^\s@|,;<>"]+@[^\s@|,;<>"]+\.[^\s@|,;<>".]+$/.test(t) ? t.toLowerCase() : '';
-}
-/** Every number and address a company's contact text holds, as keys ("a | b", "a, b", "a / b"). */
-export const contactKeys = {
-  phones: (s: string) => String(s ?? '').split(/[|,/;\n]/).map(phoneKey).filter(Boolean),
-  emails: (s: string) => String(s ?? '').split(/[|,;\s]/).map(emailKey).filter(Boolean),
-};
-const httpUrl = (s: string) => (/^https?:\/\/[^\s"'<>]+$/i.test(s) && s.length <= 300 ? s : '');
-/** The page of a LINE id ("@example") or LINE link; '' for anything else. */
-export function lineHref(s: string): string {
-  const t = s.trim();
-  if (/^@[\w.-]{2,40}$/.test(t)) return 'https://line.me/R/ti/p/' + encodeURIComponent(t);
-  return /^https:\/\/(lin\.ee|line\.me|page\.line\.me)\//i.test(t) ? httpUrl(t) : '';
-}
-/** The secure link of a Facebook or Instagram page, typed with or without https; '' for anything else. */
-export function socialHref(s: string): string {
-  const t = 'https://' + s.trim().replace(/^https?:\/\//i, '');
-  return /^https:\/\/([\w-]+\.)*(facebook\.com|fb\.com|instagram\.com)\/./i.test(t) ? httpUrl(t) : '';
-}
 
 /* ---------- reading ---------- */
 
@@ -73,10 +42,16 @@ const REQUIRED: Col[] = ['cert', 'org', 'ap', 'ex', 'id'];
 /** The contact search's status of a row whose contacts count (the others: not searched yet, not found, for a person to look at). */
 const FOUND = 'พบ';
 const headKey = (s: string) => s.replace(/\s+/g, '').toLowerCase();
-/** A share the file writes in percent (0.06 is 0.06%) as the fraction the app keeps; null when there is none. */
+/** A share the file writes in percent (0.06 is 0.06%) as the fraction the app keeps; null when there is none, or it cannot
+ *  be one (TGO's list has a few of 1,810% and the like). */
 const share = (s: string) => {
   const n = s === '' ? NaN : Number(s);
-  return isFinite(n) && n >= 0 ? +(n / 100).toFixed(6) : null;
+  return n >= 0 && n <= 100 ? +(n / 100).toFixed(6) : null;
+};
+/** A date of the file (dd/mm/yyyy, Buddhist year) as ISO; '' when it is none, or a day the calendar does not have. */
+const dayOf = (s: string) => {
+  const d = dateOf(s);
+  return isDay(d) ? d : '';
 };
 /** "เว็บบริษัท: www.example.com" → "เว็บบริษัท" */
 const srcOf = (s: string) => s.split(':')[0].trim().slice(0, 30);
@@ -92,18 +67,18 @@ export async function readTgoFile(file: XlsxInput): Promise<TgoFile> {
   const out: TgoFile = { rows: [], pulled: '', skipped: 0 };
   for (const r of grid) {
     if (r.rowNo <= 1) continue;
-    const C = (k: Col) => (at[k] < 0 ? '' : (r.cells[at[k]] || '').replace(/\s+/g, ' ').trim());
+    const C = (k: Col) => (at[k] < 0 ? '' : joinAm(r.cells[at[k]] || '').replace(/\s+/g, ' ').trim());
     const cert = C('cert'), org = C('org'), addr = C('addr'), prov = provName(C('prov'));
-    if (!cert || !org) {
+    if (!org) {
       out.skipped++;
       continue;
     }
-    const pulled = dateOf(C('pulled').split(' ')[0]);
+    const pulled = dayOf(C('pulled').split(' ')[0]);
     if (pulled > out.pulled) out.pulled = pulled;
     out.rows.push({
       rowNo: r.rowNo,
       it: {
-        cert, act: C('act'), org, branch: branchOfName(org), prov, apBE: C('ap'), exBE: C('ex'), ap: dateOf(C('ap')), ex: dateOf(C('ex')), fy: C('fy'), id: idOf(C('id')),
+        cert, act: C('act'), org, branch: branchOfName(org), prov, apBE: C('ap'), exBE: C('ex'), ap: dayOf(C('ap')), ex: dayOf(C('ex')), fy: C('fy'), id: idOf(C('id')),
         addr, zip: /(\d{5})\s*$/.exec(addr)?.[1] ?? '', changwat: prov, ind: C('ind'), size: C('size'), s1: share(C('s1')), s2: share(C('s2')), s3: share(C('s3')),
       },
       ct: C('st') === FOUND ? contactOf(C) : null,
@@ -131,21 +106,10 @@ function contactOf(C: (k: Col) => string): FileContact | null {
 
 /* ---------- adding to what a company has ---------- */
 
-type Field = 'phone' | 'email' | 'web' | 'line' | 'fb';
-/** A company's contacts, a text per field (several numbers or addresses in one, apart by "|"). */
-export type ContactValues = Record<Field, string>;
 /** What a company has now. `gone`: what a person took out of its contacts (phone and e-mail keys, and "web", "line", "fb"). */
 export interface HeldContact extends ContactValues { gone: string[] }
 /** The contacts after an addition: every field's value, the source of each number and address added, and the fields changed. */
-export interface Added extends ContactValues { src: Record<string, string>; f: Field[] }
-
-/** The keys of what the contacts hold: each number and address, and "web", "line", "fb" where there is one. */
-export const valueKeys = (v: ContactValues) => [...contactKeys.phones(v.phone), ...contactKeys.emails(v.email), ...(['web', 'line', 'fb'] as const).filter((f) => v[f].trim())];
-/** The keys of what is in `from` and no longer in `to`: what an edit took out. */
-export function takenOut(from: ContactValues, to: ContactValues): string[] {
-  const left = new Set(valueKeys(to));
-  return [...new Set(valueKeys(from))].filter((k) => !left.has(k));
-}
+export interface Added extends ContactValues { src: Record<string, string>; f: ContactField[] }
 
 /** A file's contacts added to a company's; null when the company has them all, or a person took the rest out. */
 export function addContacts(have: HeldContact, ct: FileContact): Added | null {
@@ -164,8 +128,8 @@ export function addContacts(have: HeldContact, ct: FileContact): Added | null {
     out[f] = [have[f].trim(), ...fresh.map((x) => x.v)].filter(Boolean).join(' | ');
     out.f.push(f);
   };
-  append('phone', ct.phones, phoneKey, contactKeys.phones);
-  append('email', ct.emails, emailKey, contactKeys.emails);
+  append('phone', ct.phones, phoneKey, contactKeys.phone);
+  append('email', ct.emails, emailKey, contactKeys.email);
   (['web', 'line', 'fb'] as const).forEach((f) => {
     if (have[f].trim() || !ct[f] || gone.has(f)) return;
     out[f] = ct[f];
@@ -207,7 +171,7 @@ export interface FileCtx {
   name: (co: number) => string;
   contact: (co: number) => HeldContact;
 }
-export interface ContactAdd { co: number; name: string; from: HeldContact; to: ContactValues; src: Record<string, string>; f: Field[] }
+export interface ContactAdd { co: number; name: string; from: HeldContact; to: ContactValues; src: Record<string, string>; f: ContactField[] }
 /** A value left out: it sits on organisations whose names have nothing in common. */
 export interface Doubt { kind: 'phone' | 'email'; v: string; names: string[] }
 export interface FilePlan {
@@ -228,6 +192,9 @@ export const planText = (p: FilePlan) =>
     p.contacts.length && `เพิ่มข้อมูลติดต่อ ${fmtN(p.contacts.length)} บริษัท`,
   ].filter(Boolean).join(' · ');
 
+/** What to say of a file that brings nothing: that the system has everything only when no number was left out of it. */
+export const nothingText = (p: Pick<FilePlan, 'doubt'>) => 'ไม่มีอะไรใหม่ในไฟล์นี้' + (p.doubt.length ? '' : ' ข้อมูลในระบบครบแล้ว');
+
 export function planTgoFile(rows: FileRow[], ctx: FileCtx): FilePlan {
   const plan: FilePlan = { read: rows.length, known: 0, accept: [], wait: [], contacts: [], doubt: [] };
   const seen = new Set<string>();
@@ -236,10 +203,10 @@ export function planTgoFile(rows: FileRow[], ctx: FileCtx): FilePlan {
   for (const row of rows) {
     const { it, ct } = row;
     const named = ctx.byName(it.org);
-    const k = key(it.cert, it.org);
+    const k = listKey(it);
     if (ctx.known(it)) plan.known++;
     else if (!seen.has(k)) {
-      const whole = /\d/.test(it.cert) && it.ap && it.ex;
+      const whole = certNo(it.cert) && it.ap && it.ap < it.ex;
       if (whole && named.length === 1) plan.accept.push({ row, co: named[0] });
       else plan.wait.push(row);
     }

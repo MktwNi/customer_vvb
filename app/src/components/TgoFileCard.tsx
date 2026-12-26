@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { dtTh, fmtN, isoTh } from '../lib/format';
+import { inTurn } from '../lib/inTurn';
 import { SHEET_FILE, workbookKind } from '../lib/registryXlsx';
-import { readTgoFile, type FilePlan, type FileRow, type TgoFile } from '../lib/tgoFile';
-import type { TgoFileRec } from '../lib/tgoSync';
+import { nothingText, readTgoFile, type FilePlan, type FileRow, type TgoFile } from '../lib/tgoFile';
+import { certName, type TgoFileRec } from '../lib/tgoSync';
 import { Notice } from './ui';
 import { UpdSection } from './UpdSection';
 
@@ -25,9 +26,21 @@ const CertRows = ({ rows }: { rows: FileRow[] }) =>
   rows.map(({ rowNo, it }) => (
     <div role="listitem" key={rowNo + it.id}>
       <span>{it.org}</span>
-      <span className="t-meta">{`${it.cert} · ${it.ap ? 'อนุมัติ ' + isoTh(it.ap) : 'ไม่มีวันที่อนุมัติ'}`}</span>
+      <span className="t-meta">{`${certName(it)} · ${it.ap ? 'อนุมัติ ' + isoTh(it.ap) : 'ไม่มีวันที่อนุมัติ'}`}</span>
     </div>
   ));
+
+/** The numbers and addresses a file has on companies that have nothing to do with each other: in no company, for a person to look at. */
+const LeftOut = ({ doubt }: { doubt: FilePlan['doubt'] }) => (
+  <Fold title={`ดูเบอร์และอีเมลที่ไม่ใส่ ${fmtN(doubt.length)} รายการ`} note="เบอร์หรืออีเมลเดียวกันไปอยู่กับบริษัทที่ชื่อไม่เกี่ยวกัน น่าจะจับคู่ผิดบริษัท จึงไม่ใส่ให้บริษัทไหนเลย">
+    {doubt.map((x) => (
+      <div role="listitem" key={x.kind + x.v}>
+        <span>{x.v}</span>
+        <span className="t-meta">{x.names.join(' · ')}</span>
+      </div>
+    ))}
+  </Fold>
+);
 
 /** What saving a daily TGO file will do, before it is saved: the counts, and every certificate, company and left-out number
  *  under them, folded. */
@@ -35,50 +48,47 @@ export function TgoFilePreview({ plan }: { plan: FilePlan }) {
   const { accept, wait, contacts, doubt } = plan;
   const part = (label: string, v: string) => <span key={label}><span className="t-muted">{label}</span> {nb(v)}</span>;
   const kinds = FIELDS.map(([f, label]) => [label, contacts.filter((x) => x.f.includes(f)).length] as const).filter(([, n]) => n);
-  if (!accept.length && !wait.length && !contacts.length) return <Notice kind="info" role="status">ไม่มีอะไรใหม่ในไฟล์นี้ ข้อมูลในระบบครบแล้ว</Notice>;
+  const news = accept.length + wait.length + contacts.length > 0;
   return (
     <>
-      <div className="upd-sum" role="status">
-        <span>ใบรับรอง</span>
-        <div className="upd-line">
-          {part('เข้าทะเบียนเลย', `${fmtN(accept.length)} ใบ`)}
-          {part('รอตรวจ', `${fmtN(wait.length)} ใบ`)}
-          {part('มีในระบบแล้ว', `${fmtN(plan.known)} ใบ`)}
+      {news ? (
+        <div className="upd-sum" role="status">
+          <span>ใบรับรอง</span>
+          <div className="upd-line">
+            {part('เข้าทะเบียนเลย', `${fmtN(accept.length)} ใบ`)}
+            {part('รอตรวจ', `${fmtN(wait.length)} ใบ`)}
+            {part('มีในระบบแล้ว', `${fmtN(plan.known)} ใบ`)}
+          </div>
+          {contacts.length > 0 && (
+            <>
+              <span>ข้อมูลติดต่อ</span>
+              <div className="upd-line">
+                {part('เพิ่มให้', `${fmtN(contacts.length)} บริษัท`)}
+                {kinds.map(([label, n]) => part(label, fmtN(n)))}
+              </div>
+            </>
+          )}
         </div>
-        {contacts.length > 0 && (
-          <>
-            <span>ข้อมูลติดต่อ</span>
-            <div className="upd-line">
-              {part('เพิ่มให้', `${fmtN(contacts.length)} บริษัท`)}
-              {kinds.map(([label, n]) => part(label, fmtN(n)))}
-            </div>
-          </>
-        )}
-      </div>
-      <div className="upd-folds">
-        {accept.length > 0 && <Fold title="ดูใบที่เข้าทะเบียนเลย"><CertRows rows={accept.map((x) => x.row)} /></Fold>}
-        {wait.length > 0 && <Fold title="ดูใบที่รอตรวจ"><CertRows rows={wait} /></Fold>}
-        {contacts.length > 0 && (
-          <Fold title="ดูข้อมูลติดต่อที่จะเพิ่ม">
-            {contacts.map((x) => (
-              <div role="listitem" key={x.co}>
-                <span>{x.name}</span>
-                {FIELDS.filter(([f]) => x.f.includes(f)).map(([f, label]) => <span key={f} className="t-meta">{`${label}: ${x.from[f] && `เดิม ${x.from[f]} เป็น `}${x.to[f]}`}</span>)}
-              </div>
-            ))}
-          </Fold>
-        )}
-        {doubt.length > 0 && (
-          <Fold title={`ดูเบอร์และอีเมลที่ไม่ใส่ ${fmtN(doubt.length)} รายการ`} note="เบอร์หรืออีเมลเดียวกันไปอยู่กับบริษัทที่ชื่อไม่เกี่ยวกัน น่าจะจับคู่ผิดบริษัท จึงไม่ใส่ให้บริษัทไหนเลย">
-            {doubt.map((x) => (
-              <div role="listitem" key={x.kind + x.v}>
-                <span>{x.v}</span>
-                <span className="t-meta">{x.names.join(' · ')}</span>
-              </div>
-            ))}
-          </Fold>
-        )}
-      </div>
+      ) : (
+        <Notice kind="info" role="status">{nothingText(plan)}</Notice>
+      )}
+      {(news || doubt.length > 0) && (
+        <div className="upd-folds">
+          {accept.length > 0 && <Fold title="ดูใบที่เข้าทะเบียนเลย"><CertRows rows={accept.map((x) => x.row)} /></Fold>}
+          {wait.length > 0 && <Fold title="ดูใบที่รอตรวจ"><CertRows rows={wait} /></Fold>}
+          {contacts.length > 0 && (
+            <Fold title="ดูข้อมูลติดต่อที่จะเพิ่ม">
+              {contacts.map((x) => (
+                <div role="listitem" key={x.co}>
+                  <span>{x.name}</span>
+                  {FIELDS.filter(([f]) => x.f.includes(f)).map(([f, label]) => <span key={f} className="t-meta">{`${label}: ${x.from[f] && `เดิม ${x.from[f]} เป็น `}${x.to[f]}`}</span>)}
+                </div>
+              ))}
+            </Fold>
+          )}
+          {doubt.length > 0 && <LeftOut doubt={doubt} />}
+        </div>
+      )}
     </>
   );
 }
@@ -114,34 +124,41 @@ export function TgoFileCard({ given }: { given?: { f: File } | null }) {
   const news = !!plan && plan.accept.length + plan.wait.length + plan.contacts.length > 0;
   const wait = pick ? e.tgoFileWait() : '';
 
-  async function open(f: File) {
-    setMsg(null);
-    setPick(null);
-    setBusy('กำลังอ่านไฟล์…');
-    try {
+  // reading and saving go one at a time, in the order asked for: a file picked meanwhile (here, or at the page's other Excel
+  // block) waits its turn, and what is shown is the last one asked for
+  const [turn] = useState(inTurn);
+  function run(label: string, job: () => Promise<void>, failed = '') {
+    setBusy(label);
+    void turn(async () => {
+      setMsg(null);
+      setBusy(label);
+      try {
+        await job();
+      } catch (x) {
+        setMsg({ ok: false, t: failed + ((x as Error)?.message || String(x)) });
+      }
+      setBusy('');
+    });
+  }
+  const open = (f: File) =>
+    run('กำลังอ่านไฟล์…', async () => {
+      setPick(null);
       const { kind, names } = await workbookKind(f);
       if (kind !== 'tgo') throw new Error(`ไฟล์นี้ไม่ใช่รายชื่อองค์กร CFO ของ อบก. (ไม่มีชีต ${SHEET_FILE} พบชีต ${names.join(', ')})`);
       const file = await readTgoFile(f);
       if (!file.rows.length) throw new Error(`ชีต ${SHEET_FILE} ในไฟล์นี้ไม่มีใบรับรอง`);
       setPick({ name: f.name, file });
-    } catch (x) {
-      setMsg({ ok: false, t: (x as Error)?.message || String(x) });
-    }
-    setBusy('');
-  }
-  async function save() {
-    if (!pick) return;
-    setMsg(null);
-    setBusy('กำลังบันทึก…');
-    const r = await e.applyTgoFile(pick.file);
-    setBusy('');
-    if (r.ok) setPick(null); // (not saved: the file stays, to try again)
-    setMsg({ ok: r.ok, t: r.msg });
-  }
+    });
+  const save = (file: TgoFile) =>
+    run('กำลังบันทึก…', async () => {
+      const r = await e.applyTgoFile(file);
+      if (r.ok) setPick(null); // (not saved: the file stays, to try again)
+      setMsg({ ok: r.ok, t: r.msg });
+    }, 'บันทึกไม่สำเร็จ ');
   useEffect(() => {
     if (!given) return;
     document.getElementById('tgo-file')?.focus();
-    void open(given.f);
+    open(given.f);
   }, [given]);
 
   return (
@@ -152,7 +169,7 @@ export function TgoFileCard({ given }: { given?: { f: File } | null }) {
       action={
         <>
           <button type="button" className="btn" style={{ flex: 'none' }} disabled={!!busy} onClick={() => input.current?.click()}>เลือกไฟล์ .xlsx</button>
-          <input ref={input} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void open(f); }} />
+          <input ref={input} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) open(f); }} />
         </>
       }
       more={
@@ -169,10 +186,10 @@ export function TgoFileCard({ given }: { given?: { f: File } | null }) {
         <div className="upd-pick">
           <span className="t-name">{`${pick.name} · ข้อมูลวันที่ ${isoTh(pick.file.pulled)} · ${fmtN(plan.read)} ใบ`}</span>
           <TgoFilePreview plan={plan} />
-          {pick.file.skipped > 0 && <span className="t-meta">{`ข้าม ${fmtN(pick.file.skipped)} แถวที่ไม่มีเลขที่ใบรับรองหรือชื่อองค์กร`}</span>}
+          {pick.file.skipped > 0 && <span className="t-meta">{`ข้าม ${fmtN(pick.file.skipped)} แถวที่ไม่มีชื่อองค์กร`}</span>}
           {news && wait && <span className="t-meta">{wait}</span>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            {news && <button type="button" onClick={() => void save()} disabled={!!wait || !!busy} className="btn pri sm">บันทึกเข้าระบบ</button>}
+            {news && <button type="button" onClick={() => save(pick.file)} disabled={!!wait || !!busy} className="btn pri sm">บันทึกเข้าระบบ</button>}
             <button type="button" onClick={() => setPick(null)} disabled={!!busy} className="quiet">{news ? 'ยกเลิก' : 'ปิด'}</button>
           </div>
         </div>

@@ -15,6 +15,9 @@ export const dataUrl = (p: string) => `${import.meta.env.BASE_URL}data/${p}`;
 
 /** "บริษัท บริษัท X" → "บริษัท X", collapse whitespace. */
 export const fixName = (s: unknown) => String(s || '').replace(/^(บริษัท\s*)+(?=บริษัท)/, '').replace(/\s+/g, ' ').trim();
+/** "ํ" and "า" typed as two letters, as some lists have them, as the one letter "ำ" they look like. `norm` leaves them: the
+ *  team's records keep its keys. */
+export const joinAm = (s: string) => s.replace(/\u0E4D([\u0E48-\u0E4B]?)\u0E32/g, '$1\u0E33');
 /** Name key for duplicate detection: strips legal-form words, branch notes and punctuation. */
 export const norm = (s: unknown) =>
   String(s || '')

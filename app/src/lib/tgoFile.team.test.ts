@@ -105,6 +105,19 @@ const FILE = { pulled: '2026-12-25', rows: [row(ONE, '9100', { phones: [src('02-
 const co = (t: Tab, id: number) => t.e.B.byId.get(id)!;
 const form = (t: Tab, id: number, over: object) => ({ phone: co(t, id).phone, email: co(t, id).email, web: co(t, id).web, note: t.e.contacts[id]?.note || '', line: t.e.contacts[id]?.line || '', fb: '', ...over });
 
+/** `fn` runs once this browser has read the team's data next, before it writes: a teammate's change it has not seen. */
+function afterNextRead(t: Tab, fn: () => Promise<unknown>) {
+  const post = t.raw.transport;
+  t.raw.transport = async (u, body) => {
+    const r = await post(u, body);
+    if (body.action === 'pull') {
+      t.raw.transport = post;
+      await fn();
+    }
+    return r;
+  };
+}
+
 describe('team mode: the daily file', () => {
   it('one account saves it and everyone has its certificates, contacts and date; a viewer reads them and cannot save one', async () => {
     const L = await lead();
@@ -156,6 +169,54 @@ describe('team mode: the daily file', () => {
     await L.e.applyTgoFile(two);
     await settle(A);
     for (const t of [L, A]) expect(t.e.contacts[1]).toMatchObject({ phone: '', email: '', line: '@example', gone: expect.arrayContaining(['020001234', 'info@example.com']) });
+  });
+  const NUMBERS = { pulled: '2026-12-25', rows: [row(ONE, '9100', { phones: [src('02-000-1234')] })] };
+  const MORE = { pulled: '2026-12-26', rows: [row(ONE, '9100', { phones: [src('02-000-1234'), src('038-000-123')], web: 'https://www.example.com', line: '@example' })] };
+  it('a teammate\'s change that lands while a file is being saved stands: the file adds to it, and puts back nothing they took out', async () => {
+    const L = await lead();
+    const A = await member(L, 'aek', 'เอก', 'sales');
+    await L.e.applyTgoFile(NUMBERS);
+    await settle(L, A);
+    vi.setSystemTime(new Date('2026-12-26T09:00:00Z'));
+    afterNextRead(L, async () => {
+      A.e.saveContact(co(A, 1), form(A, 1, { phone: '081-000-9999', line: '@team', note: 'คุณบี' }));
+      await A.e.teamSyncNow();
+      vi.setSystemTime(new Date('2026-12-26T09:01:00Z')); // the file is saved after it
+    });
+    expect((await L.e.applyTgoFile(MORE)).ok).toBe(true);
+    await settle(L, A);
+    for (const t of [L, A])
+      expect(t.e.contacts[1]).toMatchObject({
+        phone: '081-000-9999 | 038-000-123', web: 'https://www.example.com', line: '@team', note: 'คุณบี', gone: ['020001234'], at: '2026-12-26T09:00:00.000Z',
+        file: { d: '2026-12-26', src: { '020001234': 'เว็บบริษัท', '038000123': 'เว็บบริษัท' } },
+      });
+  });
+  it('a change made without a connection keeps the numbers a file added meanwhile', async () => {
+    const L = await lead();
+    const A = await member(L, 'aek', 'เอก', 'sales');
+    await L.e.applyTgoFile(NUMBERS);
+    await settle(L, A);
+    A.off = true;
+    A.e.saveContact(co(A, 1), form(A, 1, { phone: '02-000-1234 | 081-000-9999' }));
+    A.e.saveContact(co(A, 1), form(A, 1, { phone: '02-000-1234 ต่อ 5 | 081-000-8888' }));
+    await L.e.applyTgoFile(MORE);
+    A.off = false;
+    await settle(A, L);
+    for (const t of [L, A]) expect(t.e.contacts[1]).toMatchObject({ phone: '02-000-1234 ต่อ 5 | 038-000-123 | 081-000-8888', line: '@example', gone: ['0810009999'] });
+  });
+  it('an edit of a company whose file numbers are still to be sent goes with them, on a teammate\'s change', async () => {
+    const L = await lead();
+    const A = await member(L, 'aek', 'เอก', 'sales');
+    await L.e.applyTgoFile(NUMBERS);
+    await settle(L, A);
+    afterNextRead(L, async () => (L.off = true)); // the connection drops before anything is sent
+    expect((await L.e.applyTgoFile(MORE)).msg).toMatch(/จะส่งให้ทีมเองเมื่อเชื่อมต่อได้$/);
+    L.e.saveContact(co(L, 1), form(L, 1, { phone: '02-000-1234 | 081-000-7777' }));
+    A.e.saveContact(co(A, 1), form(A, 1, { phone: '02-000-1234 | 081-000-9999' }));
+    await A.e.teamSyncNow();
+    L.off = false;
+    await settle(L, A);
+    for (const t of [L, A]) expect(t.e.contacts[1]).toMatchObject({ phone: '02-000-1234 | 081-000-9999 | 081-000-7777', line: '@example', web: 'https://www.example.com', gone: ['038000123'] });
   });
   it('saves nothing without the team\'s latest data', async () => {
     const L = await lead();

@@ -10,7 +10,7 @@ import { CO_PHONE } from './privateData';
 import { json } from './registryXlsx.engine.helpers';
 import { memoryStore } from './storage';
 import type { Role } from './teamSync';
-import { dailyRun, type DailyOpts } from './tgoDaily';
+import { dailyRun, siteRegistry, type DailyOpts } from './tgoDaily';
 import type { FileContact, FileRow } from './tgoFile';
 import type { Dataset } from './types';
 
@@ -165,6 +165,20 @@ describe('the daily run', () => {
     expect((await look()).tgoFile!.d).toBe('2026-12-26');
   });
 
+  it('stops at a file that does not say its day, or says one still to come', async () => {
+    expect(await run({ file: { ...FILE, pulled: '' } })).toMatchObject({ ok: false, saved: false, msg: 'ไม่พบวันที่ดึงข้อมูลในไฟล์นี้ จึงยังไม่ได้บันทึก ให้เปิดไฟล์นี้ดูในหน้าอัปเดตข้อมูลก่อน' });
+    expect(await run({ file: { ...FILE, pulled: '2999-01-30' } })).toMatchObject({ ok: false, saved: false, msg: 'วันที่ดึงข้อมูลในไฟล์นี้ (30 ม.ค. 3542) ยังมาไม่ถึง จึงยังไม่ได้บันทึก ให้เปิดไฟล์นี้ดูในหน้าอัปเดตข้อมูลก่อน' });
+    expect(wrote()).toEqual([]);
+  });
+
+  it('a last file dated a day still to come does not keep today\'s out', async () => {
+    const L = await look();
+    (L as unknown as { op(k: string, v: unknown): void }).op('tgo/_file', { ...L.tgoFile, d: '2999-01-30' });
+    await L.teamSyncNow();
+    expect(await run()).toMatchObject({ ok: true, saved: true });
+    expect((await look()).tgoFile!.d).toBe('2026-12-25');
+  });
+
   it('the same file again brings what a person has let in since', async () => {
     await run();
     const L = await look();
@@ -230,4 +244,26 @@ it('the daily run stops when the registry\'s phones are not in the team\'s data:
   await account(DAILY_USER, 'sales', 'robot-pass-123');
   expect(await run()).toMatchObject({ ok: false, saved: false, msg: 'ข้อมูลของทีมยังไม่มีเบอร์โทรของทะเบียน จึงยังไม่ได้บันทึก ให้ผู้ดูแลดูการ์ด "เบอร์โทรและอีเมลของทะเบียน" ในหน้าอัปเดตข้อมูลก่อน' });
   expect(wrote()).toEqual([]);
+});
+
+describe('the registry as the site has it', () => {
+  const answer = (files: Record<string, unknown>) => async (url: string) => {
+    const f = url.split('/').at(-1)!;
+    return { ok: f in files, status: f in files ? 200 : 404, json: async () => files[f] } as Response;
+  };
+  it('is its two files, as the app loads them', async () => {
+    const r = await siteRegistry('https://example.com/data/', answer({ 'gcc.json': { asOf: base.asOf, dicts: base.dicts, rows: base.rows }, 'gcc-certs.json': { dicts: base.cdicts, rows: [] } }));
+    expect(r).toEqual({ asOf: base.asOf, dicts: base.dicts, rows: base.rows, cdicts: base.cdicts, certs: [], source: 'file' });
+  });
+  it('is not a file that is missing or holds no companies: nothing is saved on such a one', async () => {
+    const c = { dicts: base.cdicts, rows: [] };
+    await expect(siteRegistry('https://example.com/data/', answer({ 'gcc-certs.json': c }))).rejects.toThrow('อ่านทะเบียนของเว็บไม่ได้ (gcc.json 404)');
+    for (const g of [{}, { rows: [] }, { error: 'x' }, null]) await expect(siteRegistry('https://example.com/data/', answer({ 'gcc.json': g, 'gcc-certs.json': c }))).rejects.toThrow('อ่านทะเบียนของเว็บไม่ได้ (gcc.json ไม่มีรายชื่อบริษัท)');
+    await expect(siteRegistry('https://example.com/data/', answer({ 'gcc.json': { asOf: '', dicts: base.dicts, rows: base.rows }, 'gcc-certs.json': {} }))).rejects.toThrow('อ่านทะเบียนของเว็บไม่ได้ (gcc-certs.json ไม่มีรายการใบรับรอง)');
+  });
+  it('says so when the site does not answer', async () => {
+    const dead = (e: Error) => () => Promise.reject(e);
+    await expect(siteRegistry('https://example.com/data/', dead(new DOMException('x', 'TimeoutError')))).rejects.toThrow('อ่านทะเบียนของเว็บไม่ได้ (gcc.json ไม่ตอบกลับใน 60 วินาที)');
+    await expect(siteRegistry('https://example.com/data/', dead(new TypeError('fetch failed')))).rejects.toThrow('อ่านทะเบียนของเว็บไม่ได้ (gcc.json เชื่อมต่อไม่ได้)');
+  });
 });

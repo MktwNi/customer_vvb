@@ -17,7 +17,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, String(v)), removeItem: (k: string) => void ls.delete(k) },
 });
-const [{ DAILY_USER, HOME_TEAM_URL, UAT_TEAM_URL }, { dailyRun }, { readTgoFile }] = await Promise.all([
+const [{ DAILY_USER, HOME_TEAM_URL, UAT_TEAM_URL }, { dailyRun, siteRegistry }, { readTgoFile }] = await Promise.all([
   import('../src/lib/constants'), import('../src/lib/tgoDaily'), import('../src/lib/tgoFile'),
 ]);
 
@@ -35,14 +35,10 @@ async function main(): Promise<Pick<DailyResult, 'ok' | 'msg'>> {
   if (!a.file) return no('ระบุไฟล์ด้วย --file');
   const pass = process.env.GCC_TGO_PASS;
   if (!pass) return no(`ยังไม่มีรหัสผ่านของบัญชี ${DAILY_USER} ให้ใส่ค่า GCC_TGO_PASS ในการตั้งค่า environment`);
-  const get = async (f: string) => {
-    const r = await fetch(site.data + f);
-    if (!r.ok) throw new Error(`${f} ${r.status}`);
-    return r.json();
-  };
-  const file = await readTgoFile(new Uint8Array(await readFile(a.file)));
-  const [g, c] = await Promise.all([get('gcc.json'), get('gcc-certs.json')]);
-  return dailyRun({ base: { asOf: g.asOf, dicts: g.dicts, rows: g.rows, cdicts: c.dicts, certs: c.rows, source: 'file' }, url: site.url, user: DAILY_USER, pass, file, dry: a.dry });
+  const bytes = await readFile(a.file).catch(() => null);
+  if (!bytes) return no('เปิดไฟล์ไม่ได้: ' + a.file);
+  const file = await readTgoFile(new Uint8Array(bytes));
+  return dailyRun({ base: await siteRegistry(site.data), url: site.url, user: DAILY_USER, pass, file, dry: a.dry });
 }
 
 const r = await main().catch((e: unknown) => ({ ok: false, msg: 'ทำไม่สำเร็จ: ' + ((e as Error)?.message || e) }));

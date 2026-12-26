@@ -4,10 +4,10 @@
  * (engine.applyTgoFile); what a person would stop at in the preview there, this stops at and says.
  */
 import { GccEngine } from './engine';
-import { fmtN, isoTh, todayISO } from './format';
+import { fmtN, isoTh, thaiToday } from './format';
 import { kv, memoryStore } from './storage';
 import { errText, type Transport } from './teamSync';
-import { planText, type FilePlan, type TgoFile } from './tgoFile';
+import { nothingText, planText, type FilePlan, type TgoFile } from './tgoFile';
 import type { Dataset } from './types';
 
 export interface DailyOpts {
@@ -63,12 +63,37 @@ function brief(p: FilePlan): PlanBrief {
   };
 }
 
+/** How long the site may take for one of its files. */
+const SITE_WAIT = 60_000;
+/** The registry as a site has it, from its data folder (core.loadBase is the app's own way): refused when a file does not come,
+ *  or holds no list. On a registry that is not whole every certificate looks new, and a contact would go over the numbers there. */
+export async function siteRegistry(data: string, ask: (url: string, init: RequestInit) => Promise<Response> = fetch): Promise<Dataset> {
+  const get = async (f: string, none: string, ok: (v: { rows?: unknown } | null) => boolean) => {
+    const no = (why: unknown) => new Error(`อ่านทะเบียนของเว็บไม่ได้ (${f} ${why})`);
+    const lost = (e: unknown) => Promise.reject(no((e as Error)?.name === 'TimeoutError' ? `ไม่ตอบกลับใน ${SITE_WAIT / 1000} วินาที` : 'เชื่อมต่อไม่ได้'));
+    const r = await ask(data + f, { signal: AbortSignal.timeout(SITE_WAIT) }).catch(lost);
+    if (!r.ok) throw no(r.status);
+    const v = await r.json().catch((e: unknown) => (e instanceof SyntaxError ? null : lost(e)));
+    if (!ok(v)) throw no(none);
+    return v;
+  };
+  const [g, c] = await Promise.all([
+    get('gcc.json', 'ไม่มีรายชื่อบริษัท', (v) => Array.isArray(v?.rows) && v.rows.length > 0),
+    get('gcc-certs.json', 'ไม่มีรายการใบรับรอง', (v) => Array.isArray(v?.rows)),
+  ]);
+  return { asOf: g.asOf, dicts: g.dicts, rows: g.rows, cdicts: c.dicts, certs: c.rows, source: 'file' };
+}
+
 /** Signs in, saves the file, signs out. Needs a `localStorage` (the engine keeps its session there). */
 export async function dailyRun(o: DailyOpts): Promise<DailyResult> {
   const { file, user } = o;
   const end = (msg: string, r: Partial<DailyResult> = {}): DailyResult => ({ ok: false, saved: false, msg, file: { pulled: file.pulled, rows: file.rows.length, skipped: file.skipped }, ...r });
   const pause = () => new Promise<void>((r) => setTimeout(r, o.pause ?? 10_000));
   if (!file.rows.length) return end('ไม่พบใบรับรองในไฟล์นี้');
+  // the day says which file is the newest: without a true one, nothing here can tell an old file from a new one
+  const today = thaiToday(), look = 'จึงยังไม่ได้บันทึก ให้เปิดไฟล์นี้ดูในหน้าอัปเดตข้อมูลก่อน';
+  if (!file.pulled) return end('ไม่พบวันที่ดึงข้อมูลในไฟล์นี้ ' + look);
+  if (file.pulled > today) return end(`วันที่ดึงข้อมูลในไฟล์นี้ (${isoTh(file.pulled)}) ยังมาไม่ถึง ${look}`);
   const e = new GccEngine();
   e.homeTeam = '';
   e.store = memoryStore(); // nothing of an earlier run
@@ -95,8 +120,8 @@ export async function dailyRun(o: DailyOpts): Promise<DailyResult> {
     if (!phones.pub && !phones.team) return end('ข้อมูลของทีมยังไม่มีเบอร์โทรของทะเบียน จึงยังไม่ได้บันทึก ให้ผู้ดูแลดูการ์ด "เบอร์โทรและอีเมลของทะเบียน" ในหน้าอัปเดตข้อมูลก่อน');
 
     const plan = e.tgoFilePlan(file.rows), fresh = plan.accept.length + plan.wait.length;
-    if (fresh > plan.read * NEW_MAX) return end(`ใบรับรองใหม่ ${fmtN(fresh)} ใบจาก ${fmtN(plan.read)} ใบในไฟล์ มากผิดปกติ จึงยังไม่ได้บันทึก ให้เปิดไฟล์นี้ดูในหน้าอัปเดตข้อมูลก่อน`, { plan: brief(plan) });
-    const day = file.pulled || todayISO(), last = e.tgoFile?.d ?? '';
+    if (fresh > plan.read * NEW_MAX) return end(`ใบรับรองใหม่ ${fmtN(fresh)} ใบจาก ${fmtN(plan.read)} ใบในไฟล์ มากผิดปกติ ${look}`, { plan: brief(plan) });
+    const day = file.pulled, saved = e.tgoFile?.d ?? '', last = saved <= today ? saved : '';
     if (day < last) return end(`ไฟล์วันที่ ${isoTh(day)} เก่ากว่าไฟล์ล่าสุดในระบบ (${isoTh(last)}) จึงไม่ได้บันทึก`, { ok: true, plan: brief(plan) });
     if (day === last && !planText(plan)) return end(`ไฟล์วันที่ ${isoTh(day)} เข้าระบบแล้ว ไม่มีอะไรใหม่`, { ok: true, plan: brief(plan) });
     if (o.dry) return end('ลองดูอย่างเดียว ยังไม่ได้บันทึก: ' + (planText(plan) || 'ไม่มีอะไรใหม่'), { ok: true, plan: brief(plan) });
@@ -109,7 +134,7 @@ export async function dailyRun(o: DailyOpts): Promise<DailyResult> {
     }
     if (e.teamPendingN) return end(`ส่งเข้าข้อมูลของทีมไม่ครบ เหลือ ${fmtN(e.teamPendingN)} รายการ รอบถัดไปจะใส่ส่วนที่เหลือให้เอง`, { plan: brief(r.plan) });
     const done = planText(r.plan);
-    return end(done ? 'บันทึกแล้ว ' + done : 'ไม่มีอะไรใหม่ในไฟล์นี้ ข้อมูลในระบบครบแล้ว', { ok: true, saved: true, plan: brief(r.plan) });
+    return end(done ? 'บันทึกแล้ว ' + done : nothingText(r.plan), { ok: true, saved: true, plan: brief(r.plan) });
   } finally {
     await e.teamLogout().catch(() => {});
     e.dispose();

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent, type R
 import { useApp, useEngineVersion, type DetailTab } from '../state';
 import { CST, LOG_RESULTS, STG, stageOf } from '../lib/constants';
 import { OFFER_RESULT, OFFER_TEXT, OFFER_TYPE, offerOf } from '../lib/offer';
-import { dmTh, dtTh, fmtN, gccCode, isoTh, localDay, money, telHref, todayISO, ymTh } from '../lib/format';
+import { dmTh, dtTh, fmtN, gccCode, isoTh, localDay, money, stampTh, telHref, todayISO, ymTh } from '../lib/format';
 import type { Cert, Company, ContactForm, Detail, LogEntry, StageKey } from '../lib/types';
 import { ACT_TH, actsOf, dealMoney, fmtMoney, jobYearOf, lastContact, stepLabel, stepOf, trackerStatus, type Deal, type DealAct } from '../lib/sales';
 import { QUOTE_STAGE } from '../lib/steps';
@@ -21,11 +21,13 @@ import { jobServices, jointOf, jointRole } from '../lib/sales';
 import { JobSvc } from './SvcChips';
 import { jointHead, jointLine } from '../lib/joint';
 import { followContact, followIdsOf } from '../lib/follow';
-import { emailKey, lineHref, phoneKey, socialHref } from '../lib/tgoFile';
+import { emailKey, lineHref, phoneKey, socialHref } from '../lib/contact';
 
 const box: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 };
 const field: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' };
 const webLink: CSSProperties = { alignSelf: 'flex-start', fontSize: 14, wordBreak: 'break-all' };
+/** A contact shown whole: it breaks only where it would run past the box (a long address on a phone). */
+const wraps: CSSProperties = { fontSize: 14, overflowWrap: 'anywhere' };
 /** A card's title (16/500 ink). */
 const H = ({ children }: { children: string }) => <h3 className="card-t">{children}</h3>;
 /** The colour of a status word: ok / warn / bad, else ink. */
@@ -188,7 +190,7 @@ export function CompanyDrawer() {
   const ce = c.cEdited;
   // whose the contacts are: a person's (the record's time is theirs), else the registry's; then the TGO file that added to them
   const ctSrc = [
-    ce && ce.at !== ce.file?.at ? `แก้ไขด้วยตนเอง ${isoTh(ce.at.slice(0, 10))}` : D.ct[c.ct] ? 'แหล่งข้อมูลติดต่อ: ' + D.ct[c.ct] : '',
+    ce && ce.at !== ce.file?.at ? `แก้ไขด้วยตนเอง ${stampTh(ce.at)}` : D.ct[c.ct] ? 'แหล่งข้อมูลติดต่อ: ' + D.ct[c.ct] : '',
     ce?.note,
     ce?.file && `เพิ่มจากไฟล์ อบก. ${isoTh(ce.file.d)}`,
   ].filter(Boolean).join(' · ');
@@ -196,8 +198,8 @@ export function CompanyDrawer() {
   /** A number or an address, with where a file says it was found. */
   const reach = (t: string, href: string, k: string) => (
     <span key={t} style={{ display: 'flex', gap: '0 10px', flexWrap: 'wrap', alignItems: 'baseline' }}>
-      <a href={href} className="hv-tx" style={{ fontSize: 14 }}>{t}</a>
-      {ce?.file?.src[k] && <span className="t-meta">{ce.file.src[k]}</span>}
+      <a href={href} className="hv-tx" style={wraps}>{t}</a>
+      {ce?.file?.src?.[k] && <span className="t-meta">{ce.file.src[k]}</span>}
     </span>
   );
   const r = c.rndR;
@@ -306,8 +308,8 @@ export function CompanyDrawer() {
                 {ph.map((t) => reach(t, telHref(t), phoneKey(t)))}
                 {em.map((t) => reach(t, 'mailto:' + t, emailKey(t)))}
                 {c.web && <a href={/^https?:\/\//.test(c.web) ? c.web : 'https://' + c.web} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{c.web}</a>}
-                {lineUrl ? <a href={lineUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{`LINE ${line.replace(/^https:\/\//, '')}`}</a> : line && <span style={{ fontSize: 14 }}>{`LINE ${line}`}</span>}
-                {fbUrl ? <a href={fbUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{fbUrl.replace(/^https:\/\/(www\.)?|\/$/g, '')}</a> : fb && <span style={{ fontSize: 14 }}>{`Facebook ${fb}`}</span>}
+                {lineUrl ? <a href={lineUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{`LINE ${line.replace(/^https:\/\//, '')}`}</a> : line && <span style={wraps}>{`LINE ${line}`}</span>}
+                {fbUrl ? <a href={fbUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{fbUrl.replace(/^https:\/\/(www\.)?|\/$/g, '')}</a> : fb && <span style={wraps}>{`Facebook ${fb}`}</span>}
                 {dc && (
                   <span style={{ display: 'flex', gap: '4px 12px', flexWrap: 'wrap', alignItems: 'baseline', fontSize: 14, wordBreak: 'break-word' }}>
                     <span style={{ fontSize: 13, color: 'var(--ink-2)' }}>ผู้ติดต่อใน Sales Tracker</span>

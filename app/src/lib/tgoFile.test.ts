@@ -4,9 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { xlsxBlob, type XCell } from './xlsx';
-import {
-  addContacts, contactKeys, emailKey, lineHref, phoneKey, phoneText, planTgoFile, readTgoFile, relatedNames, socialHref, takenOut, type FileCtx, type FileRow, type HeldContact,
-} from './tgoFile';
+import { addContacts, nothingText, planTgoFile, readTgoFile, relatedNames, type FileCtx, type FileRow, type HeldContact } from './tgoFile';
 import { SHEET_FILE } from './registryXlsx';
 import { toTgoFileRec } from './tgoSync';
 
@@ -30,31 +28,6 @@ async function file(rows: Record<string, XCell>[], head = HEAD, name = SHEET_FIL
   const blob = await xlsxBlob([{ name, head, rows: rows.map((r) => head.map((h) => r[h] ?? null)) }, { name: 'สรุปรายวัน', head: ['วันที่'], rows: [] }]);
   return new Uint8Array(await blob.arrayBuffer());
 }
-
-describe('phone numbers', () => {
-  it('reads one number however it is written: country code, brackets, a range or an extension after it', () => {
-    for (const s of ['02-000-1234', '0-2000-1234', '+66 2000 1234', '+66 (0) 2000 1234', '+66(0)2-000-1234', '(02) 000 1234', '0-2000-1234-9', '02 000 1234 ต่อ 55', '66)2000-1234']) expect(phoneKey(s), s).toBe('020001234');
-    for (const s of ['081-000-1234', '0810001234', '+66 81 000 1234', '08-1000-1234']) expect(phoneKey(s), s).toBe('0810001234');
-    for (const s of ['038-000-123', '+66 38 000 123', '038000123']) expect(phoneKey(s), s).toBe('038000123');
-  });
-  it('takes nothing that is not a whole Thai number', () => {
-    for (const s of ['', '1234', '02-000-12', 'ไม่มี', '+1 202 555 0100', '00000000000']) expect(phoneKey(s), s).toBe('');
-  });
-  it('writes them one way', () => {
-    expect(phoneText('020001234')).toBe('02-000-1234');
-    expect(phoneText('038000123')).toBe('038-000-123');
-    expect(phoneText('0810001234')).toBe('081-000-1234');
-  });
-  it('finds every number a company already has, whatever separates them', () => {
-    expect(contactKeys.phones('0-2000-1234, 0-2000-1235 | 081-0001234')).toEqual(['020001234', '020001235', '0810001234']);
-    expect(contactKeys.phones('')).toEqual([]);
-  });
-  it('compares e-mails without their case, and takes only a whole address', () => {
-    expect(emailKey(' Sales@Example.com ')).toBe('sales@example.com');
-    expect(emailKey('sales@example')).toBe('');
-    expect(emailKey('a@example.com b@example.com')).toBe('');
-  });
-});
 
 describe('reading the file', () => {
   it('reads a certificate by its header names, in any order, as the feed gives it', async () => {
@@ -94,15 +67,27 @@ describe('reading the file', () => {
     const f = await readTgoFile(await file([BASE], HEAD.slice(0, 16)));
     expect(f.rows[0].ct).toBeNull();
   });
-  it('skips a row without a number or a name, and says how many', async () => {
+  it('skips a row without an organisation, and says how many; one without a number is kept for a person', async () => {
     const f = await readTgoFile(await file([BASE, { ...BASE, 'เลขที่ใบรับรอง': '' }, { ...BASE, 'บริษัท/องค์กร': null }]));
-    expect(f.rows).toHaveLength(1);
-    expect(f.skipped).toBe(2);
+    expect(f.rows.map((r) => r.it.cert)).toEqual(['TGO CFO FY27-901', '']);
+    expect(f.skipped).toBe(1);
   });
   it('keeps a row whose date is missing or unreadable, with that date empty, as the feed does', async () => {
     const f = await readTgoFile(await file([{ ...BASE, 'วันที่หมดอายุ (พ.ศ.)': '18/07/761' }, { ...BASE, 'วันที่อนุมัติ (พ.ศ.)': null, 'วันที่หมดอายุ (พ.ศ.)': null }]));
     expect(f.rows.map((r) => [r.it.ap, r.it.ex])).toEqual([['2026-12-23', ''], ['', '']]);
     expect(f.skipped).toBe(0);
+  });
+  it('a day the calendar does not have is no date', async () => {
+    const f = await readTgoFile(await file([{ ...BASE, 'วันที่อนุมัติ (พ.ศ.)': '31/02/2569', 'วันที่หมดอายุ (พ.ศ.)': '01/13/2570' }]));
+    expect(f.rows[0].it).toMatchObject({ ap: '', ex: '', apBE: '31/02/2569' });
+  });
+  it('a share over 100% is a mistake in the source, not a share', async () => {
+    const f = await readTgoFile(await file([{ ...BASE, 'สัดส่วนประเภทที่ 1 - Scope 1 ทางตรง (%)': 1810, 'สัดส่วนประเภทที่ 2 - Scope 2 พลังงานทางอ้อม (%)': 100 }]));
+    expect(f.rows[0].it).toMatchObject({ s1: null, s2: 1, s3: 0.9967 });
+  });
+  it('reads ำ typed as two letters as the one it is, so the name is the registry\'s', async () => {
+    const f = await readTgoFile(await file([{ ...BASE, 'บริษัท/องค์กร': 'บริษัท โรงนํ้าแข็งตัวอย่าง จํากัด' }]));
+    expect(f.rows[0].it.org).toBe('บริษัท โรงน้ำแข็งตัวอย่าง จำกัด');
   });
   it('names the columns a file lacks', async () => {
     await expect(readTgoFile(await file([BASE], HEAD.filter((h) => h !== 'รหัสอ้างอิงบนเว็บ')))).rejects.toThrow('"รหัสอ้างอิงบนเว็บ"');
@@ -135,31 +120,6 @@ describe('adding to what a company has', () => {
   });
   it('is null when there is nothing new', () => {
     expect(addContacts(held({ phone: '02-000-1234 | 038-000-123', email: 'sales@example.com', web: 'a', line: 'b', fb: 'c' }), file1)).toBeNull();
-  });
-});
-
-describe('what a person takes out of a company\'s contacts', () => {
-  const v = (o: Partial<HeldContact>) => ({ phone: '', email: '', web: '', line: '', fb: '', ...o });
-  it('is each number and address that is no longer there, and each field left empty', () => {
-    const from = v({ phone: '02-000-1234 | 038-000-123', email: 'a@example.com, b@example.com', web: 'https://www.example.com', line: '@example', fb: 'x' });
-    expect(takenOut(from, v({ phone: '0-2000-1234', email: 'B@example.com', web: 'www.example.com', fb: 'x' }))).toEqual(['038000123', 'a@example.com', 'line']);
-  });
-  it('is nothing when the same values are written another way, or added to', () => {
-    expect(takenOut(v({ phone: '0-2000-1234' }), v({ phone: '+66 2 000 1234 | 081-000-1234', email: 'a@example.com' }))).toEqual([]);
-  });
-});
-
-describe('links to open', () => {
-  it('a LINE id opens its page, a link opens as it is, and anything else opens nothing', () => {
-    expect(lineHref('@example')).toBe('https://line.me/R/ti/p/%40example');
-    expect(lineHref('https://lin.ee/AbCd12')).toBe('https://lin.ee/AbCd12');
-    for (const s of ['', 'javascript:alert(1)', 'https://evil.example/@x', 'example']) expect(lineHref(s), s).toBe('');
-  });
-  it('a Facebook or Instagram page opens as a secure link, typed with or without https', () => {
-    expect(socialHref('https://www.facebook.com/example')).toBe('https://www.facebook.com/example');
-    expect(socialHref('facebook.com/example')).toBe('https://facebook.com/example');
-    expect(socialHref('http://instagram.com/example')).toBe('https://instagram.com/example');
-    for (const s of ['', 'javascript:alert(1)//facebook.com/', 'https://facebook.com.evil.example/x', 'เพจตัวอย่าง']) expect(socialHref(s), s).toBe('');
   });
 });
 
@@ -218,6 +178,17 @@ describe('the plan', () => {
     expect(p.accept).toEqual([]);
     expect(p.wait.map((r) => r.it.id)).toEqual(['24', '25']);
   });
+  it('a certificate that ends on or before the day it was approved waits for a person', () => {
+    const back = R(NAMES[2], '26'), none = R(NAMES[2], '27');
+    back.it.ex = '2026-12-11';
+    none.it.ex = none.it.ap;
+    expect(planTgoFile([back, none], ctx()).wait.map((r) => r.it.id)).toEqual(['26', '27']);
+  });
+  it('two certificates of one organisation without a number are two: the web id tells them apart', () => {
+    const a = R(NAMES[2], '28'), b = R(NAMES[2], '29'), again = R(NAMES[2], '29');
+    [a, b, again].forEach((r) => (r.it.cert = '-'));
+    expect(planTgoFile([a, b, again], ctx()).wait.map((r) => r.it.id)).toEqual(['28', '29']);
+  });
   it('one certificate written twice in the file is taken once', () => {
     const p = planTgoFile([R(NAMES[2], '21'), { ...R(NAMES[2], '21') }], ctx());
     expect(p.accept).toHaveLength(1);
@@ -244,6 +215,10 @@ describe('the plan', () => {
     const p = planTgoFile([R(NAMES[1], '11', { emails: [src('info@example.com')] }), R('บริษัท กระจกจำลอง จำกัด', '23', { emails: [src('INFO@example.com')] })], ctx());
     expect(p.contacts).toEqual([]);
     expect(p.doubt).toEqual([{ kind: 'email', v: 'info@example.com', names: [NAMES[1], 'บริษัท กระจกจำลอง จำกัด'] }]);
+  });
+  it('with nothing new, says the system has everything only when no number was left out', () => {
+    expect(nothingText({ doubt: [] })).toBe('ไม่มีอะไรใหม่ในไฟล์นี้ ข้อมูลในระบบครบแล้ว');
+    expect(nothingText({ doubt: [{ kind: 'phone', v: '02-000-9999', names: ['ก', 'ข'] }] })).toBe('ไม่มีอะไรใหม่ในไฟล์นี้');
   });
   it('plans nothing the second time', () => {
     const rows = [R(NAMES[1], '11', { phones: [src('02-000-1234')], web: 'https://www.example.com' })];

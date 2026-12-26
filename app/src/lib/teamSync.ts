@@ -7,6 +7,7 @@
  * tombstone {k, del:true}. The server keeps an append-only log ordered by `seq` — the last op
  * that reaches the server for a key wins. Clients pull rows with seq > cursor and push queued ops.
  */
+import { editedField, goneOf, type ContactField } from './contact';
 import { toEvVal, type EvRecs } from './evStore';
 import type { ContactEdit, Crm, CustomCo, LogEntry, Person, StageKey, Task } from './types';
 import { intoValue, pcoValue, personKey, toPCo, toPInto, toPLink, toPerson, type PCo, type PInto, type PLink } from './people';
@@ -42,15 +43,17 @@ export interface SyncOp {
   /** A company made for certificates (cust/): the queue keys (tgo/) of the decisions that made it. The script stores it
    *  only when one of them is accepted (Code.gs push_, dep), so a refused decision leaves no company behind. */
   dep?: string[];
-  /** Items added and removed in list fields named in `f` (a deal's SOURCE / Services): applied to the
-   *  teammate's list, so two people ticking different items both keep theirs. */
+  /** Items added and removed in list fields named in `f` (a deal's SOURCE / Services), and in a company's contacts the
+   *  numbers and addresses (lib/contact.ts textEdit): applied to what the teammate has, so two people who tick different
+   *  items, or add different numbers, both keep theirs. */
   fl?: Record<string, ListEdit>;
   /** How far the tab that made the change had pulled (its cursor): another tab of the browser that
    *  sends it may have pulled further, and puts those newer rows under the change's fields. */
   seen?: number;
 }
-/** What a queued list change (scfg/…) does: items added and removed (a rename is both). */
-export interface ListEdit { add: string[]; rm: string[] }
+/** What a queued list change (scfg/…) does: items added and removed (a rename is both). `fill` (contacts only): the added
+ *  ones that a TGO file found, which do not go in where the teammate took them out (contact.ts editedField). */
+export interface ListEdit { add: string[]; rm: string[]; fill?: string[] }
 export interface SyncRow { seq: number; k: string; v: unknown; del: boolean; by: string; at: string }
 /** `seeded` = local records that the sheet didn't have yet were queued for upload (first connect). */
 /** `mode: 'accounts'`: the team signs in with personal accounts (then `key` is unused and `u` is the
@@ -899,20 +902,34 @@ export function rebaseOp(row: SyncRow, o: SyncOp): { drop: true } | { v: unknown
   return { v: withFields(row.v as Record<string, unknown>, o) };
 }
 
-/** A teammate's record with the fields a queued change names (`f`) put on top; a list field edited
- *  item by item (`fl`) gets those additions and removals applied to the teammate's list instead. */
+/** A field of a teammate's record with a queued item-by-item edit of it (`fl`) done on it: a list, or a company's contacts.
+ *  undefined: the edit cannot be done on what they have, so this browser's value goes there whole. */
+export function editField(k: string, f: string, theirs: Record<string, unknown>, e: ListEdit, mine: unknown): unknown {
+  if (k.startsWith('contact/')) return f === 'gone' ? applyListEdit(goneOf(theirs), e) : editedField(theirs, f as ContactField, e, mine);
+  return Array.isArray(theirs[f]) ? applyListEdit((theirs[f] as unknown[]).map(String), e) : undefined;
+}
+/** A teammate's record with the fields a queued change names (`f`) put on top; a field edited item by item (`fl`) gets
+ *  those additions and removals applied to what the teammate has instead. */
 export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<string, unknown> {
   const mine = o.v as Record<string, unknown>;
   const v: Record<string, unknown> = { ...theirs };
   (o.f || []).forEach((f) => {
-    const e = o.fl?.[f];
-    if (e && Array.isArray(theirs[f])) v[f] = applyListEdit((theirs[f] as unknown[]).map(String), e);
+    const e = o.fl?.[f], x = e && editField(o.k, f, theirs, e, mine[f]);
+    if (x !== undefined) v[f] = x;
     else if (f in mine) v[f] = mine[f];
     else delete v[f];
   });
   // a stage note always has a date: a note written here on a step a teammate cleared keeps ours
   if (o.k.startsWith('dstep/') && v.n && !v.d) v.d = mine.d;
+  if (o.k.startsWith('contact/') && o.f?.includes('file')) withFile(v, theirs as unknown as ContactEdit, mine as unknown as ContactEdit);
   return v;
+}
+/** What a TGO file added, on a teammate's record of the company: where their numbers were found stays with them, and a
+ *  record they changed by hand keeps that time, so the company page still says a person did (ContactEdit.file). */
+function withFile(v: Record<string, unknown>, theirs: ContactEdit, mine: ContactEdit) {
+  const byHand = (x: ContactEdit) => !!x.at && x.at !== x.file?.at;
+  if (mine.file) v.file = { ...mine.file, src: { ...theirs.file?.src, ...mine.file.src } };
+  if (byHand(theirs) && !byHand(mine)) v.at = theirs.at;
 }
 
 /** List-field edits of a queued change with fields `f` that replaces `prev` (both name their fields):
@@ -956,7 +973,8 @@ export function mergeListEdits(prev: SyncOp | undefined, e: ListEdit): ListEdit 
   if (!prev.lst) return undefined; // the earlier one replaced the whole list: so does this one
   const add = prev.lst.add.filter((x) => !e.rm.includes(x)).concat(e.add.filter((x) => !prev.lst!.rm.includes(x)));
   const rm = prev.lst.rm.filter((x) => !e.add.includes(x)).concat(e.rm.filter((x) => !prev.lst!.add.includes(x)));
-  return { add: [...new Set(add)], rm: [...new Set(rm)] };
+  const fill = [...(prev.lst.fill ?? []), ...(e.fill ?? [])].filter((x) => add.includes(x));
+  return { add: [...new Set(add)], rm: [...new Set(rm)], ...(fill.length && { fill: [...new Set(fill)] }) };
 }
 
 /** What the team script takes (team-sync/Code.gs): a key of 500 characters at most, a value of MAX_CELL = 45000 as

@@ -11,6 +11,7 @@ import { UpdSection } from '../components/UpdSection';
 import { Icon } from '../components/icons';
 import { canAcceptReview, missingFields, type ReviewRec } from '../lib/sheetReview';
 import { isLocalId } from '../lib/teamSync';
+import { certName } from '../lib/tgoSync';
 
 /** Companies per page of the review queue: every waiting row is listed on some page. */
 const QUEUE_PAGE = 40;
@@ -113,12 +114,12 @@ export function TgoQueue({ canEdit }: { canEdit: boolean }) {
               const expired = !!r.rec.ex && r.rec.ex < today;
               return (
                 <div key={r.rid} style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap', paddingLeft: 12 }}>
-                  <span className="t-meta">{r.rec.cert}</span>
+                  <span className="t-meta">{certName(r.rec)}</span>
                   <span className="t-meta">{`${r.rec.act || 'ไม่ระบุกิจกรรม'} · ${r.rec.prov || 'ไม่ระบุจังหวัด'} · อนุมัติ ${r.rec.ap ? nbDate(r.rec.ap) : '—'} · ${expired ? 'หมดอายุแล้ว ' : 'ถึง '}${r.rec.ex ? nbDate(r.rec.ex) : '—'}`}</span>
                   {canEdit && (
                     <span style={{ display: 'flex', gap: 6, marginLeft: 'auto' }}>
-                      <button onClick={(ev) => queueAct(ev.currentTarget, () => accept([r.rid]))} className="quiet tgo-act" aria-label={`รับใบ ${r.rec.cert}`}>รับ</button>
-                      <button onClick={(ev) => queueAct(ev.currentTarget, () => reject([r.rid]))} className="quiet tgo-act" aria-label={`ไม่รับใบ ${r.rec.cert}`}>ไม่รับ</button>
+                      <button onClick={(ev) => queueAct(ev.currentTarget, () => accept([r.rid]))} className="quiet tgo-act" aria-label={`รับใบ ${certName(r.rec)}`}>รับ</button>
+                      <button onClick={(ev) => queueAct(ev.currentTarget, () => reject([r.rid]))} className="quiet tgo-act" aria-label={`ไม่รับใบ ${certName(r.rec)}`}>ไม่รับ</button>
                     </span>
                   )}
                 </div>
