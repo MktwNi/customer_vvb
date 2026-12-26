@@ -1,31 +1,10 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
 import { Notice } from './ui';
+import { UpdSection } from './UpdSection';
 import { xlsxBlob } from '../lib/xlsx';
 import { ACTION_TH, SHEET, SHEET_TGO, countLog, exportSheets, readCertSheetFull, templateSheets, workbookKind, type CertLine, type CertLogEntry, type EmailAction } from '../lib/registryXlsx';
-
-/** One block of the Update page for the certificate sheet (same markup as the page's other blocks). */
-function Block({ title, status, action, more, children }: { title: string; status?: ReactNode; action?: ReactNode; more?: ReactNode; children?: ReactNode }) {
-  return (
-    <section className="card upd-sec">
-      <div className="upd-head">
-        <div className="upd-t">
-          <h3 className="card-t">{title}</h3>
-          {status != null && status !== '' && <span className="upd-status">{status}</span>}
-        </div>
-        {action}
-      </div>
-      {children}
-      {more && (
-        <details className="upd-more">
-          <summary className="lnk">รายละเอียด</summary>
-          <div className="upd-more-b">{more}</div>
-        </details>
-      )}
-    </section>
-  );
-}
 
 const EMAIL_TH: Record<EmailAction, string> = {
   none: '',
@@ -106,9 +85,10 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
 /**
  * Certificates by sheet: the template (ใบรับรอง CFO) or the export of what the app holds, read by header name.
  * The sheet is read and planned here; nothing is saved until the confirm button. The old full workbook (a
- * ทะเบียนบริษัท sheet) goes to the engine's own upload, with its own preview, as before.
+ * ทะเบียนบริษัท sheet) goes to the engine's own upload, with its own preview, as before; a daily TGO file goes to its own
+ * card (`onTgoFile`).
  */
-export function RegistryXlsx() {
+export function RegistryXlsx({ onTgoFile }: { onTgoFile?: (f: File) => void }) {
   const { engine: e } = useApp();
   useEngineVersion();
   const [pick, setPick] = useState<{ name: string; sheet: string; lines: CertLine[]; unknown: string[] } | null>(null);
@@ -132,7 +112,8 @@ export function RegistryXlsx() {
     setPick(null);
     try {
       const k = await workbookKind(f);
-      if (k.kind === 'none') {
+      if (k.kind === 'tgo' && onTgoFile) return onTgoFile(f);
+      if (k.kind === 'none' || k.kind === 'tgo') {
         setErr(`ไม่พบชีต ${SHEET} หรือ ${SHEET_TGO} ในไฟล์นี้ (พบชีต ${k.names.join(', ') || 'ไม่มี'})`);
         return;
       }
@@ -165,7 +146,7 @@ export function RegistryXlsx() {
   const resultKind = (m: string) => (m.startsWith('บันทึกแล้ว') ? 'ok' : m.startsWith('ไม่มีการเปลี่ยนแปลง') ? 'info' : 'error');
 
   return (
-    <Block
+    <UpdSection
       title="นำเข้าใบรับรอง CFO จากไฟล์ Excel"
       status={status}
       action={
@@ -230,6 +211,6 @@ export function RegistryXlsx() {
 
       {/* a save of new certificates only leaves the base as it was, but its waiting rows are still undone here */}
       {(e.base.source === 'upload' || e.certImports.length > 0) && canSet && <button onClick={() => e.revertUpload()} className="lnk" style={{ alignSelf: 'flex-start' }}>กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ</button>}
-    </Block>
+    </UpdSection>
   );
 }

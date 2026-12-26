@@ -13,11 +13,8 @@
  *    another's), and listed.
  * The contacts are for the signed-in team only: they are saved to the team's records, never to the web's public files.
  */
-import { branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
+import { SHEET_FILE, branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
 import { dateOf, idOf, key, provName, type TgoItem } from './tgoSync';
-
-/** The sheet the file keeps its CFO certificates in. */
-export const SHEET_FILE = 'องค์กร CFO';
 
 /** A value and where the file says it was found ("เว็บบริษัท", "เว็บหางาน", …; '' when it does not say). */
 export interface Src { v: string; src: string }

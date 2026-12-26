@@ -289,10 +289,17 @@ button.kpi{cursor:pointer}
 .upd-line>span{padding-right:14px}
 .upd-line>span+span{border-left:1px solid var(--line);padding-left:14px}
 .tgo-act{min-height:24px;padding-top:4px;padding-bottom:4px}
-#tgo-queue:focus{outline:none}
+#tgo-queue:focus,#tgo-file:focus{outline:none}
 .upd-more>summary{list-style:none;display:inline-block;font-size:var(--fs-sec)}
 .upd-more>summary::-webkit-details-marker{display:none}
 .upd-more-b{display:flex;flex-direction:column;gap:8px;padding-top:8px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.6;text-wrap:pretty}
+/* the daily TGO file's preview: what goes in, by kind, and its lists (folded, each in a box that scrolls) */
+.upd-pick{border-top:1px solid var(--divider);padding-top:12px;display:flex;flex-direction:column;gap:12px}
+.upd-sum{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;font-size:var(--fs-sec)}
+.upd-folds{display:flex;flex-direction:column;gap:6px}
+.upd-list{margin:8px 0 6px;max-height:360px;overflow:auto;font-size:var(--fs-body)}
+.upd-list>div{border-top:1px solid var(--divider);padding:8px 0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+@media(max-width:620px){.upd-sum{grid-template-columns:minmax(0,1fr);gap:2px}.upd-sum>.upd-line+span{margin-top:8px}.upd-sum>.upd-line>span+span{border-left:0;padding-left:0}}
 /* a team name: a neutral chip whose × shows under the pointer or the keyboard */
 .upd-chip{height:30px;gap:6px;padding:0 6px 0 12px;font-size:var(--fs-sec)}
 .upd-x{cursor:pointer;width:22px;height:22px;border-radius:50%;border:0;background-color:transparent;color:var(--ink-2);display:flex;align-items:center;justify-content:center;padding:0;transition:background-color .12s,opacity .12s}

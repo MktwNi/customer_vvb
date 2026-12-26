@@ -5,8 +5,9 @@
 import { describe, expect, it } from 'vitest';
 import { xlsxBlob, type XCell } from './xlsx';
 import {
-  SHEET_FILE, addContacts, contactKeys, emailKey, lineHref, phoneKey, phoneText, planTgoFile, readTgoFile, relatedNames, socialHref, takenOut, type FileCtx, type FileRow, type HeldContact,
+  addContacts, contactKeys, emailKey, lineHref, phoneKey, phoneText, planTgoFile, readTgoFile, relatedNames, socialHref, takenOut, type FileCtx, type FileRow, type HeldContact,
 } from './tgoFile';
+import { SHEET_FILE } from './registryXlsx';
 import { toTgoFileRec } from './tgoSync';
 
 const HEAD = [

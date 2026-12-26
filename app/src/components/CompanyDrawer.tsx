@@ -21,9 +21,11 @@ import { jobServices, jointOf, jointRole } from '../lib/sales';
 import { JobSvc } from './SvcChips';
 import { jointHead, jointLine } from '../lib/joint';
 import { followContact, followIdsOf } from '../lib/follow';
+import { emailKey, lineHref, phoneKey, socialHref } from '../lib/tgoFile';
 
 const box: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 };
 const field: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' };
+const webLink: CSSProperties = { alignSelf: 'flex-start', fontSize: 14, wordBreak: 'break-all' };
 /** A card's title (16/500 ink). */
 const H = ({ children }: { children: string }) => <h3 className="card-t">{children}</h3>;
 /** The colour of a status word: ok / warn / bad, else ink. */
@@ -184,7 +186,20 @@ export function CompanyDrawer() {
     .map((x) => ({ name: x.contactName.trim(), phones: split(x.phone).filter((t) => !ph.includes(t)), emails: split(x.email).filter((t) => !em.includes(t)) }))
     .find((x) => x.name || x.phones.length || x.emails.length);
   const ce = c.cEdited;
-  const ctSrc = ce ? `แก้ไขด้วยตนเอง ${isoTh(ce.at.slice(0, 10))}${ce.note ? ' · ' + ce.note : ''}` : D.ct[c.ct] ? 'แหล่งข้อมูลติดต่อ: ' + D.ct[c.ct] : '';
+  // whose the contacts are: a person's (the record's time is theirs), else the registry's; then the TGO file that added to them
+  const ctSrc = [
+    ce && ce.at !== ce.file?.at ? `แก้ไขด้วยตนเอง ${isoTh(ce.at.slice(0, 10))}` : D.ct[c.ct] ? 'แหล่งข้อมูลติดต่อ: ' + D.ct[c.ct] : '',
+    ce?.note,
+    ce?.file && `เพิ่มจากไฟล์ อบก. ${isoTh(ce.file.d)}`,
+  ].filter(Boolean).join(' · ');
+  const line = ce?.line || '', fb = ce?.fb || '', lineUrl = lineHref(line), fbUrl = socialHref(fb);
+  /** A number or an address, with where a file says it was found. */
+  const reach = (t: string, href: string, k: string) => (
+    <span key={t} style={{ display: 'flex', gap: '0 10px', flexWrap: 'wrap', alignItems: 'baseline' }}>
+      <a href={href} className="hv-tx" style={{ fontSize: 14 }}>{t}</a>
+      {ce?.file?.src[k] && <span className="t-meta">{ce.file.src[k]}</span>}
+    </span>
+  );
   const r = c.rndR;
   const rndWarn = r && c.rndLapse ? `${c.rndIdeal && c.rndIdeal !== c.rnd ? `รอบที่ควรยื่น (${c.rndIdeal}) ปิดรับเอกสารแล้ว ` : ''}ใบรับรองจะขาดช่วง ${fmtN(c.rndLapse)} วัน` : '';
 
@@ -192,7 +207,7 @@ export function CompanyDrawer() {
     ev.preventDefault();
     const fd = new FormData(ev.currentTarget);
     const g = (k: string) => String(fd.get(k) || '').trim();
-    e.saveContact(c, { phone: g('phone'), email: g('email'), web: g('web'), note: g('note') }, editC || undefined);
+    e.saveContact(c, { phone: g('phone'), email: g('email'), web: g('web'), line: g('line'), fb: g('fb'), note: g('note') }, editC || undefined);
     setEditC(null);
   };
   const addLog = (ev: FormEvent<HTMLFormElement>) => {
@@ -285,12 +300,14 @@ export function CompanyDrawer() {
               <div style={box}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center' }}>
                   <H>ข้อมูลติดต่อ</H>
-                  {!ro && <button onClick={() => setEditC(editC ? null : { phone: c.phone || '', email: c.email || '', web: c.web || '', note: (ce && ce.note) || '' })} className="lnk">{editC ? 'ปิดการแก้ไข' : 'แก้ไข'}</button>}
+                  {!ro && <button onClick={() => setEditC(editC ? null : { phone: c.phone || '', email: c.email || '', web: c.web || '', line, fb, note: (ce && ce.note) || '' })} className="lnk">{editC ? 'ปิดการแก้ไข' : 'แก้ไข'}</button>}
                 </div>
-                {!ph.length && !em.length && !c.web && !dc && <span className="empty">ยังไม่มีเบอร์โทร อีเมล หรือเว็บไซต์ในทุกแหล่ง</span>}
-                {ph.map((t) => <a key={t} href={telHref(t)} className="hv-tx" style={{ alignSelf: 'flex-start', fontSize: 14 }}>{t}</a>)}
-                {em.map((t) => <a key={t} href={'mailto:' + t} className="hv-tx" style={{ alignSelf: 'flex-start', fontSize: 14 }}>{t}</a>)}
-                {c.web && <a href={/^https?:\/\//.test(c.web) ? c.web : 'https://' + c.web} target="_blank" rel="noopener noreferrer" className="hv-tx" style={{ alignSelf: 'flex-start', fontSize: 14, wordBreak: 'break-all' }}>{c.web}</a>}
+                {!ph.length && !em.length && !c.web && !line && !fb && !dc && <span className="empty">ยังไม่มีเบอร์โทร อีเมล หรือเว็บไซต์ในทุกแหล่ง</span>}
+                {ph.map((t) => reach(t, telHref(t), phoneKey(t)))}
+                {em.map((t) => reach(t, 'mailto:' + t, emailKey(t)))}
+                {c.web && <a href={/^https?:\/\//.test(c.web) ? c.web : 'https://' + c.web} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{c.web}</a>}
+                {lineUrl ? <a href={lineUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{`LINE ${line.replace(/^https:\/\//, '')}`}</a> : line && <span style={{ fontSize: 14 }}>{`LINE ${line}`}</span>}
+                {fbUrl ? <a href={fbUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={webLink}>{fbUrl.replace(/^https:\/\/(www\.)?|\/$/g, '')}</a> : fb && <span style={{ fontSize: 14 }}>{`Facebook ${fb}`}</span>}
                 {dc && (
                   <span style={{ display: 'flex', gap: '4px 12px', flexWrap: 'wrap', alignItems: 'baseline', fontSize: 14, wordBreak: 'break-word' }}>
                     <span style={{ fontSize: 13, color: 'var(--ink-2)' }}>ผู้ติดต่อใน Sales Tracker</span>
@@ -305,6 +322,8 @@ export function CompanyDrawer() {
                     <label style={field}>เบอร์โทร (คั่นหลายเบอร์ด้วย |)<input name="phone" defaultValue={editC.phone} className="fld" /></label>
                     <label style={field}>อีเมล<input name="email" defaultValue={editC.email} className="fld" /></label>
                     <label style={field}>เว็บไซต์<input name="web" defaultValue={editC.web} className="fld" /></label>
+                    <label style={field}>LINE (@ไอดี หรือลิงก์)<input name="line" defaultValue={editC.line} className="fld" /></label>
+                    <label style={field}>Facebook (ลิงก์ของเพจ)<input name="fb" defaultValue={editC.fb} className="fld" /></label>
                     <label style={field}>ผู้ติดต่อ / หมายเหตุ<input name="note" defaultValue={editC.note} className="fld" /></label>
                     <button type="submit" className="btn pri" style={{ alignSelf: 'flex-start' }}>บันทึก</button>
                   </form>
