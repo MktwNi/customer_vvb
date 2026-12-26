@@ -198,6 +198,7 @@ export function build(base: Dataset, dec: Record<string, string>, extra: BuildEx
   companies.forEach((c) => {
     const e = ce[c.id];
     if (e) {
+      c.reg = { phone: c.phone || '', email: c.email || '', web: c.web || '' };
       if (e.phone != null) c.phone = e.phone;
       if (e.email != null) c.email = e.email;
       if (e.web != null) c.web = e.web;

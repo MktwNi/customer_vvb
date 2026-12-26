@@ -33,8 +33,18 @@ export interface RawCompany {
   merged?: boolean;
 }
 
-export interface ContactEdit { phone: string; email: string; web: string; note: string; at: string }
-export type ContactForm = Omit<ContactEdit, 'at'>;
+/** A company's contacts as the team keeps them, over the registry's own. */
+export interface ContactEdit {
+  phone: string; email: string; web: string; note: string; at: string;
+  /** a LINE id ("@…") or link, and a Facebook or Instagram page */
+  line?: string; fb?: string;
+  /** the last TGO file that added to it (lib/tgoFile.ts): the day its data was pulled, when it was saved, and where each
+   *  number and address a file added was found. While no person has changed the record, `at` is that same moment. */
+  file?: { d: string; at: string; src: Record<string, string> };
+  /** what a person took out (phone and e-mail keys, "web", "line", "fb"): a file does not put it back */
+  gone?: string[];
+}
+export type ContactForm = Pick<ContactEdit, 'phone' | 'email' | 'web' | 'note' | 'line' | 'fb'>;
 export type TaskForm = Pick<Task, 'type' | 'date' | 'time' | 'note'>;
 
 /** A customer added by hand (not in the registry files); shared with the team like other records. */
@@ -46,6 +56,8 @@ export interface CustomCo {
 /** A company after dedup + status calculation. Computed fields are filled by engine.recalc(). */
 export interface Company extends RawCompany {
   cEdited?: ContactEdit;
+  /** the registry's own phone, e-mail and web, while a contact record (cEdited) stands over them */
+  reg?: { phone: string; email: string; web: string };
   // status (GCC.status)
   days: number | null;
   cfoSt: CfoStatus;

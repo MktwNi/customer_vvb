@@ -16,7 +16,7 @@ import { parseMyNotify, parseNotifyCfg, parseNotifyFlag, toQtCheck, type MyNotif
 import { applyUnitRow, unitRecords } from './contrib';
 import { parsePayChkCfg, toMonthClose, toPayCheck } from './payCheck';
 import { toExpense } from './expense';
-import { toTgoRec, type TgoRec } from './tgoSync';
+import { TGO_FILE, toTgoFileRec, toTgoRec, type TgoFileRec, type TgoRec } from './tgoSync';
 import { toReviewRec, type ReviewRec } from './sheetReview';
 import { toPrivRec, type PrivRec } from './privateData';
 import { toProjRec, toTaskProg, toTplRec, type ProjRec, type TaskProg, type TplRec } from './consult';
@@ -385,7 +385,7 @@ export function uniqueTaskIds(tasks: Task[]) {
 
 /** `plinks`: the deals' contacts, keyed `<pid>/<dealId>` (lib/people.ts PLink), with a person's other companies
  *  (`<pid>/co/<gid>`, PCo) and merge aliases (`<gone>/into/<keep>`). */
-export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec>; ev?: EvRecs; tround?: Record<string, RoundRec> }
+export interface SharedState { crm: Crm; contacts: Record<string, ContactEdit>; dec: Record<string, string>; sales: SalesState; custom: Record<string, CustomCo>; people?: Record<string, Person>; plinks?: Record<string, PLink>; tgo?: Record<string, TgoRec>; tgoFile?: TgoFileRec | null; sheetrev?: Record<string, ReviewRec>; cproj?: Record<string, ProjRec>; cprog?: Record<string, TaskProg>; ctpl?: Record<string, TplRec>; pdata?: Record<string, PrivRec>; ev?: EvRecs; tround?: Record<string, RoundRec> }
 
 /** Every shared record currently held locally, keyed like the server. */
 export function localRecords(s: SharedState): Map<string, unknown> {
@@ -446,8 +446,8 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   return m;
 }
 
-export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean; ev: boolean; tround: boolean }
-export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, sheetrev: false, cproj: false, pdata: false, ev: false, tround: false });
+export interface ApplyEffects { crm: boolean; contacts: Set<number>; contactDel: boolean; dedup: boolean; watch: Set<number>; sales: boolean; custom: boolean; people: boolean; plinks: boolean; tgo: boolean; tgoFile: boolean; sheetrev: boolean; cproj: boolean; pdata: boolean; ev: boolean; tround: boolean }
+export const noEffects = (): ApplyEffects => ({ crm: false, contacts: new Set(), contactDel: false, dedup: false, watch: new Set(), sales: false, custom: false, people: false, plinks: false, tgo: false, tgoFile: false, sheetrev: false, cproj: false, pdata: false, ev: false, tround: false });
 
 /** Apply one server row to local state (mutates `s`); records what needs recomputing in `fx`. */
 export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
@@ -714,6 +714,14 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
       fx.custom = true;
       break;
     case 'tgo': {
+      if (rest === TGO_FILE) {
+        // the last daily file saved: one record beside the queue (a build that does not know it skips it, as below)
+        const v = del ? null : toTgoFileRec(row.v);
+        if (!del && !v) return;
+        s.tgoFile = v;
+        fx.tgoFile = true;
+        break;
+      }
       // the TGO review queue: a record that does not read is skipped, as every shared record is
       if (del) {
         if (!s.tgo || !(rest in s.tgo)) return;

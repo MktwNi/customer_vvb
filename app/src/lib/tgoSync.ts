@@ -33,6 +33,19 @@ export interface FeedRow {
 export type TgoSt = 'p' | 'a' | 'r';
 export interface TgoRec extends TgoItem { st: TgoSt; gid: number | null; by: string; at: string; note: string }
 
+/** The last daily file saved (lib/tgoFile.ts), for the whole team, kept beside the queue as tgo/_file: the day its data was
+ *  pulled, when and by whom it was saved, and what it did (certificates into the registry, certificates to the queue,
+ *  companies whose contacts it added to). */
+export const TGO_FILE = '_file';
+export interface TgoFileRec { d: string; at: string; by: string; a: number; p: number; c: number }
+/** The record as the team stores it, read tolerantly; null when it is not one. */
+export function toTgoFileRec(v: unknown): TgoFileRec | null {
+  const o = v as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || typeof o.d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(o.d) || typeof o.at !== 'string') return null;
+  const n = (x: unknown) => (typeof x === 'number' && isFinite(x) ? x : 0);
+  return { d: o.d, at: o.at, by: typeof o.by === 'string' ? o.by : '', a: n(o.a), p: n(o.p), c: n(o.c) };
+}
+
 /** An id as the sheet shows it: "32,040", 32040, "32040.0" → "32040". */
 export const idOf = (v: unknown) => String(v ?? '').trim().replace(/,/g, '').replace(/\.0+$/, '');
 
