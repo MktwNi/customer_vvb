@@ -31,6 +31,7 @@ HTTP — opening `index.html` from disk will not load the data.
 | `src/lib/search.ts` | Search-tab filtering (company / certificate views) |
 | `src/lib/storage.ts` | **All persistence.** IndexedDB (`gcc-registry` / `kv`) + localStorage, same keys as the prototype so existing browser data carries over. Swap these implementations to move to a shared database |
 | `src/lib/tgoSync.ts` | Port of `tgo-sync.js` (reads the TGO CFO list through a CORS proxy) |
+| `src/lib/tgoFile.ts`, `src/lib/tgoDaily.ts` | The team lead's daily TGO file: read, planned and saved to the team, from its card on อัปเดตข้อมูล or once a day by `scripts/tgo-daily.ts` (see the root README) |
 | `src/state.tsx` | UI state (tab, filters, drawer, modal, dashboard cross-filters) and navigation helpers |
 | `src/tabs/*` | One component per tab: Overview, Search, Track, Plan, Map, Dedup, Update, Notes |
 | `src/components/*` | Header + banners, company drawer, scheduling modal, shared UI bits |

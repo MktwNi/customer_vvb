@@ -38,8 +38,9 @@ function engine() {
   };
   return e;
 }
-const html = (canEdit: boolean) => {
+const html = (canEdit: boolean, over: (e: GccEngine) => void = () => {}) => {
   const e = engine();
+  over(e);
   return renderToStaticMarkup(<AppProvider engine={e}><TgoQueue canEdit={canEdit} /></AppProvider>);
 };
 
@@ -52,6 +53,15 @@ describe('the TGO review queue on the Update page', () => {
     expect([...rowLabels].sort()).toEqual([...want].sort()); // the order of the companies is not the point here
     expect(new Set(rowLabels).size).toBe(rowLabels.length);
     expect(labels.filter((l) => l.startsWith('รับทั้งบริษัท ')).length).toBe(2); // one per company
+  });
+  it('two of one company without a number say so, and are told apart by their web ids', () => {
+    const h = html(true, (e) => {
+      e.tgo['77001'].cert = '-';
+      e.tgo['77002'].cert = '';
+    });
+    expect(h).toContain('>ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77001)<');
+    expect(h).toContain('aria-label="รับใบ ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77001)"');
+    expect(h).toContain('aria-label="ไม่รับใบ ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77002)"');
   });
   it('the queue announces what an action did, and the row buttons keep a 24 px target', () => {
     const h = html(true);

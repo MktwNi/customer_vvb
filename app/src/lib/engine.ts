@@ -15,12 +15,14 @@ import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
 } from './types';
-import { allDetails, build, dataUrl, setPriv, fixName, getDetail, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
+import { allDetails, build, dataUrl, setPriv, fixName, getDetail, joinAm, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
 import { IMPORT_TAG, applyCertPlan, countLog, heldFrom, importNameKey, planCertRows, sameRecord, sheetNoteOf, type CertAction, type CertImportRec, type CertLine, type CertFields, type CertLogEntry, type CertPlan, type ExportRow } from './registryXlsx';
 import { decideReview, makeReview, type ReviewRec } from './sheetReview';
-import { CONFIG, STG, TGT, tagsOf, CST } from './constants';
+import { editText, goneOf, takenOut, textEdit, valueKeys, type ContactValues } from './contact';
+import { nothingText, planText, planTgoFile, type ContactAdd, type FilePlan, type FileRow, type HeldContact, type TgoFile } from './tgoFile';
+import { CONFIG, DAILY_USER, STG, TGT, tagsOf, CST } from './constants';
 import { OFFER_RESULT, OFFER_TEXT, OFFER_TYPE } from './offer';
-import { DAY, addDays, downloadBlob, dtTh, fmtN, gccCode, isoTh, nextWork, pad, todayISO, uid } from './format';
+import { DAY, addDays, downloadBlob, dtTh, fmtN, gccCode, isoTh, nextWork, pad, thaiToday, todayISO, uid } from './format';
 import { kv, prefs, PREF, type KVStore } from './storage';
 import * as TGOSync from './tgoSync';
 import { MAIN_F, NOTE_CAP, PERSON_FIELDS, personSuggestions, reachAll, toPerson, type PersonForm } from './people';
@@ -29,7 +31,7 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 // one person, several companies (person/<pid>/co/<gid>) and records merged into one (person/<gone>/into/<keep>)
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
-  CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, withFields, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
+  CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
   parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
@@ -137,8 +139,12 @@ export interface SyncState { status?: 'running' | 'error' | 'done' | 'ready' | '
 interface BillBlob { name: string; mime: string; data: ArrayBuffer; by: string; fid?: string }
 /** A certificate's company for the TGO queue: its id, and the new record when this pull or approval made it (companyFor). */
 type CoRef = { id: number; fresh: CustomCo | null };
-/** The fields a pull fills in on a queued certificate (fillDetails): only these are written, so a decision stands. */
-const TGO_DETAILS = ['addr', 'zip', 'changwat', 'ind', 'size', 's1', 's2', 's3', 'fy', 'id'];
+/** The fields a pull fills in on a queued certificate that lacks them (fillDetails): only those are written, so a decision stands. */
+const TGO_DETAILS = ['addr', 'zip', 'changwat', 'ind', 'size', 's1', 's2', 's3', 'fy', 'id'] as const;
+/** sameRecord for two rows of TGO's list, where the number may be missing or a word in its place (certNo). A sheet a person
+ *  typed is compared as it is written (sameRecord itself): there such a word is a mistake to show, not a missing number. */
+const sameListed = (a: Pick<TGOSync.TgoItem, 'cert' | 'org'>, b: Pick<TGOSync.TgoItem, 'cert' | 'org'>) =>
+  sameRecord({ org: a.org, cert: TGOSync.certNo(a.cert) }, { org: b.org, cert: TGOSync.certNo(b.cert) });
 /** A sheet row as a queue item: the feed's fields, so one certificate is one record whichever way it came in. */
 const sheetItem = (f: CertFields): TGOSync.TgoItem => ({
   cert: f.cert, act: f.act, org: f.org, branch: f.branch, prov: f.prov, apBE: beOf(f.ap), exBE: beOf(f.ex), ap: f.ap, ex: f.ex, fy: f.fy, id: f.webId,
@@ -155,6 +161,13 @@ const queueFields = (r: TGOSync.TgoRec): CertFields => ({
 });
 /** Why a sheet row that changes a certificate the queue brought in is not saved (no change exists for a queue row). */
 
+/** A contact record to keep: LINE, Facebook and the list of what was taken out only when there is something in them. */
+const contactRec = (e: ContactEdit): ContactEdit => {
+  if (!e.line) delete e.line;
+  if (!e.fb) delete e.fb;
+  if (!e.gone?.length) delete e.gone;
+  return e;
+};
 const emptyCrm = (): Crm => ({ stages: {}, notes: {}, tasks: [], watch: [], owners: {}, team: [], log: {} });
 
 export class GccEngine {
@@ -180,6 +193,8 @@ export class GccEngine {
   tgoCerts: Partial<Cert>[] = [];
   /** The TGO review queue, shared by the team (lib/tgoSync.ts TgoRec): waiting, accepted and rejected certificates. */
   tgo: Record<string, TGOSync.TgoRec> = {};
+  /** …and the last daily file saved (lib/tgoFile.ts), shared too; null until there is one. */
+  tgoFile: TGOSync.TgoFileRec | null = null;
   /** Certificates from before the queue, read at load and adopted once the registry is built (adoptLegacyCerts). */
   private legacyCerts: Partial<Cert>[] = [];
   /** what each certificate-sheet save added or changed in the saved lists, newest last (revert takes it back) */
@@ -220,6 +235,7 @@ export class GccEngine {
   B!: Built;
   certsBy = new Map<number, Cert[]>();
   byNorm = new Map<string, number>();
+  /** What tells each certificate held, and each queue row, from the others (tgoSync listKey; isKnownCert) */
   certKeys = new Set<string>();
   /** The TGO web ids of the certificates held and of every queue row, each with the certificates that carry it (isKnownCert) */
   certIds = new Map<string, { cert: string; org: string }[]>();
@@ -434,7 +450,7 @@ export class GccEngine {
       if (this.auth === 'connect') this.teamRetry();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround, tgoFile] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -458,6 +474,7 @@ export class GccEngine {
         this.store.get<Record<string, PrivRec>>('pdata'),
         this.store.get<EvRecs>('ev'),
         this.store.get<Record<string, RoundRec>>('tround'),
+        this.store.get<TGOSync.TgoFileRec>('tgoFile'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -469,6 +486,7 @@ export class GccEngine {
       this.crm = { ...emptyCrm(), ...(crm || {}) };
       this.added = added || [];
       this.tgo = tgoRecs || {};
+      this.tgoFile = tgoFile || null;
       this.legacyCerts = tgoCerts || [];
       this.certImports = certImports || [];
       this.sheetrev = sheetrev || {};
@@ -622,7 +640,7 @@ export class GccEngine {
     });
     // held certificates and every queue row (waiting, accepted or rejected): a pull never adds them again
     const queued = Object.values(this.tgo);
-    this.certKeys = new Set([...B.certs.map((ct) => TGOSync.key(ct.cert, ct.org)), ...queued.map((r) => TGOSync.key(r.cert, r.org))]);
+    this.certKeys = new Set([...B.certs.map((ct) => ({ cert: ct.cert, org: ct.org, id: String(ct.webId ?? '').trim() })), ...queued].map(TGOSync.listKey));
     this.certIds = new Map();
     const withId = (id: string | undefined, c: { cert: string; org: string }) => {
       const k = String(id ?? '').trim();
@@ -829,11 +847,12 @@ export class GccEngine {
     return Date.now() - Date.parse(c.last) >= (c.freq === 'weekly' ? 168 : 24) * 36e5;
   }
   /** Already held, or already in the review queue (waiting, accepted or rejected): the same certificate no. + organisation,
-   *  or the same TGO record id with the same number (sameRecord, as a sheet row is matched: a web id typed for another
-   *  certificate does not block this one). A pull never adds such a row again. */
+   *  or the same TGO record id with the same number (sameListed: a web id typed for another certificate does not block this
+   *  one). One without a number is known by its web id, as its organisation may have several such; by its organisation only
+   *  where the one held has no web id (listKey). A pull never adds a known row again. */
   isKnownCert(it: TGOSync.TgoItem) {
     const web = it.id ? this.certIds.get(it.id) : undefined;
-    return !!web?.some((h) => sameRecord(it, h)) || this.certKeys.has(TGOSync.key(it.cert, it.org));
+    return !!web?.some((h) => sameListed(it, h)) || this.certKeys.has(TGOSync.key(it.cert, it.org));
   }
   /** Fields of a pulled certificate that come from the feed (the list page has none of them). */
   certDetail(it: TGOSync.TgoItem): Partial<Cert> {
@@ -895,10 +914,10 @@ export class GccEngine {
         : await TGOSync.fetchAll({ proxy: c.proxy, maxPages: 3, isKnown: (it) => this.isKnownCert(it), onProgress });
       // certificates pulled earlier without details: the feed's address, industry, size and scopes
       const filled = feed ? this.fillDetails(res.items) : 0;
-      // a certificate (its number + organisation) is queued once per pull
+      // a certificate is queued once per pull
       const seen = new Set<string>();
       const nw = res.items.filter((it) => {
-        const k = TGOSync.key(it.cert, it.org);
+        const k = TGOSync.listKey(it);
         if (this.isKnownCert(it) || seen.has(k)) return false;
         seen.add(k);
         return true;
@@ -939,23 +958,25 @@ export class GccEngine {
     }
   }
   /** Gives queued and accepted certificates that lack details (the list page, or a feed row with no address yet) the
-   *  feed's address, industry, size and scopes. Returns how many were filled in. */
+   *  feed's address, industry, size and scopes. What a record has already stays. Returns how many were filled in. */
   fillDetails(items: TGOSync.TgoItem[]) {
-    // several feed rows may carry one web id (a typed id of another certificate): each is tried with sameRecord, as queueIndex does
+    // several feed rows may carry one web id (a typed id of another certificate): each is tried with sameListed
     const byId = new Map<string, TGOSync.TgoItem[]>();
     items.forEach((it) => {
       if (it.id) byId.set(it.id, [...(byId.get(it.id) ?? []), it]);
     });
-    const byKey = new Map(items.map((it) => [TGOSync.key(it.cert, it.org), it]));
+    const byKey = new Map(items.map((it) => [TGOSync.listKey(it), it]));
     let n = 0;
     this.batchOps(() =>
       Object.entries(this.tgo).forEach(([rid, r]) => {
         if (r.st === 'r' || r.addr || r.ind) return;
-        // a web id names the record only with the same number (sameRecord), as a sheet row is matched
-        const web = r.id ? (byId.get(r.id) ?? []).find((h) => sameRecord(r, h)) : undefined;
-        const it = web || byKey.get(TGOSync.key(r.cert, r.org));
+        const web = r.id ? (byId.get(r.id) ?? []).find((h) => sameListed(r, h)) : undefined;
+        const it = web || byKey.get(TGOSync.listKey(r));
         if (!it || (!it.addr && !it.ind)) return;
-        this.setTgo(rid, { ...r, addr: it.addr || '', zip: it.zip || '', changwat: it.changwat || '', ind: it.ind || '', size: it.size || '', s1: it.s1 ?? null, s2: it.s2 ?? null, s3: it.s3 ?? null, fy: it.fy || r.fy, id: r.id || it.id }, { f: TGO_DETAILS });
+        // an address is always written, '' when the feed has none: a record's details are read only with one (toTgoRec)
+        const add: Partial<TGOSync.TgoRec> = { addr: it.addr || '' };
+        TGO_DETAILS.forEach((k) => (r[k] == null || r[k] === '') && it[k] != null && it[k] !== '' && Object.assign(add, { [k]: it[k] }));
+        this.setTgo(rid, { ...r, ...add }, { f: Object.keys(add) });
         n++;
       }),
     );
@@ -964,6 +985,104 @@ export class GccEngine {
       this.rebuild();
     }
     return n;
+  }
+  // ---- the team lead's daily TGO file (lib/tgoFile.ts): its certificates, and the contacts found for their organisations
+  /** Why a TGO file cannot be saved now, in words; '' when it can. The team's data must be here first: a contact record is
+   *  written over the registry's phone and the team's own, so one written without them would hide them. */
+  tgoFileWait(): string {
+    if (!this.can('edit.cust')) return 'บัญชีนี้นำเข้าข้อมูลไม่ได้ ดูตัวอย่างได้เท่านั้น';
+    if (this.teamCfg && !this.team.last) return 'กำลังโหลดข้อมูลของทีม รอสักครู่แล้วกดบันทึกอีกครั้ง';
+    if (this.teamCfg && this.priv && this.priv.parts < this.priv.of) return 'เบอร์โทรของทะเบียนยังโหลดไม่ครบ รอสักครู่แล้วกดบันทึกอีกครั้ง';
+    return '';
+  }
+  /** A company's contacts for a file to add to: what it has, and what a person took out of it (in its record, or by typing
+   *  over the registry's own before the record kept that). */
+  private heldContact(id: number): HeldContact {
+    const c = this.B.byId.get(id);
+    if (!c) return { phone: '', email: '', web: '', line: '', fb: '', gone: [] };
+    const now = this.contactValues(c);
+    return { ...now, gone: [...goneOf(this.contacts[id]), ...(c.reg ? takenOut({ ...c.reg, line: '', fb: '' }, now) : [])] };
+  }
+  /** What a TGO file would do to the registry, the review queue and the companies' contacts as they stand. Changes nothing. */
+  tgoFilePlan(rows: FileRow[]): FilePlan {
+    const named = new Map<string, number[]>();
+    this.B.companies.forEach((c) => {
+      const k = norm(joinAm(c.name));
+      // names under 3 characters are not matched (as byNorm), and a company of this device only is not the team's
+      if (k.length >= 3 && !isLocalId(c.id)) named.set(k, [...(named.get(k) ?? []), c.id]);
+    });
+    const web = new Map<string, Cert[]>(), byKey = new Map<string, Cert>();
+    this.B.certs.forEach((x) => {
+      if (x.webId) web.set(String(x.webId), [...(web.get(String(x.webId)) ?? []), x]);
+      byKey.set(TGOSync.key(x.cert, x.org), x);
+    });
+    return planTgoFile(rows, {
+      known: (it) => this.isKnownCert(it),
+      heldCo: (it) => {
+        const gid = (web.get(it.id)?.find((h) => sameListed(it, h)) ?? byKey.get(TGOSync.key(it.cert, it.org)))?.gid;
+        return gid != null && this.B.byId.has(gid) ? gid : null;
+      },
+      byName: (org) => named.get(norm(org)) ?? [],
+      name: (id) => this.B.byId.get(id)?.name ?? '',
+      contact: (id) => this.heldContact(id),
+    });
+  }
+  /**
+   * Saves a TGO file: a new certificate of the one company with its name into the registry, any other to the review queue, and
+   * the contacts to their companies' records (added to what is there, planTgoFile). On a team, what the team has now is read
+   * first, so nothing is added over a teammate's change, and the additions are sent at once.
+   */
+  async applyTgoFile(file: Pick<TgoFile, 'rows' | 'pulled'>): Promise<{ ok: boolean; msg: string; plan?: FilePlan }> {
+    if (this.tgoFileWait()) return { ok: false, msg: this.tgoFileWait() };
+    if (this.teamCfg) {
+      await this.teamSyncNow();
+      if (this.team.status !== 'ok') return { ok: false, msg: 'เชื่อมต่อข้อมูลของทีมไม่ได้ จึงยังไม่ได้บันทึก ลองใหม่อีกครั้ง' };
+      if (this.tgoFileWait()) return { ok: false, msg: this.tgoFileWait() };
+    }
+    // a file that does not say its day, or says one still to come, is today's: no later file would count as newer than it
+    const at = new Date().toISOString(), by = this.me(), today = thaiToday(), d = file.pulled && file.pulled <= today ? file.pulled : today;
+    const note = 'ดึงจากไฟล์ อบก. ' + isoTh(d);
+    const plan = this.tgoFilePlan(file.rows);
+    this.bulk(() => {
+      const queue = (it: TGOSync.TgoItem, st: 'a' | 'p', gid: number | null) => {
+        // a web id another queue record holds is not this row's key (runSync keys it so): number + organisation is
+        const rid = it.id && this.tgo[it.id] ? 'h' + TGOSync.shortHash(TGOSync.key(it.cert, it.org)) : TGOSync.ridOf(it);
+        this.setTgo(rid, { ...it, st, gid, by, at, note }, { nx: true });
+      };
+      plan.accept.forEach((x) => queue(x.row.it, 'a', x.co));
+      plan.wait.forEach((r) => queue(r.it, 'p', null));
+      plan.contacts.forEach((x) => this.addFileContact(x, d, at));
+      this.tgoFile = { d, at, by, a: plan.accept.length, p: plan.wait.length, c: plan.contacts.length };
+      this.op(keyOf.tgo(TGOSync.TGO_FILE), { ...this.tgoFile });
+      this.persist('tgoRecs', this.tgo);
+      this.persist('contacts', this.contacts);
+      this.persist('tgoFile', this.tgoFile);
+    });
+    if (plan.accept.length || plan.wait.length) this.rebuild();
+    // certificates pulled earlier without their details (the list page has none) get the file's
+    this.fillDetails(file.rows.map((r) => r.it));
+    this.emit();
+    const done = planText(plan);
+    let msg = done ? 'บันทึกแล้ว ' + done : nothingText(plan);
+    if (this.teamCfg) {
+      await this.teamSyncNow();
+      if (this.team.status !== 'ok') msg = done ? `บันทึกในเครื่องนี้แล้ว ${done} จะส่งให้ทีมเองเมื่อเชื่อมต่อได้` : msg;
+    }
+    return { ok: true, msg, plan };
+  }
+  /** A file's contacts added to a company's record. A record no person has changed keeps its time the file's (ContactEdit.file). */
+  private addFileContact(p: ContactAdd, d: string, at: string) {
+    const c = this.B.byId.get(p.co), x = this.contacts[p.co];
+    if (!c) return;
+    const own = !x || x.at === x.file?.at;
+    const e = contactRec({ ...x, ...p.to, note: x?.note || '', at: own ? at : x.at, file: { d, at, src: { ...x?.file?.src, ...p.src } } });
+    this.contacts[p.co] = e;
+    // onto a teammate's change still to come it goes number by number, and puts back nothing they take out (ListEdit.fill)
+    const added = (k: ContactAdd['f'][number]) => (k === 'phone' || k === 'email' ? textEdit(p.from[k], p.to[k]).add : [p.to[k]]);
+    const fl = Object.fromEntries(p.f.map((k) => [k, { add: added(k), rm: [], fill: added(k) }]));
+    // a new record is create-only: one a teammate made meanwhile stands, and the next file adds to it
+    this.op(keyOf.contact(p.co), { ...e }, x ? { f: [...p.f, 'file', ...(own ? ['at'] : [])], fl } : { nx: true });
+    this.patchContact(c, e);
   }
   /** The registry company for a pulled certificate's organisation: the one with that name, else a new customer kept on
    *  this device (`fresh`, shared by saveCos with the decisions that made it). `made` keeps the companies made in this
@@ -1699,23 +1818,48 @@ export class GccEngine {
     this.op(keyOf.team(name));
     this.saveCrm();
   }
-  /** Save the contact form. Only the fields changed in it are written — over the values the form
-   *  opened with (`init`), so a teammate's change to another field meanwhile is kept. */
+  /** Save the contact form. Only what was changed in it is written, against the values the form opened with (`init`): a
+   *  field nobody touched there keeps a teammate's change made meanwhile, and in the phone and e-mail texts the numbers and
+   *  addresses put in or taken out here are put in or taken out of what the company has now (a TGO file may have added to
+   *  it while the form was open). */
   saveContact(c: Company, v: ContactForm, init?: ContactForm) {
     const x = this.contacts[c.id];
-    const cur: ContactForm = x ? { phone: x.phone, email: x.email, web: x.web, note: x.note } : { phone: c.phone || '', email: c.email || '', web: c.web || '', note: '' };
-    const nv: ContactForm = { ...v, note: cap(v.note) };
-    const f = (['phone', 'email', 'web', 'note'] as const).filter((k) => nv[k] !== cur[k] && (!init || nv[k] !== init[k]));
-    if (!f.length) return;
-    const e: ContactEdit = { ...cur, ...Object.fromEntries(f.map((k) => [k, nv[k]])), at: new Date().toISOString() };
+    const cur = { ...this.contactValues(c), note: x?.note || '' };
+    const saw = init ? { ...init, line: init.line ?? '', fb: init.fb ?? '' } : cur;
+    const typed = { ...cur, ...v, line: v.line ?? cur.line, fb: v.fb ?? cur.fb, note: cap(v.note) };
+    const to = { ...cur }, fl: Record<string, ListEdit> = {};
+    const f: string[] = (['phone', 'email', 'web', 'line', 'fb', 'note'] as const).filter((k) => {
+      if (typed[k] === saw[k]) return false;
+      to[k] = typed[k];
+      if (k === 'phone' || k === 'email') {
+        fl[k] = textEdit(saw[k], typed[k]);
+        if (cur[k] !== saw[k]) to[k] = editText(cur[k], fl[k], k);
+      }
+      return to[k] !== cur[k];
+    });
+    // what this edit takes out, a TGO file does not put back (lib/tgoFile.ts); what is there again is no longer taken out
+    const gone = goneOf(x), now = valueKeys(to);
+    const add = takenOut(saw, typed).filter((k) => !gone.includes(k) && !now.includes(k)), rm = gone.filter((k) => now.includes(k));
+    if (!f.length && !add.length) return;
+    if (add.length || rm.length) {
+      f.push('gone');
+      fl.gone = { add, rm };
+    }
+    const e = contactRec({ ...x, ...to, at: new Date().toISOString(), gone: [...gone.filter((k) => !rm.includes(k)), ...add] });
     this.contacts[c.id] = e;
-    this.op(keyOf.contact(c.id), { ...e }, { f: [...f, 'at'] });
+    this.op(keyOf.contact(c.id), { ...e }, { f: [...f, 'at'], fl });
     this.persist('contacts', this.contacts);
     this.patchContact(c, e);
     this.emit();
   }
+  /** A company's contacts as they stand: the registry's, with the team's record over them. */
+  private contactValues(c: Company): ContactValues {
+    const x = this.contacts[c.id];
+    return { phone: x?.phone ?? c.phone ?? '', email: x?.email ?? c.email ?? '', web: x?.web ?? c.web ?? '', line: x?.line || '', fb: x?.fb || '' };
+  }
   /** Apply a contact edit to an already-built company (avoids a full rebuild). */
   private patchContact(c: Company, e: ContactEdit) {
+    if (!c.cEdited) c.reg = { phone: c.phone || '', email: c.email || '', web: c.web || '' };
     Object.assign(c, { phone: e.phone, email: e.email, web: e.web, cEdited: e, hasPh: !!e.phone });
     c.fl.noContact = c.tgt <= 7 && !c.hasPh;
     c.hay = [c.name, c.jur, c.set, c.phone, c.code, c.email, c.ids.map((i) => gccCode(i)).join(' ')].join(' ').toLowerCase();
@@ -6352,11 +6496,14 @@ export class GccEngine {
           // an edit of a whole-record create still unanswered keeps its fields, so a refused create rebases it (rebaseOp)
           const f = p.nx && !p.f ? o.f : mergeFields(p, o.f);
           if (f && p.f && p.v && typeof p.v === 'object' && o.v && typeof o.v === 'object') {
-            // keep that tab's values for the fields it changed and this tab didn't; a list both edited
-            // item by item is that tab's list with this tab's items added and removed
+            // keep that tab's values for the fields it changed and this tab didn't; a list (or a company's numbers) both
+            // edited item by item is that tab's with this tab's items added and removed
             const pv = p.v as Record<string, unknown>, v = { ...(o.v as Record<string, unknown>) };
             p.f.filter((x) => !o.f!.includes(x)).forEach((x) => (x in pv ? (v[x] = pv[x]) : delete v[x]));
-            Object.entries(o.fl || {}).forEach(([x, e]) => p.f!.includes(x) && Array.isArray(pv[x]) && (v[x] = applyListEdit((pv[x] as unknown[]).map(String), e)));
+            Object.entries(o.fl || {}).forEach(([x, e]) => {
+              const both = p.f!.includes(x) ? editField(k, x, pv, e, v[x]) : undefined;
+              if (both !== undefined) v[x] = both;
+            });
             o.v = v;
           }
           const fl = f && mergeFieldLists(p, o.f, o.fl);
@@ -7278,6 +7425,7 @@ export class GccEngine {
       this.store.update<Record<string, TaskProg>>('cprog', (cur) => (cur ? merged({ ...none, cprog: cur }).cprog! : this.cprog)).catch(() => {});
     }
     if (fx.sheetrev) this.store.update<Record<string, ReviewRec>>('sheetrev', (cur) => (cur ? merged({ ...none, sheetrev: cur }).sheetrev! : this.sheetrev)).catch(() => {});
+    if (fx.tgoFile) this.persist('tgoFile', this.tgoFile);
     if (fx.tgo) this.store.update<Record<string, TGOSync.TgoRec>>('tgoRecs', (cur) => (cur ? merged({ ...none, tgo: cur }).tgo! : this.tgo)).catch(() => {});
     if (fx.crm) this.store.update<Partial<Crm>>('crm', (cur) => (cur ? merged({ ...none, crm: { ...emptyCrm(), ...cur } }).crm : this.crm)).catch(() => {});
     if (fx.contacts.size || fx.contactDel)
@@ -7910,7 +8058,7 @@ export class GccEngine {
     const keep: Crm = { ...emptyCrm(), stages: pick(C.stages), owners: pick(C.owners), log: pick(C.log), watch: C.watch.filter(loc), tasks: C.tasks.filter((t) => loc(t.gid)) };
     await this.store.set('crm', keep).catch(() => {});
     await this.store.set('contacts', pick(this.contacts)).catch(() => {});
-    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks']) await this.store.del(k).catch(() => {});
+    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile']) await this.store.del(k).catch(() => {});
     // a file not uploaded yet is an unsent edit too: its only copy, uploaded at the next sign-in (that
     // account's, or this one's unless asked to drop what is unsent)
     const others = (await this.accts(cfg.url)).filter((a) => a.u !== s?.u);
@@ -8045,7 +8193,7 @@ export class GccEngine {
     const u = normUser(p.u), temp = tempPassword();
     const pk = await derivePk(c.tid!, c.it!, u, temp);
     const r = await this.adminCall<{ user: TeamUser }>({ action: 'user_save', create: true, u, name: p.name.trim(), role: p.role, pk, ...(p.em ? { em: p.em } : {}) });
-    if (!this.crm.team.includes(r.user.name)) this.addTeam(r.user.name); // in the ผู้รับผิดชอบ lists
+    if (u !== DAILY_USER && !this.crm.team.includes(r.user.name)) this.addTeam(r.user.name); // in the ผู้รับผิดชอบ lists
     return { user: r.user, temp };
   }
   async adminUpdate(u: string, patch: { name?: string; role?: Role; on?: 0 | 1; em?: string }) {

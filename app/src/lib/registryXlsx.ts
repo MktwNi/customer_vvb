@@ -19,6 +19,8 @@ export const SHEET = 'ใบรับรอง CFO';
 /** The TGO sheet tab, read the same way (the 27 headers are its own). */
 export const SHEET_TGO = 'ข้อมูล CFO';
 export const SHEET_DESC = 'คำอธิบาย';
+/** The team lead's daily TGO file: its CFO certificates (lib/tgoFile.ts reads them). */
+export const SHEET_FILE = 'องค์กร CFO';
 const FULL_SHEET = 'ทะเบียนบริษัท';
 
 type Kind = 'text' | 'id' | 'be' | 'pct' | 'skip';
@@ -223,12 +225,13 @@ async function sheetList(zx: Awaited<ReturnType<typeof openZip>>) {
   }));
 }
 
-/** Which sheet a file's rows come from: the template or the TGO tab (new path), or the old full workbook. */
-export async function workbookKind(file: XlsxInput): Promise<{ kind: 'template' | 'full' | 'none'; sheet: string; names: string[] }> {
+/** Which sheet a file's rows come from: the template or the TGO tab (new path), the old full workbook, or the daily TGO file. */
+export async function workbookKind(file: XlsxInput): Promise<{ kind: 'template' | 'full' | 'tgo' | 'none'; sheet: string; names: string[] }> {
   const names = (await sheetList(await openZip(file))).map((s) => s.name);
   if (names.includes(SHEET)) return { kind: 'template', sheet: SHEET, names };
   if (names.includes(FULL_SHEET)) return { kind: 'full', sheet: FULL_SHEET, names };
   if (names.includes(SHEET_TGO)) return { kind: 'template', sheet: SHEET_TGO, names };
+  if (names.includes(SHEET_FILE)) return { kind: 'tgo', sheet: SHEET_FILE, names };
   return { kind: 'none', sheet: '', names };
 }
 

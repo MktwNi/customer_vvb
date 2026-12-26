@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { build } from './core';
-import { ACTION_TH, applyCertPlan, branchOfName, certKey, countLog, diffFields, exportSheets, gccIdOf, heldFrom, importNameKey, keepHeld, mergeCoEmail, planCertRows, readCertSheet, readCertSheetFull, readDateBE, readPct, sheetNoteOf, splitEmails, SHEET, SHEET_DESC, SHEET_HEADS, SHEET_TGO, templateSheets, workbookKind, type CertFields, type CertLine, type HeldCert, type PlanCtx } from './registryXlsx';
+import { ACTION_TH, applyCertPlan, branchOfName, certKey, countLog, diffFields, exportSheets, gccIdOf, heldFrom, importNameKey, keepHeld, mergeCoEmail, planCertRows, readCertSheet, readCertSheetFull, readDateBE, readPct, sheetNoteOf, splitEmails, SHEET, SHEET_DESC, SHEET_FILE, SHEET_HEADS, SHEET_TGO, templateSheets, workbookKind, type CertFields, type CertLine, type HeldCert, type PlanCtx } from './registryXlsx';
 import { xlsxBytes, type XCell, type XSheet } from './xlsx';
 import { parseXlsx } from './core';
 import * as TGOSync from './tgoSync';
@@ -207,6 +207,10 @@ describe('reading values', () => {
   it('a file without a required column is refused by name', async () => {
     const bytes = await xlsxBytes([{ name: SHEET, head: ['เลขที่ใบรับรอง', 'ชื่อองค์กร'], rows: [['A', 'B']] }]);
     await expect(readCertSheet(bytes, SHEET)).rejects.toThrow('ไม่พบคอลัมน์ "วันที่อนุมัติ (พ.ศ. ตามเว็บ)", "วันที่หมดอายุ (พ.ศ. ตามเว็บ)" ในแถวที่ 1');
+  });
+  it('a workbook of the daily TGO file is told apart, whatever other sheets it has', async () => {
+    const bytes = await xlsxBytes([{ name: SHEET_FILE, head: ['เลขที่ใบรับรอง'], rows: [] }, { name: 'สรุปรายวัน', head: ['วันที่'], rows: [] }]);
+    expect(await workbookKind(bytes)).toEqual({ kind: 'tgo', sheet: SHEET_FILE, names: [SHEET_FILE, 'สรุปรายวัน'] });
   });
   it('reads by header name: column order does not matter, the old names apBE/exBE and the TGO tab work', async () => {
     const head = ['exBE', 'ชื่อองค์กร', 'เลขที่ใบรับรอง', 'apBE'];

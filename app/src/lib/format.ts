@@ -46,6 +46,8 @@ export const todayISO = () => {
   const d = new Date();
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
+/** The day in Thailand, whatever this computer's clock is set to (a server's is UTC: a day behind until 07:00 there). */
+export const thaiToday = () => new Date(Date.now() + 7 * 36e5).toISOString().slice(0, 10);
 /** tel: link for the first number in a "a | b", "a, b" or "a / b" list; an extension ("ต่อ 214", "ext 214",
  *  "#214") is dialled after a pause, not as part of the number. */
 export const telHref = (p?: string | null) => {
