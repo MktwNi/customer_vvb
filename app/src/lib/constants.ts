@@ -10,6 +10,9 @@ export const HOME_TEAM_URL = 'https://script.google.com/macros/s/AKfycbyIpL-1Ks0
  *  land in the team's real data (constants.test.ts checks). '' = UAT uses no team (each browser alone). */
 export const UAT_TEAM_URL: string = 'https://script.google.com/macros/s/AKfycbwIS4lg5romIZU58D1fQMhvrhOJxUAaurY20fWiSt1cFwTc4d9leHyuviAO7ciF2xC6pg/exec';
 
+/** The team account that saves the daily TGO file by itself (lib/tgoDaily.ts); not a person, so not offered as one. */
+export const DAILY_USER = 'tgo-file';
+
 /** UI defaults (the design's "Tweaks" panel). */
 export const CONFIG = {
   pageSize: 50,

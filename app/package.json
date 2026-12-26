@@ -10,7 +10,8 @@
     "build": "npm run sync-data && npm run sync-ocr && tsc -b && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -b",
-    "test": "vitest run"
+    "test": "vitest run",
+    "tgo-daily": "vite-node --script scripts/tgo-daily.ts"
   },
   "dependencies": {
     "d3": "^7.9.0",
@@ -33,6 +34,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "typescript": "^5.9.3",
     "vite": "^6.4.4",
+    "vite-node": "^3.2.4",
     "vitest": "^3.2.7"
   }
 }

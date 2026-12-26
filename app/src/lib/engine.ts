@@ -18,8 +18,8 @@ import type {
 import { allDetails, build, dataUrl, setPriv, fixName, getDetail, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
 import { IMPORT_TAG, applyCertPlan, countLog, heldFrom, importNameKey, planCertRows, sameRecord, sheetNoteOf, type CertAction, type CertImportRec, type CertLine, type CertFields, type CertLogEntry, type CertPlan, type ExportRow } from './registryXlsx';
 import { decideReview, makeReview, type ReviewRec } from './sheetReview';
-import { planTgoFile, takenOut, valueKeys, type ContactAdd, type ContactValues, type FilePlan, type FileRow, type HeldContact, type TgoFile } from './tgoFile';
-import { CONFIG, STG, TGT, tagsOf, CST } from './constants';
+import { planText, planTgoFile, takenOut, valueKeys, type ContactAdd, type ContactValues, type FilePlan, type FileRow, type HeldContact, type TgoFile } from './tgoFile';
+import { CONFIG, DAILY_USER, STG, TGT, tagsOf, CST } from './constants';
 import { OFFER_RESULT, OFFER_TEXT, OFFER_TYPE } from './offer';
 import { DAY, addDays, downloadBlob, dtTh, fmtN, gccCode, isoTh, nextWork, pad, todayISO, uid } from './format';
 import { kv, prefs, PREF, type KVStore } from './storage';
@@ -1052,11 +1052,7 @@ export class GccEngine {
     // certificates pulled earlier without their details (the list page has none) get the file's
     this.fillDetails(file.rows.map((r) => r.it));
     this.emit();
-    const done = [
-      plan.accept.length && `ใบรับรองใหม่เข้าระบบ ${fmtN(plan.accept.length)} ใบ`,
-      plan.wait.length && `รอตรวจ ${fmtN(plan.wait.length)} ใบ`,
-      plan.contacts.length && `เพิ่มข้อมูลติดต่อ ${fmtN(plan.contacts.length)} บริษัท`,
-    ].filter(Boolean).join(' · ');
+    const done = planText(plan);
     let msg = done ? 'บันทึกแล้ว ' + done : 'ไม่มีอะไรใหม่ในไฟล์นี้ ข้อมูลในระบบครบแล้ว';
     if (this.teamCfg) {
       await this.teamSyncNow();
@@ -8166,7 +8162,7 @@ export class GccEngine {
     const u = normUser(p.u), temp = tempPassword();
     const pk = await derivePk(c.tid!, c.it!, u, temp);
     const r = await this.adminCall<{ user: TeamUser }>({ action: 'user_save', create: true, u, name: p.name.trim(), role: p.role, pk, ...(p.em ? { em: p.em } : {}) });
-    if (!this.crm.team.includes(r.user.name)) this.addTeam(r.user.name); // in the ผู้รับผิดชอบ lists
+    if (u !== DAILY_USER && !this.crm.team.includes(r.user.name)) this.addTeam(r.user.name); // in the ผู้รับผิดชอบ lists
     return { user: r.user, temp };
   }
   async adminUpdate(u: string, patch: { name?: string; role?: Role; on?: 0 | 1; em?: string }) {

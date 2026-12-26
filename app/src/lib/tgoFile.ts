@@ -13,6 +13,7 @@
  *    another's), and listed.
  * The contacts are for the signed-in team only: they are saved to the team's records, never to the web's public files.
  */
+import { fmtN } from './format';
 import { SHEET_FILE, branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
 import { dateOf, idOf, key, provName, type TgoItem } from './tgoSync';
 
@@ -218,6 +219,14 @@ export interface FilePlan {
   contacts: ContactAdd[];
   doubt: Doubt[];
 }
+
+/** What a plan brings, in words; '' when nothing. */
+export const planText = (p: FilePlan) =>
+  [
+    p.accept.length && `ใบรับรองใหม่เข้าระบบ ${fmtN(p.accept.length)} ใบ`,
+    p.wait.length && `รอตรวจ ${fmtN(p.wait.length)} ใบ`,
+    p.contacts.length && `เพิ่มข้อมูลติดต่อ ${fmtN(p.contacts.length)} บริษัท`,
+  ].filter(Boolean).join(' · ');
 
 export function planTgoFile(rows: FileRow[], ctx: FileCtx): FilePlan {
   const plan: FilePlan = { read: rows.length, known: 0, accept: [], wait: [], contacts: [], doubt: [] };
