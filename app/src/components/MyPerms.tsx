@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
-import { CAP, CAPS, GROUPS, LOCKED_CAP, capsOf, comesWith, isCap, live, scopeWord, type CapId, type CapSet } from '../lib/caps';
+import { CAPS, GROUPS, LOCKED_CAP, capsOf, comesWith, live, liveExtras, scopeWord, type CapId, type CapSet } from '../lib/caps';
 import { isoTh, stampTh, todayISO } from '../lib/format';
 import { Modal } from './Dialog';
 import { RoleChip, nameLetter } from './Login';
@@ -24,8 +24,7 @@ export function MyPerms({ onClose }: { onClose: () => void }) {
   const rid = s.rid || s.role;
   const role = e.knownRoles.find((r) => r.id === rid);
   const today = todayISO();
-  // (one for a capability that only comes with another, given before it did, does nothing)
-  const grants = (s.g?.c || []).filter((x) => live(x.until, today) && !(isCap(x.k) && CAP[x.k].auto));
+  const grants = liveExtras(s.g, today);
   const tmpRole = s.g?.r && live(s.g.r.until, today) ? s.g.r : null;
   // an extra: held now but not by the role (only when the role's capabilities are known from the script); what comes
   // with an extra lasts as long as it

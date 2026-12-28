@@ -10,13 +10,13 @@ import type { ReactNode } from 'react';
 import { AppProvider } from '../../state';
 import { GccEngine, type TeamDir, type TeamUser } from '../../lib/engine';
 import { memoryStore } from '../../lib/storage';
-import { ALL_CAPS, BUILTIN, CAP, parseRoles, settleCaps, type CapId, type CapSet, type RoleDef } from '../../lib/caps';
+import { ALL_CAPS, BUILTIN, CAP, parseRoles, settleCaps, toggleCap, type CapId, type CapSet, type RoleDef } from '../../lib/caps';
 import type { Session } from '../../lib/teamSync';
 import { RequestDialog } from '../../components/RequestDialog';
 import { MyPerms } from '../../components/MyPerms';
 import { AccountDialog } from './AccountDialog';
 import { Requests } from './Requests';
-import { Editor } from './Roles';
+import { Editor, editStep } from './Roles';
 
 const URL = 'https://script.google.com/macros/s/x/exec';
 const VIEW = CAP['view.exp'].label, EDIT = CAP['edit.exp'].label, CHECK = CAP['qt.check'].label;
@@ -61,6 +61,16 @@ describe('a role\'s boxes', () => {
       expect(x.text).toContain(`มาพร้อมสิทธิ์ “${CHECK}”`);
     }
     expect(row(h, EDIT).scopes).toEqual([['ทั้งหมด', 'true', true], ['เฉพาะงานของตัวเอง', 'false', true]]);
+    // a slip on the check in the middle of an edit does not widen recording: Roles hands Editor what each had (was)
+    let ed: { c: CapSet; was: CapSet } = { c: { ...settleCaps({ ...BUILTIN.sales.c, 'qt.check': 'all' }), 'edit.exp': 'own' }, was: {} };
+    for (let i = 0; i < 2; i++) ed = editStep(ed, toggleCap(ed.c, 'qt.check', ed.was));
+    expect(row(editor(ed.c), EDIT).scopes).toEqual([['ทั้งหมด', 'false', true], ['เฉพาะงานของตัวเอง', 'true', true]]);
+    // chosen in this same edit, and a role that had none before: as chosen last
+    ed = { c: BUILTIN.sales.c, was: {} };
+    ed = editStep(ed, toggleCap(ed.c, 'qt.check', ed.was));
+    ed = editStep(ed, { ...ed.c, 'edit.exp': 'own' });
+    for (let i = 0; i < 2; i++) ed = editStep(ed, toggleCap(ed.c, 'qt.check', ed.was));
+    expect(ed.c['edit.exp']).toBe('own');
     // the rows read as on, not greyed as ones that can't be had
     expect([VIEW, EDIT].map((k) => row(h, k).cls)).toEqual(['rl-cap on chg', 'rl-cap on chg']);
   });
@@ -99,7 +109,7 @@ describe('a request on the admin\'s page', () => {
   it('for job expenses alone (sent before this rule): it can only be refused, and why', () => {
     for (const caps of [[{ k: 'edit.exp' as const, s: 'own' as const }], [{ k: 'view.comm' as const, s: 'all' as const }, { k: 'view.exp' as const, s: 'all' as const }]]) {
       const h = card(caps);
-      expect(text(h)).toContain(`สิทธิ์เรื่องค่าใช้จ่ายของงานให้แยกเป็นรายคนไม่ได้แล้ว จะได้พร้อมสิทธิ์ “${CHECK}” เท่านั้น กด ไม่อนุมัติ แล้วเอกส่งคำขอใหม่ได้`);
+      expect(text(h)).toContain(`สิทธิ์เรื่องค่าใช้จ่ายของงานให้แยกเป็นรายคนไม่ได้แล้ว จะได้พร้อมสิทธิ์ “${CHECK}” เท่านั้น กด ไม่อนุมัติ แล้วให้ เอก ส่งคำขอใหม่`);
       expect([button(h, 'อนุมัติ'), button(h, 'ไม่อนุมัติ')]).toEqual([true, false]);
     }
   });

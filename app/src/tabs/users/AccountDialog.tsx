@@ -185,11 +185,11 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
             </div>
             {give ? (
               <div className="rl-give">
-                <Select label="สิทธิ์ที่ให้เพิ่ม" value={give.k} onChange={(v) => setGive({ ...give, k: v as CapId })} placeholder="เลือกสิทธิ์" options={free.map((c) => ({ v: c.id, label: c.label }))} />
+                <Select label="สิทธิ์ที่ให้เพิ่ม" value={give.k} onChange={(v) => setGive({ ...give, k: v as CapId })} placeholder="เลือกสิทธิ์" options={free.map((c) => ({ v: c.id, label: c.label }))} describedBy={give.k ? ids + 'gd' : undefined} />
                 <DateField value={give.until} onChange={(v) => setGive({ ...give, until: v })} min={addDays(today, 1)} placeholder="ไม่มีวันสิ้นสุด" label="ถึงวันที่ (ไม่บังคับ)" />
                 <button type="button" className="btn sm" disabled={!give.k} onClick={stage}>เพิ่ม</button>
                 <button type="button" className="quiet" onClick={() => setGive(null)}>ยกเลิก</button>
-                {give.k && <span className="rl-sub" style={{ flexBasis: '100%' }}>{CAP[give.k].desc}</span>}
+                {give.k && <span id={ids + 'gd'} className="rl-sub" style={{ flexBasis: '100%' }}>{CAP[give.k].desc}</span>}
               </div>
             ) : (
               free.length > 0 && <button type="button" className="lnk" style={{ marginTop: 8 }} onClick={() => setGive({ k: '', until: '' })}>ให้สิทธิ์เพิ่ม</button>

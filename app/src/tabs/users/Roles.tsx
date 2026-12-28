@@ -21,7 +21,7 @@ import { membersOf, peopleLine } from './shared';
 export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promise<void> | void; lost: (x: unknown) => void }) {
   const { engine: e } = useApp();
   const [sel, setSel] = useState<string>('cmp');
-  const [draft, setDraft] = useState<CapSet | null>(null);
+  const [draft, setDraft] = useState<RoleEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [dlg, setDlg] = useState<null | { kind: 'new' | 'copy' | 'rename' | 'del'; r?: RoleDef }>(null);
@@ -31,8 +31,8 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
   useEffect(() => {
     if (sel !== 'cmp' && !roles.some((x) => x.id === sel)) setSel('cmp');
   }, [roles, sel]);
-  const cur = r ? draft || r.c : {};
-  const dirty = !!r && !!draft && !sameCaps(draft, r.c);
+  const edit: RoleEdit = r ? draft || { c: r.c, was: {} } : { c: {}, was: {} };
+  const dirty = !!r && !!draft && !sameCaps(draft.c, r.c);
   const pick = (id: string) => {
     if (id === sel) return;
     if (dirty && !window.confirm('ยังไม่ได้บันทึกสิทธิ์ที่แก้ไว้ ออกจากบทบาทนี้โดยไม่บันทึก?')) return;
@@ -45,7 +45,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
     setBusy(true);
     setErr('');
     try {
-      await e.roleSave({ id: r.id, n: r.n, d: r.d, c: settleCaps(draft) });
+      await e.roleSave({ id: r.id, n: r.n, d: r.d, c: settleCaps(draft.c) });
       await reload();
       setDraft(null);
     } catch (x) {
@@ -109,11 +109,11 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
               )}
             </div>
             {err && <div className="rl-ed-note"><Notice kind="error" role="alert">{err}</Notice></div>}
-            <Editor r={r} cur={cur} locked={r.id === 'admin' || !dir.v4} onChange={setDraft} />
+            <Editor r={r} cur={edit.c} was={edit.was} locked={r.id === 'admin' || !dir.v4} onChange={(c) => setDraft(editStep(edit, c))} />
             {dirty && (
               <div className="rl-save">
                 <span className="rl-save-t" role="status">
-                  <SaveWords from={r.c} to={draft!} /> · มีผลกับ{membersOf(dir, r.id).length ? ' ' + membersOf(dir, r.id).map((u) => u.name).join(', ') : 'ผู้ใช้บทบาทนี้'} ภายใน 1 นาทีหลังบันทึก
+                  <SaveWords from={r.c} to={edit.c} /> · มีผลกับ{membersOf(dir, r.id).length ? ' ' + membersOf(dir, r.id).map((u) => u.name).join(', ') : 'ผู้ใช้บทบาทนี้'} ภายใน 1 นาทีหลังบันทึก
                 </span>
                 <button type="button" className="quiet" disabled={busy} onClick={() => setDraft(null)}>ยกเลิก</button>
                 <button type="button" className="btn pri" disabled={busy} onClick={save}>
@@ -168,8 +168,13 @@ function SaveWords({ from, to }: { from: CapSet; to: CapSet }) {
   );
 }
 
+/** A role being changed: its capabilities as they stand, and the scope each had when it was last on in this edit
+ *  (toggleCap gives it back to what returns with a tick). */
+export interface RoleEdit { c: CapSet; was: CapSet }
+export const editStep = (x: RoleEdit, c: CapSet): RoleEdit => ({ c, was: { ...x.was, ...x.c } });
+
 /** The capabilities of one role, ticked or not, in their three groups. (Exported for tests.) */
-export function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; locked: boolean; onChange: (c: CapSet) => void }) {
+export function Editor({ r, cur, was, locked, onChange }: { r: RoleDef; cur: CapSet; was?: CapSet; locked: boolean; onChange: (c: CapSet) => void }) {
   const { engine: e } = useApp();
   const shown = e.capsShown(); // less what the team script does not know yet
   const scope = (k: CapId, s: Scope) => onChange({ ...cur, [k]: s });
@@ -182,7 +187,7 @@ export function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; 
             <span>{g.note}</span>
           </div>
           {shown.filter((c) => c.g === g.id).map((c) => (
-            <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => onChange(toggleCap(cur, c.id))} onScope={(s) => scope(c.id, s)} />
+            <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => onChange(toggleCap(cur, c.id, was))} onScope={(s) => scope(c.id, s)} />
           ))}
           {g.id === 'v' && <p className="rl-foot">หน้าทะเบียนบริษัท (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) ทุกบทบาทเห็นเสมอ เพราะเป็นข้อมูลสาธารณะ</p>}
           {g.id === 'e' && <p className="rl-foot">งานของตัวเอง คือดีลที่ ผู้รับผิดชอบ เป็นชื่อของบัญชีนั้น</p>}

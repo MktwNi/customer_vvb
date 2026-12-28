@@ -3402,7 +3402,7 @@ export class GccEngine {
     return ok;
   }
   /** For an admin: the team's script may still send job expenses to accounts that may not see them (one from before they
-   *  came with the quotation check: no xq in its hello). This app shows and keeps none there, whatever the script sends. */
+   *  came with the quotation check: no xq in its hello). This app shows none there, and keeps none of what it is sent. */
   get expScriptOld(): boolean {
     const c = this.caps;
     return !!this.session && this.can('set.users') && this.can('view.exp') && c?.url === this.teamCfg?.url && c?.v === 3 && !c.xq;
@@ -5946,9 +5946,13 @@ export class GccEngine {
   }
   /** Copies of the team's bills kept in this browser (those in the team's Drive: one not uploaded yet is
    *  someone's only copy and stays), when this account may no longer see expenses or open attached files
-   *  (เปิดเอกสารแนบ, as the documents' copies). */
-  private purgeBillCopies() {
-    Object.entries(this.sales.exp || {}).forEach(([k, x]) => x.file?.id && this.store.del(this.billKey(k.slice(k.indexOf('/') + 1))).catch(() => {}));
+   *  (เปิดเอกสารแนบ, as the documents' copies). Those the records name go first, then any other: one that the browser
+   *  failed to delete before, or whose download ended after its record went, is named by no record any more. */
+  private async purgeBillCopies() {
+    const drop = (k: string) => this.store.del(k).catch(() => {});
+    await Promise.all(Object.entries(this.sales.exp || {}).map(([k, x]) => x.file?.id && drop(this.billKey(k.slice(k.indexOf('/') + 1)))));
+    for (const k of await this.store.keys(this.billKey('')).catch(() => [] as string[]))
+      if ((await this.store.get<BillBlob>(k).catch(() => null))?.fid) await drop(k);
   }
 
   // ---- import / export
@@ -6839,11 +6843,12 @@ export class GccEngine {
       // xp: this build knows job expenses (an older one would get an expense's month check as a deletion)
       const r = await call<{ rows: SyncRow[]; more: boolean }>(this.transport, cfg.url, this.cred(cfg), { action: 'pull', since, xp: 1 });
       this.meta(cfg, r);
-      rows.push(...(this.can('view.exp') ? r.rows : withoutExpenses(r.rows)));
+      rows.push(...r.rows);
       if (r.rows.length) since = r.rows[r.rows.length - 1].seq;
       if (!r.more || !r.rows.length) break;
     }
-    return { rows, since };
+    // (as the last page left the account: the right to see job expenses may have gone since the first)
+    return { rows: this.can('view.exp') ? rows : withoutExpenses(rows), since };
   }
   /** A reply for this account: a renewed token, or a new name or role set by an admin. */
   private meta(cfg: TeamCfg, r: Record<string, unknown>) {
@@ -6938,16 +6943,20 @@ export class GccEngine {
     const lost = (k: CapId) => !!before[k] && !after[k];
     if (lost('docs.open') || lost('view.money')) {
       this.purgeDocCopies();
-      this.purgeBillCopies(); // the bills' copies the same way (they are attached files too)
+      void this.purgeBillCopies(); // the bills' copies the same way (they are attached files too)
     }
     // the job expenses go at once (the pull that follows brings them as deletions anyway)
     if (lost('view.exp')) this.dropExpenses();
     if (lost('ev.view')) this.dropEvents();
   }
-  /** The job expenses leave this browser, for an account that may not see them: the records, and the copies of their
-   *  bills (named by the records: first). A change not sent yet stays queued: the team script decides on it. */
+  /**
+   * The job expenses leave this browser, for an account that may not see them: the records, and the copies of their
+   * bills (named by the records: first). What the browser fails to delete is tried again at each session's first round
+   * (syncRoundBody). Two things of the person's own stay, shown on no page: a change of theirs not sent yet (the team
+   * script takes or refuses it in the next round) and a bill they attached that is not in the team's Drive (its only copy).
+   */
   private dropExpenses() {
-    this.purgeBillCopies();
+    void this.purgeBillCopies();
     if (purgeExpenses(this.sales)) this.saveSales();
   }
   /** คอร์สอบรม leaves this browser, for an account that may not see it: the runs with the attendees' phone numbers and
@@ -7604,11 +7613,12 @@ export class GccEngine {
     else prefs.del(PREF.session);
     this.sessionRaw = prefs.getRaw(PREF.session);
   }
-  /** Ask a team-code team's script whether it can do accounts (the team card says so). */
+  /** Ask the team's script what it can do: accounts, notifications, whom it sends job expenses to (the team card says). */
   private probeCaps(url: string) {
-    this.capsAt = Date.now(); // one question at a time
+    const at = (this.capsAt = Date.now()); // one question at a time
     hello(this.transport, url).then(
       (c) => {
+        if (this.capsAt > at) return; // asked again since (askScript): that answer counts, not this older one
         this.setCaps(c, url);
         this.emit();
       },
@@ -8112,7 +8122,7 @@ export class GccEngine {
     for (const d of Object.values(this.sales.docs)) if (d.fileId || (dropUnsent && mine(d))) await this.store.del(this.docBlobKey(d.id)).catch(() => {});
     // expenses' bills the same way: the team's copies go; one attached here and not uploaded yet stays
     // unless asked (whose it is: who attached it here, billsHere)
-    for (const [k, x] of Object.entries(this.sales.exp || {})) if (x.file?.id) await this.store.del(this.billKey(k.slice(k.indexOf('/') + 1))).catch(() => {});
+    await this.purgeBillCopies();
     if (dropUnsent)
       for (const [id, h] of Object.entries(this.billsHere()))
         if (mine({ by: h.by } as DealDoc)) {

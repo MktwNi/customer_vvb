@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_CAPS, BUILTIN, CAP, CAPS, CAP_IDS, GROUPS, KNOWN_PREFIXES, LATE_CAPS, LOCKED_CAP, SERVER_ONLY, WRITE_CAPS, bringsAlong, can, canWriteKey, capNote, capsOf, capsWire, closeNeeds, comesWith,
   gained, hasWrite, isExpKey, keyRule, lateUnknown, legacyRole, listWords, lost, needsChain, parseAudit, parseCaps, parseGrants, parseMyReq, parseReqs, parseRoles, resolveCaps, roleLine, roleWire,
-  sameCaps, sameName, settleCaps, summarize, toggleCap, type CapId, type CapSet,
+  liveExtras, sameCaps, sameName, settleCaps, summarize, toggleCap, type CapId, type CapSet,
 } from './caps';
 import { canWriteKey as legacyWrite } from './auth';
 import { keyOf, parseMe } from './teamSync';
@@ -230,6 +230,33 @@ describe('job expenses come with checking quotations', () => {
     expect(toggleCap(own, 'view.comm')).toEqual({ ...own, 'view.comm': 'all' });
     expect(EXP(toggleCap(own, 'docs.up'))).toEqual(['all', 'own']);
   });
+  it('taken off and put back in one edit (a slip): recording keeps the limit it had there, never wider without a word', () => {
+    const own: CapSet = { ...BUILTIN.sales.c, 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'own' };
+    const off = toggleCap(own, 'qt.check', own);
+    expect([off['qt.check'], ...EXP(off)]).toEqual([undefined, undefined, undefined]);
+    expect(toggleCap(off, 'qt.check', own)).toEqual(own);
+    // the same through ดูยอดเงิน, which takes the check away too
+    const less = toggleCap(own, 'view.money', own);
+    expect(toggleCap(toggleCap(less, 'view.money', own), 'qt.check', own)['edit.exp']).toBe('own');
+    // one that had no limit, or a role that never had it: all work, as said
+    expect(EXP(toggleCap(off, 'qt.check', { ...own, 'edit.exp': 'all' }))).toEqual(['all', 'all']);
+    expect(EXP(toggleCap(BUILTIN.sales.c, 'qt.check', BUILTIN.sales.c))).toEqual(['all', 'all']);
+    // only what comes along: the box ticked itself says its own (all work until it is limited), as before
+    const deal: CapSet = { 'view.money': 'all', 'edit.deal': 'own' };
+    expect(toggleCap(toggleCap(deal, 'edit.deal', deal), 'edit.deal', deal)['edit.deal']).toBe('all');
+  });
+  it('every one that comes with another stands after it in the catalogue: settleCaps adds them in one pass', () => {
+    for (const c of CAPS.filter((x) => x.auto)) {
+      expect(c.needs, c.id).toBeTruthy();
+      expect([c.id, CAP_IDS.indexOf(c.id) > CAP_IDS.indexOf(c.needs!) || !CAP[c.needs!].auto]).toEqual([c.id, true]);
+    }
+  });
+  it('the extras that do something today: not run out, and none for the expenses alone', () => {
+    const c = [{ k: 'qt.check', until: '2026-12-31' }, { k: 'view.comm', until: '2026-12-27' }, { k: 'view.exp' }, { k: 'edit.exp', s: 'own' as const }, { k: 'pay.check' }, { k: 'something.new' }];
+    expect(liveExtras({ c }, '2026-12-28').map((x) => x.k)).toEqual(['qt.check', 'pay.check', 'something.new']);
+    expect(liveExtras(undefined, '2026-12-28')).toEqual([]);
+    expect(liveExtras({}, '2026-12-28')).toEqual([]);
+  });
   it('the roles as the script sends them (one from before this too): a checker\'s reads with both, พนักงานขาย\'s without', () => {
     const r = parseRoles({
       sales: { n: 'พนักงานขาย', d: 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง', c: { 'view.sales': 1, 'view.money': 1, 'view.exp': 1, 'edit.exp': 'own', 'edit.cust': 1 } },
@@ -242,6 +269,10 @@ describe('job expenses come with checking quotations', () => {
     // typed by somebody stays as typed
     expect(by.sales.d).toBe(BUILTIN.sales.d);
     expect(by.acct.d).toBe('บันทึกค่าใช้จ่ายของงานตัวเอง');
+    // nor is that sentence anything but words in another role, a built-in one too
+    const was = 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง';
+    const o = Object.fromEntries(parseRoles({ viewer: { d: was, c: { 'view.sales': 1 } }, r1: { n: 'ทีมงาน', d: was, c: {} } }).map((x) => [x.id, x.d]));
+    expect([o.viewer, o.r1]).toEqual([was, was]);
   });
   it('which one they come with, and what comes along with it', () => {
     expect([comesWith('view.exp'), comesWith('edit.exp'), comesWith('qt.check'), comesWith('pay.check')]).toEqual(['qt.check', 'qt.check', null, null]);

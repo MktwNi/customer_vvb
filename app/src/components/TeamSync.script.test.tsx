@@ -58,7 +58,7 @@ describe('the team card: a script too old for some systems', () => {
     expect(t).toContain('จึงยังเปิด งานที่ปรึกษา, Master Plan และ คอร์สอบรม & Event ไม่ได้');
   });
   it('an admin whose script knows every system: one line that says so, the card stays folded', () => {
-    const html = card('admin', all(CAP_IDS));
+    const html = card('admin', all(CAP_IDS), true);
     expect(text(html)).toContain('สคริปต์ของทีม รู้จักทุกระบบแล้ว');
     expect(html).not.toContain('sc-lack');
     expect(html).not.toMatch(/<details id="team-sync"[^>]* open=""/);
@@ -99,6 +99,11 @@ describe('the team card: a script that may still send job expenses to others', (
     const html = card('admin', all(CAP_IDS), true);
     expect(html).not.toContain('sc-lack');
     expect(text(html)).toContain('สคริปต์ของทีม รู้จักทุกระบบแล้ว');
+  });
+  it('not asked yet, or it gave no answer: nothing is said about the script, neither old nor up to date', () => {
+    const html = card('admin', all(CAP_IDS));
+    expect(html).not.toContain('sc-lack');
+    expect(text(html)).not.toContain('รู้จักทุกระบบแล้ว');
   });
   it('another account is not told', () => {
     expect(text(card('sales', all(CAP_IDS.filter((k) => k !== 'set.users')), false))).not.toContain('ค่าใช้จ่ายของงาน');

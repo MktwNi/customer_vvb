@@ -165,7 +165,7 @@ function ReqCard({ u, acc, q, dir, self, reload, lost }: { u: string; acc?: Team
         <dt>เหตุผล</dt>
         <dd><div className="rl-quote">{q.note || '—'}</div></dd>
       </dl>
-      {late && !self && <Notice kind="info">สิทธิ์เรื่องค่าใช้จ่ายของงานให้แยกเป็นรายคนไม่ได้แล้ว จะได้พร้อมสิทธิ์ “{CAP['qt.check'].label}” เท่านั้น กด ไม่อนุมัติ แล้ว{name}ส่งคำขอใหม่ได้</Notice>}
+      {late && !self && <Notice kind="info">สิทธิ์เรื่องค่าใช้จ่ายของงานให้แยกเป็นรายคนไม่ได้แล้ว จะได้พร้อมสิทธิ์ “{CAP['qt.check'].label}” เท่านั้น กด ไม่อนุมัติ แล้วให้ {name} ส่งคำขอใหม่</Notice>}
       {err && <Notice kind="error" role="alert">{err}</Notice>}
       <div className="rl-dec">
         {self ? (

@@ -13,7 +13,8 @@
  *   expenses are the two: only the admins and whoever checks quotations see and record them (the
  *   owner, 28 Dec 2569).
  *
- * The built-in roles reproduce what admin / sales / viewer could do before roles were configurable.
+ * The built-in roles reproduce what admin / sales / viewer could do before roles were configurable, except the job
+ * expenses, which พนักงานขาย had until they came with the quotation check.
  * A script that sends no `me.caps` (the one deployed before this release) gets the built-in caps of
  * `me.role` (capsOf), so this client works against it unchanged.
  */
@@ -117,7 +118,7 @@ export const BUILTIN_IDS = Object.keys(BUILTIN) as BuiltinId[];
 export const isBuiltin = (id: string): id is BuiltinId => id in BUILTIN;
 
 /** Drop every capability whose `needs` is missing, until nothing changes (pay.check → view.cash →
- *  view.money). set.users is the admin role's alone: callers pass `admin` for it. */
+ *  view.money). It adds none: what comes with another is settleCaps' to add. */
 export function closeNeeds(c: CapSet): CapSet {
   const out: CapSet = { ...c };
   for (let changed = true; changed; ) {
@@ -144,12 +145,20 @@ export function settleCaps(c: CapSet): CapSet {
   });
   return closeNeeds(out);
 }
-/** The role editor's tick on a capability (a second one unticks it): what comes with it follows, what needed it goes. */
-export function toggleCap(cur: CapSet, k: CapId): CapSet {
+/**
+ * The role editor's tick on a capability (a second one unticks it): what comes with it follows, what needed it goes.
+ * `was`: the scope each had before in this edit. One that comes back along with the tick keeps it, so taking a tick off
+ * and putting it back never lets a role record on everyone's work where it was kept to its own.
+ */
+export function toggleCap(cur: CapSet, k: CapId, was: CapSet = {}): CapSet {
   const n: CapSet = { ...cur };
   if (n[k]) delete n[k];
   else n[k] = 'all';
-  return settleCaps(n);
+  const out = settleCaps(n);
+  CAPS.forEach((c) => {
+    if (c.auto && c.scope && out[c.id] && !cur[c.id] && was[c.id]) out[c.id] = was[c.id];
+  });
+  return out;
 }
 /** The capability an `auto` one comes with in the end (บันทึกค่าใช้จ่าย → ดูค่าใช้จ่าย → ตรวจ/อนุมัติใบเสนอราคา); null for the others. */
 export function comesWith(k: CapId): CapId | null {
@@ -215,11 +224,14 @@ export interface RoleGrant { id: string; until?: string; by?: string; at?: strin
 export interface Grants { r?: RoleGrant; c?: CapGrant[] }
 /** `until` is the last day it holds (inclusive); none = for good. */
 export const live = (until: string | undefined, today: string) => !until || until >= today;
+/** The extras of an account that do something today: not run out, and none for a capability that only comes with another
+ *  (given before it did: it does nothing by itself). */
+export const liveExtras = (g: Grants | null | undefined, today: string): CapGrant[] => (g?.c || []).filter((x) => live(x.until, today) && !(isCap(x.k) && CAP[x.k].auto));
 
 /**
- * What an account may do: the role's capabilities plus its unexpired extras, as settleCaps leaves them (an extra for a
- * capability that only comes with another, given before it did, counts for nothing). The role is the temporary one while it holds. `roles` maps role ids to their capabilities; an unknown role
- * gives nothing (default deny); admin is always everything.
+ * What an account may do: the role's capabilities plus its extras (liveExtras), as settleCaps leaves them. The role is
+ * the temporary one while it holds. `roles` maps role ids to their capabilities; an unknown role gives nothing (default
+ * deny); admin is always everything.
  */
 export function resolveCaps(baseRole: string, roles: Record<string, CapSet>, g: Grants | undefined, today: string): CapSet {
   // a temporary role holds while it lasts and exists; never admin, and never narrows an admin (the script
@@ -228,8 +240,8 @@ export function resolveCaps(baseRole: string, roles: Record<string, CapSet>, g: 
   if (rid === 'admin') return { ...ALL_CAPS };
   let c: CapSet = { ...(roles[rid] || {}) };
   delete c[LOCKED_CAP];
-  (g?.c || []).forEach((x) => {
-    if (isCap(x.k) && x.k !== LOCKED_CAP && !CAP[x.k].auto && live(x.until, today)) c = unionCaps(c, { [x.k]: x.s === 'own' && CAP[x.k].scope ? 'own' : 'all' });
+  liveExtras(g, today).forEach((x) => {
+    if (isCap(x.k) && x.k !== LOCKED_CAP) c = unionCaps(c, { [x.k]: x.s === 'own' && CAP[x.k].scope ? 'own' : 'all' });
   });
   return settleCaps(c);
 }
@@ -507,7 +519,7 @@ export function parseRoles(x: unknown): RoleDef[] {
       out.set(id, {
         id,
         n: str(r.n) || b?.n || id,
-        d: r.d != null && !(b && r.d === SALES_D_BEFORE) ? str(r.d) : b?.d || '',
+        d: r.d != null && !(id === 'sales' && r.d === SALES_D_BEFORE) ? str(r.d) : b?.d || '',
         c: settleCaps(parseCaps(r.c) || {}),
         ...(b ? { builtin: true } : {}),
         o: Number.isFinite(Number(r.o)) && r.o != null ? Number(r.o) : b?.o ?? 100,

@@ -185,7 +185,8 @@ export function TeamSyncCard() {
   const lacks = SYSTEMS_ON && acct ? scriptLacks(e) : [];
   const expOld = !!acct && e.expScriptOld; // the same script may still send job expenses to others
   const sheetId = deploymentId(cfg.url);
-  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length && !expOld;
+  // up to date: only once the script has said so (not while it is being asked, nor when it gave no answer)
+  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length && e.caps?.url === cfg.url && !!e.caps.xq;
 
   return (
     // a problem keeps it open (it needs the person's attention)

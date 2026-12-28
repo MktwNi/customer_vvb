@@ -59,6 +59,12 @@ const tabs: Tab[] = [];
 let dropExpRows = false;
 /** While set, the script's hello has no xq, as the one deployed before job expenses came with the quotation check. */
 let noXq = false;
+/** While set, the script's next answer to hello waits for it (an answer long on its way). */
+let slow: Promise<void> | null = null;
+/** While set, a pull brings this many rows a page. */
+let page = 0;
+/** Called with each answer to a pull before the browser gets it. */
+let onPull: ((browser: string, body: Record<string, unknown>, r: Record<string, unknown>) => Promise<void>) | null = null;
 const EXP_ROW = /^(?:dexp\/|dlog\/exp\.|dchk\/[^/]+\/exp\.|mclose\/[^/]+\/)/;
 afterEach(() => {
   tabs.splice(0).forEach((t) => t.e.dispose());
@@ -66,6 +72,9 @@ afterEach(() => {
   sent.length = 0;
   dropExpRows = false;
   noXq = false;
+  slow = null;
+  page = 0;
+  onPull = null;
   vi.setSystemTime(T0);
 });
 
@@ -80,9 +89,15 @@ function mk(browser: string, store: KVStore = memoryStore()): Tab {
   raw.loading = false;
   const post = async (_u: string, body: Record<string, unknown>) => {
     sent.push(body);
-    const r = sim.post(body) as Record<string, unknown>;
+    const r = sim.post(page && body.action === 'pull' ? { ...body, limit: page } : body) as Record<string, unknown>;
     if (noXq && body.action === 'hello') delete r.xq;
+    if (slow && body.action === 'hello') {
+      const w = slow;
+      slow = null;
+      await w;
+    }
     if (dropExpRows && body.action === 'pull' && Array.isArray(r.rows)) r.rows = (r.rows as { k: string }[]).filter((x) => !EXP_ROW.test(x.k));
+    if (onPull && body.action === 'pull') await onPull(browser, body, r);
     return r;
   };
   raw.transport = post;
@@ -231,6 +246,77 @@ describe('job expenses in the engine (Code.gs v4 with expenses)', () => {
     expect(expensesOf(S.e.sales, d.id)).toEqual([]);
   });
 
+  it('losing it between two pages of one pull: what the page before brought is not kept either', async () => {
+    const L = await lead();
+    const id = await headRole(L);
+    const S = await member(L, 'aek', 'เอก', id);
+    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก' });
+    await settle(L);
+    await settle(S);
+    putAll(L, d);
+    put(L, [{ k: `dstep/${d.id}/QT`, v: { d: '2026-10-19', n: 'หลังค่าใช้จ่าย' } }]);
+    page = 4; // the four rows of putAll, then the rest
+    const pages: { n: number; more: unknown; right: unknown }[] = [];
+    onPull = async (browser, _b, r) => {
+      if (browser !== 'aek') return;
+      pages.push({ n: (r.rows as unknown[]).length, more: r.more, right: (r.me as { caps: Record<string, unknown> }).caps['view.exp'] });
+      if (pages.length === 1) await saveHead(L, id, SALES); // while the first page is on its way
+      cur = browser;
+    };
+    await S.e.teamSyncNow();
+    // the first page came with the expenses and the right; the second said that the right is gone
+    expect(pages).toEqual([{ n: 4, more: true, right: 1 }, { n: 1, more: false, right: undefined }]);
+    // this round alone, before the next one pulls everything again
+    expect([S.e.can('view.exp'), held(S)]).toEqual([false, NOTHING]);
+    expect(S.e.sales.steps[`${d.id}/QT`]).toMatchObject({ n: 'หลังค่าใช้จ่าย' }); // the rest of it came
+    expect(JSON.stringify(await S.store.get('sales'))).not.toContain('ผู้รับเหมา');
+  });
+
+  it('a copy of a bill that the browser failed to delete then goes when the page is opened again; a bill that only this browser has stays', async () => {
+    const L = await lead();
+    const id = await headRole(L);
+    const S = await member(L, 'aek', 'เอก', id);
+    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก' });
+    await settle(L);
+    putAll(L, d);
+    await settle(S);
+    const copy = (o: object) => ({ name: 'บิล.pdf', mime: 'application/pdf', data: new ArrayBuffer(3), by: '', ...o });
+    await S.store.set('expblob:e1', copy({ fid: 'F1' })); // opened here: downloaded and kept
+    await S.store.set('expblob:e8', copy({ by: 'เอก' })); // attached here, not in the team's Drive yet
+    const { del } = S.store;
+    S.store.del = async (k) => {
+      if (k.startsWith('expblob:')) throw new DOMException('Connection to Indexed Database server lost', 'UnknownError');
+      return del(k);
+    };
+    await saveHead(L, id, SALES);
+    await settle(S);
+    expect([S.e.can('view.exp'), held(S)]).toEqual([false, NOTHING]);
+    expect(await S.store.get('expblob:e1')).toBeTruthy(); // still there, and no record names it any more
+    // a download that ended after the right went leaves one the same way
+    await S.store.set('expblob:e2', copy({ fid: 'F2' }));
+    S.store.del = del;
+    const T = await reopen(S);
+    expect([await T.store.get('expblob:e1'), await T.store.get('expblob:e2')]).toEqual([null, null]);
+    expect(await T.store.get('expblob:e8')).toBeTruthy();
+  });
+
+  it('an expense recorded and not sent yet when the right goes: the script refuses it, it leaves the queue and the person is told', async () => {
+    const L = await lead();
+    const id = await headRole(L);
+    const S = await member(L, 'aek', 'เอก', id);
+    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก' });
+    await settle(L);
+    await settle(S);
+    expect(S.e.addExpense(d.id, { c: 'ค่าแล็บ', amt: 900, d: '2026-10-07' })).toBeTruthy();
+    expect(S.e.teamPendingN).toBeGreaterThan(0);
+    await saveHead(L, id, SALES);
+    await settle(S, L);
+    expect([S.e.can('view.exp'), S.e.teamPendingN, held(S)]).toEqual([false, 0, NOTHING]);
+    expect(S.e.teamNote).toMatch(/มี \d+ รายการที่บัญชีของคุณแก้ไม่ได้/);
+    expect(expensesOf(L.e.sales, d.id)).toEqual([]);
+    for (const k of ['sales', 'teamPending:' + URL + '#aek']) expect(JSON.stringify(await S.store.get(k)), k).not.toContain('ค่าแล็บ');
+  });
+
   it('the quotation check given to one salesperson until a day: job expenses come with it, and go when it has run out', async () => {
     const L = await lead();
     const S = await member(L, 'aek', 'เอก', 'sales');
@@ -326,6 +412,34 @@ describe('the team script deployed before that decision (each role\'s own choice
     L.e.askScript();
     await tick();
     expect(L.e.expScriptOld).toBe(false);
+  });
+
+  it('an answer to a question asked before the update that comes after it does not bring the notice back', async () => {
+    noXq = true;
+    const { L } = await team();
+    await settle(L);
+    let arrive!: () => void;
+    slow = new Promise<void>((r) => (arrive = r));
+    L.e.askScript(); // the old script's answer, still on its way
+    await tick();
+    noXq = false; // the new one deployed, and asked
+    vi.setSystemTime(Date.now() + 2000);
+    L.e.askScript();
+    await tick();
+    expect(L.e.expScriptOld).toBe(false);
+    arrive();
+    for (let i = 0; i < 3; i++) await tick();
+    expect(L.e.expScriptOld).toBe(false);
+  });
+
+  it('what a salesperson recorded before this app was updated and had not sent still reaches the team through that script', async () => {
+    const { L, S, d } = await team();
+    await settle(L, S);
+    await S.store.set('teamPending:' + URL + '#aek', [{ id: 'q1', t: Date.now(), k: `dexp/${d.id}/e5`, v: exp({ c: 'ค่าแล็บ', by: 'เอก' }), by: 'เอก' }]);
+    const T = await reopen(S);
+    await settle(T, L);
+    expect([T.e.teamPendingN, held(T)]).toEqual([0, NOTHING]);
+    expect(expensesOf(L.e.sales, d.id).map((x) => [x.c, x.by])).toContainEqual(['ค่าแล็บ', 'เอก']);
   });
 
   it('whoever checks quotations sees and records them there too, once the role is saved from this app', async () => {
