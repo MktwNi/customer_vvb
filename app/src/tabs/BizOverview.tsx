@@ -136,7 +136,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, ne
         )}
       </section>
 
-      <BizBoxes o={o} canMoney={canMoney} contacts={contacts} face={face} onOpen={(id) => onOpen({ kind: 'deal', id })} />
+      <BizBoxes o={o} canMoney={canMoney} whole={!!paid} contacts={contacts} face={face} onOpen={(id) => onOpen({ kind: 'deal', id })} />
 
       <div className={'bz-lines' + (o.lines.length === 4 ? ' n4' : '') + (canMoney ? '' : ' nm')}>
         {o.lines.map((l) => {
@@ -261,7 +261,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, ne
           ? 'ใช้ตัวกรองอยู่ จึงนับเฉพาะงานใน Sales Tracker ที่ตรงตัวกรอง'
           : `นับจาก ${from.join(' ')}${last} แต่ละงานนับครั้งเดียว${canMoney ? ' ใบเสนอราคาร่วมนับเงินครั้งเดียวแล้วแบ่งให้แต่ละบริษัท' : ''}`}
         {canMoney && ' · Forecast ไม่รวมงานที่ไม่ได้'}
-        {canMoney && ranged && ' · ยอดในช่องผู้ทำยอดสูงสุด รับเงินแล้วเทียบ Forecast การ์ดบริการ และขั้นตอน เป็นยอดทั้งหมดของแต่ละงาน ไม่ใช่เฉพาะช่วงที่เลือก'}
+        {canMoney && ranged && ' · ยอดเงินในการ์ดบริการ ขั้นตอน และที่มาของลูกค้า เป็นยอดรวมทุกงวดของแต่ละงาน ไม่ใช่เฉพาะช่วงที่เลือก'}
         {proved && (proved.fc > 0 || proved.ac > 0) && ` · ยอดที่มีเอกสารยืนยันแล้ว Forecast ${baht(proved.fc)} Actual ${baht(proved.ac)}`}
         {hidden.length > 0 && ` · บัญชีนี้ยังไม่มีสิทธิ์ดู${hidden.join('และ')} จึงไม่ได้นับ`}
       </p>

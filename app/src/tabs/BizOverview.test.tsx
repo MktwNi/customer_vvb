@@ -261,6 +261,10 @@ describe('with a filter', () => {
     expect(kpi(h, 'รับเงินแล้วไตรมาส 4 (บาท)')).toBe('133,680');
     expect(h).toContain('ไม่ใช่เฉพาะช่วงที่เลือก');
     expect(page()).not.toContain('ไม่ใช่เฉพาะช่วงที่เลือก');
+    // the boxes hold the jobs' whole money: beside the card of the period they say so
+    expect(sec(h, 'bz-b-top')).toContain('รับเงินแล้วรวมทุกงวด 103,680 บาท');
+    expect(sec(h, 'bz-b-fc')).toContain('Actual รวมทุกงวด 133,680');
+    expect([sec(page(), 'bz-b-top'), sec(page(), 'bz-b-fc')].join()).not.toContain('รวมทุกงวด');
   });
 
   it('in a period, the companies worked for are those whose job closed in it, and it says so', () => {
@@ -383,7 +387,7 @@ describe('the boxes of the old Dashboard', () => {
     expect(ring(250000, 20000)).toEqual(['1,250%', 376]);
     expect(ring(0, 5000)).toEqual(['0%', 0]);
     expect(ring(0, 0)).toEqual(['—', 0]);
-    expect([pct(1, 1000), pct(999, 1000), pct(3, 3)]).toEqual([0, 99, 100]);
+    expect([pct(0, 1000), pct(1, 1000), pct(999, 1000), pct(3, 3)]).toEqual([0, 1, 99, 100]);
   });
 
   it('the latest wins: the day, the service, what came in (or the Forecast, said to be one)', () => {

@@ -16,8 +16,8 @@ import { Rhythm } from '../components/Rhythm';
 
 /** Money as the page shows it: a plain figure, "—" for none. */
 export const baht = (n: number) => (n ? Math.round(n).toLocaleString('en-US') : '—');
-/** A share as a whole per cent; one that is not all never reads 100. */
-export const pct = (a: number, b: number) => (a < b ? Math.min(99, Math.round((a / b) * 100)) : Math.round((a / b) * 100));
+/** A share as a whole per cent; one that is not all never reads 100, and some never reads 0. */
+export const pct = (a: number, b: number) => (a > 0 && a < b ? Math.min(99, Math.max(1, Math.round((a / b) * 100))) : Math.round((a / b) * 100));
 
 /** What the round logo of a job's customer is drawn from (components/CoAvatar). */
 export interface BizFace { web?: string; set?: string; ckey?: string }
@@ -28,8 +28,8 @@ const Lead = ({ n, zero, children }: { n: ReactNode; zero?: boolean; children: R
 );
 
 /** The one with the most received (without ดูยอดเงิน the most jobs won), and those who follow; a job nobody is named on is no
- *  one's, and is listed last. */
-function Seller({ people, canMoney }: { people: BizGroup[]; canMoney: boolean }) {
+ *  one's, and is listed last. `whole`: the page's money card is of a period, and this money is the whole of each job. */
+function Seller({ people, canMoney, whole }: { people: BizGroup[]; canMoney: boolean; whole: boolean }) {
   const all = canMoney ? people : [...people].sort((a, b) => Number(a.name === NONE) - Number(b.name === NONE) || b.won - a.won || b.n - a.n);
   const named = all.filter((p) => p.name !== NONE).length, top = named ? all[0] : undefined, rest = top ? all.slice(1) : all;
   const jobs = (p: BizGroup) => (canMoney ? `ปิดได้ ${fmtN(p.won)} จาก ${fmtN(p.n)}\u00a0งาน` : `จากทั้งหมด ${fmtN(p.n)}\u00a0งาน`);
@@ -44,7 +44,7 @@ function Seller({ people, canMoney }: { people: BizGroup[]; canMoney: boolean })
             <div><b>{top.name}</b><span>{jobs(top)}</span></div>
           </div>
           <div className="bz-top-n">
-            <span>{!canMoney ? 'ปิดการขายได้' : top.ac || !top.fc ? 'รับเงินแล้ว' : 'ยังไม่มีเงินเข้า Forecast'}</span>
+            <span>{!canMoney ? 'ปิดการขายได้' : top.ac || !top.fc ? (whole ? 'รับเงินแล้วรวมทุกงวด' : 'รับเงินแล้ว') : 'ยังไม่มีเงินเข้า Forecast'}</span>
             <b className="num">{canMoney ? baht(sum) : fmtN(sum)}{(!canMoney || sum > 0) && <small>{canMoney ? 'บาท' : 'งาน'}</small>}</b>
           </div>
         </>
@@ -76,7 +76,7 @@ function Contacts({ weeks }: { weeks: ExecWeek[] }) {
 
 const R = 60, C = 2 * Math.PI * R;
 /** What came in of the Forecast as a ring, its per cent said in words; a small gap is left until all of it came in. */
-function Received({ ac, fc }: { ac: number; fc: number }) {
+function Received({ ac, fc, whole }: { ac: number; fc: number; whole: boolean }) {
   const id = useId();
   const on = fc > 0 ? (ac >= fc ? C : Math.min((ac / fc) * C, C - 20)) : 0, per = fc > 0 ? `${fmtN(pct(ac, fc))}%` : '—';
   return (
@@ -91,7 +91,7 @@ function Received({ ac, fc }: { ac: number; fc: number }) {
         <p><b className={'num' + (fc > 0 && ac > 0 ? '' : ' z') + (per.length > 4 ? ' long' : '')}>{per}</b><span>{fc > 0 ? 'ของ Forecast' : 'ยังไม่มี Forecast'}</span></p>
       </div>
       <dl className="bz-key">
-        <div><dt><i className="on" />Actual รับแล้ว</dt><dd className="num">{baht(ac)}</dd></div>
+        <div><dt><i className="on" />{whole ? 'Actual รวมทุกงวด' : 'Actual รับแล้ว'}</dt><dd className="num">{baht(ac)}</dd></div>
         <div><dt><i />Forecast</dt><dd className="num">{baht(fc)}</dd></div>
       </dl>
     </section>
@@ -132,8 +132,10 @@ function Results({ X, lost, canMoney, face, onOpen }: { X: BizSales; lost: numbe
   );
 }
 
-export function BizBoxes({ o, canMoney, contacts, face, onOpen }: {
+export function BizBoxes({ o, canMoney, whole = false, contacts, face, onOpen }: {
   o: BizOverview; canMoney: boolean;
+  /** The money card above is of a period (or of การรับเงิน): the boxes say that theirs is the jobs' whole money. */
+  whole?: boolean;
   /** The contacts of the last weeks (lib/execSummary contactWeeks); null when today is outside the period picked. */
   contacts: ExecWeek[] | null;
   face?: (dealId: string) => BizFace;
@@ -141,9 +143,9 @@ export function BizBoxes({ o, canMoney, contacts, face, onOpen }: {
 }) {
   return (
     <div className="bz-boxes">
-      <Seller people={o.sales.people} canMoney={canMoney} />
+      <Seller people={o.sales.people} canMoney={canMoney} whole={whole} />
       {contacts && <Contacts weeks={contacts} />}
-      {canMoney && <Received ac={o.total.ac} fc={o.total.fc} />}
+      {canMoney && <Received ac={o.total.ac} fc={o.total.fc} whole={whole} />}
       <Results X={o.sales} lost={o.total.lost} canMoney={canMoney} face={face} onOpen={onOpen} />
     </div>
   );
