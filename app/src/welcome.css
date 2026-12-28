@@ -20,6 +20,8 @@
 /* no picture chosen: the letter of the name on a tile of the company's blue */
 .pk.letter .pk-paper{background:linear-gradient(160deg,#5E93F5,var(--brand));box-shadow:0 calc(var(--s)*.015) calc(var(--s)*.07) rgba(16,40,120,.3)}
 .pk.letter b{position:absolute;left:0;right:0;top:calc(var(--s)*.07);height:calc(var(--s)*.42);display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.3);font-weight:500;line-height:1}
+/* high contrast takes the shadow that is the card's edge away */
+@media (forced-colors:active){.pk{border:1px solid}}
 
 /* the greeting after signing in (components/Welcome.tsx; owner, 28 Dec 2569, from a picture he sent): the sign-in card opens
    into the whole window; on it a waving hand, the greeting with the person's picture, and the name, typed letter by letter */
