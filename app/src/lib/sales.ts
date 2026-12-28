@@ -350,8 +350,12 @@ const atOrder = (a: DealDoc, b: DealDoc) => (a.at || '').localeCompare(b.at || '
 export const docsOf = (s: SalesState, id: string): DealDoc[] =>
   ix && ix.s === s ? [...(ix.docs.get(id) || [])] : Object.values(s.docs).filter((d) => d.deal === id).sort(atOrder);
 export const payOf = (s: SalesState, id: string, stage: string): PayLine | undefined => (s.pays || {})[`${id}/${stage}`];
+/** The stages a deal's payment plan has a line for, as stored ([] without a plan). One scan of every installment per
+ *  call, unless a pass over many deals has indexed them (withActIndex). */
+const plannedAt = (s: SalesState, id: string): string[] =>
+  ix && ix.s === s ? ix.pays.get(id) || [] : Object.keys(s.pays || {}).filter((k) => k.startsWith(id + '/')).map((k) => k.slice(id.length + 1));
 /** Whether a deal has a payment plan (at least one installment). */
-export const hasPlan = (s: SalesState, id: string) => Object.keys(s.pays || {}).some((k) => k.startsWith(id + '/'));
+export const hasPlan = (s: SalesState, id: string) => plannedAt(s, id).length > 0;
 
 /** The PAY names of the team's stored list (PAY1, PAY2 for the default list): steps.ts listPays.
  *  @deprecated every installment is a step of its own now (dealSteps); kept while screens still ask. */
@@ -491,18 +495,18 @@ export function dealMoney(s: SalesState, d: Deal) {
 }
 
 const actOrder = (a: DealAct, b: DealAct) => b.d.localeCompare(a.d) || (b.at || '').localeCompare(a.at || '');
-/** While a pass over many deals runs (withActIndex): the contact records and documents by deal, and each deal's
- *  steps once worked out (dealSteps, by deal and day); null otherwise. */
-let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; steps: Map<string, DealSteps> } | null = null;
+/** While a pass over many deals runs (withActIndex): the contact records and documents by deal, the stages each
+ *  payment plan has a line for, and each deal's steps once worked out (dealSteps, by deal and day); null otherwise. */
+let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; steps: Map<string, DealSteps> } | null = null;
 /** A deal's contacts beyond the stages, newest first (by date, then when they were written). One scan of
  *  every record per call, unless a pass over many deals has indexed them (withActIndex). */
 export const actsOf = (s: SalesState, id: string): DealAct[] =>
   ix && ix.s === s ? [...(ix.acts.get(id) || [])] : Object.values(s.acts || {}).filter((a) => a.deal === id).sort(actOrder);
 /**
- * Runs `fn` with the contact records and documents indexed by deal, so a pass over many deals (filterDeals, the
- * filter row's counts, สรุปผู้บริหาร) reads each deal's records without scanning them all again, and works out
- * each deal's steps once. The index lives only for this synchronous call: the engine changes `s.acts` and
- * `s.docs` in place, so nothing is kept between calls.
+ * Runs `fn` with the contact records, documents and payment plans indexed by deal, so a pass over many deals
+ * (filterDeals, the filter row's counts, Cashflow, สรุปผู้บริหาร) reads each deal's records without scanning them all
+ * again, and works out each deal's steps once. The index lives only for this synchronous call: the engine changes
+ * `s.acts`, `s.docs` and `s.pays` in place, so nothing is kept between calls.
  */
 export function withActIndex<T>(s: SalesState, fn: () => T): T {
   if (ix && ix.s === s) return fn();
@@ -516,8 +520,14 @@ export function withActIndex<T>(s: SalesState, fn: () => T): T {
     by.forEach((l) => l.sort(order));
     return by;
   };
+  const pays = new Map<string, string[]>();
+  for (const k of Object.keys(s.pays || {})) {
+    const i = k.indexOf('/'), id = k.slice(0, i), l = pays.get(id);
+    if (l) l.push(k.slice(i + 1));
+    else pays.set(id, [k.slice(i + 1)]);
+  }
   const was = ix;
-  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), steps: new Map() };
+  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, steps: new Map() };
   try {
     return fn();
   } finally {
@@ -1069,8 +1079,7 @@ export function planLines(s: SalesState, d: Deal): PlanEntry[] | null {
 }
 /** The stages of a deal's plan in plan order (see planLines); [] without one. */
 function planStages(s: SalesState, d: Pick<Deal, 'id'>): string[] {
-  const pre = d.id + '/', P = s.pays || {};
-  const names = Object.keys(P).filter((k) => k.startsWith(pre)).map((k) => k.slice(pre.length));
+  const names = plannedAt(s, d.id);
   if (!names.length) return [];
   const pays = payStages(s.cfg), no = (p: string) => +p.replace(/\D/g, '') || 99;
   return [...pays.filter((p) => names.includes(p)), ...names.filter((p) => !pays.includes(p)).sort((a, b) => no(a) - no(b) || a.localeCompare(b))];
@@ -2327,12 +2336,18 @@ export function cashKpis(Y: CashYear, be: string, today: string): CashKpis {
  * other years (by year), and undated. The card ค้างรับในปีนี้ also holds what closed jobs still owe in the
  * year and the open jobs of other deal years owe in it (`closedIn`, `otherIn`, shown only when not 0), so
  * the line adds up to both figures: open = inYear + Σ byYear + undated, and the card = inYear + closedIn + otherIn.
+ * The card ยังไม่กำหนดวันรับ in the same way holds what closed jobs still owe with no date and what was received on
+ * a day nobody wrote down: undated + closedUndated + gotUndated.
  */
-export interface CashRecon { open: number; inYear: number; byYear: { year: string; amt: number }[]; undated: number; closedIn: number; otherIn: number }
+export interface CashRecon { open: number; inYear: number; byYear: { year: string; amt: number }[]; undated: number; closedIn: number; otherIn: number; closedUndated: number; gotUndated: number }
 export function cashRecon(lines: CashLine[], be: string): CashRecon {
-  const r: CashRecon = { open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 0 };
+  const r: CashRecon = { open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 0, closedUndated: 0, gotUndated: 0 };
   const by: Record<string, number> = {};
   for (const l of lines) {
+    if (!l.date && l.dealYear === be) {
+      if (l.kind === 'got') r.gotUndated += l.amt;
+      else if (l.deal.jobStatus !== 'open') r.closedUndated += l.amt;
+    }
     if (l.kind !== 'owed') continue;
     const y = beOf(l.date), open = l.deal.jobStatus === 'open';
     if (y === be && !open) r.closedIn += l.amt;

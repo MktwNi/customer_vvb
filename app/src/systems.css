@@ -205,7 +205,7 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
 }
 
 /* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม | Cashflow) */
-.mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
+.mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none;max-width:100%}
 .mn-tabs{margin-top:calc(var(--sp-4) * -0.5)}
 /* หน้าอัปเดตข้อมูล, the team card: an admin's script too old for some systems (TeamSync.tsx scriptLacks), what to check
    in its own steps; the sheet's code as it shows in Apps Script's Manage deployments */

@@ -14,9 +14,11 @@ import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
 import { CashChart, CashKey } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
+import { OwedTable } from '../components/OwedTable';
+import { ofEveryYear, owedRows } from '../lib/owed';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
 // joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
-import { customersOf, dealMoney, jobServices } from '../lib/sales';
+import { customersOf, dealMoney, jobServices, jointAttr } from '../lib/sales';
 import { viewCashLines } from '../lib/joint';
 import { Check, Pop, Radio } from '../components/Pop';
 import { Chevron } from '../components/StageTrack';
@@ -106,7 +108,11 @@ export function CashKpiRow({ K, year, range, show, onShow, onLate, checked }: { 
 function ReconLine({ R, K, year, own, goYear }: { R: Recon; K: CashKpis; year: string; own: boolean; goYear: (y: string) => void }) {
   const yearLink = (y: string, text = 'ปี ' + y) => <button type="button" className="lnk" onClick={() => goYear(y)}>{text}</button>;
   const from = Object.keys(K.from).sort();
-  const extra = [R.closedIn ? <>งานปิดแล้วที่ยังค้าง <b>{m0(R.closedIn)}</b></> : null, R.otherIn ? <>งวดจากงานปีอื่น <b>{m0(R.otherIn)}</b></> : null].filter(Boolean);
+  // (what two of the cards hold beside the open jobs' money, so each figure on the page can be held against the next)
+  const extra: [card: string, holds: ReactNode[]][] = [
+    ['ค้างรับในปีนี้', [R.closedIn ? <>งานปิดแล้วที่ยังค้าง <b>{m0(R.closedIn)}</b></> : null, R.otherIn ? <>งวดจากงานปีอื่น <b>{m0(R.otherIn)}</b></> : null].filter(Boolean)],
+    ['ยังไม่กำหนดวันรับ', [R.closedUndated ? <>งานปิดแล้วที่ยังค้าง <b>{m0(R.closedUndated)}</b></> : null, R.gotUndated ? <>เงินที่รับแล้วแต่ไม่มีวันที่ <b>{m0(R.gotUndated)}</b></> : null].filter(Boolean)],
+  ];
   return (
     <p className="cf-recon">
       {R.open ? (
@@ -121,7 +127,7 @@ function ReconLine({ R, K, year, own, goYear }: { R: Recon; K: CashKpis; year: s
         <>ปี {year} ยังไม่มีงานของปีนี้</>
       )}
       {from.length > 0 && !R.open && <> | เงินในปีนี้มาจากงวดของ {from.map((y, i) => <Fragment key={y}>{i ? ' และ ' : ''}{yearLink(y, 'งานปี ' + y)} {fmtN(K.from[y])} งาน</Fragment>)}</>}
-      {extra.length > 0 && (R.open > 0 || own) && <> | การ์ดค้างรับในปีนี้รวม{extra.map((x, i) => <Fragment key={i}>{i ? ' และ' : ''} {x}</Fragment>)} ด้วย</>}
+      {(R.open > 0 || own) && extra.map(([card, holds]) => holds.length > 0 && <Fragment key={card}> | การ์ด{card}รวม{holds.map((x, i) => <Fragment key={i}>{i ? ' และ' : ''} {x}</Fragment>)} ด้วย</Fragment>)}
     </p>
   );
 }
@@ -232,6 +238,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           liveCount={(k, d) => liveCount(S, F, k, d, '', today)}
         />
       </div>
+      <OwedTable S={S} rows={owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F))} today={today} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>

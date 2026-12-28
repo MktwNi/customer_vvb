@@ -101,7 +101,7 @@ a{color:var(--link);text-decoration:none}@media (hover:hover){a:hover{text-decor
 button.kpi{cursor:pointer}
 .kpi-l{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.45}
 .kpi-v{font-size:var(--fs-kpi);font-weight:500;line-height:var(--lh-num);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.kpi-v small{font-size:var(--fs-body);font-weight:400;color:var(--ink-2);margin-left:6px}
+.kpi-v small{font-size:var(--fs-body);font-weight:400;color:var(--ink-2);margin-left:6px;white-space:nowrap}
 .kpi-v.zero{font-weight:400;color:var(--muted)}
 .kpi-f{margin-top:auto;padding-top:10px;border-top:1px solid var(--divider);font-size:var(--fs-sec);color:var(--muted);line-height:1.5}
 .kpi-f b{font-weight:500;color:var(--ink)}

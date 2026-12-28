@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BASE_STEPS, CONTACT_STEP, DEAL_STAGE, FOLLOW_STEP, coveredStage, dealSteps, emptySales, isOldStage, isPayKey, isStepKey, listPays, newDeal, payState, closeReady,
   quickMatch, readStep, stageTrack, stepIdOf, stepKeys, stepLabel, stepWords, teamSteps, trackerStatus, dealStatus, lastContactInfo, withActIndex, lastStage,
-  cashLines, receivables, setMoneyHidden,
+  cashLines, hasPlan, planLines, receivables, setMoneyHidden,
   type DealAct, type DealDoc, type PayLine, type SalesState,
 } from './sales';
 import { nextStepView, stepEdit, stepLines, statusView, closingView } from './salesUi';
@@ -340,6 +340,21 @@ describe('next step, readiness and the passes over many deals', () => {
     // outside a pass nothing is kept: a change shows at once
     s.steps['x/FOLLOW'] = { d: '2026-10-01', n: 'ตาม' };
     expect(view(s, 'FOLLOW').state).toBe('done');
+  });
+  it('and lists the payment plans once, not once for every deal, with the same answer', () => {
+    const s = emptySales();
+    // (d1 is the start of d10's name; PAY9 is no step of the list; d2 has no plan)
+    for (let i = 0; i < 12; i++) s.deals['d' + i] = newDeal({ id: 'd' + i, client: 'D' + i }, 'x', '2026-01-05T03:00:00.000Z');
+    s.pays = Object.fromEntries(Object.keys(s.deals).filter((id) => id !== 'd2').flatMap((id, i) => [[`${id}/PAY9`, L({ amt: 100 + i })], [`${id}/PAY1`, L({ amt: 200 + i })]]));
+    let listed = 0;
+    s.pays = new Proxy(s.pays, { ownKeys: (t) => (listed++, Reflect.ownKeys(t)) });
+    const read = () => Object.values(s.deals).map((d) => [planLines(s, d)?.map((x) => [x.stage, x.n, x.line.amt]) ?? null, hasPlan(s, d.id)]);
+    const plain = read();
+    listed = 0;
+    expect(withActIndex(s, read)).toEqual(plain);
+    expect(listed).toBe(1);
+    expect(plain[2]).toEqual([null, false]);
+    expect(plain[1]).toEqual([[['PAY1', 1, 201], ['PAY9', 2, 101]], true]);
   });
 });
 

@@ -1,0 +1,29 @@
+/* ค้างรับรายลูกค้า under the Cashflow cards (components/OwedTable.tsx): the page's list (cashflow.css .cf-list) on columns of
+   its own. A job with several installments to come keeps its name and its three amounts in one cell beside them all. */
+.ow .cf-s b{font-weight:500;color:var(--ink)}
+.ow-none{margin:12px 0 0;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
+.ow .csx-more{margin-top:14px}
+/* whose money it is is never cut: a long name takes two lines, its services the next (one word longer than the column breaks) */
+.ow .cf-nm-l{flex-wrap:wrap;gap:2px 8px}
+.ow .cf-nm-b,.ow .cf-nm-s{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+/* (10px wider than the card's text on each side: the names stand under the title, a row's tint reaches past them) */
+.cf-list.ow-list{width:calc(100% + 20px);margin-left:-10px}
+.ow-list col.o-amt{width:120px}.ow-list col.o-got{width:152px}.ow-list col.o-due{width:178px}.ow-list col.o-st{width:164px}
+.cf-list.ow-list .o-due{padding-left:34px}
+.ow-list .r{font-variant-numeric:tabular-nums}
+.ow-list .r .cf-cell{align-items:flex-end}
+/* (the small print under an amount takes a second line before any of it is cut) */
+.ow-list .cf-cell small{white-space:normal;overflow:visible}
+.cf-list.ow-list tbody{cursor:pointer}
+.cf-list.ow-list tr.cf-row>*{padding-top:9px;padding-bottom:9px}
+/* several installments to come: the job on the line of the first, the next ones closer under it, no line between them */
+.cf-list.ow-list .ow-n [rowspan]{vertical-align:top;padding-top:11px}
+.ow-list .ow-n [rowspan] .cf-cell{min-height:40px;justify-content:center}
+.cf-list.ow-list tr.ow-more>td{height:48px;padding-top:0;padding-bottom:9px}
+@media (hover:hover){.cf-list.ow-list tbody:hover>tr>*{background:var(--tint)}}
+.cf-list.ow-list tfoot>tr>*{height:52px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cf-list.ow-list tfoot th{color:var(--ink-2)}
+@media (max-width:1240px){
+  .ow-list col.o-amt{width:116px}.ow-list col.o-got{width:136px}.ow-list col.o-due{width:150px}.ow-list col.o-st{width:146px}
+  .cf-list.ow-list .o-due{padding-left:24px}
+}

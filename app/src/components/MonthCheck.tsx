@@ -106,13 +106,14 @@ export function LineStatus({ l, today, inline }: { l: CashLine; today: string; i
   return <span className="cf-cell"><Status kind="neutral">รอชำระ</Status>{left && <small>{left}</small>}</span>;
 }
 
-/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. */
-function UndatedAct({ l }: { l: CashLine }) {
+/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. The button opens the
+ *  plan alone, also in a row that opens its job (OwedTable). */
+export function UndatedAct({ l }: { l: CashLine }) {
   const { engine: e, set } = useApp();
   if (l.kind === 'got') return <span className="cf-cell"><Status kind="ok">รับแล้ว</Status><small>ไม่มีวันที่รับ</small></span>;
   const plan = l.src === 'plan';
   if (!e.canDeal('edit.pay', l.deal)) return <span className="cf-mute">{plan ? 'ยังไม่กำหนดวันครบกำหนด' : 'ยังไม่มีแผนชำระ'}</span>;
-  return <button type="button" className="lnk" onClick={() => set({ deal: l.deal.id, dpPlan: 'edit' })}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
+  return <button type="button" className="lnk" onClick={(ev) => (ev.stopPropagation(), set({ deal: l.deal.id, dpPlan: 'edit' }))}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
 }
 /** Under an undated amount: what it comes from ("Forecast 250,000 | รับแล้ว 125,000"). */
 function undatedWhy(S: SalesState, l: CashLine) {
@@ -130,9 +131,9 @@ const jointSub = (S: SalesState, l: CashLine | null | undefined) => {
   return l ? jointLineParts(l, g ? jointNo(S, g) : dealMoney(S, l.deal).fcDoc?.docNo) : [];
 };
 /** The grey line under a client, in parts: its quotation number (a joint quotation's line: the quotation, jointSub) and หมวด. */
-const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
+export const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
 /** The name's tooltip: the client's whole name, a joint quotation's line with its quotation and its part. */
-const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' | ');
+export const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' | ');
 /**
  * The grey line under a name (`w` its parts; `children` before it, the cross-year chip). A joint quotation's line
  * wraps between its parts, each moved down whole ("11 บริษัท", "ส่วนของ 2 บริษัท"; only one wider than the column

@@ -1,0 +1,212 @@
+/**
+ * ค้างรับรายลูกค้า under the Cashflow cards (owner, 29 Dec 2569: "บ. A ต้องจ่าย 100k แต่จ่ายมาแล้ว 50k อีก 50k ค้างรับอยู่ แล้วมีวันที่
+ * บอกด้วย", "ยอดที่ค้างรับเป็นของใครบ้าง ทำตารางตรงนั้นให้หน่อย"). Made-up companies and amounts.
+ */
+import { describe, expect, it } from 'vitest';
+import { cashKpis, cashLines, cashRecon, cashYear, emptySales, filterDeals, newDeal, normSalesFilter, receivables, type Deal, type DealDoc, type PayLine, type SalesState } from './sales';
+import { viewCashLines } from './joint';
+import { ofEveryYear, owedRows, owedSum } from './owed';
+
+const T = '2026-12-29', AT = '2026-10-01T03:00:00.000Z';
+const P = (amt: number, due: string, x: Partial<PayLine> = {}): PayLine => ({ amt, pct: null, due, rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: AT, by: 'x', ...x });
+interface Job { p?: Partial<Deal>; res?: string; pays?: Record<string, PayLine>; steps?: Record<string, string> }
+/** A tracker with these jobs, each of 2569 and won unless said otherwise. */
+function tracker(jobs: Record<string, Job>): SalesState {
+  const s = emptySales();
+  s.pays = {};
+  Object.entries(jobs).forEach(([id, j], i) => {
+    s.deals[id] = newDeal({ id, client: `Company ${id.toUpperCase()}`, year: '2569', section: 'Partner', resp: 'เอก', order: i, ...j.p }, 'x', AT);
+    if (j.res !== '') s.steps[`${id}/CLOSED DEAL`] = { d: '2026-11-03', n: j.res ?? 'YES' };
+    for (const [k, d] of Object.entries(j.steps || {})) s.steps[`${id}/${k}`] = { d, n: '' };
+    for (const [k, l] of Object.entries(j.pays || {})) s.pays![`${id}/${k}`] = l;
+  });
+  return s;
+}
+const all = (s: SalesState) => Object.values(s.deals);
+const rowsOf = (s: SalesState) => owedRows(s, all(s), T);
+const ids = (s: SalesState) => rowsOf(s).map((r) => r.deal.id);
+/** Half of 100,000 received on 8 Dec, half due on 29 Jan 2570. */
+const HALF: Job = { p: { forecast: 100000 }, pays: { PAY1: P(50000, '2026-12-10', { rcv: '2026-12-08' }), PAY2: P(50000, '2027-01-29') } };
+
+describe('a row says how much in all, how much came in, how much is left and when it is due', () => {
+  it('100,000 to pay, 50,000 received on 8 Dec, 50,000 left due on 29 Jan 2570', () => {
+    const [r, ...more] = rowsOf(tracker({ a: HALF }));
+    expect(more).toEqual([]);
+    expect([r.deal.id, r.total, r.got, r.lastGot, r.owed, r.off]).toEqual(['a', 100000, 50000, '2026-12-08', 50000, 0]);
+    expect(r.lines.map((l) => [l.n, l.of, l.amt, l.date, l.status])).toEqual([[2, 2, 50000, '2027-01-29', 'wait']]);
+  });
+  it('without a payment plan: the Forecast, what came in of it, the rest with no due date', () => {
+    const [r] = rowsOf(tracker({ a: { p: { forecast: 100000, actual: 40000 }, steps: { PAY1: '2026-12-01' } } }));
+    expect([r.total, r.got, r.lastGot, r.owed, r.off]).toEqual([100000, 40000, '2026-12-01', 60000, 0]);
+    expect(r.lines.map((l) => [l.n, l.amt, l.date])).toEqual([[0, 60000, '']]);
+  });
+  it('several amounts received: how many, and the last day', () => {
+    const [r] = rowsOf(tracker({ a: { p: { forecast: 90000 }, pays: { PAY1: P(30000, '2026-10-10', { rcv: '2026-11-20' }), PAY2: P(30000, '2026-11-10', { rcv: '2026-11-12' }), PAY3: P(30000, '2027-01-29') } } }));
+    expect([r.got, r.gotN, r.lastGot]).toEqual([60000, 2, '2026-11-20']);
+    expect(rowsOf(tracker({ a: HALF }))[0].gotN).toBe(1);
+  });
+  /** A receipt attached at a step of job a. */
+  const receipt = (id: string, stage: string, amount: number, docDate: string): DealDoc => ({ id, deal: 'a', kind: 'receipt', name: 'r.pdf', mime: 'application/pdf', size: 1, fileId: '', docNo: '', docDate, amount, target: 'actual', detected: amount, basis: 'total', stage, at: `${docDate}T03:00:00.000Z`, by: 'x' });
+  it('money noted by hand on top of a receipt of the same installment: two amounts, the later day', () => {
+    // (the installment itself has one day in Cashflow, its receipt's: 1 Dec)
+    const s = tracker({ a: { p: { forecast: 100000 }, steps: { PAY1: '2026-12-01' }, pays: { PAY1: P(50000, '2026-12-10', { rcv: '2026-12-10', got: 20000, add: true }), PAY2: P(50000, '2027-01-29') } } });
+    s.docs.r1 = receipt('r1', 'PAY1', 30000, '2026-12-01');
+    const [r] = rowsOf(s);
+    expect([r.got, r.gotN, r.lastGot, r.owed]).toEqual([50000, 2, '2026-12-10', 50000]);
+  });
+  it('two receipts of one installment are two amounts', () => {
+    const s = tracker({ a: { p: { forecast: 100000 }, steps: { PAY1: '2026-12-08' }, pays: { PAY1: P(50000, '2026-12-10'), PAY2: P(50000, '2027-01-29') } } });
+    s.docs.r1 = receipt('r1', 'PAY1', 20000, '2026-12-01');
+    s.docs.r2 = receipt('r2', 'PAY1', 30000, '2026-12-08');
+    const [r] = rowsOf(s);
+    expect([r.got, r.gotN, r.lastGot]).toEqual([50000, 2, '2026-12-08']);
+  });
+  it('nothing received yet: 0 and no day', () => {
+    const [r] = rowsOf(tracker({ a: { p: { forecast: 9000 } } }));
+    expect([r.total, r.got, r.lastGot, r.owed]).toEqual([9000, 0, '', 9000]);
+  });
+  it('every unpaid installment of a job, the first due first and the undated last; of a part-paid one only what is left', () => {
+    const [r] = rowsOf(tracker({ a: { p: { forecast: 100000 }, pays: { PAY1: P(30000, '2026-12-01', { rcv: '2026-12-02', got: 10000 }), PAY2: P(30000, ''), PAY3: P(40000, '2027-02-01') } } }));
+    expect(r.lines.map((l) => [l.n, l.amt, l.date, l.status])).toEqual([[1, 20000, '2026-12-01', 'late'], [3, 40000, '2027-02-01', 'wait'], [2, 30000, '', 'wait']]);
+    expect([r.total, r.got, r.owed, r.off]).toEqual([100000, 10000, 90000, 0]);
+  });
+});
+
+describe('the four figures of a row always add up', () => {
+  it('an installment counted complete with less: what is short is said, not owed', () => {
+    const [r] = rowsOf(tracker({ a: { p: { forecast: 107000 }, pays: { PAY1: P(53500, '2026-12-01', { rcv: '2026-12-01', got: 52000, full: true }), PAY2: P(53500, '2027-01-29') } } }));
+    expect([r.total, r.got, r.owed, r.off]).toEqual([107000, 52000, 53500, 1500]);
+  });
+  it('more came in than an installment asked for', () => {
+    const [r] = rowsOf(tracker({ a: { p: { forecast: 100000 }, pays: { PAY1: P(50000, '2026-12-01', { rcv: '2026-12-01', got: 50500 }), PAY2: P(50000, '2027-01-29') } } }));
+    expect([r.total, r.got, r.owed, r.off]).toEqual([100000, 50500, 50000, -500]);
+  });
+  it('a plan that adds up to something else than the Forecast says the Forecast', () => {
+    const plan = { PAY1: P(50000, '2026-12-01', { rcv: '2026-12-01' }), PAY2: P(30000, '2027-01-29') };
+    expect(rowsOf(tracker({ a: { p: { forecast: 100000 }, pays: plan } })).map((r) => [r.total, r.forecast])).toEqual([[80000, 100000]]);
+    expect(rowsOf(tracker({ a: { p: { forecast: 80000 }, pays: plan } })).map((r) => [r.total, r.forecast])).toEqual([[80000, null]]);
+    expect(rowsOf(tracker({ a: { p: { forecast: null }, pays: plan } })).map((r) => [r.total, r.forecast])).toEqual([[80000, null]]);
+  });
+});
+
+describe('whose money is in the table', () => {
+  it('every won job that still owes, of any year, closed ones too; not one paid in full, lost or without a result', () => {
+    const s = tracker({
+      a: HALF,
+      old: { p: { year: '2568', forecast: 7000 }, pays: { PAY1: P(7000, '2026-01-15') } },
+      shut: { p: { forecast: 8000, jobStatus: 'closed', closedDate: '2026-12-01' }, pays: { PAY1: P(8000, '2027-01-10') } },
+      paid: { p: { forecast: 5000 }, pays: { PAY1: P(5000, '2026-12-01', { rcv: '2026-12-01' }) } },
+      lost: { p: { forecast: 5000 }, res: 'NO' },
+      open: { p: { forecast: 5000 }, res: '' },
+    });
+    expect(ids(s)).toEqual(['old', 'shut', 'a']);
+  });
+  it('the longest late first, then the soonest due, those with no date last and the most money first', () => {
+    const due = (d: string, amt = 1000): Job => ({ p: { forecast: amt }, pays: { PAY1: P(amt, d) } });
+    const s = tracker({ far: due('2027-06-01'), none: { p: { forecast: 500 } }, soon: due('2027-01-02'), big: { p: { forecast: 9000 } }, late1: due('2026-12-20'), late9: due('2026-09-01') });
+    expect(ids(s)).toEqual(['late9', 'late1', 'soon', 'far', 'big', 'none']);
+    // due on the same day: the most money first, then by name
+    expect(ids(tracker({ ฮ: due('2027-01-02'), ก: due('2027-01-02'), more: due('2027-01-02', 9000) }))).toEqual(['more', 'ก', 'ฮ']);
+  });
+  it('an installment of nothing owes nothing; one due today is not late yet; a job taken out leaves with its installments', () => {
+    const s = tracker({ a: { p: { forecast: 5000 }, pays: { PAY1: P(0, '2026-12-01'), PAY2: P(5000, T) } }, nil: { p: { forecast: 0 } }, gone: { p: { forecast: 700 }, pays: { PAY1: P(700, '2026-12-01') } } });
+    delete s.deals.gone;
+    expect(rowsOf(s).map((r) => [r.deal.id, r.lines.map((l) => [l.n, l.amt, l.status, l.lateDays])])).toEqual([['a', [[2, 5000, 'due', 0]]]]);
+    expect(owedSum(rowsOf(s)).late).toBe(0);
+  });
+});
+
+describe('a joint quotation', () => {
+  /** 100,000 paid by P for M1 (half of it), M2 and M3: 40,000 received, 60,000 due next year. */
+  const joint = () => {
+    const s = tracker({
+      h: { p: { client: 'Company P', resp: 'หมิว', forecast: 100000 }, pays: { PAY1: P(40000, '2026-12-01', { rcv: '2026-12-01' }), PAY2: P(60000, '2027-01-29') } },
+      m1: { p: { forecast: 777 } }, m2: { p: { resp: 'มกร' } }, m3: { p: { resp: 'มกร' } },
+    });
+    s.jqt = { h: { title: 'CFP', at: AT, by: 'x' } };
+    s.jqm = { 'h/m1': { share: null, pct: 50, at: '2026-10-01T03:00:01.000Z', by: 'x' }, 'h/m2': { share: null, pct: null, at: '2026-10-01T03:00:02.000Z', by: 'x' }, 'h/m3': { share: null, pct: null, at: '2026-10-01T03:00:03.000Z', by: 'x' } };
+    return s;
+  };
+  it('is one row, its payer’s; its companies have none', () => {
+    const rows = rowsOf(joint());
+    expect(rows.map((r) => [r.deal.id, r.joint?.members, r.total, r.got, r.owed])).toEqual([['h', 3, 100000, 40000, 60000]]);
+  });
+  it('through a person’s filter it is the part of their companies', () => {
+    const s = joint(), F = normSalesFilter({ year: '2569', resp: 'มกร', money: 'cash' });
+    const [r, ...more] = owedRows(s, ofEveryYear(s, F, T), T, true);
+    expect(more).toEqual([]);
+    expect([r.deal.id, r.joint?.part, r.total, r.got, r.owed, r.off]).toEqual(['h', 2, 50000, 20000, 30000, 0]);
+  });
+  it('shared to the satang, each part’s figures add up, and the parts add up to the whole', () => {
+    // 100.01 in three parts that do not come out even, the first installment complete with 4 satang less (then with 4 more)
+    for (const got of [33.3, 33.38]) {
+      const s = tracker({ h: { p: { forecast: 100.01 }, pays: { PAY1: P(33.34, '2026-12-01', { rcv: '2026-12-01', got, full: true }), PAY2: P(33.33, '2027-01-29'), PAY3: P(33.34, '2027-02-28') } }, m1: { p: { resp: 'ก' } }, m2: { p: { resp: 'ข' } }, m3: { p: { resp: 'ค' } } });
+      s.jqt = { h: { title: 'CFP', at: AT, by: 'x' } };
+      s.jqm = Object.fromEntries(['m1', 'm2', 'm3'].map((m, i) => [`h/${m}`, { share: null, pct: null, at: `2026-10-01T03:00:0${i}.000Z`, by: 'x' }]));
+      const [h] = rowsOf(s), of = (resp: string) => owedRows(s, ofEveryYear(s, normSalesFilter({ year: '2569', resp, money: 'cash' }), T), T, true)[0];
+      const parts = ['ก', 'ข', 'ค'].map(of), cents = (x: number) => Math.round(x * 100);
+      expect([h.total, h.got, h.owed, h.off]).toEqual([100.01, got, 66.67, Math.round((33.34 - got) * 100) / 100]);
+      for (const p of parts) expect(cents(p.got) + cents(p.owed) + cents(p.off)).toBe(cents(p.total));
+      for (const k of ['total', 'got', 'owed', 'off'] as const) expect(parts.reduce((a, p) => a + cents(p[k]), 0), k).toBe(cents(h[k]));
+    }
+  });
+});
+
+describe('the sum under the title', () => {
+  const s = () => tracker({
+    a: HALF,
+    late: { p: { forecast: 20000 }, pays: { PAY1: P(20000, '2026-12-01') } },
+    old: { p: { year: '2568', forecast: 7000 }, pays: { PAY1: P(7000, '2026-01-15') } },
+    none: { p: { forecast: 30000, actual: 5000 }, steps: { PAY1: '2026-12-01' } },
+    shut: { p: { forecast: 8000, jobStatus: 'closed', closedDate: '2026-12-01' }, pays: { PAY1: P(8000, '2027-01-10') } },
+    // paid in full on a day nobody wrote down: it owes nothing, yet the undated card holds its 9,000
+    nodate: { p: { forecast: 9000, actual: 9000 } },
+  });
+  it('how many jobs, and the money in all, received, owed, late, undated and of closed jobs', () => {
+    expect(owedSum(rowsOf(s()))).toEqual({ jobs: 5, total: 165000, got: 55000, owed: 110000, late: 27000, undated: 25000, closed: 8000 });
+  });
+  it('is the money the cards count as owed: every year’s ค้างรับ, and what of the undated card is still to come', () => {
+    const S = s(), lines = cashLines(S, all(S), T), sum = owedSum(rowsOf(S));
+    expect(lines.filter((l) => l.kind === 'owed').reduce((a, l) => a + l.amt, 0)).toBe(sum.owed);
+    const cards = ['2568', '2569', '2570'].map((y) => ({ ...cashKpis(cashYear(lines, y), y, T), gotUndated: cashRecon(lines, y).gotUndated }));
+    expect(cards.reduce((a, k) => a + k.owed + k.undated - k.gotUndated, 0)).toBe(sum.owed);
+    expect(cards.reduce((a, k) => a + k.late, 0)).toBe(sum.late);
+    expect(cards.reduce((a, k) => a + k.undated - k.gotUndated, 0)).toBe(sum.undated);
+    expect(cards.reduce((a, k) => a + k.gotUndated, 0)).toBe(9000);
+    // and the Sales Tracker's KPI, which leaves closed jobs out
+    expect(receivables(S, all(S), T).receivable).toBe(sum.owed - sum.closed);
+  });
+});
+
+describe('the page’s filter, whatever year a job is of', () => {
+  it('a person’s jobs of every year; without a filter every job', () => {
+    const s = tracker({ a: HALF, b: { p: { resp: 'มกร', forecast: 3000 } }, c: { p: { resp: 'มกร', year: '2568', forecast: 4000 } } });
+    const F = (x: object) => normSalesFilter({ year: '2569', money: 'cash', ...x });
+    expect(ofEveryYear(s, F({ resp: 'มกร' }), T).map((d) => d.id).sort()).toEqual(['b', 'c']);
+    expect(ofEveryYear(s, F({}), T).map((d) => d.id).sort()).toEqual(['a', 'b', 'c']);
+    // (the page's own lines of the year are among them)
+    expect(viewCashLines(s, F({ resp: 'มกร' }), T, filterDeals(s, F({ resp: 'มกร' }), T)).map((l) => l.deal.id)).toEqual(['b']);
+  });
+  it('หมวด, SOURCE, REFERRAL and บริการ in the same way, and two of them together', () => {
+    const s = tracker({
+      a: { p: { section: 'TGO', source: ['เพจ'], service: ['CFO'], forecast: 1000 } },
+      b: { p: { section: 'Depa', source: ['เพจ'], referral: 'คุณเอ', service: ['CFP'], year: '2568', forecast: 2000 } },
+      c: { p: { section: 'Depa', source: ['เว็บ'], service: ['CFO'], year: '2567', forecast: 3000 } },
+    });
+    const through = (x: object) => ofEveryYear(s, normSalesFilter({ year: '2569', money: 'cash', ...x }), T).map((d) => d.id).sort().join(' ');
+    expect([through({ section: 'Depa' }), through({ source: 'เพจ' }), through({ referral: 'คุณเอ' }), through({ service: 'CFO' }), through({ section: 'Depa', source: 'เพจ' })]).toEqual(['b c', 'a b', 'b', 'a c', 'b']);
+  });
+});
+
+describe('a long tracker', () => {
+  it('the installments are listed as often for forty jobs as for four', () => {
+    const listed = (n: number) => {
+      const s = tracker(Object.fromEntries(Array.from({ length: n }, (_, i) => ['j' + i, HALF])));
+      let times = 0;
+      s.pays = new Proxy(s.pays!, { ownKeys: (t) => (times++, Reflect.ownKeys(t)) });
+      expect(rowsOf(s)).toHaveLength(n);
+      return times;
+    };
+    expect(listed(40)).toBe(listed(4));
+  });
+});
