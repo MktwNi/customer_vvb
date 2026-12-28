@@ -11,9 +11,11 @@
  *   quotation's money, so the quotation counts once). A company without a result of its own has its payer's, as closing the
  *   quotation records it (lib/joint jointFill). A job's line and row are its first service (jobServices). Lost: ผลการขาย NO,
  *   or closed without YES; its Forecast is kept apart (`lostFc`), in no other sum.
- * - งานที่ปรึกษา: a project is the work of a consulting job once won. A won job of the tracker that a project was made
- *   from (ProjRec.deal) is that project: the project says where it stands, the job keeps its money. A project made
- *   without a job counts on its own, its money its budget (Forecast) and what was paid (Actual).
+ * - งานที่ปรึกษา: a project is the work of a consulting job once won. The job of the tracker it was made from
+ *   (ProjRec.deal; a joint quotation's payer: its companies) is the one counted, never the project beside it: while won,
+ *   the project says where it stands and the job keeps its money; no longer won, it is what the tracker says. A project
+ *   made without a job counts on its own, its money its budget (Forecast) and what was paid (Actual), in the year it
+ *   ended or, while it is open, in this one.
  * - คอร์สอบรม: a run of a course is one job in the year it starts. Before its first day it is เปิดรับสมัคร (เสนอขาย),
  *   then กำลังทำ until its last day, then เสร็จแล้ว; a cancelled run is left out. Its Forecast is what its registrations
  *   come to (not the waitlist, not cancelled), its Actual what was paid.
@@ -148,7 +150,15 @@ function resultOf(S: SalesState, d: Deal, payer: Deal) {
   return h === 'YES' || h === 'NO' ? h : r;
 }
 /** The jobs counted: the customers (sales customersOf), and a joint quotation with no company yet under its payer. */
-const jobsOf = (S: SalesState, deals: Deal[]) => deals.filter((d) => jointRole(S, d) !== 'header' || !jointOf(S, d)?.members.length);
+export const jobsOf = (S: SalesState, deals: Deal[]) => deals.filter((d) => jointRole(S, d) !== 'header' || !jointOf(S, d)?.members.length);
+
+/** The year a project made without a job is counted in: the one its last task was finished in; still open, this one, or the
+ *  one it starts in when that is to come. */
+function projectYear(p: Project, from: string, today: string): string {
+  if (p.status !== 'done') return beYear(from > today ? from : today);
+  const end = p.phases.flatMap((ph) => ph.tasks).reduce((m, t) => ((t.aEnd || t.end) > m ? t.aEnd || t.end : m), '');
+  return beYear(end < today ? end : today);
+}
 
 /** `F`: the year, and the Sales Tracker's filters the page is read through. */
 export function bizOverview(src: BizSrc, today: string, F: SalesFilterIn = { year: beYear(today) }): BizOverview {
@@ -172,24 +182,24 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
   const byDeal = new Map(src.projects.filter((x) => x.deal).map((x) => [x.deal, x.p]));
   const steps = teamSteps(S.cfg), closeIx = steps.findIndex((x) => x.kind === 'close'), payIx = steps.findIndex((x) => x.kind === 'pay');
   const stages: BizStage[] = steps.map((x) => ({ label: x.kind === 'close' ? 'ได้งาน รอชำระ' : x.th || x.code, n: 0, fc: 0, ac: 0, pay: x.kind === 'pay' }));
-  const usedProjects = new Set<string>(), overdue = new Set<string>(), quotes = new Map<string, BizActive>();
+  /** how many jobs counted are each project's work */
+  const worked = new Map<string, number>();
+  const overdue = new Set<string>(), quotes = new Map<string, BizActive>();
   const people = new Map<string, BizGroup>(), sources = new Map<string, BizGroup>(), referrals = new Map<string, BizGroup>();
   const wins: BizWin[] = [], follow: BizFollow[] = [];
   let nJobs = 0, nWon = 0, nNo = 0;
   for (const d of jobsOf(S, filterDeals(S, F, today))) {
     const svc = jobServices(S, d)[0] || '';
-    const line = lineOf(svc);
     const name = svc.trim() || NO_SERVICE, client = d.client || '(ไม่มีชื่อ)';
     // a company of a joint quotation has its payer's result while it has none, its part of the money, its payer's payments
     const payer = payerDeal(S, d);
     const r = resultOf(S, d, payer), won = r === 'YES', isLost = r === 'NO' || (d.jobStatus === 'closed' && !won);
     const m = moneySum(S, [d], true);
-    const proj = won ? byDeal.get(d.id) : undefined;
-    let state: BizState = !won ? 'sell' : d.jobStatus === 'closed' ? 'done' : 'doing';
-    if (proj) {
-      usedProjects.add(proj.id);
-      state = proj.status === 'done' || state === 'done' ? 'done' : 'doing';
-    }
+    const proj = won ? byDeal.get(d.id) || byDeal.get(payer.id) : undefined;
+    if (proj) worked.set(proj.id, (worked.get(proj.id) || 0) + 1);
+    // (a project is made only from a consulting job, one with no service named yet too)
+    const line = proj ? 'consult' : lineOf(svc);
+    const state: BizState = !won ? 'sell' : (proj ? proj.status === 'done' : d.jobStatus === 'closed') ? 'done' : 'doing';
     add(rowOf(line, name), isLost ? 'lost' : state, m.fc, m.ac);
 
     nJobs++;
@@ -238,19 +248,17 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
     active.push(a);
   }
 
-  // ---- consulting projects (the ones a won job of the year was not counted for)
+  // ---- consulting projects: the work of the won jobs above, and the ones made without a job
   let lateProjects = 0;
   let need = overdue.size;
   for (const { p, deal } of src.projects) {
+    const jobs = worked.get(p.id) || 0;
+    // (made from a job not counted as won above: of another year, left out by the filter, or no longer won)
+    if (!jobs && (filtered || S.deals[deal])) continue;
     const v = projectView(p, today);
-    const fromDeal = usedProjects.has(p.id);
-    if (!fromDeal && filtered) continue;
-    if (!fromDeal) {
-      // a project made from a job of another year, or of no job: on its own; a finished one only in the year it ended
-      if (deal && S.deals[deal] && S.deals[deal].year !== year) continue;
-      if (p.status === 'done' && beYear(v.to) !== year) continue;
-      const state: BizState = p.status === 'done' ? 'done' : 'doing';
-      add(rowOf('consult', templateName(p)), state, p.money.budget, p.money.paid);
+    if (!jobs) {
+      if (projectYear(p, v.from, today) !== year) continue;
+      add(rowOf('consult', templateName(p)), p.status === 'done' ? 'done' : 'doing', p.money.budget, p.money.paid);
     }
     if (p.status !== 'done') {
       const ph = v.phases[v.phaseNow - 1];
@@ -260,7 +268,7 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
         if (!overdue.has(deal)) need++;
       }
       active.push({
-        key: 'p:' + p.id, line: 'consult', name: p.name, sub: p.client, jobs: 1,
+        key: 'p:' + p.id, line: 'consult', name: p.name, sub: p.client, jobs: jobs || 1,
         step: p.status === 'hold' ? 'พักไว้' : p.status === 'open' ? 'ยังไม่เริ่ม' : ph ? `${ph.no} ${ph.short}` : 'ทำครบทุกขั้น',
         pct: v.progress, due: late ? v.late[0].end : v.next[0]?.end || v.to, late, lateWord: 'เลยกำหนด',
         who: ownerOf(p.owner).name, open: { kind: 'project', id: p.id },

@@ -3,9 +3,9 @@
  * out by hand from the fixture below.
  */
 import { describe, expect, it } from 'vitest';
-import { bizOverview, lineOf, NO_SERVICE, type BizCount, type BizSrc } from './bizOverview';
+import { allJobs, bizOverview, lineOf, NO_SERVICE, type BizCount, type BizSrc } from './bizOverview';
 import { customersOf, emptySales, filterDeals, newDeal, salesStats, type Deal, type SalesState } from './sales';
-import { makeProject, recToProject, type ProjStatus } from './consult';
+import { makeProject, recToProject, type Project, type ProjStatus } from './consult';
 import type { Run } from './event';
 
 const TODAY = '2026-12-08';
@@ -121,6 +121,59 @@ describe('bizOverview', () => {
     expect(r3).toMatchObject({ line: 'train', sub: 'สมัคร 20 จาก 40 ที่นั่ง', due: '2026-12-20', late: false, pct: 0.5 });
   });
 
+  it('counts a project made without a job in one year: the one it ended in, or this one while it is open', () => {
+    const years = (r: { p: Project; deal: string }, today = TODAY) =>
+      ['2567', '2568', '2569', '2570'].filter((year) => allJobs(bizOverview({ sales: emptySales(), projects: [r], runs: [] }, today, { year }).total) > 0);
+    // its plan runs from Oct 2569 into 2570
+    expect(years(project('H', '', 'going'))).toEqual(['2569']);
+    expect(years(project('H', '', 'hold'), '2027-02-01')).toEqual(['2570']);
+    // finished before its plan's end: the day the last task was really finished
+    const early = project('H', '', 'done');
+    early.p.phases.forEach((ph) => ph.tasks.forEach((t) => (t.aEnd = '2026-12-01')));
+    expect(years(early, '2027-02-01')).toEqual(['2569']);
+    // not begun yet: the year it starts
+    const next = project('H', '', 'open');
+    next.p.phases.forEach((ph) => ph.tasks.forEach((t) => ([t.start, t.end] = ['2027-01-10', '2027-03-10'])));
+    expect(years(next)).toEqual(['2570']);
+  });
+
+  it('counts a project made from a job as that job, whatever the job\'s result is now', () => {
+    const consult = (n: string, d = '2026-11-20') => {
+      const s = src();
+      s.sales.steps['dC/CLOSED DEAL'] = { d: n && d, n };
+      const x = bizOverview(s, TODAY, { year: YEAR });
+      return [x.lines.find((l) => l.key === 'consult')!, x.active.map((a) => a.key)] as const;
+    };
+    // H's project beside it is one more under way; D's job was lost
+    expect(consult('YES')).toEqual([expect.objectContaining({ sell: 0, doing: 2, lost: 1, fc: 500000 }), expect.arrayContaining(['p:C'])]);
+    // the customer took it back, or the result was cleared: one job still, not a project beside it
+    for (const [n, o] of [['NO', { sell: 0, doing: 1, lost: 2, fc: 200000, lostFc: 390000 }], ['', { sell: 1, doing: 1, lost: 1, fc: 500000 }]] as const) {
+      const [l, active] = consult(n);
+      expect(l).toMatchObject(o);
+      expect(active).not.toContain('p:C');
+    }
+  });
+
+  it('the project says where a won job stands, closed in the tracker or not', () => {
+    const s = src();
+    Object.assign(s.sales.deals.dC, { jobStatus: 'closed', closedDate: '2026-11-30' });
+    const at = () => {
+      const x = bizOverview(s, TODAY, { year: YEAR }), l = x.lines.find((y) => y.key === 'consult')!;
+      return [l.doing, l.done, x.active.some((a) => a.key === 'p:C')];
+    };
+    expect(at()).toEqual([2, 0, true]);
+    s.projects[1].p.status = 'done';
+    expect(at()).toEqual([1, 1, false]);
+  });
+
+  it('a job with a project is consulting work, its service named or not: counted in the card that lists it', () => {
+    const s = src();
+    s.sales.deals.dC.service = [];
+    const x = bizOverview(s, TODAY, { year: YEAR }), l = x.lines.find((y) => y.key === 'consult')!;
+    expect(l.rows.map((r) => [r.name, r.doing])).toEqual([[NO_SERVICE, 1], ['CFO', 1], ['CFP', 0]]);
+    expect(l.doing).toBe(x.active.filter((a) => a.line === 'consult').reduce((n, a) => n + a.jobs, 0));
+  });
+
   it('gives zeros and no rows for an empty team', () => {
     const z = bizOverview({ sales: emptySales(), projects: [], runs: [] }, TODAY, { year: YEAR });
     expect(z.total).toMatchObject({ sell: 0, doing: 0, done: 0, lost: 0, fc: 0, ac: 0 });
@@ -165,6 +218,30 @@ describe('a joint quotation', () => {
     expect(o.stages.reduce((a, g) => a + g.fc, 0)).toBe(o.total.fc);
     expect(o.stages.reduce((a, g) => a + g.ac, 0)).toBe(o.total.ac);
     expect([o.sales.jobs, o.sales.won, o.sales.no, o.sales.overdue]).toEqual([st.total, st.yes, st.no, st.overdue]);
+  });
+
+  it('a project made from the payer\'s row is the work of its companies: one line, not a job beside them', () => {
+    const s = joint(tracker(), { won: true, own: true });
+    s.deals.h.service = ['CFO'];
+    const x = (F = {}) => bizOverview({ sales: s, projects: [project('J', 'h', 'going', 90000)], runs: [] }, TODAY, { year: YEAR, ...F });
+    // C's job (300,000) and J1 and J2 (90,000 between them) under way; D's job lost, J3 withdrew
+    expect(x().lines.find((l) => l.key === 'consult')).toMatchObject({ doing: 3, done: 0, lost: 2, fc: 390000 });
+    expect(x().active.filter((a) => a.line === 'consult').map((a) => [a.key, a.jobs])).toEqual([['d:dC', 1], ['p:J', 2]]);
+    expect(x({ resp: { v: ['มกร'] } }).active.map((a) => [a.key, a.jobs])).toEqual([['p:J', 1]]);
+  });
+
+  it('its companies without a result of their own have the payer\'s, won or lost: none is to follow up', () => {
+    const at = (n: string) => {
+      const s = joint(tracker());
+      s.steps['h/CLOSED DEAL'] = { d: '2026-11-20', n };
+      const o = bizOverview({ sales: s, projects: [], runs: [] }, '2026-12-31', { year: YEAR });
+      return [o.sales.won, o.total.lost, o.sales.follow.map((f) => f.id).filter((id) => /^j/.test(id)).sort(), o.sales.overdue];
+    };
+    // (dA dB dC and the lead dL are the tracker's own; J3 withdrew)
+    const none = at('รอผล');
+    expect(none[2]).toEqual(['j1', 'j2']);
+    expect(at('YES')).toEqual([(none[0] as number) + 2, none[1], [], (none[3] as number) - 2]);
+    expect(at('NO')).toEqual([none[0], (none[1] as number) + 2, [], (none[3] as number) - 2]);
   });
 
   it('without a company yet is one job under its payer, its money still counted', () => {
