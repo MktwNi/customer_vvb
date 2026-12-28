@@ -36,8 +36,8 @@ body:has(.wlc) .frame{animation:wlc-wait .46s}
 .wlc-day{margin-top:18px;font-size:var(--fs-card);color:var(--muted);opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
 .wlc-day.on{opacity:1;transform:none}
 /* the letter just typed comes in softly; the caret stands after it, and blinks while nothing is typed */
-.wlc-on i{font-style:normal;animation:wlc-key .14s ease-out}
-@keyframes wlc-key{from{opacity:0}}
+.wlc-on i{font-style:normal;animation:wlc-key .12s ease-out}
+@keyframes wlc-key{from{opacity:.35}}
 .wlc-on.at{padding-right:7px;margin-right:-7px;background:linear-gradient(var(--brand),var(--brand)) right 0 center/3px 1.02em no-repeat}
 .wlc-on.at.idle{animation:wlc-caret 1.06s steps(1) infinite}
 @keyframes wlc-caret{55%,100%{background-size:0 1.02em}}
