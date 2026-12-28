@@ -1,8 +1,10 @@
 /**
  * Job expenses in the engine, end to end with the real team script in the simulator (team-sync/Code.gs): the
- * records reach the browsers of the accounts that may see them and are kept in shared state (lib/expense.ts),
- * an expense's month check apart from the income checks; an account that loses ดูค่าใช้จ่าย drops them at once
- * and pulls again; the role editor names the two capabilities (0 when off); deleting a deal takes its expenses.
+ * records reach the browsers of the accounts that may see them (the admins and whoever checks quotations, the owner's
+ * decision of 28 Dec 2569) and are kept in shared state (lib/expense.ts), an expense's month check apart from the
+ * income checks; an account that loses the check drops them at once and pulls again; the role editor names the two
+ * capabilities (0 when off); deleting a deal takes its expenses. A script deployed before that decision sends them to
+ * พนักงานขาย too: this app neither shows nor keeps them there.
  * Against the script deployed before capabilities (Code.v3.gs) no account gets them: lib/roles.engine.test.ts.
  */
 import { readFileSync } from 'node:fs';
@@ -10,11 +12,12 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
-import { memoryStore } from './storage';
+import { memoryStore, PREF, type KVStore } from './storage';
 import { BUILTIN, CAPS, type CapSet } from './caps';
 import { expensesOf } from './expense';
 import { cashLines } from './sales';
 import { chkRows } from './payCheck';
+import type { SalesState } from './sales';
 import type { Role } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
 
@@ -50,7 +53,7 @@ afterAll(() => {
 });
 
 const sent: Record<string, unknown>[] = [];
-interface Tab { e: GccEngine; browser: string }
+interface Tab { e: GccEngine; browser: string; store: KVStore }
 const tabs: Tab[] = [];
 /** While set, every pull reply reaches the browsers without its job-expense rows (none of their deletions either). */
 let dropExpRows = false;
@@ -63,13 +66,13 @@ afterEach(() => {
   vi.setSystemTime(T0);
 });
 
-function mk(browser: string): Tab {
+function mk(browser: string, store: KVStore = memoryStore()): Tab {
   const raw = new GccEngine();
   raw.homeTeam = '';
   raw.base = structuredClone(base);
   raw.R = R.map((x) => ({ ...x, annT: Date.parse(x.ann), docT: Date.parse(x.doc) }));
   raw.ref = '2026-10-19';
-  raw.store = memoryStore();
+  raw.store = store;
   raw.rebuild();
   raw.loading = false;
   const post = async (_u: string, body: Record<string, unknown>) => {
@@ -87,7 +90,7 @@ function mk(browser: string): Tab {
       return typeof v === 'function' ? (...a: unknown[]) => ((cur = browser), (v as (...x: unknown[]) => unknown).apply(t, a)) : v;
     },
   });
-  const tab = { e, browser };
+  const tab = { e, browser, store };
   tabs.push(tab);
   return tab;
 }
@@ -124,101 +127,123 @@ const put = (L: Tab, ops: { k: string; v?: unknown; del?: boolean }[]) => {
 const pulls = () => sent.filter((b) => b.action === 'pull');
 const exp = (o: Record<string, unknown> = {}) => ({ c: 'ค่าเดินทาง', amt: 3500, d: '2026-10-05', by: 'หมิว', at: '2026-10-19T03:00:00.000Z', ...o });
 const SALES = BUILTIN.sales.c;
+/** The role of a salesperson who checks quotations, and so sees and records job expenses (`own`: their own deals' only). */
+const HEAD = (own = false): CapSet => ({ ...SALES, 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': own ? 'own' : 'all' });
+async function headRole(L: Tab, own = false) {
+  return (await L.e.roleSave({ n: 'หัวหน้าฝ่ายขาย', d: '', c: HEAD(own) })).id as Role;
+}
+const saveHead = (L: Tab, id: string, c: CapSet) => L.e.roleSave({ id, n: 'หัวหน้าฝ่ายขาย', d: '', c });
+/** Everything about job expenses a browser holds: [expenses, their checks, months closed, their history lines]. */
+const held = (t: Tab) => [Object.keys(t.e.sales.exp || {}), Object.keys(t.e.sales.xchk || {}), Object.keys(t.e.sales.mcloseOut || {}), Object.keys(t.e.sales.log).filter((k) => k.startsWith('exp.'))];
+const NOTHING = [[], [], [], []];
+/** One deal's expense, its history line, its check and its month closed, on the sheet. */
+const putAll = (L: Tab, d: { id: string; client: string }) =>
+  put(L, [
+    { k: `dexp/${d.id}/e1`, v: exp({ c: 'ผู้รับเหมา', amt: 35000, paid: '2026-10-06', file: { id: 'F1', name: 'บิล.pdf', mime: 'application/pdf', size: 3 } }) },
+    { k: 'dlog/exp.h1', v: { action: 'บันทึกค่าใช้จ่าย', detail: 'ผู้รับเหมา 35,000 บาท', deal: d.id, client: d.client, by: 'หมิว', at: '2026-10-19T03:00:00.000Z' } },
+    { k: `dchk/${d.id}/exp.e1`, v: { s: 'ok', amt: 35000, d: '2026-10-06', f: 'F1' } },
+    { k: 'mclose/2026-10/out', v: { n: 1, amt: 35000 } },
+  ]);
+const ALL = (d: { id: string }) => [[`${d.id}/e1`], [`${d.id}/e1`], ['2026-10'], ['exp.h1']];
 
 describe('job expenses in the engine (Code.gs v4 with expenses)', () => {
-  it('reach the accounts that see them, in shared state; an expense\'s check never reads as an income check', async () => {
+  it('reach whoever checks quotations, in shared state, and no other account; an expense\'s check never reads as an income check', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const H = await member(L, 'aek', 'เอก', await headRole(L, true));
+    const S = await member(L, 'kob', 'กบ', 'sales');
     const V = await member(L, 'pla', 'ปลา', 'viewer');
-    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก', forecast: 100000 });
-    const o = L.e.addDeal({ client: 'บริษัท อื่น จำกัด', resp: 'หมิว' });
+    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'กบ', forecast: 100000 });
+    const o = L.e.addDeal({ client: 'บริษัท อื่น จำกัด', resp: 'เอก' });
     await settle(L);
-    put(L, [
-      { k: `dexp/${d.id}/e1`, v: exp({ c: 'ผู้รับเหมา', amt: 35000, paid: '2026-10-06' }) },
-      { k: `dexp/${d.id}/e2`, v: exp({ d: '2026-10-01', amt: 1200 }) },
-      { k: `dexp/${o.id}/e3`, v: exp() },
-      { k: 'dlog/exp.h1', v: { action: 'บันทึกค่าใช้จ่าย', detail: 'ผู้รับเหมา', deal: d.id, client: d.client, by: 'หมิว', at: '2026-10-19T03:00:00.000Z' } },
-      { k: `dchk/${d.id}/exp.e1`, v: { s: 'ok', amt: 35000, d: '2026-10-06', f: '' } },
-      { k: 'mclose/2026-10/out', v: { n: 1, amt: 35000 } },
-    ]);
+    putAll(L, d);
+    put(L, [{ k: `dexp/${d.id}/e2`, v: exp({ d: '2026-10-01', amt: 1200 }) }, { k: `dexp/${o.id}/e3`, v: exp() }]);
     sent.length = 0;
-    await settle(S, V);
+    await settle(H, S, V);
     // every pull says this build knows job expenses
     expect(pulls().length).toBeGreaterThan(0);
     expect(pulls().every((b) => b.xp === 1)).toBe(true);
-    expect(S.e.can('view.exp')).toBe(true);
-    expect(expensesOf(S.e.sales, d.id).map((x) => [x.id, x.amt, x.c])).toEqual([['e2', 1200, 'ค่าเดินทาง'], ['e1', 35000, 'ผู้รับเหมา']]);
-    expect(expensesOf(S.e.sales, o.id).map((x) => x.id)).toEqual(['e3']);
-    expect(S.e.sales.xchk).toEqual({ [`${d.id}/e1`]: expect.objectContaining({ s: 'ok', amt: 35000 }) });
-    expect(S.e.sales.mcloseOut).toEqual({ '2026-10': expect.objectContaining({ n: 1, amt: 35000 }) });
-    expect(S.e.sales.log['exp.h1']).toMatchObject({ action: 'บันทึกค่าใช้จ่าย' });
+    expect(H.e.can('view.exp')).toBe(true);
+    expect(expensesOf(H.e.sales, d.id).map((x) => [x.id, x.amt, x.c])).toEqual([['e2', 1200, 'ค่าเดินทาง'], ['e1', 35000, 'ผู้รับเหมา']]);
+    expect(expensesOf(H.e.sales, o.id).map((x) => x.id)).toEqual(['e3']);
+    expect(H.e.sales.xchk).toEqual({ [`${d.id}/e1`]: expect.objectContaining({ s: 'ok', amt: 35000 }) });
+    expect(H.e.sales.mcloseOut).toEqual({ '2026-10': expect.objectContaining({ n: 1, amt: 35000 }) });
+    expect(H.e.sales.log['exp.h1']).toMatchObject({ action: 'บันทึกค่าใช้จ่าย' });
     // the income month check knows nothing of them: no check, and so no cancelled line
-    expect(Object.keys(S.e.sales.pchk || {})).toEqual([]);
-    expect(Object.keys(S.e.sales.mclose || {})).toEqual([]);
-    expect(chkRows(S.e.sales, cashLines(S.e.sales, Object.values(S.e.sales.deals), '2026-10-19'), S.e.sales.pchk || {}, '2026-01-01').filter((r) => r.kind === 'orphan')).toEqual([]);
-    // recording: the account's own deals only (as the script decides)
-    expect(S.e.canWriteKey(`dexp/${d.id}/e9`, false)).toBe(true);
-    expect(S.e.canWriteKey(`dexp/${o.id}/e9`, false)).toBe(false);
-    expect(S.e.can('edit.exp', 'เอก')).toBe(true);
-    // the viewer: none of it reached the browser
-    expect(V.e.can('view.exp')).toBe(false);
-    expect([V.e.sales.exp || {}, V.e.sales.xchk || {}, V.e.sales.mcloseOut || {}]).toEqual([{}, {}, {}]);
-    expect(V.e.sales.log['exp.h1']).toBeUndefined();
-    expect(JSON.stringify(sent.filter((b) => b.action === 'pull'))).not.toContain('ผู้รับเหมา');
+    expect(Object.keys(H.e.sales.pchk || {})).toEqual([]);
+    expect(Object.keys(H.e.sales.mclose || {})).toEqual([]);
+    expect(chkRows(H.e.sales, cashLines(H.e.sales, Object.values(H.e.sales.deals), '2026-10-19'), H.e.sales.pchk || {}, '2026-01-01').filter((r) => r.kind === 'orphan')).toEqual([]);
+    // recording: this role's own deals only (as the script decides)
+    expect(H.e.canWriteKey(`dexp/${o.id}/e9`, false)).toBe(true);
+    expect(H.e.canWriteKey(`dexp/${d.id}/e9`, false)).toBe(false);
+    expect(H.e.can('edit.exp', 'เอก')).toBe(true);
+    // the salesperson (the deal is their own) and the viewer: none of it reached the browser
+    for (const t of [S, V]) {
+      expect([t.browser, t.e.can('view.exp'), t.e.canExp(d), t.e.canWriteKey(`dexp/${d.id}/e9`, false)]).toEqual([t.browser, false, false, false]);
+      expect(held(t)).toEqual(NOTHING);
+      expect(JSON.stringify(await t.store.get('sales'))).not.toContain('ผู้รับเหมา');
+    }
   });
 
-  it('losing ดูค่าใช้จ่าย drops them here at once and pulls everything again; given back, they return', async () => {
+  it('losing the quotation check drops them here at once and pulls everything again; given back, they return', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const id = await headRole(L);
+    const S = await member(L, 'aek', 'เอก', id);
     const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก' });
     await settle(L);
-    put(L, [{ k: `dexp/${d.id}/e1`, v: exp() }, { k: 'dlog/exp.h1', v: { action: 'บันทึกค่าใช้จ่าย', deal: d.id, by: 'หมิว', at: 'a' } }, { k: `dchk/${d.id}/exp.e1`, v: { s: 'ok', amt: 3500, d: '2026-10-06', f: '' } }]);
+    putAll(L, d);
     await settle(S);
-    expect(expensesOf(S.e.sales, d.id)).toHaveLength(1);
+    expect(held(S)).toEqual(ALL(d));
     // the role editor names both capabilities: off is 0 (the script keeps them for a save that leaves them out)
-    const { 'view.exp': _v, 'edit.exp': _e, ...noExp } = SALES;
     sent.length = 0;
-    await L.e.roleSave({ id: 'sales', n: 'พนักงานขาย', d: '', c: noExp as CapSet });
+    await saveHead(L, id, SALES);
     expect(sent.find((b) => b.action === 'role_save')).toMatchObject({ c: { 'view.exp': 0, 'edit.exp': 0, 'view.money': 1 } });
     sent.length = 0;
     await settle(S);
     expect(S.e.can('view.exp')).toBe(false);
     expect(pulls().map((b) => Number(b.since))).toContain(0);
-    expect([S.e.sales.exp || {}, S.e.sales.xchk || {}, S.e.sales.log['exp.h1']]).toEqual([{}, {}, undefined]);
+    expect(held(S)).toEqual(NOTHING);
     // given back: everything again
-    await L.e.roleSave({ id: 'sales', n: 'พนักงานขาย', d: '', c: SALES });
+    await saveHead(L, id, HEAD());
     await settle(S);
     expect(S.e.can('view.exp')).toBe(true);
-    expect(expensesOf(S.e.sales, d.id).map((x) => x.id)).toEqual(['e1']);
-    expect(S.e.sales.xchk).toHaveProperty(`${d.id}/e1`);
+    expect(held(S)).toEqual(ALL(d));
   });
 
-  it('losing ดูค่าใช้จ่าย empties them here at once, not only through the deletions the next pull brings', async () => {
+  it('losing it empties them here at once, not only through the deletions the next pull brings', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const id = await headRole(L);
+    const S = await member(L, 'aek', 'เอก', id);
     const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก' });
     await settle(L);
-    put(L, [
-      { k: `dexp/${d.id}/e1`, v: exp() },
-      { k: 'dlog/exp.h1', v: { action: 'บันทึกค่าใช้จ่าย', deal: d.id, by: 'หมิว', at: 'a' } },
-      { k: `dchk/${d.id}/exp.e1`, v: { s: 'ok', amt: 3500, d: '2026-10-06', f: '' } },
-      { k: 'mclose/2026-10/out', v: { n: 1, amt: 3500 } },
-    ]);
+    putAll(L, d);
     await settle(S);
-    expect([Object.keys(S.e.sales.exp || {}), Object.keys(S.e.sales.xchk || {}), Object.keys(S.e.sales.mcloseOut || {}), !!S.e.sales.log['exp.h1']]).toEqual([[`${d.id}/e1`], [`${d.id}/e1`], ['2026-10'], true]);
+    expect(held(S)).toEqual(ALL(d));
     // from here the script's rows about expenses never reach this browser: only the purge can drop them
     dropExpRows = true;
-    const { 'view.exp': _v, 'edit.exp': _e, ...noExp } = SALES;
-    await L.e.roleSave({ id: 'sales', n: 'พนักงานขาย', d: '', c: noExp as CapSet });
+    await saveHead(L, id, SALES);
     await settle(S);
     expect(S.e.can('view.exp')).toBe(false);
     expect([S.e.sales.exp, S.e.sales.xchk, S.e.sales.mcloseOut, S.e.sales.log['exp.h1']]).toEqual([undefined, undefined, undefined, undefined]);
     expect(expensesOf(S.e.sales, d.id)).toEqual([]);
   });
 
-  it('deleting a deal: its expenses go here and on the sheet (also for an admin who queued them), their checks stay', async () => {
+  it('the quotation check given to one salesperson until a day: job expenses come with it, and go when it has run out', async () => {
     const L = await lead();
     const S = await member(L, 'aek', 'เอก', 'sales');
+    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'หมิว' });
+    await settle(L);
+    putAll(L, d);
+    await L.e.grantSave('aek', [{ k: 'qt.check', s: 'all', until: '2026-10-20' }]);
+    await settle(S);
+    expect([S.e.can('qt.check'), S.e.can('view.exp'), S.e.canExp(d), held(S)]).toEqual([true, true, true, ALL(d)]);
+    vi.setSystemTime(new Date('2026-10-21T03:00:00Z'));
+    await settle(S);
+    expect([S.e.can('qt.check'), S.e.can('view.exp'), S.e.canExp(d), held(S)]).toEqual([false, false, false, NOTHING]);
+  });
+
+  it('deleting a deal: its expenses go here and on the sheet (also for an admin who queued them), their checks stay', async () => {
+    const L = await lead();
+    const S = await member(L, 'aek', 'เอก', await headRole(L));
     const d = L.e.addDeal({ client: 'บริษัท ลบ จำกัด', resp: 'เอก' });
     await settle(L);
     put(L, [{ k: `dexp/${d.id}/e1`, v: exp() }, { k: `dchk/${d.id}/exp.e1`, v: { s: 'ok', amt: 3500, d: '2026-10-06', f: '' } }]);
@@ -236,8 +261,67 @@ describe('job expenses in the engine (Code.gs v4 with expenses)', () => {
   });
 });
 
+const CODE = readFileSync(join(ROOT, 'team-sync', 'Code.gs'), 'utf8');
+/** The page opened again on the browser of `t`, its account still signed in: it starts from what the browser kept. */
+async function reopen(t: Tab) {
+  const T = mk(t.browser, t.store);
+  T.e.sales = (await t.store.get<SalesState>('sales'))!;
+  await T.e.teamOpen(URL);
+  (T.e as unknown as { teamPrefsChanged: (e: { key: string }) => void }).teamPrefsChanged({ key: PREF.session });
+  await settle(T);
+  return T;
+}
+
+describe('the team script deployed before that decision (each role\'s own choice, on for พนักงานขาย), until it is updated', () => {
+  const WAS = CODE.replace("needs: 'qt.check', auto: 1, d: [1, 0, 0]", "needs: 'view.money', d: [1, 1, 0]").replace("needs: 'view.exp', auto: 1, d: [1, 0, 0]", "needs: 'view.exp', d: [1, 'own', 0]");
+  /** A team on that script: its lead, and a salesperson with a deal of their own that has expenses. */
+  async function team() {
+    const L = await lead(WAS);
+    const S = await member(L, 'aek', 'เอก', 'sales');
+    const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก' });
+    await settle(L);
+    putAll(L, d);
+    return { L, S, d };
+  }
+
+  it('it sends พนักงานขาย every expense: this app shows none of them and keeps none', async () => {
+    const { S, d } = await team();
+    const r = sim.post({ action: 'pull', since: 0, cv: 5, xp: 1, tok: S.e.session!.tok });
+    expect(r.rows!.find((x) => x.k === `dexp/${d.id}/e1`)).toMatchObject({ del: false, v: { amt: 35000 } });
+    expect((r.me as { caps: object }).caps).toMatchObject({ 'view.exp': 1, 'edit.exp': 'own' });
+    await settle(S);
+    expect(S.e.sales.deals[d.id]).toBeTruthy();
+    expect([S.e.can('view.exp'), S.e.can('edit.exp'), S.e.canExp(d), held(S)]).toEqual([false, false, false, NOTHING]);
+    expect(S.e.addExpense(d.id, { c: 'ค่าเดินทาง', amt: 1, d: '2026-10-05' })).toBeNull();
+    expect(JSON.stringify(await S.store.get('sales'))).not.toContain('ผู้รับเหมา');
+  });
+
+  it('what an earlier version of this app kept there, the copies of the bills too, goes as soon as the page opens', async () => {
+    const { L, S, d } = await team();
+    await settle(L, S);
+    // as that version left it: the records in the browser's store, and the copy of a bill opened there once
+    const all = (await L.store.get<SalesState>('sales'))!, mine = (await S.store.get<SalesState>('sales'))!;
+    expect(Object.keys(all.exp || {})).toEqual([`${d.id}/e1`]);
+    await S.store.set('sales', { ...mine, exp: all.exp, xchk: all.xchk, mcloseOut: all.mcloseOut, log: { ...mine.log, 'exp.h1': all.log['exp.h1'] } });
+    await S.store.set('expblob:e1', { name: 'บิล.pdf', mime: 'application/pdf', data: new ArrayBuffer(3), by: '', fid: 'F1' });
+    dropExpRows = true; // not through the rows a pull brings
+    const T = await reopen(S);
+    expect(held(T)).toEqual(NOTHING);
+    expect(JSON.stringify(await T.store.get('sales'))).not.toContain('ผู้รับเหมา');
+    expect(await T.store.get('expblob:e1')).toBeNull();
+  });
+
+  it('whoever checks quotations sees and records them there too, once the role is saved from this app', async () => {
+    const { L, d } = await team();
+    const H = await member(L, 'mint', 'มินท์', await headRole(L));
+    expect([H.e.can('view.exp'), H.e.canExp(d), held(H)]).toEqual([true, true, ALL(d)]);
+    expect(H.e.addExpense(d.id, { c: 'ค่าแล็บ', amt: 900, d: '2026-10-07' })).toBeTruthy();
+    await settle(H, L);
+    expect(expensesOf(L.e.sales, d.id).map((x) => x.c).sort()).toEqual(['ค่าแล็บ', 'ผู้รับเหมา'].sort());
+  });
+});
+
 describe('a team script with configurable roles from before job expenses (v4, no view.exp / edit.exp)', () => {
-  const CODE = readFileSync(join(ROOT, 'team-sync', 'Code.gs'), 'utf8');
   const BEFORE = CODE.replace(/^\s*\{ id: '(?:view|edit)\.exp'.*\n/gm, '');
 
   it('the role editor, extras, requests and สิทธิ์ของฉัน leave the two out (that script refuses them); everything else is offered and saves', async () => {
@@ -255,8 +339,12 @@ describe('a team script with configurable roles from before job expenses (v4, no
     sent.length = 0;
     await expect(L.e.roleSave({ id: 'sales', n: sales.n, d: sales.d, c: noTask })).resolves.toMatchObject({ id: 'sales' });
     expect(sent.find((b) => b.action === 'role_save')).toMatchObject({ c: { 'view.exp': 0, 'edit.exp': 0 } });
-    // asked for anyway (an older tab): the script's refusal says the script needs updating
-    await expect(L.e.roleSave({ id: 'sales', n: sales.n, d: sales.d, c: { ...noTask, 'view.exp': 'all' } })).rejects.toThrow(/อัปเดต Code\.gs/);
+    // a role that checks quotations: that script is not asked for the two that come with it here, so the role saves
+    sent.length = 0;
+    await expect(headRole(L)).resolves.toBeTruthy();
+    expect(sent.find((b) => b.action === 'role_save')).toMatchObject({ c: { 'qt.check': 1, 'view.exp': 0, 'edit.exp': 0 } });
+    // one it does not know asked for anyway (an older tab): its refusal says the script needs updating
+    await expect(L.e.grantSave('aek', [{ k: 'view.exp', s: 'all' }])).rejects.toThrow(/อัปเดต Code\.gs/);
     // an account's own screens read the roles through me
     expect(S.e.can('view.exp')).toBe(false);
     await S.e.teamRoles();

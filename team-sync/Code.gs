@@ -156,7 +156,7 @@
  * (default deny: an unknown prefix needs set.users, qchk/ is never pushed). A refused op is listed in
  * `denied` and never stored. push needs a write capability, upload and delfile docs.up (or edit.exp for an
  * expense's bill: docId exp_<expId>; trashing one with edit.exp 'own' only a bill of its own deals'
- * expenses), file docs.open.
+ * expenses), file docs.open. A bill needs view.exp for all three.
  * Accounts without set.users get by = their name in log/, dlog/, dact/ values, by + at = their name
  * and the time in dchk/, mclose/ and dexp/, and in a ddoc/ value by = whoever attached the document (the
  * account for a new one, else the attacher stored with it). pull strips money without view.money and commission without view.comm.
@@ -164,8 +164,9 @@
  * by, at } (edit.exp; own work = the deal's resp before the push and at the op, as dpay/), their history rows
  * dlog/exp.<id> (edit.exp or pay.check), the month check of an expense dchk/<dealId>/exp.<expId> (pay.check,
  * d = the paid date, f = the bill's file id) and of a month's expenses mclose/<YYYY-MM>/out = { by, at, n, amt }
- * (pay.check). Without view.exp (which needs view.money) pull sends all four as deletions with by and at
- * blank (the key and seq stay). An account's push that deletes a deal
+ * (pay.check). Only the admins and whoever checks quotations see and record them: view.exp and edit.exp come with
+ * qt.check (`auto` in CAPS_), never on their own. Without view.exp pull sends all four as deletions with by and at
+ * blank (the key and seq stay), and a push of one is denied (pay.check too). An account's push that deletes a deal
  * also deletes that deal's expenses (as its dshare/), whether or not the account sees them.
  * A token request from an older build (cv < 4) may still read, but push, upload and delfile answer
  * 'มีเวอร์ชันใหม่ กรุณารีเฟรชหน้าเว็บ (F5)', which those builds show as is (their queue is kept).
@@ -270,7 +271,8 @@ const EMAIL_RE = /^[^\s@<>()"',;:\\[\]]+@[^\s@<>()"',;:\\[\]]+\.[^\s@<>()"',;:\\
  * The capability catalogue, the same as the web app's lib/caps.ts (a test compares the two).
  * g: v = ดูได้, e = แก้ไขได้, a = เข้าถึงและจัดการ. real: pull_ takes this data out for an account without
  * it. scope: may be given for the account's own work only ('own'). needs: dropped while that one is
- * missing. d: the built-in roles [admin, sales, viewer] (1 = all work, 'own' = own work, 0 = no).
+ * missing. auto: comes with the one it needs (whoever holds that holds it, nobody else), so it is never an
+ * extra or asked for. d: the built-in roles [admin, sales, viewer] (1 = all work, 'own' = own work, 0 = no).
  * set.users belongs to admin alone: it is never part of another role, an extra or a request.
  */
 const CAPS_ = [
@@ -279,13 +281,13 @@ const CAPS_ = [
   { id: 'view.money', g: 'v', th: 'ดูยอดเงิน', real: 1, d: [1, 1, 1] },
   { id: 'view.cash', g: 'v', th: 'ดู Cashflow', needs: 'view.money', d: [1, 1, 1] },
   { id: 'view.comm', g: 'v', th: 'ดูค่าคอมมิชชั่น / สัดส่วนรายได้', real: 1, needs: 'view.money', d: [1, 0, 0] },
-  { id: 'view.exp', g: 'v', th: 'ดูค่าใช้จ่ายและกำไรของงาน', real: 1, needs: 'view.money', d: [1, 1, 0] },
+  { id: 'view.exp', g: 'v', th: 'ดูค่าใช้จ่ายและกำไรของงาน', real: 1, needs: 'qt.check', auto: 1, d: [1, 0, 0] },
   { id: 'docs.open', g: 'v', th: 'เปิดเอกสารแนบ', needs: 'view.money', d: [1, 1, 1] },
   { id: 'edit.cust', g: 'e', th: 'ลูกค้าและผู้ติดต่อ', d: [1, 1, 0] },
   { id: 'edit.deal', g: 'e', th: 'ดีลและขั้นตอน', scope: 1, needs: 'view.money', d: [1, 1, 0] },
   { id: 'edit.task', g: 'e', th: 'นัดหมาย', d: [1, 1, 0] },
   { id: 'edit.pay', g: 'e', th: 'แผนชำระเงินและการรับเงิน', scope: 1, needs: 'view.money', d: [1, 1, 0] },
-  { id: 'edit.exp', g: 'e', th: 'บันทึกค่าใช้จ่ายของงาน', scope: 1, needs: 'view.exp', d: [1, 'own', 0] },
+  { id: 'edit.exp', g: 'e', th: 'บันทึกค่าใช้จ่ายของงาน', scope: 1, needs: 'view.exp', auto: 1, d: [1, 0, 0] },
   { id: 'docs.up', g: 'e', th: 'แนบเอกสาร', needs: 'view.money', d: [1, 1, 0] },
   { id: 'edit.ctag', g: 'e', th: 'ติดประเภทลูกค้า', d: [1, 1, 0] },
   { id: 'edit.jqt', g: 'e', th: 'สร้างใบเสนอราคาร่วม', needs: 'view.money', d: [1, 1, 0] },
@@ -310,7 +312,7 @@ const CAPS_ = [
 /** The built-in roles: their ids are what USERS has always stored. admin is locked to everything. */
 const BUILTIN_ROLES = [
   { id: 'admin', n: 'ผู้ดูแลระบบ', d: 'ทำได้ทุกอย่าง รวมถึงจัดการผู้ใช้และสิทธิ์' },
-  { id: 'sales', n: 'พนักงานขาย', d: 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง' },
+  { id: 'sales', n: 'พนักงานขาย', d: 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร ลบได้เฉพาะบันทึกของตัวเอง' },
   { id: 'viewer', n: 'ดูอย่างเดียว', d: 'ดูได้ทุกหน้า รวมยอดเงินและ Cashflow แก้ไขไม่ได้' },
 ];
 /**
@@ -622,11 +624,11 @@ function doPost(e) {
       // the three file actions stay together, right before default: teamFiles.test.ts cuts them out as
       // one block to build a script from before attachments
       case 'upload':
-        return reply_(actor, upload_(req));
+        return reply_(actor, upload_(req, actor.caps));
       case 'file':
-        return reply_(actor, file_(req.fileId));
+        return reply_(actor, file_(req.fileId, actor.caps));
       case 'delfile':
-        return reply_(actor, delFile_(req.fileId));
+        return reply_(actor, delFile_(req.fileId, actor.caps));
       default:
         return json_({ ok: false, error: 'unknown_action' });
     }
@@ -657,6 +659,12 @@ function expBill_(action, req, caps, name) {
   if (!f) return true;
   if (!/^exp_/.test(f.getName())) return false;
   return caps['edit.exp'] === 1 || billOwn_(f, name);
+}
+
+/** A job expense's bill (`name` = its docId, or its file's name) for an account that does not see expenses: not to be
+ *  opened, uploaded or trashed, whatever the account may do with documents. The team code has no `caps`. */
+function billShut_(name, caps) {
+  return !!caps && !caps['view.exp'] && /^exp_/.test(name);
 }
 
 /**
@@ -1865,11 +1873,16 @@ function roleCaps_(roles, id) {
   } else if (i >= 0) {
     CAPS_.forEach((x) => x.d[i] && (c[x.id] = x.d[i]));
   }
-  return dropUnmet_(c);
+  return settleCaps_(c);
 }
 
-/** Drops every capability whose `needs` is missing, until none is left (pay.check → view.cash → view.money). */
-function dropUnmet_(c) {
+/**
+ * What a set of capabilities really gives: each one that comes with another (`auto`) is added where that one is held (for
+ * all work, unless the set keeps it to own work), then every one whose `needs` is missing is dropped, until none
+ * is left (pay.check → view.cash → view.money).
+ */
+function settleCaps_(c) {
+  CAPS_.forEach((x) => x.auto && c[x.needs] && !c[x.id] && (c[x.id] = 1));
   for (let again = true; again; ) {
     again = false;
     CAPS_.forEach((x) => {
@@ -1895,7 +1908,7 @@ function live_(until, today) {
 /**
  * What account `u` may do: { rid, caps }. rid = a temporary role while it lasts, else its own role;
  * caps = that role's capabilities plus the account's extras still in force (an extra limited to own
- * work does not narrow what the role gives for all work), less any whose `needs` is missing. An admin
+ * work does not narrow what the role gives for all work), as settleCaps_ leaves them. An admin
  * is an admin whatever GRANTS says (a temporary role never narrows one), as activeAdmins_ counts them.
  */
 function capsOf_(A, u) {
@@ -1912,7 +1925,7 @@ function capsOf_(A, u) {
       if (!def || def.id === 'set.users' || !live_(e.until, today)) return;
       if (caps[def.id] !== 1) caps[def.id] = e.s === 'own' && def.scope ? 'own' : 1;
     });
-    dropUnmet_(caps);
+    settleCaps_(caps);
   }
   return { rid: rid, caps: caps };
 }
@@ -1982,6 +1995,7 @@ function keyRule_(k) {
 /** What `caps` allow for key `k`: 0 = nothing, 1 = any record, or the rule that decides whether the
  *  record is the account's own ('deal', 'resp', 'by') when the capability covers its own work only. */
 function keyAccess_(caps, k, del) {
+  if (!caps['view.exp'] && EXP_KEY_RE.test(k)) return 0; // never written by an account that may not see it
   const r = keyRule_(k);
   const need = r ? (del ? r.d : r.w) : 'set.users';
   if (!need) return 0;
@@ -2228,7 +2242,7 @@ function unmoneyLog_(action, detail) {
  * money fields are null (a quotation check's fp.a too) and amounts in the app's own notes and in a check's
  * note are "…"; without view.comm a revenue split
  * (dshare/) comes as a deletion and a unit (scfg/unit.*) without its rates; without view.exp (or
- * view.money, which it needs) every job-expense record (EXP_KEY_RE) comes as a deletion with no author or
+ * view.money) every job-expense record (EXP_KEY_RE) comes as a deletion with no author or
  * time. The row keeps its seq. Text people typed themselves ("ราคา 350000") is theirs and stays.
  */
 function redact_(row, caps) {
@@ -2275,14 +2289,15 @@ function noteOf_(v) {
   return Array.from(s).length > NOTE_MAX ? null : s;
 }
 
-/** Capabilities asked for or given: [{ k, s, until? }] in catalogue order, or { err }. Never set.users. */
+/** Capabilities asked for or given: [{ k, s, until? }] in catalogue order, or { err }. Never set.users, nor one that
+ *  comes with another (`auto`): on its own it would give nothing. */
 function capList_(list, withUntil) {
   if (!Array.isArray(list) || !list.length || list.length > CAPS_.length) return { err: 'bad_cap' };
   const out = {};
   for (let i = 0; i < list.length; i++) {
     const e = list[i] || {};
     const def = capDef_(typeof e === 'string' ? e : e.k);
-    if (!def || def.id === 'set.users') return { err: 'bad_cap' };
+    if (!def || def.id === 'set.users' || def.auto) return { err: 'bad_cap' };
     const c = { k: def.id, s: e.s === 'own' && def.scope ? 'own' : 'all' };
     if (withUntil) {
       const until = untilOf_(e.until);
@@ -2422,7 +2437,10 @@ function reqDecide_(req, actor) {
           vals.USERS = prepUsers_(db);
         }
       } else {
-        g.c = mergeCaps_(g.c, (rec.caps || []).map((c) => extra_(c, rec.until, actor.name, now)));
+        // checked again: one sent before a capability came with another could be approved and give nothing
+        const caps = capList_(rec.caps, false);
+        if (caps.err) return { ok: false, error: caps.err };
+        g.c = mergeCaps_(g.c, caps.map((c) => extra_(c, rec.until, actor.name, now)));
       }
       setGrant_(A.grants, u, g);
       vals.GRANTS = prep_(A.grants, 'too_many_grants');
@@ -2479,8 +2497,8 @@ function capMap_(c) {
 
 /**
  * Create a role (no id; at most MAX_ROLES with the built-ins) or change one: name (unique), description,
- * capabilities (`c`, or copied `from` another role) and order. admin can't be changed. A capability whose
- * `needs` is missing is left out. The change applies to every account of the role on its next request. A
+ * capabilities (`c`, or copied `from` another role) and order. admin can't be changed. The capabilities are stored
+ * as settleCaps_ leaves them. The change applies to every account of the role on its next request. A
  * capability of LATE_CAPS_ that `c` does not name keeps the role's value, or for a new role the value of
  * the role it is copied `from` (a build from before that capability is saving).
  */
@@ -2512,7 +2530,7 @@ function roleSave_(req, actor) {
       c = roleCaps_(R.roles, String(req.from));
       delete c['set.users'];
     } else c = old ? old.c : {};
-    dropUnmet_(c);
+    settleCaps_(c);
     let rid = id;
     while (!rid || (!id && (all[rid] || builtinIx_(rid) >= 0))) rid = 'r' + Utilities.getUuid().replace(/-/g, '').slice(0, 6);
     const os = Object.keys(all).map((k) => Number(all[k].o) || 0);
@@ -4587,7 +4605,7 @@ function testMail_(cfg, name, to) {
 // ------------------------------------------------------------------ attached documents (Google Drive)
 
 /** Save an attached document (base64) in the documents folder. */
-function upload_(req) {
+function upload_(req, caps) {
   const mime = String(req.mime || '').toLowerCase();
   if (DOC_TYPES.indexOf(mime) < 0) return { ok: false, error: 'bad_file_type' };
   const data = typeof req.data === 'string' ? req.data : '';
@@ -4597,6 +4615,7 @@ function upload_(req) {
   if (Math.floor(data.length / 4) * 3 - pad > MAX_FILE) return { ok: false, error: 'file_too_large' };
   const docId = cleanId_(req.docId);
   if (!docId) return { ok: false, error: 'bad_doc_id' };
+  if (billShut_(docId, caps)) return { ok: false, error: 'forbidden' };
   let bytes;
   try {
     bytes = Utilities.base64Decode(data);
@@ -4618,9 +4637,10 @@ function upload_(req) {
   return { ok: true, fileId: file.getId(), size: file.getSize() };
 }
 
-function file_(fileId) {
+function file_(fileId, caps) {
   const f = docFile_(fileId);
   if (!f) return { ok: false, error: 'not_found' };
+  if (billShut_(f.getName(), caps)) return { ok: false, error: 'forbidden' };
   // a large scan the owner put in the folder by hand would exceed Apps Script's response limits
   if (f.getSize() > MAX_FILE) return { ok: false, error: 'file_too_large' };
   const name = f.getName();
@@ -4628,9 +4648,10 @@ function file_(fileId) {
   return { ok: true, name: cut >= 0 ? name.slice(cut + 2) : name, mime: f.getMimeType(), size: f.getSize(), data: Utilities.base64Encode(f.getBlob().getBytes()) };
 }
 
-function delFile_(fileId) {
+function delFile_(fileId, caps) {
   const f = docFile_(fileId);
   if (!f) return { ok: false, error: 'not_found' };
+  if (billShut_(f.getName(), caps)) return { ok: false, error: 'forbidden' };
   f.setTrashed(true); // the owner can still restore it from the Drive trash for 30 days
   return { ok: true };
 }

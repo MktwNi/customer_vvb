@@ -35,7 +35,7 @@ import {
   parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
-  BUILTIN, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
+  BUILTIN, CAP, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
@@ -44,7 +44,7 @@ import {
   type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerData,
 } from './sales';
 import { cashYear, setMoneyHidden, yearChangeWords, type CashLine } from './sales';
-import { expDocId, purgeExpenses, toExpense, type DealExp, type JobExp } from './expense';
+import { expDocId, purgeExpenses, toExpense, withoutExpenses, type DealExp, type JobExp } from './expense';
 import { expChanged, type ExpInput, type ExpKey } from './expenseJob';
 import { NAME_MAX, freeSlot, isUnitId, newUnitId, paysComm, shareValid, slotTaken, staffKey, toShare, toUnit, toUnitMember, unitCtx, unitWire, withOff, withRate, type ShareLine, type UnitCtx, type UnitRec } from './contrib';
 import { cashCsv, cashRows, type CashCsvMode } from './cashUi';
@@ -6829,7 +6829,7 @@ export class GccEngine {
       // xp: this build knows job expenses (an older one would get an expense's month check as a deletion)
       const r = await call<{ rows: SyncRow[]; more: boolean }>(this.transport, cfg.url, this.cred(cfg), { action: 'pull', since, xp: 1 });
       this.meta(cfg, r);
-      rows.push(...r.rows);
+      rows.push(...(this.can('view.exp') ? r.rows : withoutExpenses(r.rows)));
       if (r.rows.length) since = r.rows[r.rows.length - 1].seq;
       if (!r.more || !r.rows.length) break;
     }
@@ -6931,11 +6931,14 @@ export class GccEngine {
       this.purgeBillCopies(); // the bills' copies the same way (they are attached files too)
     }
     // the job expenses go at once (the pull that follows brings them as deletions anyway)
-    if (lost('view.exp')) {
-      this.purgeBillCopies();
-      if (purgeExpenses(this.sales)) this.saveSales();
-    }
+    if (lost('view.exp')) this.dropExpenses();
     if (lost('ev.view')) this.dropEvents();
+  }
+  /** The job expenses leave this browser, for an account that may not see them: the records, and the copies of their
+   *  bills (named by the records: first). A change not sent yet stays queued: the team script decides on it. */
+  private dropExpenses() {
+    this.purgeBillCopies();
+    if (purgeExpenses(this.sales)) this.saveSales();
   }
   /** คอร์สอบรม leaves this browser, for an account that may not see it: the runs with the attendees' phone numbers and
    *  e-mails, the copies of their certificates, and this account's changes not sent yet, which hold the same numbers and
@@ -7045,7 +7048,9 @@ export class GccEngine {
       // On a shared computer, records another account made here and has not sent yet (still in its
       // queue) are not this account's to see or send: they leave this view, and stay queued for it.
       this.acctsRead.add(cfg);
-      // คอร์สอบรม still kept here (from another account, or not deleted when the right went) goes when it may not see it
+      // job expenses and คอร์สอบรม still kept here (from another account, from a version of this app that gave more
+      // accounts the expenses, or not deleted when the right went) go when it may not see them
+      if (!this.can('view.exp')) this.dropExpenses();
       if (!this.can('ev.view')) this.dropEvents();
       this.others = (await this.accts(cfg.url)).filter((a) => a.u !== cfg.u);
       for (const a of this.others) ((await this.store.get<SyncOp[]>(pendKey(cfg.url) + '#' + a.u).catch(() => null)) || []).forEach((o) => hd.add(o.k));
@@ -8233,7 +8238,11 @@ export class GccEngine {
   /** Create (no id) or change a role: name, description, capabilities. `from`: the role it was copied
    *  from (the audit trail says so). Returns the roles as they are now. */
   async roleSave(r: { id?: string; n: string; d: string; c: CapSet; from?: string }) {
-    const x = await this.adminCall<Record<string, unknown>>({ action: 'role_save', ...(r.id ? { id: r.id } : {}), n: r.n.trim(), d: r.d.trim(), c: roleWire(r.c), ...(r.from ? { from: r.from } : {}) }).catch((e) => {
+    // what comes with another capability by itself is not asked of a team script that does not know it: it would
+    // refuse the whole role over something nobody ticked
+    const c = { ...r.c };
+    this.lateOff.forEach((k) => CAP[k].auto && delete c[k]);
+    const x = await this.adminCall<Record<string, unknown>>({ action: 'role_save', ...(r.id ? { id: r.id } : {}), n: r.n.trim(), d: r.d.trim(), c: roleWire(c), ...(r.from ? { from: r.from } : {}) }).catch((e) => {
       // the script shares these codes with accounts: say them about a role
       throw e instanceof TeamSyncError && e.code === 'name_taken' ? codeError('name_dup', e.extra) : e instanceof TeamSyncError && e.code === 'bad_name' ? codeError('role_name', e.extra) : e;
     });

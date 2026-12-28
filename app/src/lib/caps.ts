@@ -8,6 +8,10 @@
  *   name; for del.log, records the account wrote itself).
  * - `needs`: the capability is dropped when the other is missing (resolved until stable, so
  *   pay.check needs view.cash, which needs view.money).
+ * - `auto`: the capability comes with the one it needs: whoever holds that one holds it, nobody else
+ *   (settleCaps), so it is no switch of its own in a role, never an extra and never asked for. Job
+ *   expenses are the two: only the admins and whoever checks quotations see and record them (the
+ *   owner, 28 Dec 2569).
  *
  * The built-in roles reproduce what admin / sales / viewer could do before roles were configurable.
  * A script that sends no `me.caps` (the one deployed before this release) gets the built-in caps of
@@ -22,7 +26,7 @@ export type Scope = 'all' | 'own';
 /** The capabilities an account or role holds, with their scope. */
 export type CapSet = Partial<Record<CapId, Scope>>;
 export type GroupId = 'v' | 'e' | 'a';
-export interface CapDef { id: CapId; g: GroupId; label: string; desc: string; real?: boolean; scope?: boolean; needs?: CapId }
+export interface CapDef { id: CapId; g: GroupId; label: string; desc: string; real?: boolean; scope?: boolean; needs?: CapId; auto?: boolean }
 
 export const CAPS: CapDef[] = [
   { id: 'view.sales', g: 'v', label: 'ดู Sales Tracker และผู้ติดต่อ', desc: 'รายชื่อลูกค้า ดีล ขั้นตอน บันทึกการติดต่อ และ Dashboard' },
@@ -30,14 +34,14 @@ export const CAPS: CapDef[] = [
   { id: 'view.money', g: 'v', label: 'ดูยอดเงิน', desc: 'Forecast, Actual, งวดชำระ และยอดในเอกสาร', real: true },
   { id: 'view.cash', g: 'v', label: 'ดู Cashflow', desc: 'เงินที่รับแล้วและเงินที่จะเข้า แยกตามปีและไตรมาส', needs: 'view.money' },
   { id: 'view.comm', g: 'v', label: 'ดูค่าคอมมิชชั่น / สัดส่วนรายได้', desc: 'ส่วนแบ่งของแต่ละหน่วยงานและค่าคอมมิชชั่น', real: true, needs: 'view.money' },
-  { id: 'view.exp', g: 'v', label: 'ดูค่าใช้จ่ายและกำไรของงาน', desc: 'เงินที่จ่ายออกของแต่ละงาน และเงินคงเหลือหลังหักค่าใช้จ่าย', real: true, needs: 'view.money' },
+  { id: 'view.exp', g: 'v', label: 'ดูค่าใช้จ่ายและกำไรของงาน', desc: 'เงินที่จ่ายออกของแต่ละงาน และเงินคงเหลือหลังหักค่าใช้จ่าย', real: true, needs: 'qt.check', auto: true },
   { id: 'docs.open', g: 'v', label: 'เปิดเอกสารแนบ', desc: 'ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ', needs: 'view.money' },
 
   { id: 'edit.cust', g: 'e', label: 'ลูกค้าและผู้ติดต่อ', desc: 'เพิ่มและแก้ลูกค้า ผู้ติดต่อ บันทึกการติดต่อ' },
   { id: 'edit.deal', g: 'e', label: 'ดีลและขั้นตอน', desc: 'ส่งเข้า Sales Tracker บันทึกขั้นตอน ได้งาน/ไม่ได้งาน ปิดงาน', scope: true, needs: 'view.money' },
   { id: 'edit.task', g: 'e', label: 'นัดหมาย', desc: 'เพิ่ม แก้ และติ๊กว่าทำแล้วในแผนติดต่อ' },
   { id: 'edit.pay', g: 'e', label: 'แผนชำระเงินและการรับเงิน', desc: 'ตั้งงวด บันทึกรับเงิน แนบใบเสร็จ', scope: true, needs: 'view.money' },
-  { id: 'edit.exp', g: 'e', label: 'บันทึกค่าใช้จ่ายของงาน', desc: 'เพิ่ม แก้ และลบค่าใช้จ่าย พร้อมแนบบิลหรือใบเสร็จ', scope: true, needs: 'view.exp' },
+  { id: 'edit.exp', g: 'e', label: 'บันทึกค่าใช้จ่ายของงาน', desc: 'เพิ่ม แก้ และลบค่าใช้จ่าย พร้อมแนบบิลหรือใบเสร็จ', scope: true, needs: 'view.exp', auto: true },
   { id: 'docs.up', g: 'e', label: 'แนบเอกสาร', desc: 'แนบใบเสนอราคา ฉบับแก้ไข และใบแจ้งหนี้', needs: 'view.money' },
   { id: 'edit.ctag', g: 'e', label: 'ติดประเภทลูกค้า', desc: 'CFO, CFP, ที่ปรึกษา, ทวนสอบ และอื่นๆ' },
   { id: 'edit.jqt', g: 'e', label: 'สร้างใบเสนอราคาร่วม', desc: 'ใบเสนอราคาหัวเดียว ทำหลายบริษัท', needs: 'view.money' },
@@ -45,7 +49,7 @@ export const CAPS: CapDef[] = [
   { id: 'del.rec', g: 'e', label: 'ลบดีล ลูกค้า และผู้ติดต่อ', desc: 'ลบออกจากข้อมูลของทีม' },
   { id: 'del.log', g: 'e', label: 'ลบบันทึกการติดต่อ', desc: 'บันทึกการติดต่อและนัดที่ผ่านมา', scope: true },
 
-  { id: 'qt.check', g: 'a', label: 'ตรวจ/อนุมัติใบเสนอราคา', desc: 'กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข', needs: 'view.money' },
+  { id: 'qt.check', g: 'a', label: 'ตรวจ/อนุมัติใบเสนอราคา', desc: 'กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข · เห็นและบันทึกค่าใช้จ่ายของงานได้ด้วย', needs: 'view.money' },
   { id: 'pay.check', g: 'a', label: 'ตรวจยืนยันรับเงิน (บัญชี)', desc: 'กด ตรวจแล้ว ที่เงินเข้าและเงินออกแต่ละรายการ หรือ ส่งกลับแก้ไข และปิดเดือน', needs: 'view.cash' },
   { id: 'notify.mail', g: 'a', label: 'รับอีเมลแจ้งเตือน', desc: 'ใบเสนอราคาใหม่ งวดถึงกำหนด และนัดหมาย' },
   { id: 'set.lists', g: 'a', label: 'ตั้งค่ารายการ', desc: 'หมวด SOURCE Services และประเภทลูกค้า' },
@@ -93,7 +97,7 @@ export const ROLE_NAME_MAX = 30;
 
 const all = (ids: CapId[]): CapSet => Object.fromEntries(ids.map((k) => [k, 'all'])) as CapSet;
 export const ALL_CAPS: CapSet = all(CAP_IDS);
-const SALES: CapSet = { ...all(['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.exp', 'docs.open', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'docs.up', 'edit.ctag', 'edit.jqt', 'notify.mail']), 'edit.exp': 'own', 'del.log': 'own' };
+const SALES: CapSet = { ...all(['view.sales', 'view.plan', 'view.money', 'view.cash', 'docs.open', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'docs.up', 'edit.ctag', 'edit.jqt', 'notify.mail']), 'del.log': 'own' };
 const VIEWER: CapSet = all(['view.sales', 'view.plan', 'view.money', 'view.cash', 'docs.open']);
 
 export type BuiltinId = 'admin' | 'sales' | 'viewer';
@@ -101,9 +105,11 @@ export interface RoleDef { id: string; n: string; d: string; c: CapSet; builtin?
 /** The three roles every team has (their ids are the ones accounts were made with). */
 export const BUILTIN: Record<BuiltinId, RoleDef> = {
   admin: { id: 'admin', n: 'ผู้ดูแลระบบ', d: 'ทำได้ทุกอย่าง รวมถึงจัดการผู้ใช้และสิทธิ์', c: ALL_CAPS, builtin: true, o: 0 },
-  sales: { id: 'sales', n: 'พนักงานขาย', d: 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง', c: SALES, builtin: true, o: 1 },
+  sales: { id: 'sales', n: 'พนักงานขาย', d: 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร ลบได้เฉพาะบันทึกของตัวเอง', c: SALES, builtin: true, o: 1 },
   viewer: { id: 'viewer', n: 'ดูอย่างเดียว', d: 'ดูได้ทุกหน้า รวมยอดเงินและ Cashflow แก้ไขไม่ได้', c: VIEWER, builtin: true, o: 2 },
 };
+/** พนักงานขาย's line while the role still recorded job expenses: a team that saved the role then has it stored. */
+const SALES_D_BEFORE = 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง';
 export const BUILTIN_IDS = Object.keys(BUILTIN) as BuiltinId[];
 export const isBuiltin = (id: string): id is BuiltinId => id in BUILTIN;
 
@@ -123,6 +129,27 @@ export function closeNeeds(c: CapSet): CapSet {
   }
   return out;
 }
+
+/**
+ * What a set of capabilities really gives: each one that comes with another (`auto`) is added where that one is held
+ * (for all work, unless the set keeps it to its own), then closeNeeds. The team script does the same (settleCaps_).
+ */
+export function settleCaps(c: CapSet): CapSet {
+  const out: CapSet = { ...c };
+  CAPS.forEach((x) => {
+    if (x.auto && x.needs && out[x.needs] && !out[x.id]) out[x.id] = 'all';
+  });
+  return closeNeeds(out);
+}
+/** The capability an `auto` one comes with in the end (บันทึกค่าใช้จ่าย → ดูค่าใช้จ่าย → ตรวจ/อนุมัติใบเสนอราคา); null for the others. */
+export function comesWith(k: CapId): CapId | null {
+  let c = CAP[k];
+  if (!c.auto) return null;
+  while (c.auto && c.needs) c = CAP[c.needs];
+  return c.id;
+}
+/** What comes along with a capability, in catalogue order. */
+export const bringsAlong = (k: CapId): CapId[] => CAPS.filter((c) => comesWith(c.id) === k).map((c) => c.id);
 
 /** Capabilities as the team script sends them: a map {cap: 1 | 'all' | 'own'} (ROLES, me.caps), a
  *  list of ids, or a list of {k, s}. Unknown ids are ignored; scope 'own' only where it exists. */
@@ -180,7 +207,7 @@ export interface Grants { r?: RoleGrant; c?: CapGrant[] }
 export const live = (until: string | undefined, today: string) => !until || until >= today;
 
 /**
- * What an account may do: the role's capabilities plus its unexpired extras, needs applied. The role
+ * What an account may do: the role's capabilities plus its unexpired extras, as settleCaps leaves them. The role
  * is the temporary one while it holds. `roles` maps role ids to their capabilities; an unknown role
  * gives nothing (default deny); admin is always everything.
  */
@@ -194,14 +221,16 @@ export function resolveCaps(baseRole: string, roles: Record<string, CapSet>, g: 
   (g?.c || []).forEach((x) => {
     if (isCap(x.k) && x.k !== LOCKED_CAP && live(x.until, today)) c = unionCaps(c, { [x.k]: x.s === 'own' && CAP[x.k].scope ? 'own' : 'all' });
   });
-  return closeNeeds(c);
+  return settleCaps(c);
 }
 
 /** A signed-in account as the client knows it. */
 export interface CapHolder { role: string; caps?: CapSet | null }
 /** The account's capabilities: what the script sent (me.caps), or — from a script that sends none (the
  *  one deployed before this release) — the built-in caps of me.role, less LATE_CAPS (that script neither
- *  hides nor guards job expenses). An unknown role gets nothing.
+ *  hides nor guards job expenses). An unknown role gets nothing. Less what lacks its `needs` (a script from before job
+ *  expenses came with the quotation check still gives them to พนักงานขาย), and never more than was sent: what the script
+ *  does not give, it does not send the records of either.
  *  null = no accounts (team code, or this browser only): everything is allowed, as before accounts. */
 export function capsOf(s: CapHolder | null | undefined): CapSet | null {
   if (!s) return null;
@@ -320,6 +349,9 @@ export function keyRule(k: string, del: boolean): KeyRule | null | 'never' {
   }
   return null;
 }
+/** A record about job expenses: an expense, its history, its month check, a month's expenses closed (Code.gs EXP_KEY_RE).
+ *  Only an account with ดูค่าใช้จ่ายและกำไรของงาน reads one or writes one, whatever else keyRule asks for. */
+export const isExpKey = (k: string) => /^(?:dexp\/|dlog\/exp\.|dchk\/[^/]+\/exp\.|mclose\/[^/]+\/)/.test(k);
 /** The record prefixes the allow-list knows (for tests and the parity check). */
 export const KNOWN_PREFIXES = ['stage/', 'owner/', 'watch/', 'contact/', 'ccol/', 'cust/', 'person/', 'log/', 'task/', 'deal/', 'dstep/', 'dact/', 'dlog/exp.', 'dlog/', 'ddoc/', 'dpay/', 'dexp/', 'ctag/', 'jqt/', 'jqm/', 'dshare/', 'dchk/', 'mclose/', 'dedup/', 'team/', 'tround/', 'dundo/', 'tgo/', 'sheetrev/', 'cproj/', 'evrun/', 'scfg/', 'qchk/'];
 
@@ -330,6 +362,7 @@ export const KNOWN_PREFIXES = ['stage/', 'owner/', 'watch/', 'contact/', 'ccol/'
  */
 export function canWriteKey(caps: CapSet | null, k: string, del: boolean, own?: boolean): boolean {
   if (caps == null) return true;
+  if (isExpKey(k) && !caps['view.exp']) return false;
   const rule = keyRule(k, del);
   if (rule === 'never') return false;
   if (rule == null) return !!caps[LOCKED_CAP];
@@ -346,6 +379,13 @@ export const capPhrase = (k: CapId) => PHRASE[k] || CAP[k].label;
 /** Short names for the role editor's save bar. */
 const SHORT: Partial<Record<CapId, string>> = { 'view.comm': 'ค่าคอมมิชชั่น', 'view.exp': 'ดูค่าใช้จ่าย', 'edit.exp': 'บันทึกค่าใช้จ่าย' };
 export const capShort = (k: CapId) => SHORT[k] || CAP[k].label;
+
+/** The role editor's line under a capability: what must be on first, or what it is for (and what it came with). */
+export function capNote(c: CapDef, cur: CapSet): string {
+  const root = comesWith(c.id), first = root ?? c.needs;
+  if (first && !cur[first] && !cur[c.id]) return `ต้องเปิด “${CAP[first].label}” ก่อน`;
+  return root ? `${c.desc} · มาพร้อมสิทธิ์ “${CAP[root].label}”` : c.desc;
+}
 
 /** What `to` adds over `from`, in words (a wider scope counts too). */
 export function gained(from: CapSet, to: CapSet): string[] {
@@ -373,7 +413,7 @@ export function summarize(c: CapSet): string {
   if (!edits && !WRITE_CAPS.some((k) => c[k]) && !c['qt.check']) {
     // a role that only looks
     const pages = c['view.sales'] && c['view.plan'] ? 'ดูได้ทุกหน้า' : c['view.sales'] ? 'ดู Sales Tracker และผู้ติดต่อ' : c['view.plan'] ? 'ดูแผนติดต่อ' : 'ดูหน้าทะเบียนบริษัท';
-    const money = c['view.money'] ? ' รวมยอดเงิน' + (c['view.cash'] ? 'และ Cashflow' : '') + (c['view.comm'] ? ' และค่าคอมมิชชั่น' : '') + (c['view.exp'] ? ' และค่าใช้จ่ายของงาน' : '') : ' ไม่เห็นยอดเงิน';
+    const money = c['view.money'] ? ' รวมยอดเงิน' + (c['view.cash'] ? 'และ Cashflow' : '') + (c['view.comm'] ? ' และค่าคอมมิชชั่น' : '') : ' ไม่เห็นยอดเงิน';
     if (!c['view.sales'] && !c['view.plan'] && !c['view.money']) return 'ยังไม่มีสิทธิ์ใดเลย นอกจากหน้าทะเบียนบริษัท';
     return pages + money + ' แก้ไขไม่ได้';
   }
@@ -457,8 +497,8 @@ export function parseRoles(x: unknown): RoleDef[] {
       out.set(id, {
         id,
         n: str(r.n) || b?.n || id,
-        d: r.d != null ? str(r.d) : b?.d || '',
-        c: closeNeeds(parseCaps(r.c) || {}),
+        d: r.d != null && !(b && r.d === SALES_D_BEFORE) ? str(r.d) : b?.d || '',
+        c: settleCaps(parseCaps(r.c) || {}),
         ...(b ? { builtin: true } : {}),
         o: Number.isFinite(Number(r.o)) && r.o != null ? Number(r.o) : b?.o ?? 100,
         ...(r.at ? { at: str(r.at) } : {}),

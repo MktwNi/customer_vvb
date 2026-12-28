@@ -1,16 +1,17 @@
 /** The capability catalogue, the built-in roles and the rules built on them (lib/caps.ts). */
 import { describe, expect, it } from 'vitest';
 import {
-  ALL_CAPS, BUILTIN, CAP, CAPS, CAP_IDS, GROUPS, KNOWN_PREFIXES, LATE_CAPS, LOCKED_CAP, SERVER_ONLY, WRITE_CAPS, can, canWriteKey, capsOf, capsWire, closeNeeds, gained,
-  hasWrite, keyRule, lateUnknown, legacyRole, listWords, lost, needsChain, parseAudit, parseCaps, parseGrants, parseMyReq, parseReqs, parseRoles, resolveCaps, roleLine, roleWire,
-  sameCaps, sameName, summarize, type CapId, type CapSet,
+  ALL_CAPS, BUILTIN, CAP, CAPS, CAP_IDS, GROUPS, KNOWN_PREFIXES, LATE_CAPS, LOCKED_CAP, SERVER_ONLY, WRITE_CAPS, bringsAlong, can, canWriteKey, capNote, capsOf, capsWire, closeNeeds, comesWith,
+  gained, hasWrite, isExpKey, keyRule, lateUnknown, legacyRole, listWords, lost, needsChain, parseAudit, parseCaps, parseGrants, parseMyReq, parseReqs, parseRoles, resolveCaps, roleLine, roleWire,
+  sameCaps, sameName, settleCaps, summarize, type CapId, type CapSet,
 } from './caps';
 import { canWriteKey as legacyWrite } from './auth';
 import { keyOf, parseMe } from './teamSync';
 
 const ids = (c: CapSet) => Object.keys(c).sort();
-const HEAD: CapSet = { ...BUILTIN.sales.c, 'view.comm': 'all', 'edit.share': 'all', 'del.rec': 'all', 'del.log': 'all', 'qt.check': 'all' };
-const ACCT: CapSet = Object.fromEntries((['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'docs.open', 'edit.pay', 'docs.up', 'qt.check', 'pay.check', 'notify.mail', 'set.units'] as CapId[]).map((k) => [k, 'all']));
+// both check quotations, so both see and record job expenses
+const HEAD: CapSet = { ...BUILTIN.sales.c, 'view.comm': 'all', 'edit.share': 'all', 'del.rec': 'all', 'del.log': 'all', 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'all' };
+const ACCT: CapSet = Object.fromEntries((['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'view.exp', 'docs.open', 'edit.pay', 'edit.exp', 'docs.up', 'qt.check', 'pay.check', 'notify.mail', 'set.units'] as CapId[]).map((k) => [k, 'all']));
 
 describe('the catalogue', () => {
   it('has the 28 ids of the shared contract, unique, in their groups', () => {
@@ -28,11 +29,15 @@ describe('the catalogue', () => {
     CAPS.filter((c) => c.id.startsWith('view.')).forEach((c) => expect(c.label.startsWith('ดู')).toBe(true));
     expect(CAPS.filter((c) => c.real).map((c) => c.id)).toEqual(['view.money', 'view.comm', 'view.exp']);
     expect(CAPS.filter((c) => c.scope).map((c) => c.id)).toEqual(['edit.deal', 'edit.pay', 'edit.exp', 'del.log']);
-    // job expenses: who sees them and who records them are set apart in the role editor
-    expect([CAP['view.exp'].g, CAP['view.exp'].label, CAP['view.exp'].needs]).toEqual(['v', 'ดูค่าใช้จ่ายและกำไรของงาน', 'view.money']);
+    // job expenses (owner, 28 Dec 2569: "อยากให้เห็นแค่แอดมิน กับคนที่อนุมัติใบเสนอราคาเท่านั้น"): both come with checking
+    // quotations, never on their own
+    expect([CAP['view.exp'].g, CAP['view.exp'].label, CAP['view.exp'].needs]).toEqual(['v', 'ดูค่าใช้จ่ายและกำไรของงาน', 'qt.check']);
     expect([CAP['edit.exp'].g, CAP['edit.exp'].label, CAP['edit.exp'].needs]).toEqual(['e', 'บันทึกค่าใช้จ่ายของงาน', 'view.exp']);
+    expect(CAPS.filter((c) => c.auto).map((c) => c.id)).toEqual(['view.exp', 'edit.exp']);
     expect(CAP['view.exp'].desc && CAP['edit.exp'].desc).toBeTruthy();
-    expect(needsChain('edit.exp', {})).toEqual(['view.exp', 'view.money']);
+    expect(needsChain('edit.exp', {})).toEqual(['view.exp', 'qt.check', 'view.money']);
+    // whoever gives the check reads what comes with it
+    expect(CAP['qt.check'].desc).toContain('ค่าใช้จ่ายของงาน');
     expect(CAP['pay.check'].needs).toBe('view.cash');
     expect(CAP['view.cash'].needs).toBe('view.money');
     expect(CAP['edit.share'].needs).toBe('view.comm');
@@ -42,16 +47,16 @@ describe('the catalogue', () => {
 describe('built-in roles', () => {
   it('admin is everything; sales and viewer see money and Cashflow but not commission', () => {
     expect(sameCaps(BUILTIN.admin.c, ALL_CAPS)).toBe(true);
-    expect(ids(BUILTIN.sales.c)).toEqual(['del.log', 'docs.open', 'docs.up', 'edit.ctag', 'edit.cust', 'edit.deal', 'edit.exp', 'edit.jqt', 'edit.pay', 'edit.task', 'notify.mail', 'view.cash', 'view.exp', 'view.money', 'view.plan', 'view.sales']);
+    expect(ids(BUILTIN.sales.c)).toEqual(['del.log', 'docs.open', 'docs.up', 'edit.ctag', 'edit.cust', 'edit.deal', 'edit.jqt', 'edit.pay', 'edit.task', 'notify.mail', 'view.cash', 'view.money', 'view.plan', 'view.sales']);
     expect(BUILTIN.sales.c['del.log']).toBe('own');
-    // job expenses: sales sees every deal's and records its own deals'; the viewer sees none
-    expect([BUILTIN.sales.c['view.exp'], BUILTIN.sales.c['edit.exp']]).toEqual(['all', 'own']);
-    expect([BUILTIN.viewer.c['view.exp'], BUILTIN.viewer.c['edit.exp']]).toEqual([undefined, undefined]);
+    // job expenses: neither sales nor the viewer sees any, their own jobs' included
+    for (const r of [BUILTIN.sales, BUILTIN.viewer]) expect([r.id, r.c['view.exp'], r.c['edit.exp']]).toEqual([r.id, undefined, undefined]);
+    expect([BUILTIN.admin.c['view.exp'], BUILTIN.admin.c['edit.exp']]).toEqual(['all', 'all']);
     expect(ids(BUILTIN.viewer.c)).toEqual(['docs.open', 'view.cash', 'view.money', 'view.plan', 'view.sales']);
     for (const r of [BUILTIN.sales, BUILTIN.viewer]) {
       expect(r.c['view.comm']).toBeUndefined();
       expect(r.c[LOCKED_CAP]).toBeUndefined();
-      expect(sameCaps(closeNeeds(r.c), r.c)).toBe(true); // nothing in them lacks what it needs
+      expect(sameCaps(settleCaps(r.c), r.c)).toBe(true); // nothing in them lacks what it needs, or what comes with it
     }
   });
   it('reproduce what each role could write before (Code.gs v3), apart from the stricter deletes', () => {
@@ -73,14 +78,14 @@ describe('built-in roles', () => {
   });
   it('summaries read as the screens say them', () => {
     expect(summarize(BUILTIN.viewer.c)).toBe('ดูได้ทุกหน้า รวมยอดเงินและ Cashflow แก้ไขไม่ได้');
-    expect(summarize(BUILTIN.sales.c)).toBe('เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง');
+    expect(summarize(BUILTIN.sales.c)).toBe('เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร ลบได้เฉพาะบันทึกของตัวเอง');
     expect(summarize(BUILTIN.sales.c)).toBe(BUILTIN.sales.d);
     expect(summarize(ALL_CAPS)).toBe('ทำได้ทุกอย่าง รวมถึงจัดการผู้ใช้และสิทธิ์');
-    expect(summarize(HEAD)).toBe('เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบดีล ลูกค้า และผู้ติดต่อได้ เห็นค่าคอมมิชชั่นและแบ่งสัดส่วนงาน ตรวจใบเสนอราคา');
-    // a role that only records expenses, and one that only looks at them, still read as something
-    expect(summarize({ 'view.money': 'all', 'view.exp': 'all', 'edit.exp': 'all' })).toBe('บันทึกค่าใช้จ่ายของงาน');
-    expect(summarize({ ...BUILTIN.viewer.c, 'view.exp': 'all' })).toBe('ดูได้ทุกหน้า รวมยอดเงินและ Cashflow และค่าใช้จ่ายของงาน แก้ไขไม่ได้');
-    expect(summarize(ACCT)).toBe('เพิ่มและแก้แผนชำระ และแนบเอกสาร เห็นค่าคอมมิชชั่น ตรวจใบเสนอราคา ตรวจยืนยันรับเงิน ตั้งค่าหน่วยงาน');
+    expect(summarize(HEAD)).toBe('เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงาน ลบดีล ลูกค้า และผู้ติดต่อได้ เห็นค่าคอมมิชชั่นและแบ่งสัดส่วนงาน ตรวจใบเสนอราคา');
+    // a role that only checks quotations: what it records with that is said too
+    expect(summarize(settleCaps({ ...BUILTIN.viewer.c, 'qt.check': 'all' }))).toBe('บันทึกค่าใช้จ่ายของงาน ตรวจใบเสนอราคา');
+    expect(summarize({ ...HEAD, 'edit.exp': 'own' })).toContain('บันทึกค่าใช้จ่ายของงานตัวเอง');
+    expect(summarize(ACCT)).toBe('เพิ่มและแก้แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงาน เห็นค่าคอมมิชชั่น ตรวจใบเสนอราคา ตรวจยืนยันรับเงิน ตั้งค่าหน่วยงาน');
     expect(summarize({})).toBe('ยังไม่มีสิทธิ์ใดเลย นอกจากหน้าทะเบียนบริษัท');
     expect(summarize({ 'view.sales': 'all' })).toBe('ดู Sales Tracker และผู้ติดต่อ ไม่เห็นยอดเงิน แก้ไขไม่ได้');
     expect(roleLine({ d: '  ', c: BUILTIN.viewer.c })).toBe(summarize(BUILTIN.viewer.c));
@@ -107,7 +112,8 @@ describe('needs, scopes and resolving', () => {
     expect(capsWire({ 'del.log': 'own', 'view.sales': 'all', 'edit.cust': undefined })).toEqual({ 'del.log': 'own', 'view.sales': 1 });
     // role_save names the job-expense capabilities, 0 when off (the script keeps them for a save that does not)
     expect(roleWire({ 'view.sales': 'all' })).toEqual({ 'view.sales': 1, 'view.exp': 0, 'edit.exp': 0, 'mp.view': 0, 'mp.edit': 0, 'cs.view': 0, 'cs.edit': 0, 'ev.view': 0, 'ev.edit': 0 });
-    expect(roleWire(BUILTIN.sales.c)).toMatchObject({ 'view.exp': 1, 'edit.exp': 'own' });
+    expect(roleWire(BUILTIN.sales.c)).toMatchObject({ 'view.exp': 0, 'edit.exp': 0 });
+    expect(roleWire({ ...HEAD, 'edit.exp': 'own' })).toMatchObject({ 'view.exp': 1, 'edit.exp': 'own', 'qt.check': 1 });
   });
   it('lateUnknown: the job-expense capabilities a script\'s ผู้ดูแลระบบ lacks (a script from before them); none when it can\'t tell', () => {
     const all = Object.fromEntries(CAP_IDS.map((k) => [k, 1]));
@@ -149,9 +155,13 @@ describe('needs, scopes and resolving', () => {
     expect(capsOf({ role: 'admin' })!['view.exp']).toBeUndefined();
     // a script with capabilities but none for expenses (the one before them): no access either
     expect(capsOf({ role: 'admin', caps: capsOf({ role: 'admin' }) })!['edit.exp']).toBeUndefined();
-    // this one: what it says
-    expect(capsOf({ role: 'sales', caps: { 'view.money': 'all', 'view.exp': 'all', 'edit.exp': 'own' } })).toEqual({ 'view.money': 'all', 'view.exp': 'all', 'edit.exp': 'own' });
-    expect(capsOf({ role: 'sales', caps: { 'view.money': 'all', 'edit.exp': 'all' } })).toEqual({ 'view.money': 'all' });
+    // this one: what it says, less what lacks what it needs. A script from before expenses came with the quotation
+    // check still gives them to พนักงานขาย: not here
+    expect(capsOf({ role: 'sales', caps: { 'view.money': 'all', 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'own' } })).toEqual({ 'view.money': 'all', 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'own' });
+    expect(capsOf({ role: 'sales', caps: { 'view.money': 'all', 'view.exp': 'all', 'edit.exp': 'own' } })).toEqual({ 'view.money': 'all' });
+    expect(capsOf({ role: 'sales', caps: { 'view.money': 'all', 'qt.check': 'all', 'edit.exp': 'all' } })).toEqual({ 'view.money': 'all', 'qt.check': 'all' });
+    // and nothing it did not say: that script sends this checker no expense, so an empty card would read as "none"
+    expect(capsOf({ role: 'sales', caps: { 'view.money': 'all', 'qt.check': 'all' } })).toEqual({ 'view.money': 'all', 'qt.check': 'all' });
     expect(capsOf({ role: 'acct' })).toEqual({});
     expect(capsOf({ role: 'sales', caps: { 'view.sales': 'all', 'pay.check': 'all' } })).toEqual({ 'view.sales': 'all' });
   });
@@ -179,6 +189,64 @@ describe('needs, scopes and resolving', () => {
   });
 });
 
+/**
+ * Owner, 28 Dec 2569, on the card where a job's expenses are recorded: "ไม่อยากให้เห็นทุกคน อยากให้เห็นแค่แอดมิน
+ * กับคนที่อนุมัติใบเสนอราคาเท่านั้น". So the two expense capabilities are no choice of their own: whoever checks
+ * quotations has them, nobody else.
+ */
+describe('job expenses come with checking quotations', () => {
+  const EXP = (c: CapSet) => [c['view.exp'], c['edit.exp']];
+  const CHECKER: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'qt.check': 'all' };
+
+  it('settleCaps: a role that checks quotations sees and records them all; one that does not has neither, whatever was stored for it', () => {
+    expect(settleCaps(CHECKER)).toEqual({ ...CHECKER, 'view.exp': 'all', 'edit.exp': 'all' });
+    const { 'qt.check': _q, ...none } = CHECKER;
+    expect(settleCaps({ ...none, 'view.exp': 'all', 'edit.exp': 'all' })).toEqual(none);
+    // a role that records its own jobs' only (พนักงานขาย copied before this, then given the check) keeps that limit
+    expect(EXP(settleCaps({ ...CHECKER, 'view.exp': 'all', 'edit.exp': 'own' }))).toEqual(['all', 'own']);
+    // the check itself needs ดูยอดเงิน: without it, none of the three
+    expect(settleCaps({ 'view.sales': 'all', 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'all' })).toEqual({ 'view.sales': 'all' });
+    expect(settleCaps({})).toEqual({});
+  });
+  it('one person: a salesperson given the check has them while it lasts; an older extra for the expenses alone gives nothing', () => {
+    const roles = { sales: BUILTIN.sales.c, viewer: BUILTIN.viewer.c };
+    const g = { c: [{ k: 'qt.check', until: '2026-12-31' }] };
+    expect(EXP(resolveCaps('sales', roles, g, '2026-12-31'))).toEqual(['all', 'all']);
+    expect(EXP(resolveCaps('sales', roles, g, '2027-01-01'))).toEqual([undefined, undefined]);
+    for (const c of [[{ k: 'view.exp' }], [{ k: 'edit.exp' }], [{ k: 'view.exp' }, { k: 'edit.exp', s: 'own' as const }]])
+      for (const r of ['sales', 'viewer']) expect([r, EXP(resolveCaps(r, roles, { c }, '2026-12-28'))]).toEqual([r, [undefined, undefined]]);
+  });
+  it('the roles as the script sends them (one from before this too): a checker\'s reads with both, พนักงานขาย\'s without', () => {
+    const r = parseRoles({
+      sales: { n: 'พนักงานขาย', d: 'เพิ่มและแก้ลูกค้า ดีล นัดหมาย แผนชำระ และแนบเอกสาร บันทึกค่าใช้จ่ายของงานตัวเอง ลบได้เฉพาะบันทึกของตัวเอง', c: { 'view.sales': 1, 'view.money': 1, 'view.exp': 1, 'edit.exp': 'own', 'edit.cust': 1 } },
+      head: { n: 'หัวหน้าฝ่ายขาย', c: { 'view.sales': 1, 'view.money': 1, 'qt.check': 1 } },
+      acct: { n: 'บัญชี', d: 'บันทึกค่าใช้จ่ายของงานตัวเอง', c: { 'view.money': 1, 'view.cash': 1, 'view.exp': 1, 'pay.check': 1 } },
+    });
+    const by = Object.fromEntries(r.map((x) => [x.id, x]));
+    expect([by.sales, by.head, by.acct].map((x) => EXP(x.c))).toEqual([[undefined, undefined], ['all', 'all'], [undefined, undefined]]);
+    // the description that came with พนักงานขาย (stored when an admin edited the role) no longer promises them; one
+    // typed by somebody stays as typed
+    expect(by.sales.d).toBe(BUILTIN.sales.d);
+    expect(by.acct.d).toBe('บันทึกค่าใช้จ่ายของงานตัวเอง');
+  });
+  it('which one they come with, and what comes along with it', () => {
+    expect([comesWith('view.exp'), comesWith('edit.exp'), comesWith('qt.check'), comesWith('pay.check')]).toEqual(['qt.check', 'qt.check', null, null]);
+    expect(bringsAlong('qt.check')).toEqual(['view.exp', 'edit.exp']);
+    CAP_IDS.filter((k) => k !== 'qt.check').forEach((k) => expect([k, bringsAlong(k)]).toEqual([k, []]));
+  });
+  it('the role editor\'s line under each: what must be on first, or what it came with', () => {
+    const none: CapSet = { 'view.money': 'all' };
+    for (const k of ['view.exp', 'edit.exp'] as CapId[]) {
+      expect(capNote(CAP[k], none)).toBe('ต้องเปิด “ตรวจ/อนุมัติใบเสนอราคา” ก่อน');
+      expect(capNote(CAP[k], settleCaps({ ...none, 'qt.check': 'all' }))).toBe(`${CAP[k].desc} · มาพร้อมสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา”`);
+    }
+    // the others as before
+    expect(capNote(CAP['pay.check'], none)).toBe('ต้องเปิด “ดู Cashflow” ก่อน');
+    expect(capNote(CAP['pay.check'], { ...none, 'view.cash': 'all' })).toBe(CAP['pay.check'].desc);
+    expect(capNote(CAP['view.sales'], {})).toBe(CAP['view.sales'].desc);
+  });
+});
+
 describe('the allow-list (KEY_CAP)', () => {
   it('covers every record the app writes and the other packages\' prefixes', () => {
     const app = [keyOf.stage(1), keyOf.owner(1), keyOf.watch(1), keyOf.team('x'), keyOf.task('t'), keyOf.log(1, 'a'), keyOf.contact(1), keyOf.dedup('k'), keyOf.deal('d'), keyOf.dstep('d', 's'), keyOf.ddoc('d', 'x'), keyOf.dpay('d', 'P'), keyOf.dact('d', 'a'), keyOf.dlog('l'), keyOf.scfg('stages'), keyOf.cust(1), keyOf.person('p'), keyOf.dundo('d')];
@@ -191,7 +259,8 @@ describe('the allow-list (KEY_CAP)', () => {
     expect(keyRule('zzz/1', false)).toBeNull();
   });
   it('maps each prefix to its capability, for writes and deletes', () => {
-    const only = (k: CapId): CapSet => ({ [k]: 'all' });
+    // (what a job expense's records need on top, seeing them, is the next test's)
+    const only = (k: CapId): CapSet => ({ 'view.exp': 'all', [k]: 'all' });
     const W: [string, CapId, CapId][] = [
       ['stage/1', 'edit.cust', 'edit.cust'], ['cust/1', 'edit.cust', 'del.rec'], ['person/p', 'edit.cust', 'del.rec'], ['task/t', 'edit.task', 'edit.task'],
       ['deal/d', 'edit.deal', 'del.rec'], ['dstep/d/s', 'edit.deal', 'edit.deal'], ['ddoc/d/x', 'docs.up', 'docs.up'], ['dpay/d/P', 'edit.pay', 'edit.pay'],
@@ -209,16 +278,29 @@ describe('the allow-list (KEY_CAP)', () => {
       expect([k, 'w-other', notW.some((x) => canWriteKey(only(x), k, false, true))]).toEqual([k, 'w-other', false]);
     }
   });
+  it('a job expense, its history, its check and its month: never written by an account that may not see them', () => {
+    const EXP = [keyOf.dexp('d', 'e1'), keyOf.dlogExp('l1'), keyOf.dchkExp('d', 'e1'), keyOf.mcloseOut('2026-10')];
+    const NOT = ['dchk/d/PAY1', 'mclose/2026-10', 'dlog/l1', 'dpay/d/P', 'deal/d', 'ddoc/d/x'];
+    expect(EXP.map(isExpKey)).toEqual([true, true, true, true]);
+    expect(NOT.map(isExpKey)).toEqual(NOT.map(() => false));
+    // accounting without the quotation check: the money coming in only
+    const acct: CapSet = { 'view.money': 'all', 'view.cash': 'all', 'pay.check': 'all', 'edit.exp': 'all' };
+    for (const del of [false, true]) for (const k of EXP) expect([k, del, canWriteKey(acct, k, del, true)]).toEqual([k, del, false]);
+    for (const k of ['dchk/d/PAY1', 'mclose/2026-10']) expect([k, canWriteKey(acct, k, false), canWriteKey(acct, k, true)]).toEqual([k, true, true]);
+    // with it: all of them (the history rows are deleted by the admins only)
+    const both = { ...acct, 'qt.check': 'all', 'view.exp': 'all' } as CapSet;
+    for (const k of EXP) expect([k, canWriteKey(both, k, false, true)]).toEqual([k, true]);
+  });
   it('history rows: any money or deal writer may add them; deleting them is the admins\'', () => {
     for (const c of ['edit.deal', 'edit.pay', 'docs.up', 'edit.jqt', 'edit.share', 'pay.check'] as CapId[]) expect(canWriteKey({ [c]: 'all' }, 'dlog/x', false)).toBe(true);
     expect(canWriteKey({ 'edit.cust': 'all' }, 'dlog/x', false)).toBe(false);
     expect(canWriteKey({ ...BUILTIN.sales.c }, 'dlog/x', true)).toBe(false);
     expect(canWriteKey(ALL_CAPS, 'dlog/x', true)).toBe(true);
     // the history of the expenses: whoever records them, and accounting (checks); nobody else
-    for (const c of ['edit.exp', 'pay.check'] as CapId[]) expect(canWriteKey({ [c]: 'all' }, 'dlog/exp.x', false)).toBe(true);
-    for (const c of ['edit.deal', 'edit.pay', 'docs.up', 'edit.jqt', 'edit.share'] as CapId[]) expect(canWriteKey({ [c]: 'all' }, 'dlog/exp.x', false)).toBe(false);
-    expect(canWriteKey({ 'edit.exp': 'own' }, 'dlog/exp.x', false)).toBe(true);
-    expect(canWriteKey({ ...BUILTIN.sales.c }, 'dlog/exp.x', true)).toBe(false);
+    for (const c of ['edit.exp', 'pay.check'] as CapId[]) expect(canWriteKey({ 'view.exp': 'all', [c]: 'all' }, 'dlog/exp.x', false)).toBe(true);
+    for (const c of ['edit.deal', 'edit.pay', 'docs.up', 'edit.jqt', 'edit.share'] as CapId[]) expect(canWriteKey({ 'view.exp': 'all', [c]: 'all' }, 'dlog/exp.x', false)).toBe(false);
+    expect(canWriteKey({ 'view.exp': 'all', 'edit.exp': 'own' }, 'dlog/exp.x', false)).toBe(true);
+    expect(canWriteKey(HEAD, 'dlog/exp.x', true)).toBe(false);
   });
   it('qchk/ never by a push, not even an admin; unknown prefixes only for whoever manages users', () => {
     expect(SERVER_ONLY).toEqual(['qchk/']);
@@ -240,17 +322,17 @@ describe('the allow-list (KEY_CAP)', () => {
     // an expense is the deal's: its ผู้รับผิดชอบ, to write and to delete (as a payment line)
     expect(keyRule('dexp/d/e1', false)).toEqual({ caps: ['edit.exp'], own: 'resp' });
     expect(keyRule('dexp/d/e1', true)).toEqual({ caps: ['edit.exp'], own: 'resp' });
-    const sales = { ...BUILTIN.sales.c };
-    expect([canWriteKey(sales, 'dexp/d/e1', false, true), canWriteKey(sales, 'dexp/d/e1', false, false), canWriteKey(sales, 'dexp/d/e1', true, false)]).toEqual([true, false, false]);
-    expect(canWriteKey(BUILTIN.viewer.c, 'dexp/d/e1', false, true)).toBe(false);
+    const ownJobs: CapSet = { ...HEAD, 'edit.exp': 'own' };
+    expect([canWriteKey(ownJobs, 'dexp/d/e1', false, true), canWriteKey(ownJobs, 'dexp/d/e1', false, false), canWriteKey(ownJobs, 'dexp/d/e1', true, false)]).toEqual([true, false, false]);
+    for (const r of [BUILTIN.sales, BUILTIN.viewer]) expect([r.id, canWriteKey(r.c, 'dexp/d/e1', false, true)]).toEqual([r.id, false]);
   });
 });
 
 describe('words', () => {
   it('what a role adds over another (request cards, role mode of the request dialog)', () => {
-    expect(gained(BUILTIN.sales.c, HEAD)).toEqual(['ดูค่าคอมมิชชั่น / สัดส่วนรายได้', 'แก้สัดส่วน % ของงาน', 'ลบดีล ลูกค้า และผู้ติดต่อ', 'ลบบันทึกการติดต่อของทุกคน', 'ตรวจ/อนุมัติใบเสนอราคา']);
-    expect(lost(BUILTIN.sales.c, ACCT)).toEqual(['ดูค่าใช้จ่ายและกำไรของงาน', 'แก้ไขลูกค้าและผู้ติดต่อ', 'แก้ไขดีลและขั้นตอน', 'แก้ไขนัดหมาย', 'บันทึกค่าใช้จ่ายของงาน', 'ติดประเภทลูกค้า', 'สร้างใบเสนอราคาร่วม', 'ลบบันทึกการติดต่อ']);
-    expect(gained(BUILTIN.viewer.c, { ...BUILTIN.viewer.c, 'view.exp': 'all', 'edit.exp': 'own' })).toEqual(['ดูค่าใช้จ่ายและกำไรของงาน', 'บันทึกค่าใช้จ่ายของงาน (เฉพาะงานของตัวเอง)']);
+    expect(gained(BUILTIN.sales.c, HEAD)).toEqual(['ดูค่าคอมมิชชั่น / สัดส่วนรายได้', 'ดูค่าใช้จ่ายและกำไรของงาน', 'บันทึกค่าใช้จ่ายของงาน', 'แก้สัดส่วน % ของงาน', 'ลบดีล ลูกค้า และผู้ติดต่อ', 'ลบบันทึกการติดต่อของทุกคน', 'ตรวจ/อนุมัติใบเสนอราคา']);
+    expect(lost(BUILTIN.sales.c, ACCT)).toEqual(['แก้ไขลูกค้าและผู้ติดต่อ', 'แก้ไขดีลและขั้นตอน', 'แก้ไขนัดหมาย', 'ติดประเภทลูกค้า', 'สร้างใบเสนอราคาร่วม', 'ลบบันทึกการติดต่อ']);
+    expect(gained(BUILTIN.viewer.c, { ...BUILTIN.viewer.c, 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'own' })).toEqual(['ดูค่าใช้จ่ายและกำไรของงาน', 'บันทึกค่าใช้จ่ายของงาน (เฉพาะงานของตัวเอง)', 'ตรวจ/อนุมัติใบเสนอราคา']);
     // a scope narrowed to own work is lost too: other people's deals and payment plans
     const ownOnly: CapSet = { ...BUILTIN.sales.c, 'edit.deal': 'own', 'edit.pay': 'own' };
     expect(lost(BUILTIN.sales.c, ownOnly)).toEqual(['แก้ไขดีลและขั้นตอนของคนอื่น', 'แก้ไขแผนชำระเงินและการรับเงินของคนอื่น']);
