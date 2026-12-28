@@ -109,7 +109,7 @@ describe('the review list: accept needs a company and a viewer cannot decide (R1
     const rec = await waitingRecord(e);
     const companies = e.B.companies.length;
     const msg = await e.acceptReview(rec.id, CO_ID);
-    expect(msg).toMatch(/^รับแล้ว · บันทึกแล้ว/);
+    expect(msg).toMatch(/^รับแล้ว \| บันทึกแล้ว/);
     expect(e.sheetrev[rec.id]).toMatchObject({ st: 'a', co: CO_ID });
     expect(e.tgoRows('p').map((r) => [r.rec.cert, r.gid])).toEqual([['SYN-A-1', CO_ID]]);
     expect(e.B.companies.length).toBe(companies);

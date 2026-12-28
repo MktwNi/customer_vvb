@@ -7,6 +7,7 @@ import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
 import { CsBill, LinkDeal, ProjMoneyBlock } from '../components/ConsultMoney';
 import { projMoney } from '../lib/money';
 import { dealMoney } from '../lib/sales';
+import { savedOf, shown as savedWords } from '../lib/sep';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { TH_M, addDays, daysBetween, dmTh, dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
@@ -46,9 +47,9 @@ export function Consult() {
   };
   const del = (id: string) => {
     const p = e.cproj[id];
-    if (!p || !window.confirm(`ลบโครงการ “${p.name}” และแผนงานทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
+    if (!p || !window.confirm(`ลบโครงการ “${savedWords(p.name)}” และแผนงานทั้งหมด? ลบแล้วกู้คืนไม่ได้`)) return;
     e.deleteProject(id);
-    set((s) => ({ csProj: null, slToast: { text: `ลบโครงการ ${p.name} แล้ว`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
+    set((s) => ({ csProj: null, slToast: { text: `ลบโครงการ ${savedWords(p.name)} แล้ว`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
   };
 
   if (!canView) {
@@ -107,7 +108,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
       <div className="cs-h">
         <div>
           <h1 id="page-title">โครงการที่ปรึกษา ปี {year}</h1>
-          <p>แต่ละโครงการใช้แผนจากแม่แบบ CFO หรือ CF-Event กดชื่อโครงการเพื่อดูแผนโครงการ{toMoney && <> · ยอดเงินอยู่ที่ <button type="button" className="lnk" onClick={toMoney}>วางบิลและค่าใช้จ่าย</button></>}</p>
+          <p>แต่ละโครงการใช้แผนจากแม่แบบ CFO หรือ CF-Event กดชื่อโครงการเพื่อดูแผนโครงการ{toMoney && <> | ยอดเงินอยู่ที่ <button type="button" className="lnk" onClick={toMoney}>วางบิลและค่าใช้จ่าย</button></>}</p>
         </div>
         <input className="fld cs-q" type="search" value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาโครงการ ลูกค้า หรือผู้รับผิดชอบ" aria-label="ค้นหาโครงการ" />
         {onAdd && <button type="button" className="btn pri" onClick={onAdd}>เพิ่มโครงการ</button>}
@@ -142,8 +143,8 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
               return (
                 <div className="cs-tr one" role="row" key={p.id}>
                   <span role="cell" className="cs-name">
-                    <button type="button" className="lnk" onClick={() => openP(p.id)} title={`${p.name} · ${tpl.code} ${tpl.phases} ช่วง`}>{p.name}</button>
-                    <small>{tpl.code} · {tpl.phases} ช่วง</small>
+                    <button type="button" className="lnk" onClick={() => openP(p.id)} title={`${p.name} | ${tpl.code} ${tpl.phases} ช่วง`}>{p.name}</button>
+                    <small>{tpl.code} | {tpl.phases} ช่วง</small>
                   </span>
                   <span role="cell">{ownerOf(p.owner).name}</span>
                   <span role="cell"><Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status></span>
@@ -157,7 +158,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
                     <small>{pctW(v.progress)}</small>
                     <span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(v.progress) }} /></span>
                   </span>
-                  <span role="cell" className="cs-nx" title={p.status === 'done' ? `เสร็จทุกงาน · ปิดเมื่อ ${isoTh(v.to)}` : nx ? `${nx.wbs} ${nx.name} · ${p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}` : undefined}>
+                  <span role="cell" className="cs-nx" title={p.status === 'done' ? `เสร็จทุกงาน | ปิดเมื่อ ${isoTh(v.to)}` : nx ? `${nx.wbs} ${nx.name} | ${p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}` : undefined}>
                     {late && <span className="st urgent em">{dueWords(nx!.end, today)}</span>}
                     {p.status === 'done' ? (
                       <><b>เสร็จทุกงาน</b><small>ปิดเมื่อ {isoTh(v.to)}</small></>
@@ -188,7 +189,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
             {templateList().map((t) => (
               <div className="cs-tpl" key={t.id}>
                 <b>{t.title}</b>
-                <small>{t.phases} ช่วง {t.tasks} งาน · {t.flow}</small>
+                <small>{t.phases} ช่วง {t.tasks} งาน | {t.flow}</small>
               </div>
             ))}
           </section>
@@ -233,7 +234,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
               <Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status>
               {p.priority && <span className="cs-chip">ความสำคัญ {p.priority}</span>}
               {p.level && <span className="cs-chip">ความซับซ้อน {p.level}</span>}
-              <span className="cs-chip">แม่แบบ {tpl.code} · {tpl.phases} ช่วง {tpl.tasks} งาน</span>
+              <span className="cs-chip">แม่แบบ {tpl.code} | {tpl.phases} ช่วง {tpl.tasks} งาน</span>
             </div>
           </div>
           {edit && !pe && <button type="button" className="btn csx-sm" onClick={() => setPe(true)}>แก้ไขโครงการ</button>}
@@ -279,7 +280,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
               <small>ช่วงที่ {ph.no}</small>
               <b>{ph.short}</b>
               <span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(ph.pct) }} /></span>
-              <span>{shortDate(ph.from, today)} ถึง {shortDate(ph.to, today)} · {ph.state === 'done' ? 'เสร็จ' : ph.state === 'now' ? `กำลังทำ ${pctW(ph.pct)}` : 'ยังไม่เริ่ม'}</span>
+              <span>{shortDate(ph.from, today)} ถึง {shortDate(ph.to, today)} | {ph.state === 'done' ? 'เสร็จ' : ph.state === 'now' ? `กำลังทำ ${pctW(ph.pct)}` : 'ยังไม่เริ่ม'}</span>
             </li>
           ))}
         </ol>
@@ -295,7 +296,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
         <div className="cs-sec">
           <div>
             <h2 id="cs-plan-t">แผนโครงการ</h2>
-            <p className="cs-note">ตามแม่แบบ {tpl.title} · แถบสีคือช่วงวันของแต่ละงาน เส้นแดงคือวันนี้ · % สีเทาคิดจากวันตามแผน{edit ? ' · กดชื่องานเพื่อแก้' : ''}</p>
+            <p className="cs-note">ตามแม่แบบ {tpl.title} | แถบสีคือช่วงวันของแต่ละงาน เส้นแดงคือวันนี้ | % สีเทาคิดจากวันตามแผน{edit ? ' | กดชื่องานเพื่อแก้' : ''}</p>
           </div>
           <Segmented label="ผู้ทำงาน" value={grp} onChange={setGrp} options={[{ v: 'all', label: 'ทั้งหมด' }, { v: 'gcc', label: 'ทีม GCC' }, { v: 'client', label: 'ลูกค้า' }, { v: 'ext', label: 'ผู้ทวนสอบและ อบก.' }]} />
         </div>
@@ -343,7 +344,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
             return (
               <div className={'cs-nxr' + (late ? ' late' : '')} key={t.wbs}>
                 <b>{t.wbs} {t.name}</b>
-                <small>{ownerOf(t.owner).name} · {hold ? 'โครงการพักไว้' : `${dueWords(t.end, today)} (${shortDate(t.end, today)})`}</small>
+                <small>{ownerOf(t.owner).name} | {hold ? 'โครงการพักไว้' : `${dueWords(t.end, today)} (${shortDate(t.end, today)})`}</small>
               </div>
             );
           }) : <p className="cs-empty">เสร็จทุกงานแล้ว</p>}
@@ -352,7 +353,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
           <h2 id="cs-dv-t">เอกสารส่งมอบ</h2>
           {deliver.length ? deliver.map((t) => (
             <div className="cs-dv" key={t.wbs}>
-              <span>{t.name}<small>งาน {t.wbs} · ครบกำหนด {shortDate(t.end, today)}</small></span>
+              <span>{t.name}<small>งาน {t.wbs} | ครบกำหนด {shortDate(t.end, today)}</small></span>
               <Status kind={t.pr >= 1 ? 'ok' : 'neutral'} chip>{t.pr >= 1 ? 'ส่งแล้ว' : 'ยังไม่ส่ง'}</Status>
             </div>
           )) : <p className="cs-empty">แม่แบบนี้ไม่มีเอกสารส่งมอบ</p>}
@@ -370,7 +371,7 @@ type Bar = { left: string; width: string };
 function PlanRow({ t, today, hold, bar, barOf, now, onEdit, open }: { t: Task; today: string; hold: boolean; bar: Bar; barOf: (s: string, e: string) => Bar; now: ReactNode; onEdit?: () => void; open?: boolean }) {
   const o = ownerOf(t.owner), s = taskState(t, today, hold), a = actualSpan(t, today);
   const when = (f: string, e: string) => shortDate(f, today) + (f === e ? '' : ' ถึง ' + shortDate(e, today));
-  const tip = `${t.wbs} ${t.name} · แผน ${when(t.start, t.end)}` + (a ? ` · จริง ${when(a.from, a.to)}${t.aEnd ? '' : ' (ยังไม่เสร็จ)'}` : '');
+  const tip = `${t.wbs} ${t.name} | แผน ${when(t.start, t.end)}` + (a ? ` | จริง ${when(a.from, a.to)}${t.aEnd ? '' : ' (ยังไม่เสร็จ)'}` : '');
   return (
     <div className={'cs-gr' + (s === 'late' ? ' late' : '') + (open ? ' open' : '')}>
       <span className="cs-wbs">{t.wbs}</span>
@@ -506,8 +507,8 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
       {!ok && <small className="cs-ted-bad">วันเสร็จต้องไม่ก่อนวันเริ่ม</small>}
       <div className="cs-ted-ft">
         <small>
-          {t.deliver && 'มีเอกสารส่งมอบ · '}
-          {t.upd?.by ? `บันทึกล่าสุดโดย ${t.upd.by}${t.upd.at ? ' · ' + dtTh(t.upd.at) : ''}` : 'ยังไม่มีใครแก้งานนี้'}
+          {t.deliver && 'มีเอกสารส่งมอบ | '}
+          {t.upd?.by ? `บันทึกล่าสุดโดย ${t.upd.by}${t.upd.at ? ' | ' + dtTh(t.upd.at) : ''}` : 'ยังไม่มีใครแก้งานนี้'}
         </small>
         <span className="cs-ted-btns">
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
@@ -529,7 +530,7 @@ function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; t
   const pid = rec.id;
   const roles = teamRoles(p.phases);
   const money = e.can('view.money');
-  const [name, setName] = useState(rec.name);
+  const [name, setName] = useState(savedWords(rec.name));
   const [client, setClient] = useState(rec.client);
   const [priority, setPriority] = useState(rec.priority || '');
   const [level, setLevel] = useState(rec.level || '');
@@ -553,7 +554,7 @@ function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; t
     roles.forEach((k) => roleOwner({ owner, team }, k) !== roleOwner(p, k) && keep(k, roleOwner(p, k)));
     if (ch.length && !e.setTasks(pid, ch)) return;
     const value = money ? Number(budget) || 0 : rec.budget;
-    if (e.updateProject(pid, { name, client, priority, level, start, budget: value, owner, team })) onClose();
+    if (e.updateProject(pid, { name: savedOf(name, rec.name), client, priority, level, start, budget: value, owner, team })) onClose();
   };
   const opts = (xs: string[]) => [{ v: '', label: 'ไม่ระบุ' }, ...xs.map((x) => ({ v: x, label: x }))];
   return (
@@ -575,7 +576,7 @@ function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; t
         <span className="cs-tq-l">วันเริ่มโครงการ</span>
         <span className="cs-tq-c">
           <DateField value={start} onChange={(v) => v && setStart(v)} label="วันเริ่มโครงการ" />
-          <small className="cs-tq-n">ถึง {isoTh(end)}{shift ? ` · เลื่อนทั้งแผน${shift > 0 ? 'ช้าลง' : 'เร็วขึ้น'} ${fmtN(Math.abs(shift))} วัน` : ''}</small>
+          <small className="cs-tq-n">ถึง {isoTh(end)}{shift ? ` | เลื่อนทั้งแผน${shift > 0 ? 'ช้าลง' : 'เร็วขึ้น'} ${fmtN(Math.abs(shift))} วัน` : ''}</small>
         </span>
         {money && (
           <>
@@ -591,7 +592,7 @@ function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; t
         <div className="cs-pe-team">
           <span className="cs-tq-l">ทีมโครงการ</span>
           <TeamPicker value={team} onChange={setTeam} roles={roles} names={names} tasks={(k) => all.filter((t) => t.role === k).length} />
-          <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม · แก้ทีละงานได้ด้วยการกดชื่องาน</small>
+          <small className="cs-who-note">งานที่ยังไม่เสร็จเป็นของคนหลักของตำแหน่ง งานที่เสร็จแล้วยังเป็นชื่อเดิม | แก้ทีละงานได้ด้วยการกดชื่องาน</small>
         </div>
       )}
       <div className="cs-ted-ft">
@@ -626,7 +627,7 @@ function CsEmpty({ onAdd }: { onAdd?: () => void }) {
             const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
             return (
               <div className="csx-won" key={d.id}>
-                <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' · ')}</small></span>
+                <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' | ')}</small></span>
                 {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
               </div>
             );

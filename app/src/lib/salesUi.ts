@@ -202,7 +202,7 @@ export function shortName(client: string) {
   return s || client;
 }
 /** A job's short name with its services, where two jobs of one company must be told apart (toasts, the bell,
- *  aria labels, the joint quotation's picker): "ทองมงคล · CFP"; the name alone without a service. `s` given:
+ *  aria labels, the joint quotation's picker): "ทองมงคล | CFP"; the name alone without a service. `s` given:
  *  a joint quotation's member is named with its header's services (jobServices). */
 export const jobName = (d: Pick<Deal, 'client' | 'service' | 'id'>, s?: SalesState) => withSvc(shortName(d.client), s ? jobServices(s, d as Deal) : d.service);
 
@@ -225,7 +225,7 @@ export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps)
     if (ps.left.length) return v('yes', 'ok', 'ได้งาน', ps.pays.length === 1 || rest ? 'รอชำระเงิน' : ps.left.length > 1 ? `รอชำระ ${ps.left.length} งวด` : `รอชำระงวด ${ps.pays.indexOf(ps.left[0]) + 1}`);
     // every installment in, but a document counted twice: not "paid in full" until it counts once (closeReady)
     if (!ready && dupCounted(s, d).length) return v('yes', 'ok', 'ได้งาน', DUP_HINT);
-    return v('yes', 'ok', 'ได้งาน · รับครบ', 'พร้อมปิดงาน');
+    return v('yes', 'ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน');
   }
   // (a company that withdrew from a joint quotation closes with it)
   if (r === 'NO') return v('no', 'closed', 'ไม่ได้งาน', ready || jointRole(s, d) !== 'member' ? 'พร้อมปิดงาน' : 'ปิดพร้อมใบเสนอราคาร่วม');
@@ -306,10 +306,10 @@ export function actualSource(_cfg?: SalesCfg) {
 export function relText(l: Pick<PayLine, 'rel'>) {
   return l.rel == null ? '' : l.rel === 0 ? 'เมื่อได้งาน' : l.rel > 0 ? `${l.rel} วันหลังได้งาน` : `${-l.rel} วันก่อนได้งาน`;
 }
-/** An installment's terms in one line: "50% · โอน · เมื่อส่งรายงาน CFO ฉบับสมบูรณ์". */
+/** An installment's terms in one line: "50% | โอน | เมื่อส่งรายงาน CFO ฉบับสมบูรณ์". */
 export function lineMeta(l: Pick<PayLine, 'pct' | 'how' | 'howT' | 'note'>) {
   const how = l.how ? HOW_TH[l.how] + (l.howT ? ' ' + l.howT : '') : l.howT;
-  return [l.pct != null ? l.pct + '%' : '', how, l.note].filter(Boolean).join(' · ');
+  return [l.pct != null ? l.pct + '%' : '', how, l.note].filter(Boolean).join(' | ');
 }
 /** What came in beyond an installment's plan (a document's figure used over the plan): 0 when none. */
 export const overPlan = (l: Pick<LineView, 'got' | 'amt'>) => (l.amt > 0 && l.got > l.amt ? Math.round((l.got - l.amt) * 100) / 100 : 0);
@@ -319,7 +319,7 @@ export function diffText(P: Pick<PlanView, 'base' | 'diff'>) {
   return !P.diff ? 'เท่ากับ Forecast' : P.diff < 0 ? `น้อยกว่า Forecast ${fmtMoney(-P.diff)}` : `มากกว่า Forecast ${fmtMoney(P.diff)}`;
 }
 /** An installment's status: the word (a tinted chip for เลยกำหนด / ถึงกำหนด, else a dot + word) and the
- *  line under it ("รับ 19 ต.ค. · RC-2569-118", "รับเกินแผน 35,500", "78,000 จาก 80,250", "ครบกำหนด 11 ต.ค.", …). */
+ *  line under it ("รับ 19 ต.ค. | RC-2569-118", "รับเกินแผน 35,500", "78,000 จาก 80,250", "ครบกำหนด 11 ต.ค.", …). */
 export function lineStatusView(l: LineView, today: string): { kind: StatusKind | 'muted'; word: string; chip: boolean; sub: string } {
   const by = (kind: StatusKind | 'muted', word: string, sub: string, chip = false) => ({ kind, word, chip, sub });
   switch (l.status) {
@@ -329,9 +329,9 @@ export function lineStatusView(l: LineView, today: string): { kind: StatusKind |
         l.doc ? 'จากเอกสาร ' + (l.doc.docNo || KIND_TH[l.doc.kind]) + (l.hand ? ' และบันทึกเอง' : '') : 'บันทึกเอง',
         l.got < l.amt ? fmtMoney(l.got) + ' (ถือว่าครบ)' : '',
         overPlan(l) ? 'รับเกินแผน ' + fmtMoney(overPlan(l)) : '',
-      ].filter(Boolean).join(' · '));
+      ].filter(Boolean).join(' | '));
     case 'part':
-      return by('warn', PAY_STATUS_TH.part, `${fmtMoney(l.got)} จาก ${fmtMoney(l.amt)}` + (l.lateDays ? ` · เลยกำหนด ${l.lateDays} วัน` : ''));
+      return by('warn', PAY_STATUS_TH.part, `${fmtMoney(l.got)} จาก ${fmtMoney(l.amt)}` + (l.lateDays ? ` | เลยกำหนด ${l.lateDays} วัน` : ''));
     case 'late':
       return by('bad', `เลยกำหนด ${l.lateDays} วัน`, 'ครบกำหนด ' + dmTh(l.due), true);
     case 'due':
@@ -357,7 +357,7 @@ const fig = (kind: FigView['kind'], word: string, title = '', doc: DealDoc | nul
 /** A document backing a figure: confirmed by it, or kept against it. */
 export function docFig(doc: DealDoc, what = 'ยอดที่ใช้'): FigView {
   const mm = docMismatch(doc), name = `${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''}`;
-  return mm ? fig('warn', 'ไม่ตรงเอกสาร', `${name}: ${mismatchText(mm.doc, mm.kept, what)}`, doc) : fig('ok', 'จากเอกสาร', `${name} · ${fmtMoney(doc.amount)} บาท`, doc);
+  return mm ? fig('warn', 'ไม่ตรงเอกสาร', `${name}: ${mismatchText(mm.doc, mm.kept, what)}`, doc) : fig('ok', 'จากเอกสาร', `${name} | ${fmtMoney(doc.amount)} บาท`, doc);
 }
 /** The Forecast: the quotation it comes from, a typed figure a newer quotation disagrees with, or typed. */
 export function fcFig(s: SalesState, d: Deal): FigView {
@@ -369,17 +369,17 @@ export function fcFig(s: SalesState, d: Deal): FigView {
   if (q) return q.amount === m.forecast ? docFig(q) : fig('warn', 'ไม่ตรงเอกสาร', `${KIND_TH[q.kind]}${q.docNo ? ' ' + q.docNo : ''}: ${mismatchText(q.amount!, m.forecast, 'Forecast ที่พิมพ์ไว้')}`, q);
   return fig('typed', 'พิมพ์เอง', 'Forecast พิมพ์เอง แนบใบเสนอราคาเพื่อตรวจยอด');
 }
-/** One document counted more than once: "INV2026090004 นับยอดซ้ำ 2 ครั้ง (PAY 61,730.77 · PAY ส่วนที่เหลือ 60,000 บาท)";
+/** One document counted more than once: "INV2026090004 นับยอดซ้ำ 2 ครั้ง (PAY 61,730.77 | PAY ส่วนที่เหลือ 60,000 บาท)";
  *  `step` names a stored stage as the deal's steps do (stepCode: PAY1 of a deal without a plan is "PAY"). */
 export function dupText(gr: DealDoc[], step: (stage: string) => string = (p) => p) {
   const x = gr[gr.length - 1], name = x.docNo || x.name;
-  return `${name} นับยอดซ้ำ ${gr.length} ครั้ง (${gr.map((y) => `${(y.stage && step(y.stage)) || 'ไม่ระบุขั้น'} ${fmtMoney(y.amount)}`).join(' · ')} บาท)`;
+  return `${name} นับยอดซ้ำ ${gr.length} ครั้ง (${gr.map((y) => `${(y.stage && step(y.stage)) || 'ไม่ระบุขั้น'} ${fmtMoney(y.amount)}`).join(' | ')} บาท)`;
 }
 /** The Actual: one document counted twice first, then its documents (one that disagrees comes first), what
  *  was received by hand, or typed. */
 export function acFig(s: SalesState, d: Deal): FigView {
   const dup = dupCounted(s, d)[0];
-  if (dup) return fig('warn', 'นับซ้ำ', dupText(dup, (p) => stepCode(s, d, p, todayISO())) + ' · ตั้งใบที่ซ้ำเป็น "ไม่นับยอด"', dup[dup.length - 1]);
+  if (dup) return fig('warn', 'นับซ้ำ', dupText(dup, (p) => stepCode(s, d, p, todayISO())) + ' | ตั้งใบที่ซ้ำเป็น "ไม่นับยอด"', dup[dup.length - 1]);
   const m = dealMoney(s, d);
   const docs = docsOf(s, d.id).filter((x) => x.target === 'actual' && x.amount != null);
   const bad = docs.filter((x) => docMismatch(x));
@@ -417,12 +417,12 @@ export function stageFig(s: SalesState, d: Deal, p: string): { doc: DealDoc; sum
 /** How a won member of a joint quotation is paid (its PAY stages, next step and closing row say it). */
 export const JOINT_PAID = 'ชำระผ่านใบเสนอราคาร่วม';
 /** The closing card's title (panel, table closing row, phone card). */
-export const CLOSE_TITLE = 'ปิดงาน · ย้ายงานที่จบแล้วไปแท็บ “ปิดงาน”';
+export const CLOSE_TITLE = 'ปิดงาน | ย้ายงานที่จบแล้วไปแท็บ “ปิดงาน”';
 /**
  * Where a deal stands toward ปิดงาน: `state` none (no result yet), no, plan (won, installments of the
  * plan left), pays (won, PAY steps left, no plan), done (won and received: every deal has a PAY step); the
  * closing card's `text`; `hint` for the table's closing row ("ปิดได้เมื่อรับ PAY2", "รอผลการขาย"; '' when ready:
- * the button shows); `waitFor` the installments left (their ids); `progress` = "รับแล้ว 50% · เหลือ 53,500" on the
+ * the button shows); `waitFor` the installments left (their ids); `progress` = "รับแล้ว 50% | เหลือ 53,500" on the
  * plan total, else the Forecast.
  * `ro`: an account that can only read gets where it stands, without the steps it has no buttons for.
  */
@@ -438,7 +438,7 @@ export function closingView(s: SalesState, d: Deal, today: string, ro = false, t
     const h = s.deals[jointHeadOf(s, d.id)], P = h ? payState(s, h, today).plan : null, hr = h ? dealResult(s, h) : '';
     const progress = P && P.total ? { pct: Math.min(100, Math.round((P.got / P.total) * 100)), got: P.got, base: P.total, left: Math.max(0, P.total - P.got) } : null;
     const own = r === 'YES' ? 'ได้งานแล้ว' : r === 'NO' ? 'ไม่ได้งาน (ถอนตัว)' : 'ยังไม่มีผลของบริษัทนี้';
-    const lead = ready ? `${own} · ${hr === 'NO' ? 'ผู้จ่ายตอบว่าไม่ได้งาน' : 'ผู้จ่ายชำระครบแล้ว'}` : `${own} · ${JOINT_PAID}${P ? ` · ผู้จ่ายชำระ ${P.paidN} จาก ${P.n} งวด` : ''}`;
+    const lead = ready ? `${own} | ${hr === 'NO' ? 'ผู้จ่ายตอบว่าไม่ได้งาน' : 'ผู้จ่ายชำระครบแล้ว'}` : `${own} | ${JOINT_PAID}${P ? ` | ผู้จ่ายชำระ ${P.paidN} จาก ${P.n} งวด` : ''}`;
     const fill = r !== 'YES' && r !== 'NO' && (ready || hr === 'YES') ? ` บริษัทที่ยังไม่มีผลจะได้ผลตามผู้จ่าย` : '';
     const rest = ro ? '' : ready ? ` ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม${fill}` : ` ปิดงานพร้อมกันทั้งใบเสนอราคาร่วมเมื่อผู้จ่ายชำระครบ${fill}`;
     return { ready, state: 'joint', text: lead + rest, lead, hint: ready ? '' : hr === 'YES' ? 'ปิดได้เมื่อผู้จ่ายชำระครบ' : 'รอผลจากผู้จ่าย', waitFor: [], progress };
@@ -450,21 +450,21 @@ export function closingView(s: SalesState, d: Deal, today: string, ro = false, t
   const progress = base ? { pct: Math.min(100, Math.round((got / base) * 100)), got, base, left: Math.max(0, base - got) } : null;
   const left = ps.left, codes = left.map((p) => stepCode(s, d, p, today)).join(', '), hint = left.length ? 'ปิดได้เมื่อรับ ' + codes : '';
   const out = (state: ClosingView['state'], text: string): ClosingView => ({ ready, state, text, hint, waitFor: left, progress });
-  if (P && left.length) return out('plan', `ได้งานแล้ว · รับ ${P.paidN} จาก ${P.n} งวดตามแผน${ro ? '' : ' เมื่อรับครบทุกงวด ระบบจะชวนให้ปิดงาน'}`);
-  if (left.length && ps.pays.length === 1) return out('pays', `ได้งานแล้ว · ยังไม่ได้รับชำระ${ro ? '' : ` เมื่อแนบใบเสร็จที่ ${codes} ระบบจะชวนให้ปิดงาน`}`);
+  if (P && left.length) return out('plan', `ได้งานแล้ว | รับ ${P.paidN} จาก ${P.n} งวดตามแผน${ro ? '' : ' เมื่อรับครบทุกงวด ระบบจะชวนให้ปิดงาน'}`);
+  if (left.length && ps.pays.length === 1) return out('pays', `ได้งานแล้ว | ยังไม่ได้รับชำระ${ro ? '' : ` เมื่อแนบใบเสร็จที่ ${codes} ระบบจะชวนให้ปิดงาน`}`);
   // no plan, its PAY step done but not known to be paid in full: the rest of it (dealSteps `rest`)
   const rest = !P && left.length === 1 ? (t || dealSteps(s, d, today)).steps.find((v) => v.rest && v.id === left[0]) : undefined;
   if (rest) {
     // (a session without ดูยอดเงิน cannot tell what came in: the rest is still to record)
-    const lead = rest.short == null ? 'ได้งานแล้ว · รอบันทึกรับส่วนที่เหลือ' : `ได้งานแล้ว · ${m.actual == null ? 'ยังไม่มียอดที่รับ (Actual) ' : ''}ค้างรับ ${fmtMoney(rest.short)} บาท`;
+    const lead = rest.short == null ? 'ได้งานแล้ว | รอบันทึกรับส่วนที่เหลือ' : `ได้งานแล้ว | ${m.actual == null ? 'ยังไม่มียอดที่รับ (Actual) ' : ''}ค้างรับ ${fmtMoney(rest.short)} บาท`;
     const how = m.actual == null && rest.short != null ? 'แนบใบเสร็จหรือใส่ยอด Actual' : 'แนบใบเสร็จของส่วนที่เหลือ';
     return { ...out('pays', lead + (ro ? '' : ` เมื่อ${how} ระบบจะชวนให้ปิดงาน`)), hint: 'ปิดได้เมื่อรับส่วนที่เหลือ', lead };
   }
-  if (left.length) return out('pays', `ได้งานแล้ว · รับชำระ ${ps.paid.length} จาก ${ps.pays.length} งวด${ro ? '' : ` เมื่อแนบเอกสาร ${codes} ระบบจะชวนให้ปิดงาน`}`);
+  if (left.length) return out('pays', `ได้งานแล้ว | รับชำระ ${ps.paid.length} จาก ${ps.pays.length} งวด${ro ? '' : ` เมื่อแนบเอกสาร ${codes} ระบบจะชวนให้ปิดงาน`}`);
   // every installment in, but a document counted twice (Actual says "นับซ้ำ"): counted once first, no "100%"
   const dup = dupCounted(s, d)[0];
   if (dup) {
-    const lead = `ได้งานแล้ว · ${KIND_TH[dup[0].kind].split(' / ')[0]} ${dup[0].docNo || dup[0].name} นับซ้ำ ${dup.length} ครั้ง`;
+    const lead = `ได้งานแล้ว | ${KIND_TH[dup[0].kind].split(' / ')[0]} ${dup[0].docNo || dup[0].name} นับซ้ำ ${dup.length} ครั้ง`;
     return { ready, state: 'dup', text: lead + (ro ? '' : ' ให้นับครั้งเดียวก่อน แล้วระบบจะชวนให้ปิดงาน'), hint: DUP_HINT, waitFor: [], progress: null, lead };
   }
   return out('done', `ได้งานและรับชำระครบทุกงวด${P ? 'ตามแผน' : ''}แล้ว${ro ? ' พร้อมปิดงาน' : ' ปิดงานเพื่อย้ายไปแท็บ “ปิดงาน” ยอด Forecast / Actual ยังนับในสรุปปีเหมือนเดิม'}`);

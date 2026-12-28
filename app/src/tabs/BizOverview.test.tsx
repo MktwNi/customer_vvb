@@ -150,7 +150,7 @@ describe('one set of figures', () => {
 
   it('counts each job in one state: the lines and the steps come to the total', () => {
     expect(kpi(h(), 'งานทั้งหมดปี 2569')).toBe('7งาน');
-    expect(words(h())).toContain('เสนอขาย 1 · กำลังทำ 1 เสร็จแล้ว 2 · ไม่ได้งาน 3');
+    expect(words(h())).toContain('เสนอขาย 1 | กำลังทำ 1 เสร็จแล้ว 2 | ไม่ได้งาน 3');
     const steps = ['ติดต่อประสานงาน', 'ส่งใบเสนอราคา', 'ติดตามผล', 'ได้งาน รอชำระเงิน', 'ชำระเงิน', 'ไม่ได้งาน'].map((l) => n(cell(h(), l)));
     expect(steps).toEqual([0, 1, 0, 0, 3, 3]);
     // the payer of a joint quotation is not a job: its companies are
@@ -185,7 +185,7 @@ describe('what an account may see', () => {
     expect(kpi(h, 'ทำงานให้แล้ว')).toBe('2บริษัท');
     expect(h.match(/ทำงานให้แล้ว/g)).toHaveLength(1);
     expect(sec(h, 'bz-b-top')).toBe('ผู้ปิดการขายได้มากที่สุด ค คนที่หนึ่ง จากทั้งหมด 3 งาน ปิดการขายได้ 2 งาน คนที่สอง 1 งาน จากทั้งหมด 4 งาน');
-    expect(sec(h, 'bz-b-res')).toMatch(/Company J1 20 ต.ค. · VVB-CFP · คนที่หนึ่ง/);
+    expect(sec(h, 'bz-b-res')).toMatch(/Company J1 20 ต.ค. \| VVB-CFP \| คนที่หนึ่ง/);
     expect(h).not.toContain('bz-b-fc');
   });
 
@@ -225,8 +225,8 @@ describe('what an account may see', () => {
   });
 
   it('says what it left out for an account that may not see งานที่ปรึกษา or คอร์สอบรม', () => {
-    expect(words(routed(engine(['view.sales'])))).toContain('นับจาก Sales Tracker แต่ละงานนับครั้งเดียว · บัญชีนี้ยังไม่มีสิทธิ์ดูงานที่ปรึกษาและคอร์สอบรม จึงไม่ได้นับ');
-    expect(words(routed(engine(['view.sales', 'cs.view'])))).toContain('นับจาก Sales Tracker และงานที่ปรึกษา แต่ละงานนับครั้งเดียว · บัญชีนี้ยังไม่มีสิทธิ์ดูคอร์สอบรม จึงไม่ได้นับ');
+    expect(words(routed(engine(['view.sales'])))).toContain('นับจาก Sales Tracker แต่ละงานนับครั้งเดียว | บัญชีนี้ยังไม่มีสิทธิ์ดูงานที่ปรึกษาและคอร์สอบรม จึงไม่ได้นับ');
+    expect(words(routed(engine(['view.sales', 'cs.view'])))).toContain('นับจาก Sales Tracker และงานที่ปรึกษา แต่ละงานนับครั้งเดียว | บัญชีนี้ยังไม่มีสิทธิ์ดูคอร์สอบรม จึงไม่ได้นับ');
     expect(words(routed(engine()))).toContain('นับจาก Sales Tracker งานที่ปรึกษา และคอร์สอบรม แต่ละงานนับครั้งเดียว ใบเสนอราคาร่วม');
     expect(routed(engine())).not.toContain('ยังไม่มีสิทธิ์');
   });
@@ -293,9 +293,9 @@ describe('with a filter', () => {
   it('in a period, the companies worked for are those whose job closed in it, and it says so', () => {
     expect(words(page())).toContain('ทำงานให้แล้ว 3 บริษัท ได้งานและปิดงานแล้ว');
     const h = page({ worked: { n: 1, sub: workCardSub(4, true) } });
-    expect(words(h)).toContain('ทำงานให้แล้ว 1 บริษัท ได้งานและปิดในไตรมาส 4 · ไม่นับซ้ำ');
+    expect(words(h)).toContain('ทำงานให้แล้ว 1 บริษัท ได้งานและปิดในไตรมาส 4 | ไม่นับซ้ำ');
     // on a phone the line breaks between words, never inside "ไตรมาส 4" or "ไม่นับซ้ำ"
-    expect(h).toContain('ปิดในไตรมาส\u00a04</span>\u00a0· <span class="bz-ph">ไม่นับซ้ำ</span>');
+    expect(h).toContain('ปิดในไตรมาส\u00a04</span>\u00a0| <span class="bz-ph">ไม่นับซ้ำ</span>');
   });
 });
 
@@ -316,7 +316,7 @@ describe('the names and the links open what they say', () => {
 
   it('the next appointment opens its company, today said in words, and the link the plan', () => {
     const { root, spies } = make();
-    expect(sec(html(<>{root}</>), 'bz-n-h')).toBe('นัดถัดไป เปิดแผนติดต่อ Company Q วันนี้ โทร · 10:00');
+    expect(sec(html(<>{root}</>), 'bz-n-h')).toBe('นัดถัดไป เปิดแผนติดต่อ Company Q วันนี้ โทร | 10:00');
     press(root, 'Company Q', 'bz-n-h');
     press(root, 'เปิดแผนติดต่อ');
     expect(spies.onCompany.mock.calls).toEqual([[108]]);
@@ -397,7 +397,7 @@ describe('the boxes of the old Dashboard', () => {
     const team = (n: number, ...more: Partial<Deal>[]) => sec(jobs(...Array.from({ length: n }, (_, i) => ({ resp: `คนที่ ${i + 1}`, actual: 9000 - i })), ...more), 'bz-b-top');
     expect(team(4)).toMatch(/คนที่ 2 8,999 .* คนที่ 4 8,997 ปิดได้ 1 จาก 1 งาน$/);
     expect(team(5)).toMatch(/คนที่ 3 8,998 ปิดได้ 1 จาก 1 งาน และอีก 2 คน$/);
-    expect(team(4, {}, { actual: 70 })).toMatch(/คนที่ 3 8,998 ปิดได้ 1 จาก 1 งาน และอีก 1 คน · ยังไม่ระบุชื่อ 2 งาน$/);
+    expect(team(4, {}, { actual: 70 })).toMatch(/คนที่ 3 8,998 ปิดได้ 1 จาก 1 งาน และอีก 1 คน \| ยังไม่ระบุชื่อ 2 งาน$/);
   });
 
   it('who sells the most is told by one measure: while nobody received anything, everyone\'s Forecast', () => {
@@ -440,8 +440,8 @@ describe('the boxes of the old Dashboard', () => {
   });
 
   it('the latest wins: the day, the service, what came in (or the Forecast, said to be one)', () => {
-    expect(sec(page(), 'bz-b-res')).toMatch(/ปิดการขายได้ล่าสุด และเงินที่รับแล้ว CB Company B 25 ต.ค. · VVB-CFO · 43,680 CJ Company J1 20 ต.ค. · VVB-CFP · 60,000 CJ Company J2 20 ต.ค. · VVB-CFP · 30,000$/);
-    expect(sec(jobs({ forecast: 5000 }), 'bz-b-res')).toMatch(/1 ธ.ค. · ไม่ระบุบริการ · Forecast 5,000$/);
+    expect(sec(page(), 'bz-b-res')).toMatch(/ปิดการขายได้ล่าสุด และเงินที่รับแล้ว CB Company B 25 ต.ค. \| VVB-CFO \| 43,680 CJ Company J1 20 ต.ค. \| VVB-CFP \| 60,000 CJ Company J2 20 ต.ค. \| VVB-CFP \| 30,000$/);
+    expect(sec(jobs({ forecast: 5000 }), 'bz-b-res')).toMatch(/1 ธ.ค. \| ไม่ระบุบริการ \| Forecast 5,000$/);
     expect(sec(jobs({}), 'bz-b-res')).toBe('ผลการขาย — Win rate ยังไม่มีงานที่รู้ผล ปิดได้ 0 ไม่ได้งาน 0 รอผล 1 ปิดการขายได้ล่าสุด ยังไม่มีงานที่ปิดได้');
   });
 

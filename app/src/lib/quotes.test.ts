@@ -72,8 +72,8 @@ describe('quotation versions', () => {
     expect(v.typed).toBe(true);
     expect(v.versions.map((x) => x.state)).toEqual(['old', 'last']);
     expect(v.head!.doc.id).toBe('v2');
-    expect(qtVerLabel(v.head!)).toBe('ฉบับที่ 2 · ล่าสุด');
-    expect(qtVerText(v.head!, v.typed)).toBe('9 ต.ค. 2569 · 182,970 บาท · Forecast พิมพ์เองทีหลัง');
+    expect(qtVerLabel(v.head!)).toBe('ฉบับที่ 2 | ล่าสุด');
+    expect(qtVerText(v.head!, v.typed)).toBe('9 ต.ค. 2569 | 182,970 บาท | Forecast พิมพ์เองทีหลัง');
     expect(qtDelText(v, d)).toBe('Forecast ที่พิมพ์ไว้ยังเหมือนเดิม');
     expect(salesStats(s, [d], TODAY).forecast).toBe(175000);
   });
@@ -108,18 +108,18 @@ describe('quotation versions', () => {
       { id: 'v2', amount: 182970, at: '2026-10-09T03:00:00.000Z', cAt: '2026-10-09T03:00:00.000Z', docDate: '2026-10-09' },
     ]);
     const v = qtView(s, d), [v1, v2] = v.versions;
-    expect(qtVerLabel(v2)).toBe('ฉบับที่ 2 · ใช้อยู่');
-    expect(qtVerLabel(v1)).toBe('ฉบับที่ 1 · ฉบับเดิม');
-    expect(qtVerText(v2, false)).toBe('9 ต.ค. 2569 · 182,970 บาท · นับเป็น Forecast');
-    expect(qtVerText(v1, false)).toBe('4 ต.ค. 2569 · 192,600 บาท · ไม่นับยอด');
-    expect(qtVerShort(v1)).toBe(`192,600 · ${dmTh('2026-10-04')} · ไม่นับยอด`);
+    expect(qtVerLabel(v2)).toBe('ฉบับที่ 2 | ใช้อยู่');
+    expect(qtVerLabel(v1)).toBe('ฉบับที่ 1 | ฉบับเดิม');
+    expect(qtVerText(v2, false)).toBe('9 ต.ค. 2569 | 182,970 บาท | นับเป็น Forecast');
+    expect(qtVerText(v1, false)).toBe('4 ต.ค. 2569 | 192,600 บาท | ไม่นับยอด');
+    expect(qtVerShort(v1)).toBe(`192,600 | ${dmTh('2026-10-04')} | ไม่นับยอด`);
     expect(qtFigWords(v, 'v2')).toEqual({ text: 'ฉบับที่ 2', title: 'จากเอกสาร QT-2569-014 ฉบับที่ 2 (ฉบับที่ 1 192,600 ไม่นับแล้ว)' });
     // one version: the table keeps the document number
     const one = world([{ id: 'v1', amount: 192600, at: '2026-10-04T03:00:00.000Z' }]);
     expect(qtFigWords(qtView(one.s, one.d), 'v1')).toBeNull();
     // no date on the document: the day it was attached
     const nd = world([{ id: 'v1', amount: null, target: 'none', at: '2026-10-04T03:00:00.000Z' }]);
-    expect(qtVerText(qtView(nd.s, nd.d).versions[0], false)).toBe('4 ต.ค. 2569 · ไม่ระบุยอด · ไม่นับยอด');
+    expect(qtVerText(qtView(nd.s, nd.d).versions[0], false)).toBe('4 ต.ค. 2569 | ไม่ระบุยอด | ไม่นับยอด');
   });
 
   it('compares a revision with the version it follows', () => {
@@ -136,8 +136,8 @@ describe('quotation versions', () => {
 describe('a quotation this account can\'t change', () => {
   it('says why: no แนบเอกสาร, or another person\'s deal under own-work-only', () => {
     expect(qtRoText(false, 'เอก')).toBe('บัญชีของคุณแนบหรือแก้ใบเสนอราคาไม่ได้');
-    expect(qtRoText(true, 'หมิว')).toBe('งานของ หมิว · บัญชีของคุณแก้ได้เฉพาะงานของตัวเอง');
-    expect(qtRoText(true, '')).toBe('งานของคนอื่น · บัญชีของคุณแก้ได้เฉพาะงานของตัวเอง');
+    expect(qtRoText(true, 'หมิว')).toBe('งานของ หมิว | บัญชีของคุณแก้ได้เฉพาะงานของตัวเอง');
+    expect(qtRoText(true, '')).toBe('งานของคนอื่น | บัญชีของคุณแก้ได้เฉพาะงานของตัวเอง');
   });
 });
 

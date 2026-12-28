@@ -69,8 +69,8 @@ export function recontactList(s: SalesState, deals: readonly Deal[]): Deal[] {
 /** A list row's words for its date: "ถึงกำหนดแล้ว" on or before today, else '' (the date itself is shown). */
 export const dueWords = (date: string, today: string) => (recontactDue(date, today) ? DUE_WORD : '');
 
-/** The card's line for a kept job: "เก็บไว้ติดตาม · ติดต่อใหม่ 6 ต.ค. 2570". */
-export const keptLine = (date: string) => `เก็บไว้ติดตาม · ติดต่อใหม่ ${isoTh(date)}`;
+/** The card's line for a kept job: "เก็บไว้ติดตาม | ติดต่อใหม่ 6 ต.ค. 2570". */
+export const keptLine = (date: string) => `เก็บไว้ติดตาม | ติดต่อใหม่ ${isoTh(date)}`;
 
 /** The years a new cycle may start in: the tracker's years and the next year, each once, in order, and only those
  *  after the job's own year (a new cycle is a later job, never a second one in the same year). */
@@ -138,4 +138,4 @@ export const cycleLogIdOf = (from: string, year: string, side: 'old' | 'next') =
  *  that is no longer there. */
 export const isCycleJob = (d: { id: string; year: string; from?: string }) => !!d.from && d.id === cycleIdOf(d.from, d.year);
 /** Why a new cycle's job cannot change its year (engine updateDeal and jointYearBlock, DealPanel). */
-export const CYCLE_YEAR_BLOCK = 'งานรอบใหม่ย้ายปีไม่ได้ · ถ้าเปิดผิดปี ให้ผู้ดูแลระบบลบงานนี้แล้วเปิดรอบใหม่ในปีที่ถูกต้อง';
+export const CYCLE_YEAR_BLOCK = 'งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบลบงานนี้แล้วเปิดรอบใหม่ในปีที่ถูกต้อง';

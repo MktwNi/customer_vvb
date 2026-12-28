@@ -121,7 +121,7 @@ export function useAttach() {
           { label: 'เลิกทำ', act: 'recvUndo', deal: d.id, k: x.stage, recv: x.undo, primary: !x.ready },
         ];
         if (x.ready) set({ slPrompt: d.id });
-        acts.say(recvToast(e.sales, dd, x.stage, x.amount, x.code) + (x.ready ? ' · รับครบทุกงวดแล้ว' : ''), { ms: 12000, acts: tacts });
+        acts.say(recvToast(e.sales, dd, x.stage, x.amount, x.code) + (x.ready ? ' | รับครบทุกงวดแล้ว' : ''), { ms: 12000, acts: tacts });
       },
     });
     return 'done';

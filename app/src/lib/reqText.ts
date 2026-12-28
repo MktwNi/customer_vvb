@@ -10,7 +10,7 @@ import { dtTh, isoTh } from './format';
 export type NameOf = (id: string) => string;
 
 const until = (u?: string) => (u ? ` ถึง ${isoTh(u)}` : '');
-/** "ดูค่าคอมมิชชั่น / สัดส่วนรายได้ · แนบเอกสาร" */
+/** "ดูค่าคอมมิชชั่น / สัดส่วนรายได้ | แนบเอกสาร" */
 export const asksWords = (c: CapAsk[] | undefined, max = 3) => listWords((c || []).map((x) => capPhrase(x.k)), max);
 
 /** The account menu's line for a pending request: "ขอเป็น หัวหน้าฝ่ายขาย ถึง 31 ม.ค. 2570". */

@@ -8,8 +8,8 @@
  *   quotation's money; a member company holds none of its own, so its card counts its part of the header's
  *   (the split every other money view uses, holdPart).
  * - ค่าใช้จ่าย = every expense recorded on the job, paid or not (a bill not paid yet is still a cost of the job),
- *   and the card's line is the owner's: "เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)" (เงินเข้า −
- *   all of them, `after`). Under it, with a bill not paid yet, the split "จ่ายแล้ว 29,000 · ค้างจ่าย 6,000" and
+ *   and the card's line is the owner's: "เงินเข้า 100,000 | ค่าใช้จ่าย 35,000 | คงเหลือ 65,000 (65%)" (เงินเข้า −
+ *   all of them, `after`). Under it, with a bill not paid yet, the split "จ่ายแล้ว 29,000 | ค้างจ่าย 6,000" and
  *   what is left counting the PAID ones only (`left`: received − paid), as Cashflow and สรุปผู้บริหาร count
  *   it, so the money views' figure for the same job and period is on the card too.
  * - A joint quotation's panel adds its member companies' expenses to the header's own: each expense belongs

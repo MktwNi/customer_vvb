@@ -135,7 +135,7 @@ describe('(a) a receipt is never the Forecast', () => {
     expect(formTarget(e.sales, deal(e, id), r, 'quotation', 'actual')).toBe('none');
     expect(formTarget(e.sales, deal(e, id), r, 'other', 'actual')).toBe('actual');
     // re-typed, the form says what saving does (it was said only while the type stayed the same)
-    expect(docFormNote(e.sales, deal(e, id), r, { kind: 'quotation', target: 'none', amount: 60000 })).toEqual({ text: 'เดิมรวมใน Actual · บันทึกแล้วจะไม่นับยอด · จะไม่มี Actual (เดิม 60,000 บาท)', warn: false });
+    expect(docFormNote(e.sales, deal(e, id), r, { kind: 'quotation', target: 'none', amount: 60000 })).toEqual({ text: 'เดิมรวมใน Actual | บันทึกแล้วจะไม่นับยอด | จะไม่มี Actual (เดิม 60,000 บาท)', warn: false });
   });
 });
 
@@ -193,11 +193,11 @@ describe('(b) one tap "รับเงินแล้ว" never records a planne
     return { e, id };
   }
 
-  it('refused with the reason, nothing written (the owner\'s "รับ 21 ต.ค. · 121,730.77 บันทึกเอง")', async () => {
+  it('refused with the reason, nothing written (the owner\'s "รับ 21 ต.ค. | 121,730.77 บันทึกเอง")', async () => {
     const { e, id } = await inflated();
     const r = recvPlan(e.sales, deal(e, id), 'PAY1', TODAY)!;
     expect(r.over).toEqual({ actual: 0, cap: 60000, extra: null, what: 'Forecast' });
-    expect(recvOverText(e.sales, deal(e, id), r)).toBe('ยังไม่ได้บันทึก PAY · แผนงวดนี้ 121,730.77 บาท มากกว่า Forecast ทั้งงาน 60,000 บาท · ถ้ายอดแผนผิด กด “แก้ไขแผน” ถ้ารับเงินเท่านี้จริง กด “แก้ยอด / วันที่”');
+    expect(recvOverText(e.sales, deal(e, id), r)).toBe('ยังไม่ได้บันทึก PAY | แผนงวดนี้ 121,730.77 บาท มากกว่า Forecast ทั้งงาน 60,000 บาท | ถ้ายอดแผนผิด กด “แก้ไขแผน” ถ้ารับเงินเท่านี้จริง กด “แก้ยอด / วันที่”');
     const before = pays(e, id);
     expect(receiveNow(e, id, 'PAY1', TODAY)).toBeNull();
     expect(pays(e, id)).toEqual(before);
@@ -234,8 +234,8 @@ describe('B3: a quotation version counted as Actual says so', () => {
     await revise(e, id);
     const v = qtView(e.sales, deal(e, id)), v1 = v.versions[0];
     expect(v1.doc.target).toBe('actual');
-    expect(qtVerText(v1, v.typed)).toBe('27 ก.ค. 2569 · 61,730.77 บาท · รวมใน Actual');
-    expect(qtVerShort(v1)).toBe(`61,730.77 · ${dmTh('2026-07-27')} · รวมใน Actual`);
+    expect(qtVerText(v1, v.typed)).toBe('27 ก.ค. 2569 | 61,730.77 บาท | รวมใน Actual');
+    expect(qtVerShort(v1)).toBe(`61,730.77 | ${dmTh('2026-07-27')} | รวมใน Actual`);
     expect(qtVerText(v.versions[1], v.typed)).toContain('นับเป็น Forecast');
     expect(targetWrong(v1.doc)).toBe('actual');
     expect(money(e, id)).toMatchObject({ forecast: 60000, actual: 121730.77 });
@@ -257,7 +257,7 @@ describe('a hand receipt kept on top ("นับเพิ่ม") is named when 
     const d = deal(e, id), entry = panelEntry(e.sales, d, 'PAY1', TODAY);
     const p = attachPlan(e.sales, d, entry, { facts: fx, name: RNAME, size: RSIZE }, {}, TODAY);
     expect(p.notice?.tag).toBe('ใบซ้ำ');
-    expect(p.notice?.text).toBe('ใบเสร็จ INV2026090004 นับไว้แล้วที่ขั้น PAY 61,730.77 บาท · บันทึกครั้งนี้นับแทนเป็น 60,000 บาท ไม่นับซ้ำ · เงินที่บันทึกเองไว้ 60,000 บาท (20 ต.ค. 2569) ยังนับเพิ่มอยู่');
+    expect(p.notice?.text).toBe('ใบเสร็จ INV2026090004 นับไว้แล้วที่ขั้น PAY 61,730.77 บาท | บันทึกครั้งนี้นับแทนเป็น 60,000 บาท ไม่นับซ้ำ | เงินที่บันทึกเองไว้ 60,000 บาท (20 ต.ค. 2569) ยังนับเพิ่มอยู่');
     expect(p.after).toContain('Actual จาก 121,730.77 เป็น 120,000 บาท');
     // and what is saved is what it says
     await e.attachDoc(id, file(RNAME, RSIZE), p.save!);
@@ -284,14 +284,14 @@ describe('the owner\'s deal today, set right on this build', () => {
     // the receipt's form, picked first: it says PAY would be part-paid by the plan of 121,730.77
     const r0 = docsOf(e.sales, id).find((z) => targetWrong(z))!;
     expect(docFormNote(e.sales, deal(e, id), r0, { kind: 'receipt', target: 'actual', amount: 60000 })).toEqual({
-      text: 'เดิมนับเป็น Forecast · บันทึกแล้วจะรวมใน Actual · Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026070022 · Actual จาก 121,730.77 เป็น 60,000 บาท · PAY จะค้างรับ 61,730.77 บาท (แผน 121,730.77 บาท) · ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”',
+      text: 'เดิมนับเป็น Forecast | บันทึกแล้วจะรวมใน Actual | Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026070022 | Actual จาก 121,730.77 เป็น 60,000 บาท | PAY จะค้างรับ 61,730.77 บาท (แผน 121,730.77 บาท) | ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”',
       warn: true,
     });
     // the fix: 1 แก้ไขแผน PAY 60,000; 2 the receipt card → its form's choice (Actual)
     at('2026-10-21T03:00:00Z');
     e.setPlan(id, [{ stage: 'PAY1', amt: 60000, pct: null, due: '', rel: null, how: 'transfer', howT: '', note: '' }]);
     // with the plan set right first, nothing is left owed: the form does not say so
-    expect(docFormNote(e.sales, deal(e, id), r0, { kind: 'receipt', target: 'actual', amount: 60000 })!.text).toBe('เดิมนับเป็น Forecast · บันทึกแล้วจะรวมใน Actual · Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026070022 · Actual ยังเป็น 60,000 บาท');
+    expect(docFormNote(e.sales, deal(e, id), r0, { kind: 'receipt', target: 'actual', amount: 60000 })!.text).toBe('เดิมนับเป็น Forecast | บันทึกแล้วจะรวมใน Actual | Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026070022 | Actual ยังเป็น 60,000 บาท');
     // the note the tap filled in follows the plan: PAY no longer reads 121,730.77 (and is hidden as the tap's own)
     expect(stepOf(e.sales, id, 'PAY1')).toEqual({ d: TODAY, n: 'รับชำระแล้ว 60,000 บาท · โอน' });
     expect(stepOf(e.sales, id, 'PAY1').n).toBe(paidNote(e.sales.pays[`${id}/PAY1`]));
@@ -391,7 +391,7 @@ describe('the card form never moves money unasked (review of f11683a)', () => {
     expect(formTarget(e.sales, deal(e, id), iv)).toBe('forecast');
     expect(docFormNote(e.sales, deal(e, id), iv, { kind: 'invoice', target: 'forecast', amount: 107000 })).toEqual({ text: 'ยังนับเป็น Forecast ตามเดิม', warn: true });
     // choosing Actual says the Forecast goes (it was dropped from the note before)
-    expect(docFormNote(e.sales, deal(e, id), iv, { kind: 'invoice', target: 'actual', amount: 107000 })!.text).toBe('เดิมนับเป็น Forecast · บันทึกแล้วจะรวมใน Actual · จะไม่มี Forecast (เดิม 107,000 บาท) · Actual จะเป็น 107,000 บาท');
+    expect(docFormNote(e.sales, deal(e, id), iv, { kind: 'invoice', target: 'actual', amount: 107000 })!.text).toBe('เดิมนับเป็น Forecast | บันทึกแล้วจะรวมใน Actual | จะไม่มี Forecast (เดิม 107,000 บาท) | Actual จะเป็น 107,000 บาท');
     at('2026-10-21T03:00:00Z');
     saveAsOpened(e, id, iv, 'IV-2569-077/1');
     expect(fig(e, id)).toEqual({ forecast: 107000, from: 'IV-2569-077/1', actual: null });
@@ -408,7 +408,7 @@ describe('the card form never moves money unasked (review of f11683a)', () => {
     expect(fig(e, id)).toEqual({ forecast: 61730.77, from: 'BL2026080006', actual: 60000 });
     expect(formTarget(e.sales, deal(e, id), iv)).toBe('none');
     expect(docFormNote(e.sales, deal(e, id), iv, { kind: 'invoice', target: 'none', amount: 61730.77 })).toEqual({
-      text: 'เดิมนับเป็น Forecast · บันทึกแล้วจะไม่นับยอด · Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026080001 แทน 61,730.77 บาท · Actual ยังเป็น 60,000 บาท',
+      text: 'เดิมนับเป็น Forecast | บันทึกแล้วจะไม่นับยอด | Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026080001 แทน 61,730.77 บาท | Actual ยังเป็น 60,000 บาท',
       warn: true,
     });
     // Actual chosen by hand: the doubled figure is said before saving
@@ -425,7 +425,7 @@ describe('the card form never moves money unasked (review of f11683a)', () => {
     await e.attachDoc(id, file('BL2026080007.pdf', 6100), { kind: 'invoice', amount: 60000, target: 'forecast', basis: 'total', detected: 60000, docNo: 'BL2026080007', docDate: '2026-08-25', stage: 'PAY1' });
     const iv = doc(e, id, 'BL2026080007');
     expect(formTarget(e.sales, deal(e, id), iv)).toBe('actual');
-    expect(docFormNote(e.sales, deal(e, id), iv, { kind: 'invoice', target: 'actual', amount: 60000 })!.text).toBe('เดิมนับเป็น Forecast · บันทึกแล้วจะรวมใน Actual · Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026080001 · Actual จะเป็น 60,000 บาท');
+    expect(docFormNote(e.sales, deal(e, id), iv, { kind: 'invoice', target: 'actual', amount: 60000 })!.text).toBe('เดิมนับเป็น Forecast | บันทึกแล้วจะรวมใน Actual | Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026080001 | Actual จะเป็น 60,000 บาท');
     saveAsOpened(e, id, iv, 'BL2026080007');
     expect(fig(e, id)).toEqual({ forecast: 60000, from: 'QT2026080001', actual: 60000 });
   });
@@ -438,9 +438,9 @@ describe('the card form never moves money unasked (review of f11683a)', () => {
     expect(fig(e, id)).toEqual({ forecast: 60000, from: 'QT2026080001', actual: 64200 });
     expect(targetWrong(q)).toBe('actual');
     expect(formTarget(e.sales, deal(e, id), q)).toBe('none');
-    expect(docFormNote(e.sales, deal(e, id), q, { kind: 'quotation', target: 'none', amount: 64200 })!.text).toBe('เดิมรวมใน Actual · บันทึกแล้วจะไม่นับยอด · จะไม่มี Actual (เดิม 64,200 บาท)');
+    expect(docFormNote(e.sales, deal(e, id), q, { kind: 'quotation', target: 'none', amount: 64200 })!.text).toBe('เดิมรวมใน Actual | บันทึกแล้วจะไม่นับยอด | จะไม่มี Actual (เดิม 64,200 บาท)');
     // Forecast chosen by hand: the replaced figure is named
-    expect(docFormNote(e.sales, deal(e, id), q, { kind: 'quotation', target: 'forecast', amount: 64200 })!.text).toBe('เดิมรวมใน Actual · บันทึกแล้วจะนับเป็น Forecast · Forecast จะเป็น 64,200 บาท จากใบเสนอราคา QT2026080009 แทน 60,000 บาท · จะไม่มี Actual (เดิม 64,200 บาท)');
+    expect(docFormNote(e.sales, deal(e, id), q, { kind: 'quotation', target: 'forecast', amount: 64200 })!.text).toBe('เดิมรวมใน Actual | บันทึกแล้วจะนับเป็น Forecast | Forecast จะเป็น 64,200 บาท จากใบเสนอราคา QT2026080009 แทน 60,000 บาท | จะไม่มี Actual (เดิม 64,200 บาท)');
     at('2026-10-21T03:00:00Z');
     saveAsOpened(e, id, q, 'QT2026080009');
     expect(fig(e, id)).toEqual({ forecast: 60000, from: 'QT2026080001', actual: null });
@@ -478,7 +478,7 @@ describe('the card form never moves money unasked (review of f11683a)', () => {
     const r = rcpt(e, id, 60000), t1 = formTarget(e.sales, deal(e, id), r, 'quotation', formTarget(e.sales, deal(e, id), r));
     expect(t1).toBe('none');
     expect(formTarget(e.sales, deal(e, id), r, 'other', t1)).toBe('none');
-    expect(docFormNote(e.sales, deal(e, id), r, { kind: 'other', target: 'none', amount: 60000 })!.text).toBe('เดิมนับเป็น Forecast · บันทึกแล้วจะไม่นับยอด · Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026070022');
+    expect(docFormNote(e.sales, deal(e, id), r, { kind: 'other', target: 'none', amount: 60000 })!.text).toBe('เดิมนับเป็น Forecast | บันทึกแล้วจะไม่นับยอด | Forecast จะเป็น 60,000 บาท จากใบเสนอราคา QT2026070022');
   });
 
   it('a receipt counted as the Forecast while money is in already: Actual only when it would not go past the Forecast', async () => {

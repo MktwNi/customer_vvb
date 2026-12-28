@@ -1,6 +1,6 @@
 /**
  * Service types (ประเภทบริการ) on แผนติดต่อ: which of our services a company being contacted is about, read
- * from the Services of its Sales Tracker jobs. Six types (CFO · CFP · ที่ปรึกษา · ทวนสอบ · แพลตฟอร์ม · T-VER,
+ * from the Services of its Sales Tracker jobs. Six types (CFO | CFP | ที่ปรึกษา | ทวนสอบ | แพลตฟอร์ม | T-VER,
  * the customer types designed earlier, with their validated colours and service lists), "อื่นๆ" for a service
  * none of them lists (Course Training, CF-EVENT, a name an admin added) and "ยังไม่ระบุประเภท" for a company
  * with no job (followed only) or whose jobs list no service.
@@ -171,13 +171,13 @@ export const chipVars = (id: SvcTypeId): CSSProperties => {
   const t = svcType(id);
   return { '--k': t.ink, '--kb': t.tint } as CSSProperties;
 };
-/** A chip's tooltip: "ประเภทบริการ ทวนสอบ · จาก Services VVB ของงานปี 2568". The year is said when the types
+/** A chip's tooltip: "ประเภทบริการ ทวนสอบ | จาก Services VVB ของงานปี 2568". The year is said when the types
  *  come from another year than the tracker's. */
 export function chipTitle(id: SvcTypeId, ct?: Pick<CustTypes, 'why' | 'from' | 'year'>): string {
   const t = svcType(id);
-  if (id === 'none') return `${SVC_TYPE_LABEL} · ${t.n} · ${t.d}`;
+  if (id === 'none') return `${SVC_TYPE_LABEL} | ${t.n} | ${t.d}`;
   const sv = ct?.why[id];
-  return `${SVC_TYPE_LABEL} ${t.n}${sv?.length ? ` · จาก Services ${sv.join(', ')}` : ` · ${t.d}`}${ct?.from === 'other' && ct.year ? ` ของงานปี ${ct.year}` : ''}`;
+  return `${SVC_TYPE_LABEL} ${t.n}${sv?.length ? ` | จาก Services ${sv.join(', ')}` : ` | ${t.d}`}${ct?.from === 'other' && ct.year ? ` ของงานปี ${ct.year}` : ''}`;
 }
 
 // ------------------------------------------------------------------ the calendar's legend and filter

@@ -117,7 +117,7 @@ describe('deal status words (dot + word + one grey line)', () => {
     expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'รอผู้บริหารอนุมัติ' } })).toEqual(['warn', 'รอผล', 'รอผู้บริหารอนุมัติ', false]);
     expect(w(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 })).toEqual(['ok', 'ได้งาน', 'รับแล้ว 1/2 งวด', false]);
     // no plan: a single PAY; recorded, it is paid when no amount says less came in
-    expect(w({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toEqual(['ok', 'ได้งาน · รับครบ', 'พร้อมปิดงาน', true]);
+    expect(w({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toEqual(['ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
     {
       const { S, d } = one({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } });
       d.forecast = 250000;
@@ -125,7 +125,7 @@ describe('deal status words (dot + word + one grey line)', () => {
       expect(statusView(S, d, TODAY)).toMatchObject({ word: 'ได้งาน', sub: 'รอชำระเงิน', ready: false });
     }
     expect(w(YES)).toEqual(['ok', 'ได้งาน', 'รอชำระเงิน', false]);
-    expect(w(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['ok', 'ได้งาน · รับครบ', 'พร้อมปิดงาน', true]);
+    expect(w(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
     expect(w(YES, {}, {}, ['CALL1', 'CLOSED DEAL'])).toEqual(['ok', 'ได้งาน', 'รอชำระเงิน', false]); // every deal has a PAY step
     expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toEqual(['closed', 'ไม่ได้งาน', 'พร้อมปิดงาน', true]);
     const { S, d } = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } });
@@ -202,17 +202,17 @@ describe('installment words', () => {
       const r = lineStatusView(l, TODAY);
       return [r.kind, r.word, r.chip, r.sub];
     };
-    expect(v('PAY1')).toEqual(['ok', 'รับแล้ว', false, 'รับ 19 ก.ย. · จากเอกสาร RC-0']);
+    expect(v('PAY1')).toEqual(['ok', 'รับแล้ว', false, 'รับ 19 ก.ย. | จากเอกสาร RC-0']);
     expect(v('PAY2')).toEqual(['warn', 'รับบางส่วน', false, '78,000 จาก 80,250']);
     expect(v('PAY3')).toEqual(['bad', 'เลยกำหนด 4 วัน', true, 'ครบกำหนด 4 ต.ค.']);
     expect(v('PAY4')).toEqual(['warn', 'ถึงกำหนด 3 วัน', true, 'ครบกำหนด 11 ต.ค.']);
     expect(v('PAY5')).toEqual(['neutral', 'รอชำระ', false, 'อีก 12 วัน']);
     expect(v('PAY6')).toEqual(['neutral', 'รอชำระ', false, 'ยังไม่กำหนดวัน']);
-    expect(v('PAY7')).toEqual(['ok', 'รับแล้ว', false, 'รับ 5 ต.ค. · บันทึกเอง · 19,400 (ถือว่าครบ)']);
+    expect(v('PAY7')).toEqual(['ok', 'รับแล้ว', false, 'รับ 5 ต.ค. | บันทึกเอง | 19,400 (ถือว่าครบ)']);
     // the document's figure used over the plan: what came in beyond it shows
-    expect(v('PAY8')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. · จากเอกสาร RC-2 · รับเกินแผน 35,500']);
+    expect(v('PAY8')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. | จากเอกสาร RC-2 | รับเกินแผน 35,500']);
     // part by hand, the rest by receipt
-    expect(v('PAY9')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. · จากเอกสาร RC-3 และบันทึกเอง']);
+    expect(v('PAY9')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. | จากเอกสาร RC-3 และบันทึกเอง']);
     const draft = one({}, { PAY1: { amt: 1, rel: 45 } });
     expect(lineStatusView(planOf(draft.S, draft.d, TODAY)!.lines[0], TODAY)).toMatchObject({ kind: 'neutral', word: 'แผน', sub: '45 วันหลังได้งาน' });
     const no = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } }, { PAY1: { amt: 1 } });
@@ -220,7 +220,7 @@ describe('installment words', () => {
   });
   it('terms, relative due dates and the plan against the Forecast', () => {
     expect([relText({ rel: null }), relText({ rel: 0 }), relText({ rel: 30 }), relText({ rel: -7 })]).toEqual(['', 'เมื่อได้งาน', '30 วันหลังได้งาน', '7 วันก่อนได้งาน']);
-    expect(lineMeta(pay({ pct: 50, note: 'เมื่อส่งรายงาน CFO ฉบับสมบูรณ์' }))).toBe('50% · โอน · เมื่อส่งรายงาน CFO ฉบับสมบูรณ์');
+    expect(lineMeta(pay({ pct: 50, note: 'เมื่อส่งรายงาน CFO ฉบับสมบูรณ์' }))).toBe('50% | โอน | เมื่อส่งรายงาน CFO ฉบับสมบูรณ์');
     expect(lineMeta(pay({ how: 'other', howT: 'หักกลบหนี้' }))).toBe('อื่นๆ หักกลบหนี้');
     expect(lineMeta(pay({ how: '' }))).toBe('');
     expect([diffText({ base: null, diff: null }), diffText({ base: 1, diff: 0 }), diffText({ base: 1, diff: -7000 }), diffText({ base: 1, diff: 7000 })]).toEqual([
@@ -261,24 +261,24 @@ describe('closing', () => {
     expect(c({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toMatchObject({ ready: true, state: 'no', hint: '' });
     const plan = c(YES, { PAY1: { amt: 53500 }, PAY2: { amt: 53500 } }, { PAY1: 53500 });
     expect(plan).toMatchObject({ ready: false, state: 'plan', hint: 'ปิดได้เมื่อรับ PAY2', waitFor: ['PAY2'], progress: { pct: 50, got: 53500, base: 107000, left: 53500 } });
-    expect(plan.text).toBe('ได้งานแล้ว · รับ 1 จาก 2 งวดตามแผน เมื่อรับครบทุกงวด ระบบจะชวนให้ปิดงาน');
+    expect(plan.text).toBe('ได้งานแล้ว | รับ 1 จาก 2 งวดตามแผน เมื่อรับครบทุกงวด ระบบจะชวนให้ปิดงาน');
     {
       const { S, d } = one({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } });
       d.forecast = 250000;
       d.actual = 125000; // paid in part, no plan: the rest of it (stored at PAY2), never "งวด 2 of 2"
       expect(closingView(S, d, TODAY)).toMatchObject({
-        ready: false, state: 'pays', hint: 'ปิดได้เมื่อรับส่วนที่เหลือ', waitFor: ['PAY2'], lead: 'ได้งานแล้ว · ค้างรับ 125,000 บาท',
-        text: 'ได้งานแล้ว · ค้างรับ 125,000 บาท เมื่อแนบใบเสร็จของส่วนที่เหลือ ระบบจะชวนให้ปิดงาน',
+        ready: false, state: 'pays', hint: 'ปิดได้เมื่อรับส่วนที่เหลือ', waitFor: ['PAY2'], lead: 'ได้งานแล้ว | ค้างรับ 125,000 บาท',
+        text: 'ได้งานแล้ว | ค้างรับ 125,000 บาท เมื่อแนบใบเสร็จของส่วนที่เหลือ ระบบจะชวนให้ปิดงาน',
       });
-      expect(closingView(S, d, TODAY, true).text).toBe('ได้งานแล้ว · ค้างรับ 125,000 บาท');
+      expect(closingView(S, d, TODAY, true).text).toBe('ได้งานแล้ว | ค้างรับ 125,000 บาท');
       d.actual = null; // the Forecast and no Actual: all of it, said why
-      expect(closingView(S, d, TODAY).text).toBe('ได้งานแล้ว · ยังไม่มียอดที่รับ (Actual) ค้างรับ 250,000 บาท เมื่อแนบใบเสร็จหรือใส่ยอด Actual ระบบจะชวนให้ปิดงาน');
+      expect(closingView(S, d, TODAY).text).toBe('ได้งานแล้ว | ยังไม่มียอดที่รับ (Actual) ค้างรับ 250,000 บาท เมื่อแนบใบเสร็จหรือใส่ยอด Actual ระบบจะชวนให้ปิดงาน');
       setMoneyHidden(S, true); // no money in this session: nothing to say an amount with
-      expect(closingView(S, d, TODAY, true)).toMatchObject({ ready: false, lead: 'ได้งานแล้ว · รอบันทึกรับส่วนที่เหลือ', text: 'ได้งานแล้ว · รอบันทึกรับส่วนที่เหลือ' });
+      expect(closingView(S, d, TODAY, true)).toMatchObject({ ready: false, lead: 'ได้งานแล้ว | รอบันทึกรับส่วนที่เหลือ', text: 'ได้งานแล้ว | รอบันทึกรับส่วนที่เหลือ' });
     }
     // a single PAY, not received yet (also with a list that has no PAY stage: every deal has one)
     for (const list of [undefined, ['CALL1', 'CLOSED DEAL']])
-      expect(c(YES, {}, {}, list)).toMatchObject({ ready: false, state: 'pays', hint: 'ปิดได้เมื่อรับ PAY', waitFor: ['PAY1'], text: 'ได้งานแล้ว · ยังไม่ได้รับชำระ เมื่อแนบใบเสร็จที่ PAY ระบบจะชวนให้ปิดงาน' });
+      expect(c(YES, {}, {}, list)).toMatchObject({ ready: false, state: 'pays', hint: 'ปิดได้เมื่อรับ PAY', waitFor: ['PAY1'], text: 'ได้งานแล้ว | ยังไม่ได้รับชำระ เมื่อแนบใบเสร็จที่ PAY ระบบจะชวนให้ปิดงาน' });
     expect(c({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toMatchObject({ ready: true, state: 'done' });
     const done = c(YES, { PAY1: { amt: 1000 } }, { PAY1: 1000 });
     expect(done).toMatchObject({ ready: true, state: 'done', hint: '' });
@@ -289,7 +289,7 @@ describe('closing', () => {
       return closingView(S, d, TODAY, true).text;
     };
     expect(ro({})).toBe('ยังไม่มีผลการขาย');
-    expect(ro(YES, { PAY1: { amt: 53500 }, PAY2: { amt: 53500 } }, { PAY1: 53500 })).toBe('ได้งานแล้ว · รับ 1 จาก 2 งวดตามแผน');
+    expect(ro(YES, { PAY1: { amt: 53500 }, PAY2: { amt: 53500 } }, { PAY1: 53500 })).toBe('ได้งานแล้ว | รับ 1 จาก 2 งวดตามแผน');
     expect(ro(YES, { PAY1: { amt: 1000 } }, { PAY1: 1000 })).toBe('ได้งานและรับชำระครบทุกงวดตามแผนแล้ว พร้อมปิดงาน');
   });
   it('the prompt after this user\'s action, and the confirm for a deal not ready', () => {

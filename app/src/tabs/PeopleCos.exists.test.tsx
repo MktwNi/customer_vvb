@@ -60,7 +60,7 @@ describe('the dialog\'s check for a deal typed by name, a company picked: the li
     expect(e.contactNotHere(d, e.people[pid])).toBe(false);
     expect(e.pickedIsDealCompany(d.id, pid, z)).toBe(false);
     const html = dialog(e, [pid], d.id, z);
-    expect(html).toContain(`เพิ่ม “ซี ทดสอบ” ให้ “คุณพี หนึ่ง” และผูกกับดีลนี้ · ดีลยังไม่ได้เชื่อมกับ “เอ บี ทดสอบ” ${SEARCH}`);
+    expect(html).toContain(`เพิ่ม “ซี ทดสอบ” ให้ “คุณพี หนึ่ง” และผูกกับดีลนี้ | ดีลยังไม่ได้เชื่อมกับ “เอ บี ทดสอบ” ${SEARCH}`);
     expect(html).not.toContain('กดปุ่มในการ์ดดีล');
   });
 
@@ -87,7 +87,7 @@ describe('the dialog\'s check for a deal typed by name, a company picked: the li
     expect(e.pickedIsDealCompany(d.id, p2, x2)).toBe(true);
     const html = dialog(e, [p1, p2], d.id, x2);
     expect(count(html, 'ให้คนนี้เท่านั้น')).toBe(1);
-    expect(html).toContain(`จะเพิ่ม “สองมิกซ์ ทดสอบ” ให้คนนี้เท่านั้น · ดีลยังไม่ได้เชื่อมกับ “สองมิกซ์ ทดสอบ” ${SEARCH}`);
+    expect(html).toContain(`จะเพิ่ม “สองมิกซ์ ทดสอบ” ให้คนนี้เท่านั้น | ดีลยังไม่ได้เชื่อมกับ “สองมิกซ์ ทดสอบ” ${SEARCH}`);
     expect(html.indexOf('คุณมิกซ์ หนึ่ง')).toBeLessThan(html.indexOf('ให้คนนี้เท่านั้น'));
     expect(html.indexOf('ให้คนนี้เท่านั้น')).toBeLessThan(html.indexOf('คุณมิกซ์ สอง'));
   });

@@ -159,7 +159,7 @@ export function Search() {
   // (followed by any of its ids: a follow made on a row since merged into it is the company's, lib/follow.ts)
   const watchSet = useMemo(() => new Set(C.watch.map((id) => e.canonical(id))), [e, v]); // eslint-disable-line react-hooks/exhaustive-deps
   const watched = (id: number) => watchSet.has(e.canonical(id));
-  const cfoView = (c: Company) => ({ st: c.cfoSt, t: CST[c.cfoSt][0], sub: c.cfoSt === 'none' ? '' : c.cfoSt === 'soon' ? `เหลือ ${fmtN(c.days)} วัน · ${isoTh(c.cfoEx)}` : c.cfoEx ? isoTh(c.cfoEx) : '' });
+  const cfoView = (c: Company) => ({ st: c.cfoSt, t: CST[c.cfoSt][0], sub: c.cfoSt === 'none' ? '' : c.cfoSt === 'soon' ? `เหลือ ${fmtN(c.days)} วัน | ${isoTh(c.cfoEx)}` : c.cfoEx ? isoTh(c.cfoEx) : '' });
   const rndText = (c: Company) => (c.rnd ? (c.cfoSt === 'expired' ? 'ยื่นใหม่รอบ ' : 'ยื่นรอบ ') + c.rnd : '');
   /** A click anywhere on a result row opens the company (not on its buttons, nor when text was selected). */
   const rowOpen = (ev: React.MouseEvent, id: number) => {
@@ -180,7 +180,7 @@ export function Search() {
     return (
       <span className="t-meta">
         {sg[0] !== 'none' && <span className={sg[0] === 'won' ? 't-ok' : undefined}>{sg[1]}</span>}
-        {sg[0] !== 'none' && owner ? ' · ' : ''}
+        {sg[0] !== 'none' && owner ? ' | ' : ''}
         {owner}
       </span>
     );
@@ -302,14 +302,14 @@ export function Search() {
         <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {(sl as Company[]).map((c) => {
             const cv = cfoView(c);
-            const src = srcWords(c.src).map((t) => (t === 'GI' && c.giLive ? 'GI ' + c.giLive : t)).join(' · ');
+            const src = srcWords(c.src).map((t) => (t === 'GI' && c.giLive ? 'GI ' + c.giLive : t)).join(' | ');
             return (
               <div key={c.id} className={'sx-mcard card' + (sel.has(c.id) ? ' on' : '')}>
                 <div className="sx-mtop">
                   {tick(c.id, c.name)}
                   <button onClick={() => open(c.id)} className="hv-tx sx-mname">
                     <span className="co-name">{c.name}</span>
-                    <span className="t-sec">{[c.code, D.prov[c.prov] || '—', 'กลุ่ม ' + (c.tgt + 1), watched(c.id) ? 'ติดตามอยู่' : ''].filter(Boolean).join(' · ')}</span>
+                    <span className="t-sec">{[c.code, D.prov[c.prov] || '—', 'กลุ่ม ' + (c.tgt + 1), watched(c.id) ? 'ติดตามอยู่' : ''].filter(Boolean).join(' | ')}</span>
                     {src && <span className="t-meta">{src}</span>}
                   </button>
                 </div>
@@ -344,7 +344,7 @@ export function Search() {
                     {cfoStatus(ct.st, CST[ct.st][0])}
                   </span>
                   <span className="co-name">{ct.org}</span>
-                  <span className="t-meta">{ct.provTxt || CD.prov[ct.prov] || '—'} · อนุมัติ {isoTh(ct.ap)} · หมดอายุ {isoTh(ct.ex)}</span>
+                  <span className="t-meta">{ct.provTxt || CD.prov[ct.prov] || '—'} | อนุมัติ {isoTh(ct.ap)} | หมดอายุ {isoTh(ct.ex)}</span>
                 </button>
               </div>
             </div>
@@ -358,26 +358,26 @@ export function Search() {
           <div style={{ minWidth: 900 }}>
             <div className="sx-head thead" style={{ gridTemplateColumns: coCols }}>
               {headTick}
-              <span>บริษัท</span><span>จังหวัด · อุตสาหกรรม</span><span>แหล่งข้อมูล</span><span>CFO</span><span>GI</span><span>ติดต่อ · สถานะการขาย</span>
+              <span>บริษัท</span><span>จังหวัด | อุตสาหกรรม</span><span>แหล่งข้อมูล</span><span>CFO</span><span>GI</span><span>ติดต่อ | สถานะการขาย</span>
             </div>
             {(sl as Company[]).map((c) => {
               const cv = cfoView(c), rt = rndText(c);
               return (
                 <div key={c.id} className={'sxr one' + (sel.has(c.id) ? ' on' : '')} onClick={(ev) => rowOpen(ev, c.id)} style={{ gridTemplateColumns: coCols, padding: rowPad }}>
                   {tick(c.id, c.name, tickCell)}
-                  <button onClick={() => open(c.id)} className="sxr-name" title={[c.name, 'กลุ่ม ' + (c.tgt + 1), c.code, D.type[c.type], c.set || '', c.ids.length > 1 ? `รวม ${c.ids.length} แถว` : '', watched(c.id) ? 'ติดตามอยู่' : ''].filter(Boolean).join(' · ')}>
+                  <button onClick={() => open(c.id)} className="sxr-name" title={[c.name, 'กลุ่ม ' + (c.tgt + 1), c.code, D.type[c.type], c.set || '', c.ids.length > 1 ? `รวม ${c.ids.length} แถว` : '', watched(c.id) ? 'ติดตามอยู่' : ''].filter(Boolean).join(' | ')}>
                     <span className="co-name dense">{c.name}</span>
                     <span className="t-sec sxr-sub">
-                      {['กลุ่ม ' + (c.tgt + 1), c.code, D.type[c.type], c.set || '', c.ids.length > 1 ? `รวม ${c.ids.length} แถว` : ''].filter(Boolean).join(' · ')}
-                      {watched(c.id) && <span className="t-meta"> · ติดตามอยู่</span>}
+                      {['กลุ่ม ' + (c.tgt + 1), c.code, D.type[c.type], c.set || '', c.ids.length > 1 ? `รวม ${c.ids.length} แถว` : ''].filter(Boolean).join(' | ')}
+                      {watched(c.id) && <span className="t-meta"> | ติดตามอยู่</span>}
                     </span>
                   </button>
-                  <span className="sxr-col" title={[D.prov[c.prov], D.ind[c.ind]].filter(Boolean).join(' · ')}>
+                  <span className="sxr-col" title={[D.prov[c.prov], D.ind[c.ind]].filter(Boolean).join(' | ')}>
                     <span>{D.prov[c.prov] || '—'}</span>
                     {D.ind[c.ind] && <span className="t-sec">{D.ind[c.ind]}</span>}
                   </span>
-                  <span className="t-meta" style={{ fontSize: 13 }}>{srcWords(c.src).join(' · ')}</span>
-                  <span className="sxr-col" title={[cv.t, cv.sub, rt].filter(Boolean).join(' · ')}>
+                  <span className="t-meta" style={{ fontSize: 13 }}>{srcWords(c.src).join(' | ')}</span>
+                  <span className="sxr-col" title={[cv.t, cv.sub, rt].filter(Boolean).join(' | ')}>
                     {cfoStatus(cv.st, cv.t)}
                     {cv.sub && <span className="t-meta">{cv.sub}</span>}
                     {rt && <span className="t-meta sxr-more">{rt}</span>}
@@ -400,7 +400,7 @@ export function Search() {
           <div style={{ minWidth: 900 }}>
             <div className="sx-head thead" style={{ gridTemplateColumns: ctCols }}>
               {headTick}
-              <span>เลขที่ใบรับรอง</span><span>องค์กร · กิจกรรม</span><span>จังหวัด</span><span>วันที่อนุมัติ</span><span>วันหมดอายุ</span><span>สถานะ</span>
+              <span>เลขที่ใบรับรอง</span><span>องค์กร | กิจกรรม</span><span>จังหวัด</span><span>วันที่อนุมัติ</span><span>วันหมดอายุ</span><span>สถานะ</span>
             </div>
             {(sl as Cert[]).map((ct) => {
               const rt = ct.isLatest && !ct.bad && ct.co ? rndText(ct.co) : '';
@@ -408,13 +408,13 @@ export function Search() {
                 <div key={ct.cid} className={'sxr one' + (sel.has(ct.cid) ? ' on' : '')} onClick={(ev) => rowOpen(ev, ct.gid)} style={{ gridTemplateColumns: ctCols, padding: rowPad }}>
                   {tick(ct.cid, ct.org, tickCell)}
                   <span className="t-sec">{ct.cert || '—'}</span>
-                  <button onClick={() => open(ct.gid)} className="sxr-name" title={[ct.org, ct.act, watched(ct.gid) ? 'ติดตามอยู่' : ''].filter(Boolean).join(' · ')}>
+                  <button onClick={() => open(ct.gid)} className="sxr-name" title={[ct.org, ct.act, watched(ct.gid) ? 'ติดตามอยู่' : ''].filter(Boolean).join(' | ')}>
                     <span className="co-name dense">{ct.org}</span>
-                    <span className="t-sec sxr-sub">{ct.act}{watched(ct.gid) && <span className="t-meta"> · ติดตามอยู่</span>}</span>
+                    <span className="t-sec sxr-sub">{ct.act}{watched(ct.gid) && <span className="t-meta"> | ติดตามอยู่</span>}</span>
                   </button>
                   <span>{ct.provTxt || CD.prov[ct.prov] || '—'}</span>
                   <span style={tabular}>{isoTh(ct.ap)}</span>
-                  <span className="sxr-col" title={[isoTh(ct.ex), rt].filter(Boolean).join(' · ')}>
+                  <span className="sxr-col" title={[isoTh(ct.ex), rt].filter(Boolean).join(' | ')}>
                     <span style={tabular}>{isoTh(ct.ex)}</span>
                     {rt && <span className="t-meta sxr-more">{rt}</span>}
                     {ct.bad && <span className="t-warn" style={{ fontSize: 12 }}>วันหมดอายุผิดปกติ</span>}

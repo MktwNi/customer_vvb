@@ -56,7 +56,7 @@ export function MasterPlan({ sources = PLAN_SOURCES }: { sources?: PlanSource[] 
       <div className="cs-h">
         <div>
           <h1 id="page-title">Master Plan</h1>
-          <p>{isoTh(today)} · แผนงานของทุกบริการในที่เดียว {MP_NOTE}</p>
+          <p>{isoTh(today)} | แผนงานของทุกบริการในที่เดียว {MP_NOTE}</p>
         </div>
         <SpanPick value={span} onChange={setSpan} />
       </div>
@@ -148,14 +148,14 @@ function TodoCol({ kind, title, sub, list, today, mark, empty }: { kind: string;
       {list.length ? (more ? list : list.slice(0, SHOW)).map((x) => {
         const late = x.item.end < today;
         return (
-          <Go key={x.svc.key + x.job.id + x.item.id} to={x.job.link} className="mpv-item" style={svcStyle(x.svc)} title={`${x.svc.name} · ${x.job.name} · ช่วงที่ ${x.no}`}>
+          <Go key={x.svc.key + x.job.id + x.item.id} to={x.job.link} className="mpv-item" style={svcStyle(x.svc)} title={`${x.svc.name} | ${x.job.name} | ช่วงที่ ${x.no}`}>
             <span className="mpv-item-t">
               <b>{x.item.code ? x.item.code + ' ' : ''}{x.item.name}</b>
               <span className={'mpv-due' + (late ? ' late' : '')}>{late ? dueWords(x.item.end, today).replace('เลยกำหนด', 'เลย') : dueWords(x.item.end, today)}</span>
             </span>
             <span className="mpv-item-m">
               <i className="mpv-sw" aria-hidden="true" />
-              <span className="mpv-item-job">{x.svc.name}{mark && x.svc.source === 'sample' ? ' (ตัวอย่าง)' : ''} · {x.job.name}</span>
+              <span className="mpv-item-job">{x.svc.name}{mark && x.svc.source === 'sample' ? ' (ตัวอย่าง)' : ''} | {x.job.name}</span>
               {x.item.owner && <span className="mpv-who">{x.item.owner}</span>}
             </span>
           </Go>

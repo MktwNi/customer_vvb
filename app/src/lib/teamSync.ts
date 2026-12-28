@@ -1007,9 +1007,9 @@ export function refusedWords(tooLong: string[], other: number): string {
   const parts: string[] = [];
   if (tooLong.length) {
     const named = tooLong.slice(0, 3).join(', ') + (tooLong.length > 3 ? ` และอีก ${tooLong.length - 3} รายการ` : '');
-    parts.push(`ไม่ได้แชร์ ${named} เพราะยาวเกินกว่าที่ชีตของทีมเก็บได้ · ตอนนี้มีอยู่ในเครื่องนี้เท่านั้น ถ้ามีคนในทีมแก้รายการนี้ ข้อมูลของทีมจะมาแทน ให้ย่อให้สั้นลงแล้วบันทึกใหม่`);
+    parts.push(`ไม่ได้แชร์ ${named} เพราะยาวเกินกว่าที่ชีตของทีมเก็บได้ | ตอนนี้มีอยู่ในเครื่องนี้เท่านั้น ถ้ามีคนในทีมแก้รายการนี้ ข้อมูลของทีมจะมาแทน ให้ย่อให้สั้นลงแล้วบันทึกใหม่`);
   }
   if (other) parts.push(`ชีตของทีมไม่รับอีก ${other} รายการ จึงไม่ได้แชร์`);
-  return parts.join(' · ');
+  return parts.join(' | ');
 }
 

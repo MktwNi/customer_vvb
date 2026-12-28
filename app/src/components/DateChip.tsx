@@ -38,7 +38,7 @@ export function DateChip({ value, onChange, label, text, className = '', id, emp
   const shown = text ?? (value ? isoTh(value) : empty);
   return (
     <span className={'sl-dc ' + className}>
-      <button type="button" id={id} className={'sl-datechip hv' + (value ? '' : ' empty')} onClick={open} onKeyDown={key} aria-label={`${label} ${value ? isoTh(value) : 'ยังไม่ระบุ'} — เปลี่ยน`} title="เลือกวันที่ · ลูกศรขึ้นลงเลื่อนทีละวัน">
+      <button type="button" id={id} className={'sl-datechip hv' + (value ? '' : ' empty')} onClick={open} onKeyDown={key} aria-label={`${label} ${value ? isoTh(value) : 'ยังไม่ระบุ'} — เปลี่ยน`} title="เลือกวันที่ | ลูกศรขึ้นลงเลื่อนทีละวัน">
         {shown}
       </button>
       <input

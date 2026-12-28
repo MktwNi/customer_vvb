@@ -1,6 +1,6 @@
 /**
  * Job expenses ("ค่าใช้จ่ายของงาน"): per deal, the money that went out for it (a contractor or outside
- * consultant, travel, TGO fees, a lab…), so a deal can read "เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ
+ * consultant, travel, TGO fees, a lab…), so a deal can read "เงินเข้า 100,000 | ค่าใช้จ่าย 35,000 | คงเหลือ
  * 65,000". Pure (no DOM), so it is unit-tested; this step holds the records, the screens come next.
  *
  * - One record per expense, `dexp/<dealId>/<expId>` = { c, n?, amt, d, paid?, file?, by, at } (team-sync/Code.gs):

@@ -141,7 +141,7 @@ describe('the calendar\'s รับเงิน entries are the installments Cas
     const late = payDue(s, Object.values(s.deals), '2026-10-09', '2026-10-09', TODAY);
     expect(late.map((x) => [x.deal.id, x.line.lateDays])).toEqual([['c1', 3]]);
     const label = cellLabel('9 ต.ค. 2569', false, [], late.map((x) => ({ name: chipName(x.deal.client), late: x.line.lateDays > 0 })));
-    expect(label).toBe('9 ต.ค. 2569 · 0 งาน · รับเงิน 1 งวด เลยกำหนด: การไฟฟ้าฝ่ายผลิตแห่งประเทศไทย');
+    expect(label).toBe('9 ต.ค. 2569 | 0 งาน | รับเงิน 1 งวด เลยกำหนด: การไฟฟ้าฝ่ายผลิตแห่งประเทศไทย');
     // the colour comes from who the customer is, not from the job's state or its documents
     const look = { company: () => undefined, canonical: (id: number) => id };
     const open = { ...s.deals.c1, jobStatus: 'open' as const };

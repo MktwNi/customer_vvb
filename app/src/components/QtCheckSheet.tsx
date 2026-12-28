@@ -154,7 +154,7 @@ function Sheet({ doc, sig, onClose }: { doc: DealDoc; sig: string; onClose: () =
     try {
       await e.qtCheck(doc, st, st === 'back' ? note : '', sig);
       onClose();
-      const tell = mailOn && doc.by ? ` · ${doc.by} จะได้อีเมลแจ้งผล` : '';
+      const tell = mailOn && doc.by ? ` | ${doc.by} จะได้อีเมลแจ้งผล` : '';
       acts.say(st === 'ok' ? `อนุมัติ ${no} แล้ว${tell}` : `ส่ง ${no} กลับให้ ${who} แก้ไขแล้ว${tell}`, { ms: 10000, acts: [{ label: 'เลิกทำ', act: 'qtUndo', k: `${doc.deal}/${doc.id}` }] });
     } catch (x) {
       setErr(errText(x, 'connect'));
@@ -191,8 +191,8 @@ function Sheet({ doc, sig, onClose }: { doc: DealDoc; sig: string; onClose: () =
           <div className="apv-ht">
             <span className="dlg-t" id={tid}>ตรวจใบเสนอราคา{narrow ? '' : ' ' + (doc.docNo || '')}</span>
             <small>
-              {d.client} · {who} แนบเมื่อ {doc.at ? `${isoTh(localDay(doc.at))} ${hm(doc.at)}` : '—'}
-              {narrow ? '' : ` · ฉบับที่ ${n}`}
+              {d.client} | {who} แนบเมื่อ {doc.at ? `${isoTh(localDay(doc.at))} ${hm(doc.at)}` : '—'}
+              {narrow ? '' : ` | ฉบับที่ ${n}`}
             </small>
           </div>
           <button type="button" onClick={onClose} aria-label="ปิด" className="dlg-x">
@@ -213,7 +213,7 @@ function Sheet({ doc, sig, onClose }: { doc: DealDoc; sig: string; onClose: () =
               )}
             </div>
             <div className="apv-docf">
-              <span>{[doc.name, pages ? `${pages} หน้า` : '', kb].filter(Boolean).join(' · ')}</span>
+              <span>{[doc.name, pages ? `${pages} หน้า` : '', kb].filter(Boolean).join(' | ')}</span>
               <span className="sp" />
               {!img.away && (
                 <button type="button" className="lnk" onClick={() => openDocFile(e, doc)}>
@@ -270,11 +270,11 @@ function Sheet({ doc, sig, onClose }: { doc: DealDoc; sig: string; onClose: () =
                   <div className="apv-fc">
                     {counted ? (
                       <>
-                        นับเป็น Forecast ของงานนี้ <b>{fmtMoney(doc.amount)} บาท</b> ({BASIS_WORD[doc.basis]}){typedWas != null && ` · เดิมพิมพ์ไว้ ${fmtMoney(typedWas)}`}
+                        นับเป็น Forecast ของงานนี้ <b>{fmtMoney(doc.amount)} บาท</b> ({BASIS_WORD[doc.basis]}){typedWas != null && ` | เดิมพิมพ์ไว้ ${fmtMoney(typedWas)}`}
                       </>
                     ) : (
                       <>
-                        ยอดในระบบ <b>{fmtMoney(doc.amount)} บาท</b> ({BASIS_WORD[doc.basis]}) · ตอนนี้ไม่ได้นับเป็น Forecast (มียอดที่ใหม่กว่า)
+                        ยอดในระบบ <b>{fmtMoney(doc.amount)} บาท</b> ({BASIS_WORD[doc.basis]}) | ตอนนี้ไม่ได้นับเป็น Forecast (มียอดที่ใหม่กว่า)
                       </>
                     )}
                   </div>
@@ -288,7 +288,7 @@ function Sheet({ doc, sig, onClose }: { doc: DealDoc; sig: string; onClose: () =
         <div className="apv-act">
           {canAsk && mode === 'ask' && (
             <>
-              <span className="apv-why">อนุมัติแล้ว {who} จะเห็น “ตรวจแล้ว” พร้อมชื่อคุณ · ถ้ามีการแก้ยอดหรือแนบฉบับใหม่ ต้องตรวจอีกครั้ง</span>
+              <span className="apv-why">อนุมัติแล้ว {who} จะเห็น “ตรวจแล้ว” พร้อมชื่อคุณ | ถ้ามีการแก้ยอดหรือแนบฉบับใหม่ ต้องตรวจอีกครั้ง</span>
               <span className="sp" />
               <button type="button" className="btn" disabled={busy} onClick={() => setMode('return')}>ส่งกลับแก้ไข</button>
               {/* the file is not on the team's Drive yet: nothing to check it against */}

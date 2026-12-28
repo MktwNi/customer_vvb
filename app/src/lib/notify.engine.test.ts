@@ -200,7 +200,7 @@ describe('against the team script from before a push mailed quotations itself (i
     const doc = await S.e.attachDoc(d.id, pdf('QT-2569-021.pdf'), qt(101650));
     await settle(S);
     expect(S.e.qtSentFor(docIn(S, doc))).toMatchObject({ to: [], later: [], why: 'tick', local: true });
-    expect(mineRows(S, 'เอก')).toMatchObject([{ count: false, sub: 'QT-2569-021 · สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)' }]);
+    expect(mineRows(S, 'เอก')).toMatchObject([{ count: false, sub: 'QT-2569-021 | สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)' }]);
     // another push of the same version (its Drive id, a stage note) says nothing new
     const n = S.e.qtFresh!.n;
     S.e.updateDoc(d.id, doc.id, { kind: 'quotation' }, { confirm: true });
@@ -232,7 +232,7 @@ describe('against the team script from before a push mailed quotations itself (i
     const b = await L.e.attachDoc(d.id, pdf('QT-2.pdf'), qt(6000, 'QT-2'));
     await settle(L);
     expect(L.e.qtSentFor(b)).toMatchObject({ to: [], later: ['มินท์'], why: 'timer' });
-    expect(mineRows(L, 'หมิว').find((r) => r.key === 'w:' + b.id)).toMatchObject({ count: false, sub: 'QT-2 · จะส่งอีเมลให้ผู้ตรวจภายใน 10 นาที: มินท์' });
+    expect(mineRows(L, 'หมิว').find((r) => r.key === 'w:' + b.id)).toMatchObject({ count: false, sub: 'QT-2 | จะส่งอีเมลให้ผู้ตรวจภายใน 10 นาที: มินท์' });
     later(10 * 60000);
     sim.run('notifyTick');
     // (the first one too, now that she can get mail)
@@ -389,7 +389,7 @@ describe('against the team script of this release (notifications set up)', () =>
     // the uploader: the message after attaching, the bell (not counted) and the card say who got it
     expect(S.e.qtSentFor(docIn(S, doc))).toMatchObject({ to: ['หมิว'], later: [], why: '' });
     expect(S.e.qtFresh?.id).toBe(doc.id);
-    expect(mineRows(S, 'เอก')).toMatchObject([{ key: 'w:' + doc.id, sub: 'QT-2569-021 · ส่งให้ผู้ตรวจแล้ว: หมิว', count: false }]);
+    expect(mineRows(S, 'เอก')).toMatchObject([{ key: 'w:' + doc.id, sub: 'QT-2569-021 | ส่งให้ผู้ตรวจแล้ว: หมิว', count: false }]);
     // the checker's bell has it after one pull (opening the bell asks; not again within a few seconds)
     const pulls = () => sent.filter((b) => b.action === 'pull').length;
     const p0 = pulls();
@@ -417,7 +417,7 @@ describe('against the team script of this release (notifications set up)', () =>
     S.e.updateDoc(d.id, doc.id, { amount: 95000 });
     await settle(S);
     const edit = sim.mail.sent.slice(n1).find((m) => /^ใบเสนอราคาแก้ไขรอตรวจ/.test(m.subject));
-    expect(edit).toMatchObject({ to: 'mew@example.com', subject: 'ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021 · 95,000 บาท' });
+    expect(edit).toMatchObject({ to: 'mew@example.com', subject: 'ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021 | 95,000 บาท' });
     expect(edit!.body).toContain('แก้ยอด จาก 101,650 เป็น 95,000 บาท');
     expect(S.e.qtSentFor(docIn(S, doc))).toMatchObject({ what: 'edit', to: ['หมิว'] });
     // the timer removed (not by the app): the status card says mail stops; the checks go on
@@ -448,7 +448,7 @@ describe('against the team script of this release (notifications set up)', () =>
   it('a checker without a confirmed address: the uploader hears who sees it in the bell and why no mail; the checker\'s bell has it', async () => {
     const { L, S, doc } = await world();
     expect(S.e.qtSentFor(docIn(S, doc))).toMatchObject({ to: [], bell: ['หมิว'], skip: [{ n: 'หมิว', r: 'noem' }], why: 'nomail' });
-    expect(mineRows(S, 'เอก')).toMatchObject([{ count: false, sub: 'QT-2569-021 · หมิว เห็นในกระดิ่งแล้ว แต่ยังไม่ได้อีเมล: หมิว ยังไม่ใส่อีเมล' }]);
+    expect(mineRows(S, 'เอก')).toMatchObject([{ count: false, sub: 'QT-2569-021 | หมิว เห็นในกระดิ่งแล้ว แต่ยังไม่ได้อีเมล: หมิว ยังไม่ใส่อีเมล' }]);
     expect(chkRows(L, 'หมิว').map((r) => r.key)).toEqual(['q:' + doc.id]);
     // kept in this browser, for this account on this team (another account signed in here starts empty)
     expect(JSON.parse(LS.get('ekk')!.get('gcc-qt-sent')!)).toMatchObject({ key: URL + '|ekk', m: { [doc.id]: { why: 'nomail' } } });

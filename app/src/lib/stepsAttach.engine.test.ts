@@ -1,5 +1,5 @@
 /**
- * The five steps (lib/steps: CONTACT · QUOTATION · FOLLOW · CLOSE · PAY per plan) and the one-screen attach
+ * The five steps (lib/steps: CONTACT | QUOTATION | FOLLOW | CLOSE | PAY per plan) and the one-screen attach
  * (lib/attachPlan) together, through the engine: what the attach dialog proposes and says at each entry, what
  * saving it does to the steps, the money and closing. The sample receipt: __fixtures__/INV2026090004.txt (รวม
  * 61,730.77, หัก ณ ที่จ่าย 3% 1,730.77, ยอดชำระ 60,000) — the owner's 121,730.77 job.
@@ -8,7 +8,7 @@
  *   PAY1 and again at PAY2) reads as the five steps, says "นับซ้ำ", and one more attach counts it once: 60,000;
  * - a deal without a plan has ONE PAY step: the quotation is the Forecast, the receipt at PAY the Actual, and the
  *   job is ready to close with nothing more to receive (no second PAY step left over);
- * - a plan of three is PAY1 · PAY2 · PAY3; a plan of one is a single PAY.
+ * - a plan of three is PAY1 | PAY2 | PAY3; a plan of one is a single PAY.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -114,7 +114,7 @@ describe('a deal kept the eight-stage way, the receipt counted twice (the owner\
     expect(dupCounted(e.sales, deal(e, id))).toHaveLength(1);
     const v = acFig(e.sales, deal(e, id));
     expect(v).toMatchObject({ kind: 'warn', word: 'นับซ้ำ' });
-    expect(v.title).toContain('INV2026090004 นับยอดซ้ำ 2 ครั้ง (PAY 61,730.77 · PAY ส่วนที่เหลือ 60,000 บาท)');
+    expect(v.title).toContain('INV2026090004 นับยอดซ้ำ 2 ครั้ง (PAY 61,730.77 | PAY ส่วนที่เหลือ 60,000 บาท)');
   });
 
   const entries: [string, (e: GccEngine, id: string) => AttachEntry][] = [
@@ -128,11 +128,11 @@ describe('a deal kept the eight-stage way, the receipt counted twice (the owner\
       const e = mk(), id = await oldStyle(e);
       const before = docsOf(e.sales, id).length;
       const p = plan(e, id, entry(e, id), RCT());
-      expect(p).toMatchObject({ mode: 'pay', amount: 60000, count: 'replace', notice: { tag: 'ใบซ้ำ' }, title: 'ใบเสร็จ · ขั้น PAY ชำระเงิน', primary: 'บันทึกรับเงิน 60,000 บาท' });
-      expect(p.notice!.text).toBe('ใบเสร็จ INV2026090004 นับซ้ำอยู่ 2 ครั้ง (ขั้น PAY 61,730.77 · ขั้น PAY ส่วนที่เหลือ 60,000 บาท) · บันทึกครั้งนี้นับครั้งเดียวที่ขั้น PAY ไม่นับซ้ำ');
+      expect(p).toMatchObject({ mode: 'pay', amount: 60000, count: 'replace', notice: { tag: 'ใบซ้ำ' }, title: 'ใบเสร็จ | ขั้น PAY ชำระเงิน', primary: 'บันทึกรับเงิน 60,000 บาท' });
+      expect(p.notice!.text).toBe('ใบเสร็จ INV2026090004 นับซ้ำอยู่ 2 ครั้ง (ขั้น PAY 61,730.77 | ขั้น PAY ส่วนที่เหลือ 60,000 บาท) | บันทึกครั้งนี้นับครั้งเดียวที่ขั้น PAY ไม่นับซ้ำ');
       expect(p.save).toMatchObject({ stage: 'PAY1', amount: 60000, target: 'actual' });
       // nothing is said to turn unpaid: the rest of the payment is not owed once the money makes up the Forecast
-      expect(p.after).toBe('Actual จาก 121,730.77 เป็น 60,000 บาท · งานนี้พร้อมปิดงาน');
+      expect(p.after).toBe('Actual จาก 121,730.77 เป็น 60,000 บาท | งานนี้พร้อมปิดงาน');
       await save(e, id, entry(e, id), RCT());
       expect(actual(e, id)).toBe(60000);
       expect(dupCounted(e.sales, deal(e, id))).toEqual([]);
@@ -152,7 +152,7 @@ describe('a deal without a plan: one PAY step', () => {
     const id = newDeal(e);
     e.setStep(id, 'CONTACT', { d: '2026-08-01', n: 'โทรแนะนำบริการ' });
     const q = await save(e, id, { at: 'quote' }, QT(), {}, QFILE);
-    expect(q).toMatchObject({ title: 'ใบเสนอราคา · ขั้น QUOTATION', primary: 'บันทึก Forecast 60,000 บาท', after: 'Forecast เป็น 60,000 บาท · ขั้น QUOTATION ทำแล้ว 20 ส.ค. 2569' });
+    expect(q).toMatchObject({ title: 'ใบเสนอราคา | ขั้น QUOTATION', primary: 'บันทึก Forecast 60,000 บาท', after: 'Forecast เป็น 60,000 บาท | ขั้น QUOTATION ทำแล้ว 20 ส.ค. 2569' });
     return id;
   }
 
@@ -167,8 +167,8 @@ describe('a deal without a plan: one PAY step', () => {
     expect(steps(e, id).next?.code).toBe('PAY');
     expect(panelEntry(e.sales, deal(e, id), steps(e, id).next!.id, TODAY)).toEqual({ at: 'pay', stage: 'PAY1', loose: true });
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
-    expect(p).toMatchObject({ title: 'ใบเสร็จ · ขั้น PAY ชำระเงิน', amount: 60000, notice: null, count: 'add', primary: 'บันทึกรับเงิน 60,000 บาท' });
-    expect(p.after).toBe('Actual เป็น 60,000 บาท · ครบตาม Forecast · งานนี้พร้อมปิดงาน');
+    expect(p).toMatchObject({ title: 'ใบเสร็จ | ขั้น PAY ชำระเงิน', amount: 60000, notice: null, count: 'add', primary: 'บันทึกรับเงิน 60,000 บาท' });
+    expect(p.after).toBe('Actual เป็น 60,000 บาท | ครบตาม Forecast | งานนี้พร้อมปิดงาน');
     expect(p.tiles.map((x) => x.sub)).toEqual(['เป็น Forecast', 'เงินรับขั้น PAY', 'เก็บไว้ ไม่นับยอด']);
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(actual(e, id)).toBe(60000);
@@ -182,7 +182,7 @@ describe('a deal without a plan: one PAY step', () => {
     // the same receipt again, from the Actual figure: nothing stored, still ready
     const again = plan(e, id, { at: 'pay' }, RCT());
     expect(again).toMatchObject({ noSave: true, count: 'nosave', primary: 'ตกลง ไม่นับซ้ำ' });
-    expect(again.notice!.text).toBe('ใบเสร็จ INV2026090004 นับไปแล้วที่ขั้น PAY 60,000 บาท (แนบ 20 ต.ค. 2569) · ระบบจะไม่นับซ้ำ');
+    expect(again.notice!.text).toBe('ใบเสร็จ INV2026090004 นับไปแล้วที่ขั้น PAY 60,000 บาท (แนบ 20 ต.ค. 2569) | ระบบจะไม่นับซ้ำ');
   });
 
   it('from the Actual figure (no step chosen) the receipt goes to the single PAY step', async () => {
@@ -200,7 +200,7 @@ describe('a deal without a plan: one PAY step', () => {
     expect(recvPlan(e.sales, deal(e, id), 'PAY1', TODAY)).toMatchObject({ plan: true, shown: 60000, ask: false, over: null });
     const x = receiveNow(e, id, 'PAY1', TODAY)!;
     expect(x).toMatchObject({ stage: 'PAY1', amount: 60000, ready: true, madePlan: true });
-    expect(recvToast(e.sales, deal(e, id), x.stage, x.amount)).toBe('บันทึกรับเงิน PAY แล้ว 60,000 บาท · วันนี้ · ยังไม่มีใบเสร็จ');
+    expect(recvToast(e.sales, deal(e, id), x.stage, x.amount)).toBe('บันทึกรับเงิน PAY แล้ว 60,000 บาท | วันนี้ | ยังไม่มีใบเสร็จ');
     expect(planOf(e.sales, deal(e, id), TODAY)!.lines.map((l) => `${l.stage}:${l.code}:${l.status}`)).toEqual(['PAY1:PAY:paid']);
     expect(shown(e, id)).toEqual([...FIVE, 'PAY ชำระเงิน']);
     expect(actual(e, id)).toBe(60000);
@@ -220,8 +220,8 @@ describe('a deal without a plan: one PAY step', () => {
     expect(ready(e, id)).toBe(false);
     expect(stepCode(e.sales, deal(e, id), 'PAY2', TODAY)).toBe('PAY ส่วนที่เหลือ');
     const p = plan(e, id, { at: 'pay', stage: 'PAY2' }, RCT());
-    expect(p).toMatchObject({ noSave: true, title: 'ใบเสร็จ · ขั้น PAY ส่วนที่เหลือ' });
-    expect(p.notice!.text).toBe('ใบเสร็จ INV2026090004 นับไปแล้วที่ขั้น PAY 60,000 บาท (แนบ 20 ต.ค. 2569) · ระบบจะไม่นับซ้ำ · ถ้าตกลงลดยอดแล้ว พิมพ์โน้ตที่ขั้น PAY ส่วนที่เหลือ แล้วปิดงานได้');
+    expect(p).toMatchObject({ noSave: true, title: 'ใบเสร็จ | ขั้น PAY ส่วนที่เหลือ' });
+    expect(p.notice!.text).toBe('ใบเสร็จ INV2026090004 นับไปแล้วที่ขั้น PAY 60,000 บาท (แนบ 20 ต.ค. 2569) | ระบบจะไม่นับซ้ำ | ถ้าตกลงลดยอดแล้ว พิมพ์โน้ตที่ขั้น PAY ส่วนที่เหลือ แล้วปิดงานได้');
     // what the hint says works: the note completes the rest, the job is ready
     e.setStep(id, 'PAY2', { d: '2026-10-20', n: 'ตกลงลดยอดเหลือ 60,000' });
     expect(ready(e, id)).toBe(true);
@@ -239,14 +239,14 @@ describe('a payment plan: one PAY step per installment', () => {
   }
   const rc = (no: string, amount: number, date: string) => facts({ docNo: no, docDate: date, total: amount });
 
-  it('three installments: PAY1 · PAY2 · PAY3, each takes its receipt; the last one received makes the job ready', async () => {
+  it('three installments: PAY1 | PAY2 | PAY3, each takes its receipt; the last one received makes the job ready', async () => {
     const e = mk(), id = await planned(e, 3, 120000);
     expect(shown(e, id)).toEqual([...FIVE, 'PAY1 ชำระงวดที่ 1', 'PAY2 ชำระงวดที่ 2', 'PAY3 ชำระงวดที่ 3']);
     expect(steps(e, id).total).toBe(7);
     // the plan row's "แนบใบเสร็จ" at PAY2
     const p2 = plan(e, id, { at: 'pay', stage: 'PAY2' }, rc('RC-2', 40000, '2026-10-01'), {}, pdf('RC-2.pdf'));
-    expect(p2).toMatchObject({ title: 'ใบเสร็จ · ขั้น PAY2 ชำระงวดที่ 2', notice: null, primary: 'บันทึกรับเงิน 40,000 บาท' });
-    expect(p2.after).toBe('ขั้น PAY2 ครบตามแผน 40,000 บาท · เหลืออีก 2 งวด 80,000 บาท');
+    expect(p2).toMatchObject({ title: 'ใบเสร็จ | ขั้น PAY2 ชำระงวดที่ 2', notice: null, primary: 'บันทึกรับเงิน 40,000 บาท' });
+    expect(p2.after).toBe('ขั้น PAY2 ครบตามแผน 40,000 บาท | เหลืออีก 2 งวด 80,000 บาท');
     await save(e, id, { at: 'pay', stage: 'PAY2' }, rc('RC-2', 40000, '2026-10-01'), {}, pdf('RC-2.pdf'));
     // the Actual figure's "แนบเอกสาร": the first installment not received
     const p1 = await save(e, id, { at: 'pay' }, rc('RC-1', 40000, '2026-10-05'), {}, pdf('RC-1.pdf'));
@@ -258,7 +258,7 @@ describe('a payment plan: one PAY step per installment', () => {
     // the last one in one tap, no file
     const x = receiveNow(e, id, 'PAY3', TODAY)!;
     expect(x).toMatchObject({ stage: 'PAY3', amount: 40000, ready: true, madePlan: false });
-    expect(recvToast(e.sales, deal(e, id), x.stage, x.amount)).toBe('บันทึกรับเงิน PAY3 แล้ว 40,000 บาท · วันนี้ · ยังไม่มีใบเสร็จ');
+    expect(recvToast(e.sales, deal(e, id), x.stage, x.amount)).toBe('บันทึกรับเงิน PAY3 แล้ว 40,000 บาท | วันนี้ | ยังไม่มีใบเสร็จ');
     expect(actual(e, id)).toBe(120000);
     expect(ready(e, id)).toBe(true);
     // (CONTACT and FOLLOW were never recorded on this deal: skipped; every PAY step is done)
@@ -270,8 +270,8 @@ describe('a payment plan: one PAY step per installment', () => {
     expect(shown(e, id)).toEqual([...FIVE, 'PAY ชำระเงิน']);
     expect(planOf(e.sales, deal(e, id), TODAY)!.lines.map((l) => `${l.stage}:${l.code}:${l.amt}`)).toEqual(['PAY1:PAY:61730.77']);
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
-    expect(p).toMatchObject({ title: 'ใบเสร็จ · ขั้น PAY ชำระเงิน', amount: 60000, full: true, fullStage: 'PAY1' });
-    expect(p.after).toBe('ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% · งานนี้พร้อมปิดงาน');
+    expect(p).toMatchObject({ title: 'ใบเสร็จ | ขั้น PAY ชำระเงิน', amount: 60000, full: true, fullStage: 'PAY1' });
+    expect(p.after).toBe('ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% | งานนี้พร้อมปิดงาน');
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(actual(e, id)).toBe(60000);
     expect(pays(e, id).map((v) => `${v.code}:${v.state}`)).toEqual(['PAY:done']);
@@ -306,8 +306,8 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     const e = mk(), id = await vatQuoted(e);
     expect(owedAll(e, id)).toEqual({ kpi: 61730.77, cash: 61730.77, deal: { owed: 61730.77, wht: null, under: 0 } });
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
-    expect(p).toMatchObject({ title: 'ใบเสร็จ · ขั้น PAY ชำระเงิน', amount: 60000 });
-    expect(p.after).toBe('Actual เป็น 60,000 บาท · ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% · งานนี้พร้อมปิดงาน');
+    expect(p).toMatchObject({ title: 'ใบเสร็จ | ขั้น PAY ชำระเงิน', amount: 60000 });
+    expect(p.after).toBe('Actual เป็น 60,000 บาท | ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% | งานนี้พร้อมปิดงาน');
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(ready(e, id)).toBe(true);
     expect(shown(e, id)).toEqual([...FIVE, 'PAY ชำระเงิน']);
@@ -317,11 +317,11 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
   it('the rest filed with less than it ("PAY ส่วนที่เหลือ" done by a part receipt): ready, nothing owed anywhere, and "ต่ำกว่า Forecast" said', async () => {
     const e = mk(), id = await won(e, 100000);
     const p1 = await save(e, id, { at: 'pay', stage: 'PAY1' }, rc('RC-1', 30000), {}, pdf('RC-1.pdf'));
-    expect(p1.after).toBe('Actual เป็น 30,000 บาท · ยังค้างรับ 70,000 บาท');
+    expect(p1.after).toBe('Actual เป็น 30,000 บาท | ยังค้างรับ 70,000 บาท');
     expect(owedAll(e, id)).toEqual({ kpi: 70000, cash: 70000, deal: { owed: 70000, wht: null, under: 0 } });
     const p2 = plan(e, id, { at: 'pay', stage: 'PAY2' }, rc('RC-2', 30000, '2026-10-01'), {}, pdf('RC-2.pdf'));
-    expect(p2.title).toBe('ใบเสร็จ · ขั้น PAY ส่วนที่เหลือ');
-    expect(p2.after).toBe('Actual เป็น 60,000 บาท · ต่ำกว่า Forecast 40,000 บาท · งานนี้พร้อมปิดงาน');
+    expect(p2.title).toBe('ใบเสร็จ | ขั้น PAY ส่วนที่เหลือ');
+    expect(p2.after).toBe('Actual เป็น 60,000 บาท | ต่ำกว่า Forecast 40,000 บาท | งานนี้พร้อมปิดงาน');
     await save(e, id, { at: 'pay', stage: 'PAY2' }, rc('RC-2', 30000, '2026-10-01'), {}, pdf('RC-2.pdf'));
     expect(ready(e, id)).toBe(true);
     expect(owedAll(e, id)).toEqual({ kpi: 0, cash: 0, deal: { owed: 0, wht: null, under: 40000 } });
@@ -333,7 +333,7 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     expect(pays(e, id).map((v) => `${v.code}${v.rest ? ' ' + v.th : ''}:${v.state}`)).toEqual(['PAY:next', 'PAY ส่วนที่เหลือ:done']);
     const r = recvPlan(e.sales, deal(e, id), 'PAY1', TODAY)!;
     expect(r.over).toEqual({ actual: 60000, cap: 60000, extra: null, what: 'Forecast' });
-    expect(recvOverText(e.sales, deal(e, id), r)).toBe('ยังไม่ได้บันทึก PAY · Actual 60,000 บาท ครบตาม Forecast 60,000 บาทแล้ว · ถ้าได้รับเงินเพิ่มจริง แนบใบเสร็จที่ขั้นนี้');
+    expect(recvOverText(e.sales, deal(e, id), r)).toBe('ยังไม่ได้บันทึก PAY | Actual 60,000 บาท ครบตาม Forecast 60,000 บาทแล้ว | ถ้าได้รับเงินเพิ่มจริง แนบใบเสร็จที่ขั้นนี้');
     expect(receiveNow(e, id, 'PAY1', TODAY, 60000)).toBeNull();
     expect(actual(e, id)).toBe(60000);
     expect(planOf(e.sales, deal(e, id), TODAY)).toBeNull();
@@ -352,7 +352,7 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     expect(recvPlan(e.sales, deal(e, id), 'PAY2', TODAY)).toMatchObject({ plan: true, shown: 60000, ask: false, over: null });
     const x = receiveNow(e, id, 'PAY2', TODAY)!;
     expect(x).toMatchObject({ stage: 'PAY1', code: 'PAY ส่วนที่เหลือ', amount: 60000, ready: true, madePlan: true });
-    expect(recvToast(e.sales, deal(e, id), x.stage, x.amount, x.code)).toBe('บันทึกรับเงิน PAY ส่วนที่เหลือ แล้ว 60,000 บาท · วันนี้ · ยังไม่มีใบเสร็จ');
+    expect(recvToast(e.sales, deal(e, id), x.stage, x.amount, x.code)).toBe('บันทึกรับเงิน PAY ส่วนที่เหลือ แล้ว 60,000 บาท | วันนี้ | ยังไม่มีใบเสร็จ');
     expect(shown(e, id)).toEqual([...FIVE, 'PAY ชำระเงิน']);
     expect(planOf(e.sales, deal(e, id), TODAY)!.lines.map((l) => `${l.stage}:${l.code}:${l.status}:${l.amt}:${l.got}`)).toEqual(['PAY1:PAY:paid:100000:100000']);
     expect(actual(e, id)).toBe(100000);
@@ -360,7 +360,7 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     expect(owedAll(e, id).kpi).toBe(0);
     const r = undoReceive(e, x.undo);
     expect(r).toEqual({ stale: [] });
-    expect(recvUndoText(e.sales, deal(e, id), x.undo, r)).toBe('เลิกทำแล้ว · PAY ส่วนที่เหลือ กลับเป็นยังไม่ได้รับ · แผนชำระที่ตั้งให้ถูกลบด้วย');
+    expect(recvUndoText(e.sales, deal(e, id), x.undo, r)).toBe('เลิกทำแล้ว | PAY ส่วนที่เหลือ กลับเป็นยังไม่ได้รับ | แผนชำระที่ตั้งให้ถูกลบด้วย');
     expect(shown(e, id)).toEqual([...FIVE, 'PAY ชำระเงิน', 'PAY ส่วนที่เหลือ']);
     expect(planOf(e.sales, deal(e, id), TODAY)).toBeNull();
     expect(actual(e, id)).toBe(40000);
@@ -401,15 +401,15 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     expect(ready(e, id)).toBe(false);
     expect(statusView(e.sales, deal(e, id), TODAY)).toMatchObject({ word: 'ได้งาน', sub: 'รอแก้ยอดนับซ้ำ', ready: false });
     const cv = closingView(e.sales, deal(e, id), TODAY);
-    expect(cv).toMatchObject({ state: 'dup', ready: false, hint: 'รอแก้ยอดนับซ้ำ', progress: null, lead: 'ได้งานแล้ว · ใบเสร็จ INV2026090004 นับซ้ำ 2 ครั้ง' });
-    expect(cv.text).toBe('ได้งานแล้ว · ใบเสร็จ INV2026090004 นับซ้ำ 2 ครั้ง ให้นับครั้งเดียวก่อน แล้วระบบจะชวนให้ปิดงาน');
+    expect(cv).toMatchObject({ state: 'dup', ready: false, hint: 'รอแก้ยอดนับซ้ำ', progress: null, lead: 'ได้งานแล้ว | ใบเสร็จ INV2026090004 นับซ้ำ 2 ครั้ง' });
+    expect(cv.text).toBe('ได้งานแล้ว | ใบเสร็จ INV2026090004 นับซ้ำ 2 ครั้ง ให้นับครั้งเดียวก่อน แล้วระบบจะชวนให้ปิดงาน');
     expect(closeConfirm(e.sales, deal(e, id), TODAY, 'ห้าขั้น')).toContain('ยอดนับซ้ำ');
     // (not a job to call either: its money is in, only counted twice)
     expect(overdueDays(e.sales, deal(e, id), TODAY)).toBeNull();
     expect(payDone(e.sales, deal(e, id), TODAY)).toBe(true);
     // (from "เอกสารอื่น", as a phone does it: the link names the step the pay screen then counts it once at)
     expect(plan(e, id, { at: 'other' }, RCT()).notice!.alts.map((a) => a.label)).toEqual(['นับเป็นเงินรับขั้น PAY']);
-    expect(plan(e, id, { at: 'other' }, RCT(), { kind: 'pay' })).toMatchObject({ title: 'ใบเสร็จ · ขั้น PAY ชำระเงิน', primary: 'บันทึกรับเงิน 60,000 บาท' });
+    expect(plan(e, id, { at: 'other' }, RCT(), { kind: 'pay' })).toMatchObject({ title: 'ใบเสร็จ | ขั้น PAY ชำระเงิน', primary: 'บันทึกรับเงิน 60,000 บาท' });
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(ready(e, id)).toBe(true);
     expect(closingView(e.sales, deal(e, id), TODAY).state).toBe('done');
@@ -421,12 +421,12 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     expect(p.notice!.tag).toBe('เป็นใบแจ้งหนี้');
     expect(p.notice!.text).not.toContain('ชื่อลูกค้า');
     expect(p.notice!.text.endsWith('ถ้าเป็นเงินที่ได้รับของงานนี้')).toBe(true);
-    expect(p.party).toEqual({ tone: 'warn', tag: 'ชื่อไม่ตรง', text: `ชื่อลูกค้าในเอกสาร "บริษัท พีเอ็ม เอ็นไวรอนเมนทัล จำกัด (สำนักงานใหญ่)" ไม่ตรงกับ "${deal(e, id).client}" · ตรวจว่าแนบถูกงาน`, alts: [] });
+    expect(p.party).toEqual({ tone: 'warn', tag: 'ชื่อไม่ตรง', text: `ชื่อลูกค้าในเอกสาร "บริษัท พีเอ็ม เอ็นไวรอนเมนทัล จำกัด (สำนักงานใหญ่)" ไม่ตรงกับ "${deal(e, id).client}" | ตรวจว่าแนบถูกงาน`, alts: [] });
   });
 
   it('the dots\' words name "PAY ส่วนที่เหลือ" in full: the two PAY steps can be told apart', async () => {
     const e = mk(), id = await partPaid(e);
     const t = steps(e, id);
-    expect(trackWords(t.steps.filter((v) => v.counted), t.next?.id || '')).toBe('CONTACT ข้าม · QUOTATION ทำแล้ว · FOLLOW ข้าม · CLOSE ได้งาน · PAY ทำแล้ว · PAY ส่วนที่เหลือ ถัดไป');
+    expect(trackWords(t.steps.filter((v) => v.counted), t.next?.id || '')).toBe('CONTACT ข้าม | QUOTATION ทำแล้ว | FOLLOW ข้าม | CLOSE ได้งาน | PAY ทำแล้ว | PAY ส่วนที่เหลือ ถัดไป');
   });
 });

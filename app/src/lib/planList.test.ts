@@ -85,9 +85,9 @@ describe('the rows: followed companies and open tracker jobs, one row per compan
     expect(r.jobs[0]).toMatchObject({ late: true, idle: 41, when: '2026-09-15' });
     expect(r.late).toBe(true);
     // (two jobs: the one named says its services, so the tag says which job it is)
-    expect(jobTag(r.jobs)).toBe('Sales Tracker 2 งาน · CFP ถัดไป CONTACT ติดต่อประสานงาน');
-    expect(jobTag(r.jobs.map((j) => ({ ...j, deal: { ...j.deal, service: [] } })))).toBe('Sales Tracker 2 งาน · ถัดไป CONTACT ติดต่อประสานงาน');
-    expect(jobTag(r.jobs.slice(0, 1))).toBe('Sales Tracker · ถัดไป CONTACT ติดต่อประสานงาน');
+    expect(jobTag(r.jobs)).toBe('Sales Tracker 2 งาน | CFP ถัดไป CONTACT ติดต่อประสานงาน');
+    expect(jobTag(r.jobs.map((j) => ({ ...j, deal: { ...j.deal, service: [] } })))).toBe('Sales Tracker 2 งาน | ถัดไป CONTACT ติดต่อประสานงาน');
+    expect(jobTag(r.jobs.slice(0, 1))).toBe('Sales Tracker | ถัดไป CONTACT ติดต่อประสานงาน');
   });
 
   it('lists only open jobs of the year: not closed, not lost, not won and fully paid, not another year', () => {
@@ -110,7 +110,7 @@ describe('the rows: followed companies and open tracker jobs, one row per compan
     const owed = rows.find((r) => r.key === 'c20')!;
     expect(owed.late).toBe(true);
     expect(owed.when).toBe('2026-10-10');
-    expect(jobTag(owed.jobs)).toBe('Sales Tracker · ถัดไป PAY1 เลยกำหนด\u00a02\u00a0วัน');
+    expect(jobTag(owed.jobs)).toBe('Sales Tracker | ถัดไป PAY1 เลยกำหนด\u00a02\u00a0วัน');
   });
 
   it('follows the tracker year given (the year picked in the tracker)', () => {
@@ -205,8 +205,8 @@ describe('the order: what needs action first, then the soonest, then what has no
     // the first open appointment (a done one never counts)
     expect(rows.find((r) => r.key === 'c40')!.task?.id).toBe('t40');
     expect(rows.find((r) => r.key === 'c50')!.task).toBeNull();
-    expect(jobTag(rows.find((r) => r.key === 'c30')!.jobs)).toBe(`Sales Tracker · ถัดไป FOLLOW นัด\u00a0${dmTh('2026-10-20')}`);
-    expect(jobTag(rows.find((r) => r.key === 'c50')!.jobs)).toBe('Sales Tracker · ถัดไป FOLLOW ติดตามผล');
+    expect(jobTag(rows.find((r) => r.key === 'c30')!.jobs)).toBe(`Sales Tracker | ถัดไป FOLLOW นัด\u00a0${dmTh('2026-10-20')}`);
+    expect(jobTag(rows.find((r) => r.key === 'c50')!.jobs)).toBe('Sales Tracker | ถัดไป FOLLOW ติดตามผล');
   });
 
   it('puts companies only followed after the tracker’s jobs when neither has a plan', () => {

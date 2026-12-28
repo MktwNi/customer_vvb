@@ -1074,7 +1074,7 @@ function amounts(parsed: Ln[], raw: string[], words: WordsHit[], order: 'next' |
   })[0];
   if (wBest) wht = wBest.value;
   const wht0 = wht;
-  // money already paid taken off the total (หักเงินมัดจำ 32,100 · ยอดชำระ 74,900): the one that makes the
+  // money already paid taken off the total (หักเงินมัดจำ 32,100 | ยอดชำระ 74,900): the one that makes the
   // amount payable, or the balance line, add up; else the best labelled
   const B = of('balance').filter((c) => c.value > 0 && (total === null || c.value < total));
   const Ls = of('less').filter((c) => c.value > 0 && (total === null || c.value < total));

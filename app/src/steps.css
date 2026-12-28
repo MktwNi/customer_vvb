@@ -1,4 +1,4 @@
-/* ---- the five steps (lib/steps.ts): CONTACT · QUOTATION · FOLLOW · CLOSE · PAY per installment. Every call,
+/* ---- the five steps (lib/steps.ts): CONTACT | QUOTATION | FOLLOW | CLOSE | PAY per installment. Every call,
    e-mail or meeting is a contact filed inside its step (components/DealActs.tsx StepEntries; the table's and the
    phone card's step lines, tabs/Sales.tsx) */
 

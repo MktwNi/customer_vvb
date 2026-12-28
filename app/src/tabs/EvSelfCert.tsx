@@ -202,7 +202,7 @@ function One({ desk, c, x, doc, src, onPrint }: { desk: CertDesk; c: string; x: 
     <section className="evs-card evsc-one" aria-label={`ใบประกาศ ${x.name}`}>
       <div className="evsc-who">
         <b>{x.name}</b>
-        <small>เลขที่ {x.no}{x.hours ? ` · ${x.hours}` : ''}</small>
+        <small>เลขที่ {x.no}{x.hours ? ` | ${x.hours}` : ''}</small>
       </div>
       <div className="evsc-pic">
         {!file ? (
@@ -231,7 +231,7 @@ function Shell({ r, topRef, children }: { r?: CcRun; topRef?: Ref<HTMLElement>; 
   return (
     <main className="evs">
       <header className="evs-top" ref={topRef}>
-        <span className="evs-k">GCC · ใบประกาศนียบัตร</span>
+        <span className="evs-k">GCC | ใบประกาศนียบัตร</span>
         {r && (
           <>
             <b className="evs-run">{r.course || r.name}</b>

@@ -4,9 +4,9 @@ import type { DupGroup } from '../lib/types';
 import { PageHead, Pager, Segmented, srcWords } from '../components/ui';
 
 const WHY: Record<DupGroup['why'], string> = {
-  auto: 'ชื่อตรงกัน · มีเลขนิติบุคคลแถวเดียว',
-  nojur: 'ชื่อตรงกัน · ไม่มีเลขนิติบุคคล',
-  diffjur: 'ชื่อตรงกัน · เลขนิติบุคคลต่างกัน',
+  auto: 'ชื่อตรงกัน | มีเลขนิติบุคคลแถวเดียว',
+  nojur: 'ชื่อตรงกัน | ไม่มีเลขนิติบุคคล',
+  diffjur: 'ชื่อตรงกัน | เลขนิติบุคคลต่างกัน',
   phone: 'ใช้เบอร์โทรเดียวกัน',
 };
 const PS = 20;
@@ -35,7 +35,7 @@ export function Dedup() {
     <>
       <PageHead
         title="ตรวจข้อมูลซ้ำ"
-        sub={<>รอตรวจ {fmtN(kp[0].n)} กลุ่ม · <button className="lnk" style={{ fontSize: 13 }} onClick={() => go('notes')}>วิธีเทียบดูที่หมายเหตุ</button></>}
+        sub={<>รอตรวจ {fmtN(kp[0].n)} กลุ่ม | <button className="lnk" style={{ fontSize: 13 }} onClick={() => go('notes')}>วิธีเทียบดูที่หมายเหตุ</button></>}
       />
       <Segmented label="แสดง" value={ui.ddF} options={kp} onChange={(k) => set({ ddF: k, ddPage: 0 })} />
       {!admin && <span className="note">ตัดสินข้อมูลซ้ำได้เฉพาะบัญชีที่มีสิทธิ์ ตรวจข้อมูลซ้ำ ขอสิทธิ์นี้ได้จากผู้ดูแลระบบ</span>}
@@ -53,7 +53,7 @@ export function Dedup() {
             ['ประเภท', rows.map((r) => D.type[r.type] || '—')],
             ['จังหวัด', rows.map((r) => D.prov[r.prov] || '—')],
             ['โทรศัพท์', rows.map((r) => r.phone || '—')],
-            ['แหล่ง', rows.map((r) => srcWords(r.src).join(' · ') || '—')],
+            ['แหล่ง', rows.map((r) => srcWords(r.src).join(' | ') || '—')],
           ] as [string, string[]][]).filter(([, v]) => v.some((x) => x !== '—'));
           const cols = `100px repeat(${g.ids.length},minmax(150px,1fr))`;
           return (

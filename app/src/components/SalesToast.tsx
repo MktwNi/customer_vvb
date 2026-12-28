@@ -47,7 +47,7 @@ export function useSalesActs() {
     const today = todayISO(), r = dealResult(e.sales, d);
     // a company in a joint quotation has no plan of its own (the payer pays the whole quotation), and closes
     // with the whole quotation: never on its own, so it is not asked about
-    if (jointRole(e.sales, d) === 'member') return r === 'YES' || r === 'NO' ? say(`${r === 'YES' ? 'ได้งานแล้ว' : 'บันทึกว่าไม่ได้งานแล้ว'} · ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม`) : undefined;
+    if (jointRole(e.sales, d) === 'member') return r === 'YES' || r === 'NO' ? say(`${r === 'YES' ? 'ได้งานแล้ว' : 'บันทึกว่าไม่ได้งานแล้ว'} | ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม`) : undefined;
     if (!wasReady && d.jobStatus === 'open' && closeReady(e.sales, d, today)) return prompt(d, 'result');
     if (r !== 'YES') return;
     // a win that lacks a document (lib/wonDocs.ts): what is missing, and an appointment to collect it
@@ -55,7 +55,7 @@ export function useSalesActs() {
     if (!hasPlan(e.sales, d.id)) {
       if (!e.canDeal('edit.pay', d)) return;
       say('ได้งานแล้ว ตั้งแผนชำระเลยไหม? (ผลการขายยังไม่ใช่การปิดงาน)', { ms: 0, acts: [{ label: 'ตั้งแผนชำระ', act: 'plan', deal: d.id, primary: true }, { label: 'ไว้ก่อน', act: 'dismiss' }] });
-    } else say(`ได้งานแล้ว · แผนชำระ ${planOf(e.sales, d, today)?.n} งวดเริ่มนับวันครบกำหนดจากวันนี้`);
+    } else say(`ได้งานแล้ว | แผนชำระ ${planOf(e.sales, d, today)?.n} งวดเริ่มนับวันครบกำหนดจากวันนี้`);
   };
   /** Close a job (the ปิดงาน action). A joint quotation always asks, from its header or any of its companies: it
    *  closes as one (components/JointQt.tsx JointClose). A single job asks how: plain ปิดงาน, or ปิดแต่เก็บไว้ติดตาม
@@ -80,7 +80,7 @@ export function useSalesActs() {
         slOpen: open, slPrompt: null, slConfirm: null,
         deal: s.deal === id ? null : s.deal,
         slEdit: s.slEdit?.id === id ? null : s.slEdit,
-        slToast: { text: `ย้าย ${jobName(d)} ไปแท็บปิดงานแล้ว` + (keep ? ` · ${keptLine(keep)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'undo', deal: id }] },
+        slToast: { text: `ย้าย ${jobName(d)} ไปแท็บปิดงานแล้ว` + (keep ? ` | ${keptLine(keep)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'undo', deal: id }] },
       };
     });
   };
@@ -106,7 +106,7 @@ export function SalesMessages() {
     if (!doc || !o || (ui.slToast && !ui.slToast.ms)) return;
     const ctx = e.qtSentCtx(), admin = ctx.admin;
     const w = qtSentView(o, ctx);
-    acts.say(`${doc.docNo || 'ใบเสนอราคา'} · ${w.text}`, { ms: 9000, ...(w.fix && admin ? { acts: [{ label: w.fix === 'checker' ? 'ตั้งผู้ตรวจ' : 'ดูการแจ้งเตือน', act: 'notify' as const }, { label: 'ปิด', act: 'dismiss' as const }] } : {}) });
+    acts.say(`${doc.docNo || 'ใบเสนอราคา'} | ${w.text}`, { ms: 9000, ...(w.fix && admin ? { acts: [{ label: w.fix === 'checker' ? 'ตั้งผู้ตรวจ' : 'ดูการแจ้งเตือน', act: 'notify' as const }, { label: 'ปิด', act: 'dismiss' as const }] } : {}) });
   }, [fresh?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   // a message goes after its time unless the pointer or the keyboard is on it (then when it leaves). Asked
   // of the message itself at each tick: a flag set on mouseenter / focus would stay set when the message is

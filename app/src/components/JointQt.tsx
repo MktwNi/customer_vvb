@@ -98,7 +98,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
   const [sec, setSec] = useState(src?.section ?? section ?? (C.sections.includes('อื่นๆ') ? 'อื่นๆ' : C.sections[0] || ''));
   const [rows, setRows] = useState<Row[]>(() => {
     if (g) return g.members.map((x) => ({ key: x.deal.id, pick: { deal: x.deal.id }, name: x.deal.client, sub: rowSub(S, x.deal, 'reuse'), typed: typedOf(x.m), lock: !e.canDeal('edit.deal', x.deal) }));
-    if (src) return [{ key: src.id, pick: { deal: src.id }, name: src.client, sub: `ใช้แถวเดิม · ใบเสนอราคา${srcQt?.docNo ? ' ' + srcQt.docNo : ''} ย้ายมาเป็นของใบเสนอราคาร่วม`, typed: '' }];
+    if (src) return [{ key: src.id, pick: { deal: src.id }, name: src.client, sub: `ใช้แถวเดิม | ใบเสนอราคา${srcQt?.docNo ? ' ' + srcQt.docNo : ''} ย้ายมาเป็นของใบเสนอราคาร่วม`, typed: '' }];
     return [];
   });
   const [q, setQ] = useState('');
@@ -172,14 +172,14 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
     e.B.companies
       .filter((c) => !tracked.has(c.id) && !gidsIn.has(c.id) && norm(c.name).includes(k))
       .slice(0, Math.max(0, 7 - out.length))
-      .forEach((c) => out.push({ key: 'c' + c.id, name: c.name, sub: 'ในทะเบียน · ยังไม่อยู่ในตาราง', act: 'เพิ่มแถวใหม่', pick: { gid: c.id } }));
+      .forEach((c) => out.push({ key: 'c' + c.id, name: c.name, sub: 'ในทะเบียน | ยังไม่อยู่ในตาราง', act: 'เพิ่มแถวใหม่', pick: { gid: c.id } }));
     const typed = q.trim();
-    if (typed && !out.some((h) => norm(h.name) === k)) out.push({ key: 't' + typed, name: typed, sub: 'ไม่มีในทะเบียน · เพิ่มเป็นลูกค้าใหม่', act: 'เพิ่มแถวใหม่', pick: { name: typed } });
+    if (typed && !out.some((h) => norm(h.name) === k)) out.push({ key: 't' + typed, name: typed, sub: 'ไม่มีในทะเบียน | เพิ่มเป็นลูกค้าใหม่', act: 'เพิ่มแถวใหม่', pick: { name: typed } });
     return out;
   }, [q, rows, S, e, year, hid]);
   const add = (h: Hit) => {
     if (h.off || !h.pick) return;
-    setRows([...rows, { key: h.key, pick: h.pick, name: h.name, sub: h.sub.startsWith('ในทะเบียน') || h.sub.startsWith('ไม่มีในทะเบียน') ? 'เพิ่มแถวใหม่ · ' + h.sub : (h.act === 'ใช้แถวเดิม' ? 'ใช้แถวเดิม · ' : 'เพิ่มแถวใหม่ · ') + h.sub, typed: '' }]);
+    setRows([...rows, { key: h.key, pick: h.pick, name: h.name, sub: h.sub.startsWith('ในทะเบียน') || h.sub.startsWith('ไม่มีในทะเบียน') ? 'เพิ่มแถวใหม่ | ' + h.sub : (h.act === 'ใช้แถวเดิม' ? 'ใช้แถวเดิม | ' : 'เพิ่มแถวใหม่ | ') + h.sub, typed: '' }]);
     setQ('');
     qIn.current?.focus();
   };
@@ -198,7 +198,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
     if (g) {
       e.setJointMembers(g.head.id, members);
       onClose();
-      acts.say(`บันทึกรายชื่อบริษัทของใบเสนอราคาร่วมแล้ว · ${rows.length} บริษัท`);
+      acts.say(`บันทึกรายชื่อบริษัทของใบเสนอราคาร่วมแล้ว | ${rows.length} บริษัท`);
       return;
     }
     if (!payer.name.trim()) return setErr('ใส่ผู้จ่าย (ผู้ที่ใบเสนอราคาส่งถึง)');
@@ -214,7 +214,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
       });
       onClose();
       set({ deal: r.hid });
-      acts.say(r.attachErr ? `สร้างใบเสนอราคาร่วมแล้ว แต่แนบไฟล์ไม่สำเร็จ: ${r.attachErr} · แนบใหม่ได้ที่การ์ดใบเสนอราคา` : `สร้างใบเสนอราคาร่วมแล้ว · ${rows.length} บริษัท${tn != null ? ' · นับยอด ' + fmtMoney(tn) + ' บาทครั้งเดียว' : ''}`, { ms: r.attachErr ? 0 : 6000 });
+      acts.say(r.attachErr ? `สร้างใบเสนอราคาร่วมแล้ว แต่แนบไฟล์ไม่สำเร็จ: ${r.attachErr} | แนบใหม่ได้ที่การ์ดใบเสนอราคา` : `สร้างใบเสนอราคาร่วมแล้ว | ${rows.length} บริษัท${tn != null ? ' | นับยอด ' + fmtMoney(tn) + ' บาทครั้งเดียว' : ''}`, { ms: r.attachErr ? 0 : 6000 });
     } catch (x) {
       setBusy('');
       setErr('สร้างไม่สำเร็จ: ' + ((x as Error)?.message || x));
@@ -230,14 +230,14 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
       {src ? (
         <div className="jc-lab">
           <span>ไฟล์ใบเสนอราคา</span>
-          <span className="jc-file"><span className="t-sec">{srcQt ? `${srcQt.docNo || srcQt.name} ของ ${shortName(src.client)} · ย้ายมาพร้อมทุกฉบับ` : 'ไม่มีใบเสนอราคา'}</span></span>
+          <span className="jc-file"><span className="t-sec">{srcQt ? `${srcQt.docNo || srcQt.name} ของ ${shortName(src.client)} | ย้ายมาพร้อมทุกฉบับ` : 'ไม่มีใบเสนอราคา'}</span></span>
         </div>
       ) : (
         <div className="jc-lab">
-          <span>ไฟล์ใบเสนอราคา · ระบบอ่านเลขที่ วันที่ และยอดให้</span>
+          <span>ไฟล์ใบเสนอราคา | ระบบอ่านเลขที่ วันที่ และยอดให้</span>
           <span className="jc-file">
             <button type="button" className="btn sm" onClick={() => fileIn.current?.click()}>{file ? 'เลือกไฟล์อื่น' : 'เลือกไฟล์'}</button>
-            <span className="t-sec" title={file?.name}>{reading || file?.name || 'ยังไม่ได้เลือก · แนบทีหลังได้ที่การ์ดใบเสนอราคา'}</span>
+            <span className="t-sec" title={file?.name}>{reading || file?.name || 'ยังไม่ได้เลือก | แนบทีหลังได้ที่การ์ดใบเสนอราคา'}</span>
             <input ref={fileIn} type="file" accept={DOC_ACCEPT} hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void pick(f); }} />
           </span>
         </div>
@@ -257,7 +257,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
           onChange={(ev) => (setPayer({ name: ev.target.value, gid: null }), setPayerQ(true))}
           onBlur={() => setTimeout(() => setPayerQ(false), 150)}
         />
-        {payer.gid != null && <small className="t-meta">ในทะเบียน · {e.company(payer.gid)?.code || ''}</small>}
+        {payer.gid != null && <small className="t-meta">ในทะเบียน | {e.company(payer.gid)?.code || ''}</small>}
         {payerHits.length > 0 && (
           <div className="menu jc-res" role="listbox" aria-label="บริษัทในทะเบียน">
             {payerHits.map((c) => (
@@ -269,7 +269,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
         )}
       </div>
       <div className="jc-g2">
-        <label className="jc-lab">ยอดรวม (บาท) · รวม VAT<input className="fld jc-tot" value={total} inputMode="decimal" disabled={!!src} onChange={(ev) => setTotal(ev.target.value)} placeholder="เช่น 1,284,000" aria-invalid={parseAmount(total) === undefined} /></label>
+        <label className="jc-lab">ยอดรวม (บาท) | รวม VAT<input className="fld jc-tot" value={total} inputMode="decimal" disabled={!!src} onChange={(ev) => setTotal(ev.target.value)} placeholder="เช่น 1,284,000" aria-invalid={parseAmount(total) === undefined} /></label>
         <SelField className="jc-lab" text="Services" value={service} onChange={setService} options={[{ v: '', label: 'ไม่ระบุ' }, ...C.services.map((x) => ({ v: x, label: x }))]} />
       </div>
       <div className="jc-g2">
@@ -281,7 +281,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
   const list = (
     <div className="jc-sec">
       <div className="jc-h">
-        <b>บริษัทในใบเสนอราคานี้ · {fmtN(rows.length)} บริษัท</b>
+        <b>บริษัทในใบเสนอราคานี้ | {fmtN(rows.length)} บริษัท</b>
         {rows.length > 1 && <button type="button" className="lnk" onClick={() => setRows(rows.map((r) => ({ ...r, typed: '' })))}>แบ่งเท่ากัน</button>}
       </div>
       <div className="jc-add">
@@ -302,7 +302,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
       </div>
       {rows.length > 0 ? (
         <div className={'jc-list' + (money ? '' : ' nomoney')} role="table" aria-label="บริษัทในใบเสนอราคานี้">
-          <div className="jc-r ph" role="row"><span role="columnheader">บริษัท · แถวใน Sales Tracker</span>{money && <><span role="columnheader" className="r">ส่วนแบ่ง (บาท)</span><span role="columnheader" className="r">%</span></>}<span /></div>
+          <div className="jc-r ph" role="row"><span role="columnheader">บริษัท | แถวใน Sales Tracker</span>{money && <><span role="columnheader" className="r">ส่วนแบ่ง (บาท)</span><span role="columnheader" className="r">%</span></>}<span /></div>
           {rows.map((r, i) => (
             <div key={r.key} className="jc-r" role="row">
               <span className="jc-nm" role="cell"><b className="co-name dense" title={r.name}>{shortName(r.name)}</b><small title={r.sub}>{pickLine(S, r.pick, g ? g.head.section : sec, newResp(r.pick))}</small></span>
@@ -329,7 +329,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
   );
   return (
     <Modal title={g ? 'แก้ไขรายชื่อบริษัท' : 'สร้างใบเสนอราคาร่วม'} onClose={onClose} width={g ? 640 : 1040}>
-      <span className="sl-dlg-sub">{g ? `${jointLine(S, g, true)} · ยอดนับครั้งเดียวที่ใบเสนอราคาร่วม แต่ละบริษัทยังมีแถวติดตามของตัวเอง` : 'ใบเสนอราคาใบเดียวที่ครอบคลุมหลายบริษัท ยอดนับครั้งเดียว แต่ละบริษัทยังมีแถวติดตามของตัวเอง'}</span>
+      <span className="sl-dlg-sub">{g ? `${jointLine(S, g, true)} | ยอดนับครั้งเดียวที่ใบเสนอราคาร่วม แต่ละบริษัทยังมีแถวติดตามของตัวเอง` : 'ใบเสนอราคาใบเดียวที่ครอบคลุมหลายบริษัท ยอดนับครั้งเดียว แต่ละบริษัทยังมีแถวติดตามของตัวเอง'}</span>
       <div className={g ? 'jc-one' : 'jc-cols'}>
         {head}
         {list}
@@ -345,11 +345,11 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
 /** What joining does to a row of the year, in the picker and the dialog's list. */
 function rowSub(S: SalesState, d: Deal, fate: RowFate) {
   // (the row's services first: a company's CFO job and its CFP job are told apart)
-  const where = [svcText(jobServices(S, d)) || 'ยังไม่ระบุบริการ', d.section || 'ไม่ระบุหมวด', d.resp].filter(Boolean).join(' · ');
+  const where = [svcText(jobServices(S, d)) || 'ยังไม่ระบุบริการ', d.section || 'ไม่ระบุหมวด', d.resp].filter(Boolean).join(' | ');
   if (fate === 'taken') return 'อยู่ในใบเสนอราคาร่วมอื่นแล้ว';
-  if (fate === 'locked') return `งานของ ${d.resp || 'คนอื่น'} · บัญชีของคุณแก้ไขแถวนี้ไม่ได้ ให้ผู้รับผิดชอบหรือหัวหน้าเพิ่ม`;
+  if (fate === 'locked') return `งานของ ${d.resp || 'คนอื่น'} | บัญชีของคุณแก้ไขแถวนี้ไม่ได้ ให้ผู้รับผิดชอบหรือหัวหน้าเพิ่ม`;
   const why = ownJob(S, d);
-  return fate === 'new' && why ? `${OWN_TH[why]} · แถวเดิมและยอดเดิมยังอยู่ · ${where}` : `อยู่ในตารางปีนี้แล้ว · ${stepOf(S, d.id, QUOTE_STAGE).n.trim() ? 'ยังไม่มีใบเสนอราคาของตัวเอง' : 'ยังไม่มีใบเสนอราคา'} · ${where}`;
+  return fate === 'new' && why ? `${OWN_TH[why]} | แถวเดิมและยอดเดิมยังอยู่ | ${where}` : `อยู่ในตารางปีนี้แล้ว | ${stepOf(S, d.id, QUOTE_STAGE).n.trim() ? 'ยังไม่มีใบเสนอราคาของตัวเอง' : 'ยังไม่มีใบเสนอราคา'} | ${where}`;
 }
 
 /**
@@ -388,13 +388,13 @@ function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
       {/* the organisation that hires and pays on top, the quotation under it (lib/joint jointHead) */}
       <p className="jx-p">
         <span className="co-name">{g.head.client}</span>
-        <small>{[jointHead(S, g).sub, v ? `ฉบับที่ ${v.n}` : ''].filter(Boolean).join(' · ')}</small>
+        <small>{[jointHead(S, g).sub, v ? `ฉบับที่ ${v.n}` : ''].filter(Boolean).join(' | ')}</small>
       </p>
       <div className="jx-list" role="table" aria-label="บริษัทในใบเสนอราคานี้">
         <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span><span role="columnheader" className="r">{money ? 'ส่วนแบ่ง (บาท)' : ''}</span></div>
         {sum.rows.map((x) => (
           <div key={x.deal.id} className="jx-r" role="row">
-            <span role="cell"><span className="co-name dense" title={x.deal.client}>{shortName(x.deal.client)}</span>{x.closed && <small className="t-meta"> · ปิดแล้ว</small>}</span>
+            <span role="cell"><span className="co-name dense" title={x.deal.client}>{shortName(x.deal.client)}</span>{x.closed && <small className="t-meta"> | ปิดแล้ว</small>}</span>
             {/* a company without a result shows the one closing records for it: the payer's */}
             <span role="cell" className="jx-res"><ResultWord r={x.after} />{x.by && <small className="jx-by">ตามผู้จ่าย</small>}</span>
             <span role="cell" className="r">{money ? (x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>) : ''}</span>
@@ -405,7 +405,7 @@ function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
       <p className="jx-n">
         {money && <>{sum.pay}<br /></>}
         <b>{count.count}</b>
-        {count.more.map((x) => ' · ' + x).join('')}
+        {count.more.map((x) => ' | ' + x).join('')}
       </p>
       {block && <Notice kind="error" role="alert">{block}</Notice>}
       <DialogActions>
@@ -422,13 +422,13 @@ function ResultWord({ r }: { r: string }) {
 
 // ------------------------------------------------------------------ the table (screen 11)
 
-/** A member's figure in the table, grey and never summed: its part of the quotation ("321,000 · ส่วนแบ่ง
+/** A member's figure in the table, grey and never summed: its part of the quotation ("321,000 | ส่วนแบ่ง
  *  25%") under Forecast, its part of what the payer paid under Actual; a company that withdrew: "ถอนตัว". */
 export function JointShare({ S, d, col }: { S: SalesState; d: Deal; col: 'fc' | 'ac' }) {
   const v = shareOf(S, d);
   if (!v) return <span className="sl-mn"><b className="none">—</b></span>;
   if (v.out) return <span className="sl-mn jq-sh"><b className="none">—</b>{col === 'fc' && <small>{outWord(S, d)}</small>}</span>;
-  const title = `ส่วนแบ่งใน ${jointNo(S, v.g) || 'ใบเสนอราคาร่วม'} · นับยอดครั้งเดียวที่ใบเสนอราคาร่วม ไม่นับซ้ำในยอดรวม`;
+  const title = `ส่วนแบ่งใน ${jointNo(S, v.g) || 'ใบเสนอราคาร่วม'} | นับยอดครั้งเดียวที่ใบเสนอราคาร่วม ไม่นับซ้ำในยอดรวม`;
   if (col === 'fc') return <span className="sl-mn jq-sh" title={title}><b className="share">{v.amt != null ? fmtMoney(v.amt) : v.pct + '%'}</b><small>ส่วนแบ่ง {v.pct}%</small></span>;
   const ac = dealMoney(S, v.g.head).actual;
   const i = v.g.members.findIndex((x) => x.deal.id === d.id);
@@ -518,8 +518,8 @@ function BandFig({ v, bp, note, children }: { v: number | null; bp: BandPart; no
 }
 
 /**
- * A joint quotation in the table: the band (the payer on top as a company's name is, "ใบเสนอราคาร่วม QT-… · CFP
- * มจพ · 4 บริษัท · หมิว" under it: lib/joint jointHead; the day it was sent, the Forecast counted once, the
+ * A joint quotation in the table: the band (the payer on top as a company's name is, "ใบเสนอราคาร่วม QT-… | CFP
+ * มจพ | 4 บริษัท | หมิว" under it: lib/joint jointHead; the day it was sent, the Forecast counted once, the
  * Actual, the check, ⋯), then its members' rows (`children`, drawn by the table with their left edge), then a
  * small gap. Its caret folds the members away. `onRevise`:
  * "แนบใบเสนอราคาฉบับแก้ไข" opens the attach dialog for that version (the table hosts it).
@@ -539,7 +539,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
   const items = [
     { label: 'เปิดรายละเอียด', act: () => onOpen(h.id) },
     ...(canEdit ? [{ label: 'แก้ไขรายชื่อบริษัท', sub: `${g.members.length} บริษัท`, act: () => set({ jqDlg: { k: 'members', hid: h.id } }) }] : []),
-    ...(!ro && qv && onRevise ? [{ label: 'แนบใบเสนอราคาฉบับแก้ไข', sub: `${qv.doc.docNo || 'ใบเสนอราคา'} · ตอนนี้ฉบับที่ ${qv.n}`, act: () => onRevise(qv.doc.id) }] : []),
+    ...(!ro && qv && onRevise ? [{ label: 'แนบใบเสนอราคาฉบับแก้ไข', sub: `${qv.doc.docNo || 'ใบเสนอราคา'} | ตอนนี้ฉบับที่ ${qv.n}`, act: () => onRevise(qv.doc.id) }] : []),
     ...(!ro && money ? [{ label: 'แผนการชำระเงิน', sub: P ? 'แก้ไขแผนของผู้จ่าย' : 'ตั้งแผนของผู้จ่าย', act: () => onOpen(h.id, 'edit') }] : []),
     ...(e.canExp(h) ? [{ label: 'บันทึกค่าใช้จ่าย', sub: 'ค่าใช้จ่ายของใบเสนอราคาร่วม', act: () => openExp(h.id) }] : []),
     ...(!ro && h.jobStatus === 'open' ? [{ label: 'ปิดงาน', sub: `ปิดทั้งใบเสนอราคาและ ${g.members.length} บริษัท (ถามยืนยัน)`, act: () => acts.close(h.id), sep: true }] : []),
@@ -557,7 +557,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
               <button type="button" className="jq-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={`${h.client} เปิดรายละเอียด`}>{shortName(h.client)}</button>
               <JobSvc svc={jobServices(S, h)} none={false} max={2} />
             </span>
-            <span className="jq-sub" title={jh.sub}>{jh.sub}{part ? ' · ' + part : ''}</span>
+            <span className="jq-sub" title={jh.sub}>{jh.sub}{part ? ' | ' + part : ''}</span>
           </span>
         </th>
         <td className="k-last"><span className="jq-kdate">{sent ? isoTh(sent) : '—'}<small>{sent ? 'ส่งใบเสนอราคา' : 'ยังไม่ได้ส่ง'}</small></span></td>
@@ -607,7 +607,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
           <button type="button" className="jm-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={h.client}>{shortName(h.client)}</button>
           <JobSvc svc={jobServices(S, h)} none={false} />
         </span>
-        <span className="jm-s">{[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)].filter(Boolean).join(' · ')}</span>
+        <span className="jm-s">{[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)].filter(Boolean).join(' | ')}</span>
       </div>
       <div className="jm-money">
         {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
@@ -621,7 +621,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
           return (
             <button key={d.id} type="button" className="jm-r hv" onClick={() => onOpen(d.id)} aria-label={`${d.client} เปิดแถวติดตาม`}>
               <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={30} />
-              <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small>{[d.resp, nx.code ? 'ถัดไป ' + nx.code : nx.hint].filter(Boolean).join(' · ')}</small></span>
+              <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small>{[d.resp, nx.code ? 'ถัดไป ' + nx.code : nx.hint].filter(Boolean).join(' | ')}</small></span>
               {money && sh && <span className="jm-a">{sh.out ? <><span>—</span><small>ถอนตัว</small></> : <><span>{sh.amt != null ? fmtMoney(sh.amt) : sh.pct + '%'}</span><small>ส่วนแบ่ง {sh.pct}%</small></>}</span>}
             </button>
           );
@@ -634,7 +634,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
 
 // ------------------------------------------------------------------ ปิดงาน (screen 14)
 
-/** A joint quotation in the ปิดงาน list: its band (results "ได้ 3 · ไม่ได้ 1", the Forecast and Actual once, as
+/** A joint quotation in the ปิดงาน list: its band (results "ได้ 3 | ไม่ได้ 1", the Forecast and Actual once, as
  *  the list's sum counts them: `attr`, lib/joint bandPart) and its closed companies under it (their parts grey,
  *  a withdrawn one "ถอนตัว"). It reopens as one, from its band (`onReopen`, engine.reopenJoint): a company has no
  *  reopen of its own here (owner text, mockups m1 / m2); its panel's "เปิดใบเสนอราคาร่วมอีกครั้ง" is the same. */
@@ -650,7 +650,7 @@ export function JointClosedRows({ b, attr, onReopen }: { b: Extract<JRow, { k: '
         <td colSpan={3}>
           <span className="jq-in">
             <button type="button" className="jq-nm hv-tx co-name dense" onClick={() => set({ deal: h.id })} title={h.client}>{shortName(h.client)}</button>
-            <span className="jq-sub">{[jointHead(S, g).sub, v.cur ? `ฉบับที่ ${v.cur.n}` : '', part].filter(Boolean).join(' · ')}</span>
+            <span className="jq-sub">{[jointHead(S, g).sub, v.cur ? `ฉบับที่ ${v.cur.n}` : '', part].filter(Boolean).join(' | ')}</span>
           </span>
         </td>
         <td><span className="jq-res">{resultsWord(S, g) || 'ยังไม่มีผล'}</span></td>
@@ -687,7 +687,7 @@ export function JointClosedRows({ b, attr, onReopen }: { b: Extract<JRow, { k: '
 function TitleBox({ value, shown, onSave }: { value: string; shown: string; onSave: (v: string) => void }) {
   const [ed, setEd] = useState(false);
   if (!ed && !shown) return <button type="button" className="lnk jp-tt-add" onClick={() => setEd(true)} title="ตั้งชื่อของใบเสนอราคาร่วมนี้ ขึ้นใต้ชื่อผู้จ่าย">ตั้งชื่องาน</button>;
-  if (!ed) return <button type="button" className="jp-tt hv-tx" onClick={() => setEd(true)} title={`${value} · แก้ไขชื่องาน`}>{shown}</button>;
+  if (!ed) return <button type="button" className="jp-tt hv-tx" onClick={() => setEd(true)} title={`${value} | แก้ไขชื่องาน`}>{shown}</button>;
   return (
     <input
       autoFocus
@@ -728,7 +728,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
   const m = dealMoney(S, d), r = dealResult(S, d), ps = payState(S, d, today), P = ps.plan, won = r === 'YES';
   const no = jointNo(S, g), payer = payerShort(g), title = g.qt.title || jointShort(g), jh = jointHead(S, g);
   const res = resultsWord(S, g);
-  const stWord = won ? (P ? (ps.left.length ? `ได้งาน · รับ ${P.paidN}/${P.n} งวด` : 'ได้งาน · รับครบทุกงวด') : 'ได้งาน') : r === 'NO' ? 'ไม่ได้งาน' : r === 'WAIT' ? 'รอผล' : 'กำลังติดตาม';
+  const stWord = won ? (P ? (ps.left.length ? `ได้งาน | รับ ${P.paidN}/${P.n} งวด` : 'ได้งาน | รับครบทุกงวด') : 'ได้งาน') : r === 'NO' ? 'ไม่ได้งาน' : r === 'WAIT' ? 'รอผล' : 'กำลังติดตาม';
   const stKind = won ? 'ok' : r === 'NO' ? 'bad' : r === 'WAIT' ? 'warn' : 'info';
   const shares = memberShares(S, g);
   const sumParts = shares.reduce((a, x) => a + (x.amt || 0), 0);
@@ -741,7 +741,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
     const filled = e.setStep(hid, DEAL_STAGE, { d: cur.d || today, n: v === 'WAIT' ? 'รอผล' : v });
     if (v === 'WAIT') acts.say(`บันทึกผลจาก ${payer} เป็น รอผล แล้ว`);
     // closed already: the companies without a result got the payer's (engine.setStep)
-    else if (d.jobStatus === 'closed') acts.say(`บันทึกผลจาก ${payer} แล้ว${filled ? ` · ${fmtN(filled)} บริษัทที่ยังไม่มีผลได้ผล “${v === 'YES' ? 'ได้งาน' : 'ไม่ได้งาน'}” ตามผู้จ่าย` : ''}`);
+    else if (d.jobStatus === 'closed') acts.say(`บันทึกผลจาก ${payer} แล้ว${filled ? ` | ${fmtN(filled)} บริษัทที่ยังไม่มีผลได้ผล “${v === 'YES' ? 'ได้งาน' : 'ไม่ได้งาน'}” ตามผู้จ่าย` : ''}`);
     else acts.afterResult(d, was);
   };
   return (
@@ -750,7 +750,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
       <aside ref={panelRef} className="panel dp jp" tabIndex={-1} role="dialog" aria-modal="true" aria-label={jointLine(S, g)}>
         <div className="dp-head">
           <div className="dp-top">
-            <span className="dp-crumb">Sales Tracker · ปี {d.year} · {d.section || 'ไม่ระบุหมวด'} · ใบเสนอราคาร่วม</span>
+            <span className="dp-crumb">Sales Tracker | ปี {d.year} | {d.section || 'ไม่ระบุหมวด'} | ใบเสนอราคาร่วม</span>
             <span className="dp-acts">
               {!ro && (d.jobStatus === 'closed' ? (
                 <button type="button" className="btn xs" onClick={() => acts.say(e.reopenJoint(hid) ? 'เปิดใบเสนอราคาร่วมอีกครั้งแล้ว' : e.teamNote || 'ไม่มีรายการให้เปิดอีกครั้ง', { ms: 6000 })}>เปิดงานอีกครั้ง</button>
@@ -767,8 +767,8 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
           <DealSvcRow d={d} />
           <span className="dp-meta">
             {jh.qt}
-            {jh.label ? <> · {canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label}</> : ''}
-            {[` · ${g.members.length} บริษัท`, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' · ')}
+            {jh.label ? <> | {canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label}</> : ''}
+            {[` | ${g.members.length} บริษัท`, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}
             {/* no name of its own yet: a link to give it one, after the data */}
             {canJ && !jh.label && <> <TitleBox value={title} shown="" onSave={(v) => e.setJointTitle(hid, v)} /></>}
           </span>
@@ -776,14 +776,14 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
             <div>
               <span>สถานะ</span>
               <Status kind={stKind}>{stWord}</Status>
-              <small>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''}` : `${g.members.length} บริษัท · ${res || 'ยังไม่มีผลการขาย'}`}</small>
+              <small>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''}` : `${g.members.length} บริษัท | ${res || 'ยังไม่มีผลการขาย'}`}</small>
             </div>
             {money && (
               <>
                 <div>
                   <span>Forecast</span>
                   <b className={m.forecast == null ? 'none' : ''}>{m0(m.forecast)}</b>
-                  {m.fcDoc ? <small className="ok" title={m.fcDoc.docNo}>จากเอกสาร {m.fcDoc.docNo}</small> : <small>{m.forecast != null ? 'พิมพ์เอง · แนบใบเสนอราคาได้ด้านล่าง' : 'ยังไม่มีใบเสนอราคา'}</small>}
+                  {m.fcDoc ? <small className="ok" title={m.fcDoc.docNo}>จากเอกสาร {m.fcDoc.docNo}</small> : <small>{m.forecast != null ? 'พิมพ์เอง | แนบใบเสนอราคาได้ด้านล่าง' : 'ยังไม่มีใบเสนอราคา'}</small>}
                 </div>
                 <div>
                   <span>Actual</span>
@@ -793,7 +793,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                 <div>
                   <span>ค้างรับ</span>
                   <b className={won && P?.left ? (P.late.length ? 'bad' : 'warn') : 'none'}>{won && P?.left ? fmtMoney(P.left) : '—'}</b>
-                  <small>{P ? `แผน ${P.n} งวด · ${fmtMoney(P.total)}` : won ? 'ยังไม่มีแผนชำระ' : 'ยังไม่มีผลจากผู้จ่าย'}</small>
+                  <small>{P ? `แผน ${P.n} งวด | ${fmtMoney(P.total)}` : won ? 'ยังไม่มีแผนชำระ' : 'ยังไม่มีผลจากผู้จ่าย'}</small>
                 </div>
               </>
             )}
@@ -804,7 +804,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
             <div className="dp-h">
               <h3 id="jp-m">บริษัทในใบเสนอราคานี้</h3>
               <span className="dp-h-r">
-                <span>{fmtN(g.members.length)} บริษัท{money && g.members.length > 1 ? ' · ' + sharesWord(g) : ''}</span>
+                <span>{fmtN(g.members.length)} บริษัท{money && g.members.length > 1 ? ' | ' + sharesWord(g) : ''}</span>
                 {canJ && <button type="button" className="btn xs" onClick={() => set({ jqDlg: { k: 'members', hid } })}>แก้ไขรายชื่อ</button>}
               </span>
             </div>
@@ -827,7 +827,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                       {/* (paid in full by the payer, a company has nothing left but ปิดงาน: "ครบทุกขั้น" beside
                           "ทำแล้ว 2 จาก 6 ขั้น" would contradict itself when it skipped stages) */}
                       <span className="jp-nx" role="cell"><span>{nx.kind === 'done' ? (x.deal.jobStatus === 'closed' ? 'ปิดงานแล้ว' : 'พร้อมปิดงาน') : nx.code ? 'ถัดไป ' + nx.code : nx.hint}</span><small>ทำแล้ว {t.done} จาก {t.total} ขั้น</small></span>
-                      <span role="cell"><Status kind={sv.kind}>{sv.word}</Status>{x.deal.jobStatus === 'closed' && <small className="t-meta"> · ปิดแล้ว</small>}</span>
+                      <span role="cell"><Status kind={sv.kind}>{sv.word}</Status>{x.deal.jobStatus === 'closed' && <small className="t-meta"> | ปิดแล้ว</small>}</span>
                     </div>
                   );
                 })}
@@ -837,7 +837,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
             )}
             <div className="jp-f">
               <span>กดชื่อบริษัทเพื่อเปิดแถวติดตามของบริษัทนั้น</span>
-              {money && g.members.length > 0 && (check.warn || m.forecast == null ? <span className={check.warn ? 't-warn' : ''}>{check.text}</span> : <span>รวมส่วนแบ่ง <b>{fmtMoney(sumParts) || '0'}</b> · เท่ากับยอดใบเสนอราคา</span>)}
+              {money && g.members.length > 0 && (check.warn || m.forecast == null ? <span className={check.warn ? 't-warn' : ''}>{check.text}</span> : <span>รวมส่วนแบ่ง <b>{fmtMoney(sumParts) || '0'}</b> | เท่ากับยอดใบเสนอราคา</span>)}
             </div>
           </section>
           <section className="dp-card" aria-labelledby="jp-q">
@@ -862,15 +862,15 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                 <button type="button" className="wait" aria-pressed={r === 'WAIT'} onClick={() => pick('WAIT')}>รอผล</button>
               </span>
             )}
-            <span className="sl-capt">ผลของใบเสนอราคาร่วม วันครบกำหนดแบบ “หลังได้งาน” ในแผนชำระนับจากวันที่บันทึก YES · ผลของแต่ละบริษัทบันทึกที่แถวของบริษัทนั้น</span>
+            <span className="sl-capt">ผลของใบเสนอราคาร่วม วันครบกำหนดแบบ “หลังได้งาน” ในแผนชำระนับจากวันที่บันทึก YES | ผลของแต่ละบริษัทบันทึกที่แถวของบริษัทนั้น</span>
           </section>
           {money && plan}
-          {money && <p className="jp-cf">Cashflow นับเป็นรายการเดียวของ {payer} ({fmtN(g.members.length)} บริษัท) · ยอดไม่นับซ้ำที่แถวของแต่ละบริษัท</p>}
+          {money && <p className="jp-cf">Cashflow นับเป็นรายการเดียวของ {payer} ({fmtN(g.members.length)} บริษัท) | ยอดไม่นับซ้ำที่แถวของแต่ละบริษัท</p>}
           {info}
           {history}
           {e.can('del.rec') && (
             <button type="button" className="quiet dp-del" onClick={() => window.confirm(`ยกเลิกใบเสนอราคาร่วม ${no || title}? ใบเสนอราคา แผนชำระของผู้จ่าย และไฟล์ใบเสนอราคาจะถูกลบ (ไฟล์ไปถังขยะของ Drive ทีม) บริษัททั้ง ${g.members.length} รายยังอยู่ในตารางตามเดิม${cancelExpWords(e, hid)}`) && (e.cancelJoint(hid), close())}>
-              ยกเลิกใบเสนอราคาร่วม · บริษัทยังอยู่ในตารางตามเดิม
+              ยกเลิกใบเสนอราคาร่วม | บริษัทยังอยู่ในตารางตามเดิม
             </button>
           )}
         </div>
@@ -879,8 +879,8 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
   );
 }
 
-/** A member's deal panel opens with where it belongs: "อยู่ในใบเสนอราคาร่วม QT-… (มจพ) · ร่วมกับอีก 3 บริษัท ·
- *  ส่วนแบ่ง 321,000 (25%) · เปิดใบเสนอราคาร่วม". */
+/** A member's deal panel opens with where it belongs: "อยู่ในใบเสนอราคาร่วม QT-… (มจพ) | ร่วมกับอีก 3 บริษัท |
+ *  ส่วนแบ่ง 321,000 (25%) | เปิดใบเสนอราคาร่วม". */
 export function MemberBanner({ d }: { d: Deal }) {
   const { engine: e, set } = useApp();
   const S = e.sales;
@@ -901,21 +901,21 @@ export function MemberStrip({ d }: { d: Deal }) {
   return (
     <>
       <b className="share">{v.out ? '—' : v.amt != null ? fmtMoney(v.amt) : v.pct + '%'}</b>
-      <small>{v.out ? outWord(e.sales, d) : `ส่วนแบ่งใน QT ร่วม · ${v.pct}%`}</small>
+      <small>{v.out ? outWord(e.sales, d) : `ส่วนแบ่งใน QT ร่วม | ${v.pct}%`}</small>
     </>
   );
 }
-/** A member's QUOTATION and PAY stages in its panel: the joint quotation does them ("ใบเสนอราคาร่วม QT-… ·
+/** A member's QUOTATION and PAY stages in its panel: the joint quotation does them ("ใบเสนอราคาร่วม QT-… |
  *  เปิดใบเสนอราคาร่วม", "ชำระผ่านใบเสนอราคาร่วม"); null for any other stage or deal. */
 export function MemberStage({ d, stage, pay }: { d: Deal; stage: string; pay: boolean }) {
   const { engine: e, set } = useApp();
   const v = shareOf(e.sales, d);
   if (!v || (stage !== QUOTE_STAGE && !pay)) return null;
-  if (pay) return <p className="sl-tl-plan">{JOINT_PAID} · ผู้จ่าย {payerShort(v.g)}</p>;
+  if (pay) return <p className="sl-tl-plan">{JOINT_PAID} | ผู้จ่าย {payerShort(v.g)}</p>;
   const no = jointNo(e.sales, v.g);
   return (
     <p className="sl-tl-plan jq-ms">
-      ใบเสนอราคาร่วม{no ? ' ' + no : ''} · ส่งถึง {payerShort(v.g)} · <button type="button" className="lnk" onClick={() => set({ deal: v.g.head.id })}>เปิดใบเสนอราคาร่วม</button>
+      ใบเสนอราคาร่วม{no ? ' ' + no : ''} | ส่งถึง {payerShort(v.g)} | <button type="button" className="lnk" onClick={() => set({ deal: v.g.head.id })}>เปิดใบเสนอราคาร่วม</button>
     </p>
   );
 }

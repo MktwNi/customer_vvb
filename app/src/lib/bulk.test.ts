@@ -141,7 +141,7 @@ describe('words', () => {
     expect(trackerNote(15, 1, '2569', 'CFO')).toBe('ส่งเข้า Sales Tracker 15 ราย (ข้าม 1 บริษัทที่มีงาน CFO ปี 2569 อยู่แล้ว)');
     expect(trackerNote(1200, 0, '2569')).toBe('ส่งเข้า Sales Tracker 1,200 ราย');
     expect(trackerNote(0, 3, '2569')).toBe('ไม่ได้ส่ง ทุกบริษัทที่เลือกมีงานปี 2569 อยู่แล้ว');
-    expect(ownerNote('หมิว', { changed: 10, same: 2, kept: 3 })).toBe('ตั้ง หมิว เป็นผู้รับผิดชอบ 10 บริษัท (เป็นอยู่แล้ว 2 · ไม่เปลี่ยนคนเดิม 3)');
+    expect(ownerNote('หมิว', { changed: 10, same: 2, kept: 3 })).toBe('ตั้ง หมิว เป็นผู้รับผิดชอบ 10 บริษัท (เป็นอยู่แล้ว 2 | ไม่เปลี่ยนคนเดิม 3)');
     expect(ownerNote('หมิว', { changed: 0, same: 4, kept: 0 })).toBe('หมิว เป็นผู้รับผิดชอบอยู่แล้ว');
     expect(ownerNote('', { changed: 5, same: 1, kept: 0 })).toBe('ล้างผู้รับผิดชอบ 5 บริษัท (เป็นอยู่แล้ว 1)');
     expect(planNote(15, '2026-10-20', '2026-10-22')).toBe('นัดติดต่อ 15 บริษัท 20 ต.ค. 2569 ถึง 22 ต.ค. 2569');
@@ -160,14 +160,14 @@ describe('words', () => {
     expect(confirmWords('unfollow', 300, 0, true).body).toBe('บริษัทที่เลือกจะออกจาก “บริษัทที่ติดตาม” ของทีม ทุกคนในทีมจะไม่เห็นในรายชื่อนี้อีก');
     expect(confirmWords('unfollow', 300, 0, false).body).toBe('บริษัทที่เลือกจะออกจาก “บริษัทที่ติดตาม”');
     expect(trackerWarn(250, '2569', false)).toBe('จะเพิ่ม 250 แถวในตารางปี 2569 ตรวจหมวด ปี และบริการให้ถูกก่อนส่ง');
-    expect(ownerSub(12, true)).toBe('ให้ 12 บริษัทที่เลือก · ทั้งทีมเห็นชื่อนี้ในหน้าบริษัท และใช้กรองได้');
-    expect(ownerSub(12, false)).toBe('ให้ 12 บริษัทที่เลือก · ชื่อนี้ขึ้นในหน้าบริษัท และใช้กรองได้');
+    expect(ownerSub(12, true)).toBe('ให้ 12 บริษัทที่เลือก | ทั้งทีมเห็นชื่อนี้ในหน้าบริษัท และใช้กรองได้');
+    expect(ownerSub(12, false)).toBe('ให้ 12 บริษัทที่เลือก | ชื่อนี้ขึ้นในหน้าบริษัท และใช้กรองได้');
     expect(planWarn(2228, true)).toBe('จะสร้าง 2,228 นัดในแผนติดต่อของทีม ทุกคนในทีมเห็นนัดเหล่านี้');
     expect(planWarn(2228, false)).toBe('จะสร้าง 2,228 นัดในแผนติดต่อ');
     for (const w of [confirmWords('follow', 9, 1, false).body, confirmWords('unfollow', 9, 1, false).body, trackerWarn(9, '2569', false), ownerSub(9, false), planWarn(9, false), noTimeWord(false), trackerCapWord(400, false)])
       expect(w).not.toMatch(/ทีม/);
     // companies from the TGO website sync stay on this device: counted apart in the result
-    expect(followNote(3, 0) + localWord(3)).toBe('ติดตามเพิ่ม 3 บริษัท · 3 บริษัทจากเว็บไซต์ TGO อยู่ในเครื่องนี้เท่านั้น');
+    expect(followNote(3, 0) + localWord(3)).toBe('ติดตามเพิ่ม 3 บริษัท | 3 บริษัทจากเว็บไซต์ TGO อยู่ในเครื่องนี้เท่านั้น');
     expect(localWord(0)).toBe('');
   });
   it('the bar before anything is picked says what ticking leads to', () => {
@@ -231,7 +231,7 @@ describe('sending every followed company: at most TRACKER_MAX a press (review: 9
     expect(followedMenuWords(1478)).toEqual({ label: 'ส่งบริษัทที่ติดตามอยู่ 300 บริษัทแรก', sub: 'จาก 1,478 บริษัทที่ยังไม่อยู่ในตารางปีนี้' });
     expect(followedMoreWord(607)).toBe('ส่งได้ครั้งละไม่เกิน 300 บริษัท อีก 607 บริษัทที่ติดตามส่งได้ในครั้งถัดไป');
     // the table's note after a batch: how many still wait, and where the next batch is; nothing when none
-    expect(followedLeftWord(607, '2569')).toBe(' · อีก 607 บริษัทที่ติดตามยังไม่อยู่ในตารางปี 2569 กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป');
+    expect(followedLeftWord(607, '2569')).toBe(' | อีก 607 บริษัทที่ติดตามยังไม่อยู่ในตารางปี 2569 กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป');
     expect(followedLeftWord(0, '2569')).toBe('');
   });
 });

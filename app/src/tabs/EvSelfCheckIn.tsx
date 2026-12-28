@@ -325,7 +325,7 @@ export function Done({ d, two, time }: { d: CiDone; two: boolean; time: string }
         <h1 className="evs-h">{d.again ? 'เช็กอินไว้แล้ว' : 'เช็กอินแล้ว'}</h1>
         <p className="evs-big">{withPre(d.pre, d.name)}</p>
         <p className="evs-p">
-          {partTh(two, d.part, time)} · เวลา {d.at} น.{d.again ? ' ไม่ต้องกรอกซ้ำ' : ''}
+          {partTh(two, d.part, time)} | เวลา {d.at} น.{d.again ? ' ไม่ต้องกรอกซ้ำ' : ''}
         </p>
         <dl className="evs-dl">
           <div><dt>ที่นั่ง</dt><dd>{d.table ? `โต๊ะ ${d.table}` : 'รับที่นั่งที่โต๊ะลงทะเบียน'}</dd></div>
@@ -369,11 +369,11 @@ function Shell({ r, session, topRef, children }: { r?: CiRun; session?: string; 
   return (
     <main className="evs">
       <header className="evs-top" ref={topRef}>
-        <span className="evs-k">GCC · คอร์สอบรม</span>
+        <span className="evs-k">GCC | คอร์สอบรม</span>
         {r && (
           <>
             <b className="evs-run">{r.name}</b>
-            <span className="evs-d">วันที่ {r.day} · {isoTh(r.date)} · {r.venue}</span>
+            <span className="evs-d">วันที่ {r.day} | {isoTh(r.date)} | {r.venue}</span>
             {session && <span className="evs-sess">{session}</span>}
           </>
         )}

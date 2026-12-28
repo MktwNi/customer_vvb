@@ -118,7 +118,7 @@ function RefDate() {
             ))}
           </div>
           <SelField className="tb-pop-f" text={'ช่วง "ใกล้หมดอายุ"'} value={String(e.win)} onChange={(v) => setRef(null, +v)} options={[30, 60, 90, 180].map((n) => ({ v: String(n), label: `${n} วัน` }))} />
-          <span className="t-meta" style={{ lineHeight: 1.5 }}>สถานะ กลุ่มเป้าหมาย และรอบ อบก. คำนวณใหม่ทั้งเว็บ · ข้อมูล ณ {isoTh(e.base.asOf)} · {src}</span>
+          <span className="t-meta" style={{ lineHeight: 1.5 }}>สถานะ กลุ่มเป้าหมาย และรอบ อบก. คำนวณใหม่ทั้งเว็บ | ข้อมูล ณ {isoTh(e.base.asOf)} | {src}</span>
         </div>
       )}
     </div>
@@ -156,7 +156,7 @@ function MeButton() {
   // the letter of the name itself, not of a leading "คุณ" (but keep names such as "คุณากร")
   const initial = me ? nameLetter(me) : '';
   return (
-    <button className="tb-me" onClick={() => go('update')} title={me ? `ฉันคือ ${me} · เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล` : 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูล'} aria-label={me ? `ฉันคือ ${me} (เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล)` : 'ใส่ชื่อของคุณ (แท็บอัปเดตข้อมูล)'}>
+    <button className="tb-me" onClick={() => go('update')} title={me ? `ฉันคือ ${me} | เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล` : 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูล'} aria-label={me ? `ฉันคือ ${me} (เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล)` : 'ใส่ชื่อของคุณ (แท็บอัปเดตข้อมูล)'}>
       <span className="tb-me-name">{me || 'ใส่ชื่อของคุณ'}</span>
       <span className="tb-ava" aria-hidden="true">{initial || <Icon name="user" />}</span>
     </button>
@@ -181,7 +181,7 @@ function AccountMenu() {
   const mayAsk = e.rolesLive && !admin;
   const t = e.team;
   const [label, dot] = TEAM_ST[t.status];
-  const sync = `${e.auth === 'expired' ? 'ต้องเข้าสู่ระบบ' : label}${t.status === 'ok' && t.last ? ' ' + hhmm(Date.parse(t.last)) : ''} · รอส่ง ${fmtN(e.teamPendingN)}`;
+  const sync = `${e.auth === 'expired' ? 'ต้องเข้าสู่ระบบ' : label}${t.status === 'ok' && t.last ? ' ' + hhmm(Date.parse(t.last)) : ''} | รอส่ง ${fmtN(e.teamPendingN)}`;
   const pick = (f: () => void) => {
     setOpen(false);
     btn.current?.focus(); // a dialog opened from here gives the focus back to this button
@@ -196,8 +196,8 @@ function AccountMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? 'acct-menu' : undefined}
-        aria-label={`บัญชีของฉัน: ${s.name} · ${e.roleName()}`}
-        title={`${s.name} (@${s.u}) · ${e.roleName()}`}
+        aria-label={`บัญชีของฉัน: ${s.name} | ${e.roleName()}`}
+        title={`${s.name} (@${s.u}) | ${e.roleName()}`}
       >
         <span className="tb-me-name">{s.name}</span>
         <RoleChip name={e.roleName()} admin={admin} className="tb-me-role" />
@@ -226,7 +226,7 @@ function AccountMenu() {
                 <span>คำขอเปลี่ยนสิทธิ์</span>
                 <span className="chip">รออนุมัติ</span>
               </div>
-              <span>{reqWords(pend, e.roleNameOf)} · ส่งเมื่อ {dtTh(pend.at)}</span>
+              <span>{reqWords(pend, e.roleNameOf)} | ส่งเมื่อ {dtTh(pend.at)}</span>
               <span className="rl-acct-req-l">
                 <button type="button" className="lnk" onClick={() => pick(() => set({ acctDlg: 'request', reqInit: { k: pend.k } }))}>ดูคำขอ</button>
                 <CancelReq onDone={() => setOpen(false)} />
@@ -306,7 +306,7 @@ function ReqResult() {
         {n.lead}
         {n.role && <b>{n.role}</b>}
         {n.tail}
-        {r.note && <> · “{r.note}”</>}
+        {r.note && <> | “{r.note}”</>}
       </span>
       {r.ok ? (
         <button type="button" className="lnk" onClick={() => set({ acctDlg: 'perms' })}>ดูสิทธิ์ของฉัน</button>
@@ -341,7 +341,7 @@ export function Banners() {
     if (unseen.length) {
       const L: Record<string, string> = { cfoSoon: 'CFO ใกล้หมดอายุ', cfoExpired: 'CFO หมดอายุ', cfoRenewed: 'CFO ต่ออายุแล้ว', giDown: 'GI หมดอายุ/ลดระดับ', giUp: 'GI ระดับสูงขึ้น' };
       const n = (k: string) => unseen.filter((x) => x.t === k).length;
-      ev = { text: 'เหตุการณ์ใหม่จากการตรวจสถานะ: ' + Object.keys(L).filter(n).map((k) => `${L[k]} ${fmtN(n(k))}`).join(' · ') };
+      ev = { text: 'เหตุการณ์ใหม่จากการตรวจสถานะ: ' + Object.keys(L).filter(n).map((k) => `${L[k]} ${fmtN(n(k))}`).join(' | ') };
     }
   }
   // one quiet line each (design §7.11): what is different, and the one thing to do about it
@@ -355,7 +355,7 @@ export function Banners() {
       {e.ref !== today && (
         <div style={wrap}>
           <div className="note" role="status">
-            <span className="t-warn">กำลังดูสถานะ ณ {isoTh(e.ref)} ไม่ใช่วันนี้ · การตรวจสถานะอัตโนมัติหยุดไว้</span>
+            <span className="t-warn">กำลังดูสถานะ ณ {isoTh(e.ref)} ไม่ใช่วันนี้ | การตรวจสถานะอัตโนมัติหยุดไว้</span>
             <button onClick={() => setRef(today)} className="lnk">กลับไปวันนี้</button>
           </div>
         </div>

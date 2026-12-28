@@ -22,6 +22,7 @@ import { JobSvc } from './SvcChips';
 import { jointHead, jointLine } from '../lib/joint';
 import { followContact, followIdsOf } from '../lib/follow';
 import { emailKey, lineHref, phoneKey, socialHref } from '../lib/contact';
+import { shown as savedWords } from '../lib/sep';
 
 const box: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 };
 const field: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' };
@@ -125,7 +126,7 @@ export function CompanyDrawer() {
       key: 'c' + x.cid, h: x.cert || 'ไม่มีเลขที่ใบรับรอง', badge: CST[x.st][0], kind: x.st === 'active' ? 'ok' : x.st === 'soon' ? 'warn' : x.st === 'expired' ? 'bad' : '', t1: x.org, t2: x.act && x.act !== x.org ? x.act : '',
       kv: [['อนุมัติ', isoTh(x.ap)], ['หมดอายุ', isoTh(x.ex)], ['จังหวัด', x.provTxt || CD.prov[x.prov] || '—']],
       scope: sc ? [((x.s1 || 0) / tot) * 100, ((x.s2 || 0) / tot) * 100, ((x.s3 || 0) / tot) * 100, p(x.s1), p(x.s2), p(x.s3)] : undefined,
-      from: x.tgo ? x.note : from(x.gid0),
+      from: x.tgo ? savedWords(x.note) : from(x.gid0),
     };
   };
   const giKind = (x: string): BlockItem['kind'] => (/อยู่ในอายุ/.test(x) ? 'ok' : /หมดอายุ/.test(x) ? 'bad' : '');
@@ -136,7 +137,7 @@ export function CompanyDrawer() {
     blocks.push({
       k: 'g', src: 1, title: 'อุตสาหกรรมสีเขียว (GI)',
       items: d.g.slice().sort((a, b) => (b.x[0] as number) - (a.x[0] as number) || (b.x[1] as number) - (a.x[1] as number)).map(({ src, x }, i) => ({
-        key: 'g' + i, h: `ระดับ ${s(x[1])} · ปีงบ ${s(x[0])}`, badge: s(x[9]), kind: giKind(s(x[9])), t1: s(x[3]), t2: s(x[2]),
+        key: 'g' + i, h: `ระดับ ${s(x[1])} | ปีงบ ${s(x[0])}`, badge: s(x[9]), kind: giKind(s(x[9])), t1: s(x[3]), t2: s(x[2]),
         kv: ([['รับรอง', isoTh(s(x[7]))], ['หมดอายุ', x[8] ? isoTh(s(x[8])) : 'ไม่มีกำหนด'], ['จังหวัด', s(x[6]) || '—']] as [string, string][]).concat(x[4] ? [['ทะเบียนโรงงาน', s(x[4])]] : []),
         from: from(src),
       })),
@@ -164,20 +165,20 @@ export function CompanyDrawer() {
   // (a phone leaves out the .dr-long words, so the four tabs fit across it)
   const dTabs: [DetailTab, ReactNode, number][] = [
     ['info', <>ข้อมูล<span className="dr-long">บริษัท</span></>, 0],
-    ['cfo', <>CFO<span className="dr-long"> · รอบ อบก.</span></>, certs.length],
-    ['src', <>GI<span className="dr-long"> · โรงงาน</span> · SET</>, srcN],
+    ['cfo', <>CFO<span className="dr-long"> | รอบ อบก.</span></>, certs.length],
+    ['src', <>GI<span className="dr-long"> | โรงงาน</span> | SET</>, srcN],
     ['crm', 'การติดต่อ', contact.count],
   ];
 
   const cvT = CST[c.cfoSt];
-  const cvSub = c.cfoSt === 'none' ? '' : c.cfoSt === 'soon' ? `เหลือ ${fmtN(c.days)} วัน · ${isoTh(c.cfoEx)}` : c.cfoEx ? isoTh(c.cfoEx) : '';
+  const cvSub = c.cfoSt === 'none' ? '' : c.cfoSt === 'soon' ? `เหลือ ${fmtN(c.days)} วัน | ${isoTh(c.cfoEx)}` : c.cfoEx ? isoTh(c.cfoEx) : '';
   // figures in ink; only a status word keeps its colour ("ใกล้หมดอายุ" warn)
   const kpis: { k: string; v: string; kind: BlockItem['kind']; sub: string }[] = [
-    { k: 'CFO', v: cvT[0], kind: c.cfoSt === 'active' ? 'ok' : c.cfoSt === 'soon' ? 'warn' : c.cfoSt === 'expired' ? 'bad' : '', sub: c.cfoN ? `${fmtN(c.cfoN)} ใบ${cvSub ? ' · ' + cvSub : ''}` : 'ไม่พบใน TGO' },
-    { k: 'GI ที่ยังใช้ได้', v: c.giLive ? 'ระดับ ' + c.giLive : '—', kind: '', sub: c.giMax ? `สูงสุดที่เคยได้ ${c.giMax}${c.giUntil ? ' · ถึง ' + isoTh(c.giUntil) : ''}` : 'ไม่พบใน GI' },
+    { k: 'CFO', v: cvT[0], kind: c.cfoSt === 'active' ? 'ok' : c.cfoSt === 'soon' ? 'warn' : c.cfoSt === 'expired' ? 'bad' : '', sub: c.cfoN ? `${fmtN(c.cfoN)} ใบ${cvSub ? ' | ' + cvSub : ''}` : 'ไม่พบใน TGO' },
+    { k: 'GI ที่ยังใช้ได้', v: c.giLive ? 'ระดับ ' + c.giLive : '—', kind: '', sub: c.giMax ? `สูงสุดที่เคยได้ ${c.giMax}${c.giUntil ? ' | ถึง ' + isoTh(c.giUntil) : ''}` : 'ไม่พบใน GI' },
     { k: 'โรงงานใหม่ (กรอ.)', v: c.invest ? money(c.invest) : '—', kind: '', sub: c.newYm ? 'เริ่ม ' + ymTh(c.newYm) : 'ไม่พบในรายชื่อโรงงานใหม่' },
   ];
-  const facts = ([['เลขนิติบุคคล', c.jur], ['จังหวัด', D.prov[c.prov]], ['ที่อยู่', c.addr], ['กลุ่มอุตสาหกรรม', D.ind[c.ind]], ['กิจการ', c.biz], ['จำนวนโรงงาน', c.fac ? fmtN(c.fac) + ' แห่ง' : ''], ['SET', c.set ? `${c.set} · ตลาด ${c.mkt}` : '']] as [string, string][]).filter((x) => x[1]);
+  const facts = ([['เลขนิติบุคคล', c.jur], ['จังหวัด', D.prov[c.prov]], ['ที่อยู่', c.addr], ['กลุ่มอุตสาหกรรม', D.ind[c.ind]], ['กิจการ', c.biz], ['จำนวนโรงงาน', c.fac ? fmtN(c.fac) + ' แห่ง' : ''], ['SET', c.set ? `${c.set} | ตลาด ${c.mkt}` : '']] as [string, string][]).filter((x) => x[1]);
   const ph = (c.phone || '').split('|').map((x) => x.trim()).filter(Boolean);
   const em = (c.email || '').split('|').map((x) => x.trim()).filter(Boolean);
   // the contact typed in the Sales Tracker (what is not already listed above); a deal whose contact is a
@@ -193,7 +194,7 @@ export function CompanyDrawer() {
     ce && ce.at !== ce.file?.at ? `แก้ไขด้วยตนเอง ${stampTh(ce.at)}` : D.ct[c.ct] ? 'แหล่งข้อมูลติดต่อ: ' + D.ct[c.ct] : '',
     ce?.note,
     ce?.file && `เพิ่มจากไฟล์ อบก. ${isoTh(ce.file.d)}`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
   const line = ce?.line || '', fb = ce?.fb || '', lineUrl = lineHref(line), fbUrl = socialHref(fb);
   /** A number or an address, with where a file says it was found. */
   const reach = (t: string, href: string, k: string) => (
@@ -236,7 +237,7 @@ export function CompanyDrawer() {
         {/* a white head: what it is, the name, then one line (the sales status lives in the Sales Tracker card) */}
         <div className="dr-head">
           <div className="dr-meta">
-            <span>{[c.code, D.type[c.type], 'กลุ่ม ' + (c.tgt + 1), srcWords(c.src).join(' · ')].filter(Boolean).join(' · ')}</span>
+            <span>{[c.code, D.type[c.type], 'กลุ่ม ' + (c.tgt + 1), srcWords(c.src).join(' | ')].filter(Boolean).join(' | ')}</span>
             <span style={{ display: 'flex', gap: 8, flex: 'none' }}>
               {!ro && <button onClick={() => (watched ? watchIds.forEach((id) => e.toggleWatch(id)) : e.toggleWatch(c.id))} aria-pressed={watched} className="btn sm">{watched ? 'ติดตามอยู่' : 'ติดตาม'}</button>}
               <button onClick={close} aria-label="ปิด" className="dlg-x"><Icon name="close" size={18} /></button>
@@ -248,7 +249,7 @@ export function CompanyDrawer() {
           </div>
           <span className="dr-line">
             {owner ? <>ผู้รับผิดชอบ <b>{owner}</b></> : 'ยังไม่มีผู้รับผิดชอบ'}
-            {' · '}
+            {' | '}
             {contact.last ? <>ติดต่อล่าสุด <b>{isoTh(contact.last)}</b></> : 'ยังไม่ได้ติดต่อ'}
           </span>
         </div>
@@ -278,7 +279,7 @@ export function CompanyDrawer() {
                       <span key={id} style={{ fontSize: 13, color: 'var(--ink-2)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
                         <span>{gccCode(id)}</span>
                         <span style={{ color: 'var(--ink)' }}>{rr.name}</span>
-                        <span className="t-muted">{srcWords(rr.src).join(' · ')}</span>
+                        <span className="t-muted">{srcWords(rr.src).join(' | ')}</span>
                       </span>
                     );
                   })}
@@ -347,7 +348,7 @@ export function CompanyDrawer() {
             <>
               {dt === 'cfo' && r && (
                 <div style={{ ...box, padding: '14px 18px', gap: 8 }}>
-                  <H>{`รอบ อบก. ที่ต้องยื่นต่ออายุ · รอบ ${c.rnd}`}</H>
+                  <H>{`รอบ อบก. ที่ต้องยื่นต่ออายุ | รอบ ${c.rnd}`}</H>
                   <div className="dr-rnd">
                     {([['ส่งเอกสารภายใน', isoTh(r.doc)], ['ชำระค่าธรรมเนียม', isoTh(r.fee)], ['ประกาศผล', isoTh(r.ann)]] as const).map(([k, v]) => (
                       <div key={k}>
@@ -413,7 +414,7 @@ export function CompanyDrawer() {
                   return (
                     <div key={t.id} className="dr-row" style={{ display: 'flex', gap: 10, alignItems: 'center', borderTop: '1px solid var(--divider)', paddingTop: 8 }}>
                       <DoneBox t={t} onToggle={() => !roT && e.toggleTask(t)} ro={roT} />
-                      <span style={{ flex: 1, fontSize: 14, textDecoration: t.done ? 'line-through' : 'none' }}>{ti.meta}{t.note ? ' · ' + t.note : ''}</span>
+                      <span style={{ flex: 1, fontSize: 14, textDecoration: t.done ? 'line-through' : 'none' }}>{ti.meta}{t.note ? ' | ' + t.note : ''}</span>
                       {!roT && (
                         <span className="dr-acts">
                           <button onClick={() => openSched({ taskId: t.id, ids: [t.gid] })} className="lnk" style={{ fontSize: 13 }}>เลื่อน</button>
@@ -456,7 +457,7 @@ export function CompanyDrawer() {
                           <span style={{ width: 10, height: 10, borderRadius: '50%', background: ink, marginTop: 6 }} />
                           <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
                             {a.note && <span style={{ fontSize: 14, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{a.note}</span>}
-                            <span className="t-meta"><span style={{ color: ink }}>{ACT_TH[a.type]}</span>{[`Sales Tracker ปี ${x.year}${a.stage ? ' ที่ ' + stepLabel(e.sales, x, a.stage, todayISO()).code : ''}`, isoTh(a.d), a.by].filter(Boolean).map((t) => ' · ' + t).join('')}</span>
+                            <span className="t-meta"><span style={{ color: ink }}>{ACT_TH[a.type]}</span>{[`Sales Tracker ปี ${x.year}${a.stage ? ' ที่ ' + stepLabel(e.sales, x, a.stage, todayISO()).code : ''}`, isoTh(a.d), a.by].filter(Boolean).map((t) => ' | ' + t).join('')}</span>
                           </span>
                           <span className="dr-acts"><button onClick={() => set({ sel: null, deal: x.id })} className="lnk" style={{ fontSize: 13, alignSelf: 'flex-start' }}>เปิดดีล</button></span>
                         </div>
@@ -469,8 +470,8 @@ export function CompanyDrawer() {
                       <div key={k} className="dr-row" style={{ display: 'grid', gridTemplateColumns: '14px minmax(0,1fr) auto', gap: 12, padding: '10px 0', borderTop: '1px solid var(--divider)' }}>
                         <span style={{ width: 10, height: 10, borderRadius: '50%', background: ink, marginTop: 6 }} />
                         <span style={{ display: 'flex', flexDirection: 'column', gap: 3, minWidth: 0 }}>
-                          {l.text && <span style={{ fontSize: 14, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{l.text}</span>}
-                          <span className="t-meta"><span style={{ color: ink }}>{tag}</span>{[l.result, dtTh(l.at), l.by].filter(Boolean).map((x) => ' · ' + x).join('')}</span>
+                          {l.text && <span style={{ fontSize: 14, whiteSpace: 'pre-wrap', wordBreak: 'break-word' }}>{savedWords(l.text)}</span>}
+                          <span className="t-meta"><span style={{ color: ink }}>{tag}</span>{[l.result, dtTh(l.at), l.by].filter(Boolean).map((x) => ' | ' + x).join('')}</span>
                         </span>
                         {e.can('del.log', l.by || '') && <span className="dr-acts"><button onClick={() => e.delLog(c.id, l)} className="quiet" style={{ alignSelf: 'flex-start' }}>ลบ</button></span>}
                       </div>
@@ -508,7 +509,7 @@ function BlockRow({ it }: { it: BlockItem }) {
             <span style={{ width: `${it.scope[1]}%`, background: '#5F86E0' }} />
             <span style={{ width: `${it.scope[2]}%`, background: '#B9C8F5' }} />
           </div>
-          <span className="t-meta">ประเภท 1 {it.scope[3]} · ประเภท 2 {it.scope[4]} · ประเภท 3 {it.scope[5]}</span>
+          <span className="t-meta">ประเภท 1 {it.scope[3]} | ประเภท 2 {it.scope[4]} | ประเภท 3 {it.scope[5]}</span>
         </div>
       )}
       {it.from && <span className="t-meta">{it.from}</span>}
@@ -540,7 +541,7 @@ function SalesBox({ c }: { c: Company }) {
           {!ro && <button onClick={() => set({ sendIds: [c.id] })} className="btn sm">{hasYear ? 'เพิ่มงานใน Sales Tracker' : 'ส่งเข้า Sales Tracker'}</button>}
         </span>
       </div>
-      {!deals.length && <span className="empty">ยังไม่อยู่ในตารางติดตามการขาย{ro ? '' : ' · ส่งเข้าแล้วข้อมูลติดต่อจะถูกกรอกให้'}</span>}
+      {!deals.length && <span className="empty">ยังไม่อยู่ในตารางติดตามการขาย{ro ? '' : ' | ส่งเข้าแล้วข้อมูลติดต่อจะถูกกรอกให้'}</span>}
       {deals.map((d) => {
         const m = dealMoney(e.sales, d);
         const lc = lastContact(e.sales, d, todayISO());
@@ -551,15 +552,15 @@ function SalesBox({ c }: { c: Company }) {
         const more = [
           // a joint quotation this company pays (it is the drawer's company: the quotation said, not "ผู้จ่าย"), or the
           // payer's quotation a member is in
-          jg && jh && (jr === 'header' ? [jh.qt, jh.label, `${jg.members.length} บริษัท`].filter(Boolean).join(' · ') : `อยู่ใน ${jointLine(e.sales, jg, true)}`),
+          jg && jh && (jr === 'header' ? [jh.qt, jh.label, `${jg.members.length} บริษัท`].filter(Boolean).join(' | ') : `อยู่ใน ${jointLine(e.sales, jg, true)}`),
           who && 'ผู้ติดต่อ ' + who.name,
           d.resp && 'ผู้รับผิดชอบ ' + d.resp, lc && 'ติดต่อล่าสุด ' + isoTh(lc),
           money && jr !== 'member' && m.forecast != null && 'Forecast ' + fmtMoney(m.forecast) + (fv.kind === 'ok' ? ' (จากเอกสาร)' : fv.kind === 'warn' ? ' (ไม่ตรงเอกสาร)' : ''),
         ].filter(Boolean);
         return (
           <button key={d.id} onClick={() => set({ sel: null, deal: d.id })} className="hv dr-deal">
-            <span>ปี {d.year} · <JobSvc svc={jobServices(e.sales, d)} /> · {d.section || 'ไม่ระบุหมวด'} · <b style={{ fontWeight: 500 }}>{trackerStatus(e.sales, d)}</b></span>
-            {more.length > 0 && <span className="t-meta" style={{ fontSize: 13 }}>{more.join(' · ')}</span>}
+            <span>ปี {d.year} | <JobSvc svc={jobServices(e.sales, d)} /> | {d.section || 'ไม่ระบุหมวด'} | <b style={{ fontWeight: 500 }}>{trackerStatus(e.sales, d)}</b></span>
+            {more.length > 0 && <span className="t-meta" style={{ fontSize: 13 }}>{more.join(' | ')}</span>}
           </button>
         );
       })}

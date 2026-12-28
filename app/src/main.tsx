@@ -50,7 +50,7 @@ import { certDesk, parseCertPass } from './lib/evCertGive';
 import { SelfCert } from './tabs/EvSelfCert';
 
 // the UAT copy of the site says so in the browser tab too
-if (UAT) document.title = 'UAT · ' + document.title;
+if (UAT) document.title = 'UAT | ' + document.title;
 
 // a training day's QR, scanned at the door with an attendee's own phone (lib/evCheckin.ts): the check-in page alone,
 // no sign-in and no app around it. Wherever คอร์สอบรม is (lib/uat.ts SYSTEMS_ON). A stored run's QR is answered
@@ -60,7 +60,7 @@ const pass = SYSTEMS_ON ? parsePass(window.location.hash) : null;
 const certPass = SYSTEMS_ON && !pass ? parseCertPass(window.location.hash) : null;
 if (certPass) {
   document.documentElement.dataset.sys = 'event';
-  document.title = 'ใบประกาศนียบัตร · GCC';
+  document.title = 'ใบประกาศนียบัตร | GCC';
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <SelfCert desk={certDesk(certPass, CONFIG.teamUrl, fetchTransport)} />
@@ -68,7 +68,7 @@ if (certPass) {
   );
 } else if (pass) {
   document.documentElement.dataset.sys = 'event';
-  document.title = 'เช็กอินเข้าอบรม · GCC';
+  document.title = 'เช็กอินเข้าอบรม | GCC';
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <SelfCheckIn pass={pass} desk={pass.real ? remoteDesk(pass, CONFIG.teamUrl, fetchTransport) : undefined} />

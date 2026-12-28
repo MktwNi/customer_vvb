@@ -185,7 +185,7 @@ describe('closing a joint quotation as one', () => {
     expect(workTally(s, ready()).jobs).toBe(1);
     // a company's closing card: ready with the quotation, its result from the payer at the closing
     expect(closeReady(s, s.deals.m1, T)).toBe(true);
-    expect(closingView(s, s.deals.m1, T)).toMatchObject({ state: 'joint', ready: true, lead: 'ยังไม่มีผลของบริษัทนี้ · ผู้จ่ายชำระครบแล้ว' });
+    expect(closingView(s, s.deals.m1, T)).toMatchObject({ state: 'joint', ready: true, lead: 'ยังไม่มีผลของบริษัทนี้ | ผู้จ่ายชำระครบแล้ว' });
     expect(closingView(s, s.deals.m1, T).text).toContain('ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม');
     // the win rate stays per company (owner question 2): the payer's row is no customer
     expect(salesStats(s, open, T)).toMatchObject({ yes: 0, total: 11 });

@@ -87,9 +87,9 @@ export interface AttachPlan {
   proposed: number | null;
   /** "ใช้ยอดอื่น": the document's figures, the proposed one first */
   figures: FigRow[];
-  /** the title (what · where) and the line under it */
+  /** the title (what | where) and the line under it */
   title: string; sub: string; subShort: string;
-  /** the document line: "ใบเสร็จ · เลขที่ … · 28 ก.ย. 2569"; `copies`: an original and a copy in one file */
+  /** the document line: "ใบเสร็จ | เลขที่ … | 28 ก.ย. 2569"; `copies`: an original and a copy in one file */
   docWord: string; docNo: string; docDate: string; copies: boolean;
   amountLabel: string; reason: string; figs: string[];
   /** the reader is not sure (S3): the reason says so and "ใช้ยอดอื่น" opens by itself */
@@ -130,8 +130,8 @@ const r2 = (x: number) => Math.round(x * 100) / 100;
 const N = (x: number | null | undefined) => fmtMoney(x == null ? x : r2(x));
 
 /** A step in words, as the deal's steps name it (lib/sales stepLabel, lib/steps): its code and Thai name — a
- *  single installment (a plan of one, or no plan) "PAY" · "ชำระเงิน", a plan's "PAY2" · "ชำระงวดที่ 2", the rest
- *  of a payment without a plan "PAY" · "ส่วนที่เหลือ", an older stage as the step it reads into (CALL2 → CONTACT).
+ *  single installment (a plan of one, or no plan) "PAY" | "ชำระเงิน", a plan's "PAY2" | "ชำระงวดที่ 2", the rest
+ *  of a payment without a plan "PAY" | "ส่วนที่เหลือ", an older stage as the step it reads into (CALL2 → CONTACT).
  *  The one place a step is named here. */
 export function stepName(s: SalesState, d: Deal, stage: string, today = todayISO()): { code: string; th: string } {
   const w = stepLabel(s, d, stage, today);
@@ -155,7 +155,7 @@ export function whtPct(f: Pick<DocFacts, 'wht' | 'subtotal' | 'netPay' | 'vat'>)
   const p = (f.wht / sub) * 100, r = Math.round(p);
   return [1, 2, 3, 5].includes(r) && Math.abs(p - r) < 0.05 ? r : null;
 }
-/** The figures line: "ในเอกสาร: รวม VAT 61,730.77 · หัก ณ ที่จ่าย 3% 1,730.77 · ยอดชำระ 60,000" (each part
+/** The figures line: "ในเอกสาร: รวม VAT 61,730.77 | หัก ณ ที่จ่าย 3% 1,730.77 | ยอดชำระ 60,000" (each part
  *  kept whole); [] when the document shows one figure only. */
 export function figParts(f: DocFacts): string[] {
   const net = netOf(f), r = whtPct(f), out: string[] = [];
@@ -194,15 +194,15 @@ function reasonOf(f: DocFacts, basis: DealDoc['basis'], forQt: boolean): string 
   if (basis === 'netPay') {
     const net = netOf(f), r = whtPct(f);
     const what = net && net.deduct && !net.wht ? 'ยอดชำระหลังหักเงินมัดจำ' : net && net.deduct ? `ยอดชำระหลังหักเงินมัดจำและหัก ณ ที่จ่าย${r ? ' ' + r + '%' : ''}` : `ยอดชำระหลังหัก ณ ที่จ่าย${r ? ' ' + r + '%' : ''}`;
-    return `${what} · ${forQt ? 'เงินที่จะเข้าบัญชีจริง' : 'เงินที่เข้าบัญชีจริง'}`;
+    return `${what} | ${forQt ? 'เงินที่จะเข้าบัญชีจริง' : 'เงินที่เข้าบัญชีจริง'}`;
   }
   if (basis === 'total') {
     const vatPct = f.vat != null && f.total != null && f.total - f.vat > 0 ? Math.round((f.vat / (f.total - f.vat)) * 100) : null;
     const head = f.vat != null || f.subtotal != null ? `ยอดรวมทั้งสิ้น รวม VAT${vatPct ? ' ' + vatPct + '%' : ''}` : 'ยอดรวมทั้งสิ้น';
-    return f.wht != null && f.wht > 0 ? head : f.vat != null || f.subtotal != null ? `${head} · เอกสารนี้ไม่มีหัก ณ ที่จ่าย` : head;
+    return f.wht != null && f.wht > 0 ? head : f.vat != null || f.subtotal != null ? `${head} | เอกสารนี้ไม่มีหัก ณ ที่จ่าย` : head;
   }
   if (basis === 'subtotal') return 'ยอดก่อน VAT';
-  return 'ยอดที่พบในเอกสาร · ระบบไม่แน่ใจ ตรวจกับไฟล์';
+  return 'ยอดที่พบในเอกสาร | ระบบไม่แน่ใจ ตรวจกับไฟล์';
 }
 
 /** The entry a file dropped anywhere on the deal panel goes to: the current step when it is QUOTATION or an
@@ -248,26 +248,26 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
   if (!jm && !choice.kind) {
     if (want === 'pay' && fk === 'quotation') {
       mode = 'other';
-      notice = { tone: 'warn', tag: 'ไม่ใช่ใบเสร็จ', text: 'ไฟล์นี้อ่านได้ว่าเป็นใบเสนอราคา ไม่ใช่ใบเสร็จหรือใบแจ้งหนี้ · แนบไว้เป็นหลักฐานก่อน', alts: [{ label: 'ใช้เป็นใบเสนอราคา (Forecast)', choice: { kind: 'quote' } }] };
+      notice = { tone: 'warn', tag: 'ไม่ใช่ใบเสร็จ', text: 'ไฟล์นี้อ่านได้ว่าเป็นใบเสนอราคา ไม่ใช่ใบเสร็จหรือใบแจ้งหนี้ | แนบไว้เป็นหลักฐานก่อน', alts: [{ label: 'ใช้เป็นใบเสนอราคา (Forecast)', choice: { kind: 'quote' } }] };
     } else if (want === 'quote' && money) {
       mode = 'other';
       notice = {
         tone: 'warn', tag: 'ไม่ใช่ใบเสนอราคา',
-        text: `ไฟล์นี้อ่านได้ว่าเป็น${WORD[fk!]}${readAmt != null ? ' ' + N(readAmt) + ' บาท' : ''} · แนบไว้เป็นหลักฐาน${won ? 'ก่อน' : ''}`,
+        text: `ไฟล์นี้อ่านได้ว่าเป็น${WORD[fk!]}${readAmt != null ? ' ' + N(readAmt) + ' บาท' : ''} | แนบไว้เป็นหลักฐาน${won ? 'ก่อน' : ''}`,
         alts: won ? [{ label: payLink(), choice: { kind: 'pay' } }] : [],
       };
     } else if (want === 'other' && (money || fk === 'quotation') && readAmt != null) {
       notice = fk === 'quotation'
-        ? { tone: 'info', tag: 'เป็นใบเสนอราคา', text: `ไฟล์นี้เป็นใบเสนอราคา ${N(readAmt)} บาท · ถ้าเป็นใบเสนอราคาของงานนี้`, alts: [{ label: 'ใช้เป็นใบเสนอราคา (Forecast)', choice: { kind: 'quote' } }] }
+        ? { tone: 'info', tag: 'เป็นใบเสนอราคา', text: `ไฟล์นี้เป็นใบเสนอราคา ${N(readAmt)} บาท | ถ้าเป็นใบเสนอราคาของงานนี้`, alts: [{ label: 'ใช้เป็นใบเสนอราคา (Forecast)', choice: { kind: 'quote' } }] }
         : {
-            tone: 'info', tag: `เป็น${WORD[fk!]}`, text: `ไฟล์นี้เป็น${WORD[fk!]} ${N(readAmt)} บาท (${reasonOf(f!, prop0!.basis, false).split(' · ')[0]})${won ? ' · ถ้าเป็นเงินที่ได้รับของงานนี้' : ''}`,
+            tone: 'info', tag: `เป็น${WORD[fk!]}`, text: `ไฟล์นี้เป็น${WORD[fk!]} ${N(readAmt)} บาท (${reasonOf(f!, prop0!.basis, false).split(' | ')[0]})${won ? ' | ถ้าเป็นเงินที่ได้รับของงานนี้' : ''}`,
             alts: won ? [{ label: payLink(), choice: { kind: 'pay' } }] : [],
           };
     }
   }
   if (jm) {
     const g = jointOf(s, d), hid = jointHeadOf(s, d.id), no = g ? jointNo(s, g) : '';
-    notice = { tone: 'info', tag: 'ใบเสนอราคาร่วม', text: `บริษัทนี้อยู่ในใบเสนอราคาร่วม${no ? ' ' + no : ''} · ใบเสนอราคาและใบเสร็จนับที่ใบเสนอราคาร่วม`, alts: hid && hid !== d.id ? [{ label: 'เปิดใบเสนอราคาร่วม', open: hid }] : [] };
+    notice = { tone: 'info', tag: 'ใบเสนอราคาร่วม', text: `บริษัทนี้อยู่ในใบเสนอราคาร่วม${no ? ' ' + no : ''} | ใบเสนอราคาและใบเสร็จนับที่ใบเสนอราคาร่วม`, alts: hid && hid !== d.id ? [{ label: 'เปิดใบเสนอราคาร่วม', open: hid }] : [] };
   }
 
   // ---- what it is, where it goes
@@ -306,8 +306,8 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
   const scan = mode !== 'other' && prop?.value == null && picked !== 'manual' && !choice.later;
   const low = !!f && !scan && picked === '' && (prop?.basis === 'manual' || f.confidence === 'low');
   let reason = !f || amount == null ? '' : picked === 'manual' ? 'ยอดที่พิมพ์เอง' : picked === 'cand' ? 'ยอดที่เลือกจากเอกสาร' : reasonOf(f, basis, mode === 'quote');
-  if (reason && rev && sameBasis && picked === '' && rev.doc.basis !== 'manual' && basis === rev.doc.basis) reason += ` · คิดแบบเดียวกับฉบับที่ ${rev.n}`;
-  if (low && reason && !/ไม่แน่ใจ/.test(reason)) reason += ' · ระบบไม่แน่ใจ ตรวจกับไฟล์';
+  if (reason && rev && sameBasis && picked === '' && rev.doc.basis !== 'manual' && basis === rev.doc.basis) reason += ` | คิดแบบเดียวกับฉบับที่ ${rev.n}`;
+  if (low && reason && !/ไม่แน่ใจ/.test(reason)) reason += ' | ระบบไม่แน่ใจ ตรวจกับไฟล์';
 
   // ---- words common to every mode
   const pc = stage ? code(s, d, stage, today) : '';
@@ -322,12 +322,12 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
   const base = (x: Partial<AttachSave>): AttachSave => ({ kind, amount, target: amount == null ? 'none' : 'actual', basis: amount == null ? 'manual' : basis, detected: amount == null ? null : detected, docNo, docDate, stage, kept: kept && amount != null, ...x });
 
   if (mode === 'quote') {
-    title = rev ? `ใบเสนอราคาฉบับแก้ไข · ฉบับที่ ${k}` : `ใบเสนอราคา${stage ? ' · ขั้น ' + pc : ''}`;
+    title = rev ? `ใบเสนอราคาฉบับแก้ไข | ฉบับที่ ${k}` : `ใบเสนอราคา${stage ? ' | ขั้น ' + pc : ''}`;
     if (rev) {
-      sub = `${company} · แก้จาก${rev.doc.docNo ? ' ' + rev.doc.docNo : ''} ฉบับที่ ${rev.n}`;
-      subShort = `${shortName(company)} · แก้จากฉบับที่ ${rev.n}`;
+      sub = `${company} | แก้จาก${rev.doc.docNo ? ' ' + rev.doc.docNo : ''} ฉบับที่ ${rev.n}`;
+      subShort = `${shortName(company)} | แก้จากฉบับที่ ${rev.n}`;
     }
-    amountLabel = rev ? 'Forecast ใหม่' : 'ยอดที่ลูกค้าจะจ่าย · เป็น Forecast';
+    amountLabel = rev ? 'Forecast ใหม่' : 'ยอดที่ลูกค้าจะจ่าย | เป็น Forecast';
     save = base({ target: amount == null ? 'none' : 'forecast', revise: rev && amount != null ? rev.doc.id : undefined });
     // R7: the revision against the version it follows, on the same basis
     if (rev && amount != null) {
@@ -340,15 +340,15 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
         ? { tone: 'info', tag: 'ฉบับแก้ไข', lead: `Forecast เป็น ${N(amount)} บาท`, text: `ฉบับที่ ${rev.n} ไม่ได้ระบุยอด`, alts: [] }
         : !diff
           ? { tone: 'info', tag: 'ฉบับแก้ไข', lead: `Forecast เท่าเดิม ${N(amount)} บาท`, text: tail, alts: [] }
-          : { tone: 'info', tag: 'ฉบับแก้ไข', lead: `Forecast จาก ${N(was)} เป็น ${N(amount)} บาท`, text: `${diff < 0 ? 'ลดลง' : 'เพิ่มขึ้น'} ${N(Math.abs(diff))} บาท (${pct ? pct + '%' : 'ไม่ถึง 1%'}) · ${tail}`, alts: [] };
+          : { tone: 'info', tag: 'ฉบับแก้ไข', lead: `Forecast จาก ${N(was)} เป็น ${N(amount)} บาท`, text: `${diff < 0 ? 'ลดลง' : 'เพิ่มขึ้น'} ${N(Math.abs(diff))} บาท (${pct ? pct + '%' : 'ไม่ถึง 1%'}) | ${tail}`, alts: [] };
     }
     if (amount != null) {
       const sAfter = withDoc(s, d, { kind, amount, target: 'forecast', docDate, stage }, today);
       const qd = stage ? stepOf(sAfter, d.id, stage).d : '';
-      const done = stage && qd ? ` · ขั้น ${pc} ทำแล้ว ${isoTh(qd)}` : '';
+      const done = stage && qd ? ` | ขั้น ${pc} ทำแล้ว ${isoTh(qd)}` : '';
       const typed = m0.forecast != null && (!m0.fcDoc || m0.fcOverride) ? m0.forecast : null;
       after = rev
-        ? `ฉบับที่ ${rev.n}${qtDay(rev.doc) ? ' (' + isoTh(qtDay(rev.doc)) + ')' : ''} เก็บเป็น “ฉบับเดิม” เปิดดูได้ ไม่นับยอด${stepOf(s, d.id, stage).d ? ` · วันที่ขั้น ${pc} ยังเป็น ${isoTh(stepOf(s, d.id, stage).d)}` : ''}`
+        ? `ฉบับที่ ${rev.n}${qtDay(rev.doc) ? ' (' + isoTh(qtDay(rev.doc)) + ')' : ''} เก็บเป็น “ฉบับเดิม” เปิดดูได้ ไม่นับยอด${stepOf(s, d.id, stage).d ? ` | วันที่ขั้น ${pc} ยังเป็น ${isoTh(stepOf(s, d.id, stage).d)}` : ''}`
         : entry.at === 'quote' && entry.plan
           ? `ยอดรวมแผนเป็น ${N(amount)} บาท ตามใบเสนอราคา`
           : typed != null && !near(typed, amount)
@@ -356,19 +356,19 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
             : `Forecast เป็น ${N(amount)} บาท${done}`;
     }
     if (amount == null) left = { label: 'แนบไว้ก่อน ยังไม่นับยอด', act: 'save', choice: { ...choice, later: true } };
-    primary = amount == null ? 'บันทึก Forecast' : rev ? `บันทึกฉบับที่ ${k} · Forecast ${N(amount)} บาท` : `บันทึก Forecast ${N(amount)} บาท`;
-    toast = rev ? `บันทึกใบเสนอราคา${noLabel || (rev.doc.docNo ? ' ' + rev.doc.docNo : '')} ฉบับที่ ${k} แล้ว · Forecast ${N(amount)} บาท` : `บันทึกใบเสนอราคา${noLabel} แล้ว · Forecast ${N(amount)} บาท`;
+    primary = amount == null ? 'บันทึก Forecast' : rev ? `บันทึกฉบับที่ ${k} | Forecast ${N(amount)} บาท` : `บันทึก Forecast ${N(amount)} บาท`;
+    toast = rev ? `บันทึกใบเสนอราคา${noLabel || (rev.doc.docNo ? ' ' + rev.doc.docNo : '')} ฉบับที่ ${k} แล้ว | Forecast ${N(amount)} บาท` : `บันทึกใบเสนอราคา${noLabel} แล้ว | Forecast ${N(amount)} บาท`;
   } else if (mode === 'pay') {
-    title = `${WORD[kind]} · ${where || 'นับเข้า Actual'}`;
+    title = `${WORD[kind]} | ${where || 'นับเข้า Actual'}`;
     if (line0) {
-      const extra = line0.got > 0 ? ` · รับแล้ว ${N(line0.got)}` : line0.due ? ` ครบกำหนด ${isoTh(line0.due)}` : '';
-      sub = `${company} · แผน ${N(line0.amt)} บาท${extra}`;
-      subShort = `${shortName(company)} · แผน ${N(line0.amt)} บาท`;
+      const extra = line0.got > 0 ? ` | รับแล้ว ${N(line0.got)}` : line0.due ? ` ครบกำหนด ${isoTh(line0.due)}` : '';
+      sub = `${company} | แผน ${N(line0.amt)} บาท${extra}`;
+      subShort = `${shortName(company)} | แผน ${N(line0.amt)} บาท`;
     } else if (m0.forecast != null) {
-      sub = `${company} · Forecast ${N(m0.forecast)} บาท`;
-      subShort = `${shortName(company)} · Forecast ${N(m0.forecast)} บาท`;
+      sub = `${company} | Forecast ${N(m0.forecast)} บาท`;
+      subShort = `${shortName(company)} | Forecast ${N(m0.forecast)} บาท`;
     }
-    amountLabel = kind === 'invoice' ? 'ยอดเรียกเก็บ · นับเข้า Actual' : 'เงินที่ได้รับ · นับเข้า Actual';
+    amountLabel = kind === 'invoice' ? 'ยอดเรียกเก็บ | นับเข้า Actual' : 'เงินที่ได้รับ | นับเข้า Actual';
     const info0: AttachInfo = { kind, amount, target: 'actual', docDate, stage };
     const figs3 = f ? [f.total, f.netPay, f.subtotal] : [];
     const g: CountGuard | null = amount != null
@@ -380,11 +380,11 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     count = cm;
     if (decided?.notice) notice = decided.notice(cm!);
     const dup = !!g?.sames.length;
-    if (dup) amountLabel = 'เงินที่ได้รับ · นับครั้งเดียว';
-    if (cm === 'none' && !dup) amountLabel = 'ยอดในเอกสาร · ไม่นับยอด';
+    if (dup) amountLabel = 'เงินที่ได้รับ | นับครั้งเดียว';
+    if (cm === 'none' && !dup) amountLabel = 'ยอดในเอกสาร | ไม่นับยอด';
     if (dup && (cm === 'none' || cm === 'nosave')) {
       links = { other: false, type: false, note: false };
-      if (near(g!.same?.amount, amount)) reason = 'เท่ากับใบเดิม · ' + reason.split(' · ')[0];
+      if (near(g!.same?.amount, amount)) reason = 'เท่ากับใบเดิม | ' + reason.split(' | ')[0];
     }
     if (cm === 'nosave') noSave = true;
     else if (g && cm) {
@@ -397,7 +397,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
       if (cm === 'rest' && how.amount != null && !near(how.amount, amount)) {
         const o = g.over ?? g.overAdd;
         amountLabel = 'นับเข้า Actual เฉพาะส่วนที่เหลือ';
-        reason = `ส่วนที่ยังไม่ได้รับ${o ? ` (${o.what} ${N(o.cap)} · รับแล้ว ${N(o.before)})` : ''} · ใบนี้${FIG_WORD[basis]} ${N(amount)} บาท`;
+        reason = `ส่วนที่ยังไม่ได้รับ${o ? ` (${o.what} ${N(o.cap)} | รับแล้ว ${N(o.before)})` : ''} | ใบนี้${FIG_WORD[basis]} ${N(amount)} บาท`;
       }
     } else save = base({ target: 'none' }); // no amount: attached as evidence at the installment for now
     const counting = !!save && save.target === 'actual';
@@ -405,7 +405,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     // counted twice on a deal without a plan: it is counted once at the single PAY step, and the title says so
     if (g?.home && tStage === g.home && g.home !== stage) {
       const h = stepName(s, d, g.home, today);
-      title = `${WORD[kind]} · ขั้น ${h.code}${h.th ? ' ' + h.th : ''}`;
+      title = `${WORD[kind]} | ขั้น ${h.code}${h.th ? ' ' + h.th : ''}`;
     }
     // a receipt larger than its installment: when it pays the next one(s) too, one click makes them one
     // installment (the plan, saved after the document: engine.setPlan)
@@ -435,8 +435,8 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     const fullWords = full && whtShort ? `ขั้น ${lc} ถือว่ารับครบ เพราะส่วนที่ขาด ${N(whtShort.short)} คือหัก ณ ที่จ่าย ${whtShort.rate}%` : '';
     if (amount == null) after = '';
     else if (!counting) {
-      after = [m0.actual != null ? `Actual ยังเป็น ${N(m0.actual)} บาท` : 'ไม่เปลี่ยน Actual', fullWords, ready1 && !ready0 ? 'งานนี้พร้อมปิดงาน' : ''].filter(Boolean).join(' · ');
-      if (cm === 'none' && !dup && stage) after = `เก็บไว้ที่ขั้น ${code(s, d, save?.stage || stage, today)} เป็นหลักฐาน · ` + after;
+      after = [m0.actual != null ? `Actual ยังเป็น ${N(m0.actual)} บาท` : 'ไม่เปลี่ยน Actual', fullWords, ready1 && !ready0 ? 'งานนี้พร้อมปิดงาน' : ''].filter(Boolean).join(' | ');
+      if (cm === 'none' && !dup && stage) after = `เก็บไว้ที่ขั้น ${code(s, d, save?.stage || stage, today)} เป็นหลักฐาน | ` + after;
     } else {
       const before = m0.acDocs || m0.hand ? m0.actual : null;
       const replaced = !!(save!.replace || save!.drop?.length || cm === 'move' || (decided?.handHere && !save!.addHand));
@@ -447,7 +447,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
       if (cap != null && cap > 0 && A != null && A > cap + 0.005 && (before == null || A > before + 0.005)) {
         overTag = `มากกว่า${P1 && P1.total > 0 ? 'แผน' : ' Forecast'}`;
         parts.length = 0;
-        parts.push(`${overWords(A, cap, P1 && P1.total > 0 ? 'แผน' : ' Forecast')} · ตรวจว่าใช่เงินที่เข้าบัญชีจริง`);
+        parts.push(`${overWords(A, cap, P1 && P1.total > 0 ? 'แผน' : ' Forecast')} | ตรวจว่าใช่เงินที่เข้าบัญชีจริง`);
       } else if (lineA) {
         const leftN = P1 ? P1.lines.filter((l) => l.status !== 'paid' && l.status !== 'off').length : 0;
         if (fullWords) parts.push(fullWords);
@@ -458,13 +458,13 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
             if (!cover) overTag = 'มากกว่างวดนี้';
             parts.push(`ขั้น ${lc} รับ ${N(lineA.got)} บาท แผนงวดนี้ ${N(lineA.amt)} บาท`);
             if (nx) parts.push(`${code(s, d, nx.stage, today)} ยังค้าง ${N(nx.left)} บาท`);
-          } else if (ready1 && !leftN) parts.push(replaced ? 'รับครบตามแผน' : `รับครบตามแผน ${N(P1!.total)} บาท · Actual ${N(A)}${mA.forecast != null ? ' จาก Forecast ' + N(mA.forecast) : ''}`);
-          else if (leftN) parts.push(`ขั้น ${lc} ครบตามแผน ${N(lineA.amt)} บาท · เหลืออีก ${leftN} งวด ${N(P1!.left)} บาท`);
+          } else if (ready1 && !leftN) parts.push(replaced ? 'รับครบตามแผน' : `รับครบตามแผน ${N(P1!.total)} บาท | Actual ${N(A)}${mA.forecast != null ? ' จาก Forecast ' + N(mA.forecast) : ''}`);
+          else if (leftN) parts.push(`ขั้น ${lc} ครบตามแผน ${N(lineA.amt)} บาท | เหลืออีก ${leftN} งวด ${N(P1!.left)} บาท`);
           else parts.push(`ขั้น ${lc} ครบตามแผน ${N(lineA.amt)} บาท`);
         } else parts.push(`ขั้น ${lc} ยังค้าง ${N(lineA.amt - lineA.got)} บาท`);
         if (ready1) parts.push('งานนี้พร้อมปิดงาน');
       } else {
-        if (!replaced) parts.push(`Actual เป็น ${N(A)} บาท${mA.forecast != null && A != null && A >= mA.forecast - 0.005 ? ' · ครบตาม Forecast' : ''}`);
+        if (!replaced) parts.push(`Actual เป็น ${N(A)} บาท${mA.forecast != null && A != null && A >= mA.forecast - 0.005 ? ' | ครบตาม Forecast' : ''}`);
         // no plan: what the Forecast still lacks once saved, as the panel, the row and ค้างรับ say it (owedNoPlan)
         const o = !P1 ? owedNoPlan(S2, d, today) : null;
         if (o?.wht) parts.push(`ขั้น ${code(s, d, tStage, today) || 'PAY'} ถือว่ารับครบ เพราะส่วนที่ขาด ${N(o.wht.short)} คือหัก ณ ที่จ่าย ${o.wht.rate}%`);
@@ -478,7 +478,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
       // counted makes up the Forecast — is not one to receive)
       const ps1 = payState(S2, d, today), unpaid = payState(s, d, today).paid.filter((p) => !ps1.paid.includes(p) && ps1.left.includes(p));
       if (unpaid.length) parts.push(`${unpaid.map((p) => code(s, d, p, today)).join(', ')} จะกลับเป็นยังไม่ได้รับ`);
-      after = parts.join(' · ');
+      after = parts.join(' | ');
     }
     // the offer to make the next installment(s) part of this one (or to keep them apart, once chosen)
     if (cover && big) {
@@ -488,7 +488,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
         : { pre: `ถ้าใบนี้รวมเงิน ${sts} ด้วย`, label: 'รวมเป็นงวดเดียว', choice: { merge: true } };
       const text = merge ? `รวม ${sts} เข้ากับ ${at0} เป็นงวดเดียว ${N(cover.amt)} บาท` : `ขั้น ${at0} จะรับ ${N(big.got)} บาท เกินแผนงวดนี้อยู่ ${N(big.got - big.amt)} บาท (แผน ${N(big.amt)} บาท)`;
       if (notice) {
-        notice = { ...notice, text: `${notice.text} · ${text}`, alts: [...notice.alts, alt] };
+        notice = { ...notice, text: `${notice.text} | ${text}`, alts: [...notice.alts, alt] };
         if (!merge) overTag = 'มากกว่างวดนี้';
       } else notice = merge ? { tone: 'info', tag: 'รวมงวด', text, alts: [alt] } : { tone: 'warn', tag: 'มากกว่างวดนี้', text, alts: [alt] };
     }
@@ -506,16 +506,16 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     else primary = kind === 'invoice' ? `บันทึกใบแจ้งหนี้ ${N(shown)} บาท` : `บันทึกรับเงิน ${N(shown)} บาท`;
     const at = save?.stage ? code(s, d, save.stage, today) : pc;
     toast = dup && (cm === 'none' || cm === 'nosave')
-      ? `ไม่นับซ้ำ · Actual ยังเป็น ${N(m0.actual)} บาท${full ? ` · ${lc} ถือว่ารับครบ` : ''}`
+      ? `ไม่นับซ้ำ | Actual ยังเป็น ${N(m0.actual)} บาท${full ? ` | ${lc} ถือว่ารับครบ` : ''}`
       : cm === 'none' || amount == null
-        ? `แนบ${WORD[kind]}${noLabel} ไว้เป็นหลักฐานแล้ว · ไม่นับยอด`
-        : `${kind === 'invoice' ? 'บันทึกใบแจ้งหนี้' : 'บันทึกรับเงิน'} ${N(shown)} บาท${at ? ' ที่ขั้น ' + at : ''} แล้ว${merge ? ` · รวม ${merge.stages.map((x) => code(s, d, x, today)).join(', ')} เข้ากับ ${code(s, d, merge.into, today)}` : ''}`;
+        ? `แนบ${WORD[kind]}${noLabel} ไว้เป็นหลักฐานแล้ว | ไม่นับยอด`
+        : `${kind === 'invoice' ? 'บันทึกใบแจ้งหนี้' : 'บันทึกรับเงิน'} ${N(shown)} บาท${at ? ' ที่ขั้น ' + at : ''} แล้ว${merge ? ` | รวม ${merge.stages.map((x) => code(s, d, x, today)).join(', ')} เข้ากับ ${code(s, d, merge.into, today)}` : ''}`;
   } else {
-    title = 'เอกสารอื่น · ไม่นับยอด';
+    title = 'เอกสารอื่น | ไม่นับยอด';
     save = base({ target: 'none', stage: '', amount: readAmt != null && fk && fk !== 'other' ? readAmt : null, basis: prop0?.basis ?? 'manual', detected: readAmt, kept: false });
-    after = 'เก็บในการ์ด “เอกสารอื่น” · ไม่เปลี่ยน Forecast หรือ Actual';
+    after = 'เก็บในการ์ด “เอกสารอื่น” | ไม่เปลี่ยน Forecast หรือ Actual';
     primary = 'แนบเป็นหลักฐาน';
-    toast = `แนบ${WORD[kind]}${noLabel} ไว้ในเอกสารอื่นแล้ว · ไม่นับยอด`;
+    toast = `แนบ${WORD[kind]}${noLabel} ไว้ในเอกสารอื่นแล้ว | ไม่นับยอด`;
     links = { other: false, type: !jm, note: false };
   }
 
@@ -523,7 +523,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
   // own after the notice (never spliced into another notice's sentence, between it and its link)
   const payer = jm ? s.deals[jointHeadOf(s, d.id)]?.client : undefined;
   const party: AttachNotice | null = f?.party && !sameParty(f.party, company) && !(payer && sameParty(f.party, payer))
-    ? { tone: 'warn', tag: 'ชื่อไม่ตรง', text: `ชื่อลูกค้าในเอกสาร "${f.party}" ไม่ตรงกับ "${company}" · ตรวจว่าแนบถูกงาน`, alts: [] }
+    ? { tone: 'warn', tag: 'ชื่อไม่ตรง', text: `ชื่อลูกค้าในเอกสาร "${f.party}" ไม่ตรงกับ "${company}" | ตรวจว่าแนบถูกงาน`, alts: [] }
     : null;
 
   // ---- "เปลี่ยนประเภท": a tile per installment still to be received (one when there is one or no plan)
@@ -600,8 +600,8 @@ export function docFormNote(s: SalesState, d: Deal, doc: DealDoc, f: { kind: Doc
   const today = todayISO(), lb = doc.stage ? planOf(s, d, today)?.lines.find((l) => l.stage === doc.stage) : undefined;
   const la = lb && planOf(sa, d, today)?.lines.find((l) => l.stage === doc.stage);
   const owes = !!lb && !!la && lb.status === 'paid' && la.status !== 'paid' && la.left > 0.005;
-  if (owes) parts.push(`${code(s, d, doc.stage!)} จะค้างรับ ${N(la!.left)} บาท (แผน ${N(la!.amt)} บาท) · ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”`);
-  return parts.length ? { text: parts.join(' · '), warn: wrong || fcMoved || over || owes } : null;
+  if (owes) parts.push(`${code(s, d, doc.stage!)} จะค้างรับ ${N(la!.left)} บาท (แผน ${N(la!.amt)} บาท) | ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”`);
+  return parts.length ? { text: parts.join(' | '), warn: wrong || fcMoved || over || owes } : null;
 }
 /** The installments right after `at`, nothing received there yet, that its money pays too: what came in at
  *  `at` makes up its plan and theirs (within 1%, or short of it by withholding tax). */
@@ -665,18 +665,18 @@ function payCount(
     const restHere = !here && !planOf(s, d, today) && dealSteps(s, d, today).steps.some((v) => v.rest && v.id === g.stage);
     // money recorded by hand kept on top of the documents here ("นับเพิ่ม", PayLine.add): counted once is
     // the document, that money still adds to it — said, as "ไม่นับซ้ำ" alone reads as if Actual were this one
-    const onTop = l && l.hand && l.docs.length > 0 && l.handGot > 0 ? ` · เงินที่บันทึกเองไว้ ${N(l.handGot)} บาท${l.line.rcv ? ` (${isoTh(l.line.rcv)})` : ''} ยังนับเพิ่มอยู่` : '';
+    const onTop = l && l.hand && l.docs.length > 0 && l.handGot > 0 ? ` | เงินที่บันทึกเองไว้ ${N(l.handGot)} บาท${l.line.rcv ? ` (${isoTh(l.line.rcv)})` : ''} ยังนับเพิ่มอยู่` : '';
     if (twice)
       return {
         def: 'replace', allowed: ['replace', 'none'], handHere,
-        notice: () => ({ tone: 'warn', tag: 'ใบซ้ำ', text: `${docName(same)} นับซ้ำอยู่ ${g.sames.length} ครั้ง (${g.sames.map((z) => `${at(z)} ${N(z.amount)}`).join(' · ')} บาท) · บันทึกครั้งนี้นับครั้งเดียวที่ขั้น ${g.home ? code(s, d, g.home, today) : pc} ไม่นับซ้ำ${onTop}`, alts: [] }),
+        notice: () => ({ tone: 'warn', tag: 'ใบซ้ำ', text: `${docName(same)} นับซ้ำอยู่ ${g.sames.length} ครั้ง (${g.sames.map((z) => `${at(z)} ${N(z.amount)}`).join(' | ')} บาท) | บันทึกครั้งนี้นับครั้งเดียวที่ขั้น ${g.home ? code(s, d, g.home, today) : pc} ไม่นับซ้ำ${onTop}`, alts: [] }),
       };
     if (here && !near(same.amount, x.amount))
       return {
         def: 'replace', allowed: ['replace', 'none'], handHere,
         notice: (cm) => ({
           tone: 'warn', tag: 'ใบซ้ำ',
-          text: cm === 'none' ? `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท · ระบบจะไม่นับซ้ำ` : `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท · บันทึกครั้งนี้นับแทนเป็น ${N(x.amount)} บาท ไม่นับซ้ำ${onTop}`,
+          text: cm === 'none' ? `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท | ระบบจะไม่นับซ้ำ` : `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท | บันทึกครั้งนี้นับแทนเป็น ${N(x.amount)} บาท ไม่นับซ้ำ${onTop}`,
           alts: cm === 'none' ? [{ label: `นับแทนเป็น ${N(x.amount)} บาท`, choice: { count: 'replace' } }] : [{ label: 'คงยอดเดิม', choice: { count: 'none' } }],
         }),
       };
@@ -686,8 +686,8 @@ function payCount(
       notice: (cm) => ({
         tone: 'warn', tag: 'ใบซ้ำ',
         text: cm === 'replace'
-          ? `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท · ใช้ไฟล์นี้แทนใบเดิม ยอดเท่าเดิม ไม่นับซ้ำ${onTop}`
-          : `${docName(same)} นับไปแล้วที่${at(same)} ${N(same.amount)} บาท (แนบ ${isoTh(localDay(same.at))}) · ระบบจะไม่นับซ้ำ${restHere ? ` · ถ้าตกลงลดยอดแล้ว พิมพ์โน้ตที่ขั้น ${pc} แล้วปิดงานได้` : ''}`,
+          ? `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท | ใช้ไฟล์นี้แทนใบเดิม ยอดเท่าเดิม ไม่นับซ้ำ${onTop}`
+          : `${docName(same)} นับไปแล้วที่${at(same)} ${N(same.amount)} บาท (แนบ ${isoTh(localDay(same.at))}) | ระบบจะไม่นับซ้ำ${restHere ? ` | ถ้าตกลงลดยอดแล้ว พิมพ์โน้ตที่ขั้น ${pc} แล้วปิดงานได้` : ''}`,
         alts: [
           { label: 'ดูใบเดิม', view: same.id },
           ...(here && !identical ? [cm === 'replace' ? { label: 'เก็บไฟล์นี้เป็นหลักฐาน', choice: { count: 'none' as const } } : { label: 'ใช้ไฟล์นี้แทนใบเดิม', choice: { count: 'replace' as const } }] : []),
@@ -705,7 +705,7 @@ function payCount(
       const rc = code(s, d, rcpt.stage, today) || pc;
       return {
         def: 'none', allowed: ['none'], handHere, at: rcpt.stage || undefined,
-        notice: () => ({ tone: 'info', tag: 'เก็บเป็นหลักฐาน', text: `ขั้น ${rc} มีใบเสร็จ ${rcpt.docNo || rcpt.name} นับแล้ว · ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด`, alts: [] }),
+        notice: () => ({ tone: 'info', tag: 'เก็บเป็นหลักฐาน', text: `ขั้น ${rc} มีใบเสร็จ ${rcpt.docNo || rcpt.name} นับแล้ว | ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด`, alts: [] }),
       };
     }
   }
@@ -722,7 +722,7 @@ function payCount(
       def: g.pick, allowed: g.modes, handHere,
       notice: (cm) => cm === 'add'
         ? { tone: 'warn', tag: 'นับเพิ่ม', text: `นับเพิ่มแล้ว ${overWords(o.after, o.cap, what)}`, alts: [{ label: how(g.pick), choice: { count: g.pick } }] }
-        : { tone: 'warn', tag: 'ไม่นับเพิ่ม', text: `นับเพิ่มแล้ว ${overWords(o.after, o.cap, what)} · จึง${how(cm)}`, alts: [addOther('')] },
+        : { tone: 'warn', tag: 'ไม่นับเพิ่ม', text: `นับเพิ่มแล้ว ${overWords(o.after, o.cap, what)} | จึง${how(cm)}`, alts: [addOther('')] },
     };
   }
   // the receipt of an invoice counted at another installment (offered, not chosen, at an installment the
@@ -732,8 +732,8 @@ function payCount(
     return {
       def: g.pick, allowed: ['move', 'add'], handHere,
       notice: (cm) => cm === 'move'
-        ? { tone: 'info', tag: `ย้ายไป ${xc}`, text: `ใบเสร็จนี้คือเงินของใบแจ้งหนี้ ${inv.docNo || inv.name} ที่นับไว้ที่ขั้น ${xc} ${N(inv.amount)} บาท · แนบที่ ${xc} แทนใบแจ้งหนี้ ไม่นับซ้ำ`, alts: [{ label: `นับเพิ่มที่ ${pc} แทน`, choice: { count: 'add' } }] }
-        : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} นับใบแจ้งหนี้ ${inv.docNo || inv.name} ไว้ ${N(inv.amount)} บาท · ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของใบแจ้งหนี้นั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
+        ? { tone: 'info', tag: `ย้ายไป ${xc}`, text: `ใบเสร็จนี้คือเงินของใบแจ้งหนี้ ${inv.docNo || inv.name} ที่นับไว้ที่ขั้น ${xc} ${N(inv.amount)} บาท | แนบที่ ${xc} แทนใบแจ้งหนี้ ไม่นับซ้ำ`, alts: [{ label: `นับเพิ่มที่ ${pc} แทน`, choice: { count: 'add' } }] }
+        : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} นับใบแจ้งหนี้ ${inv.docNo || inv.name} ไว้ ${N(inv.amount)} บาท | ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของใบแจ้งหนี้นั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
     };
   }
   // money recorded by hand at another installment, of an amount this document shows (R5d)
@@ -742,8 +742,8 @@ function payCount(
     return {
       def: g.pick, allowed: ['move', 'add'], handHere,
       notice: (cm) => cm === 'move'
-        ? { tone: 'info', tag: `ย้ายไป ${xc}`, text: `เงินก้อนนี้บันทึกไว้ที่ขั้น ${xc} แล้ว${when} · แนบใบเสร็จนี้ที่ ${xc} แทน ไม่นับซ้ำ`, alts: [{ label: `นับเพิ่มที่ ${pc} แทน`, choice: { count: 'add' } }] }
-        : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} บันทึกรับเงินเองไว้ ${N(h.handGot)} บาท${when} · ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
+        ? { tone: 'info', tag: `ย้ายไป ${xc}`, text: `เงินก้อนนี้บันทึกไว้ที่ขั้น ${xc} แล้ว${when} | แนบใบเสร็จนี้ที่ ${xc} แทน ไม่นับซ้ำ`, alts: [{ label: `นับเพิ่มที่ ${pc} แทน`, choice: { count: 'add' } }] }
+        : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} บันทึกรับเงินเองไว้ ${N(h.handGot)} บาท${when} | ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
     };
   }
   // R5a/b: another document counted at this installment
@@ -757,8 +757,8 @@ function payCount(
     return {
       def: add ? 'add' : 'replace', allowed: ['replace', 'add'], handHere, ...(inv ? { old: inv } : {}),
       notice: (cm) => cm === 'add'
-        ? { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} · รวมกับใบเดิม ${old.docNo || old.name} ${N(l?.got ?? old.amount)} เป็น ${N(sum)} บาท${l && sum >= l.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [{ label: 'ใบนี้แทนใบเดิม', choice: { count: 'replace' } }] }
-        : { tone: 'info', tag: 'นับแทน', text: `${W}นี้นับแทน${WORD[old.kind]} ${old.docNo || old.name} ที่นับไว้ ${N(old.amount)} บาท · ${ow}เก็บไว้เป็นหลักฐาน ไม่นับซ้ำ`, alts: [addOther()] },
+        ? { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} | รวมกับใบเดิม ${old.docNo || old.name} ${N(l?.got ?? old.amount)} เป็น ${N(sum)} บาท${l && sum >= l.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [{ label: 'ใบนี้แทนใบเดิม', choice: { count: 'replace' } }] }
+        : { tone: 'info', tag: 'นับแทน', text: `${W}นี้นับแทน${WORD[old.kind]} ${old.docNo || old.name} ที่นับไว้ ${N(old.amount)} บาท | ${ow}เก็บไว้เป็นหลักฐาน ไม่นับซ้ำ`, alts: [addOther()] },
     };
   }
   // R5c: money recorded by hand at this installment, no document yet. Its own amount (or one of the
@@ -772,10 +772,10 @@ function payCount(
       def: add ? 'add' : 'replace', allowed: ['replace', 'add'], handHere,
       notice: (cm) => cm === 'add'
         ? same || x.ofHand
-          ? { tone: 'warn', tag: 'นับเพิ่ม', text: `ขั้น ${pc} บันทึกรับเงินเองไว้ ${N(hg)} บาท${when} · นับใบนี้เพิ่มเป็น ${N(hg + x.amount)} บาท`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: 'ไม่นับซ้ำ', choice: { count: 'replace' } }] }
-          : { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} · รวมกับยอดที่บันทึกไว้ ${N(hg)} เป็น ${N(hg + x.amount)} บาท${hg + x.amount >= l!.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [{ label: 'ใบนี้แทนยอดที่บันทึกไว้', choice: { count: 'replace' } }] }
+          ? { tone: 'warn', tag: 'นับเพิ่ม', text: `ขั้น ${pc} บันทึกรับเงินเองไว้ ${N(hg)} บาท${when} | นับใบนี้เพิ่มเป็น ${N(hg + x.amount)} บาท`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: 'ไม่นับซ้ำ', choice: { count: 'replace' } }] }
+          : { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} | รวมกับยอดที่บันทึกไว้ ${N(hg)} เป็น ${N(hg + x.amount)} บาท${hg + x.amount >= l!.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [{ label: 'ใบนี้แทนยอดที่บันทึกไว้', choice: { count: 'replace' } }] }
         : same
-          ? { tone: 'info', tag: 'ใบเสร็จของเงินก้อนนี้', text: `ขั้น ${pc} บันทึกรับเงินเองไว้ ${N(hg)} บาท${when} · ใบนี้คือใบเสร็จของเงินก้อนนั้น ไม่นับซ้ำ`, alts: [addOther()] }
+          ? { tone: 'info', tag: 'ใบเสร็จของเงินก้อนนี้', text: `ขั้น ${pc} บันทึกรับเงินเองไว้ ${N(hg)} บาท${when} | ใบนี้คือใบเสร็จของเงินก้อนนั้น ไม่นับซ้ำ`, alts: [addOther()] }
           : { tone: 'info', tag: 'นับแทน', text: `${W}นี้นับแทนยอดที่บันทึกเองไว้ ${N(hg)} บาท${when} ไม่นับซ้ำ`, alts: [addOther()] },
     };
   }
@@ -899,26 +899,26 @@ export function undoReceive(e: RecvEngine, u: RecvUndo): { stale: string[] } {
   return e.undoPays(u.deal, u);
 }
 /** The message after one tap (T-RECV); `said`: the step as it was named at the tap (receiveNow `code`). */
-export const recvToast = (s: SalesState, d: Deal, stage: string, amount: number, said = '') => `บันทึกรับเงิน ${said || code(s, d, stage)} แล้ว ${N(amount)} บาท · วันนี้ · ยังไม่มีใบเสร็จ`;
+export const recvToast = (s: SalesState, d: Deal, stage: string, amount: number, said = '') => `บันทึกรับเงิน ${said || code(s, d, stage)} แล้ว ${N(amount)} บาท | วันนี้ | ยังไม่มีใบเสร็จ`;
 /** The message when one tap records nothing (RecvPlan.over): the job's money is in already. */
 export function recvOverText(s: SalesState, d: Deal, r: RecvPlan): string {
   const o = r.over;
   if (!o) return '';
   // an installment of a plan more than the whole job's Forecast: its planned amount is what is doubtful
   if (!r.plan && o.what === 'Forecast')
-    return `ยังไม่ได้บันทึก ${code(s, d, r.stage)} · แผนงวดนี้ ${N(r.shown)} บาท มากกว่า Forecast ทั้งงาน ${N(o.cap)} บาท · ถ้ายอดแผนผิด กด “แก้ไขแผน” ถ้ารับเงินเท่านี้จริง กด “แก้ยอด / วันที่”`;
+    return `ยังไม่ได้บันทึก ${code(s, d, r.stage)} | แผนงวดนี้ ${N(r.shown)} บาท มากกว่า Forecast ทั้งงาน ${N(o.cap)} บาท | ถ้ายอดแผนผิด กด “แก้ไขแผน” ถ้ารับเงินเท่านี้จริง กด “แก้ยอด / วันที่”`;
   const what = o.what === 'Forecast' ? ' Forecast ' : 'แผน ';
   const head = o.actual >= o.cap - 0.005
     ? `Actual ${N(o.actual)} บาท ครบตาม${what}${N(o.cap)} บาทแล้ว`
     : `Actual ${N(o.actual)} บาท บันทึกอีก ${N(r.shown)} บาทจะเกิน${what}${N(o.cap)} บาท`;
   const x = o.extra ? ` (${code(s, d, o.extra.stage)} รับเกินงวด ${N(o.extra.by)} บาท)` : '';
   // (no plan: no installment form to correct — a receipt is what tells more money came in)
-  return `ยังไม่ได้บันทึก ${code(s, d, r.stage)} · ${head}${x} · ถ้าได้รับเงินเพิ่มจริง ${o.what === 'Forecast' ? 'แนบใบเสร็จที่ขั้นนี้' : 'กด “แก้ยอด / วันที่”'}`;
+  return `ยังไม่ได้บันทึก ${code(s, d, r.stage)} | ${head}${x} | ถ้าได้รับเงินเพิ่มจริง ${o.what === 'Forecast' ? 'แนบใบเสร็จที่ขั้นนี้' : 'กด “แก้ยอด / วันที่”'}`;
 }
 /** The message after "เลิกทำ" of one tap: done, or refused because a line was changed since. */
 export function recvUndoText(s: SalesState, d: Deal, u: RecvUndo, r: { stale: string[] }): string {
-  if (r.stale.length) return `เลิกทำไม่ได้ · ${r.stale.map((x) => code(s, d, x)).join(', ')} มีการแก้ไขหลังบันทึก · แก้ที่ “แผนการชำระเงิน” ของงานนี้`;
-  return `เลิกทำแล้ว · ${u.code || code(s, d, u.stage)} กลับเป็นยังไม่ได้รับ${u.madePlan ? ' · แผนชำระที่ตั้งให้ถูกลบด้วย' : ''}`;
+  if (r.stale.length) return `เลิกทำไม่ได้ | ${r.stale.map((x) => code(s, d, x)).join(', ')} มีการแก้ไขหลังบันทึก | แก้ที่ “แผนการชำระเงิน” ของงานนี้`;
+  return `เลิกทำแล้ว | ${u.code || code(s, d, u.stage)} กลับเป็นยังไม่ได้รับ${u.madePlan ? ' | แผนชำระที่ตั้งให้ถูกลบด้วย' : ''}`;
 }
 
 /** A step's own attach (its row, its card): QUOTATION takes the quotation, an installment its receipt. */

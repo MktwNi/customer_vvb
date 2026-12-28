@@ -94,7 +94,7 @@ export function WonDialog() {
     else close();
   };
   return (
-    <Modal title={`ได้งานแล้ว · ${jobName(d)}`} onClose={close} width={540}>
+    <Modal title={`ได้งานแล้ว | ${jobName(d)}`} onClose={close} width={540}>
       <div className="wd-dlg">
         {d.gid != null && e.can('edit.cust') && <p className="wd-note">สถานะในแผนติดต่อเปลี่ยนเป็น ได้งาน แล้ว</p>}
         <p className="wd-note">งานที่ได้ต้องมีครบ 3 อย่าง ยังขาด {missingN(docs)} อย่าง:</p>

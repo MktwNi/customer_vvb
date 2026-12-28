@@ -283,7 +283,7 @@ describe('job expenses come with checking quotations', () => {
     const none: CapSet = { 'view.money': 'all' };
     for (const k of ['view.exp', 'edit.exp'] as CapId[]) {
       expect(capNote(CAP[k], none)).toBe('ต้องเปิด “ตรวจ/อนุมัติใบเสนอราคา” ก่อน');
-      expect(capNote(CAP[k], settleCaps({ ...none, 'qt.check': 'all' }))).toBe(`${CAP[k].desc} · มาพร้อมสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา”`);
+      expect(capNote(CAP[k], settleCaps({ ...none, 'qt.check': 'all' }))).toBe(`${CAP[k].desc} | มาพร้อมสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา”`);
     }
     // the others as before
     expect(capNote(CAP['pay.check'], none)).toBe('ต้องเปิด “ดู Cashflow” ก่อน');
@@ -383,8 +383,8 @@ describe('words', () => {
     expect(lost(BUILTIN.sales.c, ownOnly)).toEqual(['แก้ไขดีลและขั้นตอนของคนอื่น', 'แก้ไขแผนชำระเงินและการรับเงินของคนอื่น']);
     expect(gained(ownOnly, BUILTIN.sales.c)).toEqual(['แก้ไขดีลและขั้นตอนของทุกคน', 'แก้ไขแผนชำระเงินและการรับเงินของทุกคน']);
     expect(gained(BUILTIN.viewer.c, { ...BUILTIN.viewer.c, 'edit.deal': 'own' })).toEqual(['แก้ไขดีลและขั้นตอน (เฉพาะงานของตัวเอง)']);
-    expect(listWords(['a', 'b', 'c', 'd', 'e'])).toBe('a · b · c และอีก 2 รายการ');
-    expect(listWords(['a', 'b'])).toBe('a · b');
+    expect(listWords(['a', 'b', 'c', 'd', 'e'])).toBe('a | b | c และอีก 2 รายการ');
+    expect(listWords(['a', 'b'])).toBe('a | b');
   });
 });
 

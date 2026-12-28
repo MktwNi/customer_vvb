@@ -110,7 +110,7 @@ export function CertAttach({ rec, rows, onList, onClose }: { rec: RunRec; rows: 
             <button type="button" className="btn sm" onClick={() => input.current?.click()} disabled={busy === 'กำลังแนบไฟล์…'}>
               <Icon name="upload" size={16} />{file ? 'เลือกไฟล์อื่น' : 'เลือกไฟล์ PDF'}
             </button>
-            {file && m && <small className="ev-t2">{file.name} · {fmtN(pages)} หน้า · {mb(file.size)}</small>}
+            {file && m && <small className="ev-t2">{file.name} | {fmtN(pages)} หน้า | {mb(file.size)}</small>}
           </div>
           {busy && busy !== 'กำลังแนบไฟล์…' && <p className="ev-t2" role="status">{busy}</p>}
         </Sec>
@@ -220,7 +220,7 @@ export function CertView({ rec, row, onClose }: { rec: RunRec; row: { k: string;
         <div className="ev-dr-h">
           <div className="ev-grow">
             <b className="ev-dr-t">{row.name}</b>
-            <small className="ev-t2">ใบประกาศจากไฟล์ที่แนบ · หน้า {page} จาก {cf.pages}</small>
+            <small className="ev-t2">ใบประกาศจากไฟล์ที่แนบ | หน้า {page} จาก {cf.pages}</small>
           </div>
           <button type="button" className="dlg-x" onClick={onClose} aria-label="ปิด"><Icon name="close" size={18} /></button>
         </div>
@@ -231,7 +231,7 @@ export function CertView({ rec, row, onClose }: { rec: RunRec; row: { k: string;
             <button type="button" className="btn pri sm" disabled={!blob} onClick={one}><Icon name="download" size={16} />ดาวน์โหลดใบนี้ (PDF)</button>
             <button type="button" className="btn sm" disabled={!blob} onClick={() => blob && downloadBlob(blob, cf.name)}>ดาวน์โหลดทั้งไฟล์</button>
           </div>
-          <p className="ev-sf-hint">แนบเมื่อ {stampTh(cf.at)}{cf.by ? ` โดย ${cf.by}` : ''} · {cf.how === 'name' ? 'จับคู่จากชื่อในหน้า' : 'จับคู่ตามลำดับรายชื่อ'}</p>
+          <p className="ev-sf-hint">แนบเมื่อ {stampTh(cf.at)}{cf.by ? ` โดย ${cf.by}` : ''} | {cf.how === 'name' ? 'จับคู่จากชื่อในหน้า' : 'จับคู่ตามลำดับรายชื่อ'}</p>
         </div>
       </aside>
     </>

@@ -34,7 +34,7 @@ function render(ready: boolean) {
     </AppProvider>,
   );
 }
-const homeButtons = (html: string) => html.match(new RegExp(`<button type="button" class="[^"]*" aria-label="${HOME_LABEL}"`, 'g')) || [];
+const homeButtons = (html: string) => html.match(new RegExp(`<button type="button" class="[^"]*" aria-label="${HOME_LABEL.replace('|', '\\|')}"`, 'g')) || [];
 
 describe('the logo leads to หน้าแรก', () => {
   it('the top bar logo, the phone logo and the drawer head are buttons named for หน้าแรก', () => {
@@ -71,10 +71,10 @@ describe('the line under the logo names the module that is open (owner, Dec 8 25
 
 describe('the browser tab names the module open (owner, Dec 8 2569)', () => {
   it('module, then the company; the sign-in screens, the company systems', () => {
-    expect(docTitle('sales', 'sales')).toMatch(/^(UAT · )?ระบบการจัดการลูกค้า · Global Carbon Corporation$/);
-    expect(docTitle('portal', 'home')).toMatch(/^(UAT · )?ระบบงาน GCC · Global Carbon Corporation$/);
-    expect(docTitle('portal', 'money')).toMatch(/^(UAT · )?การเงินรวม · /);
-    expect(docTitle('consult', 'consult', true)).toMatch(/^(UAT · )?ระบบงาน GCC · /);
-    expect(readFileSync(join(__dirname, '..', '..', 'index.html'), 'utf8')).toContain('<title>ระบบงาน GCC · Global Carbon Corporation</title>');
+    expect(docTitle('sales', 'sales')).toMatch(/^(UAT \| )?ระบบการจัดการลูกค้า \| Global Carbon Corporation$/);
+    expect(docTitle('portal', 'home')).toMatch(/^(UAT \| )?ระบบงาน GCC \| Global Carbon Corporation$/);
+    expect(docTitle('portal', 'money')).toMatch(/^(UAT \| )?การเงินรวม \| /);
+    expect(docTitle('consult', 'consult', true)).toMatch(/^(UAT \| )?ระบบงาน GCC \| /);
+    expect(readFileSync(join(__dirname, '..', '..', 'index.html'), 'utf8')).toContain('<title>ระบบงาน GCC | Global Carbon Corporation</title>');
   });
 });

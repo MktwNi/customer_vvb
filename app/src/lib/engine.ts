@@ -72,6 +72,7 @@ import { collectNote, wonDocs, type WonDoc } from './wonDocs';
 import { customIdOf, findCompanyByName } from './dealCompany';
 import { cardHides, reusedOnSubmit } from './similarCard';
 import { ns } from './uat';
+import { SAVED_SEP, shown } from './sep';
 
 /** Each sheet (web-app URL) has its own queue, so switching sheets or a tab still on another sheet
  *  can never drop or mix up another sheet's unsent changes. */
@@ -940,8 +941,8 @@ export class GccEngine {
       }
       this.saveSync({ last: at, lastMsg: nw.length ? `รอตรวจ ${fmtN(nw.length)} ใบ` : 'ไม่มีใบรับรองใหม่', total: res.total });
       const waiting = Object.values(this.tgo).filter((r) => r.st === 'p').length;
-      const fillMsg = filled ? ` · เติมรายละเอียดใบที่ดึงไว้ ${fmtN(filled)} ใบ` : '';
-      const waitMsg = waiting ? ` · รอตรวจ ${fmtN(waiting)} ใบ` : '';
+      const fillMsg = filled ? ` | เติมรายละเอียดใบที่ดึงไว้ ${fmtN(filled)} ใบ` : '';
+      const waitMsg = waiting ? ` | รอตรวจ ${fmtN(waiting)} ใบ` : '';
       if (nw.length) {
         this.sy = { status: 'ready', msg: `พบใบรับรองใหม่ ${fmtN(nw.length)} ใบ รอตรวจก่อนเข้าระบบ${fillMsg}` };
       } else {
@@ -1252,7 +1253,7 @@ export class GccEngine {
       this.pendingUpload = r;
       this.up = {
         status: 'preview',
-        head: `${file.name} · ข้อมูล ณ ${isoTh(r.base.asOf)}`,
+        head: `${file.name} | ข้อมูล ณ ${isoTh(r.base.asOf)}`,
         preview: ([
           ['แถวบริษัท', r.base.rows.length],
           ['รหัสใหม่', r.base.rows.filter((a) => !oldIds.has(a[0])).length],
@@ -1341,9 +1342,9 @@ export class GccEngine {
       msg:
         'กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บแล้ว' +
         (gone + keptAll + unsent
-          ? ` · ลบใบที่รอตรวจจากการบันทึกชีต ${fmtN(gone)} ใบ · คงไว้ ${fmtN(keptAll)} ใบที่รับหรือไม่รับแล้ว` +
+          ? ` | ลบใบที่รอตรวจจากการบันทึกชีต ${fmtN(gone)} ใบ | คงไว้ ${fmtN(keptAll)} ใบที่รับหรือไม่รับแล้ว` +
             (refused ? ` (รวม ${fmtN(refused)} ใบที่ทีมรับหรือไม่รับไปแล้ว ลบจากทีมไม่ได้)` : '') +
-            (unsent ? ` · ยังไม่ส่งถึงทีม ${fmtN(unsent)} ใบ (ถ้าทีมรับหรือไม่รับไปแล้ว ใบนั้นจะคงอยู่)` : '')
+            (unsent ? ` | ยังไม่ส่งถึงทีม ${fmtN(unsent)} ใบ (ถ้าทีมรับหรือไม่รับไปแล้ว ใบนั้นจะคงอยู่)` : '')
           : ''),
     };
     this.emit();
@@ -1435,7 +1436,7 @@ export class GccEngine {
         // a web id another queue record holds is not this row's key (that record would be overwritten): number + organisation is
         const rid = it.id && this.tgo[it.id] ? 'h' + TGOSync.shortHash(TGOSync.key(it.cert, it.org)) : TGOSync.ridOf(it);
         // (the cell's note cut short: a whole sheet cell, up to 32,767 characters, would not fit the team's record)
-        const note = (n.f.note ? n.f.note.slice(0, IMPORT_NOTE_MAX) + ' · ' : '') + IMPORT_TAG + fileName + ' ' + isoTh(todayISO());
+        const note = (n.f.note ? n.f.note.slice(0, IMPORT_NOTE_MAX) + SAVED_SEP : '') + IMPORT_TAG + fileName + ' ' + isoTh(todayISO());
         // the company the import chose stays on the record (gid): an accept attaches the certificate to it and makes no company
         this.setTgo(rid, { ...it, st: 'p', gid: n.gid, by, at, note }, { nx: true });
         rids.push(rid);
@@ -1476,7 +1477,7 @@ export class GccEngine {
     if (c.error + c.rejected) parts.push(`ข้าม ${fmtN(c.error + c.rejected)} แถว`);
     if (c.emailFilled) parts.push(`เพิ่มอีเมล ${fmtN(c.emailFilled)} บริษัท`);
     if (c.emailKept) parts.push(`มีอีเมลอยู่แล้ว ${fmtN(c.emailKept)} บริษัท ไม่เพิ่ม`);
-    return `บันทึกแล้ว: ${parts.join(' · ') || 'ไม่มีการเปลี่ยนแปลง'} · ไม่มีการสร้างบริษัทใหม่${c.queued ? ' · ใบที่เข้ารอตรวจจะเข้าทะเบียนเมื่อผู้ตรวจรับแล้ว' : ''}`;
+    return `บันทึกแล้ว: ${parts.join(' | ') || 'ไม่มีการเปลี่ยนแปลง'} | ไม่มีการสร้างบริษัทใหม่${c.queued ? ' | ใบที่เข้ารอตรวจจะเข้าทะเบียนเมื่อผู้ตรวจรับแล้ว' : ''}`;
   }
   /** The sheet's rows saved (the save needs set.data and edit.cust: a queue row is the team's), with the change report the
    *  save kept: the same list the record holds (CertImportRec.log), so the page shows what was saved, row by row (R14). */
@@ -1520,7 +1521,7 @@ export class GccEngine {
     this.op(keyOf.sheetrev(id), { ...dec.rec });
     this.persist('sheetrev', this.sheetrev);
     this.emit();
-    return `รับแล้ว · ${saved.msg}`;
+    return `รับแล้ว | ${saved.msg}`;
   }
   /** Reject a waiting review record (R16): kept as rejected, so the same row is not added again. Needs edit.cust. */
   rejectReview(id: string): string {
@@ -2137,7 +2138,7 @@ export class GccEngine {
       this.rebuild();
       this.tmMsg = 'นำเข้าแล้ว ' + fmtN(n) + ' รายการ จากไฟล์ของ ' + (d.by || 'ไม่ระบุชื่อ') + ' (' + dtTh(d.at) + ')';
       if (this.teamCfg) {
-        this.tmMsg += ' · รายการที่ทีมยังไม่มีจะส่งขึ้นชีต ส่วนรายการที่ทีมมีแล้วใช้ค่าของทีม';
+        this.tmMsg += ' | รายการที่ทีมยังไม่มีจะส่งขึ้นชีต ส่วนรายการที่ทีมมีแล้วใช้ค่าของทีม';
         this.teamCfg.seq = 0;
         this.teamCfg.seeded = false;
         this.seedGen++;
@@ -2736,7 +2737,7 @@ export class GccEngine {
       else if (typedCo) {
         if (p.gid == null && !p.company.trim()) this.updatePerson(p.id, { gid: null, company: typedCo, ...(t.pos?.trim() ? { pos: t.pos.trim().slice(0, 200) } : {}) });
         else if (!this.personCos(p).some((x) => norm(x.c?.name || x.company) === norm(typedCo))) {
-          const line = `ติดต่อในนาม “${typedCo}” ด้วย${t.pos?.trim() ? ` (${t.pos.trim()})` : ''} · บริษัทที่พิมพ์ชื่อเอง ไม่ได้อยู่ในทะเบียน`;
+          const line = `ติดต่อในนาม “${typedCo}” ด้วย${t.pos?.trim() ? ` (${t.pos.trim()})` : ''}${SAVED_SEP}บริษัทที่พิมพ์ชื่อเอง ไม่ได้อยู่ในทะเบียน`;
           if (!this.personLogs(p).some((x) => x.l.text === line)) this.addPersonLog(p.id, 'note', '', line);
         }
       }
@@ -2823,7 +2824,7 @@ export class GccEngine {
         this.people[goneId] = out;
         this.op(keyOf.person(goneId), { ...out }, { f: ['status', 'stAt', 'upAt', 'upBy'] });
       }
-      this.addPersonLog(keepId, 'note', '', `รวมรายชื่อซ้ำ “${gone.name}”${at ? ` (${at})` : ''} เข้ากับคนนี้` + (plan.typedCo ? ` · บริษัทที่พิมพ์ชื่อไว้: ${plan.typedCo}` : ''));
+      this.addPersonLog(keepId, 'note', '', `รวมรายชื่อซ้ำ “${gone.name}”${at ? ` (${at})` : ''} เข้ากับคนนี้` + (plan.typedCo ? `${SAVED_SEP}บริษัทที่พิมพ์ชื่อไว้: ${plan.typedCo}` : ''));
     });
     this.persist('plinks', this.plinks);
     this.emit();
@@ -3856,7 +3857,7 @@ export class GccEngine {
     if (this.myCaps()?.['edit.deal'] === 'own') d.resp = this.me();
     this.putDeal(d, undefined, undefined, !!opt.fixed);
     const who = opt.contact != null ? this.autoContact(d, opt.contact || undefined) : null;
-    this.salesLog(d, why, [d.section, who && `ผู้ติดต่อ ${who.name}${opt.contact ? '' : ' (เชื่อมให้อัตโนมัติ)'}`].filter(Boolean).join(' · '), opt.fixed?.log);
+    this.salesLog(d, why, [d.section, who && `ผู้ติดต่อ ${who.name}${opt.contact ? '' : ' (เชื่อมให้อัตโนมัติ)'}`].filter(Boolean).join(SAVED_SEP), opt.fixed?.log);
     this.saveSales();
     return d;
   }
@@ -4036,7 +4037,7 @@ export class GccEngine {
     if (changed.includes('year')) this.salesLog(n, yearChangeWords(n.year));
     const what = changed.filter((k) => k !== 'year').map((k) => TH[k]).filter(Boolean).join(', ');
     // closed and kept for a follow-up: one history line says so (the date in words)
-    if (patch.jobStatus === 'closed' && n.recontact) this.salesLog(n, 'ปิดงาน', `เก็บไว้ติดตาม · ติดต่อใหม่ ${isoTh(n.recontact)}`);
+    if (patch.jobStatus === 'closed' && n.recontact) this.salesLog(n, 'ปิดงาน', `เก็บไว้ติดตาม${SAVED_SEP}ติดต่อใหม่ ${isoTh(n.recontact)}`);
     else if (what) this.salesLog(n, patch.jobStatus === 'closed' ? 'ปิดงาน' : patch.jobStatus === 'open' ? 'เปิดงานอีกครั้ง' : 'แก้ไข', what);
     this.saveSales();
   }
@@ -4333,10 +4334,10 @@ export class GccEngine {
   private payReceived(d: Deal, stage: string) {
     return !!this.sales.pays[`${d.id}/${stage}`]?.rcv || countedAt(this.sales, d, stage).length > 0;
   }
-  /** One-line summary for the history: "2 งวด · 53,500 + 53,500". */
+  /** One-line summary for the history: "2 งวด | 53,500 + 53,500". */
   private planSummary(d: Deal) {
     const L = planLines(this.sales, d) || [];
-    return L.length ? `${L.length} งวด · ${L.map((x) => (x.line.amt != null ? fmtMoney(x.line.amt) : '-')).join(' + ')}` : '';
+    return L.length ? `${L.length} งวด${SAVED_SEP}${L.map((x) => (x.line.amt != null ? fmtMoney(x.line.amt) : '-')).join(' + ')}` : '';
   }
   /**
    * Replace a deal's plan ("บันทึกแผน"), at most PLAN_MAX lines, one per stage. A new line is written
@@ -4433,7 +4434,7 @@ export class GccEngine {
   /**
    * "รับเงินแล้ว" without a document: the date, the amount (null = as planned), how, and whether a short
    * amount counts as complete ("ถือว่ารับครบงวดนี้"). An empty note of its step (every installment is
-   * one, PAY3 too) is filled in as a document's would be ("รับชำระแล้ว 53,500 บาท · โอน", on the date
+   * one, PAY3 too) is filled in as a document's would be ("รับชำระแล้ว 53,500 บาท | โอน", on the date
    * received), so builds without the plan see the stage done too. A document attached there later takes
    * over the amount. `add`: the money is kept on top of the documents counted there (PayLine.add: one tap on
    * "PAY ส่วนที่เหลือ", whose receipt so far is at the single PAY). Returns true when this made the deal ready to
@@ -4453,7 +4454,7 @@ export class GccEngine {
       this.op(keyOf.dpay(dealId, stage), { ...n }, { f: [...f, 'at', 'by'] });
       if (!stepOf(S, dealId, stage).n.trim()) this.setStep(dealId, stage, { d: n.rcv, n: paidNote(n) }, true, true);
       // (in the history as the screens name it: a plan of one is "PAY", payCheck reads both)
-      this.salesLog(d, 'รับชำระ ' + stepLabel(S, d, stage, today).code, [`${fmtMoney(n.got ?? n.amt ?? 0)} บาท`, n.how ? HOW_TH[n.how] : '', n.full ? 'ถือว่าครบ' : ''].filter(Boolean).join(' · '));
+      this.salesLog(d, 'รับชำระ ' + stepLabel(S, d, stage, today).code, [`${fmtMoney(n.got ?? n.amt ?? 0)} บาท`, n.how ? HOW_TH[n.how] : '', n.full ? 'ถือว่าครบ' : ''].filter(Boolean).join(SAVED_SEP));
     });
     this.saveSales();
     return !was && closeReady(S, d, today);
@@ -4551,7 +4552,7 @@ export class GccEngine {
     (S.acts || (S.acts = {}))[`${dealId}/${id}`] = act;
     this.batchOps(() => {
       this.op(keyOf.dact(dealId, id), v);
-      this.salesLog(deal, 'บันทึกการติดต่อ', [ACT_TH[act.type], act.stage && stepLabel(S, deal, act.stage, today).code, act.note.slice(0, 120)].filter(Boolean).join(' · '));
+      this.salesLog(deal, 'บันทึกการติดต่อ', [ACT_TH[act.type], act.stage && stepLabel(S, deal, act.stage, today).code, act.note.slice(0, 120)].filter(Boolean).join(SAVED_SEP));
     });
     this.saveSales();
     return act;
@@ -4568,7 +4569,7 @@ export class GccEngine {
     // queued while the record is still here: an "own" capability checks who wrote it (canWriteKey)
     this.batchOps(() => {
       this.op(keyOf.dact(dealId, actId));
-      if (deal) this.salesLog(deal, 'ลบการติดต่อ', [ACT_TH[a.type], isoTh(a.d), a.note.slice(0, 80)].filter(Boolean).join(' · '));
+      if (deal) this.salesLog(deal, 'ลบการติดต่อ', [ACT_TH[a.type], isoTh(a.d), a.note.slice(0, 80)].filter(Boolean).join(SAVED_SEP));
     });
     delete S.acts![k];
     this.saveSales();
@@ -4724,7 +4725,7 @@ export class GccEngine {
       // QUOTATION is done for every member by the joint quotation (a note of the row's own stays)
       const st = stepOf(S, d.id, QUOTE_STAGE);
       if (!st.d && !st.n.trim()) this.setStep(d.id, QUOTE_STAGE, { d: docDate && docDate <= today ? docDate : today, n: jointNote(docNo) }, true, true);
-      this.salesLog(d, 'เข้าร่วมใบเสนอราคาร่วม', [title, docNo].filter(Boolean).join(' · '));
+      this.salesLog(d, 'เข้าร่วมใบเสนอราคาร่วม', [title, docNo].filter(Boolean).join(SAVED_SEP));
     });
   }
   /**
@@ -4769,7 +4770,7 @@ export class GccEngine {
       this.op(keyOf.ddoc(h.id, docId), { ...n });
       delete S.docs[`${memberId}/${docId}`];
       this.op(keyOf.ddoc(memberId, docId));
-      this.salesLog(d, 'ย้ายไปใบเสนอราคาร่วม', `${doc.name} · ไม่นับยอด`);
+      this.salesLog(d, 'ย้ายไปใบเสนอราคาร่วม', `${doc.name}${SAVED_SEP}ไม่นับยอด`);
     });
     this.saveSales();
     return how;
@@ -5100,7 +5101,7 @@ export class GccEngine {
       if (doc.auto) this.setStep(dealId, stage, { d: ad, n: doc.auto.n }, true, true);
       // the user's note stays; a planned date becomes the document date (only `d`, so a teammate's note edit merges)
       else if (st && noted && (!st.d || st.d > today)) this.setStep(dealId, stage, { d: ad, n: st.n }, true);
-      this.salesLog(d, revising ? 'แนบใบเสนอราคาฉบับแก้ไข' : 'แนบ' + KIND_TH[doc.kind], `${doc.name}${doc.amount != null ? ' · ' + fmtMoney(doc.amount) + ' บาท' : ''}${revising ? ' · ฉบับที่ ' + (earlier.length + 1) : ''}`);
+      this.salesLog(d, revising ? 'แนบใบเสนอราคาฉบับแก้ไข' : 'แนบ' + KIND_TH[doc.kind], `${doc.name}${doc.amount != null ? SAVED_SEP + fmtMoney(doc.amount) + ' บาท' : ''}${revising ? `${SAVED_SEP}ฉบับที่ ` + (earlier.length + 1) : ''}`);
       if (old && old.id !== id) {
         if (old.stage === stage && this.autoStillThere(old)) this.handOverAuto(old, S.docs[k], true);
         this.updateDoc(dealId, old.id, { target: 'none' });
@@ -5108,7 +5109,7 @@ export class GccEngine {
       // (each gives up the PAY stage it completed unless a counted document there takes it over: updateDoc)
       drops.forEach((x) => this.updateDoc(dealId, x.id, { target: 'none' }));
       if (revising) {
-        // the QUOTATION note a version filled in ("ใบเสนอราคา QT-1 · 192,600 บาท") now names this one
+        // the QUOTATION note a version filled in ("ใบเสนอราคา QT-1 | 192,600 บาท") now names this one
         const owner = earlier.find((x) => x.auto?.stage === stage && this.autoStillThere(x));
         if (owner) this.handOverAuto(owner, S.docs[k], true);
         // one live quotation: every earlier version still counted stops counting (kept as "ฉบับเดิม")
@@ -5130,9 +5131,9 @@ export class GccEngine {
     const t = Math.max(Date.now(), ...after.map((x) => (x ? Date.parse(x) + 1 : 0)).filter((x) => isFinite(x)));
     return new Date(t).toISOString();
   }
-  /** The stage note a document fills in: "ใบเสนอราคา QT-1 · 107,000 บาท". */
+  /** The stage note a document fills in: "ใบเสนอราคา QT-1 | 107,000 บาท". */
   private autoNote(doc: Pick<DealDoc, 'kind' | 'docNo' | 'amount'>) {
-    return `${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''}${doc.amount != null ? ' · ' + fmtMoney(doc.amount) + ' บาท' : ''}`;
+    return `${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''}${doc.amount != null ? SAVED_SEP + fmtMoney(doc.amount) + ' บาท' : ''}`;
   }
   /** The note a document filled in, if nobody has changed it since (else it is the user's now). */
   private autoStillThere(doc: DealDoc) {
@@ -5206,7 +5207,7 @@ export class GccEngine {
     }
     this.sales.docs[k] = n;
     this.op(keyOf.ddoc(dealId, docId), { ...n }, { f });
-    if (opt.log !== false) this.salesLog(d, 'แก้ไขเอกสาร', `${n.name}${n.amount != null ? ' · ' + fmtMoney(n.amount) + ' บาท' : ''}`);
+    if (opt.log !== false) this.salesLog(d, 'แก้ไขเอกสาร', `${n.name}${n.amount != null ? SAVED_SEP + fmtMoney(n.amount) + ' บาท' : ''}`);
     this.saveSales();
   }
   /** Whether the stage note a document filled in is an installment's. */
@@ -5288,7 +5289,7 @@ export class GccEngine {
       if (doc.auto && doc.auto.n !== old.auto!.n) this.setStep(dealId, doc.auto.stage, { d: stepOf(S, dealId, doc.auto.stage).d, n: doc.auto.n }, true, true);
       delete S.docs[ok];
       this.op(keyOf.ddoc(dealId, docId));
-      this.salesLog(d, 'เปลี่ยนไฟล์เอกสาร', `${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''} · ${old.name} เป็น ${name}`);
+      this.salesLog(d, 'เปลี่ยนไฟล์เอกสาร', `${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''}${SAVED_SEP}${old.name} เป็น ${name}`);
     });
     this.dropDocFile(old);
     this.saveSales();
@@ -5630,7 +5631,7 @@ export class GccEngine {
   /** The red message: the files the script refused for good in this round, or, with none, the message naming
    *  one refused earlier while that file is still here (else none). */
   private refusedText(cfg: TeamCfg, failed: string[]) {
-    if (failed.length) return 'อัปโหลดเอกสารขึ้น Drive ไม่ได้ — ' + failed.join(' · ') + ' (ไฟล์ยังอยู่ในเครื่องนี้ ลบแล้วแนบไฟล์ใหม่)';
+    if (failed.length) return 'อัปโหลดเอกสารขึ้น Drive ไม่ได้ — ' + failed.join(' | ') + ' (ไฟล์ยังอยู่ในเครื่องนี้ ลบแล้วแนบไฟล์ใหม่)';
     return this.refusedHere(cfg) ? this.docMsg : '';
   }
 
@@ -5683,9 +5684,9 @@ export class GccEngine {
     this.sales.log[id] = L;
     this.op(keyOf.dlogExp(h), { ...L });
   }
-  /** "ค่าเดินทาง · 3,500 บาท · จ่ายแล้ว 6 ต.ค. 2569" (the history's words for an expense). */
+  /** "ค่าเดินทาง | 3,500 บาท | จ่ายแล้ว 6 ต.ค. 2569" (the history's words for an expense). */
   private expWords(x: Pick<JobExp, 'c' | 'amt' | 'paid'>) {
-    return `${x.c} · ${fmtMoney(x.amt)} บาท · ${x.paid ? 'จ่ายแล้ว ' + isoTh(x.paid) : 'ค้างจ่าย'}`;
+    return `${x.c}${SAVED_SEP}${fmtMoney(x.amt)} บาท${SAVED_SEP}${x.paid ? 'จ่ายแล้ว ' + isoTh(x.paid) : 'ค้างจ่าย'}`;
   }
   /** A record as typed (lib/expenseJob readExpForm), checked as a pulled one is; null when it is not one
    *  (no category, an amount that is not more than 0, no bill date). */
@@ -5781,7 +5782,7 @@ export class GccEngine {
     this.batchOps(() => {
       S.exp![k] = x;
       this.op(keyOf.dexp(dealId, expId), { ...x }, { f: ['file', 'by', 'at'] });
-      this.expLog(d, old ? 'เปลี่ยนบิลของค่าใช้จ่าย' : 'แนบบิลของค่าใช้จ่าย', `${x.c} · ${name}`);
+      this.expLog(d, old ? 'เปลี่ยนบิลของค่าใช้จ่าย' : 'แนบบิลของค่าใช้จ่าย', `${x.c}${SAVED_SEP}${name}`);
     });
     if (old?.id && old.id !== fid) this.dropDriveFile(old.id);
     // kept here: this browser's to upload (uploaded at once: nothing waits)
@@ -5801,7 +5802,7 @@ export class GccEngine {
     this.batchOps(() => {
       S.exp![k] = x;
       this.op(keyOf.dexp(dealId, expId), { ...x }, { f: ['file', 'by', 'at'] });
-      this.expLog(d, 'เอาบิลของค่าใช้จ่ายออก', `${x.c} · ${file.name}`);
+      this.expLog(d, 'เอาบิลของค่าใช้จ่ายออก', `${x.c}${SAVED_SEP}${file.name}`);
     });
     this.dropBill(expId, file);
     this.saveSales();
@@ -6100,7 +6101,7 @@ export class GccEngine {
           this.op(keyOf.dundo(id));
         }
         // an amount like "50,000-80,000" counts as its lower end; keep what was typed in the history
-        const raw = [c.forecastText && `Forecast เดิม "${c.forecastText}"`, c.actualText && `Actual เดิม "${c.actualText}"`].filter(Boolean).join(' · ');
+        const raw = [c.forecastText && `Forecast เดิม "${c.forecastText}"`, c.actualText && `Actual เดิม "${c.actualText}"`].filter(Boolean).join(SAVED_SEP);
         if (raw) {
           inexact++;
           this.salesLog(d, 'จำนวนเงินจากไฟล์เดิม', raw + ' — ตรวจตัวเลขอีกครั้ง');
@@ -6108,7 +6109,7 @@ export class GccEngine {
         added++;
       });
       deals += added;
-      this.salesLog({ id: '', client: '' }, 'นำเข้าจาก Sales Tracker เดิม', `ปี ${t.year} · เพิ่ม ${added} ราย` + (t.clients.length > added ? ` · ข้าม ${t.clients.length - added} รายที่มีอยู่แล้ว` : ''));
+      this.salesLog({ id: '', client: '' }, 'นำเข้าจาก Sales Tracker เดิม', `ปี ${t.year}${SAVED_SEP}เพิ่ม ${added} ราย` + (t.clients.length > added ? `${SAVED_SEP}ข้าม ${t.clients.length - added} รายที่มีอยู่แล้ว` : ''));
     });
     if (linkedAny) this.persist('plinks', this.plinks);
     this.saveSales();
@@ -6161,7 +6162,7 @@ export class GccEngine {
     const text = cashCsv(cashRows(this.sales, year, cashYear(lines, year), mode, undated));
     downloadBlob(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }), `Cashflow_${year}_${todayISO()}.csv`);
   }
-  /** The ปิดงาน tab's export (its menu: "ส่งออก CSV · งานที่ปิดแล้ว"): closedCsv of the tab's rows. The file's name
+  /** The ปิดงาน tab's export (its menu: "ส่งออก CSV | งานที่ปิดแล้ว"): closedCsv of the tab's rows. The file's name
    *  stays ASCII (Chromium dropped a Thai one and saved the file as "download", without .csv). */
   exportClosedCsv(year: string, deals: Deal[], attr: boolean) {
     downloadBlob(new Blob(['﻿' + this.closedCsv(deals, attr)], { type: 'text/csv;charset=utf-8' }), `Sales_Tracker_${year}_Closed_${todayISO()}.csv`);
@@ -6202,9 +6203,9 @@ export class GccEngine {
       const m0 = jr === 'member' ? { forecast: null, actual: null, fcConfirmed: false, acConfirmed: false } : dealMoney(S, d);
       const m = x.fc !== undefined ? { ...m0, forecast: x.fc, actual: x.ac ?? null } : m0;
       const sh = jr === 'member' ? shareOf(S, d) : null;
-      // (the payer first, then the quotation: "มหาวิทยาลัย… · ใบเสนอราคาร่วม QT-… · CFP มจพ", lib/joint jointLine)
-      const jt = g ? [jointLine(S, g), jointLabel(g)].filter(Boolean).join(' · ') : '';
-      const joint = !g ? '' : jr === 'header' ? `${jt} · ผู้จ่าย · ${g.members.length} บริษัท${x.part != null ? ` · นับส่วนของ ${x.part} บริษัทตามตัวกรอง` : ''}` : `${jt} · บริษัทร่วม${sh?.amt != null ? ' · ส่วนแบ่ง ' + fmtMoney(sh.amt) : ''}`;
+      // (the payer first, then the quotation: "มหาวิทยาลัย… | ใบเสนอราคาร่วม QT-… | CFP มจพ", lib/joint jointLine)
+      const jt = g ? [jointLine(S, g), jointLabel(g)].filter(Boolean).join(' | ') : '';
+      const joint = !g ? '' : jr === 'header' ? `${jt} | ผู้จ่าย | ${g.members.length} บริษัท${x.part != null ? ` | นับส่วนของ ${x.part} บริษัทตามตัวกรอง` : ''}` : `${jt} | บริษัทร่วม${sh?.amt != null ? ' | ส่วนแบ่ง ' + fmtMoney(sh.amt) : ''}`;
       const docs = Object.values(S.docs).filter((x) => x.deal === d.id);
       // the steps' cells, and every stored stage they read
       const t = dealSteps(S, d, today), read = new Set<string>();
@@ -6216,18 +6217,18 @@ export class GccEngine {
           // (no plan: "PAY" and "PAY ส่วนที่เหลือ", as the steps name them)
           const name = (v: (typeof ps)[number]) => (v.rest ? `${v.code} ${v.th}` : v.code);
           return one
-            ? [ps[0].own.d, ps[0].own.n]
-            : [has.filter((v) => v.own.d).map((v) => `${name(v)} ${v.own.d}`).join('; '), has.filter((v) => v.own.n.trim()).map((v) => `${name(v)}: ${v.own.n}`).join('; ')];
+            ? [ps[0].own.d, shown(ps[0].own.n)]
+            : [has.filter((v) => v.own.d).map((v) => `${name(v)} ${v.own.d}`).join('; '), has.filter((v) => v.own.n.trim()).map((v) => `${name(v)}: ${shown(v.own.n)}`).join('; ')];
         }
         const v = t.steps.find((x) => x.id === def.id);
         def.aliases.forEach((a) => read.add(a));
         if (!v) return ['', ''];
-        if (def.kind !== 'contact' && def.kind !== 'follow') return [v.own.d, v.own.n];
+        if (def.kind !== 'contact' && def.kind !== 'follow') return [v.own.d, shown(v.own.n)];
         // every record read into the step, newest first (the step's own first on its day: dealSteps' top)
         const all = v.aliases.map((a) => ({ stage: a, ...stepOf(S, d.id, a) })).filter((r) => r.d || r.n.trim());
         const recs = [...all.filter((r) => r.stage === v.top.stage), ...all.filter((r) => r.stage !== v.top.stage).sort((a, b) => b.d.localeCompare(a.d))];
         const words = recs.map((r, i) => {
-          const n = r.n.trim(), where = r.stage === def.id ? '' : r.stage;
+          const n = shown(r.n).trim(), where = r.stage === def.id ? '' : r.stage;
           // the first one's date is the date column; any other one keeps its own
           const head = [i ? where || def.code : where, i ? r.d : ''].filter(Boolean).join(' ');
           return head ? head + (n ? ': ' + n : '') : n;
@@ -6237,7 +6238,7 @@ export class GccEngine {
       // ticks and notes no step reads are kept (removing a list item keeps them on the deals)
       const otherSteps = Object.entries(S.steps)
         .filter(([k]) => k.startsWith(d.id + '/') && !read.has(k.slice(d.id.length + 1)))
-        .map(([k, x]) => `${k.slice(d.id.length + 1)}: ${[x.d, x.n].filter(Boolean).join(' ')}`);
+        .map(([k, x]) => `${k.slice(d.id.length + 1)}: ${[x.d, shown(x.n)].filter(Boolean).join(' ')}`);
       const svcList = svcClean(d.service); // a name once, however the job came to hold it (lib/jobs.ts svcClean)
       return [csvCell(i + 1), csvCell(d.section), csvCell(d.client), csvCell(d.gid != null ? this.company(d.gid)?.code || '' : ''), csvCell(ct.name), csvPhone(ct.phone), csvCell(ct.email), csvCell(d.resp), csvCell(d.referral),
         csvCell(d.contactDate), csvCell(lastContact(S, d, today)), csvCell(d.jobStatus === 'closed' ? 'ปิดงาน ' + (d.closedDate || '') : 'เปิด'), csvCell(st.overall)]
@@ -6920,7 +6921,7 @@ export class GccEngine {
           : `ผู้ดูแลระบบเปลี่ยนบทบาทของคุณเป็น ${this.roleName()}`;
     } else if (!res && was.caps !== 'null' && JSON.stringify(before) !== JSON.stringify(after)) {
       // the same role, other capabilities: the role was edited, or an extra was added or ran out
-      this.teamNote = ranOut ? 'สิทธิ์เพิ่มชั่วคราวหมดอายุแล้ว · ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี' : 'สิทธิ์ของคุณเปลี่ยนแล้ว · ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี';
+      this.teamNote = ranOut ? 'สิทธิ์เพิ่มชั่วคราวหมดอายุแล้ว | ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี' : 'สิทธิ์ของคุณเปลี่ยนแล้ว | ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี';
     }
     this.sightChanged(before, after);
     return true;
@@ -7261,7 +7262,7 @@ export class GccEngine {
     this.saveTeamCfg(cfg);
     // an account that can only read sends nothing; its queue (made before) waits for someone who can
     if (!this.canWrite()) {
-      if (this.pending.size) this.teamNote = `บัญชีดูอย่างเดียวส่งการแก้ไขไม่ได้ · รอส่ง ${fmtN(this.pending.size)} รายการ`;
+      if (this.pending.size) this.teamNote = `บัญชีดูอย่างเดียวส่งการแก้ไขไม่ได้ | รอส่ง ${fmtN(this.pending.size)} รายการ`;
       return;
     }
     // the changes the sheet refused: dropped from the queue (sent again they would be refused again), named after the round
@@ -7413,7 +7414,7 @@ export class GccEngine {
     else if (kind === 'cproj' && a.startsWith('tpl.')) w = `แม่แบบแผนงาน ${tplRec(a.slice(4))?.code || a.slice(4)}`;
     else if (kind === 'cproj') {
       const [pid, wbs] = [a.split('/')[0], a.split('/').slice(1).join('/')];
-      w = this.cproj[pid] && (wbs ? `ความคืบหน้างาน ${wbs} โครงการ ${this.cproj[pid].name}` : `โครงการ ${this.cproj[pid].name}`);
+      w = this.cproj[pid] && (wbs ? `ความคืบหน้างาน ${wbs} โครงการ ${shown(this.cproj[pid].name)}` : `โครงการ ${shown(this.cproj[pid].name)}`);
     }
     else if (kind === 'evrun') {
       const kd = evKind(a), run = kd && (this.ev[kd.run] as RunRec | undefined);
@@ -8619,7 +8620,7 @@ export class GccEngine {
       ok.forEach((r) => {
         const fp = r.fp!;
         this.putPayCheck(r.key, { s: 'ok', by, at, amt: fp.amt, d: fp.d, f: fp.f });
-        this.salesLog(r.deal!, 'ตรวจรับเงิน ' + lineLabel(r), `${fmtMoney(fp.amt)} บาท · รับ ${isoTh(fp.d)}`);
+        this.salesLog(r.deal!, 'ตรวจรับเงิน ' + lineLabel(r), `${fmtMoney(fp.amt)} บาท${SAVED_SEP}รับ ${isoTh(fp.d)}`);
       }),
     );
     this.lastPayChecks = { keys: ok.map((r) => r.key), at: Date.now() };
@@ -8635,7 +8636,7 @@ export class GccEngine {
     const fp = r.fp;
     this.batchOps(() => {
       this.putPayCheck(r.key, { s: 'back', by: this.me(), at: new Date().toISOString(), amt: fp.amt, d: fp.d, f: fp.f, note: n });
-      this.salesLog(r.deal!, 'ส่งรับเงินกลับแก้ไข ' + lineLabel(r), `${fmtMoney(fp.amt)} บาท · ${n}`);
+      this.salesLog(r.deal!, 'ส่งรับเงินกลับแก้ไข ' + lineLabel(r), `${fmtMoney(fp.amt)} บาท${SAVED_SEP}${n}`);
     });
     this.lastPayChecks = null;
     this.saveSales();
@@ -8681,7 +8682,7 @@ export class GccEngine {
     M[ym] = v;
     this.batchOps(() => {
       this.op('mclose/' + ym, { ...v });
-      this.salesLog({ id: '', client: '' }, 'ปิดเดือนตรวจรับเงิน', `${ymTh(ym)} · ${v.n} รายการ · ${fmtMoney(v.amt ?? 0)} บาท`);
+      this.salesLog({ id: '', client: '' }, 'ปิดเดือนตรวจรับเงิน', `${ymTh(ym)}${SAVED_SEP}${v.n} รายการ${SAVED_SEP}${fmtMoney(v.amt ?? 0)} บาท`);
     });
     this.saveSales();
     return v;
@@ -8742,7 +8743,7 @@ export class GccEngine {
       ok.forEach((r) => {
         const fp = r.fp!;
         this.putExpCheck(r.key, { s: 'ok', by, at, amt: fp.amt, d: fp.d, f: fp.f });
-        this.expCheckLog(r.deal!, 'ตรวจเงินออก ' + rowWhat(r), `${fmtMoney(fp.amt)} บาท · จ่าย ${isoTh(fp.d)}`);
+        this.expCheckLog(r.deal!, 'ตรวจเงินออก ' + rowWhat(r), `${fmtMoney(fp.amt)} บาท${SAVED_SEP}จ่าย ${isoTh(fp.d)}`);
       }),
     );
     this.lastExpChecks = { keys: ok.map((r) => r.key), at: Date.now() };
@@ -8757,7 +8758,7 @@ export class GccEngine {
     const fp = r.fp;
     this.batchOps(() => {
       this.putExpCheck(r.key, { s: 'back', by: this.me(), at: new Date().toISOString(), amt: fp.amt, d: fp.d, f: fp.f, note: n });
-      this.expCheckLog(r.deal!, 'ส่งเงินออกกลับแก้ไข ' + rowWhat(r), `${fmtMoney(fp.amt)} บาท · ${n}`);
+      this.expCheckLog(r.deal!, 'ส่งเงินออกกลับแก้ไข ' + rowWhat(r), `${fmtMoney(fp.amt)} บาท${SAVED_SEP}${n}`);
     });
     this.lastExpChecks = null;
     this.saveSales();
@@ -8803,7 +8804,7 @@ export class GccEngine {
     M[ym] = v;
     this.batchOps(() => {
       this.op(keyOf.mcloseOut(ym), { ...v });
-      this.expCheckLog({ id: '', client: '' }, 'ปิดเดือนตรวจเงินออก', `${ymTh(ym)} · ${v.n} รายการ · ${fmtMoney(v.amt ?? 0)} บาท`);
+      this.expCheckLog({ id: '', client: '' }, 'ปิดเดือนตรวจเงินออก', `${ymTh(ym)}${SAVED_SEP}${v.n} รายการ${SAVED_SEP}${fmtMoney(v.amt ?? 0)} บาท`);
     });
     this.saveSales();
     return v;

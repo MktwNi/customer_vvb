@@ -146,21 +146,21 @@ export function Home() {
     return (
       <button key={x.p.id + x.t.wbs} type="button" className="hm-it" onClick={() => go('consult', { csPage: 'mine' })}>
         <span className={'hm-it-tm cs' + (late ? ' late' : '')}>{late ? 'เลยกำหนด' : x.t.end === today ? 'วันนี้' : 'พรุ่งนี้'}</span>
-        <span className="hm-it-t"><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} · {dueWords(x.t.end, today)} · ที่ปรึกษา</small></span>
+        <span className="hm-it-t"><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} | {dueWords(x.t.end, today)} | ที่ปรึกษา</small></span>
       </button>
     );
   };
   const payRow = (x: (typeof payDue)[number]) => (
     <button key={x.id} type="button" className="hm-it" onClick={() => (e.can('view.sales') ? set({ deal: x.deal.id, dpPlan: '' }) : go('money'))}>
       <span className="hm-it-tm money">รับเงิน</span>
-      <span className="hm-it-t"><b>{x.deal.client}</b><small>{x.code || 'ค้างรับ'} · {fmtN(Math.round(x.amt))} บาท · การเงินรวม</small></span>
+      <span className="hm-it-t"><b>{x.deal.client}</b><small>{x.code || 'ค้างรับ'} | {fmtN(Math.round(x.amt))} บาท | การเงินรวม</small></span>
     </button>
   );
   const dayRow = (d: string) => (x: (typeof days)[number]['items'][number]) => {
     const t = (
       <>
         <span className={'hm-it-tm' + (x.tgo ? ' tgo' : x.deal ? ' rc' : '')}>{x.tm}</span>
-        <span className="hm-it-t"><b>{x.t}</b><small>{x.sub}{x.tgo ? '' : ' · งานขาย'}</small></span>
+        <span className="hm-it-t"><b>{x.t}</b><small>{x.sub}{x.tgo ? '' : ' | งานขาย'}</small></span>
       </>
     );
     if (x.tgo) return <div key={x.k} className="hm-it">{t}</div>;
@@ -175,7 +175,7 @@ export function Home() {
         ...(payLate.length ? [
           <button key="pay-late" type="button" className="hm-it" onClick={() => go('money')}>
             <span className="hm-it-tm money late">เลยกำหนด</span>
-            <span className="hm-it-t"><b>เลยกำหนดรับ {fmtN(payLate.length)} งวด</b><small>รวม {fmtN(Math.round(payLate.reduce((a, x) => a + x.amt, 0)))} บาท · การเงินรวม</small></span>
+            <span className="hm-it-t"><b>เลยกำหนดรับ {fmtN(payLate.length)} งวด</b><small>รวม {fmtN(Math.round(payLate.reduce((a, x) => a + x.amt, 0)))} บาท | การเงินรวม</small></span>
           </button>,
         ] : []),
         ...payDue.filter((x) => x.due === today).map(payRow),
@@ -216,7 +216,7 @@ export function Home() {
           const st = sysState(e, x.key);
           const lv = live[x.key];
           const on = st === 'open' || st === 'link';
-          const words = st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ · เข้าด้วยบัญชีที่ได้รับเชิญ' : null;
+          const words = st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ | กดเพื่อขอสิทธิ์' : 'ยังไม่มีสิทธิ์ใช้ระบบนี้') : st === 'link' ? 'เปิดในแท็บใหม่ | เข้าด้วยบัญชีที่ได้รับเชิญ' : null;
           const body = (
             <>
               {on && <img className="hm-photo" src={`${import.meta.env.BASE_URL}home/${x.key}.jpg`} alt="" decoding="async" />}
@@ -279,7 +279,7 @@ export function Home() {
             <span className="hm-got" aria-hidden="true"><i style={{ width: `${M.total.value ? Math.min(100, (M.total.got / M.total.value) * 100) : 0}%` }} /></span>
             <span className="hm-note">
               {M.total.value ? `รับแล้ว ${fmtN(Math.round((M.total.got / M.total.value) * 100))}% ของมูลค่างานปีนี้` : 'ปีนี้ยังไม่มีมูลค่างาน'}
-              {M.total.late ? ` · เลยกำหนด ${fmtN(Math.round(M.total.late))} บาท` : ''}
+              {M.total.late ? ` | เลยกำหนด ${fmtN(Math.round(M.total.late))} บาท` : ''}
             </span>
           </section>
         )}
@@ -307,7 +307,7 @@ export function Home() {
             <div className="hm-legend" aria-hidden="true"><span><i />นัด</span><span><i className="tgo" />กำหนดการ TGO</span>{kept.length > 0 && <span><i className="rc" />ติดต่อใหม่</span>}</div>
             <div className="hm-day" aria-live="polite">
               <div className="hm-sec">
-                <h3>{sel === today ? 'วันนี้ · ' : ''}{WD[dow(sel)]} {dmTh(sel)}</h3>
+                <h3>{sel === today ? 'วันนี้ | ' : ''}{WD[dow(sel)]} {dmTh(sel)}</h3>
                 <span className="hm-note">{selItems.length ? `${fmtN(selItems.length)} รายการ` : 'ไม่มีกำหนดการ'}</span>
               </div>
               {selItems.map((x) => {
@@ -343,7 +343,7 @@ export function Home() {
                   <span className="hm-tm">{t.date === today ? t.time || 'วันนี้' : dmTh(t.date)}</span>
                   <span className="hm-ap-t">
                     <span className="co-name dense">{who(t)}</span>
-                    <span className="hm-ap-sub">{kind(t)}{t.date !== today && t.time ? ` · ${t.time} น.` : ''}</span>
+                    <span className="hm-ap-sub">{kind(t)}{t.date !== today && t.time ? ` | ${t.time} น.` : ''}</span>
                   </span>
                 </button>
               ))

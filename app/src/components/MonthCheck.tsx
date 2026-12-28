@@ -68,7 +68,7 @@ function useCloseMonth() {
   const acts = useSalesActs();
   return (ym: string) => {
     const v = e.closeMonth(ym);
-    acts.say(v ? `ปิดเดือน ${ymTh(ym)} แล้ว · ตรวจแล้ว ${fmtN(v.n)} รายการ${v.amt != null ? ' ' + m0(v.amt) + ' บาท' : ''}` : `ปิด ${ymTh(ym)} ไม่ได้ ยังมีรายการในเดือนนี้ที่ยังไม่ได้ตรวจ`, { ms: 5000 });
+    acts.say(v ? `ปิดเดือน ${ymTh(ym)} แล้ว | ตรวจแล้ว ${fmtN(v.n)} รายการ${v.amt != null ? ' ' + m0(v.amt) + ' บาท' : ''}` : `ปิด ${ymTh(ym)} ไม่ได้ ยังมีรายการในเดือนนี้ที่ยังไม่ได้ตรวจ`, { ms: 5000 });
   };
 }
 /** The filter's words on the close: it covers the whole month. */
@@ -101,7 +101,7 @@ export function LineStatus({ l, today, inline }: { l: CashLine; today: string; i
   if (l.status === 'late') return <span className="st urgent em">เลยกำหนด {fmtN(l.lateDays)} วัน</span>;
   if (l.status === 'due') return <span className="st wait em">{l.date === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.date)} วัน`}</span>;
   const left = l.date ? `อีก ${fmtN(daysBetween(today, l.date))} วัน` : '';
-  if (inline) return <Status kind="neutral">รอชำระ{left ? ' · ' + left : ''}</Status>;
+  if (inline) return <Status kind="neutral">รอชำระ{left ? ' | ' + left : ''}</Status>;
   return <span className="cf-cell"><Status kind="neutral">รอชำระ</Status>{left && <small>{left}</small>}</span>;
 }
 
@@ -113,11 +113,11 @@ function UndatedAct({ l }: { l: CashLine }) {
   if (!e.canDeal('edit.pay', l.deal)) return <span className="cf-mute">{plan ? 'ยังไม่กำหนดวันครบกำหนด' : 'ยังไม่มีแผนชำระ'}</span>;
   return <button type="button" className="lnk" onClick={() => set({ deal: l.deal.id, dpPlan: 'edit' })}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
 }
-/** Under an undated amount: what it comes from ("Forecast 250,000 · รับแล้ว 125,000"). */
+/** Under an undated amount: what it comes from ("Forecast 250,000 | รับแล้ว 125,000"). */
 function undatedWhy(S: SalesState, l: CashLine) {
   if (l.src === 'rest') {
     const m = dealMoney(S, l.deal);
-    return `Forecast ${m0(m.forecast || 0)}${m.actual ? ' · รับแล้ว ' + m0(m.actual) : ''}`;
+    return `Forecast ${m0(m.forecast || 0)}${m.actual ? ' | รับแล้ว ' + m0(m.actual) : ''}`;
   }
   if (l.src === 'typed') return 'Actual พิมพ์เอง ไม่มีขั้น PAY ที่ลงวันที่';
   return 'งวดนี้ยังไม่มีวันครบกำหนด';
@@ -131,7 +131,7 @@ const jointSub = (S: SalesState, l: CashLine | null | undefined) => {
 /** The grey line under a client, in parts: its quotation number (a joint quotation's line: the quotation, jointSub) and หมวด. */
 const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
 /** The name's tooltip: the client's whole name, a joint quotation's line with its quotation and its part. */
-const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' · ');
+const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' | ');
 /**
  * The grey line under a name (`w` its parts; `children` before it, the cross-year chip). A joint quotation's line
  * wraps between its parts, each moved down whole ("11 บริษัท", "ส่วนของ 2 บริษัท"; only one wider than the column
@@ -140,14 +140,14 @@ const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?
  * cut short. Also the money-out list's (ExpCash), whose column is narrower.
  */
 export function SubLine({ w, wrap, children }: { w: string[]; wrap: boolean; children?: ReactNode }) {
-  if (!wrap) return <span className="cf-nm-s">{children}{w.join(' · ')}</span>;
+  if (!wrap) return <span className="cf-nm-s">{children}{w.join(' | ')}</span>;
   return (
     <span className="cf-nm-s wrap">
       {children}
       {w.map((x, i) => (
         <Fragment key={i}>
           {i ? ' ' : ''}
-          <span className="cf-nw">{x + (i < w.length - 1 ? ' ·' : '')}</span>
+          <span className="cf-nw">{x + (i < w.length - 1 ? ' |' : '')}</span>
         </Fragment>
       ))}
     </span>
@@ -210,7 +210,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
     if (!keys.length) return;
     const amt = rs.filter((r) => keys.includes(r.key)).reduce((a, r) => a + r.amt, 0);
     setSel(new Set());
-    acts.say(`ตรวจแล้ว ${fmtN(keys.length)} รายการ · ${m0(amt)} บาท`, { acts: [{ label: 'เลิกทำ', act: 'payUndo' }], ms: 12000 });
+    acts.say(`ตรวจแล้ว ${fmtN(keys.length)} รายการ | ${m0(amt)} บาท`, { acts: [{ label: 'เลิกทำ', act: 'payUndo' }], ms: 12000 });
   };
   const undo = (r: ChkRow) => {
     const n = e.undoPayChecks([r.key]);
@@ -222,15 +222,15 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   const canCloseNow = !!monthRow && monthRow.state === 'can' && checker && !block;
   const whole = monthRow ? monthRow.team : sum;
 
-  const title = ym ? `ตรวจรับเงิน · ${ymTh(ym)}` : `ตรวจรับเงิน · ทั้งปี ${year}`;
+  const title = ym ? `ตรวจรับเงิน | ${ymTh(ym)}` : `ตรวจรับเงิน | ทั้งปี ${year}`;
   const n = sum.gotN + sum.lateN + sum.owedN;
-  const sub = `${fmtN(n)} รายการ · รวม ${m0(sumTotal(sum))} บาท · ${ym ? `เท่ากับแท่ง ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดเงินเข้าทั้งปี'}`;
+  const sub = `${fmtN(n)} รายการ | รวม ${m0(sumTotal(sum))} บาท | ${ym ? `เท่ากับแท่ง ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดเงินเข้าทั้งปี'}`;
   const monthOpts = [
     { v: 'y', label: `ทั้งปี ${year}`, n: fmtN(rows.filter((r) => r.kind !== 'orphan').length) + ' รายการ' },
     ...MONTH_IDX.map((i) => {
       const c = sumRows(rows.filter((r) => r.ym === ymOf(ce, i)));
       const w = c.wait + c.changed;
-      return { v: String(i), label: ymTh(ymOf(ce, i)), sub: c.got || c.owed || c.late ? `เข้าแล้ว ${m0(c.got)}${w ? ` · รอตรวจ ${w}` : ''}` : 'ไม่มีเงินเข้า', n: c.gotN + c.lateN + c.owedN ? fmtN(c.gotN + c.lateN + c.owedN) : '' };
+      return { v: String(i), label: ymTh(ymOf(ce, i)), sub: c.got || c.owed || c.late ? `เข้าแล้ว ${m0(c.got)}${w ? ` | รอตรวจ ${w}` : ''}` : 'ไม่มีเงินเข้า', n: c.gotN + c.lateN + c.owedN ? fmtN(c.gotN + c.lateN + c.owedN) : '' };
     }),
   ];
   const monthPick = (
@@ -255,9 +255,9 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   // the three figures (they add up to the bar)
   // other years' links ("ดูปี 2568"): this year's lines open in the year scope, an earlier year's in its own
   const yearLinks = (ys: { be: string; n: number }[], f: ChkF) =>
-    ys.filter((x) => x.be !== year).map((x) => <Fragment key={x.be}> · <button type="button" className="lnk" onClick={() => openYear(x.be, f)}>ดูปี {x.be}</button></Fragment>);
+    ys.filter((x) => x.be !== year).map((x) => <Fragment key={x.be}> | <button type="button" className="lnk" onClick={() => openYear(x.be, f)}>ดูปี {x.be}</button></Fragment>);
   const carried = ym ? carriedLate(wide, ym) : { n: 0, amt: 0, years: [] };
-  const carriedWords = `ค้างจากเดือนก่อน ${fmtN(carried.n)} รายการ · ${m0(carried.amt)} บาท`;
+  const carriedWords = `ค้างจากเดือนก่อน ${fmtN(carried.n)} รายการ | ${m0(carried.amt)} บาท`;
   const carriedTxt = carried.n ? (
     <>
       {carried.years.some((x) => x.be === year) ? <button type="button" className="lnk" onClick={() => open('y', 'late')}>{carriedWords}</button> : carriedWords}
@@ -265,25 +265,25 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
     </>
   ) : 'ไม่มียอดค้างจากเดือนก่อน';
   const nm = ym ? 'เดือนนี้' : 'ทั้งปี';
-  const dues = ym && sum.dues.length ? ' · ครบกำหนด ' + sum.dues.map((d) => String(+d.slice(8, 10))).join(' และ ') + ' ' + ymTh(ym, true).split(' ')[0] : '';
+  const dues = ym && sum.dues.length ? ' | ครบกำหนด ' + sum.dues.map((d) => String(+d.slice(8, 10))).join(' และ ') + ' ' + ymTh(ym, true).split(' ')[0] : '';
   const figs = (
     <div className="mc-figs">
       <div className="mc-fig">
         <span className="mc-fig-l">เข้าแล้ว{nm}</span>
         <span className={'mc-fig-v' + (sum.got ? '' : ' zero')}>{m0(sum.got)}<small>บาท</small></span>
-        <span className="mc-fig-f">{sum.gotN ? `${fmtN(sum.gotN)} รายการ · ล่าสุด ${dmTh(sum.lastGot)}` : 'ยังไม่มีเงินเข้า'}</span>
+        <span className="mc-fig-f">{sum.gotN ? `${fmtN(sum.gotN)} รายการ | ล่าสุด ${dmTh(sum.lastGot)}` : 'ยังไม่มีเงินเข้า'}</span>
       </div>
       <div className="mc-fig">
         <span className="mc-fig-l">รอรับ{nm}</span>
         <span className={'mc-fig-v' + (sum.owed ? '' : ' zero')}>{m0(sum.owed)}<small>บาท</small></span>
-        <span className="mc-fig-f">{sum.owedN ? `${fmtN(sum.owedN)} รายการ · ลูกค้ายังไม่จ่าย${dues}` : 'ไม่มีรายการรอรับ'}</span>
+        <span className="mc-fig-f">{sum.owedN ? `${fmtN(sum.owedN)} รายการ | ลูกค้ายังไม่จ่าย${dues}` : 'ไม่มีรายการรอรับ'}</span>
       </div>
       <div className="mc-fig">
         <span className="mc-fig-l">เลยกำหนด</span>
         <span className={'mc-fig-v' + (sum.late ? ' bad' : ' zero')}>{m0(sum.late)}<small>บาท</small></span>
         <span className="mc-fig-f">
-          {sum.lateN ? `${fmtN(sum.lateN)} รายการ · ครบกำหนด ${dmTh(sum.firstLate)}` : 'ไม่มีรายการเลยกำหนด'}
-          {ym && <> · {carriedTxt}</>}
+          {sum.lateN ? `${fmtN(sum.lateN)} รายการ | ครบกำหนด ${dmTh(sum.firstLate)}` : 'ไม่มีรายการเลยกำหนด'}
+          {ym && <> | {carriedTxt}</>}
         </span>
       </div>
     </div>
@@ -306,14 +306,14 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
     <div className="mc-closed">
       <span className="mc-closed-1">
         <b>ปิดเดือนแล้ว</b>
-        <span>{close.by || 'บัญชี'} · {dayTh(localDay(close.at))} · ตอนปิด ตรวจแล้วครบ {fmtN(close.n)} รายการ{close.amt != null ? ` ${m0(close.amt)} บาท` : ''}</span>
+        <span>{close.by || 'บัญชี'} | {dayTh(localDay(close.at))} | ตอนปิด ตรวจแล้วครบ {fmtN(close.n)} รายการ{close.amt != null ? ` ${m0(close.amt)} บาท` : ''}</span>
         {checker && !block && <><span className="sp" /><button type="button" className="lnk" onClick={() => (e.reopenMonth(ym), acts.say(`เปิดเดือน ${ymTh(ym)} อีกครั้งแล้ว`))}>เปิดเดือนอีกครั้ง</button></>}
       </span>
       {drift?.flagged && (
         <span>
-          {k ? <>มีรายการเปลี่ยนหลังปิดเดือน <b>{fmtN(k)} รายการ</b> {driftParts.join(' · ')}</> : <>ยอดที่ตรวจแล้วเปลี่ยนจากตอนปิด · ตรวจแล้วตอนนี้ <b>{fmtN(whole.ok)} รายการ</b> ตอนปิด {fmtN(close.n)} รายการ</>}
-          {' '}· ยอดเข้าเดือนนี้{fw ? 'ทั้งเดือน' : ''}ตอนนี้ {m0(whole.got)} บาท {close.amt == null ? '' : Math.abs(close.amt - whole.got) < 0.005 ? 'เท่ากับตอนปิด' : `ตอนปิด ${m0(close.amt)} บาท`}
-          {reclose && <> · <button type="button" className="lnk" onClick={() => closeMonth(ym)}>ปิดเดือนอีกครั้งด้วยยอดนี้</button></>}
+          {k ? <>มีรายการเปลี่ยนหลังปิดเดือน <b>{fmtN(k)} รายการ</b> {driftParts.join(' | ')}</> : <>ยอดที่ตรวจแล้วเปลี่ยนจากตอนปิด | ตรวจแล้วตอนนี้ <b>{fmtN(whole.ok)} รายการ</b> ตอนปิด {fmtN(close.n)} รายการ</>}
+          {' '}| ยอดเข้าเดือนนี้{fw ? 'ทั้งเดือน' : ''}ตอนนี้ {m0(whole.got)} บาท {close.amt == null ? '' : Math.abs(close.amt - whole.got) < 0.005 ? 'เท่ากับตอนปิด' : `ตอนปิด ${m0(close.amt)} บาท`}
+          {reclose && <> | <button type="button" className="lnk" onClick={() => closeMonth(ym)}>ปิดเดือนอีกครั้งด้วยยอดนี้</button></>}
         </span>
       )}
     </div>
@@ -322,16 +322,16 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   // how far accounting has got
   const pct = sum.amt ? Math.min(100, Math.round((sum.okAmt / sum.amt) * 100)) : 0;
   const elsewhere = ym ? waitingElsewhere(wide, ym) : { n: 0, months: [], years: [], words: '' };
-  const elseWords = `รอตรวจในเดือนอื่น ${fmtN(elsewhere.n)} รายการ · ${elsewhere.words}`;
+  const elseWords = `รอตรวจในเดือนอื่น ${fmtN(elsewhere.n)} รายการ | ${elsewhere.words}`;
   // with a filter: what of the month outside it still stops the close
   const outside = fw && ym && !close ? whole.n - whole.ok + whole.orphans - (sum.n - sum.ok + sum.orphans) : 0;
   const none = inScope.some((r) => r.kind === 'got' && r.state === 'none');
-  const roNote = !checker ? 'ฝ่ายบัญชีเป็นผู้ตรวจ · คุณดูสถานะได้อย่างเดียว' : block === 'name' ? 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูลก่อน จึงจะตรวจได้' : '';
+  const roNote = !checker ? 'ฝ่ายบัญชีเป็นผู้ตรวจ | คุณดูสถานะได้อย่างเดียว' : block === 'name' ? 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูลก่อน จึงจะตรวจได้' : '';
   const prog = (
     <div className="mc-prog">
       {sum.n ? (
         <>
-          <span className="mc-prog-t">บัญชีตรวจแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b> · <span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
+          <span className="mc-prog-t">บัญชีตรวจแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b> | <span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
           <span className="mc-pb" role="img" aria-label={`บัญชีตรวจแล้ว ${pct}% ของเงินที่เข้า`}><i style={{ width: pct + '%' }} /></span>
         </>
       ) : (
@@ -347,12 +347,12 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
             {yearLinks(elsewhere.years, 'wait')}
           </span>
         )}
-        {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ · ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
+        {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ | ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
         {roNote && <span className="mc-ro">{roNote}</span>}
       </span>
       <span className="mc-prog-n">
-        บัญชีตรวจเฉพาะเงินที่รับแล้ว เทียบกับบัญชีธนาคารและหลักฐาน · ยอดรอรับและเลยกำหนดจะเข้ามาให้ตรวจเมื่อมีคนบันทึกรับเงิน
-        {none && ` · เงินที่รับก่อน ${ymTh(e.payChkCfg().since.slice(0, 7))} ไม่ต้องตรวจ`}
+        บัญชีตรวจเฉพาะเงินที่รับแล้ว เทียบกับบัญชีธนาคารและหลักฐาน | ยอดรอรับและเลยกำหนดจะเข้ามาให้ตรวจเมื่อมีคนบันทึกรับเงิน
+        {none && ` | เงินที่รับก่อน ${ymTh(e.payChkCfg().since.slice(0, 7))} ไม่ต้องตรวจ`}
       </span>
     </div>
   );
@@ -364,7 +364,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
         prefix="แสดง"
         label="แสดงรายการ"
         value={f}
-        shown={`${CHK_F.find((x) => x.id === f)!.label} · ${fmtN(counts[f])} รายการ`}
+        shown={`${CHK_F.find((x) => x.id === f)!.label} | ${fmtN(counts[f])} รายการ`}
         search={false}
         className="mc-ph-sel"
         options={CHK_F.map((x) => ({ v: x.id, label: x.label, n: fmtN(counts[x.id]) }))}
@@ -385,7 +385,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
 
   const bulk = picked.length > 0 && (
     <div className="mc-bulk" role="region" aria-label="รายการที่เลือก">
-      <span className="mc-bulk-t">เลือก <b>{fmtN(picked.length)} รายการ</b> · {m0(picked.reduce((a, r) => a + r.amt, 0))} บาท</span>
+      <span className="mc-bulk-t">เลือก <b>{fmtN(picked.length)} รายการ</b> | {m0(picked.reduce((a, r) => a + r.amt, 0))} บาท</span>
       <span className="sp" />
       <button type="button" className="quiet" onClick={() => setSel(new Set())}>ล้างที่เลือก</button>
       <button type="button" className="btn pri sm" onClick={() => check(picked)}>ตรวจทั้งหมดที่เลือก</button>
@@ -397,7 +397,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   if (ym) {
     const got = list.filter((r) => r.kind === 'got');
     const c = sumRows(got);
-    groups.push({ key: 'got', name: 'เงินเข้าแล้ว', rows: got, right: [c.ok ? `ตรวจแล้ว ${c.ok}` : '', c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : ''].filter(Boolean).join(' · ') });
+    groups.push({ key: 'got', name: 'เงินเข้าแล้ว', rows: got, right: [c.ok ? `ตรวจแล้ว ${c.ok}` : '', c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : ''].filter(Boolean).join(' | ') });
     groups.push({ key: 'late', name: 'เลยกำหนด', rows: list.filter((r) => r.kind === 'late'), right: 'ยังไม่ได้รับ' });
     groups.push({ key: 'owed', name: 'รอรับ', rows: list.filter((r) => r.kind === 'owed'), right: 'ลูกค้ายังไม่จ่าย' });
     groups.push({ key: 'orphan', name: 'ยกเลิกหลังตรวจ', rows: list.filter((r) => r.kind === 'orphan'), right: 'ไม่นับในยอด' });
@@ -431,7 +431,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
       {filter}
       {show && (
         <div className="cf-show">
-          <ReadChip text={`แสดงเฉพาะ${SHOW_WORD[show]} · ทั้งปี ${year}`} onClear={() => set({ slCashShow: '' })} />
+          <ReadChip text={`แสดงเฉพาะ${SHOW_WORD[show]} | ทั้งปี ${year}`} onClear={() => set({ slCashShow: '' })} />
         </div>
       )}
       {bulk}
@@ -464,7 +464,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
           </table>
         )
       )}
-      {empty && <div className="cf-empty">{base.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีเงินเข้าและไม่มีงวดที่ครบกำหนด` : `ยังไม่มีงวดเงินในปี ${year} · งานที่ได้งานแล้วและมีแผนชำระจะแสดงที่นี่`}</div>}
+      {empty && <div className="cf-empty">{base.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีเงินเข้าและไม่มีงวดที่ครบกำหนด` : `ยังไม่มีงวดเงินในปี ${year} | งานที่ได้งานแล้วและมีแผนชำระจะแสดงที่นี่`}</div>}
       {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
       {xl && <ExcelDialog S={S} rows={inScope} months={ym ? [monthRow!] : yearMonths} ym={ym || null} ce={ce} year={year} filter={fw} out={outXl?.(ym || null)} onClose={() => setXl(false)} />}
@@ -584,7 +584,7 @@ function NameCell({ S, r, onOpen, tag }: { S: SalesState; r: ChkRow; onOpen: () 
       <span className="cf-nm">
         <span className="cf-nm-l">
           {r.deal ? (
-            <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={onOpen} title={`${tipOf(S, r.deal, r.line)} · เปิดรายละเอียด`}>{nameOf(r)}</button>
+            <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={onOpen} title={`${tipOf(S, r.deal, r.line)} | เปิดรายละเอียด`}>{nameOf(r)}</button>
           ) : (
             <span className="cf-nm-b co-name dense">{nameOf(r)}</span>
           )}
@@ -592,7 +592,7 @@ function NameCell({ S, r, onOpen, tag }: { S: SalesState; r: ChkRow; onOpen: () 
           {r.deal && <JobSvc svc={jobServices(S, r.deal)} none={false} />}
         </span>
         {/* the cross-year chip on the second line: the name keeps the first line whole at 1366 (a joint
-            quotation's line: its payer, "ใบเสนอราคาร่วม QT-… · 4 บริษัท" here) */}
+            quotation's line: its payer, "ใบเสนอราคาร่วม QT-… | 4 บริษัท" here) */}
         <SubLine w={subOf(S, r.deal, r.line)} wrap={!!r.line?.joint}>{tag && <span className="chip cf-tag" title={tag}>{tag}</span>}</SubLine>
       </span>
     </span>
@@ -658,9 +658,9 @@ function PhoneList({ S, groups, sumOf, undated, today, ctl }: { S: SalesState; g
                   {r.deal && <JobSvc svc={jobServices(S, r.deal)} none={false} />}
                   <span className="cf-amt">{m0(r.amt)}</span>
                 </div>
-                {r.line?.joint && <div className="cf-mi-2"><span>{jointSub(S, r.line).join(' · ')}</span></div>}
-                <div className="cf-mi-2"><span>{inst.text} · {got ? `รับ ${dmTh(r.date)}` : `ครบกำหนด ${dmTh(r.date)}`}{r.kind === 'got' && r.by.length ? ` · บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
-                {r.kind === 'got' && <div className="cf-mi-2"><span>หลักฐาน</span><Evidence r={r} short /><span>· {basisWord(r)}</span></div>}
+                {r.line?.joint && <div className="cf-mi-2"><span>{jointSub(S, r.line).join(' | ')}</span></div>}
+                <div className="cf-mi-2"><span>{inst.text} | {got ? `รับ ${dmTh(r.date)}` : `ครบกำหนด ${dmTh(r.date)}`}{r.kind === 'got' && r.by.length ? ` | บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
+                {r.kind === 'got' && <div className="cf-mi-2"><span>หลักฐาน</span><Evidence r={r} short /><span>| {basisWord(r)}</span></div>}
                 {ctl.tag(r.dealId) && <div className="cf-mi-2"><span className="chip">{ctl.tag(r.dealId)}</span></div>}
                 <div className="cf-mi-2">{r.kind === 'late' || r.kind === 'owed' ? <LineStatus l={r.line!} today={today} inline /> : <StatusCell r={r} today={today} ctl={ctl} />}</div>
                 {note && <NoteBox note={note} r={r} ctl={ctl} />}
@@ -678,8 +678,8 @@ function PhoneList({ S, groups, sumOf, undated, today, ctl }: { S: SalesState; g
           {undated.map((l) => (
             <div key={l.id} className="mc-mi">
               <div className="cf-mi-1"><button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: l.deal.id })} title={l.deal.client}>{payerName(l, shortName)}</button><span className="cf-amt">{m0(l.amt)}</span></div>
-              {l.joint && <div className="cf-mi-2"><span>{jointSub(S, l).join(' · ')}</span></div>}
-              <div className="cf-mi-2"><span>{instText(l)} · {undatedWhy(S, l)}</span></div>
+              {l.joint && <div className="cf-mi-2"><span>{jointSub(S, l).join(' | ')}</span></div>}
+              <div className="cf-mi-2"><span>{instText(l)} | {undatedWhy(S, l)}</span></div>
               <div className="cf-mi-2"><UndatedAct l={l} /></div>
             </div>
           ))}
@@ -705,21 +705,21 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: ChkRow; onClose: ()
     onClose();
   };
   return (
-    <Modal title={`ส่งกลับแก้ไข · ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
+    <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small>{[subOf(S, d), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' · ')}</small></dd>
+        <dd><span>{d.client}</span><small>{[subOf(S, d), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}</small></dd>
         <dt>ยอด</dt>
-        <dd><span>{m0(r.amt)} บาท</span><small>{basisWord(r)} · {inst.text} ({inst.sub})</small></dd>
+        <dd><span>{m0(r.amt)} บาท</span><small>{basisWord(r)} | {inst.text} ({inst.sub})</small></dd>
         <dt>วันที่รับ</dt>
         <dd><span>{dayTh(r.date)}</span><small>บันทึกโดย {r.by.join(', ') || 'ไม่ระบุ'}</small></dd>
         <dt>หลักฐาน</dt>
-        <dd><span>{r.docs.length ? r.docs.map(docWord).join(', ') : `ไม่มีไฟล์${r.line?.src === 'typed' ? ' · พิมพ์ยอดเอง' : ''}`}</span></dd>
+        <dd><span>{r.docs.length ? r.docs.map(docWord).join(', ') : `ไม่มีไฟล์${r.line?.src === 'typed' ? ' | พิมพ์ยอดเอง' : ''}`}</span></dd>
       </dl>
       <label className="mc-ret">
         บอก {to} ว่าต้องแก้อะไร
         <textarea rows={3} value={note} maxLength={300} onChange={(ev) => setNote(ev.target.value)} placeholder="เช่น ยอดเข้าบัญชีธนาคารไม่ตรง ช่วยแนบใบเสร็จหรือสลิปโอน" data-autofocus="" />
-        <small>{to} จะเห็นข้อความนี้ที่งานนี้และในหน้า Cashflow · ระหว่างรอแก้ ยอดนี้ยังนับเป็นเงินเข้าตามเดิม</small>
+        <small>{to} จะเห็นข้อความนี้ที่งานนี้และในหน้า Cashflow | ระหว่างรอแก้ ยอดนี้ยังนับเป็นเงินเข้าตามเดิม</small>
       </label>
       <DialogActions>
         <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
@@ -758,19 +758,19 @@ export function ExcelDialog({ S, rows, months, ym, ce, year, filter, out, outFir
     }
   };
   return (
-    <Modal title={`ดาวน์โหลด Excel · ${ym ? ymTh(ym) : 'ทั้งปี ' + year}`} onClose={onClose} width={720}>
+    <Modal title={`ดาวน์โหลด Excel | ${ym ? ymTh(ym) : 'ทั้งปี ' + year}`} onClose={onClose} width={720}>
       <div className="cf-dlg mc-xl">
         <div>
           <div className="cf-fl">ในไฟล์มี {out ? 4 : 2} ชีต</div>
           <div className="mc-xl-t">
-            <b>รายการ</b> หนึ่งแถวต่อหนึ่งรายการ {fmtN(ls.rows.length)} แถว{orphans ? ` (รวมยกเลิกหลังตรวจ ${fmtN(orphans)} แถวท้ายชีต ไม่นับในยอด)` : ''} · <b>สรุป</b> ยอดเข้าแล้ว รอรับ เลยกำหนด และบัญชีตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)} รายการ
-            {out && <> · <b>เงินออก</b> ค่าใช้จ่ายของงาน {fmtN(sheets[2].rows.length)} แถว · <b>สรุปเงินออก</b> จ่ายแล้ว ค้างจ่าย คงเหลือสุทธิ และบัญชีตรวจเงินออก</>}
+            <b>รายการ</b> หนึ่งแถวต่อหนึ่งรายการ {fmtN(ls.rows.length)} แถว{orphans ? ` (รวมยกเลิกหลังตรวจ ${fmtN(orphans)} แถวท้ายชีต ไม่นับในยอด)` : ''} | <b>สรุป</b> ยอดเข้าแล้ว รอรับ เลยกำหนด และบัญชีตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)} รายการ
+            {out && <> | <b>เงินออก</b> ค่าใช้จ่ายของงาน {fmtN(sheets[2].rows.length)} แถว | <b>สรุปเงินออก</b> จ่ายแล้ว ค้างจ่าย คงเหลือสุทธิ และบัญชีตรวจเงินออก</>}
           </div>
         </div>
         {filter && (
           <div>
             <div className="cf-fl">ตัวกรอง</div>
-            <div>เฉพาะ {filter} <span className="cf-mute">(ตามที่กรองอยู่ในหน้านี้ · ไฟล์บอกตัวกรองไว้ในชีต “สรุป” · สถานะปิดเดือนเป็นของทั้งเดือน)</span></div>
+            <div>เฉพาะ {filter} <span className="cf-mute">(ตามที่กรองอยู่ในหน้านี้ | ไฟล์บอกตัวกรองไว้ในชีต “สรุป” | สถานะปิดเดือนเป็นของทั้งเดือน)</span></div>
           </div>
         )}
         {toCome.length + unpaid.length > 0 && (
@@ -780,7 +780,7 @@ export function ExcelDialog({ S, rows, months, ym, ce, year, filter, out, outFir
             <span>
               {out ? 'รวมรายการรอรับ เลยกำหนด และค้างจ่าย' : 'รวมรายการรอรับและเลยกำหนด'}
               <small>
-                {fmtN(toCome.length)} รายการ · {m0(toCome.reduce((a, r) => a + r.amt, 0))} บาท{out ? ` · ค้างจ่าย ${fmtN(unpaid.length)} รายการ ${m0(unpaid.reduce((a, r) => a + r.amt, 0))} บาท` : ''} · ไม่ติ๊ก = เฉพาะเงินที่รับ{out ? 'และจ่าย' : ''}แล้ว{out ? '' : ` ${fmtN(got.length)} รายการ`}
+                {fmtN(toCome.length)} รายการ | {m0(toCome.reduce((a, r) => a + r.amt, 0))} บาท{out ? ` | ค้างจ่าย ${fmtN(unpaid.length)} รายการ ${m0(unpaid.reduce((a, r) => a + r.amt, 0))} บาท` : ''} | ไม่ติ๊ก = เฉพาะเงินที่รับ{out ? 'และจ่าย' : ''}แล้ว{out ? '' : ` ${fmtN(got.length)} รายการ`}
               </small>
             </span>
           </label>
@@ -813,7 +813,7 @@ export function ExcelDialog({ S, rows, months, ym, ce, year, filter, out, outFir
             <span className="cf-mute">ยังไม่มีรายการ</span>
           )}
         </div>}
-        <p className="cf-dnote">{out ? 'ชีตเงินออกมีหมวดค่าใช้จ่าย รายละเอียด วันที่บิล วันที่จ่าย บิล บันทึกโดย และการตรวจของบัญชี · ' : ''}ในไฟล์มีคอลัมน์ ครบกำหนด ฐานยอด (รวม VAT / หลังหัก ณ ที่จ่าย / พิมพ์เอง) วิธีชำระ หลักฐาน บันทึกโดย วันที่ตรวจ และข้อความส่งกลับแก้ไข · ยอดเป็นตัวเลขและวันที่เป็นวันที่จริงของ Excel รวมยอดและกรองได้ทันที · ชื่อไฟล์ {name}</p>
+        <p className="cf-dnote">{out ? 'ชีตเงินออกมีหมวดค่าใช้จ่าย รายละเอียด วันที่บิล วันที่จ่าย บิล บันทึกโดย และการตรวจของบัญชี | ' : ''}ในไฟล์มีคอลัมน์ ครบกำหนด ฐานยอด (รวม VAT / หลังหัก ณ ที่จ่าย / พิมพ์เอง) วิธีชำระ หลักฐาน บันทึกโดย วันที่ตรวจ และข้อความส่งกลับแก้ไข | ยอดเป็นตัวเลขและวันที่เป็นวันที่จริงของ Excel รวมยอดและกรองได้ทันที | ชื่อไฟล์ {name}</p>
         {busy && <span className="t-sec" role="status">{busy}</span>}
         <div className="dlg-act">
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
@@ -826,7 +826,7 @@ export function ExcelDialog({ S, rows, months, ym, ce, year, filter, out, outFir
 
 // ------------------------------------------------------------------ the year table
 
-/** "สรุปรายเดือน · ปี 2569": each month's money and check, closing a month; a row opens its month above.
+/** "สรุปรายเดือน | ปี 2569": each month's money and check, closing a month; a row opens its month above.
  *  The totals equal the Cashflow cards. */
 export function YearCheck({ S, rows, team, filter, year, scope, today, phone, side, outXl }: { S: SalesState; rows: ChkRow[]; /** the year's lines of every deal (closing a month) */ team: ChkRow[]; /** the page's filter in words ('' none) */ filter: string; year: string; scope: number | 'y'; today: string; phone: boolean; /** the switch เงินเข้า / เงินออก */ side?: ReactNode; outXl?: OutXl }) {
   const { engine: e } = useApp();
@@ -844,7 +844,7 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
     if (!c.n) return <span className="cf-mute">ก่อนเริ่มตรวจ</span>;
     if (c.ok === c.n && !c.orphans) return <span className="mc-chk"><span className="st done">ตรวจครบ</span><span className="mc-meta">{fmtN(c.n)} รายการ</span></span>;
     const extra = [c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : '', c.orphans ? `ยกเลิกหลังตรวจ ${c.orphans}` : ''].filter(Boolean);
-    return <span className="cf-cell"><span>ตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)}</span><small>{extra.join(' · ')}</small></span>;
+    return <span className="cf-cell"><span>ตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)}</span><small>{extra.join(' | ')}</small></span>;
   };
   const closeCell = (m: MonthRow) => {
     // the whole month against its close: what changed after it (a line moved out of it too)
@@ -852,7 +852,7 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
       return (
         <span className="cf-cell">
           <span>ปิดแล้ว</span>
-          <small>{[m.drift?.flagged ? driftWords(m.drift) : '', [m.close!.by, dmTh(localDay(m.close!.at))].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</small>
+          <small>{[m.drift?.flagged ? driftWords(m.drift) : '', [m.close!.by, dmTh(localDay(m.close!.at))].filter(Boolean).join(' ')].filter(Boolean).join(' | ')}</small>
         </span>
       );
     if (m.state === 'current') return <span className="cf-mute">เดือนปัจจุบัน</span>;
@@ -873,8 +873,8 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
     <section className="cf-card" id="mc-year" aria-labelledby="mc-yt-t">
       <div className="cf-h">
         <div>
-          <h3 className="cf-t" id="mc-yt-t">สรุปรายเดือน · ปี {year}</h3>
-          <span className="cf-s">{phone ? 'แตะ' : 'กด'}เดือนเพื่อเปิดรายการในส่วนตรวจรับเงินด้านบน · ยอดตรงกับกราฟและการ์ดด้านบน{filter ? ' · ปิดเดือนนับทุกรายการของเดือน ไม่ขึ้นกับตัวกรอง' : ''}</span>
+          <h3 className="cf-t" id="mc-yt-t">สรุปรายเดือน | ปี {year}</h3>
+          <span className="cf-s">{phone ? 'แตะ' : 'กด'}เดือนเพื่อเปิดรายการในส่วนตรวจรับเงินด้านบน | ยอดตรงกับกราฟและการ์ดด้านบน{filter ? ' | ปิดเดือนนับทุกรายการของเดือน ไม่ขึ้นกับตัวกรอง' : ''}</span>
         </div>
         {!phone && xlBtn}
       </div>
@@ -887,7 +887,7 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
               <div key={m.ym} className={'mc-yl-r' + (m.ym === pick ? ' cur' : '') + (any ? '' : ' empty')}>
                 <button type="button" className="mc-yl-b" aria-pressed={m.ym === pick} disabled={!any} onClick={() => open(i)}>
                   <span className="mc-yl-1"><b>{ymTh(m.ym).split(' ')[0]}</b><span>{c.got ? m0(c.got) : '—'}</span></span>
-                  {any > 0 && <span className="mc-yl-2">{[c.owed ? `รอรับ ${m0(c.owed)}` : '', c.late ? `เลยกำหนด ${m0(c.late)}` : ''].filter(Boolean).join(' · ') || 'ไม่มียอดค้าง'}</span>}
+                  {any > 0 && <span className="mc-yl-2">{[c.owed ? `รอรับ ${m0(c.owed)}` : '', c.late ? `เลยกำหนด ${m0(c.late)}` : ''].filter(Boolean).join(' | ') || 'ไม่มียอดค้าง'}</span>}
                 </button>
                 {(any > 0 || m.close) && <span className="mc-yl-3">{chk(m)}{closeCell(m)}</span>}
               </div>
@@ -895,7 +895,7 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
           })}
           <div className="mc-yl-r tot">
             <span className="mc-yl-1"><b>รวมปี {year}</b><span>{m0(T.got)}</span></span>
-            <span className="mc-yl-2">รอรับ {m0(T.owed)} · เลยกำหนด {m0(T.late)} · ตรวจแล้ว {fmtN(T.ok)} จาก {fmtN(T.n)} · ปิดแล้ว {fmtN(Y.closed)} เดือน</span>
+            <span className="mc-yl-2">รอรับ {m0(T.owed)} | เลยกำหนด {m0(T.late)} | ตรวจแล้ว {fmtN(T.ok)} จาก {fmtN(T.n)} | ปิดแล้ว {fmtN(Y.closed)} เดือน</span>
           </div>
           <div className="mc-ph-row">{xlBtn}</div>
         </div>

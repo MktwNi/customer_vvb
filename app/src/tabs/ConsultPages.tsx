@@ -33,7 +33,7 @@ export function TaskRow({ x, today, openP, who = true, sys }: { x: TaskAt; today
   return (
     <button type="button" className="csx-task" onClick={() => openP(x.p.id)}>
       <i className={'csx-dot' + (late ? ' late' : '')} aria-hidden="true" />
-      <span className="csx-tt"><b>{x.t.wbs} {x.t.name}</b><small>{sys ? sys + ' · ' : ''}{x.p.name} · ช่วงที่ {x.ph.no}</small></span>
+      <span className="csx-tt"><b>{x.t.wbs} {x.t.name}</b><small>{sys ? sys + ' | ' : ''}{x.p.name} | ช่วงที่ {x.ph.no}</small></span>
       {who && <Own k={x.t.owner} />}
       <span className={'csx-due' + (late ? ' late' : '')}>{dueWords(x.t.end, today)}</span>
     </button>
@@ -67,7 +67,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
       <div className="cs-h">
         <div>
           <h1 id="page-title">ภาพรวมงานที่ปรึกษา</h1>
-          <p>{isoTh(today)} · งานที่ต้องตาม ความคืบหน้าของแต่ละโครงการ และงานที่ได้จาก Sales Tracker ที่รอเริ่ม</p>
+          <p>{isoTh(today)} | งานที่ต้องตาม ความคืบหน้าของแต่ละโครงการ และงานที่ได้จาก Sales Tracker ที่รอเริ่ม</p>
         </div>
         {onAdd && <button type="button" className="btn pri" onClick={onAdd}>เพิ่มโครงการ</button>}
       </div>
@@ -97,7 +97,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
               const v = projectView(p, today);
               return (
                 <button type="button" className="csx-prog" key={p.id} onClick={() => openP(p.id)}>
-                  <span className="csx-tt"><b className="csx-link">{p.name}</b><small>{ownerOf(p.owner).name} · ช่วงที่ {fmtN(Math.min(v.phaseNow, v.phases.length))} {v.phases[v.phaseNow - 1]?.short || ''}</small></span>
+                  <span className="csx-tt"><b className="csx-link">{p.name}</b><small>{ownerOf(p.owner).name} | ช่วงที่ {fmtN(Math.min(v.phaseNow, v.phases.length))} {v.phases[v.phaseNow - 1]?.short || ''}</small></span>
                   <span className="cs-dots" aria-hidden="true">{v.phases.map((ph) => <i key={ph.no} className={ph.state === 'done' ? 'done' : ph.no === v.phaseNow ? 'now' : ''} />)}</span>
                   <span className="cs-meter" aria-hidden="true"><i style={{ width: pct(v.progress) }} /></span>
                   <b className="csx-num">{pct(v.progress)}</b>
@@ -115,7 +115,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
                 const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
                 return (
                   <div className="csx-won" key={d.id}>
-                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' · ')}</small></span>
+                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' | ')}</small></span>
                     {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
                   </div>
                 );
@@ -131,7 +131,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
               </div>
               {dueIn.slice(0, 5).map(({ p, l }) => (
                 <button type="button" className="csx-won csx-open" key={p.id + l.stage} onClick={() => set({ csPage: 'bill' })}>
-                  <span className="csx-tt"><b>{p.name}</b><small className={l.status === 'late' ? 'late' : ''}>{l.code} · {l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : `ครบกำหนด ${dmTh(l.due)}`}</small></span>
+                  <span className="csx-tt"><b>{p.name}</b><small className={l.status === 'late' ? 'late' : ''}>{l.code} | {l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : `ครบกำหนด ${dmTh(l.due)}`}</small></span>
                   <b className="csx-num">{fmtN(Math.round(l.left))}</b>
                 </button>
               ))}
@@ -286,7 +286,7 @@ export function CsMine({ projects, today, openP }: { projects: Project[]; today:
       <div className="cs-h">
         <div>
           <h1 id="page-title">งานของฉัน</h1>
-          <p>งานที่ยังไม่เสร็จของ {ownerOf(who).name || 'คุณ'} ในทุกโครงการ{edit ? ' · กดวงกลมเมื่องานเสร็จ หรือเลือกความคืบหน้า' : ''}</p>
+          <p>งานที่ยังไม่เสร็จของ {ownerOf(who).name || 'คุณ'} ในทุกโครงการ{edit ? ' | กดวงกลมเมื่องานเสร็จ หรือเลือกความคืบหน้า' : ''}</p>
         </div>
         {owners.length > 0 && (
           <label className="csx-who">
@@ -310,7 +310,7 @@ export function CsMine({ projects, today, openP }: { projects: Project[]; today:
           {xs.map((x) => (
             <div className="csx-mine" key={x.p.id + x.t.wbs}>
               <button type="button" className="csx-chk" disabled={!edit} onClick={() => setPr(x, 1)} aria-label={`ทำเครื่องหมายว่า ${x.t.wbs} ${x.t.name} เสร็จ`} title={edit ? 'งานนี้เสร็จแล้ว' : undefined} />
-              <button type="button" className="csx-tt csx-open" onClick={() => openP(x.p.id)}><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} · ช่วงที่ {x.ph.no} {x.ph.short}</small></button>
+              <button type="button" className="csx-tt csx-open" onClick={() => openP(x.p.id)}><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} | ช่วงที่ {x.ph.no} {x.ph.short}</small></button>
               <span className="csx-dates">{dmTh(x.t.start)}{x.t.start !== x.t.end ? ` ถึง ${dmTh(x.t.end)}` : ''}</span>
               <span className="csx-pr" role="group" aria-label={`ความคืบหน้า ${x.t.wbs}`}>
                 {PR_STEPS.filter((v) => v < 1).map((v) => (
@@ -398,7 +398,7 @@ export function CsTpl() {
             <label key={x.id} className={'cn-card' + (x.id === id && !edit?.isNew ? ' on' : '')}>
               <input type="radio" name="csx-tpl" checked={x.id === id} disabled={!!edit} onChange={() => choose(x.id)} />
               <b>{x.code}{!isBuiltin(x.id) ? <em className="te-tag">ของทีม</em> : e.ctpl[x.id] ? <em className="te-tag">แก้แล้ว</em> : null}</b>
-              <span>{fmtN(x.phases)} ช่วง · {fmtN(x.tasks)} งาน</span>
+              <span>{fmtN(x.phases)} ช่วง | {fmtN(x.tasks)} งาน</span>
               <small>{x.title}</small>
             </label>
           ))}
@@ -411,9 +411,9 @@ export function CsTpl() {
               <div>
                 <h2 id="csx-tpl-t">{t.title}</h2>
                 <p className="cs-note">
-                  {fmtN(t.phases)} ช่วง {fmtN(t.tasks)} งาน · ระยะรวม {fmtN(days)} วัน (ประมาณ {fmtN(Math.max(1, Math.round(days / 30)))} เดือน)
-                  {used > 0 && <> · ใช้กับ {fmtN(used)} โครงการ</>}
-                  {team && <> · แก้ล่าสุด {dmTh(team.at.slice(0, 10))}{team.by && ` โดย ${team.by}`}</>}
+                  {fmtN(t.phases)} ช่วง {fmtN(t.tasks)} งาน | ระยะรวม {fmtN(days)} วัน (ประมาณ {fmtN(Math.max(1, Math.round(days / 30)))} เดือน)
+                  {used > 0 && <> | ใช้กับ {fmtN(used)} โครงการ</>}
+                  {team && <> | แก้ล่าสุด {dmTh(team.at.slice(0, 10))}{team.by && ` โดย ${team.by}`}</>}
                 </p>
               </div>
               {canEdit && (

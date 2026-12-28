@@ -41,7 +41,7 @@ export function JobSvc({ svc, none = true, className = '', label = true, max = 0
       {more > 0 && <span className="sr-only">{svcText(list)}</span>}
       {shown.map((x) => {
         const t = typeOfService(x) || 'oth';
-        return <span key={x} className="svt" style={chipVars(t)} aria-hidden={more ? true : undefined} title={more ? undefined : `${SVC_LABEL} ${x} · ${SVC_TYPE_LABEL} ${svcType(t).n}`}>{x}</span>;
+        return <span key={x} className="svt" style={chipVars(t)} aria-hidden={more ? true : undefined} title={more ? undefined : `${SVC_LABEL} ${x} | ${SVC_TYPE_LABEL} ${svcType(t).n}`}>{x}</span>;
       })}
       {more > 0 && <span className="svt-more" aria-hidden="true">{`อีก ${more}`}</span>}
     </span>

@@ -124,7 +124,7 @@ describe('the demo world against the mockups', () => {
     expect(crossYearTag(own('w1'), '2569')).toBe('');
     expect(instWords([3, 1])).toBe('งวด 1, 3');
     const c4 = own('c4')[0], d3 = Y.undated[0], p3 = own('dep2')[2];
-    expect([instText(c4), instSub(c4), statusWord(c4)]).toEqual(['ไม่มีแผน', 'รับที่ PAY · พิมพ์เอง', 'รับแล้ว']); // a single PAY step
+    expect([instText(c4), instSub(c4), statusWord(c4)]).toEqual(['ไม่มีแผน', 'รับที่ PAY | พิมพ์เอง', 'รับแล้ว']); // a single PAY step
     expect([instText(d3), instSub(d3), statusWord(d3)]).toEqual(['ไม่มีแผน', 'ส่วนที่ยังไม่รับ', 'ยังไม่กำหนดวันรับ']);
     expect([instText(p3), instSub(p3), statusWord(p3)]).toEqual(['งวด 3/3', 'PAY3', 'รอรับ']); // every installment is a step: no "งวดเพิ่ม" 
     expect(statusWord(own('w2')[0])).toBe('เลยกำหนด');
@@ -290,9 +290,9 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
     expect(lensSum(Y, deals).fc).toBe(cashTotal(cashYear(all(s), '2569').totals));
     expect(Y.K).toMatchObject({ total: 1483500, got: 747000 });
     // the words: the year's cards, or the range's named like the deal lens's hero
-    expect(cashCardWords('2569')).toMatchObject({ hero: 'เงินเข้าทั้งปี · 2569', heroR: '', owed: 'ค้างรับในปีนี้', scope: 'ในปีนี้' });
+    expect(cashCardWords('2569')).toMatchObject({ hero: 'เงินเข้าทั้งปี | 2569', heroR: '', owed: 'ค้างรับในปีนี้', scope: 'ในปีนี้' });
     const w = cashCardWords('2569', { basis: 'contact', r: q4 });
-    expect(w).toMatchObject({ hero: 'เงินเข้า · ติดต่อ', heroR: 'ต.ค. – ธ.ค.', owed: 'ค้างรับในช่วงนี้', scope: 'ในช่วงนี้', undated: 'ไม่อยู่ในยอดช่วงนี้' });
+    expect(w).toMatchObject({ hero: 'เงินเข้า | ติดต่อ', heroR: 'ต.ค. – ธ.ค.', owed: 'ค้างรับในช่วงนี้', scope: 'ในช่วงนี้', undated: 'ไม่อยู่ในยอดช่วงนี้' });
     expect(w.heroTitle).toContain('ต.ค. – ธ.ค. 2569');
     expect(Object.values(w).join(' ')).not.toMatch(/ทั้งปี|ในปีนี้/);
     // the payment rows: counted in the range, outside it in the year, or in another year
@@ -307,9 +307,9 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
     expect(lines.map((l) => [l.stage, l.kind, l.amt, l.date])).toEqual([['PAY1', 'got', 40000, '2026-10-01'], ['PAY1', 'owed', 60000, '2027-01-15'], ['PAY2', 'owed', 50000, '2027-03-01']]);
     const L69 = cashLensOf(w, [xs], '2569', null, T), L70 = cashLensOf(w, [xs], '2570', null, T), L71 = cashLensOf(w, [xs], '2571', null, T);
     // the row's amount is the part in the year, as the deal's money cell counts it
-    expect(lensWhere(L69, xs, 'PAY1')).toEqual({ inYear: true, text: 'นับในปี 2569 · อีกส่วนอยู่ปี 2570', amt: 40000 });
+    expect(lensWhere(L69, xs, 'PAY1')).toEqual({ inYear: true, text: 'นับในปี 2569 | อีกส่วนอยู่ปี 2570', amt: 40000 });
     expect(lensSum(L69, [xs])).toEqual({ fc: 40000, ac: 40000 });
-    expect(lensWhere(L70, xs, 'PAY1')).toEqual({ inYear: true, text: 'นับในปี 2570 · อีกส่วนอยู่ปี 2569', amt: 60000 });
+    expect(lensWhere(L70, xs, 'PAY1')).toEqual({ inYear: true, text: 'นับในปี 2570 | อีกส่วนอยู่ปี 2569', amt: 60000 });
     expect(lensSum(L70, [xs])).toEqual({ fc: 110000, ac: 0 });
     expect(lensWhere(L70, xs, 'PAY2')).toEqual({ inYear: true, text: 'นับในปี 2570', amt: 50000 });
     expect(lensWhere(L71, xs, 'PAY1')).toEqual({ inYear: false, text: 'อยู่ปี 2569, 2570', amt: 100000 });

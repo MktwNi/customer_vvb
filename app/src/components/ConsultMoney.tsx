@@ -32,7 +32,7 @@ export function LinkDeal({ rec, compact }: { rec: ProjRec; compact?: boolean }) 
       <span>{cur ? 'งานใน Sales Tracker' : 'งาน'}</span>
       <select className="fld" value={cur ? cur.id : ''} onChange={(ev) => e.updateProject(rec.id, { deal: ev.target.value })}>
         <option value="">{cur ? 'ไม่ผูกกับงานใด' : 'เลือกงานที่ได้ (YES)'}</option>
-        {opts.map((d) => <option key={d.id} value={d.id}>{d.client} · ปี {d.year}{d.service.length ? ' · ' + d.service.join(' ') : ''}</option>)}
+        {opts.map((d) => <option key={d.id} value={d.id}>{d.client} | ปี {d.year}{d.service.length ? ' | ' + d.service.join(' ') : ''}</option>)}
       </select>
     </label>
   );
@@ -48,7 +48,7 @@ function InstRow({ l, deal }: { l: LineView; deal: string }) {
       <span className="csm-n">{l.code}</span>
       <span className="csm-when">
         {l.line.note || (l.n ? `งวดที่ ${fmtN(l.n)}` : 'งวดเดียว')}
-        <small>{l.status === 'paid' || l.status === 'part' ? `รับ ${l.rcvDate ? dmTh(l.rcvDate) : ''}` : l.due ? `ครบกำหนด ${dmTh(l.due)}${late ? ` · เลยมา ${fmtN(l.lateDays)} วัน` : ''}` : 'ยังไม่กำหนดวัน'}</small>
+        <small>{l.status === 'paid' || l.status === 'part' ? `รับ ${l.rcvDate ? dmTh(l.rcvDate) : ''}` : l.due ? `ครบกำหนด ${dmTh(l.due)}${late ? ` | เลยมา ${fmtN(l.lateDays)} วัน` : ''}` : 'ยังไม่กำหนดวัน'}</small>
       </span>
       <b className="csm-amt">{m(l.status === 'part' ? l.got : l.amt)}{l.status === 'part' && <small> จาก {m(l.amt)}</small>}</b>
       <span className="csm-st"><Status kind={ST_KIND[l.status]} chip>{PAY_STATUS_TH[l.status]}</Status></span>
@@ -69,13 +69,13 @@ export function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec | null; p: P
       <div className="csm-head">
         <span className="csx-tt">
           {openP ? <button type="button" className="lnk csx-link csm-name" onClick={() => openP(p.id)}>{p.name}</button> : <b>การเงินของโครงการ</b>}
-          <small>มูลค่า {m(x.value)} บาท{d ? '' : ' · ตามที่กรอกตอนเพิ่มโครงการ'}</small>
+          <small>มูลค่า {m(x.value)} บาท{d ? '' : ' | ตามที่กรอกตอนเพิ่มโครงการ'}</small>
         </span>
         {d ? (
           open ? (
-            <button type="button" className="csm-src" onClick={() => set({ deal: d.id, dpPlan: '' })} title="เปิดงานนี้ใน Sales Tracker"><Icon name="link" />จาก Sales Tracker · ปี {d.year}</button>
+            <button type="button" className="csm-src" onClick={() => set({ deal: d.id, dpPlan: '' })} title="เปิดงานนี้ใน Sales Tracker"><Icon name="link" />จาก Sales Tracker | ปี {d.year}</button>
           ) : (
-            <span className="csm-src"><Icon name="link" />จาก Sales Tracker · ปี {d.year}</span>
+            <span className="csm-src"><Icon name="link" />จาก Sales Tracker | ปี {d.year}</span>
           )
         ) : (
           <span className="csm-src none">ยังไม่ผูกกับงานใน Sales Tracker</span>
@@ -84,7 +84,7 @@ export function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec | null; p: P
       {d && x.lines && x.lines.map((l) => <InstRow key={l.stage} l={l} deal={d.id} />)}
       {d && !x.lines && (
         <div className="csm-empty">
-          <span>งานนี้ยังไม่ได้แบ่งงวดชำระ{x.got ? ` · รับแล้ว ${m(x.got)} บาท` : ''}</span>
+          <span>งานนี้ยังไม่ได้แบ่งงวดชำระ{x.got ? ` | รับแล้ว ${m(x.got)} บาท` : ''}</span>
           {open && e.canDeal('edit.pay', d) && <button type="button" className="btn csx-sm" onClick={() => set({ deal: d.id, dpPlan: 'edit' })}>ตั้งงวดชำระ</button>}
         </div>
       )}
@@ -121,7 +121,7 @@ export function CsBill({ recs, projects, today, openP }: { recs: ProjRec[]; proj
       <div className="cs-h">
         <div>
           <h1 id="page-title">{csLabel('bill', e)}</h1>
-          <p>งวดเงินของแต่ละโครงการ จากแผนชำระของงานใน Sales Tracker · หน่วยเป็นบาท</p>
+          <p>งวดเงินของแต่ละโครงการ จากแผนชำระของงานใน Sales Tracker | หน่วยเป็นบาท</p>
         </div>
       </div>
       <div className="csm-note" role="note">
@@ -151,7 +151,7 @@ export function CsBill({ recs, projects, today, openP }: { recs: ProjRec[]; proj
               <p className="cs-note">ค่าใช้จ่ายของงานใน Sales Tracker เพิ่มได้ที่หน้างาน (กดป้าย จาก Sales Tracker)</p>
               {exps.length ? exps.slice(0, 12).map((x) => (
                 <div className="cs-li" key={x.id}>
-                  <span><b>{x.c || x.n || 'ค่าใช้จ่าย'}</b><small>{nameOf.get(x.deal.id) || x.deal.client}{x.date ? ` · ${isoTh(x.date)}` : ''}{x.kind === 'unpaid' ? ' · ยังไม่จ่าย' : ''}</small></span>
+                  <span><b>{x.c || x.n || 'ค่าใช้จ่าย'}</b><small>{nameOf.get(x.deal.id) || x.deal.client}{x.date ? ` | ${isoTh(x.date)}` : ''}{x.kind === 'unpaid' ? ' | ยังไม่จ่าย' : ''}</small></span>
                   <span className="num"><b>{m(x.amt)}</b></span>
                 </div>
               )) : <p className="cs-empty">ยังไม่มีค่าใช้จ่าย</p>}

@@ -92,7 +92,7 @@ a{color:var(--link);text-decoration:none}@media (hover:hover){a:hover{text-decor
 /* one white card */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);min-width:0}
 .card-t{margin:0;font-size:var(--fs-card);font-weight:500;line-height:1.4;color:var(--ink)}
-/* KPI cards (§7.1): label · figure · hairline · footer with one coloured sub-figure; the first card of
+/* KPI cards (§7.1): label | figure | hairline | footer with one coloured sub-figure; the first card of
    a row is the hero (brand fill). A card that filters is a <button class="kpi hv">. */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-4)}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -143,8 +143,8 @@ button.kpi{cursor:pointer}
 @media (forced-colors:active){.utabs>button{border-bottom-color:Canvas}.utabs>button:is([aria-selected=true],[aria-pressed=true]){border-bottom-color:Highlight}}
 /* status, one set for the whole system (owner, Dec 2569, ป้ายสถานะแบบ B, from IBM Carbon's status rules): six kinds,
    each a shape + a colour + its word, never a colour alone; plain information is plain text, not a status.
-     ยังไม่เริ่ม todo (neutral) ○ · กำลังทำ doing (info) ● · รอ / ใกล้ถึงกำหนด wait (warn) ◐
-     ต้องรีบทำ urgent (bad) ▲ · สำเร็จ done (ok) ✓ · จบแล้ว closed ■
+     ยังไม่เริ่ม todo (neutral) ○ | กำลังทำ doing (info) ● | รอ / ใกล้ถึงกำหนด wait (warn) ◐
+     ต้องรีบทำ urgent (bad) ▲ | สำเร็จ done (ok) ✓ | จบแล้ว closed ■
    (the older names stay as the same kinds). `em`: a state that needs action now, the word a little heavier. */
 .st{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sec);font-weight:400;color:var(--ink-2);white-space:nowrap;line-height:1.4}
 .st::before{content:'';width:10px;height:10px;flex:none;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='3.9' fill='none' stroke='%236B7280' stroke-width='1.6'/%3E%3C/svg%3E")}
@@ -237,7 +237,7 @@ button.kpi{cursor:pointer}
 @media (hover:hover){.dr-row .dr-acts{opacity:0;transition:opacity .12s}.dr-row:hover .dr-acts,.dr-row:focus-within .dr-acts{opacity:1}}
 .dr-acts{display:flex;gap:10px;align-items:center;flex:none}
 .dr-body{padding:18px 28px 40px;display:flex;flex-direction:column;gap:14px}
-/* CFO · GI · โรงงานใหม่: three white tiles; the round's three dates in hairline boxes */
+/* CFO | GI | โรงงานใหม่: three white tiles; the round's three dates in hairline boxes */
 .dr-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .dr-kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .dr-kpi-l{font-size:var(--fs-sec);color:var(--ink-2)}
@@ -1312,7 +1312,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-cl-nm{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .sl-cl-nm>.sl-nm-b{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-cl-nm>.svts.js{flex-wrap:nowrap;max-width:100%}
-.sl-tg::after{content:' ·';color:var(--muted)}
+.sl-tg::after{content:' |';color:var(--muted)}
 @media (pointer:coarse){.sl-nm-b{min-height:24px}.sl-kedit,.sl-closeb,.sl-mlist :is(.lnk,.quiet),.sl-tools :is(.lnk,.quiet){display:inline-flex;align-items:center;min-height:28px}}
 /* ผู้รับผิดชอบ: the name; read-only as text */
 .sl-owner{position:relative;display:inline-flex;align-items:center;max-width:calc(100% + 6px);padding:4px 6px;margin-left:-6px;border-radius:8px;font-size:var(--fs-body);color:var(--ink);cursor:pointer;transition:background-color .12s,box-shadow .12s}
@@ -1323,7 +1323,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-owner-sel.none .sel-v{color:var(--muted)}
 .sl-owner-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sl-owner-name.none{color:var(--muted)}
-/* ขั้นตอน · ถัดไป: "ถัดไป CALL2 โทรครั้งที่ 2" over the circles and their n/N */
+/* ขั้นตอน | ถัดไป: "ถัดไป CALL2 โทรครั้งที่ 2" over the circles and their n/N */
 .sl-stw{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;min-width:0}
 /* the next step and the count share the first line; the step line runs under both */
 .sl-stw .sl-trk{display:contents}
@@ -1962,7 +1962,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .fb .fchip{border:0;background:none;height:auto;animation:none}
   .fb .fchip.on{min-height:0}
   .fb .fchip.on :is(.fchip-b,.fchip-t){padding:0}
-  .fb .fchip.on~.fchip.on::before{content:'·';margin-right:8px;color:var(--muted)}
+  .fb .fchip.on~.fchip.on::before{content:'|';margin-right:8px;color:var(--muted)}
   .sl-group.closed .sl-sec-name::after{content:' (ย่ออยู่)';font-weight:400}
   tr.sl-sec{break-after:avoid;page-break-after:avoid}
 }
@@ -2684,7 +2684,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-svc.none{color:var(--muted)}
 .sl-table .sl-cdw>:is(.sl-ago,.sl-od,.sl-inrange){display:none}
 .sl-table .sl-mn>small{display:none}
-/* ขั้นตอน · ถัดไป, redrawn (owner, Dec 2569: "Redesign ได้เลย"): the next step in words on the row's line, in
+/* ขั้นตอน | ถัดไป, redrawn (owner, Dec 2569: "Redesign ได้เลย"): the next step in words on the row's line, in
    line with the name and the dates; the step line under it, the whole width of the column, so every row's line
    is as long and starts where the others do, and the words have the column to themselves, whole. No pill: the
    code in its colour, late in red and due in amber, words and line alike */
@@ -2713,7 +2713,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sxr.one .sxr-col{flex-direction:row;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden;max-width:100%}
 .sxr.one .sxr-col>*{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .sxr.one .sxr-col>.st,.sxr.one .sxr-col>:first-child{flex:none;max-width:100%}
-.sxr.one .sxr-col>.t-sec::before,.sxr.one .sxr-col>.t-meta::before{content:'· '}
+.sxr.one .sxr-col>.t-sec::before,.sxr.one .sxr-col>.t-meta::before{content:'| '}
 
 /* เพิ่มงาน / เพิ่มลูกค้า (ฟอร์มแบบ A, owner, Dec 2569): titled parts, one primary at the left, kept in view at the foot */
 .ac-form{display:flex;flex-direction:column;gap:16px}

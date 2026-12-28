@@ -141,8 +141,8 @@ export function addSvcName(input: string, options: readonly string[], value: rea
   };
 }
 /** A job's name where two jobs of one company must be told apart (toasts, the bell, aria labels, pickers):
- *  "ทองมงคล · CFP"; the name alone when it lists no service. */
-export const withSvc = (name: string, svc: readonly string[]) => (named(svc) ? `${name} · ${svcText(svc)}` : name);
+ *  "ทองมงคล | CFP"; the name alone when it lists no service. */
+export const withSvc = (name: string, svc: readonly string[]) => (named(svc) ? `${name} | ${svcText(svc)}` : name);
 
 // ------------------------------------------------------------------ sending a company to the tracker
 

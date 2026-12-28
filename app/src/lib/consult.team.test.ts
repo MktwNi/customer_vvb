@@ -23,7 +23,7 @@ function member(s: GasSim, admin: string, u: string, role: string) {
   return String(r.tok);
 }
 const proj = (id: string) =>
-  makeProject({ id, name: 'บริษัท ก · CFO', client: 'บริษัท ก จำกัด', gid: null, deal: '', owner: 'หมิว', tpl: 'cfo', start: '2026-12-07', budget: 95000, at: '2026-12-03T05:00:00.000Z', by: 'หัวหน้า' });
+  makeProject({ id, name: 'บริษัท ก | CFO', client: 'บริษัท ก จำกัด', gid: null, deal: '', owner: 'หมิว', tpl: 'cfo', start: '2026-12-07', budget: 95000, at: '2026-12-03T05:00:00.000Z', by: 'หัวหน้า' });
 
 describe('a project record', () => {
   it('a new one has the template plan from its start day, the consultant on ที่ปรึกษา B tasks, and reads back as it was', () => {
@@ -156,7 +156,7 @@ describe('who may see and change projects in the team script', () => {
     expect(call(s, admin, 'push', { ops: [{ k: 'cproj/p1', v: proj('p1') }] })).toMatchObject({ ok: true, denied: [] });
     const mine = (call(s, admin, 'pull', { since: 0 }).rows as { k: string; v: unknown; del?: boolean }[]).find((r) => r.k === 'cproj/p1');
     expect(mine?.del).toBeFalsy();
-    expect((mine?.v as { name: string }).name).toBe('บริษัท ก · CFO');
+    expect((mine?.v as { name: string }).name).toBe('บริษัท ก | CFO');
     for (const tok of [sales, viewer]) {
       const got = (call(s, tok, 'pull', { since: 0 }).rows as { k: string; v: unknown; del?: boolean; by?: string }[]).find((r) => r.k === 'cproj/p1');
       expect(got?.del).toBe(true);
@@ -222,11 +222,11 @@ describe('from one browser to another', () => {
     B.dispose();
   });
   it('a project added on one browser comes to the other with its plan; deleting it removes it there too', async () => {
-    const p = A.addProject({ name: 'บริษัท ข · CFO', client: 'บริษัท ข จำกัด', gid: null, deal: '', owner: 'ฝน', tpl: 'cfo', start: '2026-12-14', budget: 120000 });
+    const p = A.addProject({ name: 'บริษัท ข | CFO', client: 'บริษัท ข จำกัด', gid: null, deal: '', owner: 'ฝน', tpl: 'cfo', start: '2026-12-14', budget: 120000 });
     expect(p).not.toBeNull();
     await A.teamSync();
     await B.teamSync();
-    expect(B.projects().map((x) => [x.name, x.budget, x.phases.flatMap((ph) => ph.tasks).length])).toEqual([['บริษัท ข · CFO', 120000, 25]]);
+    expect(B.projects().map((x) => [x.name, x.budget, x.phases.flatMap((ph) => ph.tasks).length])).toEqual([['บริษัท ข | CFO', 120000, 25]]);
     // a task's progress, set on B, comes to A on its own: the project is กำลังทำ there
     expect(B.setTaskProgress(p!.id, '1.1', 0.5)).toBe(true);
     expect(B.setTaskProgress(p!.id, '9.9', 0.5)).toBe(false); // no such task

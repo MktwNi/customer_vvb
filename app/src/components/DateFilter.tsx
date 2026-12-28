@@ -40,7 +40,7 @@ export function DateFilter({ value, onChange, year, today, count, monthCounts, b
   monthCounts: (basis: DateBasis, ceYear: number) => number[];
   bases?: DateBasis[];
   unit?: string;
-  /** a draft whose rows are not in this view: where they are, in place of "· 0 งาน" (null: they are here) */
+  /** a draft whose rows are not in this view: where they are, in place of "| 0 งาน" (null: they are here) */
   elsewhere?: (draft: DateF) => string | null;
   /** the date basis set by another filter (การรับเงิน on สรุปผู้บริหาร): shown, not chosen, with its hint */
   lock?: { basis: DateBasis; hint: string };
@@ -54,7 +54,7 @@ export function DateFilter({ value, onChange, year, today, count, monthCounts, b
   const r = f ? resolveDate(f, year, today) : null;
   const w = f && r ? dateWords(f, r) : null;
   const pre = f ? (f.preset !== 'custom' && presetKey(year, today, f.basis === 'due', f.preset)?.label) || 'กำหนดเอง' : '';
-  const title = f && r ? `${pre} · ${BASIS_TH[f.basis].sent} ${rangeTh(r)}` : `ทั้งปี ${year} · ไม่กรองวันที่`;
+  const title = f && r ? `${pre} | ${BASIS_TH[f.basis].sent} ${rangeTh(r)}` : `ทั้งปี ${year} | ไม่กรองวันที่`;
   return (
     <>
       <span className={'fchip fdate-chip' + (w ? ' on' : '') + (open ? ' open' : '')}>
@@ -317,7 +317,7 @@ function DatePop({ init, year, today, bases, unit, count, monthCounts, elsewhere
                   <span className="fq-t">ไตรมาส</span>
                   <span className="fq-b">
                     {qs.map((q, i) => {
-                      const on = preset === q.k, words = `${rangeTh(q.r!)}${i + 1 === cur ? ' · ไตรมาสนี้' : ''}`;
+                      const on = preset === q.k, words = `${rangeTh(q.r!)}${i + 1 === cur ? ' | ไตรมาสนี้' : ''}`;
                       return (
                         <button
                           key={q.k}
@@ -451,7 +451,7 @@ function DatePop({ init, year, today, bases, unit, count, monthCounts, elsewhere
             <div className="cal">
               <div className="cal-h">
                 {navBtn(gyPrev, 'ปีก่อน', () => setGy(gy - 1))}
-                <span className="cal-t static">เลือกเดือน · ปี {gy + 543}</span>
+                <span className="cal-t static">เลือกเดือน | ปี {gy + 543}</span>
                 {navBtn(gyNext, 'ปีถัดไป', () => setGy(gy + 1))}
                 <button
                   type="button"
@@ -489,7 +489,7 @@ function DatePop({ init, year, today, bases, unit, count, monthCounts, elsewhere
                   );
                 })}
               </div>
-              <p className="fdate-hint" role="status">{mPick ? 'กดอีกเดือนเพื่อเลือกเป็นช่วง' : 'กดเดือนเพื่อเลือกทั้งเดือน · ตัวเลขคือจำนวน' + unit}</p>
+              <p className="fdate-hint" role="status">{mPick ? 'กดอีกเดือนเพื่อเลือกเป็นช่วง' : 'กดเดือนเพื่อเลือกทั้งเดือน | ตัวเลขคือจำนวน' + unit}</p>
             </div>
           )}
         </div>
@@ -498,11 +498,11 @@ function DatePop({ init, year, today, bases, unit, count, monthCounts, elsewhere
         <span className="pop-sum" aria-live="polite">
           {draft ? (
             <>
-              {BASIS_TH[basis].sent} <b>{rangeTh({ from: draft.from, to: draft.to })}</b> · {away ?? `${fmtN(n)} ${unit}`}
-              {cash && <> · {cash}</>}
+              {BASIS_TH[basis].sent} <b>{rangeTh({ from: draft.from, to: draft.to })}</b> | {away ?? `${fmtN(n)} ${unit}`}
+              {cash && <> | {cash}</>}
             </>
           ) : (
-            <>ทั้งปี {year} · ไม่กรองวันที่ · {fmtN(n)} {unit}</>
+            <>ทั้งปี {year} | ไม่กรองวันที่ | {fmtN(n)} {unit}</>
           )}
         </span>
         <button type="button" className="quiet fval-cancel" onClick={onClose}>ยกเลิก</button>

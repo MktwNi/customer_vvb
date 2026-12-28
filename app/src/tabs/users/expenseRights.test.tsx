@@ -94,7 +94,7 @@ describe('one person\'s extras', () => {
     expect(t).not.toContain(VIEW);
     expect(t).not.toContain(EDIT);
     expect(t).toContain('ยังไม่มี');
-    expect(dlg(DIR({ grants: { ek: { c: [{ k: 'qt.check', s: 'all', until: '2099-12-31' }] } } }))).toContain(`${CHECK} · ถึง 31 ธ.ค. 2642`);
+    expect(dlg(DIR({ grants: { ek: { c: [{ k: 'qt.check', s: 'all', until: '2099-12-31' }] } } }))).toContain(`${CHECK} | ถึง 31 ธ.ค. 2642`);
   });
 });
 
@@ -128,7 +128,7 @@ describe('asking, and one\'s own rights', () => {
     expect(offered).toContain(CHECK);
     expect(offered).toContain(CAP['pay.check'].label);
     for (const k of [VIEW, EDIT]) expect(offered).not.toContain(k);
-    expect(text(h)).toContain(`${CHECK} กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข · เห็นและบันทึกค่าใช้จ่ายของงานได้ด้วย`);
+    expect(text(h)).toContain(`${CHECK} กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข | เห็นและบันทึกค่าใช้จ่ายของงานได้ด้วย`);
     expect(text(h)).toContain('เลือกแล้ว 1 รายการ');
   });
   it('สิทธิ์ของฉัน: a salesperson cannot; given the check until a date, the two run out the same day; an older extra for them alone is not listed', () => {

@@ -50,7 +50,7 @@ describe('a system locked for this account', () => {
   });
   it('anyone else asks the admins for it', () => {
     const html = homeFor('sales', old(CAP_IDS.filter((k) => k !== 'set.users')));
-    expect(words(html)).toContain('ยังไม่มีสิทธิ์ · กดเพื่อขอสิทธิ์');
+    expect(words(html)).toContain('ยังไม่มีสิทธิ์ | กดเพื่อขอสิทธิ์');
     expect(words(html)).not.toContain(OLD_SCRIPT);
   });
 });

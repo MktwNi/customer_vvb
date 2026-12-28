@@ -103,9 +103,9 @@ export type ExecGroup = 'overdue' | 'today';
 export interface ExecFollowUp {
   id: number; name: string; group: ExecGroup; next: string;
   when: { text: string; kind: 'bad' | 'warn' | '' };
-  /** The appointment in words ("โทร · 14 ต.ค. 2569"); '' when it has none. */
+  /** The appointment in words ("โทร | 14 ต.ค. 2569"); '' when it has none. */
   line: string;
-  /** The contact line under the name (ติดต่อแล้ว · ล่าสุด …, or ยังไม่ได้ติดต่อ). */
+  /** The contact line under the name (ติดต่อแล้ว | ล่าสุด …, or ยังไม่ได้ติดต่อ). */
   contact: string;
   owner: string;
 }

@@ -55,8 +55,8 @@ const agree = (x: ReturnType<typeof screens>) => {
   expect(x.csv.sum('นับเป็นบริษัทที่ทำงานให้')).toBe(x.t.worked);
   expect(x.csv.sum('FORECAST (บาท)')).toBe(x.m.fc);
   expect(x.csv.sum('ACTUAL (บาท)')).toBe(x.m.ac);
-  expect(x.line.startsWith(`ปิดแล้ว ${x.t.jobs} งาน · ทำงานให้ ${x.t.worked} บริษัท`)).toBe(true);
-  expect(x.menu).toBe(`${x.t.jobs} งาน · ทำงานให้ ${x.t.worked} บริษัท · ตามตัวกรองของแท็บนี้`);
+  expect(x.line.startsWith(`ปิดแล้ว ${x.t.jobs} งาน | ทำงานให้ ${x.t.worked} บริษัท`)).toBe(true);
+  expect(x.menu).toBe(`${x.t.jobs} งาน | ทำงานให้ ${x.t.worked} บริษัท | ตามตัวกรองของแท็บนี้`);
 };
 
 describe('the ปิดงาน line, its counter, สรุปผู้บริหาร\'s card and the export say the same', () => {
@@ -64,14 +64,14 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     for (const [s, worked, lost, noResult] of [[yes10(), 13, 2, 0], [b82(), 11, 4, 0], [none(), 3, 2, 10]] as const) {
       const x = screens(eng(s));
       agree(x);
-      expect(x.line).toBe(`ปิดแล้ว 6 งาน · ทำงานให้ ${worked} บริษัท · Forecast 1,725,000 · Actual 1,515,000`);
+      expect(x.line).toBe(`ปิดแล้ว 6 งาน | ทำงานให้ ${worked} บริษัท | Forecast 1,725,000 | Actual 1,515,000`);
       expect(x.counter).toBe(6);
       expect(x.t).toMatchObject({ jobs: 6, worked, lost, noResult });
       // one row per company, the payer's row once with the money: 5 + 1 + 10
       expect(x.csv.rows).toHaveLength(16);
     }
     // the small line: the joint quotation's sentence (there is one), the lost, the rows waiting for a result
-    expect(screens(eng(yes10())).meta).toBe('ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน เงินนับครั้งเดียว · นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว · ไม่ได้งาน 2 บริษัท · เปิดกลับได้');
+    expect(screens(eng(yes10())).meta).toBe('ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน เงินนับครั้งเดียว | นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว | ไม่ได้งาน 2 บริษัท | เปิดกลับได้');
     expect(screens(eng(none())).meta).toContain('ยังไม่มีผล 10 บริษัท');
     // no joint quotation in the list: no sentence about it
     const plain = screens(eng(yes10()), { section: { v: ['Retention'] } });
@@ -96,10 +96,10 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     const e = eng(yes10());
     const mew = screens(e, { resp: { v: ['หมิว'] } });
     agree(mew);
-    expect(mew.line).toBe('ปิดแล้ว 2 งาน · ทำงานให้ 7 บริษัท · Forecast 695,000 · Actual 695,000');
+    expect(mew.line).toBe('ปิดแล้ว 2 งาน | ทำงานให้ 7 บริษัท | Forecast 695,000 | Actual 695,000');
     const bee = screens(e, { resp: { v: ['คุณบี'] } });
     agree(bee);
-    expect(bee.line).toBe('ปิดแล้ว 2 งาน · ทำงานให้ 1 บริษัท · Forecast 160,000 · Actual 100,000');
+    expect(bee.line).toBe('ปิดแล้ว 2 งาน | ทำงานให้ 1 บริษัท | Forecast 160,000 | Actual 100,000');
     // the payer's row is filtered out of the list, yet the file has it: the job and คุณบี's company's part
     expect(bee.rows.some((d) => d.id === 'h')).toBe(false);
     expect([bee.csv.cell(0, 'POTENTIAL CLIENT'), bee.csv.cell(0, 'FORECAST (บาท)'), bee.csv.cell(0, 'นับเป็นงาน')]).toEqual([PAYER, '100000', '1']);
@@ -113,10 +113,10 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     expect(people.reduce((a, x) => a + x.t.jobs, 0)).toBeGreaterThan(all.t.jobs);
   });
 
-  it('searching the quotation\'s number: "ปิดแล้ว 1 งาน · ทำงานให้ 10 บริษัท", the file 11 rows (the payer\'s and its 10)', () => {
+  it('searching the quotation\'s number: "ปิดแล้ว 1 งาน | ทำงานให้ 10 บริษัท", the file 11 rows (the payer\'s and its 10)', () => {
     const x = screens(eng(yes10()), { q: 'CFP 10' });
     agree(x);
-    expect(x.line).toBe('ปิดแล้ว 1 งาน · ทำงานให้ 10 บริษัท · Forecast 1,000,000 · Actual 1,000,000');
+    expect(x.line).toBe('ปิดแล้ว 1 งาน | ทำงานให้ 10 บริษัท | Forecast 1,000,000 | Actual 1,000,000');
     expect(x.csv.rows).toHaveLength(11);
     // the tab's counter is the year's, the filter aside
     expect(x.counter).toBe(6);
@@ -130,9 +130,9 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     // Q4: พฤกษา, บ้านปู and the quotation closed then
     expect(tab.t).toMatchObject({ jobs: 3, worked: 11 });
     for (const F of [{ date: q4('contact') }, { date: q4('paid'), pay: 'got' as const }, { date: q4('result') }]) expect(screens(e, F).card).toBe(tab.t.worked);
-    expect(workCardSub(4, true)).toBe('ได้งานและปิดในไตรมาส 4 · ไม่นับซ้ำ');
-    expect(workCardSub(0, true)).toBe('ได้งานและปิดในช่วงนี้ · ไม่นับซ้ำ');
-    expect(workCardSub(0, false)).toBe('ได้งานและปิดงานแล้ว · ไม่นับซ้ำ');
+    expect(workCardSub(4, true)).toBe('ได้งานและปิดในไตรมาส 4 | ไม่นับซ้ำ');
+    expect(workCardSub(0, true)).toBe('ได้งานและปิดในช่วงนี้ | ไม่นับซ้ำ');
+    expect(workCardSub(0, false)).toBe('ได้งานและปิดงานแล้ว | ไม่นับซ้ำ');
   });
 
   it('the closing dialog\'s "ทำงานให้ N บริษัท" is what the ปิดงาน line gains when the quotation closes', () => {
@@ -142,7 +142,7 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
       worked: e.workTally(g.members.map((x) => A.deals[x.deal.id]), { s: A }).worked,
       fill: sum.fill, filled: sum.rows.filter((x) => x.by).length, waiting: sum.rows.filter((x) => !/^(YES|NO)$/.test(x.after)).length, payer: payerShort(g),
     });
-    expect(c.count).toBe('ปิดแล้วนับเป็น 1 งาน · ทำงานให้ 10 บริษัท');
+    expect(c.count).toBe('ปิดแล้วนับเป็น 1 งาน | ทำงานให้ 10 บริษัท');
     expect(c.more[0]).toBe('บริษัทที่ยังไม่มีผลจะบันทึกเป็น “ได้งาน” ตามผลของ มจพ');
     const before = screens(e);
     expect(before.t).toMatchObject({ jobs: 5, worked: 3 });
@@ -154,7 +154,7 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     // no result from the payer yet: none counts until it is recorded, and the dialog says so
     const u = world({ closed: false, payer: '' }), gu = jointOf(u, { id: 'h' })!, su = closeSummary(u, gu, T);
     const cu = jointCloseCount({ worked: 0, fill: su.fill, filled: 0, waiting: su.rows.filter((x) => !/^(YES|NO)$/.test(x.after)).length, payer: payerShort(gu) });
-    expect(cu.count).toBe('ปิดแล้วนับเป็น 1 งาน · ทำงานให้ 0 บริษัท');
+    expect(cu.count).toBe('ปิดแล้วนับเป็น 1 งาน | ทำงานให้ 0 บริษัท');
     expect(cu.more[0]).toBe('บริษัทที่ยังไม่มีผลจะนับเป็นบริษัทที่ทำงานให้เมื่อบันทึกผลของ มจพ');
   });
 });

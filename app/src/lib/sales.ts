@@ -27,6 +27,7 @@ import {
   type StepDef, type StepKind,
 } from './steps';
 export * from './steps';
+import { SAVED_SEP, shown } from './sep';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -37,7 +38,7 @@ export const DEFAULT_SERVICES = ['CF', 'CFO', 'CFP', 'LESS', 'T-VER', 'CC', 'Cou
  *  it as its stages); this build reads it through lib/steps.ts as the five steps (teamSteps). */
 export const DEFAULT_STAGES = ['CALL1', 'CALL2', 'QUOTATION', 'FOLLOW1', 'FOLLOW2', 'CLOSED DEAL', 'PAY1', 'PAY2'];
 /** Thai words of a stage or step by its stored name: the five steps (PAY: a single installment), and the eight
- *  stages of older records ("บันทึกเดิม CALL2 · โทรครั้งที่ 2"). A deal's own words: dealSteps / stepLabel. */
+ *  stages of older records ("บันทึกเดิม CALL2 | โทรครั้งที่ 2"). A deal's own words: dealSteps / stepLabel. */
 export const STAGE_TH: Record<string, string> = {
   ...OLD_TH, CONTACT: 'ติดต่อประสานงาน', QUOTATION: 'ส่งใบเสนอราคา', FOLLOW: 'ติดตามผล', 'CLOSED DEAL': 'ผลการขาย (YES / NO)', PAY: 'ชำระเงิน', PAY1: 'ชำระงวดที่ 1', PAY2: 'ชำระงวดที่ 2',
 };
@@ -667,9 +668,9 @@ export interface StepEntry { kind: 'act' | 'old'; d: string; at: string; stage: 
 export interface StepView extends StepDef {
   /** the record new writes go to: CONTACT, QUOTATION, FOLLOW, CLOSED DEAL, PAY1 …, or the team's own stage */
   id: string;
-  /** what shows: CONTACT · QUOTATION · FOLLOW · CLOSE · PAY (a single installment) · PAY1 … PAYn */
+  /** what shows: CONTACT | QUOTATION | FOLLOW | CLOSE | PAY (a single installment) | PAY1 … PAYn */
   code: string;
-  /** ติดต่อประสานงาน · ส่งใบเสนอราคา · ติดตามผล · ผลการขาย (YES / NO) · ชำระเงิน · ชำระงวดที่ n */
+  /** ติดต่อประสานงาน | ส่งใบเสนอราคา | ติดตามผล | ผลการขาย (YES / NO) | ชำระเงิน | ชำระงวดที่ n */
   th: string;
   kind: StepKind;
   state: StageState;
@@ -978,8 +979,8 @@ export function trackerStatus(S: SalesState, d: Deal, today = todayISO()) {
   const res = st.result === 'YES' || st.result === 'NO' ? st.result : '';
   const last = lastStage(S, d, today);
   const plan = d.jobStatus === 'open' && res === 'YES' ? planOf(S, d, today) : null;
-  const overall = plan ? `ได้งาน · รับแล้ว ${plan.paidN}/${plan.n} งวด` : st.overall.length > 40 ? st.overall.slice(0, 40) + '…' : st.overall; // a waiting note can be long
-  return [overall, d.jobStatus === 'closed' && res ? 'ผล ' + res : '', !res && last ? 'ขั้นล่าสุด ' + last : ''].filter(Boolean).join(' · ');
+  const overall = plan ? `ได้งาน | รับแล้ว ${plan.paidN}/${plan.n} งวด` : st.overall.length > 40 ? st.overall.slice(0, 40) + '…' : st.overall; // a waiting note can be long
+  return [overall, d.jobStatus === 'closed' && res ? 'ผล ' + res : '', !res && last ? 'ขั้นล่าสุด ' + last : ''].filter(Boolean).join(' | ');
 }
 
 // ------------------------------------------------------------------ payment plan (dpay records)
@@ -1036,7 +1037,7 @@ export function planStart(s: SalesState, d: Deal, today: string): { lines: { sta
 export const PLAN_FIELDS = ['amt', 'pct', 'due', 'rel', 'how', 'howT', 'note'] as const;
 export type PlanInput = { stage: string } & Pick<PayLine, (typeof PLAN_FIELDS)[number]>;
 /** The stage note "รับเงินแล้ว" fills in (an empty one), so builds without the plan see the stage done too. */
-export const paidNote = (l: Pick<PayLine, 'amt' | 'got' | 'how'>) => `รับชำระแล้ว ${fmtMoney(l.got ?? l.amt ?? 0)} บาท${l.how ? ' · ' + HOW_TH[l.how] : ''}`;
+export const paidNote = (l: Pick<PayLine, 'amt' | 'got' | 'how'>) => `รับชำระแล้ว ${fmtMoney(l.got ?? l.amt ?? 0)} บาท${l.how ? SAVED_SEP + HOW_TH[l.how] : ''}`;
 
 /**
  * The tracker of a session that may not see money (no ดูยอดเงิน): the team script sent its amounts as
@@ -1075,8 +1076,8 @@ function planStages(s: SalesState, d: Pick<Deal, 'id'>): string[] {
   return [...pays.filter((p) => names.includes(p)), ...names.filter((p) => !pays.includes(p)).sort((a, b) => no(a) - no(b) || a.localeCompare(b))];
 }
 
-/** paid รับแล้ว · part รับบางส่วน · late เลยกำหนด · due ถึงกำหนด (within 7 days) · wait รอชำระ · draft แผน (typed
- *  before YES) · off ยกเลิก (the result is NO; kept in case the deal is reopened). */
+/** paid รับแล้ว | part รับบางส่วน | late เลยกำหนด | due ถึงกำหนด (within 7 days) | wait รอชำระ | draft แผน (typed
+ *  before YES) | off ยกเลิก (the result is NO; kept in case the deal is reopened). */
 export type PayStatus = 'paid' | 'part' | 'late' | 'due' | 'wait' | 'draft' | 'off';
 export const PAY_STATUS_TH: Record<PayStatus, string> = { paid: 'รับแล้ว', part: 'รับบางส่วน', late: 'เลยกำหนด', due: 'ถึงกำหนด', wait: 'รอชำระ', draft: 'แผน', off: 'ยกเลิก' };
 /** Days ahead of the due date an installment counts as "ถึงกำหนด". */
@@ -1319,7 +1320,7 @@ export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string)
   const pays = info.addHand && counts && pl?.rcv ? { ...s.pays, [k]: { ...pl, add: true } } : s.pays;
   if (stage && (!isPayAt(s, d.id, stage) || counts)) {
     const st = stepOf(s, d.id, stage), ad = info.docDate && info.docDate <= today ? info.docDate : today;
-    if (!st.n.trim()) steps[`${d.id}/${stage}`] = { d: ad, n: '·' };
+    if (!st.n.trim()) steps[`${d.id}/${stage}`] = { d: ad, n: '-' };
     else if (!st.d || st.d > today) steps[`${d.id}/${stage}`] = { d: ad, n: st.n };
   }
   return { ...s, docs, steps, pays };
@@ -1704,7 +1705,7 @@ export function listMatch(d: Deal, k: ListKey, f: ListF, s?: SalesState): boolea
   return f.not ? !hit : hit;
 }
 
-/** One date of a deal on a basis: `what` it was ("CONTACT", "PAY1 · 50,000"), the amount, its tone (ok =
+/** One date of a deal on a basis: `what` it was ("CONTACT", "PAY1 | 50,000"), the amount, its tone (ok =
  *  won / received, bad = lost / late), and for due dates whether something is still owed on it. */
 export interface BasisDate { d: string; what: string; amt?: number; tone?: 'ok' | 'bad' | ''; owed?: boolean }
 /**
@@ -1732,7 +1733,7 @@ export function basisDates(s: SalesState, d: Deal, basis: DateBasis, today: stri
       const x = stepContactDay(s, d.id, p);
       if (x && x <= today) out.push({ d: x, what: code(p) });
     }
-    for (const a of actsOf(s, d.id)) if (a.d && a.d <= today) out.push({ d: a.d, what: ACT_TH[a.type] + (a.stage ? ' · ' + code(a.stage) : '') });
+    for (const a of actsOf(s, d.id)) if (a.d && a.d <= today) out.push({ d: a.d, what: ACT_TH[a.type] + (a.stage ? ' | ' + code(a.stage) : '') });
   } else if (basis === 'added') {
     if (d.at) out.push({ d: localDay(d.at), what: 'เพิ่มเข้าตาราง' });
   } else if (basis === 'result') {
@@ -1740,7 +1741,7 @@ export function basisDates(s: SalesState, d: Deal, basis: DateBasis, today: stri
     if (x && (r === 'YES' || r === 'NO')) out.push({ d: x, what: r === 'YES' ? 'ได้งาน' : 'ไม่ได้งาน', tone: r === 'YES' ? 'ok' : 'bad' });
   } else if (basis === 'paid') {
     const plan = planOf(s, d, today);
-    if (plan) plan.lines.forEach((l) => l.got > 0 && l.rcvDate && out.push({ d: l.rcvDate, what: `${l.code} · ${fmtMoney(l.got)}`, amt: l.got, tone: 'ok' }));
+    if (plan) plan.lines.forEach((l) => l.got > 0 && l.rcvDate && out.push({ d: l.rcvDate, what: `${l.code} | ${fmtMoney(l.got)}`, amt: l.got, tone: 'ok' }));
     else {
       const acs = docsOf(s, d.id).filter(countsActual);
       payState(s, d, today).paid.forEach((p) => {
@@ -1748,13 +1749,13 @@ export function basisDates(s: SalesState, d: Deal, basis: DateBasis, today: stri
         if (!x || x > today) return;
         const at = acs.filter((z) => z.stage === p);
         const amt = at.length ? at.reduce((a, z) => a + (z.amount || 0), 0) : undefined, c = stepLabel(s, d, p, today).code;
-        out.push({ d: x, what: amt != null ? `${c} · ${fmtMoney(amt)}` : c, amt, tone: 'ok' });
+        out.push({ d: x, what: amt != null ? `${c} | ${fmtMoney(amt)}` : c, amt, tone: 'ok' });
       });
     }
   } else if (basis === 'due') {
     planOf(s, d, today)?.lines.forEach((l) => {
       if (!l.due || l.status === 'off') return;
-      out.push({ d: l.due, what: `${l.code} · ${fmtMoney(l.amt)}`, amt: l.left || l.amt, owed: l.left > 0, tone: l.lateDays ? 'bad' : l.status === 'paid' ? 'ok' : '' });
+      out.push({ d: l.due, what: `${l.code} | ${fmtMoney(l.amt)}`, amt: l.left || l.amt, owed: l.left > 0, tone: l.lateDays ? 'bad' : l.status === 'paid' ? 'ok' : '' });
     });
   } else if (basis === 'closed') {
     if (d.closedDate) out.push({ d: d.closedDate, what: 'ปิดงาน' });
@@ -1814,7 +1815,7 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       if (range && !f.pay && !dateMatch(s, d, range, f.date!.basis, today)) return false;
       if (terms.length) {
         const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
-        const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].join(' ');
+        const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
         const hay = [d.client, d.contactName, d.phone, d.email, d.resp, d.referral, d.section, notes, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
         if (!terms.every((t) => hay.includes(t))) return false;
       }
@@ -2200,7 +2201,7 @@ export interface CashLine {
   date: string;
   /** the due date ('' none) and the day it came in (got lines) */
   due: string; rcv: string;
-  /** paid · late (past its due date) · due (within DUE_SOON days) · wait */
+  /** paid | late (past its due date) | due (within DUE_SOON days) | wait */
   status: 'paid' | 'late' | 'due' | 'wait';
   lateDays: number;
   /** the deal's own Buddhist-era year */

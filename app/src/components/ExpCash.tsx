@@ -19,7 +19,7 @@ import { Select } from './Select';
 import { Kpi, Status } from './ui';
 import { useSalesActs } from './SalesToast';
 import { Band, ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
-// a joint quotation's money-out line named as its money-in line is: "ใบเสนอราคาร่วม QT-… · 4 บริษัท"
+// a joint quotation's money-out line named as its money-in line is: "ใบเสนอราคาร่วม QT-… | 4 บริษัท"
 import { SubLine } from './MonthCheck';
 import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
@@ -60,7 +60,7 @@ export function ExpKpiRow({ K, year, onOpen }: { K: ExpKpis; year: string; onOpe
         zero={!K.paid}
         onClick={() => onOpen('all')}
         title="ดูค่าใช้จ่ายที่จ่ายแล้วในส่วนตรวจเงินออก"
-        foot={K.paidN ? `ค่าใช้จ่าย ${fmtN(K.paidN)} รายการ · ${fmtN(K.deals)} งาน · ล่าสุด ${dmTh(K.lastPaid)}` : `ยังไม่มีค่าใช้จ่ายที่จ่ายในปี ${year}`}
+        foot={K.paidN ? `ค่าใช้จ่าย ${fmtN(K.paidN)} รายการ | ${fmtN(K.deals)} งาน | ล่าสุด ${dmTh(K.lastPaid)}` : `ยังไม่มีค่าใช้จ่ายที่จ่ายในปี ${year}`}
       />
       <Kpi
         label="ค้างจ่าย"
@@ -69,15 +69,15 @@ export function ExpKpiRow({ K, year, onOpen }: { K: ExpKpis; year: string; onOpe
         zero={!K.unpaid}
         onClick={K.unpaidN ? () => onOpen('owed') : undefined}
         title={K.unpaidN ? 'ดูบิลที่ยังไม่ได้จ่าย' : undefined}
-        foot={K.unpaidN ? `${fmtN(K.unpaidN)} รายการ · นับตามวันที่บิล ไม่รวมในยอดจ่ายแล้ว` : 'ไม่มีบิลค้างจ่าย'}
+        foot={K.unpaidN ? `${fmtN(K.unpaidN)} รายการ | นับตามวันที่บิล ไม่รวมในยอดจ่ายแล้ว` : 'ไม่มีบิลค้างจ่าย'}
       />
       <div className="kpi xo-net">
-        <span className="kpi-l">คงเหลือสุทธิ · ปี {year}</span>
+        <span className="kpi-l">คงเหลือสุทธิ | ปี {year}</span>
         <span className={'kpi-v' + (K.got || K.paid ? '' : ' zero')}>{m0(K.net)}<small>บาท</small></span>
         <span className="kpi-f">
-          <span className="xo-net-w">รับแล้ว {m0(K.got)} − จ่ายแล้ว {m0(K.paid)} · เหลือ <b>{pctWord(K.pct)}</b> ของเงินที่รับ</span>
+          <span className="xo-net-w">รับแล้ว {m0(K.got)} − จ่ายแล้ว {m0(K.paid)} | เหลือ <b>{pctWord(K.pct)}</b> ของเงินที่รับ</span>
           {B && (
-            <span className="xo-bar" role="img" aria-label={`ค่าใช้จ่าย ${pctWord(B.ex)} · คงเหลือ ${pctWord(B.left)} ของเงินที่รับแล้ว`}>
+            <span className="xo-bar" role="img" aria-label={`ค่าใช้จ่าย ${pctWord(B.ex)} | คงเหลือ ${pctWord(B.left)} ของเงินที่รับแล้ว`}>
               <i className="ex" style={{ flex: `${B.exW} 1 0` }} />
               <i className="nt" style={{ flex: `${B.leftW} 1 0` }} />
             </span>
@@ -111,7 +111,7 @@ function useCloseOut() {
   const acts = useSalesActs();
   return (ym: string) => {
     const v = e.closeMonthOut(ym);
-    acts.say(v ? `ปิดเดือนเงินออก ${ymTh(ym)} แล้ว · ตรวจแล้ว ${fmtN(v.n)} รายการ${v.amt != null ? ' ' + m0(v.amt) + ' บาท' : ''}` : `ปิดเงินออก ${ymTh(ym)} ไม่ได้ ยังมีค่าใช้จ่ายในเดือนนี้ที่ยังไม่ได้ตรวจ`, { ms: 5000 });
+    acts.say(v ? `ปิดเดือนเงินออก ${ymTh(ym)} แล้ว | ตรวจแล้ว ${fmtN(v.n)} รายการ${v.amt != null ? ' ' + m0(v.amt) + ' บาท' : ''}` : `ปิดเงินออก ${ymTh(ym)} ไม่ได้ ยังมีค่าใช้จ่ายในเดือนนี้ที่ยังไม่ได้ตรวจ`, { ms: 5000 });
   };
 }
 const CLOSE_ALL = 'ปิดทั้งเดือน รวมรายการที่ไม่อยู่ในตัวกรอง';
@@ -198,7 +198,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
     if (!keys.length) return;
     const amt = rs.filter((r) => keys.includes(r.key)).reduce((a, r) => a + r.amt, 0);
     setSel(new Set());
-    acts.say(`ตรวจเงินออกแล้ว ${fmtN(keys.length)} รายการ · ${m0(amt)} บาท`, { acts: [{ label: 'เลิกทำ', act: 'expUndo' }], ms: 12000 });
+    acts.say(`ตรวจเงินออกแล้ว ${fmtN(keys.length)} รายการ | ${m0(amt)} บาท`, { acts: [{ label: 'เลิกทำ', act: 'expUndo' }], ms: 12000 });
   };
   const undo = (r: XRow) => {
     const n = e.undoExpChecks([r.key]);
@@ -211,15 +211,15 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
   // the income side of the same scope (the file holds both)
   const inYear = yearCheck(inRows, ce, e.monthCloses(), today, inTeam).months;
 
-  const title = ym ? `ตรวจเงินออก · ${ymTh(ym)}` : `ตรวจเงินออก · ทั้งปี ${year}`;
+  const title = ym ? `ตรวจเงินออก | ${ymTh(ym)}` : `ตรวจเงินออก | ทั้งปี ${year}`;
   const n = sum.gotN + sum.owedN;
-  const sub = `${fmtN(n)} รายการ · จ่ายแล้ว ${m0(sum.got)} บาท · ${ym ? `เท่ากับเงินออกจ่ายแล้วของ ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดจ่ายแล้วทั้งปี'}`;
+  const sub = `${fmtN(n)} รายการ | จ่ายแล้ว ${m0(sum.got)} บาท | ${ym ? `เท่ากับเงินออกจ่ายแล้วของ ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดจ่ายแล้วทั้งปี'}`;
   const monthOpts = [
     { v: 'y', label: `ทั้งปี ${year}`, n: fmtN(rows.filter((r) => r.kind !== 'orphan').length) + ' รายการ' },
     ...MONTH_IDX.map((i) => {
       const c = sumRows(rows.filter((r) => r.ym === ymOf(ce, i)));
       const w = c.wait + c.changed;
-      return { v: String(i), label: ymTh(ymOf(ce, i)), sub: c.got || c.owed ? `จ่ายแล้ว ${m0(c.got)}${w ? ` · รอตรวจ ${w}` : ''}` : 'ไม่มีเงินออก', n: c.gotN + c.owedN ? fmtN(c.gotN + c.owedN) : '' };
+      return { v: String(i), label: ymTh(ymOf(ce, i)), sub: c.got || c.owed ? `จ่ายแล้ว ${m0(c.got)}${w ? ` | รอตรวจ ${w}` : ''}` : 'ไม่มีเงินออก', n: c.gotN + c.owedN ? fmtN(c.gotN + c.owedN) : '' };
     }),
   ];
   const monthPick = (
@@ -238,12 +238,12 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
     set({ slYear: be, slChkM: 'y', slXchkF: 'owed', slCashShow: '' });
     requestAnimationFrame(() => document.getElementById('mc-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   };
-  const carriedWords = `ค้างจากเดือนก่อน ${fmtN(carried.n)} รายการ · ${m0(carried.amt)} บาท`;
+  const carriedWords = `ค้างจากเดือนก่อน ${fmtN(carried.n)} รายการ | ${m0(carried.amt)} บาท`;
   const carriedTxt = carried.n > 0 && (
     <>
-      {' · '}
+      {' | '}
       {carried.years.some((x) => x.be === year) ? <button type="button" className="lnk" title={`ดูบิลค้างจ่ายทั้งปี ${year}`} onClick={() => owedIn(year)}>{carriedWords}</button> : carriedWords}
-      {carried.years.filter((x) => x.be !== year).map((x) => <Fragment key={x.be}> · <button type="button" className="lnk" title={`ดูบิลค้างจ่ายปี ${x.be} · ${fmtN(x.n)} รายการ`} onClick={() => owedIn(x.be)}>ดูปี {x.be}</button></Fragment>)}
+      {carried.years.filter((x) => x.be !== year).map((x) => <Fragment key={x.be}> | <button type="button" className="lnk" title={`ดูบิลค้างจ่ายปี ${x.be} | ${fmtN(x.n)} รายการ`} onClick={() => owedIn(x.be)}>ดูปี {x.be}</button></Fragment>)}
     </>
   );
   const net = netOf(got, sum.got);
@@ -252,20 +252,20 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
       <div className="mc-fig">
         <span className="mc-fig-l">จ่ายแล้ว{nm}</span>
         <span className={'mc-fig-v' + (sum.got ? '' : ' zero')}>{m0(sum.got)}<small>บาท</small></span>
-        <span className="mc-fig-f">{sum.gotN ? `${fmtN(sum.gotN)} รายการ · ล่าสุด ${dmTh(sum.lastGot)} · นับตามวันที่จ่าย` : 'ยังไม่มีค่าใช้จ่ายที่จ่าย'}</span>
+        <span className="mc-fig-f">{sum.gotN ? `${fmtN(sum.gotN)} รายการ | ล่าสุด ${dmTh(sum.lastGot)} | นับตามวันที่จ่าย` : 'ยังไม่มีค่าใช้จ่ายที่จ่าย'}</span>
       </div>
       <div className="mc-fig">
         <span className="mc-fig-l">ค้างจ่าย</span>
         <span className={'mc-fig-v' + (sum.owed ? '' : ' zero')}>{m0(sum.owed)}<small>บาท</small></span>
         <span className="mc-fig-f">
-          {sum.owedN ? `${fmtN(sum.owedN)} รายการ · บิลลงวันที่${ym ? 'ในเดือนนี้' : 'ในปีนี้'} ยังไม่ได้จ่าย` : 'ไม่มีบิลค้างจ่าย'}
+          {sum.owedN ? `${fmtN(sum.owedN)} รายการ | บิลลงวันที่${ym ? 'ในเดือนนี้' : 'ในปีนี้'} ยังไม่ได้จ่าย` : 'ไม่มีบิลค้างจ่าย'}
           {carriedTxt}
         </span>
       </div>
       <div className="mc-fig">
         <span className="mc-fig-l">คงเหลือสุทธิ{nm}</span>
         <span className={'mc-fig-v' + (got || sum.got ? '' : ' zero')}>{m0(net.net)}<small>บาท</small></span>
-        <span className="mc-fig-f">เงินเข้า {m0(got)} − จ่ายแล้ว {m0(sum.got)}{net.pct != null ? ` · เหลือ ${pctWord(net.pct)}` : ''}</span>
+        <span className="mc-fig-f">เงินเข้า {m0(got)} − จ่ายแล้ว {m0(sum.got)}{net.pct != null ? ` | เหลือ ${pctWord(net.pct)}` : ''}</span>
       </div>
     </div>
   );
@@ -278,14 +278,14 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
     <div className="mc-closed">
       <span className="mc-closed-1">
         <b>ปิดเดือนเงินออกแล้ว</b>
-        <span>{close.by || 'บัญชี'} · {dayTh(localDay(close.at))} · ตอนปิด ตรวจแล้วครบ {fmtN(close.n)} รายการ{close.amt != null ? ` ${m0(close.amt)} บาท` : ''}</span>
+        <span>{close.by || 'บัญชี'} | {dayTh(localDay(close.at))} | ตอนปิด ตรวจแล้วครบ {fmtN(close.n)} รายการ{close.amt != null ? ` ${m0(close.amt)} บาท` : ''}</span>
         {may && <><span className="sp" /><button type="button" className="lnk" onClick={() => (e.reopenMonthOut(ym), acts.say(`เปิดเดือนเงินออก ${ymTh(ym)} อีกครั้งแล้ว`))}>เปิดเดือนอีกครั้ง</button></>}
       </span>
       {drift?.flagged && (
         <span>
-          {k ? <>มีรายการเปลี่ยนหลังปิดเดือน <b>{fmtN(k)} รายการ</b>{drift.redo ? ` · ต้องตรวจใหม่ ${fmtN(drift.redo)}` : ''}{drift.moved ? ` · ย้ายไปเดือนอื่น ${fmtN(drift.moved)}` : ''}{drift.orphans ? ` · ยกเลิกหลังตรวจ ${fmtN(drift.orphans)} รอรับทราบ` : ''}</> : <>ยอดที่ตรวจแล้วเปลี่ยนจากตอนปิด</>}
-          {' '}· จ่ายแล้วเดือนนี้{fw ? 'ทั้งเดือน' : ''}ตอนนี้ {m0(whole.got)} บาท {close.amt == null ? '' : Math.abs(close.amt - whole.got) < 0.005 ? 'เท่ากับตอนปิด' : `ตอนปิด ${m0(close.amt)} บาท`}
-          {reclose && <> · <button type="button" className="lnk" onClick={() => closeOut(ym)}>ปิดเดือนอีกครั้งด้วยยอดนี้</button></>}
+          {k ? <>มีรายการเปลี่ยนหลังปิดเดือน <b>{fmtN(k)} รายการ</b>{drift.redo ? ` | ต้องตรวจใหม่ ${fmtN(drift.redo)}` : ''}{drift.moved ? ` | ย้ายไปเดือนอื่น ${fmtN(drift.moved)}` : ''}{drift.orphans ? ` | ยกเลิกหลังตรวจ ${fmtN(drift.orphans)} รอรับทราบ` : ''}</> : <>ยอดที่ตรวจแล้วเปลี่ยนจากตอนปิด</>}
+          {' '}| จ่ายแล้วเดือนนี้{fw ? 'ทั้งเดือน' : ''}ตอนนี้ {m0(whole.got)} บาท {close.amt == null ? '' : Math.abs(close.amt - whole.got) < 0.005 ? 'เท่ากับตอนปิด' : `ตอนปิด ${m0(close.amt)} บาท`}
+          {reclose && <> | <button type="button" className="lnk" onClick={() => closeOut(ym)}>ปิดเดือนอีกครั้งด้วยยอดนี้</button></>}
         </span>
       )}
     </div>
@@ -296,12 +296,12 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
   const elsewhere = ym ? waitingElsewhere(wide, ym) : { n: 0, months: [], years: [], words: '' };
   const outside = fw && ym && !close ? whole.n - whole.ok + whole.orphans - (sum.n - sum.ok + sum.orphans) : 0;
   const none = inScope.some((r) => r.kind === 'got' && r.state === 'none');
-  const roNote = !checker ? 'ฝ่ายบัญชีเป็นผู้ตรวจ · คุณดูสถานะได้อย่างเดียว' : block === 'name' ? 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูลก่อน จึงจะตรวจได้' : '';
+  const roNote = !checker ? 'ฝ่ายบัญชีเป็นผู้ตรวจ | คุณดูสถานะได้อย่างเดียว' : block === 'name' ? 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูลก่อน จึงจะตรวจได้' : '';
   const prog = (
     <div className="mc-prog">
       {sum.n ? (
         <>
-          <span className="mc-prog-t">บัญชีตรวจเงินออกแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b> · <span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
+          <span className="mc-prog-t">บัญชีตรวจเงินออกแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b> | <span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
           <span className="mc-pb" role="img" aria-label={`บัญชีตรวจแล้ว ${pct}% ของค่าใช้จ่ายที่จ่ายแล้ว`}><i style={{ width: pct + '%' }} /></span>
         </>
       ) : (
@@ -311,20 +311,20 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
         {sum.wait + sum.changed > 0 && <span>รอตรวจ {fmtN(sum.wait + sum.changed)} รายการ</span>}
         {sum.back > 0 && <span>ส่งกลับแก้ไข {fmtN(sum.back)} รายการ</span>}
         {sum.orphans > 0 && <span>ยกเลิกหลังตรวจ {fmtN(sum.orphans)} รายการ</span>}
-        {elsewhere.n > 0 && <span>รอตรวจในเดือนอื่น {fmtN(elsewhere.n)} รายการ · {elsewhere.words}</span>}
-        {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ · ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
+        {elsewhere.n > 0 && <span>รอตรวจในเดือนอื่น {fmtN(elsewhere.n)} รายการ | {elsewhere.words}</span>}
+        {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ | ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
         {roNote && <span className="mc-ro">{roNote}</span>}
       </span>
       <span className="mc-prog-n">
-        บัญชีตรวจเฉพาะค่าใช้จ่ายที่จ่ายแล้ว เทียบกับบัญชีธนาคารและบิล · บิลค้างจ่ายจะเข้ามาให้ตรวจเมื่อมีคนบันทึกว่าจ่ายแล้ว · คนที่บันทึกค่าใช้จ่ายตรวจรายการของตัวเองไม่ได้
-        {none && ` · ค่าใช้จ่ายที่จ่ายก่อน ${ymTh(e.payChkCfg().since.slice(0, 7))} ไม่ต้องตรวจ`}
+        บัญชีตรวจเฉพาะค่าใช้จ่ายที่จ่ายแล้ว เทียบกับบัญชีธนาคารและบิล | บิลค้างจ่ายจะเข้ามาให้ตรวจเมื่อมีคนบันทึกว่าจ่ายแล้ว | คนที่บันทึกค่าใช้จ่ายตรวจรายการของตัวเองไม่ได้
+        {none && ` | ค่าใช้จ่ายที่จ่ายก่อน ${ymTh(e.payChkCfg().since.slice(0, 7))} ไม่ต้องตรวจ`}
       </span>
     </div>
   );
 
   const filter = phone ? (
     <div className="mc-ph-row">
-      <Select variant="tool" prefix="แสดง" label="แสดงรายการ" value={f} shown={`${X_CHK_F.find((x) => x.id === f)!.label} · ${fmtN(counts[f])} รายการ`} search={false} className="mc-ph-sel" options={X_CHK_F.map((x) => ({ v: x.id, label: x.label, n: fmtN(counts[x.id]) }))} onChange={(v) => set({ slXchkF: v as XChkF })} />
+      <Select variant="tool" prefix="แสดง" label="แสดงรายการ" value={f} shown={`${X_CHK_F.find((x) => x.id === f)!.label} | ${fmtN(counts[f])} รายการ`} search={false} className="mc-ph-sel" options={X_CHK_F.map((x) => ({ v: x.id, label: x.label, n: fmtN(counts[x.id]) }))} onChange={(v) => set({ slXchkF: v as XChkF })} />
     </div>
   ) : (
     <div className="mc-tools">
@@ -340,7 +340,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
 
   const bulk = picked.length > 0 && (
     <div className="mc-bulk" role="region" aria-label="รายการที่เลือก">
-      <span className="mc-bulk-t">เลือก <b>{fmtN(picked.length)} รายการ</b> · {m0(picked.reduce((a, r) => a + r.amt, 0))} บาท</span>
+      <span className="mc-bulk-t">เลือก <b>{fmtN(picked.length)} รายการ</b> | {m0(picked.reduce((a, r) => a + r.amt, 0))} บาท</span>
       <span className="sp" />
       <button type="button" className="quiet" onClick={() => setSel(new Set())}>ล้างที่เลือก</button>
       <button type="button" className="btn pri sm" onClick={() => check(picked)}>ตรวจทั้งหมดที่เลือก</button>
@@ -351,7 +351,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
   if (ym) {
     const paid = list.filter((r) => r.kind === 'got');
     const c = sumRows(paid);
-    groups.push({ key: 'got', name: 'จ่ายแล้ว', rows: paid, right: [c.ok ? `ตรวจแล้ว ${c.ok}` : '', c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : ''].filter(Boolean).join(' · ') });
+    groups.push({ key: 'got', name: 'จ่ายแล้ว', rows: paid, right: [c.ok ? `ตรวจแล้ว ${c.ok}` : '', c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : ''].filter(Boolean).join(' | ') });
     groups.push({ key: 'owed', name: 'ค้างจ่าย', rows: list.filter((r) => r.kind === 'owed'), right: 'ยังไม่ได้จ่าย ไม่นับในยอดจ่ายแล้ว' });
     groups.push({ key: 'orphan', name: 'ยกเลิกหลังตรวจ', rows: list.filter((r) => r.kind === 'orphan'), right: 'ไม่นับในยอด' });
   } else
@@ -360,7 +360,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
       if (!rs.length) return;
       // the band's sum holds the bills not paid yet too: it says how much of it is which
       const c = sumRows(rs);
-      groups.push({ key: 'm' + i, name: ymTh(ymOf(ce, i)), rows: rs, right: c.owed ? `จ่ายแล้ว ${m0(c.got)} · ค้างจ่าย ${m0(c.owed)}` : '' });
+      groups.push({ key: 'm' + i, name: ymTh(ymOf(ce, i)), rows: rs, right: c.owed ? `จ่ายแล้ว ${m0(c.got)} | ค้างจ่าย ${m0(c.owed)}` : '' });
     });
   const shown = groups.filter((g) => g.rows.length);
   const sumOf = (g: { key: string; rows: XRow[] }) => g.rows.filter((r) => (g.key === 'orphan') === (r.kind === 'orphan')).reduce((a, r) => a + r.amt, 0);
@@ -415,7 +415,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
           </table>
         )
       )}
-      {!shown.length && <div className="cf-empty">{inScope.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีค่าใช้จ่ายที่จ่ายและไม่มีบิลค้างจ่าย` : `ยังไม่มีค่าใช้จ่ายของงานในปี ${year} · บันทึกค่าใช้จ่ายได้ที่การ์ด “ค่าใช้จ่ายของงาน” ในรายละเอียดงาน`}</div>}
+      {!shown.length && <div className="cf-empty">{inScope.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีค่าใช้จ่ายที่จ่ายและไม่มีบิลค้างจ่าย` : `ยังไม่มีค่าใช้จ่ายของงานในปี ${year} | บันทึกค่าใช้จ่ายได้ที่การ์ด “ค่าใช้จ่ายของงาน” ในรายละเอียดงาน`}</div>}
       {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
       {xl && (
@@ -443,7 +443,7 @@ function XName({ S, r }: { S: SalesState; r: XRow }) {
   const c = d && d.gid != null ? e.company(d.gid) : undefined;
   const j = r.x?.joint;
   // a joint quotation's, with its number, as the money-in lines of the same card (review): "ใบเสนอราคาร่วม
-  // QT-… · 4 บริษัท[ · ส่วนของ 1 บริษัท]"; one company's "บริษัทในใบเสนอราคาร่วม QT-…" (cashUi jointLineParts)
+  // QT-… | 4 บริษัท[ | ส่วนของ 1 บริษัท]"; one company's "บริษัทในใบเสนอราคาร่วม QT-…" (cashUi jointLineParts)
   const g = d && j ? jointOf(S, d) : null;
   const sub = !d ? ['งานนี้ถูกลบแล้ว'] : j ? jointLineParts({ joint: j }, g ? jointNo(S, g) : '') : [dealMoney(S, d).fcDoc?.docNo || '', d.section];
   const name = d ? shortName(d.client) : 'งานที่ถูกลบ';
@@ -479,7 +479,7 @@ function Bill({ x }: { x: ExpLine | null }) {
 function Unpaid({ r, today, inline }: { r: XRow; today: string; inline?: boolean }) {
   const days = r.date && r.date <= today ? daysBetween(r.date, today) : null;
   const w = days == null ? 'บิลยังไม่ถึงวันที่' : days === 0 ? 'บิลลงวันที่วันนี้' : `บิลมา ${fmtN(days)} วันแล้ว`;
-  if (inline) return <Status kind="neutral">ค้างจ่าย · {w}</Status>;
+  if (inline) return <Status kind="neutral">ค้างจ่าย | {w}</Status>;
   return <span className="cf-cell"><Status kind="neutral">ค้างจ่าย</Status><small>{w}</small></span>;
 }
 
@@ -566,8 +566,8 @@ function PhoneRow({ S: _S, r, today, ctl }: { S: SalesState; r: XRow; today: str
         {r.deal ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: r.deal!.id })} title={r.deal.client}>{shortName(r.deal.client)}</button> : <span className="cf-nm-b co-name dense">งานที่ถูกลบ</span>}
         <span className="cf-amt">{m0(r.amt)}</span>
       </div>
-      <div className="cf-mi-2"><span>{x ? x.c || NO_CAT : 'รายการที่ลบแล้ว'}{x?.n ? ` · ${x.n}` : ''}</span></div>
-      <div className="cf-mi-2"><span>{paid ? `จ่าย ${dmTh(r.date)}` : `บิล ${dmTh(r.date)}`}{r.by.length ? ` · บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
+      <div className="cf-mi-2"><span>{x ? x.c || NO_CAT : 'รายการที่ลบแล้ว'}{x?.n ? ` | ${x.n}` : ''}</span></div>
+      <div className="cf-mi-2"><span>{paid ? `จ่าย ${dmTh(r.date)}` : `บิล ${dmTh(r.date)}`}{r.by.length ? ` | บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
       {x && <div className="cf-mi-2"><Bill x={x} /></div>}
       <div className="cf-mi-2">
         {tick && <TickBox on={on} label={`เลือก ${rowWhat(r)} ${m0(r.amt)} บาท`} onClick={() => ctl.toggle(r.key)} />}
@@ -591,23 +591,23 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: XRow; onClose: () =
     onClose();
   };
   return (
-    <Modal title={`ส่งกลับแก้ไข · ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
+    <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small>{[dealMoney(S, d).fcDoc?.docNo, d.section, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' · ')}</small></dd>
+        <dd><span>{d.client}</span><small>{[dealMoney(S, d).fcDoc?.docNo, d.section, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}</small></dd>
         <dt>ค่าใช้จ่าย</dt>
         <dd><span>{x ? x.c || NO_CAT : '—'}</span>{x?.n && <small>{x.n}</small>}</dd>
         <dt>ยอด</dt>
         <dd><span>{m0(r.fp?.amt ?? r.amt)} บาท</span><small>ตามบิล รวม VAT</small></dd>
         <dt>วันที่จ่าย</dt>
-        <dd><span>{dayTh(r.date)}</span><small>บันทึกโดย {r.by.join(', ') || 'ไม่ระบุ'}{x?.bill ? ` · บิลลงวันที่ ${dayTh(x.bill)}` : ''}</small></dd>
+        <dd><span>{dayTh(r.date)}</span><small>บันทึกโดย {r.by.join(', ') || 'ไม่ระบุ'}{x?.bill ? ` | บิลลงวันที่ ${dayTh(x.bill)}` : ''}</small></dd>
         <dt>บิล</dt>
         <dd><span>{x?.file ? x.file.name : 'ไม่มีไฟล์'}</span></dd>
       </dl>
       <label className="mc-ret">
         บอก {to} ว่าต้องแก้อะไร
         <textarea rows={3} value={note} maxLength={300} onChange={(ev) => setNote(ev.target.value)} placeholder="เช่น ยอดไม่ตรงกับบิล ช่วยแนบใบเสร็จตัวจริง" data-autofocus="" />
-        <small>{to} จะเห็นข้อความนี้ในหน้า Cashflow ส่วนเงินออก · ระหว่างรอแก้ ยอดนี้ยังนับเป็นเงินออกตามเดิม</small>
+        <small>{to} จะเห็นข้อความนี้ในหน้า Cashflow ส่วนเงินออก | ระหว่างรอแก้ ยอดนี้ยังนับเป็นเงินออกตามเดิม</small>
       </label>
       <DialogActions>
         <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
@@ -620,7 +620,7 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: XRow; onClose: () =
 // ------------------------------------------------------------------ the year table of the out side
 
 /**
- * "สรุปรายเดือน · เงินออก · ปี 2569": each month's paid and unpaid money, what is left of the money received,
+ * "สรุปรายเดือน | เงินออก | ปี 2569": each month's paid and unpaid money, what is left of the money received,
  * the check of its money out and closing it; a row opens its month above. The totals equal the cards.
  */
 export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scope, today, phone, side }: {
@@ -641,14 +641,14 @@ export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scop
     if (!c.n) return <span className="cf-mute">ก่อนเริ่มตรวจ</span>;
     if (c.ok === c.n && !c.orphans) return <span className="mc-chk"><span className="st done">ตรวจครบ</span><span className="mc-meta">{fmtN(c.n)} รายการ</span></span>;
     const extra = [c.wait + c.changed ? `รอตรวจ ${c.wait + c.changed}` : '', c.back ? `ส่งกลับแก้ไข ${c.back}` : '', c.orphans ? `ยกเลิกหลังตรวจ ${c.orphans}` : ''].filter(Boolean);
-    return <span className="cf-cell"><span>ตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)}</span><small>{extra.join(' · ')}</small></span>;
+    return <span className="cf-cell"><span>ตรวจแล้ว {fmtN(c.ok)} จาก {fmtN(c.n)}</span><small>{extra.join(' | ')}</small></span>;
   };
   const closeCell = (m: MonthRow) => {
     if (m.state === 'closed')
       return (
         <span className="cf-cell">
           <span>ปิดแล้ว</span>
-          <small>{[m.drift?.flagged ? 'มีรายการเปลี่ยนหลังปิด' : '', [m.close!.by, dmTh(localDay(m.close!.at))].filter(Boolean).join(' ')].filter(Boolean).join(' · ')}</small>
+          <small>{[m.drift?.flagged ? 'มีรายการเปลี่ยนหลังปิด' : '', [m.close!.by, dmTh(localDay(m.close!.at))].filter(Boolean).join(' ')].filter(Boolean).join(' | ')}</small>
         </span>
       );
     if (m.state === 'current') return <span className="cf-mute">เดือนปัจจุบัน</span>;
@@ -664,8 +664,8 @@ export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scop
     <section className="cf-card" id="mc-year" aria-labelledby="xo-yt-t">
       <div className="cf-h">
         <div>
-          <h3 className="cf-t" id="xo-yt-t">สรุปรายเดือน · เงินออก · ปี {year}</h3>
-          <span className="cf-s">{phone ? 'แตะ' : 'กด'}เดือนเพื่อเปิดรายการในส่วนตรวจเงินออกด้านบน · จ่ายแล้วนับตามวันที่จ่าย · คงเหลือ = เงินเข้าแล้ว − จ่ายแล้ว{filter ? ' · ปิดเดือนนับทุกรายการของเดือน ไม่ขึ้นกับตัวกรอง' : ''}</span>
+          <h3 className="cf-t" id="xo-yt-t">สรุปรายเดือน | เงินออก | ปี {year}</h3>
+          <span className="cf-s">{phone ? 'แตะ' : 'กด'}เดือนเพื่อเปิดรายการในส่วนตรวจเงินออกด้านบน | จ่ายแล้วนับตามวันที่จ่าย | คงเหลือ = เงินเข้าแล้ว − จ่ายแล้ว{filter ? ' | ปิดเดือนนับทุกรายการของเดือน ไม่ขึ้นกับตัวกรอง' : ''}</span>
         </div>
         {!phone && xlBtn}
       </div>
@@ -678,7 +678,7 @@ export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scop
               <div key={m.ym} className={'mc-yl-r' + (m.ym === pick ? ' cur' : '') + (any ? '' : ' empty')}>
                 <button type="button" className="mc-yl-b" aria-pressed={m.ym === pick} disabled={!any} onClick={() => open(i)}>
                   <span className="mc-yl-1"><b>{ymTh(m.ym).split(' ')[0]}</b><span>{c.got ? 'จ่าย ' + m0(c.got) : '—'}</span></span>
-                  {any > 0 && <span className="mc-yl-2">{[c.owed ? `ค้างจ่าย ${m0(c.owed)}` : '', `คงเหลือ ${m0(gotOf(m.ym) - c.got)}`].filter(Boolean).join(' · ')}</span>}
+                  {any > 0 && <span className="mc-yl-2">{[c.owed ? `ค้างจ่าย ${m0(c.owed)}` : '', `คงเหลือ ${m0(gotOf(m.ym) - c.got)}`].filter(Boolean).join(' | ')}</span>}
                 </button>
                 {(any > 0 || m.close) && <span className="mc-yl-3">{chk(m)}{closeCell(m)}</span>}
               </div>
@@ -686,7 +686,7 @@ export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scop
           })}
           <div className="mc-yl-r tot xo-tot">
             <span className="mc-yl-1"><b>รวมปี {year}</b><span>จ่าย {m0(T.got)}</span></span>
-            <span className="mc-yl-2">ค้างจ่าย {m0(T.owed)} · คงเหลือ {m0(totGot - T.got)} · ตรวจแล้ว {fmtN(T.ok)} จาก {fmtN(T.n)} · ปิดแล้ว {fmtN(Y.closed)} เดือน</span>
+            <span className="mc-yl-2">ค้างจ่าย {m0(T.owed)} | คงเหลือ {m0(totGot - T.got)} | ตรวจแล้ว {fmtN(T.ok)} จาก {fmtN(T.n)} | ปิดแล้ว {fmtN(Y.closed)} เดือน</span>
           </div>
           <div className="mc-ph-row">{xlBtn}</div>
         </div>

@@ -43,6 +43,7 @@ import { expensesOf } from '../lib/expense';
 import { DealContact, contactSummary, typedFieldsOnly } from './DealContact';
 import { DealSvcRow, OtherJobs } from './DealSvc';
 import { SECTION_LABEL } from '../lib/jobs';
+import { savedOf, shown } from '../lib/sep';
 import { WonDocsCard } from './WonDocs';
 
 const TARGET_TH = { forecast: 'เป็น Forecast', actual: 'รวมใน Actual', none: 'ไม่นับยอด' };
@@ -148,16 +149,16 @@ function StripMoney({ label, value, onSave }: { label: string; value: number | n
 }
 
 /** The word under a figure of the summary strip (salesUi FigView): "จากเอกสาร QT-1" (ok), "ไม่ตรงเอกสาร" or
- *  "นับซ้ำ" (warn, the numbers in its title and on the document's card), or "พิมพ์เอง · แนบเอกสาร". `none`: what
+ *  "นับซ้ำ" (warn, the numbers in its title and on the document's card), or "พิมพ์เอง | แนบเอกสาร". `none`: what
  *  shows without a figure (read-only), `extra`: a second fact after it ("บันทึกเอง"). */
 function FigLine({ v, ro, onAttach, none, extra }: { v: FigView; ro: boolean; onAttach: () => void; none: string; extra?: string }) {
-  const tail = extra ? ' · ' + extra : '';
+  const tail = extra ? ' | ' + extra : '';
   if (v.kind === 'ok') return <small className="ok" title={v.title}>จากเอกสาร {v.docNo}{tail}</small>;
   if (v.kind === 'warn') return <small className="warn" title={v.title}>{v.word}{tail}</small>;
   if (ro) return <small>{v.word || none}</small>;
   return (
     <small title={v.title || undefined}>
-      {v.word ? v.word + ' · ' : ''}
+      {v.word ? v.word + ' | ' : ''}
       <button type="button" className="lnk" onClick={onAttach}>แนบเอกสาร</button>
     </small>
   );
@@ -193,7 +194,7 @@ function LinkCompany({ d, ro }: { d: Deal; ro: boolean }) {
       {found.map((x) => (
         <button key={x.id} type="button" onClick={() => e.updateDeal(d.id, { gid: x.id })} className="dp-found hv">
           <span>{x.name}</span>
-          <span className="t-meta">{x.code} · เชื่อม</span>
+          <span className="t-meta">{x.code} | เชื่อม</span>
         </button>
       ))}
     </div>
@@ -254,7 +255,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
     }
   };
   // a joint quotation's member: a document that would count elsewhere counts nowhere here (lib/joint strayDocs)
-  const goes = stray ? 'ไม่นับยอด · อยู่ในใบเสนอราคาร่วม' : inUse ? TARGET_TH[doc.target] : doc.target === 'forecast' ? 'ไม่ได้ใช้ (มียอดที่ใหม่กว่า)' : TARGET_TH[doc.target];
+  const goes = stray ? 'ไม่นับยอด | อยู่ในใบเสนอราคาร่วม' : inUse ? TARGET_TH[doc.target] : doc.target === 'forecast' ? 'ไม่ได้ใช้ (มียอดที่ใหม่กว่า)' : TARGET_TH[doc.target];
   // the figure counted against the document's own: kept here ("คงยอดเดิม"), or a Forecast typed after it
   const m = dealMoney(e.sales, d), mm = stray ? null : docMismatch(doc);
   const typedOver = !stray && !inUse && doc.target === 'forecast' && m.fcOverride && doc.id === fcFig(e.sales, d).doc?.id && m.forecast != null && doc.amount != null && m.forecast !== doc.amount;
@@ -262,14 +263,14 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
   // counted toward what its type never is (an older build's choice): said, with the way to set it right
   // (an invoice may stay the Forecast of a job without a quotation: formTargets)
   const wrongText = stray || !wrong ? ''
-    : wrong === 'forecast' ? (doc.kind === 'invoice' ? 'ใบแจ้งหนี้นี้นับเป็น Forecast · ปกติใบแจ้งหนี้รวมใน Actual และ Forecast มาจากใบเสนอราคา' : `${KIND_TH[doc.kind].split(' / ')[0]}นับเป็น Forecast ไม่ได้ · Forecast มาจากใบเสนอราคา`)
+    : wrong === 'forecast' ? (doc.kind === 'invoice' ? 'ใบแจ้งหนี้นี้นับเป็น Forecast | ปกติใบแจ้งหนี้รวมใน Actual และ Forecast มาจากใบเสนอราคา' : `${KIND_TH[doc.kind].split(' / ')[0]}นับเป็น Forecast ไม่ได้ | Forecast มาจากใบเสนอราคา`)
     : `${KIND_TH[doc.kind]}ไม่ใช่เงินที่ได้รับ ไม่ควรรวมใน Actual`;
   const g = stray ? jointOf(e.sales, d) : null;
   const canMove = !!g && e.can('docs.up') && e.canDeal('edit.deal', d) && e.canDeal('edit.deal', g.head);
   const move = () => {
     const how = e.moveToJoint(d.id, doc.id);
-    if (how === 'qt') acts.say(`ย้าย${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''} ไปเป็นใบเสนอราคาของใบเสนอราคาร่วมแล้ว · นับยอดครั้งเดียวที่ใบเสนอราคาร่วม`);
-    else if (how === 'doc') acts.say(`ย้าย${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''} ไปที่ใบเสนอราคาร่วมแล้ว · เก็บเป็นเอกสารที่ไม่นับยอด แก้ให้นับได้ที่นั่น`);
+    if (how === 'qt') acts.say(`ย้าย${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''} ไปเป็นใบเสนอราคาของใบเสนอราคาร่วมแล้ว | นับยอดครั้งเดียวที่ใบเสนอราคาร่วม`);
+    else if (how === 'doc') acts.say(`ย้าย${KIND_TH[doc.kind]}${doc.docNo ? ' ' + doc.docNo : ''} ไปที่ใบเสนอราคาร่วมแล้ว | เก็บเป็นเอกสารที่ไม่นับยอด แก้ให้นับได้ที่นั่น`);
   };
   // the document's figure in place of the one kept: the counted amount of a received line changes, so a
   // checked one is asked about first
@@ -284,7 +285,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
         <button type="button" className="sl-docc-h hv" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="sl-docc-t">
             <span>{KIND_TH[doc.kind]}{doc.docNo ? ' ' + doc.docNo : ''}</span>
-            <small>{doc.name} · {(doc.size / 1024).toFixed(0)} KB · {doc.fileId ? 'Drive ของทีม' : 'อยู่ในเครื่องที่แนบ รออัปโหลด'} · แนบโดย {doc.by || 'ไม่ระบุ'}{doc.docDate ? ' · ลงวันที่ ' + isoTh(doc.docDate) : ''}</small>
+            <small>{doc.name} | {(doc.size / 1024).toFixed(0)} KB | {doc.fileId ? 'Drive ของทีม' : 'อยู่ในเครื่องที่แนบ รออัปโหลด'} | แนบโดย {doc.by || 'ไม่ระบุ'}{doc.docDate ? ' | ลงวันที่ ' + isoTh(doc.docDate) : ''}</small>
           </span>
           <span className="sl-docc-a">
             <b>{doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : '—'}</b>
@@ -295,19 +296,19 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
       {wrongText && (
         <p className="sl-docc-w">
           {wrongText}
-          {!ro && !edit && <> · <button type="button" className="lnk" onClick={editNow}>แก้ยอด / ประเภท</button></>}
+          {!ro && !edit && <> | <button type="button" className="lnk" onClick={editNow}>แก้ยอด / ประเภท</button></>}
         </p>
       )}
       {warn && (
         <p className="sl-docc-w">
           {warn}
-          {!ro && <> · <button type="button" className="lnk" onClick={useDoc}>ใช้ยอดจากเอกสาร {fmtMoney(mm ? mm.doc : doc.amount)}</button></>}
+          {!ro && <> | <button type="button" className="lnk" onClick={useDoc}>ใช้ยอดจากเอกสาร {fmtMoney(mm ? mm.doc : doc.amount)}</button></>}
         </p>
       )}
       {g && (
         <p className="sl-docc-n">
           บริษัทนี้อยู่ในใบเสนอราคาร่วม{jointNo(e.sales, g) ? ' ' + jointNo(e.sales, g) : ''} ยอดนับที่ใบเสนอราคาร่วมครั้งเดียว เอกสารนี้จึงไม่นับยอด
-          {canMove && <> · <button type="button" className="lnk" onClick={move}>ย้ายไปใบเสนอราคาร่วม</button></>}
+          {canMove && <> | <button type="button" className="lnk" onClick={move}>ย้ายไปใบเสนอราคาร่วม</button></>}
         </p>
       )}
       {open && (
@@ -437,9 +438,9 @@ export function DealPanel() {
 
   // one document counted more than once (an old double count, two teammates attaching the same receipt)
   const dups = money && jr !== 'member' ? dupCounted(S, d) : [];
-  // the summary strip: สถานะ · Forecast · Actual · ค้างรับ (a double count is never "paid in full": closeReady)
+  // the summary strip: สถานะ | Forecast | Actual | ค้างรับ (a double count is never "paid in full": closeReady)
   const stWord =
-    won ? (ps.pays.length && !ps.left.length && dups.length ? 'ได้งาน · นับยอดซ้ำ' : P ? (ps.left.length ? `ได้งาน · รับ ${P.paidN}/${P.n} งวด` : 'ได้งาน · รับครบทุกงวด') : ps.left.length ? `ได้งาน · รอชำระ ${codes(ps.left)}` : ps.pays.length ? 'ได้งาน · รับชำระครบ' : 'ได้งาน')
+    won ? (ps.pays.length && !ps.left.length && dups.length ? 'ได้งาน | นับยอดซ้ำ' : P ? (ps.left.length ? `ได้งาน | รับ ${P.paidN}/${P.n} งวด` : 'ได้งาน | รับครบทุกงวด') : ps.left.length ? `ได้งาน | รอชำระ ${codes(ps.left)}` : ps.pays.length ? 'ได้งาน | รับชำระครบ' : 'ได้งาน')
     : r === 'NO' ? 'ไม่ได้งาน' : r === 'WAIT' ? 'รอผล' : t.done ? 'กำลังติดตาม' : 'ยังไม่เริ่ม';
   const stKind = won ? 'ok' : r === 'NO' ? 'bad' : r === 'WAIT' ? 'warn' : t.done ? 'info' : 'neutral';
   // without a plan, what is owed as ค้างรับ and Cashflow say it (lib/sales owedNoPlan): nothing once every PAY step
@@ -472,7 +473,7 @@ export function DealPanel() {
       <aside ref={ref} className="panel dp" tabIndex={-1} role="dialog" aria-modal="true" aria-label={d.client} onDragOver={(ev) => canDrop && ev.dataTransfer.types.includes('Files') && ev.preventDefault()} onDrop={dropOn}>
         <div className="dp-head">
           <div className="dp-top">
-            <span className="dp-crumb">Sales Tracker · ปี {d.year} · {d.section || 'ไม่ระบุหมวด'}{c ? ' · ' + c.code : ''}</span>
+            <span className="dp-crumb">Sales Tracker | ปี {d.year} | {d.section || 'ไม่ระบุหมวด'}{c ? ' | ' + c.code : ''}</span>
             <span className="dp-acts">
               {d.jobStatus === 'closed' && jr === 'plain' && (
                 <button type="button" className="btn xs" disabled={ro} aria-describedby={ro ? 'dp-cycle-why' : undefined} title="เปิดงานใหม่ของบริษัทนี้สำหรับปีที่เลือก" onClick={() => set({ cycleDlg: d.id })}>{CYCLE_LABEL}</button>
@@ -494,7 +495,7 @@ export function DealPanel() {
           {ro ? <h3 className="dp-name ro co-name title">{d.client}</h3> : <ClientName value={d.client} onSave={(v) => up({ client: v })} />}
           {/* the job's services (edited here only), then who; the company's other jobs of the year under it */}
           <DealSvcRow d={d} />
-          <span className="dp-meta">{[ct.name, ct.phone, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' · ')}</span>
+          <span className="dp-meta">{[ct.name, ct.phone, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
           <OtherJobs d={d} />
           {jr === 'member' && <MemberBanner d={d} />}
           <div className="dp-strip">
@@ -524,13 +525,13 @@ export function DealPanel() {
               <span>ค้างรับ</span>
               <b className={left ? (nx && nx.lateDays ? 'bad' : 'warn') : 'none'}>{left ? fmtMoney(left) : '—'}</b>
               {won ? (
-                nx ? <small className={nx.lateDays ? 'bad' : ''}>{nx.code} · {nx.lateDays ? `เลยกำหนด ${nx.lateDays} วัน` : nx.due ? dmTh(nx.due) : 'ยังไม่กำหนดวัน'}</small>
+                nx ? <small className={nx.lateDays ? 'bad' : ''}>{nx.code} | {nx.lateDays ? `เลยกำหนด ${nx.lateDays} วัน` : nx.due ? dmTh(nx.due) : 'ยังไม่กำหนดวัน'}</small>
                 : left ? <small>{codes(ps.left)}</small>
                 : dups.length && !ps.left.length ? <small className="warn">{DUP_HINT}</small>
-                : owe?.wht ? <small className="ok" title={`ส่วนที่ขาด ${fmtMoney(owe.wht.short)} บาท คือหัก ณ ที่จ่าย ${owe.wht.rate}%`}>รับครบ · หัก ณ ที่จ่าย {owe.wht.rate}%</small>
-                : owe?.under ? <small title={`ทุกขั้น PAY บันทึกแล้ว · ขาดจาก Forecast ${fmtMoney(owe.under)} บาท`}>ต่ำกว่า Forecast</small>
+                : owe?.wht ? <small className="ok" title={`ส่วนที่ขาด ${fmtMoney(owe.wht.short)} บาท คือหัก ณ ที่จ่าย ${owe.wht.rate}%`}>รับครบ | หัก ณ ที่จ่าย {owe.wht.rate}%</small>
+                : owe?.under ? <small title={`ทุกขั้น PAY บันทึกแล้ว | ขาดจาก Forecast ${fmtMoney(owe.under)} บาท`}>ต่ำกว่า Forecast</small>
                 : <small className="ok">ครบทุกงวด</small>
-              ) : r === 'NO' ? <small>ไม่ได้งาน</small> : P ? <small>แผน {P.n} งวด · {fmtMoney(P.total)}</small> : <small>ยังไม่มีผลการขาย</small>}
+              ) : r === 'NO' ? <small>ไม่ได้งาน</small> : P ? <small>แผน {P.n} งวด | {fmtMoney(P.total)}</small> : <small>ยังไม่มีผลการขาย</small>}
             </div>
             </>}
           </div>
@@ -540,7 +541,7 @@ export function DealPanel() {
           <WonDocsCard d={d} attach={attach} />
           {dups.map((gr) => (
             // (the panel's warning box, as a short payment's)
-            <div key={gr[0].id} className="sl-rf-short" role="status">{dupText(gr, (p) => stepCode(S, d, p, today))} · เงินก้อนเดียวควรนับครั้งเดียว ที่ใบที่ซ้ำ กด "แก้ยอด / ประเภท" แล้วเลือกนับเป็น "ไม่นับยอด"</div>
+            <div key={gr[0].id} className="sl-rf-short" role="status">{dupText(gr, (p) => stepCode(S, d, p, today))} | เงินก้อนเดียวควรนับครั้งเดียว ที่ใบที่ซ้ำ กด "แก้ยอด / ประเภท" แล้วเลือกนับเป็น "ไม่นับยอด"</div>
           ))}
           {/* the plan is amounts: an account without ดูยอดเงิน follows payments by the PAY stages below */}
           {money && planFirst && jr !== 'member' && <PlanCard d={d} attach={attach} />}
@@ -557,7 +558,7 @@ export function DealPanel() {
           <ContactCard d={d} ro={ro} />
           <HistoryCard d={d} />
           {e.can('del.rec') && (
-            <button type="button" onClick={() => guard.ask({ d, after: previewOf.noDeal(S, d.id), kind: 'delete', title: `ลบ ${jobName(d)}`, verb: 'ลบรายการ', plain: `ลบ "${d.client}" ออกจาก Sales Tracker? (ลบทั้งขั้นตอน โน้ต แผนชำระ และเอกสารที่แนบ${e.can('view.exp') && expensesOf(S, d.id).length ? ' รวมค่าใช้จ่ายของงานและบิล' : ''} ทุกเครื่องในทีม)${dealGoneCheckWords(e, d.id) ? ' · ' + dealGoneCheckWords(e, d.id) : ''}`, run: () => (e.deleteDeal(d.id), close()) })} className="quiet dp-del">
+            <button type="button" onClick={() => guard.ask({ d, after: previewOf.noDeal(S, d.id), kind: 'delete', title: `ลบ ${jobName(d)}`, verb: 'ลบรายการ', plain: `ลบ "${d.client}" ออกจาก Sales Tracker? (ลบทั้งขั้นตอน โน้ต แผนชำระ และเอกสารที่แนบ${e.can('view.exp') && expensesOf(S, d.id).length ? ' รวมค่าใช้จ่ายของงานและบิล' : ''} ทุกเครื่องในทีม)${dealGoneCheckWords(e, d.id) ? ' | ' + dealGoneCheckWords(e, d.id) : ''}`, run: () => (e.deleteDeal(d.id), close()) })} className="quiet dp-del">
               ลบรายการนี้
             </button>
           )}
@@ -604,7 +605,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
     setActAt(null);
     // the keyboard goes back to what opened the form
     requestAnimationFrame(() => sec.current?.querySelector<HTMLElement>(`[data-act-at="${CSS.escape(at || '')}"]`)?.focus());
-    if (a) acts.say(`บันทึกการติดต่อแล้ว · ${ACT_TH[a.type]} ${dmTh(a.d)}${a.stage ? ' ที่ ' + actCode(e.sales, a, today) : ''}`);
+    if (a) acts.say(`บันทึกการติดต่อแล้ว | ${ACT_TH[a.type]} ${dmTh(a.d)}${a.stage ? ' ที่ ' + actCode(e.sales, a, today) : ''}`);
   };
   /** The contacts inside a step (its records and the older stages' it reads), "บันทึกการติดต่อเพิ่ม" by them. */
   const entriesOf = (v: StepView, off: boolean) => (
@@ -634,7 +635,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
       <div className="dp-h">
         <h3 id="dp-steps">ขั้นตอนการติดตาม</h3>
         <span className="dp-h-r">
-          <span>ทำแล้ว {t.done} จาก {t.total} ขั้น{t.contacts ? ` · ติดต่อ ${t.contacts} ครั้ง` : ''}</span>
+          <span>ทำแล้ว {t.done} จาก {t.total} ขั้น{t.contacts ? ` | ติดต่อ ${t.contacts} ครั้ง` : ''}</span>
           {!ro && actAt !== '' && <button type="button" className="btn xs" data-act-at="" onClick={() => setActAt('')}>บันทึกการติดต่อ</button>}
         </span>
       </div>
@@ -648,7 +649,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
               <li key="fut" className="sl-tl-i fut">
                 <Bead state="future" />
                 <div className="sl-tl-c">
-                  <div className="sl-tl-h"><b>ยังไม่ถึง {futs.length} ขั้น</b><span>{futs.map((f) => f.code).join(' · ')}</span></div>
+                  <div className="sl-tl-h"><b>ยังไม่ถึง {futs.length} ขั้น</b><span>{futs.map((f) => f.code).join(' | ')}</span></div>
                 </div>
               </li>
             );
@@ -667,15 +668,15 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             v.outside === 'plan' ? <span className="sl-tl-d">นอกแผนชำระ</span>
             : st === 'off' ? <span className="sl-tl-d">{jm || v.outside === 'joint' ? JOINT_PAID : 'ไม่ต้องทำ'}</span>
             : v.kind === 'pay' && pl ? (s.d ? <span className="sl-tl-d">{s.d > today ? 'นัด ' : ''}{isoTh(s.d)}</span> : null)
-            : v.ahead ? <span className="sl-tl-d">{v.date ? isoTh(v.date) + ' · ' : ''}นัด {isoTh(v.ahead)}</span>
+            : v.ahead ? <span className="sl-tl-d">{v.date ? isoTh(v.date) + ' | ' : ''}นัด {isoTh(v.ahead)}</span>
             : v.date ? <span className="sl-tl-d">{st === 'planned' ? 'นัด ' : ''}{isoTh(v.date)}</span>
             : st === 'skipped' ? <span className="sl-tl-d">ข้าม</span>
             : v.kind === 'pay' && !won && !P ? <span className="sl-tl-d">หลังได้งาน</span>
             : null;
-          if (pl && won) date = pl.status === 'paid' ? <span className="sl-tl-d">รับ {isoTh(pl.rcvDate)}</span> : pl.due ? <span className={'sl-tl-d' + (pl.lateDays ? ' bad' : '')}>ครบกำหนด {isoTh(pl.due)}{pl.lateDays ? ` · เลยมา ${pl.lateDays} วัน` : ''}</span> : null;
+          if (pl && won) date = pl.status === 'paid' ? <span className="sl-tl-d">รับ {isoTh(pl.rcvDate)}</span> : pl.due ? <span className={'sl-tl-d' + (pl.lateDays ? ' bad' : '')}>ครบกำหนด {isoTh(pl.due)}{pl.lateDays ? ` | เลยมา ${pl.lateDays} วัน` : ''}</span> : null;
           const planLine = pl && pl.status !== 'paid' && (
             <p className="sl-tl-plan">
-              แผน {pl.line.amt != null ? fmtMoney(pl.amt) + ' บาท' : 'ยังไม่ใส่ยอด'}{lineMeta(pl.line) ? ' · ' + lineMeta(pl.line) : ''}{!won && pl.line.rel != null && !pl.line.due ? ' · ' + relText(pl.line) : ''}
+              แผน {pl.line.amt != null ? fmtMoney(pl.amt) + ' บาท' : 'ยังไม่ใส่ยอด'}{lineMeta(pl.line) ? ' | ' + lineMeta(pl.line) : ''}{!won && pl.line.rel != null && !pl.line.due ? ' | ' + relText(pl.line) : ''}
             </p>
           );
           // what the step's line shows (stepEdit): its own record, an older stage's in place, or one more contact
@@ -699,7 +700,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
           // counted there ("อีก"), or the money itself when what is attached there is not counted as money in
           const handLine = money && pl && pl.hand && pl.handGot > 0 && docs.length > 0 && (
             <p className="sl-tl-plan">
-              {pl.docs.length > 0 ? `บันทึกรับเงินเองอีก ${fmtMoney(pl.handGot)} บาท` : `รับเงิน ${fmtMoney(pl.handGot)} บาท บันทึกเอง`}{pl.line.rcv ? ' · ' + isoTh(pl.line.rcv) : ''} · {pl.docs.length > 0 ? 'ยังไม่มีใบเสร็จ' : 'เอกสารที่แนบที่นี่ไม่ได้นับเป็นเงินรับ'}
+              {pl.docs.length > 0 ? `บันทึกรับเงินเองอีก ${fmtMoney(pl.handGot)} บาท` : `รับเงิน ${fmtMoney(pl.handGot)} บาท บันทึกเอง`}{pl.line.rcv ? ' | ' + isoTh(pl.line.rcv) : ''} | {pl.docs.length > 0 ? 'ยังไม่มีใบเสร็จ' : 'เอกสารที่แนบที่นี่ไม่ได้นับเป็นเงินรับ'}
             </p>
           );
           let body: ReactNode;
@@ -719,9 +720,9 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             body = (
               <>
                 {v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (
-                  ro ? <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'closed' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล · ' + s.n}</Status> : <ResultBig d={d} st={st} />
+                  ro ? <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'closed' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล | ' + shown(s.n)}</Status> : <ResultBig d={d} st={st} />
                 ) : showNote ? (
-                  <p className="sl-tl-n">{s.n}</p>
+                  <p className="sl-tl-n">{shown(s.n)}</p>
                 ) : isNow && ro && !v.entries.length ? (
                   <p className="sl-tl-n t-muted">ยังไม่ได้บันทึก</p>
                 ) : null}
@@ -733,12 +734,12 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
                   <p className="sl-tl-plan">ตั้งแผนกี่งวด ขั้น PAY จะขึ้นตามจำนวนงวด</p>
                 )}
                 {money && v.short != null && (
-                  <p className="sl-tl-plan">{m.actual == null ? `ยังไม่มียอดที่รับ (Actual) · ค้างรับ ${fmtMoney(v.short)} บาท จาก Forecast` : `ยังค้างรับ ${fmtMoney(v.short)} บาท · Actual ${fmtMoney(m.actual)} จาก Forecast ${fmtMoney(m.forecast)}`}</p>
+                  <p className="sl-tl-plan">{m.actual == null ? `ยังไม่มียอดที่รับ (Actual) | ค้างรับ ${fmtMoney(v.short)} บาท จาก Forecast` : `ยังค้างรับ ${fmtMoney(v.short)} บาท | Actual ${fmtMoney(m.actual)} จาก Forecast ${fmtMoney(m.forecast)}`}</p>
                 )}
                 {v.outside === 'plan' && (
                   <p className="sl-tl-plan">
                     แผนตอนนี้มี {P ? P.n : 0} งวด ข้อมูลที่บันทึกไว้ที่ {v.id} ยังอยู่ครบ แต่ไม่นับเป็นขั้น
-                    {canPlan && <> · ใส่กลับเป็นงวดได้ที่ <button type="button" className="lnk" onClick={() => set({ dpPlan: 'edit' })}>แก้ไขแผน</button></>}
+                    {canPlan && <> | ใส่กลับเป็นงวดได้ที่ <button type="button" className="lnk" onClick={() => set({ dpPlan: 'edit' })}>แก้ไขแผน</button></>}
                   </p>
                 )}
                 {jm && <MemberStage d={d} stage={v.id} pay={false} />}
@@ -758,7 +759,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
                   <b>{v.code}</b>
                   <span>
                     {v.th}
-                    {card && cardStage !== v.id ? <em> · แก้บันทึกเดิม {cardStage}</em> : isNow && <em> · ขั้นถัดไป</em>}
+                    {card && cardStage !== v.id ? <em> | แก้บันทึกเดิม {cardStage}</em> : isNow && <em> | ขั้นถัดไป</em>}
                   </span>
                   {date}
                   {edit}
@@ -844,7 +845,7 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   const code = own ? v.code : p;
   // what the fields show for a stage: its note (a YES / NO is the result's buttons), its date (else today; a
   // date booked ahead, a call planned: today, as the day it happened)
-  const fields: StepFields = (s) => ({ note: p === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : s.n, date: line || !s.d || s.d > today ? today : s.d });
+  const fields: StepFields = (s) => ({ note: p === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : shown(s.n), date: line || !s.d || s.d > today ? today : s.d });
   // the stage as the card opened it (a change by someone else meanwhile is asked about on saving; one
   // while nothing was typed, such as the QUOTATION note a revision rewrites, is followed: lib/stepEditor)
   const [ed, setEd] = useState<StepEd>(() => {
@@ -867,9 +868,9 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   const done = useRef(false);
   const save = (quiet = false) => {
     const now = stepOf(e.sales, d.id, p);
-    if (stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${now.n || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`)) return;
+    if (stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${shown(now.n) || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`)) return;
     done.current = true;
-    const val = { d: date, n: p === DEAL_STAGE && !note.trim() && /^(yes|no)$/i.test(init.n.trim()) ? init.n : note };
+    const val = { d: date, n: p === DEAL_STAGE && !note.trim() && /^(yes|no)$/i.test(init.n.trim()) ? init.n : savedOf(note, init.n) };
     // a PAY step's date is the received date of its documents: a checked line is asked about first
     askPay(e, { d, after: previewOf.step(e.sales, d.id, p, val), kind: 'edit', title: `บันทึก ${code}`, verb: 'บันทึก', run: () => {
       const was = closeReady(e.sales, d, today);
@@ -877,7 +878,7 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
       if (quiet) return;
       const r = dealResult(e.sales, d);
       if (p === DEAL_STAGE && (r === 'YES' || r === 'NO')) acts.afterResult(d, was);
-      else acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว · ${dmTh(date)}`);
+      else acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว | ${dmTh(date)}`);
       onDone();
     } });
   };
@@ -913,16 +914,16 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
     <>
       {p === DEAL_STAGE && <ResultBig d={d} st={st} date={date} onPick={() => ((done.current = true), follow(true))} />}
       {line && line.status !== 'paid' && (
-        <p className="sl-tl-plan">แผน {line.line.amt != null ? fmtMoney(line.amt) + ' บาท' : 'ยังไม่ใส่ยอด'}{lineMeta(line.line) ? ' · ' + lineMeta(line.line) : ''}</p>
+        <p className="sl-tl-plan">แผน {line.line.amt != null ? fmtMoney(line.amt) + ' บาท' : 'ยังไม่ใส่ยอด'}{lineMeta(line.line) ? ' | ' + lineMeta(line.line) : ''}</p>
       )}
       {own && v.short != null && e.can('view.money') && (
         <p className="sl-tl-plan">
           {dealMoney(S, d).actual == null
-            ? `ยังไม่มียอดที่รับ (Actual) · ค้างรับ ${fmtMoney(v.short)} บาท · แนบใบเสร็จ หรือใส่ยอด Actual ที่แถบด้านบนถ้ารับครบแล้ว`
-            : `ยังค้างรับ ${fmtMoney(v.short)} บาท · แนบใบเสร็จของส่วนที่เหลือ หรือพิมพ์โน้ตถ้าตกลงลดยอดแล้ว`}
+            ? `ยังไม่มียอดที่รับ (Actual) | ค้างรับ ${fmtMoney(v.short)} บาท | แนบใบเสร็จ หรือใส่ยอด Actual ที่แถบด้านบนถ้ารับครบแล้ว`
+            : `ยังค้างรับ ${fmtMoney(v.short)} บาท | แนบใบเสร็จของส่วนที่เหลือ หรือพิมพ์โน้ตถ้าตกลงลดยอดแล้ว`}
         </p>
       )}
-      {!own && <p className="sl-tl-plan">บันทึกเดิมที่ {p}{OLD_TH[p] ? ' ' + OLD_TH[p] : ''} · แก้ที่เดิม ยังอยู่ในขั้น {v.code}</p>}
+      {!own && <p className="sl-tl-plan">บันทึกเดิมที่ {p}{OLD_TH[p] ? ' ' + OLD_TH[p] : ''} | แก้ที่เดิม ยังอยู่ในขั้น {v.code}</p>}
       <div className="sl-fgrid" onFocus={onHold}>
         <span style={labelCol}>
           วันที่{planned && init.d ? ` (นัดไว้ ${dmTh(init.d)})` : ''}
@@ -958,7 +959,7 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
             <small>
               <span className="oa-wide">ลากไฟล์มาวาง หรือกดเลือกไฟล์</span>
               <span className="oa-narrow">ถ่ายรูปหรือเลือกไฟล์</span>
-              {' · '}
+              {' | '}
               {v.kind !== 'quote' ? 'นับเงินที่เข้าบัญชีจริง (หลังหัก ณ ที่จ่าย)' : qt && fc != null ? `ยอดใหม่จะแทน Forecast ${fmtMoney(fc)}` : 'ยอดในใบนี้เป็น Forecast ของงาน'}
             </small>
           </span>
@@ -1045,15 +1046,15 @@ function PlanRead({ d, recv, attach }: { d: Deal; recv: string; attach: Attach }
       <div className="sl-pc-h">
         <h3 id="dp-plan">แผนการชำระเงิน</h3>
         {!ro && <button type="button" className="lnk" onClick={edit}>แก้ไขแผน</button>}
-        <span className="sl-pc-s">{P.n} งวด · รวม {fmtMoney(P.total)} บาท · <span className={P.diff ? 't-warn' : ''}>{diffText(P)}</span></span>
+        <span className="sl-pc-s">{P.n} งวด | รวม {fmtMoney(P.total)} บาท | <span className={P.diff ? 't-warn' : ''}>{diffText(P)}</span></span>
       </div>
       {won ? (
         <div className="sl-pc-p">
           <span className="sl-pb" role="img" aria-label={`รับแล้ว ${pct}% ของแผน`}><i style={{ width: pct + '%' }} /></span>
           <span>
-            รับแล้ว <b>{fmtMoney(P.got) || '0'}</b> · {P.left ? <>ค้าง <b>{fmtMoney(P.left)}</b></> : <span className="t-ok">รับครบทุกงวด</span>}
-            {over > 0 && <> · <span className="t-warn">รับเกินแผน {fmtMoney(over)}</span></>}
-            {P.late.length > 0 && <> · <span className="t-bad">เลยกำหนด {P.late.length} งวด</span></>}
+            รับแล้ว <b>{fmtMoney(P.got) || '0'}</b> | {P.left ? <>ค้าง <b>{fmtMoney(P.left)}</b></> : <span className="t-ok">รับครบทุกงวด</span>}
+            {over > 0 && <> | <span className="t-warn">รับเกินแผน {fmtMoney(over)}</span></>}
+            {P.late.length > 0 && <> | <span className="t-bad">เลยกำหนด {P.late.length} งวด</span></>}
             {planCheckWords(chk) && <span className="mc-pc-n">{planCheckWords(chk)}</span>}
           </span>
         </div>
@@ -1061,7 +1062,7 @@ function PlanRead({ d, recv, attach }: { d: Deal; recv: string; attach: Attach }
         <p className="sl-pc-note">แผนที่พิมพ์ไว้ก่อนได้งาน วันครบกำหนดแบบ “หลังได้งาน” จะเป็นวันที่จริงเมื่อบันทึก YES ที่ CLOSE</p>
       )}
       {won && <PlanYears S={S} d={d} today={today} />}
-      {canResplit && <p className="sl-pc-x">Forecast ตอนนี้ {fmtMoney(P.base)} บาท · <button type="button" className="lnk" onClick={resplit}>ปรับยอดงวดที่ยังไม่ได้รับตาม %</button></p>}
+      {canResplit && <p className="sl-pc-x">Forecast ตอนนี้ {fmtMoney(P.base)} บาท | <button type="button" className="lnk" onClick={resplit}>ปรับยอดงวดที่ยังไม่ได้รับตาม %</button></p>}
       <div className="sl-pt" role="table" aria-label="งวดการชำระ">
         <div className="sl-pr ph" role="row">
           <span role="columnheader">งวด</span><span role="columnheader" className="r">ยอด (บาท)</span><span role="columnheader">ครบกำหนด</span><span role="columnheader">วิธีชำระ</span><span role="columnheader">สถานะ</span>
@@ -1184,17 +1185,17 @@ function RecvForm({ d, l, attach }: { d: Deal; l: LineView; attach: Attach }) {
   };
   return (
     <div className="sl-rf" role="group" aria-label={'บันทึกรับเงิน ' + l.code} ref={box} onKeyDown={(ev) => ev.key === 'Escape' && (ev.stopPropagation(), set({ dpPlan: '' }))}>
-      <div className="sl-rf-h"><b>บันทึกรับเงิน {l.code}</b><span>แผน {fmtMoney(l.amt)} บาท{l.due ? ' · ครบกำหนด ' + isoTh(l.due) : ''}</span></div>
+      <div className="sl-rf-h"><b>บันทึกรับเงิน {l.code}</b><span>แผน {fmtMoney(l.amt)} บาท{l.due ? ' | ครบกำหนด ' + isoTh(l.due) : ''}</span></div>
       <div className="sl-rf-g">
         <span style={labelCol}>วันที่รับ<DateChip value={date} onChange={setDate} label="วันที่รับ" /></span>
         <label style={labelCol}>ยอดที่รับ (บาท)<input className="fld num" value={amt} inputMode="decimal" onChange={(ev) => setAmt(ev.target.value)} aria-invalid={!ok} /></label>
         <SelField style={labelCol} text="วิธีชำระ" value={how} onChange={(v) => setHow(v as PayHow)} options={HOWS.map((k) => ({ v: k, label: HOW_TH[k] }))} />
       </div>
       {got === undefined && <span className="t-bad" role="alert" style={{ fontSize: 12 }}>อ่านยอดไม่ได้ พิมพ์ตัวเลขเดียว เช่น 53,500</span>}
-      {pastFc && <span className="t-warn" role="status" style={{ fontSize: 12 }}>{overWords(acAfter, fc!, 'Forecast')} · ตรวจยอดก่อนบันทึก ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”</span>}
+      {pastFc && <span className="t-warn" role="status" style={{ fontSize: 12 }}>{overWords(acAfter, fc!, 'Forecast')} | ตรวจยอดก่อนบันทึก ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”</span>}
       {short > 0 && (
         <div className="sl-rf-short">
-          <p>รับน้อยกว่าแผน {fmtMoney(short)} บาท{wht ? ` · เท่ากับหัก ณ ที่จ่าย ${wht}% ของ ${fmtMoney(Math.round(l.amt / 1.07))} (ก่อน VAT)` : ''}</p>
+          <p>รับน้อยกว่าแผน {fmtMoney(short)} บาท{wht ? ` | เท่ากับหัก ณ ที่จ่าย ${wht}% ของ ${fmtMoney(Math.round(l.amt / 1.07))} (ก่อน VAT)` : ''}</p>
           <label className="hv-tx"><input type="radio" name={'rs-' + l.stage} checked={fullOn} onChange={() => setFull(true)} /> ถือว่ารับครบงวดนี้</label>
           <label className="hv-tx"><input type="radio" name={'rs-' + l.stage} checked={!fullOn} onChange={() => setFull(false)} /> ยังค้าง {fmtMoney(short)} บาท</label>
         </div>
@@ -1299,7 +1300,7 @@ function PlanEditor({ d, attach }: { d: Deal; attach: Attach }) {
     const run = () => {
       const { kept } = e.setPlan(d.id, lines);
       set({ dpPlan: '' });
-      acts.say(`บันทึกแผนชำระแล้ว · ${lines.length} งวด · รวม ${fmtMoney(sum)} บาท${kept.length ? ' · เก็บงวดที่รับแล้ว ' + kept.join(', ') + ' ไว้' : ''}`);
+      acts.say(`บันทึกแผนชำระแล้ว | ${lines.length} งวด | รวม ${fmtMoney(sum)} บาท${kept.length ? ' | เก็บงวดที่รับแล้ว ' + kept.join(', ') + ' ไว้' : ''}`);
     };
     // the plan as it will be: money received by hand at the planned amount moves with it, and a deal's
     // first plan takes its received money from its documents or typed Actual to its stages; a checked line
@@ -1319,7 +1320,7 @@ function PlanEditor({ d, attach }: { d: Deal; attach: Attach }) {
     <section ref={ref} className="dp-card sl-plan editing" aria-labelledby="dp-plan" onKeyDown={(ev) => ev.key === 'Escape' && (ev.stopPropagation(), set({ dpPlan: '' }))}>
       <div className="sl-pc-h">
         <h3 id="dp-plan">{P ? 'แก้ไขแผนชำระ' : 'ตั้งแผนชำระ'}</h3>
-        <span className="sl-pc-s r">พิมพ์ไว้ก่อนได้ · ยอดที่รับจริงมาจากใบเสร็จ หรือปุ่ม “รับเงินแล้ว”</span>
+        <span className="sl-pc-s r">พิมพ์ไว้ก่อนได้ | ยอดที่รับจริงมาจากใบเสร็จ หรือปุ่ม “รับเงินแล้ว”</span>
       </div>
       <div className="sl-pq" role="group" aria-label="ตั้งเร็ว">
         <span className="sl-pq-l">จำนวนงวด</span>
@@ -1344,7 +1345,7 @@ function PlanEditor({ d, attach }: { d: Deal; attach: Attach }) {
           {typedTotal == null ? (
             <>
               Forecast {fmtMoney(m.forecast)}{m.fcDoc?.docNo ? ` (${m.fcDoc.docNo})` : ''}
-              {rec > 0 && ` · รับแล้ว ${fmtMoney(rec)}`} · <button type="button" className="lnk" onClick={() => setTypedTotal(fmtMoney(m.forecast))}>พิมพ์ยอดรวมเอง</button>
+              {rec > 0 && ` | รับแล้ว ${fmtMoney(rec)}`} | <button type="button" className="lnk" onClick={() => setTypedTotal(fmtMoney(m.forecast))}>พิมพ์ยอดรวมเอง</button>
             </>
           ) : (
             <span className="sl-pq-tot">
@@ -1420,7 +1421,7 @@ function PlanEditor({ d, attach }: { d: Deal; attach: Attach }) {
       {stays.length > 0 && <p className="sl-pc-x">{stays.join(', ')} มีข้อมูลบันทึกไว้ จะยังแสดงในขั้นตอน ไม่นับเป็นงวด</p>}
       <div className="sl-pe-f">
         {n < PLAN_MAX ? <button type="button" className="lnk" onClick={() => layout(n + 1, [...shares, shares.length ? shares[shares.length - 1] : 1])}>เพิ่มงวด</button> : <span />}
-        <span>รวม <b>{fmtMoney(sum) || '0'}</b> บาท · <span className={diff ? 't-warn' : 't-ok'}>{diff == null ? 'ยังไม่มี Forecast' : diff === 0 ? 'เท่ากับ Forecast' : diff < 0 ? `น้อยกว่า Forecast ${fmtMoney(-diff)}` : `มากกว่า Forecast ${fmtMoney(diff)}`}</span></span>
+        <span>รวม <b>{fmtMoney(sum) || '0'}</b> บาท | <span className={diff ? 't-warn' : 't-ok'}>{diff == null ? 'ยังไม่มี Forecast' : diff === 0 ? 'เท่ากับ Forecast' : diff < 0 ? `น้อยกว่า Forecast ${fmtMoney(-diff)}` : `มากกว่า Forecast ${fmtMoney(diff)}`}</span></span>
       </div>
       {err && <span className="t-bad" role="alert" style={{ fontSize: 13 }}>{err}</span>}
       <div className="sl-pe-a">
@@ -1456,7 +1457,7 @@ function OtherDocs({ d, attach }: { d: Deal; attach: Attach }) {
 
 /** Contact details, the linked company, the หมวด, SOURCE and the year: folded by default. (The job's services
  *  are in the panel's header: DealSvcRow.) */
-export function ContactCard({ d, ro, title = 'ข้อมูลติดต่อ · หมวด / SOURCE', startOpen = false }: { d: Deal; ro: boolean; title?: string; startOpen?: boolean }) {
+export function ContactCard({ d, ro, title = 'ข้อมูลติดต่อ | หมวด / SOURCE', startOpen = false }: { d: Deal; ro: boolean; title?: string; startOpen?: boolean }) {
   const { engine: e } = useApp();
   const acts = useSalesActs();
   // (startOpen: the card's body is open at first, as a test of its controls needs it)
@@ -1489,9 +1490,9 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
   // the tracker's years (the year picker's list: every year with deals, this year ±1) and the job's own
   const years = yearOptions(Object.values(S.deals), d.year, beYear());
   // why ปีของงาน cannot be changed here (a viewer, or an account whose edits cover its own work only)
-  const yearWhy = e.can('edit.deal') ? `งานนี้ของ ${d.resp || 'ไม่มีผู้รับผิดชอบ'} · บัญชีของคุณแก้ได้เฉพาะงานของตัวเอง` : 'บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้';
+  const yearWhy = e.can('edit.deal') ? `งานนี้ของ ${d.resp || 'ไม่มีผู้รับผิดชอบ'} | บัญชีของคุณแก้ได้เฉพาะงานของตัวเอง` : 'บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้';
   const lc = lastContactInfo(S, d, todayISO());
-  const sum = [contactSummary(e, d), d.section, ...d.source.filter((x) => x !== d.section)].filter(Boolean).join(' · ') || 'ยังไม่มีข้อมูล';
+  const sum = [contactSummary(e, d), d.section, ...d.source.filter((x) => x !== d.section)].filter(Boolean).join(' | ') || 'ยังไม่มีข้อมูล';
   // (an account that may edit the deal but not the contacts types the contact here, as before)
   const typedOnly = typedFieldsOnly(e, d, ro);
   const chips = (k: 'source', all: string[]) =>
@@ -1558,7 +1559,7 @@ function HistoryCard({ d }: { d: Deal }) {
     <section className="dp-card" aria-labelledby="dp-hist">
       <div className="sl-acc">
         <h3 id="dp-hist">ประวัติการแก้ไข</h3>
-        <small>{log.length ? `${log.length} รายการ · ล่าสุด ${dtTh(log[0].at)}` : 'ยังไม่มี'}</small>
+        <small>{log.length ? `${log.length} รายการ | ล่าสุด ${dtTh(log[0].at)}` : 'ยังไม่มี'}</small>
         {log.length > 0 && <button type="button" className="lnk" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'ซ่อน' : 'แสดง'}</button>}
       </div>
       {open && (
@@ -1566,7 +1567,7 @@ function HistoryCard({ d }: { d: Deal }) {
           {log.slice(0, 50).map((l) => (
             <li key={l.id}>
               <span className="t-meta">{dtTh(l.at)}</span>
-              <span>{l.by || 'ไม่ระบุชื่อ'} {l.action}{l.detail ? <span className="t-sec"> · {l.detail.replace(/\s*\u2192\s*/g, ' เป็น ')}</span> : null}</span>
+              <span>{l.by || 'ไม่ระบุชื่อ'} {l.action}{l.detail ? <span className="t-sec"> | {shown(l.detail).replace(/\s*\u2192\s*/g, ' เป็น ')}</span> : null}</span>
             </li>
           ))}
         </ul>

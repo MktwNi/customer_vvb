@@ -61,10 +61,10 @@ describe('the services of two jobs', () => {
     expect(surelyOther([], [])).toBe(false);
   });
   it('names a job with its services where two jobs of one company must be told apart', () => {
-    expect(withSvc('ทองมงคล', ['CFP'])).toBe('ทองมงคล · CFP');
+    expect(withSvc('ทองมงคล', ['CFP'])).toBe('ทองมงคล | CFP');
     expect(withSvc('ทองมงคล', [])).toBe('ทองมงคล');
     const s = emptySales();
-    expect(jobName(deal(s, 'a', { service: ['CFO', 'LESS'] }))).toBe('ทองมงคล · CFO, LESS');
+    expect(jobName(deal(s, 'a', { service: ['CFO', 'LESS'] }))).toBe('ทองมงคล | CFO, LESS');
     expect(jobName(deal(s, 'b'))).toBe('ทองมงคล');
   });
 });
@@ -299,7 +299,7 @@ describe('counting with several jobs of one company', () => {
     deal(s, 'y1', { gid: 27, client: 'บริษัท ข', jobStatus: 'closed' });
     deal(s, 'y2', { gid: 27, client: 'บริษัท ข', jobStatus: 'closed' });
     expect(workTally(s, Object.values(s.deals))).toMatchObject({ jobs: 7, worked: 1, lost: 1, noResult: 1 });
-    expect(closedMeta(workTally(s, Object.values(s.deals)), '')).toBe('นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว · ไม่ได้งาน 1 บริษัท · ยังไม่มีผล 1 บริษัท · เปิดกลับได้');
+    expect(closedMeta(workTally(s, Object.values(s.deals)), '')).toBe('นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว | ไม่ได้งาน 1 บริษัท | ยังไม่มีผล 1 บริษัท | เปิดกลับได้');
   });
   it('a joint quotation\'s header is not a company of its own', () => {
     const s = emptySales();

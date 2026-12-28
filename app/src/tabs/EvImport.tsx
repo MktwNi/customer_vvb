@@ -149,7 +149,7 @@ export function ImportPanel({ run, price, others, onClose, onDone }: {
           {busy && <p className="ev-sf-hint" role="status">กำลังอ่านไฟล์…</p>}
           {got && !busy && (
             <p className="ev-sf-hint" role="status">
-              <b className="ev-nm">{got.file}</b> · {fmtN(Math.max(0, got.grid.length - head - 1))} แถว{heads.length ? ` · หัวคอลัมน์อยู่แถว ${got.grid[head].rowNo}` : ''}
+              <b className="ev-nm">{got.file}</b> | {fmtN(Math.max(0, got.grid.length - head - 1))} แถว{heads.length ? ` | หัวคอลัมน์อยู่แถว ${got.grid[head].rowNo}` : ''}
             </p>
           )}
           {got && got.sheets.length > 1 && (
@@ -175,7 +175,7 @@ export function ImportPanel({ run, price, others, onClose, onDone }: {
                     <div className="ev-map-v">
                       <select id={'evi-c-' + f.k} className="fld" value={i === undefined ? '' : String(i)} onChange={(ev) => setCol(f.k, ev.target.value)}>
                         <option value="">ไม่ใช้</option>
-                        {heads.map((h, j) => (h.trim() ? <option key={j} value={j}>{colName(j)} · {h.trim().slice(0, 60)}</option> : null))}
+                        {heads.map((h, j) => (h.trim() ? <option key={j} value={j}>{colName(j)} | {h.trim().slice(0, 60)}</option> : null))}
                       </select>
                       {ex && <small className="ev-t2">เช่น {ex.slice(0, 60)}</small>}
                     </div>
@@ -199,8 +199,8 @@ export function ImportPanel({ run, price, others, onClose, onDone }: {
                 {plan.length > 0 && (
                   <p className="ev-sf-hint">
                     จะเพิ่มเป็น {fmtN(plan.length)} รายการผู้จ่ายเงิน
-                    {cos > 0 && ` · บริษัท ${fmtN(cos)} รายการ`}
-                    {alone > 0 && ` · จ่ายเอง ${fmtN(alone)} คน`}
+                    {cos > 0 && ` | บริษัท ${fmtN(cos)} รายการ`}
+                    {alone > 0 && ` | จ่ายเอง ${fmtN(alone)} คน`}
                     {' '}สถานะ สมัครแล้ว ยอดตามราคาปกติ {fmtN(price)} บาทต่อคน แก้การชำระเงินทีละรายการได้ภายหลัง
                   </p>
                 )}
@@ -208,7 +208,7 @@ export function ImportPanel({ run, price, others, onClose, onDone }: {
                 {c.bad > 0 && <p className="ev-sf-hint">แถวที่ข้อมูลไม่พอจะไม่ถูกนำเข้า แก้ในไฟล์แล้วนำเข้าอีกครั้งได้ คนที่นำเข้าแล้วจะถูกข้ามให้เอง</p>}
                 <ul className="ev-imp-list">
                   {shown.slice(0, SHOW).map((r) => {
-                    const contact = [r.phone, r.email].filter(Boolean).join(' · ');
+                    const contact = [r.phone, r.email].filter(Boolean).join(' | ');
                     return (
                       <li key={r.line} className={'ev-imp-r ' + r.st}>
                         <span className="ev-grow">
@@ -216,7 +216,7 @@ export function ImportPanel({ run, price, others, onClose, onDone }: {
                             <small className="ev-imp-line">แถว {r.line}</small>
                             {r.name ? (r.pre ? `${r.pre} ${r.name}` : r.name) : 'ไม่มีชื่อ'}
                           </span>
-                          <small className="ev-t2">{[contact, r.company || 'จ่ายเอง'].filter(Boolean).join(' · ')}</small>
+                          <small className="ev-t2">{[contact, r.company || 'จ่ายเอง'].filter(Boolean).join(' | ')}</small>
                           {r.why && <small className={'ev-t2' + (r.st === 'bad' ? ' ev-need' : '')}>{r.why}</small>}
                         </span>
                         <Status kind={ST[r.st][0]}>{ST[r.st][1]}</Status>

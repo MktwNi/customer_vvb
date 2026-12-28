@@ -51,6 +51,7 @@ import { followedBatch, followedMenuWords } from '../lib/bulk';
 import { dupRows, dupTitle, named, rowsPerCo, svcText } from '../lib/jobs';
 import { JobSvc } from '../components/SvcChips';
 import { jobName } from '../lib/salesUi';
+import { savedOf, shown } from '../lib/sep';
 import { MissBadge } from '../components/WonDocs';
 
 // the shared dialog (components/Dialog.tsx); kept importable from here for older callers
@@ -137,7 +138,7 @@ export function Sales() {
     // four tabs fit a phone's row: the first reads "ตาราง" there
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
     ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
-    ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน · เปิดกลับได้ · ยอดยังนับในสรุปปี'],
+    ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
   ];
   // Cashflow is for an account that may see it (ดู Cashflow): without it the tab goes, and a remembered
@@ -150,7 +151,7 @@ export function Sales() {
     <>
       <PageHead
         title="Sales Tracker"
-        sub="ตารางติดตามสถานะการขาย · ทั้งทีมเห็นข้อมูลเดียวกัน"
+        sub="ตารางติดตามสถานะการขาย | ทั้งทีมเห็นข้อมูลเดียวกัน"
         right={
           <div className="sl-ph-r">
             {/* the year picks the table (and สรุปผู้บริหาร, ปิดงาน and history follow it); a date range goes
@@ -235,7 +236,7 @@ function DocsHeldNote() {
   return (
     <div className="doc-held" role="status">
       <p className="doc-held-h">
-        ไฟล์ที่แนบ {fmtN(n)} ไฟล์ยังเก็บอยู่ในเบราว์เซอร์นี้ ยังไม่ขึ้น Drive ของทีม · ไฟล์ไม่หาย และจะอัปโหลดให้เองภายใน 2 นาทีหลังสคริปต์ของทีมพร้อม ขณะเปิดเว็บนี้ในเบราว์เซอร์นี้ (รีเฟรชหน้าเว็บเพื่อส่งทันที)
+        ไฟล์ที่แนบ {fmtN(n)} ไฟล์ยังเก็บอยู่ในเบราว์เซอร์นี้ ยังไม่ขึ้น Drive ของทีม | ไฟล์ไม่หาย และจะอัปโหลดให้เองภายใน 2 นาทีหลังสคริปต์ของทีมพร้อม ขณะเปิดเว็บนี้ในเบราว์เซอร์นี้ (รีเฟรชหน้าเว็บเพื่อส่งทันที)
       </p>
       <p>ระหว่างนี้อย่าล้างข้อมูลการท่องเว็บ อย่าลบหรือเปลี่ยนไฟล์ที่แนบ และถ้าออกจากระบบ อย่าเลือก “ลบรายการที่ยังไม่ได้ส่งด้วย”</p>
       <p>
@@ -267,7 +268,7 @@ function DocsWaitNote() {
     <div className="doc-wait" role="status">
       <div className="doc-wait-t">
         <p className="doc-wait-h">ไฟล์ที่แนบ {fmtN(w.n)} ไฟล์ยังรอขึ้น Drive ของทีม</p>
-        <p>ไฟล์ไม่หาย ยังเก็บอยู่ในเบราว์เซอร์นี้ · {next}</p>
+        <p>ไฟล์ไม่หาย ยังเก็บอยู่ในเบราว์เซอร์นี้ | {next}</p>
         <p className="doc-wait-why">ครั้งล่าสุดส่งไม่ผ่าน: {w.why}</p>
       </div>
       <button type="button" className="btn xs" disabled={w.busy} onClick={() => void e.retryDocsNow()}>
@@ -394,7 +395,7 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
           `เชื่อมกับบริษัทในทะเบียน ${fmtN(r.linked)} ราย`,
           r.ambiguous ? `${fmtN(r.ambiguous)} รายมีบริษัทชื่อเดียวกันหลายแห่ง ยังไม่ได้เชื่อม เปิดรายการแล้วเลือกบริษัทเอง` : '',
           r.inexact ? `${fmtN(r.inexact)} รายการมีจำนวนเงินที่ไม่ใช่ตัวเลขล้วน (เช่น ช่วงราคา) ใช้ค่าต่ำสุด และเก็บข้อความเดิมไว้ในประวัติ ตรวจอีกครั้ง` : '',
-        ].filter(Boolean).join(' · '),
+        ].filter(Boolean).join(' | '),
       });
     } catch (err) {
       setImp({ msg: 'นำเข้าไม่สำเร็จ: ' + ((err as Error)?.message || err), err: true });
@@ -424,20 +425,20 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
           )}
           {ui.slView === 'cash' && (
             <button role="menuitem" className="menu-i" onClick={() => { close(); set({ slCashCsv: true }); }}>
-              ส่งออก CSV · Cashflow ปี {year}
+              ส่งออก CSV | Cashflow ปี {year}
               <small>รายงวด หรือสรุปรายเดือน / รายไตรมาส</small>
             </button>
           )}
           {closed && work ? (
             <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportClosedCsv(year, closed.deals, closed.attr); }}>
-              ส่งออก CSV · งานที่ปิดแล้ว
+              ส่งออก CSV | งานที่ปิดแล้ว
               <small>{closedExportSub(work)}</small>
             </button>
           ) : (
             <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv(year, deals); }}>
               {/* the table's filters apply (also when another tab is open): say so */}
               ส่งออก CSV
-              <small>{deals.length < yearTotal ? `${fmtN(deals.length)} จาก ${fmtN(yearTotal)} รายการ ตามตัวกรอง` : `ทั้งตาราง ${fmtN(yearTotal)} รายการ · เปิดใน Excel`}</small>
+              <small>{deals.length < yearTotal ? `${fmtN(deals.length)} จาก ${fmtN(yearTotal)} รายการ ตามตัวกรอง` : `ทั้งตาราง ${fmtN(yearTotal)} รายการ | เปิดใน Excel`}</small>
             </button>
           )}
           {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); fileRef.current?.click(); }}>นำเข้าจาก Sales Tracker เดิม<small>ไฟล์สำรอง JSON หรือ CSV / Excel</small></button>}
@@ -511,7 +512,7 @@ function ListsModal({ onClose }: { onClose: () => void }) {
   return (
     // its fields only add to the lists: focus the dialog (a phone would pop its keyboard up for a field)
     <Modal title="จัดการรายการ" onClose={onClose} width={640} focus="dialog">
-      {box('sections', 'หมวด (ช่องทางที่ได้ลูกค้า)', 'กลุ่มแถวในตาราง แต่ละงานอยู่ในหมวดเดียว ตามช่องทางที่ได้ลูกค้ามา · กดที่ชื่อหมวดเพื่อเปลี่ยนชื่อ')}
+      {box('sections', 'หมวด (ช่องทางที่ได้ลูกค้า)', 'กลุ่มแถวในตาราง แต่ละงานอยู่ในหมวดเดียว ตามช่องทางที่ได้ลูกค้ามา | กดที่ชื่อหมวดเพื่อเปลี่ยนชื่อ')}
       {box('sources', 'SOURCE (ช่องทาง)', 'ติ๊กได้หลายช่องต่อหนึ่งลูกค้า ใช้ในกราฟและอัตราได้งานตามช่องทาง')}
       {box('services', 'บริการ (Services)', 'บริการของงาน เช่น CFO CFP T-VER ใช้ในหน้าต่างส่งเข้า Sales Tracker ป้ายใต้ชื่อลูกค้า และตัวกรอง “บริการ”')}
     </Modal>
@@ -649,13 +650,13 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
   const m = (n: number) => fmtMoney(Math.round(n)) || '0';
   const pct = st.forecast > 0 ? Math.round((st.actual / st.forecast) * 100) : null;
   const words = date ? BASIS_TH[date.basis] : null;
-  const label = date && words ? <>Forecast รวม · {words.short} <span className="sl-kpi-r">{rangeTh(date.r, { dropYear: year })}</span></> : `Forecast รวม · ปี ${year}`;
-  const title = date && words ? `นับเฉพาะงานตามตัวกรอง · ${words.sent} ${rangeTh(date.r)} · ตัวเลขเป็นยอดเต็มของแต่ละงาน` : undefined;
+  const label = date && words ? <>Forecast รวม | {words.short} <span className="sl-kpi-r">{rangeTh(date.r, { dropYear: year })}</span></> : `Forecast รวม | ปี ${year}`;
+  const title = date && words ? `นับเฉพาะงานตามตัวกรอง | ${words.sent} ${rangeTh(date.r)} | ตัวเลขเป็นยอดเต็มของแต่ละงาน` : undefined;
   const got = date?.basis === 'paid' ? receivedIn(S, all, date.r, today, attr) : null;
   const owed = date?.basis === 'due' ? owedIn(S, all, date.r, today, attr) : null;
   return (
     <div className="kpis sl-kpis">
-      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<>งานเปิด <b>{m(fcOpen)}</b> · ปิดแล้ว <b>{m(fcClosed)}</b></>} />
+      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(fcClosed)}</b></>} />
       <Kpi
         label="Actual รวม"
         value={m(st.actual)}
@@ -663,7 +664,7 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
         zero={!st.actual}
         foot={
           got != null ? (
-            <>รับในช่วงนี้ <b>{m(got)}</b>{st.forecast > 0 && got > 0 ? <> · {Math.round((got / st.forecast) * 100)}% ของ Forecast</> : null}</>
+            <>รับในช่วงนี้ <b>{m(got)}</b>{st.forecast > 0 && got > 0 ? <> | {Math.round((got / st.forecast) * 100)}% ของ Forecast</> : null}</>
           ) : pct != null ? (
             <><b className="ok">{pct}%</b> ของ Forecast</>
           ) : (
@@ -689,7 +690,7 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
           </span>
         }
       />
-      <Kpi label="อัตราได้งาน" value={st.decided ? st.winRate : '—'} unit={st.decided ? '%' : undefined} zero={!st.decided} foot={`ได้ ${fmtN(st.yes)} · ไม่ได้ ${fmtN(st.no)}`} />
+      <Kpi label="อัตราได้งาน" value={st.decided ? st.winRate : '—'} unit={st.decided ? '%' : undefined} zero={!st.decided} foot={`ได้ ${fmtN(st.yes)} | ไม่ได้ ${fmtN(st.no)}`} />
     </div>
   );
 }
@@ -930,11 +931,11 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
       <div className="card sl-empty-card">
         <span className="card-t">ยังไม่มีลูกค้าในตารางปี {ui.slYear}</span>
         <span className="t-sec" style={{ lineHeight: 1.7 }}>
-          {ro ? 'เมื่อทีมเพิ่มลูกค้า รายการจะแสดงที่นี่' : <>กด <b>เพิ่มลูกค้า</b> เพื่อค้นหาบริษัทในทะเบียนหรือเพิ่มลูกค้าใหม่ · ถ้ามีข้อมูลใน Sales Tracker เดิม ใช้เมนู ⋯ แล้วเลือก นำเข้าจาก Sales Tracker เดิม</>}
+          {ro ? 'เมื่อทีมเพิ่มลูกค้า รายการจะแสดงที่นี่' : <>กด <b>เพิ่มลูกค้า</b> เพื่อค้นหาบริษัทในทะเบียนหรือเพิ่มลูกค้าใหม่ | ถ้ามีข้อมูลใน Sales Tracker เดิม ใช้เมนู ⋯ แล้วเลือก นำเข้าจาก Sales Tracker เดิม</>}
         </span>
         {from.length > 0 && (
           <span className="t-sec cf-elsewhere">
-            ปี {ui.slYear} มีงวดเงินจากงานปี {from.join(', ')} · <button type="button" className="lnk" onClick={() => set({ slLens: 'cash', slCollapsed: {} })}>ดูแบบเงินเข้าตามปี</button>
+            ปี {ui.slYear} มีงวดเงินจากงานปี {from.join(', ')} | <button type="button" className="lnk" onClick={() => set({ slLens: 'cash', slCollapsed: {} })}>ดูแบบเงินเข้าตามปี</button>
           </span>
         )}
       </div>
@@ -1012,12 +1013,12 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                 </th>
                 <th className="k-resp"><span className="sl-th2">ผู้รับ</span><span className="sl-th2">ผิดชอบ</span></th>
                 <th className="k-src">บริการ</th>
-                <th className="k-stage">ขั้นตอน · ถัดไป</th>
+                <th className="k-stage">ขั้นตอน | ถัดไป</th>
                 {date && date.basis !== 'contact' ? (
                   // the date the filter is about takes the column (its words in link blue)
                   <th className="k-last sl-th-basis" title={'วันที่ตามตัวกรอง: ' + BASIS_TH[date.basis].hint}>{BASIS_TH[date.basis].head}</th>
                 ) : (
-                  <th className="k-last" title="ติดต่อล่าสุด คือวันที่ติดต่อที่พิมพ์ไว้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า · เกิน 14 วันขึ้นว่า ค้าง">ติดต่อล่าสุด</th>
+                  <th className="k-last" title="ติดต่อล่าสุด คือวันที่ติดต่อที่พิมพ์ไว้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า | เกิน 14 วันขึ้นว่า ค้าง">ติดต่อล่าสุด</th>
                 )}
                 {/* one short line under it: "และ Actual" in its place once the Actual column folds into this one */}
                 {cash ? (
@@ -1091,7 +1092,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
             <span><span className="st urgent em">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
           </div>
           <p className="sl-foot">
-            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน · กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย · ใบเสนอราคาที่ QUOTATION คือ Forecast · ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual · แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
+            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
           </p>
         </>
       )}
@@ -1175,12 +1176,12 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
           {/* one line (ตารางแบบ A, owner, Dec 2569): the name, then its tags; the services have a column of their
               own, and here only where that column is folded; the last contact only where its column is */}
           <span className="sl-nm one">
-            <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client}${ctName ? ' · ผู้ติดต่อ ' + ctName : ''} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
+            <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} title={`${d.client}${ctName ? ' | ผู้ติดต่อ ' + ctName : ''} เปิดรายละเอียด`} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
             {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
             {isNew && <span className="sl-tg">ใหม่</span>}
             {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
             <span className="sl-svc-in"><SvcText d={d} /></span>
-            <span className="sl-sub-last">· {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
+            <span className="sl-sub-last">| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
           </span>
         </span>
       </th>
@@ -1286,7 +1287,7 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
   const od = overdueDays(S, d, today, t);
   const src = from === 'act' && act ? `จากบันทึกการติดต่อ (${ACT_TH[act.type]}${act.stage ? ' ที่ ' + actCode(S, act, today) : ''})` : from && from !== 'typed' ? `จากขั้น ${from}` : from === 'typed' ? 'วันที่ติดต่อที่พิมพ์ไว้' : '';
   const main = date ? dmTh(date) : '—';
-  // a contact range on: the latest contact inside it, when that is not the last one ("ในช่วงนี้ 20 ก.ย. · CONTACT")
+  // a contact range on: the latest contact inside it, when that is not the last one ("ในช่วงนี้ 20 ก.ย. | CONTACT")
   const inR = tk.date?.basis === 'contact' ? dateMatch(S, d, tk.date.r, 'contact', today) : null;
   const other = inR && inR.d !== date ? inR : null;
   const sub =
@@ -1299,7 +1300,7 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
       </span>
     )
     : <span className="sl-ago">{date ? agoTh(date, today) : 'ยังไม่ได้ติดต่อ'}</span>;
-  const rangeNote = other && tk.date ? ` · ติดต่อในช่วง ${rangeTh(tk.date.r)}: ${isoTh(other.d)} (${other.what})` : '';
+  const rangeNote = other && tk.date ? ` | ติดต่อในช่วง ${rangeTh(tk.date.r)}: ${isoTh(other.d)} (${other.what})` : '';
   const open = tk.pop === d.id;
   const btn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -1329,7 +1330,7 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         data-cpop={d.id}
-        title={`ติดต่อล่าสุด ${date ? isoTh(date) + ' · ' + src : 'ยังไม่มี'}${rangeNote} กดเพื่อแก้วันที่ติดต่อ`}
+        title={`ติดต่อล่าสุด ${date ? isoTh(date) + ' | ' + src : 'ยังไม่มี'}${rangeNote} กดเพื่อแก้วันที่ติดต่อ`}
         aria-label={`ติดต่อล่าสุด ${date ? isoTh(date) : 'ยังไม่มี'}${src ? ' (' + src + ')' : ''} แก้วันที่ติดต่อ`}
         onClick={() => tk.setPop(open ? '' : d.id)}
       >
@@ -1343,7 +1344,7 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
             <DateChip value={d.contactDate} onChange={(v) => e.updateDeal(d.id, { contactDate: v })} label="วันที่ติดต่อ" />
             {d.contactDate && <button type="button" className="quiet" onClick={() => e.updateDeal(d.id, { contactDate: '' })}>ล้าง</button>}
           </span>
-          <p>ติดต่อล่าสุดในตาราง คือวันที่นี้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า{d.contactDate > today ? ' · วันที่ในอนาคตจะนับเมื่อถึงวันนั้น' : ''}{from && from !== 'typed' ? ` · ตอนนี้${src} ${isoTh(date)}` : ''}</p>
+          <p>ติดต่อล่าสุดในตาราง คือวันที่นี้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า{d.contactDate > today ? ' | วันที่ในอนาคตจะนับเมื่อถึงวันนั้น' : ''}{from && from !== 'typed' ? ` | ตอนนี้${src} ${isoTh(date)}` : ''}</p>
         </div>
       )}
     </span>
@@ -1360,9 +1361,9 @@ function basisRel(x: BasisDate, basis: DateBasis, today: string): { text: string
 }
 /** What a basis date was, short enough for the column and the card: "PAY1" or "PAY" without its amount (the
  *  title says it). */
-const whatShort = (x: BasisDate, basis: DateBasis) => (basis === 'paid' || basis === 'due' ? x.what.split(' · ')[0] : x.what);
+const whatShort = (x: BasisDate, basis: DateBasis) => (basis === 'paid' || basis === 'due' ? x.what.split(' | ')[0] : x.what);
 /** The row's date when the date filter is about another date than contacts: read-only, the date over
- *  what it was and how long ago or until ("PAY1 · 175,000 · อีก 3 วัน"); the year only when not the table's. */
+ *  what it was and how long ago or until ("PAY1 | 175,000 | อีก 3 วัน"); the year only when not the table's. */
 function BasisCell({ d }: { d: Deal }) {
   const { S, today, date, year } = useTk();
   const x = date ? dateMatch(S, d, date.r, date.basis, today) : null;
@@ -1370,11 +1371,11 @@ function BasisCell({ d }: { d: Deal }) {
   const rel = basisRel(x, date.basis, today);
   const when = x.d.slice(0, 4) === String(+year - 543) ? dmTh(x.d) : isoTh(x.d);
   return (
-    <span className="sl-bdate" title={`${BASIS_TH[date.basis].head} ${isoTh(x.d)} · ${x.what} · ${rel.text}`}>
+    <span className="sl-bdate" title={`${BASIS_TH[date.basis].head} ${isoTh(x.d)} | ${x.what} | ${rel.text}`}>
       <span className="sl-bdate-d">{when}</span>
       <span className="sl-bdate-w">
         {date.basis === 'result' ? <span className={'st ' + (x.tone === 'ok' ? 'ok' : 'bad')}>{x.what}</span> : whatShort(x, date.basis)}
-        {' · '}
+        {' | '}
         <span className={rel.tone ? 't-' + rel.tone : undefined}>{rel.text}</span>
       </span>
     </span>
@@ -1427,7 +1428,7 @@ function FigSub({ v, onAttach }: { v: FigView; onAttach?: () => void }) {
   return (
     <small className={'sl-fig' + (onAttach ? ' has-a' : '')} title={v.title}>
       <span className="sl-fig-w">{v.word}</span>
-      {onAttach && <button type="button" className="lnk sl-fig-a" onClick={onAttach} aria-label={'แนบเอกสาร · ' + v.title}>แนบเอกสาร</button>}
+      {onAttach && <button type="button" className="lnk sl-fig-a" onClick={onAttach} aria-label={'แนบเอกสาร | ' + v.title}>แนบเอกสาร</button>}
     </small>
   );
 }
@@ -1477,7 +1478,7 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
         {v.kind === 'warn' && !P.late.length ? (
           <FigSub v={v} />
         ) : P.left ? (
-          <small className={P.late.length ? 'bad' : ''} title={`ค้างรับตามแผน ${fmtMoney(P.left)} บาท${P.late.length ? ' · เลยกำหนด ' + P.late.map((l) => l.code).join(', ') : ''}`}>ค้าง {fmtMoney(P.left)}</small>
+          <small className={P.late.length ? 'bad' : ''} title={`ค้างรับตามแผน ${fmtMoney(P.left)} บาท${P.late.length ? ' | เลยกำหนด ' + P.late.map((l) => l.code).join(', ') : ''}`}>ค้าง {fmtMoney(P.left)}</small>
         ) : (
           <small className="ok">รับครบ</small>
         )}
@@ -1497,9 +1498,9 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
   // still owed on a typed Actual: "ค้าง x", and on hover the attach, as for any typed figure
   const sub =
     v.kind === 'warn' ? <FigSub v={v} />
-    : owe && v.kind === 'typed' && att ? <FigSub v={{ ...v, word: 'ค้าง ' + fmtMoney(owed), title: `Actual พิมพ์เอง · ค้าง ${fmtMoney(owed)} บาท แนบใบเสร็จเพื่อตรวจยอด` }} onAttach={att} />
+    : owe && v.kind === 'typed' && att ? <FigSub v={{ ...v, word: 'ค้าง ' + fmtMoney(owed), title: `Actual พิมพ์เอง | ค้าง ${fmtMoney(owed)} บาท แนบใบเสร็จเพื่อตรวจยอด` }} onAttach={att} />
     : owe ? <small>ค้าง {fmtMoney(owed)}</small>
-    : o?.wht ? <small className="ok" title={`รับครบ · ส่วนที่ขาด ${fmtMoney(o.wht.short)} บาท คือหัก ณ ที่จ่าย ${o.wht.rate}%${v.title ? ' · ' + v.title : ''}`}>หัก ณ ที่จ่าย {o.wht.rate}%</small>
+    : o?.wht ? <small className="ok" title={`รับครบ | ส่วนที่ขาด ${fmtMoney(o.wht.short)} บาท คือหัก ณ ที่จ่าย ${o.wht.rate}%${v.title ? ' | ' + v.title : ''}`}>หัก ณ ที่จ่าย {o.wht.rate}%</small>
     : v.kind === 'ok' ? <FigSub v={v} />
     : r === 'YES' && m.actual != null && !ps.left.length ? <small className="ok">รับครบ</small>
     : <FigSub v={v} onAttach={att} />;
@@ -1530,7 +1531,7 @@ function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?
   return (
     <span className="sl-stw2">
       {od != null ? (
-        <Status kind="urgent" chip title={`${sv.word}${sv.sub ? ' · ' + sv.sub : ''} · ไม่ได้ติดต่อเกิน 14 วัน`}>ค้าง {fmtN(od)} วัน</Status>
+        <Status kind="urgent" chip title={`${sv.word}${sv.sub ? ' | ' + sv.sub : ''} | ไม่ได้ติดต่อเกิน 14 วัน`}>ค้าง {fmtN(od)} วัน</Status>
       ) : (
         <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
       )}
@@ -1602,13 +1603,13 @@ function RowMenu({ d }: { d: Deal }) {
               {/* a joint quotation's member holds no money: what it files is evidence (its quotation and
                   payments are the joint quotation's, "เปิดใบเสนอราคาร่วม" above) */}
               {hid ? (
-                <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'other' }))}>แนบเอกสารอื่น<small>ไม่นับยอด · ใบเสนอราคาและการชำระอยู่ที่ใบเสนอราคาร่วม</small></button>
+                <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'other' }))}>แนบเอกสารอื่น<small>ไม่นับยอด | ใบเสนอราคาและการชำระอยู่ที่ใบเสนอราคาร่วม</small></button>
               ) : (
                 <>
                   {/* each says what the document is: nothing is chosen for you */}
                   {qh ? (
                     <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'quote', revise: qh.doc.id }))}>
-                      แนบใบเสนอราคาฉบับแก้ไข<small>{qh.doc.docNo || 'ใบเสนอราคา'} · {qv!.cur ? `ตอนนี้ใช้ฉบับที่ ${qv!.cur.n}` : `ล่าสุดฉบับที่ ${qh.n}`}</small>
+                      แนบใบเสนอราคาฉบับแก้ไข<small>{qh.doc.docNo || 'ใบเสนอราคา'} | {qv!.cur ? `ตอนนี้ใช้ฉบับที่ ${qv!.cur.n}` : `ล่าสุดฉบับที่ ${qh.n}`}</small>
                     </button>
                   ) : (
                     <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'quote' }))}>แนบใบเสนอราคา<small>ยอดในใบนี้เป็น Forecast</small></button>
@@ -1616,7 +1617,7 @@ function RowMenu({ d }: { d: Deal }) {
                   {won && payNext && (
                     <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'pay', stage: payNext }))}>แนบใบเสร็จ {stepCode(tk.S, d, payNext, tk.today)}<small>นับเงินที่เข้าบัญชีจริง</small></button>
                   )}
-                  <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'other' }))}>แนบเอกสารอื่น<small>สัญญา / PO · ไม่นับยอด</small></button>
+                  <button role="menuitem" className="menu-i" onClick={pick(() => tk.attach(d, { at: 'other' }))}>แนบเอกสารอื่น<small>สัญญา / PO | ไม่นับยอด</small></button>
                 </>
               )}
               {qh && tk.e.canJoint() && canMergeFrom(tk.S, d) && (
@@ -1753,11 +1754,11 @@ function KidRows({ d, t, list: list0 }: { d: Deal; t: DealSteps; list: StepView[
         let note: ReactNode = null;
         if (v.kind === 'close' && st !== 'future' && st !== 'off' && !(isNow && !s.d)) {
           note = ro ? (
-            <span className="t-muted">{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : st === 'wait' ? s.n : ''}</span>
+            <span className="t-muted">{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : st === 'wait' ? shown(s.n) : ''}</span>
           ) : (
             <span className="sl-ynw">
               <ResultSeg d={d} state={st} />
-              <span className="sl-kcap" title={st === 'wait' ? s.n : undefined}>{st === 'yes' || st === 'no' ? 'ยังไม่ใช่การปิดงาน' : st === 'wait' ? s.n : ''}</span>
+              <span className="sl-kcap" title={st === 'wait' ? shown(s.n) : undefined}>{st === 'yes' || st === 'no' ? 'ยังไม่ใช่การปิดงาน' : st === 'wait' ? shown(s.n) : ''}</span>
             </span>
           );
         } else if (v.kind === 'close' && isNow) {
@@ -1773,26 +1774,26 @@ function KidRows({ d, t, list: list0 }: { d: Deal; t: DealSteps; list: StepView[
           // the newest line, "โทร ขอใบเสนอราคา", and "รวม 4 ครั้ง" when there are more
           const top = lines[0];
           note = (
-            <span className="sl-clamp" title={top.note}>
+            <span className="sl-clamp" title={shown(top.note)}>
               {lineWord(top) && <span className="sl-kty">{lineWord(top)}</span>}
-              {top.note || (top.kind === 'old' ? 'บันทึกเดิม ' + top.stage : '')}
+              {shown(top.note) || (top.kind === 'old' ? 'บันทึกเดิม ' + top.stage : '')}
               {lines.length > 1 && (
                 <button type="button" className="lnk sl-kn-c" aria-expanded={!!actOpen[p]} onClick={() => flip(p)} aria-label={`ดูการติดต่อทั้ง ${lines.length} ครั้งในขั้น ${v.code}`}>รวม {lines.length} ครั้ง</button>
               )}
             </span>
           );
         } else if (s.n) {
-          note = <span className={'sl-clamp' + (isAutoNote(S, d, p) ? ' auto' : '')} title={s.n}>{s.n}</span>;
+          note = <span className={'sl-clamp' + (isAutoNote(S, d, p) ? ' auto' : '')} title={shown(s.n)}>{shown(s.n)}</span>;
           // a joint quotation's member: its quotation is the joint one's
           if (hid && v.kind === 'quote') note = <span className="qt-kn">{note}<button type="button" className="lnk" onClick={() => tk.openPanel(hid)}>เปิดใบเสนอราคาร่วม</button></span>;
         } else if (v.outside === 'plan') {
           note = <span className="t-muted">ไม่อยู่ในแผนชำระแล้ว ไม่นับเป็นขั้น</span>;
         } else if (v.kind === 'pay' && st === 'future' && !won && !P && t.result !== 'NO' && v.counted) {
-          note = <span className="sl-clamp t-meta">หลังได้งาน · ตั้งแผนกี่งวด ขั้น PAY จะขึ้นตามจำนวนงวด</span>;
+          note = <span className="sl-clamp t-meta">หลังได้งาน | ตั้งแผนกี่งวด ขั้น PAY จะขึ้นตามจำนวนงวด</span>;
         } else if (isNow && !ro) {
           note = <button type="button" className="lnk" data-qa={d.id + ':' + p + ':add'} onClick={(ev) => tk.openEditor(d.id, p, ev.currentTarget)}>บันทึกวันที่และโน้ต</button>;
         }
-        if (money && v.short != null && !(!P && won && v.kind === 'pay' && isNow && !ro)) note = <span className="sl-clamp">ยังค้างรับ {fmtMoney(v.short)} บาท{s.n ? ' · ' + s.n : ''}</span>;
+        if (money && v.short != null && !(!P && won && v.kind === 'pay' && isNow && !ro)) note = <span className="sl-clamp">ยังค้างรับ {fmtMoney(v.short)} บาท{s.n ? ' | ' + shown(s.n) : ''}</span>;
         // QUOTATION with a quotation: its check status (package notify) and "แนบฉบับแก้ไข" always in view by
         // its note, the version under its figure
         // (a joint quotation's member: its quotation is the joint one; one of its own counts nowhere, เอกสารอื่น)
@@ -1852,7 +1853,7 @@ function KidRows({ d, t, list: list0 }: { d: Deal; t: DealSteps; list: StepView[
         </th>
         <td className="sl-rule" colSpan={4}>
           <span className="sl-clamp">
-            {closingRule(cv.state, P, ps, ro, cv.lead, (ids) => ids.map((x) => stepCode(S, d, x, today)).join(', '))} · <button type="button" className="lnk" onClick={() => tk.openPanel(d.id)}>รายละเอียดทั้งหมด</button>
+            {closingRule(cv.state, P, ps, ro, cv.lead, (ids) => ids.map((x) => stepCode(S, d, x, today)).join(', '))} | <button type="button" className="lnk" onClick={() => tk.openPanel(d.id)}>รายละเอียดทั้งหมด</button>
           </span>
         </td>
         <td className="k-m2" colSpan={2}>
@@ -1883,7 +1884,7 @@ function ActRow({ a, under, rail = '' }: { a: DealAct; under?: boolean; rail?: s
       <th scope="row" className="k-name">
         <span className="sl-kn"><b>{ACT_TH[a.type]}</b>{!under && a.stage && <span>{actCode(e.sales, a, today)}</span>}</span>
       </th>
-      <td className="sl-knote" colSpan={3}>{a.note ? <span className="sl-clamp" title={a.note}>{a.note}</span> : <span className="t-muted">ไม่มีโน้ต</span>}</td>
+      <td className="sl-knote" colSpan={3}>{a.note ? <span className="sl-clamp" title={shown(a.note)}>{shown(a.note)}</span> : <span className="t-muted">ไม่มีโน้ต</span>}</td>
       <td className="k-last"><span className="sl-kdate">{isoTh(a.d)}</span></td>
       <td className="k-m2" colSpan={2} />
       <td className="k-st"><span className="sl-st-m" title={'บันทึกโดย ' + (a.by || 'ไม่ระบุชื่อ')}>{a.by}</span></td>
@@ -1897,7 +1898,7 @@ function ActRow({ a, under, rail = '' }: { a: DealAct; under?: boolean; rail?: s
 }
 
 /** A line of a CONTACT / FOLLOW step under its row: a contact (ActRow), or a record (the step's own, an older
- *  stage's: "โทร · บันทึกเดิม CALL2") with "แก้ไข", which edits it where it is stored. */
+ *  stage's: "โทร | บันทึกเดิม CALL2") with "แก้ไข", which edits it where it is stored. */
 function LineRow({ d, v, l, rail = '' }: { d: Deal; v: StepView; l: SLine; rail?: string }) {
   const tk = useTk();
   if (l.kind === 'act' && l.act) return <ActRow a={l.act} under rail={rail} />;
@@ -1907,7 +1908,7 @@ function LineRow({ d, v, l, rail = '' }: { d: Deal; v: StepView; l: SLine; rail?
       <th scope="row" className="k-name">
         <span className="sl-kn"><b>{lineWord(l) || 'บันทึก'}</b><span>{l.kind === 'old' ? 'บันทึกเดิม ' + l.stage : 'ขั้น ' + v.code}</span></span>
       </th>
-      <td className="sl-knote" colSpan={3}>{l.note ? <span className="sl-clamp" title={l.note}>{l.note}</span> : <span className="t-muted">ไม่มีโน้ต</span>}</td>
+      <td className="sl-knote" colSpan={3}>{l.note ? <span className="sl-clamp" title={shown(l.note)}>{shown(l.note)}</span> : <span className="t-muted">ไม่มีโน้ต</span>}</td>
       <td className="k-last"><span className="sl-kdate">{l.d ? isoTh(l.d) : ''}</span></td>
       <td className="k-m2" colSpan={2} />
       <td className="k-st" />
@@ -1940,7 +1941,7 @@ function ActRows({ d, t }: { d: Deal; t: DealSteps }) {
           {!ro && !adding && (
             <button type="button" className="lnk" data-qa={d.id + ':act'} onClick={(ev) => tk.openEditor(d.id, '', ev.currentTarget, true)}>บันทึกการติดต่อ</button>
           )}
-          {list.length > 0 && <span className="t-meta sl-kact-o">{adding ? '' : ' · '}ขั้นที่ไม่อยู่ในขั้นตอนแล้ว {list.length} ครั้ง</span>}
+          {list.length > 0 && <span className="t-meta sl-kact-o">{adding ? '' : ' | '}ขั้นที่ไม่อยู่ในขั้นตอนแล้ว {list.length} ครั้ง</span>}
         </td>
         <td className="k-last" />
         <td className="k-m2" colSpan={2} />
@@ -1980,7 +1981,7 @@ function ActEditRow({ d, stage }: { d: Deal; stage: string }) {
   const save = () => {
     const a = f.save();
     tk.closeEditor();
-    if (a) tk.acts.say(`บันทึกการติดต่อ ${jobName(d)} แล้ว · ${ACT_TH[a.type]} ${dmTh(a.d)}${a.stage ? ' ที่ ' + actCode(tk.S, a, tk.today) : ''}`);
+    if (a) tk.acts.say(`บันทึกการติดต่อ ${jobName(d)} แล้ว | ${ACT_TH[a.type]} ${dmTh(a.d)}${a.stage ? ' ที่ ' + actCode(tk.S, a, tk.today) : ''}`);
   };
   // a click outside the row (not in a dialog it opened) leaves it, as the stage editor does
   const cancelRef = useRef(tk.closeEditor);
@@ -2019,7 +2020,7 @@ function ActEditRow({ d, stage }: { d: Deal; stage: string }) {
             placeholder="คุยอะไร ได้ข้อมูลอะไร นัดอะไรต่อ"
             aria-label="โน้ตการติดต่อ"
             aria-keyshortcuts="Enter Escape"
-            title="Enter บันทึก · Esc ยกเลิก"
+            title="Enter บันทึก | Esc ยกเลิก"
             onChange={(ev) => f.setNote(ev.target.value)}
             onKeyDown={(ev) => ev.key === 'Enter' && !ev.shiftKey && (ev.preventDefault(), save())}
           />
@@ -2041,9 +2042,9 @@ function closingRule(state: ReturnType<typeof closingView>['state'], P: ReturnTy
       case 'no':
         return <b>ผลการขายเป็น NO</b>;
       case 'plan':
-        return <b>ได้งานแล้ว · รับ {P?.paidN} จาก {P?.n} งวดตามแผน</b>;
+        return <b>ได้งานแล้ว | รับ {P?.paidN} จาก {P?.n} งวดตามแผน</b>;
       case 'pays':
-        return <b>{lead || `ได้งานแล้ว · รับชำระ ${ps.paid.length} จาก ${ps.pays.length} งวด`}</b>;
+        return <b>{lead || `ได้งานแล้ว | รับชำระ ${ps.paid.length} จาก ${ps.pays.length} งวด`}</b>;
       case 'joint':
         return <b>{lead || 'ชำระผ่านใบเสนอราคาร่วม'}</b>;
       case 'done':
@@ -2058,10 +2059,10 @@ function closingRule(state: ReturnType<typeof closingView>['state'], P: ReturnTy
     case 'no':
       return <><b>ผลการขายเป็น NO</b> ไม่ต้องติดตามต่อ กดปิดงานเพื่อย้ายไปแท็บปิดงาน (เปิดกลับได้)</>;
     case 'plan':
-      return <><b>ได้งานแล้ว · รับ {P?.paidN} จาก {P?.n} งวดตามแผน</b> รับครบทุกงวดแล้วปุ่มปิดงานจะขึ้น</>;
+      return <><b>ได้งานแล้ว | รับ {P?.paidN} จาก {P?.n} งวดตามแผน</b> รับครบทุกงวดแล้วปุ่มปิดงานจะขึ้น</>;
     case 'pays':
       // (no plan, the rest of the payment owed: its own lead, closingView)
-      return lead ? <><b>{lead}</b> แนบใบเสร็จของส่วนที่เหลือแล้วปุ่มปิดงานจะขึ้น</> : <><b>ได้งานแล้ว · รับชำระ {ps.paid.length} จาก {ps.pays.length} งวด</b> แนบเอกสาร {codes(ps.left)} แล้วปุ่มปิดงานจะขึ้น</>;
+      return lead ? <><b>{lead}</b> แนบใบเสร็จของส่วนที่เหลือแล้วปุ่มปิดงานจะขึ้น</> : <><b>ได้งานแล้ว | รับชำระ {ps.paid.length} จาก {ps.pays.length} งวด</b> แนบเอกสาร {codes(ps.left)} แล้วปุ่มปิดงานจะขึ้น</>;
     case 'joint':
       return <><b>{lead || 'ชำระผ่านใบเสนอราคาร่วม'}</b> ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม</>;
     case 'done':
@@ -2082,7 +2083,7 @@ function DocAmount({ doc, ver }: { doc: DealDoc; ver?: { text: string; title: st
   const mm = docMismatch(doc);
   return (
     <>
-      <button type="button" className="sl-amt hv-tx" onClick={() => openDocFile(e, doc)} title={`${KIND_TH[doc.kind]} ${doc.docNo}${ver ? ' ' + ver.text : ''} · ${fmtMoney(doc.amount)} บาท เปิดไฟล์`}>{fmtMoney(doc.amount)}</button>
+      <button type="button" className="sl-amt hv-tx" onClick={() => openDocFile(e, doc)} title={`${KIND_TH[doc.kind]} ${doc.docNo}${ver ? ' ' + ver.text : ''} | ${fmtMoney(doc.amount)} บาท เปิดไฟล์`}>{fmtMoney(doc.amount)}</button>
       {mm ? (
         <span className="sl-dno warn" title={`${KIND_TH[doc.kind]} ${doc.docNo}: ${mismatchText(mm.doc, mm.kept, 'ยอดที่นับ')}`}>ไม่ตรงเอกสาร</span>
       ) : ver ? (
@@ -2102,7 +2103,7 @@ function StageAmount({ fig, ver }: { fig: NonNullable<ReturnType<typeof stageFig
   const name = fig.doc.docNo || KIND_TH[fig.doc.kind];
   return (
     <>
-      <button type="button" className="sl-amt hv-tx" onClick={() => openDocFile(e, fig.doc)} title={`${fig.n} ใบรวม ${fmtMoney(fig.sum)} บาท · ล่าสุด ${name} เปิดไฟล์`}>{fmtMoney(fig.sum)}</button>
+      <button type="button" className="sl-amt hv-tx" onClick={() => openDocFile(e, fig.doc)} title={`${fig.n} ใบรวม ${fmtMoney(fig.sum)} บาท | ล่าสุด ${name} เปิดไฟล์`}>{fmtMoney(fig.sum)}</button>
       <span className="sl-dno">{name} และอีก {fig.n - 1} ใบ</span>
     </>
   );
@@ -2143,11 +2144,11 @@ function QuickPlan({ d }: { d: Deal }) {
     const r = e.quickPlan(d.id, n);
     if (!r) return;
     const amts = r.amounts.every((x) => x != null) ? r.amounts.map((x) => fmtMoney(x)).join(' + ') + ' บาท' : 'ใส่ยอดได้ที่แผนการชำระ';
-    acts.say(`ตั้งแผน ${n} งวดแล้ว · ${amts} · งวดแรกครบกำหนด 30 วันหลังได้งาน${n > 1 ? ' แล้วทุก 30 วัน' : ''}`, { ms: 8000, acts: [{ label: 'แก้ไขแผน', act: 'plan', deal: d.id, primary: true }] });
+    acts.say(`ตั้งแผน ${n} งวดแล้ว | ${amts} | งวดแรกครบกำหนด 30 วันหลังได้งาน${n > 1 ? ' แล้วทุก 30 วัน' : ''}`, { ms: 8000, acts: [{ label: 'แก้ไขแผน', act: 'plan', deal: d.id, primary: true }] });
   } });
   return (
     <span className="sl-qp">
-      <span className="sl-qp-l">ยังไม่มีแผนชำระ{m.forecast ? ` · ${m.actual ? 'เหลือ ' + fmtMoney(left) : 'จาก Forecast ' + fmtMoney(m.forecast)}` : ''}</span>
+      <span className="sl-qp-l">ยังไม่มีแผนชำระ{m.forecast ? ` | ${m.actual ? 'เหลือ ' + fmtMoney(left) : 'จาก Forecast ' + fmtMoney(m.forecast)}` : ''}</span>
       <span className="sl-qp-b">
         <button type="button" className="btn xs" onClick={() => go(1)}>1 งวด</button>
         <button type="button" className="btn xs" onClick={() => go(2)}>2 งวด 50/50</button>
@@ -2165,7 +2166,7 @@ function PayRow({ id, cls, d, v, st, isNow, won, next, nameCell, editBtn, more }
   const x = v.line!;
   const s = stepOf(S, d.id, x.stage);
   const meta = lineMeta(x.line);
-  const userNote = s.n && !isAutoNote(S, d, x.stage) ? s.n : '';
+  const userNote = s.n && !isAutoNote(S, d, x.stage) ? shown(s.n) : '';
   const acts = !won || ro || !next ? null : x.status === 'part' ? (
     <span className="sl-pk-b">
       <button type="button" className="btn xs" onClick={() => { const r = tk.e.setPayFull(d.id, x.stage, true); if (r) tk.acts.prompt(d, 'payment'); else tk.acts.say(`ถือว่ารับครบ ${x.code} แล้ว`); }}>ถือว่ารับครบ</button>
@@ -2179,7 +2180,7 @@ function PayRow({ id, cls, d, v, st, isNow, won, next, nameCell, editBtn, more }
   ) : null;
   const date =
     x.status === 'paid' ? (
-      <span className="sl-kdate" title={`รับ ${isoTh(x.rcvDate)} · ครบกำหนด ${x.due ? isoTh(x.due) : 'ไม่ได้กำหนด'}`}>รับ {x.rcvDate ? dmTh(x.rcvDate) : ''}<small>กำหนด {x.due ? dmTh(x.due) : '—'}</small></span>
+      <span className="sl-kdate" title={`รับ ${isoTh(x.rcvDate)} | ครบกำหนด ${x.due ? isoTh(x.due) : 'ไม่ได้กำหนด'}`}>รับ {x.rcvDate ? dmTh(x.rcvDate) : ''}<small>กำหนด {x.due ? dmTh(x.due) : '—'}</small></span>
     ) : x.status === 'draft' ? (
       <span className="sl-kdate mut">{x.line.due ? isoTh(x.line.due) : relText(x.line) || '—'}</span>
     ) : x.due ? (
@@ -2197,7 +2198,7 @@ function PayRow({ id, cls, d, v, st, isNow, won, next, nameCell, editBtn, more }
       over ? <><span className="sl-amt">{fmtMoney(x.got)}</span><span className="sl-dno warn" title={`แผน ${fmtMoney(x.amt)} บาท`}>เกินแผน {fmtMoney(over)}</span></>
       : x.doc && (x.hand || x.docs.length > 1) ? <><span className="sl-amt">{fmtMoney(x.got)}</span><span className="sl-dno">{x.hand ? 'เอกสาร + รับเอง' : `${x.docs.length} ใบ`}</span></>
       : x.doc ? <DocAmount doc={x.doc} />
-      : <><span className="sl-amt">{fmtMoney(x.got)}</span><span className="sl-dno">รับเอง{x.line.how ? ' · ' + lineMeta({ pct: null, how: x.line.how, howT: '', note: '' }) : ''}</span></>
+      : <><span className="sl-amt">{fmtMoney(x.got)}</span><span className="sl-dno">รับเอง{x.line.how ? ' | ' + lineMeta({ pct: null, how: x.line.how, howT: '', note: '' }) : ''}</span></>
     ) : x.status === 'part' ? (
       <><span className="sl-amt warn">{fmtMoney(x.got)}</span><span className="sl-dno">จาก {fmtMoney(x.amt)}</span></>
     ) : (
@@ -2250,7 +2251,7 @@ function useStepEditor(d: Deal, stage: string, code = stage) {
   const { e, today } = tk;
   const key = d.id + '/' + stage;
   // what the fields show for a stage: its note (a YES / NO is the result's buttons, not a note), its date (else today)
-  const fields: StepFields = (s) => ({ note: stage === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : s.n, date: s.d && s.d <= today ? s.d : today });
+  const fields: StepFields = (s) => ({ note: stage === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : shown(s.n), date: s.d && s.d <= today ? s.d : today });
   const [ed, setEd] = useState<StepEd>(() => {
     const init = stepOf(e.sales, d.id, stage), f = fields(init);
     return { init, note: drafts.get(key) ?? f.note, date: f.date };
@@ -2264,29 +2265,30 @@ function useStepEditor(d: Deal, stage: string, code = stage) {
   useEffect(() => follow(), [live.d, live.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = () => {
     const now = stepOf(e.sales, d.id, stage);
-    return stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${now.n || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`);
+    return stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${shown(now.n) || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`);
   };
   const save = () => {
     if (changed()) return tk.closeEditor();
+    const n = savedOf(note, init.n);
     // a PAY stage's date is the received date of its documents: a checked line is asked about first
-    askPay(e, { d, after: previewOf.step(e.sales, d.id, stage, { d: date, n: note }), kind: 'edit', title: `บันทึก ${code}`, verb: 'บันทึก', run: () => {
+    askPay(e, { d, after: previewOf.step(e.sales, d.id, stage, { d: date, n }), kind: 'edit', title: `บันทึก ${code}`, verb: 'บันทึก', run: () => {
       const was = closeReady(e.sales, d, today);
-      e.setStep(d.id, stage, { d: date, n: note });
+      e.setStep(d.id, stage, { d: date, n });
       drafts.delete(key);
       tk.closeEditor();
       const r = dealResult(e.sales, d);
       if (stage === DEAL_STAGE && (r === 'YES' || r === 'NO')) tk.acts.afterResult(d, was);
-      else tk.acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว · ${dmTh(date)}`);
+      else tk.acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว | ${dmTh(date)}`);
     } });
   };
   const cancel = () => {
-    if (note.trim() && note !== init.n) drafts.set(key, note);
+    if (note.trim() && note !== shown(init.n)) drafts.set(key, note);
     else drafts.delete(key);
     tk.closeEditor();
   };
   const result = (r: 'YES' | 'NO' | 'WAIT') => {
     if (changed()) return tk.closeEditor();
-    const typed = note.trim();
+    const typed = savedOf(note, init.n).trim();
     const v = { d: date, n: r === 'WAIT' ? (typed && !/^(yes|no)$/i.test(typed) ? typed : 'รอผล') : r };
     askPay(e, { d, after: previewOf.step(e.sales, d.id, DEAL_STAGE, v), kind: 'edit', title: 'ผลการขาย ' + (r === 'WAIT' ? 'รอผล' : r), verb: 'บันทึกผล', run: () => {
       const was = closeReady(e.sales, d, today);
@@ -2359,7 +2361,7 @@ function KidEditor({ d, stage, code, kind, line, won }: { d: Deal; stage: string
           placeholder={PLACEHOLDER(kind)}
           aria-label={`${code} โน้ต`}
           aria-keyshortcuts="Enter Escape"
-          title="Enter บันทึก · Esc ยกเลิก"
+          title="Enter บันทึก | Esc ยกเลิก"
           onChange={(ev) => ed.setNote(ev.target.value)}
           onKeyDown={kd}
         />
@@ -2408,18 +2410,18 @@ function DealCard({ d }: { d: Deal }) {
       {av.kind === 'warn' && !P.late.length ? (
         <small className="warn" title={av.title}>{av.word}</small>
       ) : (
-        <small className={P.left ? (P.late.length ? 'bad' : '') : 'ok'}>{P.left ? `ค้าง ${fmtMoney(P.left)}${P.next?.due ? ' · ' + (P.next.lateDays ? 'เลยกำหนด' : dmTh(P.next.due)) : ''}` : 'รับครบ'}</small>
+        <small className={P.left ? (P.late.length ? 'bad' : '') : 'ok'}>{P.left ? `ค้าง ${fmtMoney(P.left)}${P.next?.due ? ' | ' + (P.next.lateDays ? 'เลยกำหนด' : dmTh(P.next.due)) : ''}` : 'รับครบ'}</small>
       )}
     </>
   ) : P && t.result !== 'NO' ? (
-    <><b className="none">—</b><small>แผน {P.n} งวด · {fmtMoney(P.total)}</small></>
+    <><b className="none">—</b><small>แผน {P.n} งวด | {fmtMoney(P.total)}</small></>
   ) : (
     <>
       <b className={m.actual != null ? '' : 'none'}>{m.actual != null ? fmtMoney(m.actual) : '—'}</b>
       {av.kind !== 'warn' && m.actual != null && (owe?.owed ?? 0) > 0.005 ? (
         <small>ค้าง {fmtMoney(owe!.owed)}</small>
       ) : av.kind !== 'warn' && owe?.wht ? (
-        <small className="ok" title={`รับครบ · ส่วนที่ขาด ${fmtMoney(owe.wht.short)} บาท คือหัก ณ ที่จ่าย ${owe.wht.rate}%`}>หัก ณ ที่จ่าย {owe.wht.rate}%</small>
+        <small className="ok" title={`รับครบ | ส่วนที่ขาด ${fmtMoney(owe.wht.short)} บาท คือหัก ณ ที่จ่าย ${owe.wht.rate}%`}>หัก ณ ที่จ่าย {owe.wht.rate}%</small>
       ) : (
         <small className={tone(av)} title={av.title || undefined}>{word(av, actualSource())}</small>
       )}
@@ -2476,8 +2478,8 @@ function DealCard({ d }: { d: Deal }) {
   );
 }
 
-/** The card's line under the name: "หมิว · ติดต่อ 5 ต.ค.", with a contact range "· ในช่วงนี้ 20 ก.ย." when
- *  that is not the last contact; another date basis: "หมิว · ครบกำหนด 15 ต.ค. · PAY1 · อีก 3 วัน". */
+/** The card's line under the name: "หมิว | ติดต่อ 5 ต.ค.", with a contact range "| ในช่วงนี้ 20 ก.ย." when
+ *  that is not the last contact; another date basis: "หมิว | ครบกำหนด 15 ต.ค. | PAY1 | อีก 3 วัน". */
 function CardWhen({ d, lc }: { d: Deal; lc: string }) {
   const { S, today, date } = useTk();
   const who = d.resp || 'ยังไม่มอบหมาย';
@@ -2486,20 +2488,20 @@ function CardWhen({ d, lc }: { d: Deal; lc: string }) {
     const rel = basisRel(x, date.basis, today);
     return (
       <span className="sl-ct">
-        {who} · {BASIS_TH[date.basis].short} {dmTh(x.d)} · {whatShort(x, date.basis)} · <span className={rel.tone ? 't-' + rel.tone : undefined}>{rel.text}</span>
+        {who} | {BASIS_TH[date.basis].short} {dmTh(x.d)} | {whatShort(x, date.basis)} | <span className={rel.tone ? 't-' + rel.tone : undefined}>{rel.text}</span>
       </span>
     );
   }
   return (
     <span className="sl-ct">
-      {who} · {lc ? 'ติดต่อ ' + dmTh(lc) : 'ยังไม่ได้ติดต่อ'}
-      {x && x.d !== lc && <span className="t-link"> · ในช่วงนี้ {dmTh(x.d)}</span>}
+      {who} | {lc ? 'ติดต่อ ' + dmTh(lc) : 'ยังไม่ได้ติดต่อ'}
+      {x && x.d !== lc && <span className="t-link"> | ในช่วงนี้ {dmTh(x.d)}</span>}
     </span>
   );
 }
 
 /** A line of a CONTACT / FOLLOW step in the open card: a contact (ActItem), or a record (the step's own, an older
- *  stage's: "โทร · 25 ก.ย. · บันทึกเดิม CALL2") with "แก้ไข" (edits it where it is stored). */
+ *  stage's: "โทร | 25 ก.ย. | บันทึกเดิม CALL2") with "แก้ไข" (edits it where it is stored). */
 function LineItem({ d, v, l }: { d: Deal; v: StepView; l: SLine }) {
   const tk = useTk();
   if (l.kind === 'act' && l.act) return <ActItem a={l.act} short />;
@@ -2507,10 +2509,10 @@ function LineItem({ d, v, l }: { d: Deal; v: StepView; l: SLine }) {
     <li className="sl-act sl-act-old">
       <span className="sl-act-h">
         <b>{lineWord(l) || 'บันทึก'}</b>
-        <span>{[l.d ? dmTh(l.d) : 'ไม่ระบุวันที่', l.kind === 'old' ? 'บันทึกเดิม ' + l.stage : 'ขั้น ' + v.code].join(' · ')}</span>
+        <span>{[l.d ? dmTh(l.d) : 'ไม่ระบุวันที่', l.kind === 'old' ? 'บันทึกเดิม ' + l.stage : 'ขั้น ' + v.code].join(' | ')}</span>
         {!tk.ro && <button type="button" className="quiet sl-act-x" onClick={(ev) => tk.openEditor(d.id, l.stage, ev.currentTarget)} aria-label={`แก้ไข${l.kind === 'old' ? 'บันทึกเดิม ' + l.stage : ' ' + v.code}`}>แก้ไข</button>}
       </span>
-      {l.note && <span className="sl-act-n">{l.note}</span>}
+      {l.note && <span className="sl-act-n">{shown(l.note)}</span>}
     </li>
   );
 }
@@ -2529,7 +2531,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
   const flip = (id: string) => setActOpen({ ...actOpen, [id]: !actOpen[id] });
   const actDone = (a: DealAct | null) => {
     tk.closeEditor();
-    if (a) tk.acts.say(`บันทึกการติดต่อแล้ว · ${ACT_TH[a.type]} ${dmTh(a.d)}${a.stage ? ' ที่ ' + actCode(S, a, today) : ''}`);
+    if (a) tk.acts.say(`บันทึกการติดต่อแล้ว | ${ACT_TH[a.type]} ${dmTh(a.d)}${a.stage ? ' ที่ ' + actCode(S, a, today) : ''}`);
   };
   const reached = reachedOf(list.map((v) => ({ state: beadOf(v) })));
   const P = planOf(S, d, today), won = t.result === 'YES';
@@ -2549,7 +2551,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
         const fig = isMoney ? stageFig(S, d, p) : null;
         const fut = (st === 'future' || off) && !isNow && !(pl && won);
         const lines = isContactStep(v) ? stepLines(v) : [];
-        let right: ReactNode = (v.date || v.ahead) && !editing && !pl ? <span className="sl-kdate">{v.ahead ? `${v.date ? dmTh(v.date) + ' · ' : ''}นัด ${dmTh(v.ahead)}` : `${st === 'planned' ? 'นัด ' : ''}${dmTh(v.date)}`}</span> : null;
+        let right: ReactNode = (v.date || v.ahead) && !editing && !pl ? <span className="sl-kdate">{v.ahead ? `${v.date ? dmTh(v.date) + ' | ' : ''}นัด ${dmTh(v.ahead)}` : `${st === 'planned' ? 'นัด ' : ''}${dmTh(v.date)}`}</span> : null;
         if (pl && !editing) {
           const sv = lineStatusView(pl, today);
           right = (
@@ -2592,27 +2594,27 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
             <Status kind={st === 'yes' ? 'ok' : st === 'no' ? 'closed' : 'warn'}>{st === 'yes' ? 'ได้งาน (YES)' : st === 'no' ? 'ไม่ได้งาน (NO)' : 'รอผล'}</Status>
           ) : isContactStep(v) && lines.length ? (
             <>
-              <p>{lineWord(lines[0]) && <span className="sl-kty">{lineWord(lines[0])}</span>}{lines[0].note || (lines[0].kind === 'old' ? 'บันทึกเดิม ' + lines[0].stage : '')}</p>
+              <p>{lineWord(lines[0]) && <span className="sl-kty">{lineWord(lines[0])}</span>}{shown(lines[0].note) || (lines[0].kind === 'old' ? 'บันทึกเดิม ' + lines[0].stage : '')}</p>
               {lines.length > 1 && !editing && (
                 <p className="sl-mk-plan"><button type="button" className="lnk" aria-expanded={!!actOpen[p]} onClick={() => flip(p)} aria-label={`ดูการติดต่อทั้ง ${lines.length} ครั้งในขั้น ${v.code}`}>รวม {lines.length} ครั้ง</button></p>
               )}
             </>
           ) : s.n && !isAutoNote(S, d, p) ? (
-            <p>{s.n}</p>
+            <p>{shown(s.n)}</p>
           ) : null;
         if (pl)
           body = (
             <>
               {body}
               <p className="sl-mk-plan">
-                {pl.status === 'paid' ? `รับ ${dmTh(pl.rcvDate)}${pl.doc ? ' · ' + (pl.doc.docNo || KIND_TH[pl.doc.kind]) : ''}${overPlan(pl) ? ' · รับเกินแผน ' + fmtMoney(overPlan(pl)) : ''}` : pl.status === 'draft' ? (pl.line.due ? dmTh(pl.line.due) : relText(pl.line)) : pl.due ? (pl.lateDays ? <><span className="t-bad">เลยกำหนด {pl.lateDays} วัน</span> · ครบกำหนด {dmTh(pl.due)}</> : `ครบกำหนด ${dmTh(pl.due)}`) : 'ยังไม่กำหนดวัน'}
-                {lineMeta({ ...pl.line, pct: null }) ? ' · ' + lineMeta({ ...pl.line, pct: null }) : ''}
+                {pl.status === 'paid' ? `รับ ${dmTh(pl.rcvDate)}${pl.doc ? ' | ' + (pl.doc.docNo || KIND_TH[pl.doc.kind]) : ''}${overPlan(pl) ? ' | รับเกินแผน ' + fmtMoney(overPlan(pl)) : ''}` : pl.status === 'draft' ? (pl.line.due ? dmTh(pl.line.due) : relText(pl.line)) : pl.due ? (pl.lateDays ? <><span className="t-bad">เลยกำหนด {pl.lateDays} วัน</span> | ครบกำหนด {dmTh(pl.due)}</> : `ครบกำหนด ${dmTh(pl.due)}`) : 'ยังไม่กำหนดวัน'}
+                {lineMeta({ ...pl.line, pct: null }) ? ' | ' + lineMeta({ ...pl.line, pct: null }) : ''}
               </p>
             </>
           );
         if (v.outside === 'plan') body = <>{body}<p className="sl-mk-plan">ไม่อยู่ในแผนชำระแล้ว ไม่นับเป็นขั้น</p></>;
         if (money && v.short != null) body = <>{body}<p className="sl-mk-plan">ยังค้างรับ {fmtMoney(v.short)} บาท</p></>;
-        if (v.kind === 'pay' && st === 'future' && !won && !P && t.result !== 'NO' && v.counted && !editing) body = <>{body}<p className="sl-mk-plan">หลังได้งาน · ตั้งแผนกี่งวด ขั้น PAY จะขึ้นตามจำนวนงวด</p></>;
+        if (v.kind === 'pay' && st === 'future' && !won && !P && t.result !== 'NO' && v.counted && !editing) body = <>{body}<p className="sl-mk-plan">หลังได้งาน | ตั้งแผนกี่งวด ขั้น PAY จะขึ้นตามจำนวนงวด</p></>;
         if (pl && won && !ro && !editing && P?.next?.stage === p)
           body = (
             <>
@@ -2651,7 +2653,7 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
             <div className="sl-mk-t">
               <div>
                 <b>{v.code}</b>
-                <span>{editing && editStage !== p ? 'บันทึกเดิม ' + editStage : `${isNow && !editing ? 'ถัดไป · ' : ''}${thShort(v.th)}`}</span>
+                <span>{editing && editStage !== p ? 'บันทึกเดิม ' + editStage : `${isNow && !editing ? 'ถัดไป | ' : ''}${thShort(v.th)}`}</span>
               </div>
               {body}
               {editing && <CardEditor d={d} stage={editStage} code={editStage === p ? v.code : editStage} kind={editStage === p ? v.kind : 'contact'} line={editStage === p ? pl : null} won={won} />}
@@ -2684,9 +2686,9 @@ function CardKids({ d, t }: { d: Deal; t: DealSteps }) {
           <p className="sl-mk-plan">
             {cv.state === 'no' ? (ro ? 'ผลเป็น NO' : 'ผลเป็น NO กดปิดงานเพื่อย้ายไปแท็บปิดงาน')
               : (cv.state === 'pays' || cv.state === 'dup') && cv.lead ? cv.lead
-              : cv.state === 'plan' || cv.state === 'pays' ? `ได้งานแล้ว · รับ ${ps.paid.length}/${ps.pays.length} งวด${P ? 'ตามแผน' : ''} · ${cv.hint}`
+              : cv.state === 'plan' || cv.state === 'pays' ? `ได้งานแล้ว | รับ ${ps.paid.length}/${ps.pays.length} งวด${P ? 'ตามแผน' : ''} | ${cv.hint}`
               : cv.state === 'done' ? (ro ? 'ได้งานและรับชำระครบ' : 'ได้งานและรับชำระครบ ปิดงานได้')
-              : cv.state === 'joint' ? 'ได้งานแล้ว · ชำระผ่านใบเสนอราคาร่วม'
+              : cv.state === 'joint' ? 'ได้งานแล้ว | ชำระผ่านใบเสนอราคาร่วม'
               : 'ผล YES / NO ที่ CLOSE ยังไม่ใช่การปิดงาน'}
           </p>
         </div>
@@ -2755,7 +2757,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // the work it holds (owner: "how many companies we worked for"): jobs, a joint quotation one, and the
   // companies won and closed, each once (workTally; the tab's counter, สรุปผู้บริหาร and the export count it so)
   const t = e.workTally(deals, { attr });
-  const which = !on ? '' : date ? `ตามตัวกรอง · ${dateWords(date.f, date.r).field} ${dateWords(date.f, date.r).op} ${rangeTh(date.r)}` : 'ตามตัวกรอง';
+  const which = !on ? '' : date ? `ตามตัวกรอง | ${dateWords(date.f, date.r).field} ${dateWords(date.f, date.r).op} ${rangeTh(date.r)}` : 'ตามตัวกรอง';
   // reopening a joint quotation is the whole group's: refused (said why) when the account may not edit one of its rows
   const reopen = (hid: string) => {
     const why = e.jointCloseBlock(hid, 'reopen');
@@ -2770,7 +2772,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
       <p className="sl-closed-sum">
         <span>
           {closedLine(t, money).map(([w, n, u], i) => (
-            <Fragment key={i}>{i > 0 && ' · '}{w}<b>{n}</b>{u}</Fragment>
+            <Fragment key={i}>{i > 0 && ' | '}{w}<b>{n}</b>{u}</Fragment>
           ))}
         </span>
         <span className="t-meta">{closedMeta(t, which)}</span>
@@ -2808,7 +2810,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                       {d.closedDate ? isoTh(d.closedDate) : '—'}
                       {extra && (() => {
                         const x = dateMatch(S, d, extra.r, extra.basis, today);
-                        return x && <span className="sl-bdate-w">{BASIS_TH[extra.basis].short} {dmTh(x.d)} · {x.what}</span>;
+                        return x && <span className="sl-bdate-w">{BASIS_TH[extra.basis].short} {dmTh(x.d)} | {x.what}</span>;
                       })()}
                     </td>
                     <td className="r">
@@ -2841,7 +2843,7 @@ function WaitingList({ S, deals, today }: { S: SalesState; deals: Deal[]; today:
     <section className="card sl-wait" aria-labelledby="sl-wait-h">
       <header className="sl-wait-hd">
         <h3 id="sl-wait-h">{WAIT_TITLE}</h3>
-        <span className="t-meta">{`${fmtN(deals.length)} งาน${due ? ` · ${fmtN(due)} งานถึงกำหนดแล้ว` : ''}`}</span>
+        <span className="t-meta">{`${fmtN(deals.length)} งาน${due ? ` | ${fmtN(due)} งานถึงกำหนดแล้ว` : ''}`}</span>
       </header>
       <ul className="sl-wait-l">
         {deals.map((d) => {
@@ -2854,7 +2856,7 @@ function WaitingList({ S, deals, today }: { S: SalesState; deals: Deal[]; today:
               </span>
               <span className="sl-wait-who">
                 <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button>
-                <small className="t-sec">{[ct.name || d.contactName || 'ยังไม่ระบุผู้ติดต่อ', `ปี ${d.year}`].join(' · ')}</small>
+                <small className="t-sec">{[ct.name || d.contactName || 'ยังไม่ระบุผู้ติดต่อ', `ปี ${d.year}`].join(' | ')}</small>
               </span>
             </li>
           );
@@ -2878,7 +2880,7 @@ function LogView({ S, year }: { S: SalesState; year: string }) {
   const ids = new Set(Object.values(S.deals).filter((d) => d.year === year).map((d) => d.id));
   const all = Object.values(S.log)
     .filter((l) => !l.deal || ids.has(l.deal) || !S.deals[l.deal])
-    .filter((l) => !q || [l.client, l.action, l.detail, l.by].join(' ').toLowerCase().includes(q.toLowerCase()))
+    .filter((l) => !q || [l.client, l.action, shown(l.detail), l.by].join(' ').toLowerCase().includes(q.toLowerCase()))
     .sort((a, b) => b.at.localeCompare(a.at))
     .slice(0, 500);
   const days: [string, typeof all][] = [];
@@ -2889,7 +2891,7 @@ function LogView({ S, year }: { S: SalesState; year: string }) {
     else days.push([w, [l]]);
   });
   // older entries wrote a move with an arrow between the two names: read it as words
-  const words = (s: string) => s.replace(/\s*\u2192\s*/g, ' เป็น ');
+  const words = (s: string) => shown(s).replace(/\s*\u2192\s*/g, ' เป็น ');
   return (
     <>
       <label className="sl-search sl-log-q">
@@ -2910,7 +2912,7 @@ function LogView({ S, year }: { S: SalesState; year: string }) {
                       {l.by || 'ไม่ระบุชื่อ'} {l.action}
                       {l.client && (
                         <>
-                          {' · '}
+                          {' | '}
                           {l.deal && S.deals[l.deal] ? <button type="button" className="lnk" onClick={() => set({ deal: l.deal })}>{jobName(S.deals[l.deal], S)}</button> : shortName(l.client)}
                         </>
                       )}

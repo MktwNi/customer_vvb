@@ -53,8 +53,8 @@ export const CAPS: CapDef[] = [
   { id: 'del.rec', g: 'e', label: 'ลบดีล ลูกค้า และผู้ติดต่อ', desc: 'ลบออกจากข้อมูลของทีม' },
   { id: 'del.log', g: 'e', label: 'ลบบันทึกการติดต่อ', desc: 'บันทึกการติดต่อและนัดที่ผ่านมา', scope: true },
 
-  { id: 'qt.check', g: 'a', label: 'ตรวจ/อนุมัติใบเสนอราคา', desc: 'กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข · ' + WITH_CHECK, needs: 'view.money' },
-  { id: 'pay.check', g: 'a', label: 'ตรวจยืนยันรับเงิน (บัญชี)', desc: 'กด ตรวจแล้ว ที่เงินเข้าแต่ละรายการ หรือ ส่งกลับแก้ไข และปิดเดือน · เงินออกต้องมีสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา” ด้วย', needs: 'view.cash' },
+  { id: 'qt.check', g: 'a', label: 'ตรวจ/อนุมัติใบเสนอราคา', desc: 'กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข | ' + WITH_CHECK, needs: 'view.money' },
+  { id: 'pay.check', g: 'a', label: 'ตรวจยืนยันรับเงิน (บัญชี)', desc: 'กด ตรวจแล้ว ที่เงินเข้าแต่ละรายการ หรือ ส่งกลับแก้ไข และปิดเดือน | เงินออกต้องมีสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา” ด้วย', needs: 'view.cash' },
   { id: 'notify.mail', g: 'a', label: 'รับอีเมลแจ้งเตือน', desc: 'ใบเสนอราคาใหม่ งวดถึงกำหนด และนัดหมาย' },
   { id: 'set.lists', g: 'a', label: 'ตั้งค่ารายการ', desc: 'หมวด SOURCE Services และประเภทลูกค้า' },
   { id: 'set.units', g: 'a', label: 'ตั้งค่าหน่วยงานและอัตราคอมมิชชั่น', desc: 'รายชื่อหน่วยงาน คนในหน่วยงาน และอัตรา %', needs: 'view.comm' },
@@ -66,7 +66,7 @@ export const CAPS: CapDef[] = [
   { id: 'cs.edit', g: 'a', label: 'แก้ไขงานที่ปรึกษา', desc: 'เพิ่ม แก้ไข และลบโครงการที่ปรึกษาและแผนงาน', needs: 'cs.view' },
   { id: 'ev.view', g: 'a', label: 'ดูคอร์สอบรม', desc: 'เปิดคอร์สอบรม & Event เห็นรุ่น ผู้สมัคร แผนงาน และยอดเช็กอิน' },
   { id: 'ev.edit', g: 'a', label: 'แก้ไขคอร์สอบรม', desc: 'สร้างและแก้รุ่นอบรม ผู้สมัคร แผนงาน และเช็กอินให้ผู้เรียนที่หน้างาน', needs: 'ev.view' },
-  { id: 'set.users', g: 'a', label: 'จัดการผู้ใช้และสิทธิ์', desc: 'บัญชี บทบาท และอนุมัติคำขอ · เฉพาะผู้ดูแลระบบ' },
+  { id: 'set.users', g: 'a', label: 'จัดการผู้ใช้และสิทธิ์', desc: 'บัญชี บทบาท และอนุมัติคำขอ | เฉพาะผู้ดูแลระบบ' },
 ];
 export const CAP = Object.fromEntries(CAPS.map((c) => [c.id, c])) as Record<CapId, CapDef>;
 export const CAP_IDS = CAPS.map((c) => c.id);
@@ -406,7 +406,7 @@ export const capShort = (k: CapId) => SHORT[k] || CAP[k].label;
 export function capNote(c: CapDef, cur: CapSet): string {
   const root = comesWith(c.id), first = root ?? c.needs;
   if (first && !cur[first] && !cur[c.id]) return `ต้องเปิด “${CAP[first].label}” ก่อน`;
-  return root ? `${c.desc} · มาพร้อมสิทธิ์ “${CAP[root].label}”` : c.desc;
+  return root ? `${c.desc} | มาพร้อมสิทธิ์ “${CAP[root].label}”` : c.desc;
 }
 
 /** What `to` adds over `from`, in words (a wider scope counts too). */
@@ -422,8 +422,8 @@ export function gained(from: CapSet, to: CapSet): string[] {
 /** What `to` no longer has of `from` (a narrower scope counts too: "แก้ไขดีลและขั้นตอนของคนอื่น"). */
 export const lost = (from: CapSet, to: CapSet) =>
   CAPS.flatMap((c) => (from[c.id] && !to[c.id] ? [capPhrase(c.id)] : from[c.id] === 'all' && to[c.id] === 'own' ? [capPhrase(c.id) + 'ของคนอื่น'] : []));
-/** "a · b · c และอีก n รายการ" */
-export const listWords = (xs: string[], max = 3) => xs.slice(0, max).join(' · ') + (xs.length > max ? ` และอีก ${xs.length - max} รายการ` : '');
+/** "a | b | c และอีก n รายการ" */
+export const listWords = (xs: string[], max = 3) => xs.slice(0, max).join(' | ') + (xs.length > max ? ` และอีก ${xs.length - max} รายการ` : '');
 
 const EDIT_NOUNS: [CapId, string][] = [['edit.cust', 'ลูกค้า'], ['edit.deal', 'ดีล'], ['edit.task', 'นัดหมาย'], ['edit.pay', 'แผนชำระ']];
 /** The role's description when none was typed: what it lets people do, in one line. */

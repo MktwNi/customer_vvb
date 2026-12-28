@@ -108,7 +108,7 @@ describe('บริษัทที่ติดตาม: the contact line under 
     };
     const rowA = rowOf(a.name), rowB = rowOf(b.name);
     // (the date and the count keep no-break spaces inside them: lib/follow.ts followContactWords)
-    expect(rowA).toContain('ติดต่อแล้ว · ล่าสุด 20 ต.ค. 2569 · 2 ครั้ง');
+    expect(rowA).toContain('ติดต่อแล้ว | ล่าสุด 20 ต.ค. 2569 | 2 ครั้ง');
     expect(rowA).toContain('class="st ok"');
     expect(rowA).not.toContain('ยังไม่ได้ติดต่อ');
     expect(rowB).toContain('ยังไม่ได้ติดต่อ');
@@ -135,7 +135,7 @@ describe('บริษัทที่ติดตาม: how far the job has gon
     const rowOf = (name: string) => html.split('class="fw-r').find((p) => p.includes(`class="co-name">${esc(name)}<`))!;
     const rowA = rowOf(a.name), rowB = rowOf(b.name);
     expect(rowA).toContain('class="fw-st"');
-    expect(rowA).toMatch(/class="sl-mt[^"]*" role="img" aria-label="ทำแล้ว 2 จาก \d+ ขั้น: CONTACT ทำแล้ว · QUOTATION ทำแล้ว · FOLLOW ถัดไป/);
+    expect(rowA).toMatch(/class="sl-mt[^"]*" role="img" aria-label="ทำแล้ว 2 จาก \d+ ขั้น: CONTACT ทำแล้ว \| QUOTATION ทำแล้ว \| FOLLOW ถัดไป/);
     expect(rowA).toMatch(/class="sl-trk-n" aria-hidden="true">2\/\d+</);
     expect(rowB).not.toContain('sl-mt');
   });

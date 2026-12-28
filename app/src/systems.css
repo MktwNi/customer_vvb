@@ -202,7 +202,7 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
   .shell.has-bar .uat-badge{bottom:calc(72px + env(safe-area-inset-bottom))}
 }
 
-/* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม · Cashflow) */
+/* การเงินรวม's head: the year and, on the Cashflow tab, its CSV export; then the two tabs (ภาพรวม | Cashflow) */
 .mn-h-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex:none}
 .mn-tabs{margin-top:calc(var(--sp-4) * -0.5)}
 /* หน้าอัปเดตข้อมูล, the team card: an admin's script too old for some systems (TeamSync.tsx scriptLacks), what to check

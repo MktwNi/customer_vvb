@@ -8,7 +8,7 @@ import { Pop } from './Pop';
 import { JobSvc, SvcPick } from './SvcChips';
 
 /** A job's state in one short phrase ("กำลังดำเนินการ", "ปิดงานแล้ว"). */
-export const jobWord = (S: SalesState, d: Deal) => (d.jobStatus === 'closed' ? 'ปิดงานแล้ว' : trackerStatus(S, d).split(' · ')[0]);
+export const jobWord = (S: SalesState, d: Deal) => (d.jobStatus === 'closed' ? 'ปิดงานแล้ว' : trackerStatus(S, d).split(' | ')[0]);
 
 /** Every row of `d`'s company (any year): the registry company's (engine.dealsOf, merged ids, a company of the
  *  TGO website sync by name), else the rows typed with the same name (never a placeholder name). */
@@ -66,7 +66,7 @@ export function DealSvcRow({ d }: { d: Deal }) {
   );
 }
 
-/** "งานอื่นของบริษัทนี้ปี 2569 [CFO] กำลังดำเนินการ · เปิดงาน CFO": the company's other jobs of the year (two,
+/** "งานอื่นของบริษัทนี้ปี 2569 [CFO] กำลังดำเนินการ | เปิดงาน CFO": the company's other jobs of the year (two,
  *  then "อีก N งาน"), each a step away. Nothing when it has none. */
 export function OtherJobs({ d }: { d: Deal }) {
   const { engine: e, set } = useApp();
@@ -83,7 +83,7 @@ export function OtherJobs({ d }: { d: Deal }) {
         const twin = shown.some((x) => x !== o && svcText(jobServices(S, x)) === sv);
         return (
           <span key={o.id} className="dp-oth-j">
-            <JobSvc svc={jobServices(S, o)} /> {jobWord(S, o)} ·{' '}
+            <JobSvc svc={jobServices(S, o)} /> {jobWord(S, o)} |{' '}
             <button type="button" className="lnk" onClick={() => set({ deal: o.id })}>{`เปิดงาน${sv ? ' ' + sv : ''}${twin ? ` ของ${o.resp || 'งานที่ ' + (i + 1)}` : ''}`}</button>
           </span>
         );

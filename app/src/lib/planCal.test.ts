@@ -45,20 +45,20 @@ describe('plan calendar: a day cell', () => {
     expect(cellDots(['a', 'b', 'c', 'd'])).toEqual({ shown: ['a', 'b', 'c'], more: 1 });
   });
   it('names the companies for screen readers, each once', () => {
-    expect(cellLabel('12 ต.ค. 2569', true, ['ซากิโนมิยะ ประเทศไทย', 'ดีไวน์สตาร์ช', 'ซากิโนมิยะ ประเทศไทย'], [{ name: 'กรีนวัลเลย์ ฟู้ดส์', late: false }])).toBe('12 ต.ค. 2569 (วันนี้) · 3 งาน: ซากิโนมิยะ ประเทศไทย, ดีไวน์สตาร์ช · รับเงิน 1 งวด: กรีนวัลเลย์ ฟู้ดส์');
-    expect(cellLabel('13 ต.ค. 2569', false, [], [])).toBe('13 ต.ค. 2569 · 0 งาน');
+    expect(cellLabel('12 ต.ค. 2569', true, ['ซากิโนมิยะ ประเทศไทย', 'ดีไวน์สตาร์ช', 'ซากิโนมิยะ ประเทศไทย'], [{ name: 'กรีนวัลเลย์ ฟู้ดส์', late: false }])).toBe('12 ต.ค. 2569 (วันนี้) | 3 งาน: ซากิโนมิยะ ประเทศไทย, ดีไวน์สตาร์ช | รับเงิน 1 งวด: กรีนวัลเลย์ ฟู้ดส์');
+    expect(cellLabel('13 ต.ค. 2569', false, [], [])).toBe('13 ต.ค. 2569 | 0 งาน');
   });
   it('says in words which installments are late and whose (the red frame is not seen)', () => {
     // a late installment and a due one read differently, not only in colour
     const late = cellLabel('8 ต.ค. 2569', false, ['ฝาจีบ', 'พริมา มารีน'], [{ name: 'ไทยออยล์ เอนเนอร์ยี่', late: true }]);
     const due = cellLabel('15 ต.ค. 2569', false, ['ฝาจีบ', 'พริมา มารีน'], [{ name: 'ไทยออยล์ เอนเนอร์ยี่', late: false }]);
-    expect(late).toBe('8 ต.ค. 2569 · 2 งาน: ฝาจีบ, พริมา มารีน · รับเงิน 1 งวด เลยกำหนด: ไทยออยล์ เอนเนอร์ยี่');
-    expect(due).toBe('15 ต.ค. 2569 · 2 งาน: ฝาจีบ, พริมา มารีน · รับเงิน 1 งวด: ไทยออยล์ เอนเนอร์ยี่');
+    expect(late).toBe('8 ต.ค. 2569 | 2 งาน: ฝาจีบ, พริมา มารีน | รับเงิน 1 งวด เลยกำหนด: ไทยออยล์ เอนเนอร์ยี่');
+    expect(due).toBe('15 ต.ค. 2569 | 2 งาน: ฝาจีบ, พริมา มารีน | รับเงิน 1 งวด: ไทยออยล์ เอนเนอร์ยี่');
     expect(due).not.toContain('เลยกำหนด');
     // two installments of one client on the day: counted twice, named once
-    expect(cellLabel('1 ต.ค. 2569', false, [], [{ name: 'บ้านปู', late: true }, { name: 'บ้านปู', late: true }])).toBe('1 ต.ค. 2569 · 0 งาน · รับเงิน 2 งวด เลยกำหนด: บ้านปู');
+    expect(cellLabel('1 ต.ค. 2569', false, [], [{ name: 'บ้านปู', late: true }, { name: 'บ้านปู', late: true }])).toBe('1 ต.ค. 2569 | 0 งาน | รับเงิน 2 งวด เลยกำหนด: บ้านปู');
     // only some late: each late one is marked
-    expect(cellLabel('1 ต.ค. 2569', false, [], [{ name: 'บ้านปู', late: true }, { name: 'ฝาจีบ', late: false }])).toBe('1 ต.ค. 2569 · 0 งาน · รับเงิน 2 งวด: บ้านปู (เลยกำหนด), ฝาจีบ');
+    expect(cellLabel('1 ต.ค. 2569', false, [], [{ name: 'บ้านปู', late: true }, { name: 'ฝาจีบ', late: false }])).toBe('1 ต.ค. 2569 | 0 งาน | รับเงิน 2 งวด: บ้านปู (เลยกำหนด), ฝาจีบ');
   });
 });
 

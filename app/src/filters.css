@@ -55,7 +55,7 @@
 /* ---- the filter row: the date chip, pinned pills, chips in use, เพิ่มตัวกรอง, ล้างทั้งหมด; the count at the end */
 .fb{display:flex;gap:8px;align-items:flex-start;min-width:0}
 .fb-chips{flex:1;min-width:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-/* เพิ่มตัวกรอง · ล้างทั้งหมด · the count: one piece that wraps whole and takes the rest of its line (the count at its end) */
+/* เพิ่มตัวกรอง | ล้างทั้งหมด | the count: one piece that wraps whole and takes the rest of its line (the count at its end) */
 .fb-tail{flex:1 0 auto;display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
 .fb-count{margin-left:auto;font-size:var(--fs-sec);color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
 .fb-count:empty{display:none}
@@ -107,7 +107,7 @@
 .fmi-sep{display:block;height:1px;background:var(--divider);margin:4px 8px}
 .fmenu:not(:has(.fmi-s)) .fmi{min-height:40px}
 
-/* ---- a field's values: คือ / ไม่ใช่, find, ticks or radios with counts; เหลือ N · ยกเลิก · ใช้ตัวกรอง */
+/* ---- a field's values: คือ / ไม่ใช่, find, ticks or radios with counts; เหลือ N | ยกเลิก | ใช้ตัวกรอง */
 .fval{display:flex;flex-direction:column;min-height:0}
 .fval-h{display:flex;align-items:center;gap:10px;padding:2px 4px 8px 8px;flex-wrap:wrap}
 .fval-t{flex:1;font-size:var(--fs-body);font-weight:500}
@@ -145,7 +145,7 @@
 .fval-cancel{font-size:var(--fs-body);padding:6px 10px;border-radius:var(--r-pill)}
 @media (hover:hover){.fval-cancel:hover:not(:disabled){box-shadow:none}}
 
-/* ---- the date popover: ranges one click away | นับจากวันที่ · hint · จาก – ถึง · the month (or the 12 months) */
+/* ---- the date popover: ranges one click away | นับจากวันที่ | hint | จาก – ถึง | the month (or the 12 months) */
 .fdate{display:grid;grid-template-columns:180px minmax(0,1fr);gap:8px}
 .fdate-pre{border-right:1px solid var(--divider);padding:2px 8px 2px 0;gap:1px}
 .fpre{cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:0;padding:7px 12px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:var(--fs-body);color:var(--ink);text-align:left;line-height:1.4;outline:none}

@@ -20,14 +20,14 @@ const partWords = (p: RatePart) =>
 /** The rates behind a row that was paid at several ("2–4%"): what the range is made of, else ''. */
 const rateTip = (x: CommRow) => {
   const ps = rateParts(x);
-  return ps.length > 1 ? ps.map(partWords).join(' · ') : '';
+  return ps.length > 1 ? ps.map(partWords).join(' | ') : '';
 };
 
-/** One received amount behind a unit's figure: "PAY2 รับ 15 ส.ค. · 60% ของ 120,000" (a single installment: "PAY"). */
-// a joint quotation's company: its part of the quotation's payment ("QT ร่วม · PAY1 รับ 10 ส.ค. · 33.3% ของ 963,000"),
+/** One received amount behind a unit's figure: "PAY2 รับ 15 ส.ค. | 60% ของ 120,000" (a single installment: "PAY"). */
+// a joint quotation's company: its part of the quotation's payment ("QT ร่วม | PAY1 รับ 10 ส.ค. | 33.3% ของ 963,000"),
 // the payment itself counted once in the total
 const itemWords = (x: ContribItem) =>
-  (x.deal.id !== x.line.deal.id ? 'QT ร่วม · ' : '') + [x.line.code || x.line.stage, x.line.date ? `รับ ${dmTh(x.line.date)}` : ''].filter(Boolean).join(' ') + ` · ${x.p}% ของ ${m0(x.line.amt)}`;
+  (x.deal.id !== x.line.deal.id ? 'QT ร่วม | ' : '') + [x.line.code || x.line.stage, x.line.date ? `รับ ${dmTh(x.line.date)}` : ''].filter(Boolean).join(' ') + ` | ${x.p}% ของ ${m0(x.line.amt)}`;
 
 /**
  * "ค่าคอมมิชชั่นและสัดส่วนรายได้" (ดูค่าคอมมิชชั่น; % Contribution, package dash): a row of สรุปผู้บริหาร with the year's

@@ -150,7 +150,7 @@ describe('บริษัทที่ติดตาม over TRACKER_MAX: ส่
       // the dialog said how many were left: that many still to send, and the table's note says so after
       // the send (components/AddCustomer.tsx counts them the same way), nothing after the last batch
       expect(notIn().length).toBe(b.more);
-      expect(followedLeftWord(notIn().length, YEAR)).toBe(b.more ? ` · อีก ${b.more} บริษัทที่ติดตามยังไม่อยู่ในตารางปี ${YEAR} กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป` : '');
+      expect(followedLeftWord(notIn().length, YEAR)).toBe(b.more ? ` | อีก ${b.more} บริษัทที่ติดตามยังไม่อยู่ในตารางปี ${YEAR} กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป` : '');
     }
     expect(added).toEqual([300, 300, 50]);
     expect(notIn()).toEqual([]);

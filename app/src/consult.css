@@ -334,7 +334,7 @@ button.mpv-item,a.mpv-item{cursor:pointer}
 .csx-tt-th{color:var(--ink-2);font-size:var(--fs-meta);border-top:0}
 .csx-tt-ph{padding:12px 0 6px;font-weight:500;color:var(--cs);font-size:var(--fs-body)}
 .csx-dl{font-style:normal;font-size:var(--fs-meta);color:var(--ink-2);margin-left:6px;white-space:nowrap}
-.csx-dl::before{content:'· '}
+.csx-dl::before{content:'| '}
 @media (max-width:760px){
   /* a task on a phone: its name; its dates and when it is due; the progress steps */
   .csx-mine{flex-wrap:wrap;row-gap:8px}
