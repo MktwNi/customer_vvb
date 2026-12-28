@@ -55,8 +55,8 @@ describe('the preview of a daily TGO file', () => {
     const h = preview(full), t = text(h);
     expect((h.match(/<details/g) || []).length).toBe(4);
     expect(h).not.toMatch(/<details[^>]* open/);
-    expect(t).toContain('TGO CFO FY27-1 · อนุมัติ 23 ธ.ค. 2569');
-    expect(t).toContain('TGO CFO FY27-4 · ไม่มีวันที่อนุมัติ');
+    expect(t).toContain('TGO CFO FY27-1 | อนุมัติ 23 ธ.ค. 2569');
+    expect(t).toContain('TGO CFO FY27-4 | ไม่มีวันที่อนุมัติ');
     expect(t).toContain('เบอร์โทร: เดิม 02-000-1111 เป็น 02-000-1111 | 02-000-1234');
     expect(t).toContain('LINE: @example');
     expect(t).toContain('อีเมล: info@example.com');
@@ -65,7 +65,7 @@ describe('the preview of a daily TGO file', () => {
     const t = text(preview(full));
     expect(t).toContain('ดูเบอร์และอีเมลที่ไม่ใส่ 1 รายการ');
     expect(t).toContain('02-000-9999');
-    expect(t).toContain('บริษัท กขค จำกัด · บริษัท งจฉ จำกัด');
+    expect(t).toContain('บริษัท กขค จำกัด | บริษัท งจฉ จำกัด');
   });
   it('leaves out the parts with nothing in them', () => {
     const h = preview(plan({ wait: full.wait }));
@@ -88,7 +88,7 @@ describe('the preview of a daily TGO file', () => {
     expect(t).toContain('02-000-9999');
   });
   it('says so of a certificate without a number', () => {
-    expect(text(preview(plan({ wait: [row('บริษัท ไม่มีเลขที่ จำกัด', '')] })))).toContain('บริษัท ไม่มีเลขที่ จำกัด ไม่มีเลขที่ใบรับรอง · อนุมัติ 23 ธ.ค. 2569');
+    expect(text(preview(plan({ wait: [row('บริษัท ไม่มีเลขที่ จำกัด', '')] })))).toContain('บริษัท ไม่มีเลขที่ จำกัด ไม่มีเลขที่ใบรับรอง | อนุมัติ 23 ธ.ค. 2569');
   });
 });
 
@@ -103,7 +103,7 @@ describe('the daily TGO file card', () => {
     const t = text(card((e) => (e.tgoFile = { d: '2026-12-25', at: '2026-12-26T07:40:00Z', by: 'หมิว', a: 310, p: 113, c: 449 })));
     expect(t).toContain('ข้อมูลวันที่ 25 ธ.ค. 2569');
     expect(t).toMatch(/บันทึกเมื่อ 26 ธ.ค. 2569 \d\d:40 น. โดย หมิว/);
-    expect(t).toContain('เข้าทะเบียน 310 ใบ · รอตรวจ 113 ใบ · ข้อมูลติดต่อ 449 บริษัท');
+    expect(t).toContain('เข้าทะเบียน 310 ใบ | รอตรวจ 113 ใบ | ข้อมูลติดต่อ 449 บริษัท');
   });
   it('says where each contact goes: a number or an e-mail after the ones there, a web site, LINE or Facebook only into an empty field', () => {
     const t = text(card());

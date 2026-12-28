@@ -18,7 +18,7 @@ import { joinAm } from './core';
 import { isDay } from './dateRange';
 import { fmtN, isoTh, thaiToday } from './format';
 import { SHEET_FILE, branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
-import { certNo, dateOf, idOf, listKey, provName, type TgoItem } from './tgoSync';
+import { certFaults, dateOf, idOf, listKey, provName, type TgoItem } from './tgoSync';
 
 /** A value and where the file says it was found ("เว็บบริษัท", "เว็บหางาน", …; '' when it does not say). */
 export interface Src { v: string; src: string }
@@ -197,7 +197,7 @@ export const planText = (p: FilePlan) =>
     p.accept.length && `ใบรับรองใหม่เข้าระบบ ${fmtN(p.accept.length)} ใบ`,
     p.wait.length && `รอตรวจ ${fmtN(p.wait.length)} ใบ`,
     p.contacts.length && `เพิ่มข้อมูลติดต่อ ${fmtN(p.contacts.length)} บริษัท`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
 
 /** What to say of a file that brings nothing: that the system has everything only when no number was left out of it. */
 export const nothingText = (p: Pick<FilePlan, 'doubt'>) => 'ไม่มีอะไรใหม่ในไฟล์นี้' + (p.doubt.length ? '' : ' ข้อมูลในระบบครบแล้ว');
@@ -213,8 +213,7 @@ export function planTgoFile(rows: FileRow[], ctx: FileCtx): FilePlan {
     const k = listKey(it);
     if (ctx.known(it)) plan.known++;
     else if (!seen.has(k)) {
-      const whole = certNo(it.cert) && it.ap && it.ap < it.ex;
-      if (whole && named.length === 1) plan.accept.push({ row, co: named[0] });
+      if (!certFaults(it).length && named.length === 1) plan.accept.push({ row, co: named[0] });
       else plan.wait.push(row);
     }
     seen.add(k);

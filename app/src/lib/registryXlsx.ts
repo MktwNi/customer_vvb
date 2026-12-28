@@ -111,7 +111,7 @@ export const IMPORT_TAG = 'นำเข้าจากไฟล์ ';
 export const sheetNoteOf = (note: string): string => {
   const t = String(note || '').trim();
   const i = t.lastIndexOf(IMPORT_TAG);
-  if (i >= 0) return t.slice(0, i).replace(/ · $/, '').trim();
+  if (i >= 0) return t.slice(0, i).replace(/ \u00b7 $/, '').trim(); // (a saved note joins its parts with a dot)
   return /^ดึงจาก/.test(t) ? '' : t;
 };
 const txtOf = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -125,7 +125,7 @@ const isKnownHead = (h: string) => {
 };
 
 /** Why a sheet row is not applied as an ordinary import row (the change report's messages). */
-export const TGO_EDIT_REFUSED = 'ใบนี้อยู่ในรายการ TGO แล้ว แก้จากไฟล์นี้ไม่ได้ ไม่บันทึกแถวนี้ · ใบที่ยังรอตรวจให้รับหรือไม่รับในรายการรอตรวจ TGO ก่อน ใบที่รับเข้าทะเบียนแล้วให้แจ้งผู้ดูแลทะเบียนเพื่อแก้ใบนั้น';
+export const TGO_EDIT_REFUSED = 'ใบนี้อยู่ในรายการ TGO แล้ว แก้จากไฟล์นี้ไม่ได้ ไม่บันทึกแถวนี้ | ใบที่ยังรอตรวจให้รับหรือไม่รับที่กล่อง “รอตรวจก่อนเข้าระบบ” ก่อน ใบที่รับเข้าทะเบียนแล้วให้แจ้งผู้ดูแลทะเบียนเพื่อแก้ใบนั้น';
 /** The template's example row (R11): skipped on a save. */
 const EXAMPLE_CERT = 'CFO-EXAMPLE-0001';
 /** The status of the e-mail search that makes a row's e-mail count (R8). */
@@ -725,7 +725,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
     if (dup === 'declined before') return note(L, rowLog(L, dup, 'ถูกปฏิเสธไว้แล้ว ไม่เพิ่มซ้ำ', co));
     reviewIds.set(id, L.rowNo);
     plan.reviews.push({ rowNo: L.rowNo, reason, line: L });
-    note(L, { ...rowLog(L, 'review', `${reason} · ส่งไปรายการรอตรวจสอบจากไฟล์ชีต`, co), reason });
+    note(L, { ...rowLog(L, 'review', `${reason} | ส่งไปรายการรอตรวจสอบจากไฟล์ชีต`, co), reason });
   };
   const errorRow = (L: CertLine, reason: string) => {
     plan.errors.push({ rowNo: L.rowNo, reason });
@@ -741,14 +741,14 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
       continue;
     }
     if (L.errors.length) {
-      errorRow(L, L.errors.join(' · '));
+      errorRow(L, L.errors.join(' | '));
       continue;
     }
     // a row missing a required cell is an error row (R2), unless the held certificate is blank in that cell too; the other blank cells keep the held values
     const h = find(f);
     const missing = missingOf(f, h?.f);
     if (missing.length) {
-      errorRow(L, missing.join(' · '));
+      errorRow(L, missing.join(' | '));
       continue;
     }
     if (h) {

@@ -26,7 +26,7 @@ const CertRows = ({ rows }: { rows: FileRow[] }) =>
   rows.map(({ rowNo, it }) => (
     <div role="listitem" key={rowNo + it.id}>
       <span>{it.org}</span>
-      <span className="t-meta">{`${certName(it)} · ${it.ap ? 'อนุมัติ ' + isoTh(it.ap) : 'ไม่มีวันที่อนุมัติ'}`}</span>
+      <span className="t-meta">{`${certName(it)} | ${it.ap ? 'อนุมัติ ' + isoTh(it.ap) : 'ไม่มีวันที่อนุมัติ'}`}</span>
     </div>
   ));
 
@@ -36,7 +36,7 @@ const LeftOut = ({ doubt }: { doubt: FilePlan['doubt'] }) => (
     {doubt.map((x) => (
       <div role="listitem" key={x.kind + x.v}>
         <span>{x.v}</span>
-        <span className="t-meta">{x.names.join(' · ')}</span>
+        <span className="t-meta">{x.names.join(' | ')}</span>
       </div>
     ))}
   </Fold>
@@ -96,7 +96,7 @@ export function TgoFilePreview({ plan }: { plan: FilePlan }) {
 /** The last file saved, in the card's grey line. */
 function LastFile({ r }: { r: TgoFileRec | null }) {
   if (!r) return 'ยังไม่เคยบันทึกไฟล์';
-  const did = [r.a && `เข้าทะเบียน ${fmtN(r.a)} ใบ`, r.p && `รอตรวจ ${fmtN(r.p)} ใบ`, r.c && `ข้อมูลติดต่อ ${fmtN(r.c)} บริษัท`].filter(Boolean).join(' · ');
+  const did = [r.a && `เข้าทะเบียน ${fmtN(r.a)} ใบ`, r.p && `รอตรวจ ${fmtN(r.p)} ใบ`, r.c && `ข้อมูลติดต่อ ${fmtN(r.c)} บริษัท`].filter(Boolean).join(' | ');
   return (
     <>
       <span className="upd-line">
@@ -175,7 +175,7 @@ export function TgoFileCard({ given, onSheetFile }: { given?: { f: File } | null
       {msg && <Notice kind={msg.ok ? 'ok' : 'error'} role={msg.ok ? 'status' : 'alert'}>{msg.t}</Notice>}
       {pick && plan && day && (
         <div className="upd-pick">
-          <span className="t-name">{`${pick.name} · ข้อมูลวันที่ ${isoTh(day.d)} · ${fmtN(plan.read)} ใบ`}</span>
+          <span className="t-name">{`${pick.name} | ข้อมูลวันที่ ${isoTh(day.d)} | ${fmtN(plan.read)} ใบ`}</span>
           {day.why && <span className="t-meta">{day.why}</span>}
           <TgoFilePreview plan={plan} />
           {pick.file.skipped > 0 && <span className="t-meta">{`ข้าม ${fmtN(pick.file.skipped)} แถวที่ไม่มีชื่อองค์กร`}</span>}

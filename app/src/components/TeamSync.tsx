@@ -192,21 +192,16 @@ export function TeamSyncCard() {
     <UpdFold
       id="team-sync"
       title={title}
-      status={`${acct ? `เข้าสู่ระบบในชื่อ ${acct.name} (${e.roleName()}) · ` : ''}ซิงก์ล่าสุด ${t.last ? dtTh(t.last) : '—'}${e.teamPendingN ? ` · รอส่ง ${fmtN(e.teamPendingN)} รายการ` : ''}`}
+      status={`${acct ? `เข้าสู่ระบบในชื่อ ${acct.name} (${e.roleName()}) | ` : ''}ซิงก์ล่าสุด ${t.last ? dtTh(t.last) : '—'}${e.teamPendingN ? ` | รอส่ง ${fmtN(e.teamPendingN)} รายการ` : ''}`}
       chip={(bad || !!t.msg) && chip}
       attn={round ? null : attn}
       more={
         <>
           <span>{about}</span>
-          <span>
-            {acct
-              ? (e.can('set.users')
-                  ? (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ เปิดแล้วจะเจอหน้าเข้าสู่ระบบของทีม' : 'ลิงก์เชิญจะพาเพื่อนไปหน้าเข้าสู่ระบบของทีมนี้') +
-                    ' ส่งชื่อผู้ใช้และรหัสผ่านชั่วคราวให้แต่ละคนแยกกันทางแชตส่วนตัว (สร้างได้ที่ ผู้ใช้และสิทธิ์) · '
-                  : '') + 'ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง'
-              : (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ ส่งรหัสทีมให้แยกต่างหาก' : 'ลิงก์เชิญจะพาเพื่อนมาที่หน้านี้พร้อมลิงก์ชีตใส่ไว้ให้ ส่งรหัสทีมให้แยกต่างหาก และบอก รหัสชีตของทีม ให้เพื่อนตรวจว่าลิงก์ถูกต้อง') +
-                ' · ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง รวมถึงค่าที่แก้ตอนออฟไลน์ ซึ่งจะส่งเมื่อกลับมาออนไลน์'}
-          </span>
+          {acct
+            ? e.can('set.users') && <span>{(home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ เปิดแล้วจะเจอหน้าเข้าสู่ระบบของทีม' : 'ลิงก์เชิญจะพาเพื่อนไปหน้าเข้าสู่ระบบของทีมนี้') + ' ส่งชื่อผู้ใช้และรหัสผ่านชั่วคราวให้แต่ละคนแยกกันทางแชตส่วนตัว (สร้างได้ที่ ผู้ใช้และสิทธิ์)'}</span>
+            : <span>{home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ ส่งรหัสทีมให้แยกต่างหาก' : 'ลิงก์เชิญจะพาเพื่อนมาที่หน้านี้พร้อมลิงก์ชีตใส่ไว้ให้ ส่งรหัสทีมให้แยกต่างหาก และบอก รหัสชีตของทีม ให้เพื่อนตรวจว่าลิงก์ถูกต้อง'}</span>}
+          <span>{`ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง${acct ? '' : ' รวมถึงค่าที่แก้ตอนออฟไลน์ ซึ่งจะส่งเมื่อกลับมาออนไลน์'}`}</span>
         </>
       }
     >
@@ -246,13 +241,13 @@ export function TeamSyncCard() {
       )}
       {stuck && (
         <span className="note">
-          <span className="t-warn">บัญชีดูอย่างเดียวส่งการแก้ไขไม่ได้ · รอส่ง {fmtN(e.teamPendingN)} รายการ</span>
+          <span className="t-warn">บัญชีดูอย่างเดียวส่งการแก้ไขไม่ได้ | รอส่ง {fmtN(e.teamPendingN)} รายการ</span>
           <button onClick={dropUnsent} disabled={!!busy} className="btn sm">ทิ้งรายการที่ส่งไม่ได้</button>
         </span>
       )}
       {t.status !== 'ok' && t.msg && (
         <Notice kind="error" role="alert">
-          {t.msg} · ข้อมูลที่แก้ไว้ยังอยู่ในเครื่อง{e.teamNeedKey ? ' ใส่รหัสทีมใหม่ด้านล่างเพื่อส่งต่อ' : ' และจะส่งให้เองเมื่อเชื่อมต่อได้'}
+          {t.msg} | ข้อมูลที่แก้ไว้ยังอยู่ในเครื่อง{e.teamNeedKey ? ' ใส่รหัสทีมใหม่ด้านล่างเพื่อส่งต่อ' : ' และจะส่งให้เองเมื่อเชื่อมต่อได้'}
           {e.auth === 'expired' && (
             <>
               {' '}
@@ -339,7 +334,7 @@ export function TeamChip({ onClick }: { onClick: () => void }) {
   const dot = expired ? TEAM_ST.error[1] : dot0;
   // edits not reaching the team: say how many, on the cloud and in its name
   const warn = (st === 'bad' || st === 'off') && n > 0;
-  const name = 'ข้อมูลทีม: ' + label + (warn ? ` · ${fmtN(n)} รายการยังไม่ถึงทีม` : '');
+  const name = 'ข้อมูลทีม: ' + label + (warn ? ` | ${fmtN(n)} รายการยังไม่ถึงทีม` : '');
   const close = () => {
     setOpen(false);
     btn.current?.focus();
@@ -366,7 +361,7 @@ export function TeamChip({ onClick }: { onClick: () => void }) {
             <span>{label}</span>
           </div>
           <span className="t-meta">
-            ซิงก์ล่าสุด {t.last ? dtTh(t.last) : '—'} · รอส่ง {fmtN(n)} รายการ
+            ซิงก์ล่าสุด {t.last ? dtTh(t.last) : '—'} | รอส่ง {fmtN(n)} รายการ
           </span>
           {!expired && t.status !== 'ok' && t.msg && <span className="tb-sync-msg">{t.msg}</span>}
           <div className="tb-sync-act">

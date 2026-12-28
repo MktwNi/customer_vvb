@@ -168,6 +168,10 @@ const contactRec = (e: ContactEdit): ContactEdit => {
   return e;
 };
 const emptyCrm = (): Crm => ({ stages: {}, notes: {}, tasks: [], watch: [], owners: {}, team: [], log: {} });
+/** The name an organisation of TGO's lists and a company are one by: norm's key, with "อำ" read as one letter however it was typed. */
+const orgKey = (s: string) => norm(joinAm(s));
+/** Thai order, with the numbers in a name or a certificate's number by their value. */
+const TH = new Intl.Collator('th', { numeric: true });
 
 export class GccEngine {
   // ---- observable state
@@ -233,6 +237,10 @@ export class GccEngine {
   B!: Built;
   certsBy = new Map<number, Cert[]>();
   byNorm = new Map<string, number>();
+  /** The companies the team shares by name (orgKey), all of a name several have; one of this device only is not among them */
+  private named = new Map<string, number[]>();
+  /** The same by the name a sheet's rows are matched on (importNameKey), made when a row first asks for it */
+  private namedSheet: Map<string, number[]> | null = null;
   /** What tells each certificate held, and each queue row, from the others (tgoSync listKey; isKnownCert) */
   certKeys = new Set<string>();
   /** The TGO web ids of the certificates held and of every queue row, each with the certificates that carry it (isKnownCert) */
@@ -630,10 +638,17 @@ export class GccEngine {
       this.certsBy.set(ct.gid, a);
     });
     this.byNorm = new Map();
+    this.named = new Map();
+    this.namedSheet = null;
     B.companies.forEach((c) => {
       const k = norm(c.name);
       // names under 3 characters are not matched (build's duplicate check skips them too)
-      if (k.length >= 3 && !this.byNorm.has(k)) this.byNorm.set(k, c.id);
+      if (k.length < 3) return;
+      if (!this.byNorm.has(k)) this.byNorm.set(k, c.id);
+      if (isLocalId(c.id)) return;
+      const j = joinAm(c.name) === c.name ? k : orgKey(c.name), same = this.named.get(j);
+      if (same) same.push(c.id);
+      else this.named.set(j, [c.id]);
     });
     // held certificates and every queue row (waiting, accepted or rejected): a file never adds them again
     const queued = Object.values(this.tgo);
@@ -846,13 +861,30 @@ export class GccEngine {
       zip: it.zip || '', fy, fyTxt: fy < 0 && it.fy ? it.fy : '', s1: it.s1 ?? null, s2: it.s2 ?? null, s3: it.s3 ?? null,
     };
   }
-  /** The review queue by state. `gid`: for a waiting row, the registry company its organisation already has (null = a
-   *  new one); for an accepted row, the company it went to; a rejected row has none. */
-  tgoRows(st: TGOSync.TgoSt): { rid: string; rec: TGOSync.TgoRec; gid: number | null }[] {
+  /** The review queue by state, by organisation; for a waiting row, where it goes when it is accepted. */
+  tgoRows(st: TGOSync.TgoSt): TGOSync.TgoRow[] {
     return Object.entries(this.tgo)
       .filter(([, r]) => r.st === st)
-      .map(([rid, rec]) => ({ rid, rec, gid: st === 'a' ? rec.gid : st === 'p' ? rec.gid ?? this.byNorm.get(norm(rec.org)) ?? null : null }))
-      .sort((a, b) => a.rec.org.localeCompare(b.rec.org, 'th') || a.rec.cert.localeCompare(b.rec.cert));
+      .map(([rid, rec]) => ({ rid, rec, ...(st === 'p' ? this.placeOf(rec) : { gid: st === 'a' ? rec.gid : null, same: [], lost: false }) }))
+      .sort((a, b) => TH.compare(a.rec.org, b.rec.org) || TH.compare(a.rec.cert, b.rec.cert));
+  }
+  /** How many certificates wait, were accepted and were turned down. */
+  tgoCount(): Record<TGOSync.TgoSt, number> {
+    const n = { p: 0, a: 0, r: 0 };
+    for (const rid in this.tgo) n[this.tgo[rid].st]++;
+    return n;
+  }
+  /** Where a waiting certificate goes: the company its import chose, else the one the team shares with its organisation's name. */
+  private placeOf(r: TGOSync.TgoRec): TGOSync.TgoPlace {
+    if (r.gid != null) {
+      const id = this.canonical(r.gid);
+      return this.B.byId.has(id) ? { gid: id, same: [], lost: false } : { gid: null, same: [], lost: true };
+    }
+    // a sheet's row makes no company (R1): one an older build saved without its company (the import tag in its note) goes to the
+    // one its name matches (R3b)
+    const sheet = (r.note ?? '').includes(IMPORT_TAG);
+    const ids = sheet ? this.sheetNamed(r.org) : this.named.get(orgKey(r.org)) ?? [];
+    return { gid: ids.length === 1 ? ids[0] : null, same: ids.length > 1 ? ids : [], lost: sheet && !ids.length };
   }
   /** Certificates accepted from the queue, as the registry's certificate rows (rebuild gives them to build()). */
   private tgoCertRows(): Partial<Cert>[] {
@@ -918,12 +950,6 @@ export class GccEngine {
   }
   /** What a TGO file would do to the registry, the review queue and the companies' contacts as they stand. Changes nothing. */
   tgoFilePlan(rows: FileRow[]): FilePlan {
-    const named = new Map<string, number[]>();
-    this.B.companies.forEach((c) => {
-      const k = norm(joinAm(c.name));
-      // names under 3 characters are not matched (as byNorm), and a company of this device only is not the team's
-      if (k.length >= 3 && !isLocalId(c.id)) named.set(k, [...(named.get(k) ?? []), c.id]);
-    });
     const web = new Map<string, Cert[]>(), byKey = new Map<string, Cert>();
     this.B.certs.forEach((x) => {
       if (x.webId) web.set(String(x.webId), [...(web.get(String(x.webId)) ?? []), x]);
@@ -935,7 +961,7 @@ export class GccEngine {
         const gid = (web.get(it.id)?.find((h) => sameListed(it, h)) ?? byKey.get(TGOSync.key(it.cert, it.org)))?.gid;
         return gid != null && this.B.byId.has(gid) ? gid : null;
       },
-      byName: (org) => named.get(norm(org)) ?? [],
+      byName: (org) => this.named.get(orgKey(org)) ?? [],
       name: (id) => this.B.byId.get(id)?.name ?? '',
       contact: (id) => this.heldContact(id),
     });
@@ -996,12 +1022,12 @@ export class GccEngine {
     this.op(keyOf.contact(p.co), { ...e }, x ? { f: [...p.f, 'file', ...(own ? ['at'] : [])], fl } : { nx: true });
     this.patchContact(c, e);
   }
-  /** The registry company for a waiting certificate's organisation: the one with that name, else a new customer kept on
-   *  this device (`fresh`, shared by saveCos with the decisions that made it). `made` keeps the companies made in this
+  /** The registry company for a certificate's organisation: the one the team shares with that name (the first of several), else a
+   *  new customer (`fresh`, shared by saveCos with the decisions that made it). `made` keeps the companies made in this
    *  batch, so two certificates of one new organisation make one. */
   private companyFor(r: Pick<TGOSync.TgoItem, 'org' | 'act' | 'addr' | 'prov' | 'changwat' | 'ind'>, made: Map<string, number>, by: string, at: string): CoRef {
-    const k = norm(r.org);
-    const have = this.byNorm.get(k) ?? made.get(k);
+    const k = orgKey(r.org);
+    const have = this.named.get(k)?.[0] ?? made.get(k);
     if (have != null) return { id: have, fresh: null };
     let id = customIdOf(r.org);
     if (this.custom[id] || this.B.byId.has(id)) id = CUSTOM_ID_MIN + Math.floor(Math.random() * 8e12);
@@ -1025,17 +1051,21 @@ export class GccEngine {
   private saveCos(fresh: Map<number, { c: CustomCo; rids: string[] }>) {
     fresh.forEach(({ c, rids }) => this.op(keyOf.cust(c.id), { ...c }, { nx: true, revive: true, dep: rids.map((rid) => keyOf.tgo(rid)) }));
   }
-  /** The one shared company (not device-local) whose name the import matches an organisation to (R3b), or null when none or
-   *  more than one does. Used for a sheet row without a company (an older build's), which never creates one (R1). */
-  private sharedByName(org: string): number | null {
-    const k = importNameKey(org);
-    if (!k) return null;
-    const ids = new Set(this.B.companies.filter((c) => !isLocalId(c.id) && importNameKey(c.name) === k).map((c) => this.canonical(c.id)));
-    return ids.size === 1 ? [...ids][0] : null;
+  /** The shared companies whose name the import matches an organisation to (R3b). */
+  private sheetNamed(org: string): number[] {
+    if (!this.namedSheet) {
+      const m = (this.namedSheet = new Map<string, number[]>());
+      this.B.companies.forEach((c) => {
+        const k = importNameKey(c.name);
+        if (k && !isLocalId(c.id)) m.set(k, [...(m.get(k) ?? []), c.id]);
+      });
+    }
+    return this.namedSheet.get(importNameKey(org)) ?? [];
   }
-  /** Accept waiting certificates into the registry: each one's company (the registry's own by name, else a new customer
-   *  shared with the team) and the certificate itself. Returns how many were accepted. */
-  approveTgo(rids: string[]) {
+  /** Accept waiting certificates into the registry: each one's company (placeOf; `to`: the one a person chose for a row, of
+   *  those that have its name; a new one is a customer shared with the team) and the certificate itself. A row whose company is
+   *  not known stays waiting. Returns how many were accepted. */
+  approveTgo(rids: string[], to?: ReadonlyMap<string, number>) {
     if (!this.can('edit.cust')) {
       this.deny();
       return 0;
@@ -1048,17 +1078,10 @@ export class GccEngine {
       rids.forEach((rid) => {
         const r = this.tgo[rid];
         if (!r || r.st !== 'p') return;
-        // a sheet row keeps the company its import chose (gid): it attaches there, and no company is made for it (R1, R15);
-        // a row an older build saved with no gid (the import tag in its note) attaches to the one shared company its name
-        // matches, else it waits; a row of TGO's own list gets its company by name, or a new one
-        if (r.gid != null && !this.B.byId.has(this.canonical(r.gid))) return;
-        let co: CoRef;
-        if (r.gid != null) co = { id: this.canonical(r.gid), fresh: null };
-        else if ((r.note ?? '').includes(IMPORT_TAG)) {
-          const id = this.sharedByName(r.org);
-          if (id == null) return;
-          co = { id, fresh: null };
-        } else co = this.companyFor(r, made, by, at);
+        const at0 = this.placeOf(r);
+        const id = at0.gid ?? at0.same.find((x) => x === to?.get(rid));
+        if (id == null && (at0.same.length || at0.lost)) return;
+        const co: CoRef = id != null ? { id, fresh: null } : this.companyFor(r, made, by, at);
         // a row keeps the note it was saved with; one the web pull queued (until 28 Dec 2569) has none: it says where it came from, and when
         const note = r.note || 'ดึงจากเว็บ อบก.' + (r.at ? ' ' + stampTh(r.at) : '');
         this.setTgo(rid, { ...r, st: 'a', gid: co.id, by, at, note });

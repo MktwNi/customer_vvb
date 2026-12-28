@@ -124,7 +124,7 @@ describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by 
   it('has an article for each way in and one for what waits, in the page\'s own names', () => {
     for (const w of ['“รายชื่อ อบก. จากไฟล์ประจำวัน”', '“เลือกไฟล์ประจำวัน”']) expect(words('tgo-file')).toContain(w);
     for (const w of ['“แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel”', '“ส่งออกข้อมูลปัจจุบัน”', '“นำเข้าไฟล์ที่แก้แล้ว”', '“ดาวน์โหลดแม่แบบเปล่า”']) expect(words('cert-sheet')).toContain(w);
-    for (const w of ['“รอตรวจก่อนเข้าระบบ”', '“รอตรวจสอบจากไฟล์ชีต”', '“รับทั้งบริษัท”', '10 บริษัท']) expect(words('tgo-queue')).toContain(w);
+    for (const w of ['“รอตรวจก่อนเข้าระบบ”', '“รอตรวจสอบจากไฟล์ชีต”', 'ย้อนกลับไม่ได้']) expect(words('tgo-queue')).toContain(w); // (its groups and buttons: components/TgoQueue.test.tsx)
   });
   it('says what the rest of the team sees of a file, in the FAQ', () => {
     const a = HELP_FAQ.find((f) => f.id === 'local-data')!.a;

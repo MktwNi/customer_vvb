@@ -8,10 +8,12 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.setConfig({ testTimeout: 30000 }); // each file and approval rebuilds the whole registry
+import { norm } from './core';
 import { GccEngine } from './engine';
+import { IMPORT_TAG } from './registryXlsx';
 import { memoryStore } from './storage';
 import { listItem, queuePulled, saveDaily } from './tgoQueue.helpers';
-import type { TgoItem } from './tgoSync';
+import type { TgoItem, TgoRec } from './tgoSync';
 import type { Cert, Dataset, RoundRaw } from './types';
 
 const DATA = join(__dirname, '..', '..', '..', 'project', 'data');
@@ -216,6 +218,87 @@ describe('the review queue', () => {
     e.rebuild();
     expect(e.tgo['55002']).toMatchObject({ st: 'a', cert: 'TGO CFO FY25-6' });
     expect(Object.values(e.tgo).filter((r) => r.st === 'a').map((r) => r.cert).sort()).toEqual(['TGO CFO FY25-6', 'TGO CFO FY25-7']);
+  });
+});
+
+describe('which company a waiting certificate goes to', () => {
+  /** Two companies of the registry that have one name (it has many such), and that name. */
+  const twins = (e: GccEngine) => {
+    const by = new Map<string, number[]>();
+    e.B.companies.forEach((c) => by.set(norm(c.name), [...(by.get(norm(c.name)) ?? []), c.id]));
+    const ids = [...by.entries()].find(([k, v]) => k.length >= 3 && v.length === 2)![1];
+    return { ids, org: e.B.byId.get(ids[0])!.name };
+  };
+  const only = (e: GccEngine) => e.tgoRows('p')[0];
+  // one registry for them all, with an empty queue each time (making it takes a second)
+  let made: GccEngine | undefined;
+  const fresh = () => {
+    made ??= engine();
+    made.tgo = {};
+    made.rebuild();
+    return made;
+  };
+
+  it('a name several companies have goes to none of them by itself: the row says which they are, and an accept leaves it waiting', () => {
+    const e = fresh();
+    const { ids, org } = twins(e);
+    queuePulled(e, [item({ id: '99101', cert: 'TGO CFO FY27-911', org })]);
+    expect(only(e)).toMatchObject({ gid: null, same: ids, lost: false });
+    const before = [e.B.companies.length, e.B.certs.length];
+    expect(e.approveTgo(['99101'])).toBe(0);
+    expect(rids(e.tgoRows('p'))).toEqual(['99101']);
+    expect([e.B.companies.length, e.B.certs.length]).toEqual(before);
+  });
+  it('it goes to the one a person says, and only to one that has its name', () => {
+    const e = fresh();
+    const { ids, org } = twins(e);
+    queuePulled(e, [item({ id: '99101', cert: 'TGO CFO FY27-911', org })]);
+    const other = e.B.companies.find((c) => !ids.includes(c.id))!.id;
+    expect(e.approveTgo(['99101'], new Map([['99101', other]]))).toBe(0);
+    const before = e.B.companies.length;
+    expect(e.approveTgo(['99101'], new Map([['99101', ids[1]]]))).toBe(1);
+    expect(e.B.certs.find((c) => c.webId === '99101')!.gid).toBe(ids[1]);
+    expect(e.B.companies.length).toBe(before);
+  });
+  it('a name of one company goes to it, also where one side has the vowel อำ as two letters', () => {
+    const e = fresh();
+    const co = (name: string) => ({ name, jur: '', prov: '', ind: '', biz: '', addr: '', phone: '', email: '', web: '', contact: '', note: '' });
+    e.addCustomer(co('บริษัท น\u0E4D\u0E49\u0E32ใสทดสอบ จ\u0E4D\u0E32กัด'));
+    const id = e.B.companies.find((c) => c.name.includes('ใสทดสอบ'))!.id;
+    queuePulled(e, [item({ id: '99102', cert: 'TGO CFO FY27-912', org: 'บริษัท น้ำใสทดสอบ จำกัด (สำนักงานใหญ่)' })]);
+    expect(only(e)).toMatchObject({ gid: id, same: [], lost: false });
+    expect(e.approveTgo(['99102'])).toBe(1);
+    expect(e.B.certs.find((c) => c.webId === '99102')!.gid).toBe(id);
+  });
+  it('a company of this device only is not the team\'s: the certificate makes one for everybody', () => {
+    const e = fresh();
+    e.added = [{ id: 900001, name: 'บริษัท เฉพาะเครื่องนี้ จำกัด', jur: '', prov: 0, ind: 0, src: 1, phone: '', email: '' }];
+    e.rebuild();
+    queuePulled(e, [item({ id: '99103', cert: 'TGO CFO FY27-913', org: 'บริษัท เฉพาะเครื่องนี้ จำกัด' })]);
+    expect(only(e)).toMatchObject({ gid: null, same: [], lost: false });
+    expect(e.approveTgo(['99103'])).toBe(1);
+    expect(e.tgo['99103'].gid).toBeGreaterThanOrEqual(1e12);
+  });
+  it('a sheet\'s row makes no company: without its own it says it is lost, and waits', () => {
+    const e = fresh();
+    const wait = (rid: string, o: Partial<TgoRec>) => (e.tgo[rid] = { ...item({ id: rid, cert: 'TGO CFO FY27-' + rid, org: 'บริษัท ไม่มีในทะเบียนนี้ จำกัด' }), st: 'p', gid: null, by: '', at: '', note: '', ...o });
+    wait('99104', { note: IMPORT_TAG + 'แก้.xlsx' });
+    wait('99105', { gid: 899999999 });
+    const { ids, org } = twins(e);
+    wait('99106', { note: IMPORT_TAG + 'แก้.xlsx', org });
+    const at = (rid: string) => e.tgoRows('p').find((r) => r.rid === rid)!;
+    expect(at('99104')).toMatchObject({ gid: null, same: [], lost: true });
+    expect(at('99105')).toMatchObject({ gid: null, same: [], lost: true });
+    expect(at('99106')).toMatchObject({ gid: null, same: ids, lost: false });
+    expect(e.approveTgo(['99104', '99105', '99106'], new Map([['99106', ids[0]]]))).toBe(1);
+    expect(rids(e.tgoRows('p'))).toEqual(['99104', '99105']);
+  });
+  it('how many wait, are accepted and were turned down is counted without making the lists', () => {
+    const e = fresh();
+    queuePulled(e, [SAME_CO, NEW_CO, NEW_CO_2, EXPIRED]);
+    e.approveTgo(['99001', '99002']);
+    e.rejectTgo(['88001']);
+    expect(e.tgoCount()).toEqual({ p: 1, a: 2, r: 1 });
   });
 });
 

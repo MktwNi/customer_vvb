@@ -154,9 +154,12 @@ describe('the Update page', () => {
     expect(t).toContain('แถวนั้นจะเปิดไว้ให้');
   });
   it('a viewer reads the page: files can be looked at, nothing can be decided', () => {
-    const h = page(signedIn('viewer'));
+    const e = signedIn('viewer');
+    e.tgo['77771'] = { id: '77771', cert: 'SYN-1', act: '', org: 'บริษัท ทดสอบ จำกัด', branch: '', prov: '', apBE: '', exBE: '', ap: '2026-10-20', ex: '2027-10-19', fy: '', st: 'p', gid: null, by: 'ผู้ทดสอบ', at: '2026-10-26T03:00:00Z', note: '' };
+    const h = page(e);
     expect(titles(h).slice(0, 2)).toEqual([DAILY, EXCEL]);
     expect(h).toContain('บัญชีของคุณดูรายการนี้ได้อย่างเดียว');
+    expect(h).not.toMatch(/<button[^>]*>(รับ|ไม่รับ)/);
   });
   it('the help calls its parts what the page calls them', () => {
     const h = text(page(signedIn()));

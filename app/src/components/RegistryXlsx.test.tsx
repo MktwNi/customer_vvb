@@ -42,7 +42,7 @@ describe('the change report of a certificate-sheet save', () => {
     const log = Array.from({ length: 60 }, (_, i) => logRow({ row: i + 2, cert: `SYN-${i}`, company: `บริษัท ทดสอบ ${i} จำกัด` }));
     const h = renderToStaticMarkup(<ChangeReport log={log} warnings={[]} />);
     expect((h.match(/role="listitem"/g) || []).length).toBe(60);
-    expect(h).toContain('แถว 61 · เข้ารอตรวจ TGO');
+    expect(h).toContain('แถว 61 | เข้ารอตรวจ TGO');
     expect(h).toContain('ทุกแถวของชีต 60 แถว');
     expect(h).toContain('max-height:360px;overflow:auto');
     expect(h).not.toContain('และอีก');
@@ -50,12 +50,12 @@ describe('the change report of a certificate-sheet save', () => {
 
   it('counts the rows sent to review with each reason, and says the import creates no company', () => {
     const log = [
-      logRow({ row: 2, action: 'review', msg: 'ไม่พบบริษัทในระบบ · ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'ไม่พบบริษัทในระบบ' }),
-      logRow({ row: 3, action: 'review', msg: 'รหัส GCC ไม่พบในระบบ · ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'รหัส GCC ไม่พบในระบบ' }),
-      logRow({ row: 4, action: 'review', msg: 'ไม่พบบริษัทในระบบ · ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'ไม่พบบริษัทในระบบ' }),
+      logRow({ row: 2, action: 'review', msg: 'ไม่พบบริษัทในระบบ | ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'ไม่พบบริษัทในระบบ' }),
+      logRow({ row: 3, action: 'review', msg: 'รหัส GCC ไม่พบในระบบ | ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'รหัส GCC ไม่พบในระบบ' }),
+      logRow({ row: 4, action: 'review', msg: 'ไม่พบบริษัทในระบบ | ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'ไม่พบบริษัทในระบบ' }),
     ];
     const h = renderToStaticMarkup(<ChangeReport log={log} warnings={[]} />);
-    expect(h).toContain('รอตรวจสอบ 3 แถว · ไม่พบบริษัทในระบบ 2 แถว · รหัส GCC ไม่พบในระบบ 1 แถว');
+    expect(h).toContain('รอตรวจสอบ 3 แถว | ไม่พบบริษัทในระบบ 2 แถว | รหัส GCC ไม่พบในระบบ 1 แถว');
     expect(h).toContain('รอตรวจสอบจากไฟล์ชีต</span> 3');
     expect(h).toContain('ไม่สร้างบริษัทใหม่');
     expect(h).not.toContain('>บริษัทใหม่<');
@@ -76,8 +76,8 @@ describe('the change report of a certificate-sheet save', () => {
     expect(h).toContain('สาขา/รหัสสาขา: เดิม ว่าง เป็น (65)');
     expect(h).toContain('เพิ่มอีเมล: เดิม old@example.test เป็น old@example.test | new@example.test');
     expect(h).toContain('มีอยู่แล้ว ไม่เพิ่ม: old@example.test');
-    expect(h).toContain('เพิ่ม 1 · มีอยู่แล้ว 1');
-    expect(h).toContain('GCC-000361 · บริษัท ทดสอบ ห้า จำกัด · เลขที่ใบรับรอง SYN-5');
+    expect(h).toContain('เพิ่ม 1 | มีอยู่แล้ว 1');
+    expect(h).toContain('GCC-000361 | บริษัท ทดสอบ ห้า จำกัด | เลขที่ใบรับรอง SYN-5');
   });
 });
 

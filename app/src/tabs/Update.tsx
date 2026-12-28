@@ -1,165 +1,20 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
-import { dtTh, fmtN, gccCode, isoTh, todayISO } from '../lib/format';
+import { dtTh, fmtN, gccCode } from '../lib/format';
 import type { Company } from '../lib/types';
-import { Notice, PageHead, SectionHead, labelCol } from '../components/ui';
+import { Notice, PageHead, Pager, SectionHead, labelCol } from '../components/ui';
 import { SelField } from '../components/Select';
 import { TeamSyncCard } from '../components/TeamSync';
 import { RegistryXlsx } from '../components/RegistryXlsx';
 import { TgoFileCard } from '../components/TgoFileCard';
+import { TgoQueue, thenNext } from '../components/TgoQueue';
 import { UpdFold, UpdSection } from '../components/UpdSection';
 import { Icon } from '../components/icons';
 import { canAcceptReview, missingFields, type ReviewRec } from '../lib/sheetReview';
 import { isLocalId } from '../lib/teamSync';
-import { decidedText, nextInQueue } from '../lib/tgoQueueView';
-import { certName } from '../lib/tgoSync';
 
-/** Companies per page of the review queue: every waiting row is listed on some page. */
-const QUEUE_PAGE = 10;
-/** A date on the queue's rows stays on one line with its label: no break before the day, the month or the year. */
-const nbDate = (label: string, iso: string) => `${label} ${iso ? isoTh(iso) : '—'}`.replace(/ /g, '\u00a0');
-
-/** Runs a decision on `ids` of a waiting list (`list`: its part of the page; its rows carry their id in data-q) and then gives the
- *  keyboard the next row itself, or with `whole` that row's company, not a button of it: a second Enter, or one held down, decides
- *  nothing. With none left it goes to the part; where the button pressed is still there, it stays. */
-async function thenNext(list: string, btn: HTMLElement, ids: string[], run: () => void | Promise<void>, whole = false) {
-  const rows = () => Array.from(document.getElementById(list)?.querySelectorAll<HTMLElement>('[data-q]') ?? []);
-  const id = (el: HTMLElement) => el.dataset.q!;
-  const before = rows().map(id);
-  await run();
-  requestAnimationFrame(() => {
-    if (btn.isConnected) return;
-    const after = rows(), to = nextInQueue(before, ids, after.map(id));
-    const row = after.find((el) => id(el) === to);
-    ((whole && row?.parentElement) || row || document.getElementById(list))?.focus();
-  });
-}
-
-/** The TGO review queue (lib/tgoSync.ts): what the files brought, by company, waiting for an approver. Accept or
- *  reject per certificate, or all of a company that has several; a viewer reads it and gets no buttons. Every waiting row is
- *  listed, a page of companies at a time. Rejecting a whole company asks first: a rejected certificate does not come back. */
-export function TgoQueue({ canEdit }: { canEdit: boolean }) {
-  const { engine: e } = useApp();
-  const [page, setPage] = useState(0);
-  const [sure, setSure] = useState<string[]>([]); // what a company had waiting when all of it was turned down: that waits for a yes
-  const [msg, setMsg] = useState<string | null>(''); // what the last decision did, read out by a screen reader; null: the page was turned
-  const rows = e.tgoRows('p');
-  const groups: { org: string; rows: typeof rows }[] = [];
-  rows.forEach((r) => {
-    const g = groups[groups.length - 1];
-    if (g && g.org === r.rec.org) g.rows.push(r);
-    else groups.push({ org: r.rec.org, rows: [r] });
-  });
-  const pages = Math.max(1, Math.ceil(groups.length / QUEUE_PAGE));
-  const cur = Math.min(page, pages - 1);
-  if (page !== cur) setPage(cur);
-  const range = `บริษัทที่ ${fmtN(cur * QUEUE_PAGE + 1)}–${fmtN(Math.min(groups.length, (cur + 1) * QUEUE_PAGE))} จาก ${fmtN(groups.length)}`;
-  const shown = groups.slice(cur * QUEUE_PAGE, (cur + 1) * QUEUE_PAGE);
-  const accepted = e.tgoRows('a').length, rejected = e.tgoRows('r').length;
-  const today = todayISO();
-  const decide = (btn: HTMLElement, kind: 'a' | 'r', ids: string[], name: string, whole = false) =>
-    void thenNext('tgo-queue', btn, ids, () => {
-      const n = kind === 'a' ? e.approveTgo(ids) : e.rejectTgo(ids);
-      const stuck = kind === 'a' ? ids.filter((id) => e.tgo[id]?.st === 'p').length : 0;
-      setSure([]);
-      setMsg(decidedText({ kind, n, of: ids.length, stuck, name, left: e.tgoRows('p').length }));
-    }, whole);
-  // the question put away: the keyboard goes back to the button that asked it (gone once the company has one left: to the company)
-  const keep = (btn: HTMLElement) => {
-    const co = btn.closest<HTMLElement>('.tq-co');
-    setSure([]);
-    (co?.querySelector<HTMLElement>('[aria-expanded]') ?? co)?.focus();
-  };
-  // the page turned to is read from its top
-  const turn = (to: number) => {
-    setPage(to);
-    setSure([]);
-    setMsg(null);
-    requestAnimationFrame(() => {
-      const el = document.getElementById('tgo-queue');
-      el?.scrollIntoView({ block: 'start' });
-      el?.focus({ preventScroll: true });
-    });
-  };
-  return (
-    <UpdSection
-      id="tgo-queue"
-      title="รอตรวจก่อนเข้าระบบ"
-      status={
-        <span className="upd-line">
-          <span>{rows.length ? <><span className="t-muted">รอตรวจ</span> {fmtN(rows.length)} ใบ จาก {fmtN(groups.length)} บริษัท</> : 'ไม่มีใบที่รอตรวจ'}</span>
-          <span><span className="t-muted">รับแล้ว</span> {fmtN(accepted)} ใบ</span>
-          <span><span className="t-muted">ไม่รับ</span> {fmtN(rejected)} ใบ</span>
-        </span>
-      }
-      more={
-        <>
-          <span>ใบรับรองใหม่จากไฟล์ที่ระบบตัดสินเองไม่ได้มารอที่นี่ เช่น บริษัทที่ยังไม่มีในทะเบียน ชื่อที่ตรงกับหลายบริษัท หรือใบที่เลขที่กับวันที่ไม่ครบ ทั้งทีมเห็นรายการเดียวกัน และยังไม่เข้าทะเบียนจนกว่าจะกดรับ</span>
-          <span>รับใบของบริษัทที่ยังไม่มีในทะเบียน ระบบจะสร้างบริษัทใหม่ให้ทั้งทีม (ใบของบริษัทเดียวกันอยู่บริษัทเดียว) ใบที่ไม่รับจะไม่เข้าทะเบียน และไม่กลับมาอีกแม้อยู่ในไฟล์ใหม่</span>
-        </>
-      }
-    >
-      <div role="status" aria-live="polite" className="t-meta upd-live">{msg ?? range}</div>
-      {!canEdit && <span className="t-meta">บัญชีของคุณดูรายการนี้ได้อย่างเดียว การรับหรือไม่รับทำได้เฉพาะผู้ที่แก้ข้อมูลลูกค้าได้</span>}
-      {shown.map((g) => {
-        const ids = g.rows.map((r) => r.rid);
-        const n = ids.length, many = n > 1;
-        const asked = sure.filter((id) => ids.includes(id)); // (what came in since the question is not part of it)
-        const tied = g.rows.filter((r) => r.gid != null).length;
-        const to = tied && tied < n ? `ผูกกับบริษัทเดิม ${fmtN(tied)} จาก ${fmtN(n)} ใบ` : (tied ? 'ผูกกับบริษัทเดิม' : 'บริษัทใหม่') + (many ? ` · ${fmtN(n)} ใบ` : '');
-        return (
-          <div key={g.org} className="tq-co" role="group" tabIndex={-1} aria-label={g.org}>
-            <div className="tq-h">
-              <span className="tq-n">
-                <span className="co-name dense">{g.org}</span>
-                <span className="t-meta">{to}</span>
-              </span>
-              {canEdit && many && (
-                <span className="tq-b">
-                  <button onClick={(ev) => decide(ev.currentTarget, 'a', ids, g.org, true)} className="btn xs" aria-label={`รับทั้งบริษัท ${g.org}`}>รับทั้งบริษัท</button>
-                  <button onClick={() => setSure(ids)} className="quiet tgo-act" aria-label={`ไม่รับทั้งบริษัท ${g.org}`} aria-expanded={asked.length > 0}>ไม่รับทั้งบริษัท</button>
-                </span>
-              )}
-            </div>
-            {canEdit && asked.length > 0 && (
-              <div role="group" aria-label={`ยืนยันไม่รับ ${g.org}`} className="tq-h">
-                <span className="t-meta">{`ไม่รับ ${fmtN(asked.length)} ใบของบริษัทนี้ ใบที่ไม่รับแล้วจะไม่กลับมาในรายการรอตรวจ${asked.length < n ? ` ส่วนอีก ${fmtN(n - asked.length)} ใบเพิ่งเข้ามา จะยังรอตรวจอยู่` : ''}`}</span>
-                <span className="tq-b">
-                  <button onClick={(ev) => decide(ev.currentTarget, 'r', asked, g.org, true)} className="quiet tgo-act">ยืนยันไม่รับ</button>
-                  <button onClick={(ev) => keep(ev.currentTarget)} className="quiet tgo-act" autoFocus>ยกเลิก</button>
-                </span>
-              </div>
-            )}
-            {g.rows.map((r) => {
-              const expired = !!r.rec.ex && r.rec.ex < today, name = certName(r.rec);
-              return (
-                <div key={r.rid} data-q={r.rid} className="tq-ct" role="group" tabIndex={-1} aria-label={name}>
-                  <span className="t-sec">{name}</span>
-                  <span className="t-meta tq-d">{`${r.rec.act || 'ไม่ระบุกิจกรรม'} · ${r.rec.prov || 'ไม่ระบุจังหวัด'} · ${nbDate('อนุมัติ', r.rec.ap)} · ${nbDate(expired ? 'หมดอายุแล้ว' : 'ถึง', r.rec.ex)}`}</span>
-                  {canEdit && (
-                    <span className="tq-b">
-                      <button onClick={(ev) => decide(ev.currentTarget, 'a', [r.rid], name)} className={many ? 'lnk tgo-act' : 'btn xs'} aria-label={`รับใบ ${name}`}>รับ</button>
-                      <button onClick={(ev) => decide(ev.currentTarget, 'r', [r.rid], name)} className="quiet tgo-act" aria-label={`ไม่รับใบ ${name}`}>ไม่รับ</button>
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        );
-      })}
-      {pages > 1 && (
-        <div className="tq-pg">
-          <span className="t-meta">{range}</span>
-          <span className="tq-b">
-            <button onClick={() => turn(cur - 1)} disabled={cur === 0} className="btn xs">ก่อนหน้า</button>
-            <button onClick={() => turn(cur + 1)} disabled={cur >= pages - 1} className="btn xs">ถัดไป</button>
-          </span>
-        </div>
-      )}
-    </UpdSection>
-  );
-}
+/** Rows on a page of the review list of the certificate sheet. */
+const REVIEW_PAGE = 10;
 
 /** A search key for a company: lower case, no spaces; the GCC code is matched without its dash too. */
 const coKey = (s: string) => s.toLowerCase().replace(/\s+/g, '');
@@ -181,7 +36,7 @@ function SheetReviewItem({ rec, canEdit, companies, onDone }: { rec: ReviewRec; 
   const decide = (btn: HTMLElement, accept: boolean) => {
     if (accept && co == null) return;
     setBusy(true);
-    void thenNext('sheet-review', btn, [rec.id], async () => {
+    void thenNext('sheet-review', btn, async () => {
       const msg = accept ? await e.acceptReview(rec.id, co as number) : e.rejectReview(rec.id);
       setBusy(false);
       onDone(msg);
@@ -191,8 +46,8 @@ function SheetReviewItem({ rec, canEdit, companies, onDone }: { rec: ReviewRec; 
   return (
     <div data-q={rec.id} className="sr-i" role="group" tabIndex={-1} aria-label={`${rec.org || 'ไม่ระบุชื่อองค์กร'} ${rec.cert}`}>
       <span className="co-name dense">{rec.org || 'ไม่ระบุชื่อองค์กร'}</span>
-      <span className="t-meta">{`เหตุผล ${rec.reason} · เลขที่ใบรับรอง ${rec.cert || 'ไม่ระบุ'} · รหัส GCC ตามชีต ${rec.gcc || 'ไม่ได้กรอก'}`}</span>
-      <span className="t-meta">{`จากไฟล์ ${rec.file} · ${dtTh(rec.at)}`}</span>
+      <span className="t-meta">{`เหตุผล ${rec.reason} | เลขที่ใบรับรอง ${rec.cert || 'ไม่ระบุ'} | รหัส GCC ตามชีต ${rec.gcc || 'ไม่ได้กรอก'}`}</span>
+      <span className="t-meta">{`จากไฟล์ ${rec.file} | ${dtTh(rec.at)}`}</span>
       <details className="upd-more">
         <summary className="lnk">{`ค่าในชีต (${fmtN(vals.length)} คอลัมน์)`}</summary>
         <div className="upd-more-b">
@@ -204,7 +59,7 @@ function SheetReviewItem({ rec, canEdit, companies, onDone }: { rec: ReviewRec; 
           {picked ? (
             <span style={{ display: 'flex', gap: 8, alignItems: 'baseline', flexWrap: 'wrap', minWidth: 0 }}>
               <span className="t-meta">เลือกแล้ว</span>
-              <span className="co-name dense">{`${gccCode(picked.id)} · ${picked.name}`}</span>
+              <span className="co-name dense">{`${gccCode(picked.id)} | ${picked.name}`}</span>
               <button type="button" className="quiet tgo-act" onClick={() => setCo(null)}>เปลี่ยนบริษัท</button>
             </span>
           ) : (
@@ -212,13 +67,13 @@ function SheetReviewItem({ rec, canEdit, companies, onDone }: { rec: ReviewRec; 
               <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาบริษัทจากชื่อหรือรหัส GCC" aria-label={`ค้นหาบริษัทสำหรับใบ ${rec.cert}`} className="fld" style={{ maxWidth: 420 }} />
               {found.map((c) => (
                 <button type="button" key={c.id} className="quiet tgo-act" style={{ textAlign: 'left' }} onClick={() => setCo(c.id)} aria-label={`เลือก ${gccCode(c.id)} ${c.name}`}>
-                  {`${gccCode(c.id)} · ${c.name}`}
+                  {`${gccCode(c.id)} | ${c.name}`}
                 </button>
               ))}
               {k ? (!found.length && <span className="t-meta">ไม่พบบริษัทนี้ในระบบ</span>) : <span className="t-meta">ยังไม่ได้เลือกบริษัท</span>}
             </>
           )}
-          {missing.length > 0 && <span className="t-meta">{missing.join(' · ')}</span>}
+          {missing.length > 0 && <span className="t-meta">{missing.join(' | ')}</span>}
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button type="button" onClick={(ev) => decide(ev.currentTarget, true)} disabled={!ok || busy} className="btn pri sm" aria-label={`รับใบ ${rec.cert}`}>รับ</button>
             <button type="button" onClick={(ev) => decide(ev.currentTarget, false)} disabled={busy} className="quiet tgo-act" aria-label={`ไม่รับใบ ${rec.cert}`}>ไม่รับ</button>
@@ -236,12 +91,19 @@ export function SheetReview({ canEdit }: { canEdit: boolean }) {
   const { engine: e } = useApp();
   useEngineVersion();
   const [msg, setMsg] = useState(''); // what the last decision did, read out by a screen reader
+  const [page, setPage] = useState(0);
   const recs = e.reviewRecs();
   const waiting = recs.filter((r) => r.st === 'p');
   if (!waiting.length && !msg) return null;
   const accepted = recs.filter((r) => r.st === 'a').length, rejected = recs.filter((r) => r.st === 'r').length;
   // a device-local company (ids from 900000) is not the team's, so a row cannot be attached to it (R16)
   const companies = e.B.companies.filter((c) => !isLocalId(c.id));
+  const pages = Math.ceil(waiting.length / REVIEW_PAGE), at = Math.max(0, Math.min(page, pages - 1));
+  // the page turned to is read from its top
+  const turn = (p: number) => {
+    setPage(p);
+    requestAnimationFrame(() => document.getElementById('sheet-review')?.scrollIntoView({ block: 'start' }));
+  };
   return (
     <UpdSection
       id="sheet-review"
@@ -258,9 +120,10 @@ export function SheetReview({ canEdit }: { canEdit: boolean }) {
       <div role="status" aria-live="polite" className="t-meta upd-live">{msg}</div>
       {!canEdit && <span className="t-meta">บัญชีของคุณดูรายการนี้ได้อย่างเดียว การรับหรือไม่รับทำได้เฉพาะผู้ที่แก้ข้อมูลลูกค้าได้</span>}
       {!waiting.length && <span className="empty">ไม่มีแถวที่รอตรวจจากไฟล์ชีต</span>}
-      {waiting.map((r) => (
+      {waiting.slice(at * REVIEW_PAGE, (at + 1) * REVIEW_PAGE).map((r) => (
         <SheetReviewItem key={r.id} rec={r} canEdit={canEdit} companies={companies} onDone={setMsg} />
       ))}
+      {pages > 1 && <Pager page={at} pages={pages} onPrev={() => turn(at - 1)} onNext={() => turn(at + 1)} wrap />}
     </UpdSection>
   );
 }
@@ -290,7 +153,7 @@ export function PrivSection() {
       title="เบอร์โทรและอีเมลของทะเบียน"
       status={
         <span className="upd-line">
-          <span><span className="t-muted">ข้อมูลทีมเก็บไว้</span> {t ? `บริษัท ${fmtN(t.co)} · ใบรับรอง ${fmtN(t.ce)} · โรงงาน ${fmtN(t.fa)} · ${dtTh(t.at)}${t.parts < t.of ? ` · ได้รับ ${t.parts}/${t.of} ส่วน` : ''}` : 'ยังไม่มี'}</span>
+          <span><span className="t-muted">ข้อมูลทีมเก็บไว้</span> {t ? `บริษัท ${fmtN(t.co)} | ใบรับรอง ${fmtN(t.ce)} | โรงงาน ${fmtN(t.fa)} | ${dtTh(t.at)}${t.parts < t.of ? ` | ได้รับ ${t.parts}/${t.of} ส่วน` : ''}` : 'ยังไม่มี'}</span>
           <span><span className="t-muted">ยังอยู่ในไฟล์เว็บสาธารณะ</span> {st.pub ? `บริษัทและใบรับรอง ${fmtN(st.pub)} รายการ` : 'ไม่มีแล้ว'}</span>
         </span>
       }
@@ -402,7 +265,7 @@ export function Update() {
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {C.team.map((name) => (
               <span key={name} className="chip upd-chip">
-                {name} · {fmtN(ownN[name] || 0)} บริษัท
+                {name} | {fmtN(ownN[name] || 0)} บริษัท
                 <button onClick={() => e.delTeam(name)} aria-label={`ลบ ${name}`} title={`ลบ ${name}`} className="upd-x"><Icon name="close" size={12} /></button>
               </span>
             ))}
@@ -421,7 +284,7 @@ export function Update() {
         <SectionHead id="upd-auto" title="ระบบทำให้เอง" sub="ปกติไม่ต้องกดอะไร ถ้ามีเรื่องที่ต้องทำ แถวนั้นจะเปิดไว้ให้" />
         <div className="card">
           {joined && <TeamSyncCard />}
-          <UpdFold title="ตรวจสถานะหมดอายุอัตโนมัติ" status={mon.last ? `ตรวจล่าสุด ${dtTh(mon.last)} · เหตุการณ์ทั้งหมด ${fmtN((mon.events || []).length)}` : 'ยังไม่เคยตรวจ'}>
+          <UpdFold title="ตรวจสถานะหมดอายุอัตโนมัติ" status={mon.last ? `ตรวจล่าสุด ${dtTh(mon.last)} | เหตุการณ์ทั้งหมด ${fmtN((mon.events || []).length)}` : 'ยังไม่เคยตรวจ'}>
             <span className="t-sec">ตรวจทุกบริษัทเทียบกับวันนี้ทุกครั้งที่เปิดเว็บ หลังอัปเดตข้อมูล ทุก 10 นาทีที่เปิดค้าง และเมื่อขึ้นวันใหม่ แล้วบันทึกว่าใครใกล้หมดอายุ หมดอายุ หรือต่ออายุแล้ว (CFO) และใครหมดอายุหรือถูกลดระดับ (GI) ดูรายการได้ที่หน้า บริษัทที่ติดตาม</span>
             <label className="hv upd-check">
               <input type="checkbox" checked={!!mon.notify} onChange={(ev) => e.setNotify(ev.target.checked)} />

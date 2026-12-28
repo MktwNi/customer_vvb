@@ -16,6 +16,12 @@ export interface TgoItem {
  *  certificate are in the registry), 'r' is rejected (kept, so a later file never adds it again). */
 export type TgoSt = 'p' | 'a' | 'r';
 export interface TgoRec extends TgoItem { st: TgoSt; gid: number | null; by: string; at: string; note: string }
+/** Where a waiting certificate goes when it is accepted: to the company `gid`. Without one: `same` are the companies that have its
+ *  organisation's name, for a person to say which; `lost`: its company was not found, and none is made for it (a sheet's row);
+ *  neither: a new company is made. */
+export interface TgoPlace { gid: number | null; same: number[]; lost: boolean }
+/** A row of the queue. `gid` of an accepted one: the company it went to; a rejected one has none. */
+export interface TgoRow extends TgoPlace { rid: string; rec: TgoRec }
 
 /** The last daily file saved (lib/tgoFile.ts), for the whole team, kept beside the queue as tgo/_file: the day its data was
  *  pulled, when and by whom it was saved, and what it did (certificates into the registry, certificates to the queue,
@@ -99,6 +105,16 @@ export const normOrg = (s: string) => String(s || '').trim().replace(/^(บร�
 export const key = (cert: string, org: string) => String(cert || '').replace(/\s+/g, '').toUpperCase() + '|' + normOrg(org);
 /** A certificate's number; '' for what TGO's list has in its place when there is none ("-", a name): nothing with a digit. */
 export const certNo = (cert: string) => (/\d/.test(cert) ? cert : '');
+/** What a certificate lacks for the registry, in words; none when it is whole. A file takes only a whole one in by itself, and the
+ *  review queue says what a person has to look at in the others. */
+export function certFaults(it: Pick<TgoItem, 'cert' | 'ap' | 'ex'>): string[] {
+  const out = [];
+  if (!certNo(it.cert)) out.push('ไม่มีเลขที่ใบรับรอง');
+  if (!it.ap) out.push('ไม่มีวันที่อนุมัติ');
+  if (!it.ex) out.push('ไม่มีวันที่หมดอายุ');
+  if (it.ap && it.ex && it.ex <= it.ap) out.push(it.ex === it.ap ? 'วันที่หมดอายุเป็นวันเดียวกับวันที่อนุมัติ' : 'วันที่หมดอายุมาก่อนวันที่อนุมัติ');
+  return out;
+}
 /** A certificate as a list on screen names it: its number, or without one its web id. */
 export const certName = (it: Pick<TgoItem, 'cert' | 'id'>) => certNo(it.cert) || 'ไม่มีเลขที่ใบรับรอง' + (it.id ? ` (รหัสเว็บ ${it.id})` : '');
 /** What tells one certificate of TGO's list from another: its number and organisation, or without a number its web id. */

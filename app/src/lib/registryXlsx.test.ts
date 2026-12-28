@@ -84,7 +84,7 @@ describe('export and round trip', () => {
     const held = [{ origin: 'base' as const, idx: 0, gid: 1, f: F({ ex: '', cert: '', webId: '' }) }];
     const same = await readCertSheet(await xlsxBytes(exportOf([F({ ex: '', cert: '', webId: '' })], TODAY)), SHEET);
     expect(same[0].errors).toEqual([]);
-    expect(planWith(same, held, companies)).toMatchObject({ news: [], changed: [], same: 0, errors: [{ rowNo: 2, reason: 'ต้องกรอก เลขที่ใบรับรอง · ต้องกรอก วันที่หมดอายุ (พ.ศ.)' }] });
+    expect(planWith(same, held, companies)).toMatchObject({ news: [], changed: [], same: 0, errors: [{ rowNo: 2, reason: 'ต้องกรอก เลขที่ใบรับรอง | ต้องกรอก วันที่หมดอายุ (พ.ศ.)' }] });
     // the held certificate is named by its web id and is blank in those cells too: nothing to keep, so the row matches it (R2, R12)
     const named = [{ origin: 'base' as const, idx: 0, gid: 1, f: F({ ex: '', cert: '', webId: '32040' }) }];
     const exported = await readCertSheet(await xlsxBytes(exportOf([F({ ex: '', cert: '', webId: '32040' })], TODAY)), SHEET);

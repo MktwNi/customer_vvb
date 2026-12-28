@@ -20,18 +20,18 @@ const emailLine = (r: CertLogEntry): string => {
   if (a.action === 'none') return '';
   if (a.action === 'filled') return `${EMAIL_TH.filled}: เดิม ${a.from || 'ว่าง'} เป็น ${a.to}`;
   if (a.action === 'kept') return `${EMAIL_TH.kept}: ${a.from}`;
-  return `${EMAIL_TH.skipped} · ในชีต ${a.to}`;
+  return `${EMAIL_TH.skipped} | ในชีต ${a.to}`;
 };
 
 /** One row of the change report: its number and action, the company (GCC code and name), the certificate, what changed
  *  (old and new), the reason of a row that was not applied, and the e-mail decision. */
 function ChangeRowLine({ r }: { r: CertLogEntry }) {
-  const who = [r.gcc, r.company].filter(Boolean).join(' · ');
+  const who = [r.gcc, r.company].filter(Boolean).join(' | ');
   const mail = emailLine(r);
   return (
     <div role="listitem" style={{ borderTop: '1px solid var(--divider)', padding: '8px 0', display: 'flex', flexDirection: 'column', gap: 2, overflowWrap: 'anywhere' }}>
-      <span>{`แถว ${r.row} · ${ACTION_TH[r.action]}`}</span>
-      <span className="t-meta">{[who, r.cert && `เลขที่ใบรับรอง ${r.cert}`].filter(Boolean).join(' · ')}</span>
+      <span>{`แถว ${r.row} | ${ACTION_TH[r.action]}`}</span>
+      <span className="t-meta">{[who, r.cert && `เลขที่ใบรับรอง ${r.cert}`].filter(Boolean).join(' | ')}</span>
       {r.changes.map((c) => (
         <span key={c.field} className="t-meta">{`${c.field}: เดิม ${c.from || 'ว่าง'} เป็น ${c.to || 'ว่าง'}`}</span>
       ))}
@@ -55,7 +55,7 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       {warnings.length > 0 && (
-        <Notice kind="warn">{`คอลัมน์ที่ไม่รู้จัก ${warnings.map((h) => `“${h}”`).join(', ')} · ระบบไม่อ่านคอลัมน์เหล่านี้`}</Notice>
+        <Notice kind="warn">{`คอลัมน์ที่ไม่รู้จัก ${warnings.map((h) => `“${h}”`).join(', ')} | ระบบไม่อ่านคอลัมน์เหล่านี้`}</Notice>
       )}
       <div className="upd-line" role="status">
         {count('เข้ารอตรวจ TGO', c.queued)}
@@ -67,10 +67,10 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
         {count('รอตรวจสอบจากไฟล์ชีต', c.review)}
         {count('อยู่ในรายการรอตรวจสอบแล้ว', c['already in review'])}
         {count('แถวที่ข้าม', c.error + c.rejected)}
-        <span><span className="t-muted">อีเมลบริษัท</span> {`เพิ่ม ${fmtN(c.emailFilled)} · มีอยู่แล้ว ${fmtN(c.emailKept)}`}</span>
+        <span><span className="t-muted">อีเมลบริษัท</span> {`เพิ่ม ${fmtN(c.emailFilled)} | มีอยู่แล้ว ${fmtN(c.emailKept)}`}</span>
         <span>ไม่สร้างบริษัทใหม่</span>
       </div>
-      {reasons.length > 0 && <span className="t-meta">{`รอตรวจสอบ ${fmtN(c.review)} แถว · ${reasons.join(' · ')}`}</span>}
+      {reasons.length > 0 && <span className="t-meta">{`รอตรวจสอบ ${fmtN(c.review)} แถว | ${reasons.join(' | ')}`}</span>}
       {log.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="t-muted" style={{ fontSize: 14 }}>{`ทุกแถวของชีต ${fmtN(log.length)} แถว`}</span>
@@ -175,7 +175,7 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
           <span>ถ้าจะเพิ่มใบใหม่อย่างเดียว ใช้แม่แบบเปล่าได้ แม่แบบมีชีต “คำอธิบาย” บอกว่าแต่ละช่องกรอกอย่างไร ระบบอ่านจากชื่อหัวคอลัมน์ในแถวแรก ลำดับคอลัมน์ไม่สำคัญ คอลัมน์ที่ไม่รู้จักจะขึ้นเตือนก่อนบันทึก</span>
           <span>ก่อนบันทึกจะเห็นทุกแถวของชีต พร้อมค่าเดิม ค่าใหม่ และเหตุผลของแถวที่ข้าม ช่องที่ว่างในชีตไม่ทำให้ค่าเดิมหาย บันทึกแถวเดิมซ้ำก็ไม่เพิ่มซ้ำ</span>
           <span>ใบใหม่ไปรอที่กล่อง “รอตรวจก่อนเข้าระบบ” ส่วนแถวที่หาบริษัทไม่พบหรือรหัส GCC ไม่ตรงจะมีกล่อง “รอตรวจสอบจากไฟล์ชีต” ขึ้นในหน้านี้ ระบบไม่สร้างบริษัทใหม่จากไฟล์นี้ และใบที่รับเข้าจากรายการของ อบก. แล้วแก้จากไฟล์นี้ไม่ได้</span>
-          <span>{`ไฟล์ฐานข้อมูลลูกค้าแบบเดิม (มีชีต ทะเบียนบริษัท) ยังใช้ได้ที่ปุ่มเดียวกัน · ข้อมูลตั้งต้นที่ใช้อยู่เป็นของวันที่ ${isoTh(e.base.asOf)}`}</span>
+          <span>{`ไฟล์ฐานข้อมูลลูกค้าแบบเดิม (มีชีต ทะเบียนบริษัท) ยังใช้ได้ที่ปุ่มเดียวกัน ข้อมูลตั้งต้นที่ใช้อยู่เป็นของวันที่ ${isoTh(e.base.asOf)}`}</span>
         </>
       }
     >
@@ -210,7 +210,7 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
 
       {pick && plan && (
         <div style={{ borderTop: '1px solid var(--divider)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <span className="t-name">{`${pick.name} · ชีต ${pick.sheet} · อ่านได้ ${fmtN(plan.read)} แถว`}</span>
+          <span className="t-name">{`${pick.name} | ชีต ${pick.sheet} | อ่านได้ ${fmtN(plan.read)} แถว`}</span>
           <ChangeReport log={plan.log} warnings={plan.warnings} />
           {!canSave && <span className="t-meta">บัญชีนี้นำเข้าข้อมูลไม่ได้ ดูตัวอย่างได้เท่านั้น</span>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -225,7 +225,7 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
           <Notice kind={result.msg.startsWith('บันทึกแล้ว') ? 'ok' : 'info'} role="status">{result.msg}</Notice>
           {result.log.length > 0 && (
             <>
-              <span className="t-name">{`${result.name} · ผลการบันทึก`}</span>
+              <span className="t-name">{`${result.name} | ผลการบันทึก`}</span>
               <ChangeReport log={result.log} warnings={result.warnings} />
             </>
           )}

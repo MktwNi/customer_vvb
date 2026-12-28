@@ -59,10 +59,8 @@ describe('the review list of the certificate sheet on the Update page (R16)', ()
   it('lists each waiting record with its reason, certificate, organisation, GCC code as written and the sheet values', () => {
     const h = html([waiting()], true);
     expect(h).toContain('รอตรวจสอบจากไฟล์ชีต');
-    expect(h).toContain('เหตุผล รหัส GCC ไม่พบในระบบ');
-    expect(h).toContain('SYN-REV-1');
+    expect(h).toContain('เหตุผล รหัส GCC ไม่พบในระบบ | เลขที่ใบรับรอง SYN-REV-1 | รหัส GCC ตามชีต GCC-999997');
     expect(h).toContain('บริษัท ทดสอบรีวิว จำกัด');
-    expect(h).toContain('รหัส GCC ตามชีต GCC-999997');
     expect(h).toContain('อีเมล: synthetic@example.test');
     expect(h).toContain('ค่าในชีต (3 คอลัมน์)');
   });
@@ -89,6 +87,15 @@ describe('the review list of the certificate sheet on the Update page (R16)', ()
     expect(h).toContain('SYN-REV-1');
     expect(h).not.toContain('SYN-DONE-1');
     expect((h.match(/aria-label="รับใบ /g) || []).length).toBe(1);
+  });
+
+  it('however many rows wait, ten are on the page and the rest are a page away; the heading counts them all', () => {
+    const many = (n: number) => html(Array.from({ length: n }, (_, i) => waiting({ f: { cert: `SYN-MANY-${i + 1}` } })), true);
+    const h = many(25);
+    expect((h.match(/aria-label="รับใบ SYN-MANY-/g) || []).length).toBe(10);
+    expect(h).toContain('25 แถว');
+    expect(h).toContain('หน้า 1 / 3');
+    expect(many(10)).not.toContain('หน้า 1');
   });
 
   it('the gate: accept needs a company and the required fields, nothing else', () => {
