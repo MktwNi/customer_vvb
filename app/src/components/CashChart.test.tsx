@@ -25,14 +25,21 @@ const AUG = '2026-08-20';
 const draw = (p: Partial<ComponentProps<typeof CashChart>> = {}) =>
   renderToStaticMarkup(<CashChart data={YEAR} mode="m" year="2569" today={AUG} pick={null} onPick={() => {}} phone={false} {...p} />);
 
-/** The ends of the two parts of the line, in the drawing's units (100 a month, 100 from the floor to the axis' end). */
-const ends = (html: string) => {
+/** Every point the two parts of the line run through, in the drawing's units (100 a month, 100 from the floor to the axis' end). */
+const through = (html: string) => {
   const of = (cls: string) => {
-    const n = (html.match(new RegExp(`<path class="${cls}" d="([^"]+)"`))?.[1].match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-    return n.length ? [n.slice(0, 2), n.slice(-2)] : [];
+    const d = html.match(new RegExp(`<path class="${cls}" d="([^"]+)"`))?.[1] ?? '';
+    return [...d.matchAll(/(?:M|C\S+ \S+ )(-?[\d.]+),(-?[\d.]+)/g)].map((m) => [+m[1], +m[2]]);
   };
   return { whole: of('ex-ln'), dotted: of('ex-ln dots') };
 };
+/** The first and the last of them. */
+const ends = (html: string) => {
+  const p = through(html), two = (l: number[][]) => (l.length ? [l[0], l[l.length - 1]] : []);
+  return { whole: two(p.whole), dotted: two(p.dotted) };
+};
+/** How long each bar is: px on a desktop, the rule of its row on a phone. */
+const bars = (html: string) => [...html.matchAll(/<span class="(?:cf-stack|trk)" aria-hidden="true" style="(?:height|width):([^"]+)"/g)].map((m) => m[1]);
 /** Each dot: its class, and where it stands, in % of the drawing. */
 const dots = (html: string) => [...html.matchAll(/<i class="cf-dot([^"]*)" style="left:([\d.]+)%;top:([\d.]+)%"/g)].map((m) => [m[1].trim(), Math.round(+m[2]), Math.round(+m[3])]);
 const count = (html: string, s: string) => html.split(s).length - 1;
@@ -41,7 +48,10 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 describe("the line over Cashflow's bars", () => {
   it('runs through the sums, whole to the last month that is over and dotted from there on', () => {
     // January has none and is on the floor; July is the last month over; December has none
-    expect(ends(draw())).toEqual({ whole: [[50, 100], [650, 100]], dotted: [[650, 100], [1150, 100]] });
+    expect(through(draw())).toEqual({
+      whole: [[50, 100], [150, 70], [250, 100], [350, 100], [450, 0], [550, 100], [650, 100]],
+      dotted: [[650, 100], [750, 65], [850, 100], [950, 100], [1050, 50], [1150, 100]],
+    });
     // the quarters: the first two are over, the second is the most
     expect(ends(draw({ data: QUARTERS, mode: 'q' }))).toEqual({ whole: [[50, 70], [150, 0]], dotted: [[150, 0], [350, 50]] });
   });
@@ -66,11 +76,17 @@ describe("the line over Cashflow's bars", () => {
   });
 
   it('the month today is in says it is not over; no other does, and no month of another year', () => {
-    expect(count(draw(), 'ยังไม่จบ')).toBe(1);
+    expect(count(draw(), '<small>ยังไม่จบ</small>')).toBe(1);
     expect(draw()).toMatch(/<b>ส\.ค\.<\/b><small>ยังไม่จบ<\/small>/);
     expect(draw({ today: '2027-02-01' })).not.toContain('ยังไม่จบ');
     // a quarter keeps its months there
     expect(text(draw({ data: QUARTERS, mode: 'q' }))).toContain('ไตรมาส 3 ก.ค.–ก.ย.');
+    // the names are a picture to a screen reader: the button says it, on a phone too
+    for (const phone of [false, true]) {
+      expect(draw({ phone })).toContain('aria-label="สิงหาคม 2569 (ยังไม่จบ): รวม 140,000 บาท | รับแล้ว 80,000 | รอรับ 60,000"');
+      expect(count(draw({ phone, today: '2027-02-01' }), 'ยังไม่จบ')).toBe(0);
+    }
+    expect(draw({ data: QUARTERS, mode: 'q' })).toContain('aria-label="ไตรมาส 3 | ก.ค.–ก.ย. 2569 (ยังไม่จบ): รวม 140,000 บาท');
   });
 
   it('every month stays a button that says its money, with its figure once over the plot', () => {
@@ -92,6 +108,18 @@ describe("the line over Cashflow's bars", () => {
     expect(draw({ data: QUARTERS, mode: 'q' })).toContain('<div class="cf-plot"');
   });
 
+  it('a bar ends where the line has its sum, however small one of its parts is', () => {
+    // 172px for 400,000: each bar 2px under its point of the line. The parts share its length by their money: two that are
+    // too thin to see take their room from the bar, not past its end
+    expect(bars(draw())).toEqual(['50px', '170px', '58px', '84px']);
+    const h = draw({ data: YEAR.map((c, i) => (i === 4 ? sum(399800, 100, 100) : c)) });
+    expect(bars(h)).toEqual(['50px', '170px', '58px', '84px']);
+    expect(h).toContain('<i class="got" style="flex-grow:399800"></i><i class="late" style="flex-grow:100"></i><i class="wait" style="flex-grow:100"></i>');
+    expect(bars(draw({ phone: true }))).toEqual(['max(3px, 30% - 2px)', 'max(3px, 100% - 2px)', 'max(3px, 35% - 2px)', 'max(3px, 50% - 2px)']);
+    // next to nothing is still a bar
+    expect(bars(draw({ data: YEAR.map((c, i) => (i === 1 ? sum(20, 10, 10) : c)) }))[0]).toBe('3px');
+  });
+
   it('on a phone it runs down through the ends of the rows, each row with its figure', () => {
     const h = draw({ phone: true });
     expect(ends(h)).toEqual({ whole: [[0, 50], [0, 650]], dotted: [[0, 650], [0, 1150]] });
@@ -109,6 +137,20 @@ describe('with money out', () => {
     expect(dots(draw({ out: OUT }))).toEqual([['', 13, 70], ['', 38, 0], ['now', 63, 65], ['next', 88, 50]]);
     // a phone's row has one scale for both bars: 400,000 in beside 500,000 out
     expect(dots(draw({ out: OUT, phone: true }))).toEqual([['', 24, 13], ['', 80, 38], ['now', 28, 63], ['next', 40, 88]]);
+  });
+
+  it('the bars of both sides are as long as their sums, and share the scale', () => {
+    // 282px (172 and the 110 more) for 400,000 in and 500,000 out
+    const h = draw({ out: OUT });
+    expect(bars(h)).toEqual(['36px', '123px', '42px', '61px']);
+    expect(h).toMatch(/<div class="cf-line"[^>]*height:125px"/);
+    expect([...h.matchAll(/<span class="cf-ostack" style="height:([^"]+)"/g)].map((m) => m[1])).toEqual(['155px', '4px']);
+  });
+
+  it('money out a thousand times the money in leaves the line, low as it is', () => {
+    const h = draw({ data: YEAR.map((_, i) => (i === 1 ? sum(1000) : sum())), out: YEAR.map((_, i) => ({ paid: i === 4 ? 1000000 : 0, unpaid: 0 })) });
+    expect(h).toMatch(/<div class="cf-line"[^>]*height:5px"/);
+    expect(bars(h)).toEqual(['3px']);
   });
 
   it('money out alone has no line', () => {

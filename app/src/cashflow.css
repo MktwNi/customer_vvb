@@ -4,7 +4,7 @@
    an .sl-sec-name band, 600 there). Money not received yet is one look on both tabs: a light fill with a
    blue outline; late money is the reserved late colour, always with its word. */
 :root{--cash-wait:#C9D7F6}
-.cf-sw,.cf-stack i,.cf-hr .trk i,.ud{display:inline-block;flex:none}
+.cf-sw,.ud{display:inline-block;flex:none}
 .cf-sw.got,.ud.got{background:var(--bar)}
 .cf-sw.late{background:var(--mark-no)}
 .ud.wait{background:var(--cash-wait);box-shadow:inset 0 0 0 1.5px var(--brand)}
@@ -59,6 +59,7 @@
 .cf-col.pick::before{background:var(--tint-2)}
 .cf-col:focus-visible{outline:none}
 .cf-col:focus-visible::before{box-shadow:inset 0 0 0 2px var(--brand)}
+@media (forced-colors:active){.cf-col:focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no shadows there */
 .cf-col>*{position:relative}
 .cf-val,.cf-oval{font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
 .cf-col.now .cf-val{color:var(--ink);font-weight:500}
@@ -68,8 +69,11 @@
 @container (max-width:690px){.f7 :is(.cf-val,.cf-oval)>span{display:none}.f7 :is(.cf-val,.cf-oval)>small{display:inline}}
 @container (max-width:820px){.f9 :is(.cf-val,.cf-oval)>span{display:none}.f9 :is(.cf-val,.cf-oval)>small{display:inline}}
 @container (max-width:1040px){.f12 :is(.cf-val,.cf-oval)>span{display:none}.f12 :is(.cf-val,.cf-oval)>small{display:inline}}
-.cf-stack{width:18px;display:flex;flex-direction:column-reverse;gap:2px}
-.cf-stack i{display:block;width:100%}
+/* a bar is as long as its sum (CashChart.tsx barPx, barPc) and its parts share that by their money. One too thin to see
+   keeps 3px of it, as long as the bar has the room; so a bar never runs past the line */
+.cf-stack,.cf-ostack,.cf-hr .trk{display:flex;gap:min(2px,10%)}
+.cf-stack i,.cf-ostack i{display:block;width:100%;flex:1 1 0;min-height:min(3px,20%)}
+.cf-stack{width:18px;flex-direction:column-reverse}
 .cf-stack i:last-child{border-radius:var(--r-pill) var(--r-pill) 0 0}
 .cf-xl{position:absolute;left:56px;right:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));font-size:var(--fs-meta);color:var(--muted);text-align:center;line-height:1.4;pointer-events:none}
 .cf-xl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -96,8 +100,8 @@
 .cf-hr.pick::before{background:var(--tint-2)}
 .cf-hr>span:first-child{color:var(--muted);white-space:nowrap}
 .cf-hr.now>span:first-child{color:var(--ink);font-weight:500}
-.cf-hr .trk{display:flex;gap:2px;height:12px;align-items:stretch;min-width:0}
-.cf-hr .trk i{display:block;height:100%;min-width:3px}
+.cf-hr .trk{height:12px;align-items:stretch;min-width:0}
+.cf-hr .trk i{display:block;height:100%;flex:1 1 0;min-width:min(3px,20%)}
 .cf-hr .trk i:last-child{border-radius:0 var(--r-pill) var(--r-pill) 0}
 .cf-hr>span:last-child{text-align:right;color:var(--ink-2);font-variant-numeric:tabular-nums}
 .cf-hr.zero>span:last-child{color:var(--muted)}

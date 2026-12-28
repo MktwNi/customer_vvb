@@ -265,5 +265,6 @@ export function slotsAt(mode: 'm' | 'q', be: string, today: string): { now: numb
   const at = mode === 'm' ? +today.slice(5, 7) - 1 : quarterOf(today), y = beOf(today);
   return y === be ? { now: at, over: at } : { now: -1, over: be < y ? (mode === 'm' ? 12 : 4) : 0 };
 }
-/** A tick label, and a figure of the chart where there is no room for all of it: 0, 50K, 200K, 1M, 1.5M. */
-export const compactBaht = (v: number) => (!v ? '0' : v >= 999950 ? `${+(v / 1e6).toFixed(2)}M` : `${+(v / 1e3).toFixed(1)}K`);
+/** A tick label, and a figure of the chart where there is no room for all of it: 0, 350, 50K, 200K, 1M, 1.5M. */
+export const compactBaht = (v: number) =>
+  !v ? '0' : v >= 999950 ? `${+(v / 1e6).toFixed(2)}M` : v >= 999.995 ? `${+(v / 1e3).toFixed(1)}K` : `${+v.toFixed(2)}`;

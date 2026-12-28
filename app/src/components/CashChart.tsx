@@ -34,9 +34,20 @@ const OUT_PARTS: { k: keyof OutSum; cls: string; label: string }[] = [
 ];
 const outTotal = (o: OutSum | undefined) => (o ? o.paid + o.unpaid : 0);
 
+/** Said after the name of the slot today is in, for who can't see the dotted line. */
+const NOT_OVER = ' (ยังไม่จบ)';
 /** What a slot is called: "ตุลาคม 2569" / "ไตรมาส 4 | ต.ค.–ธ.ค. 2569". */
 export const slotName = (mode: 'm' | 'q', i: number, year: string) => (mode === 'm' ? `${MONTHS_TH[i]} ${year}` : `ไตรมาส ${i + 1} | ${Q_TH[i]} ${year}`);
 const TOP = 34, H = 172, FOOT = 54; // px of the row of figures over the axis' end, of the axis, and of the names under the plot
+const GAP = 2, LEAST = 3; // px a bar ends before its point of the line, and the least of a bar to see
+
+const pct = (v: number) => `${+v.toFixed(3)}%`;
+/** How long a bar of `v` is, at `k` px a baht. */
+const barPx = (v: number, k: number) => Math.max(LEAST, Math.round(v * k) - GAP);
+/** The same on a phone, whose row is as long as `max`. */
+const barPc = (v: number, max: number) => (v > 0 ? { width: `max(${LEAST}px, ${pct((v / max) * 100)} - ${GAP}px)` } : undefined);
+/** A part of a bar. They share its length by their money (cashflow.css): the bar ends at its sum, however thin a part is. */
+const part = (cls: string, v: number) => (v ? <i key={cls} className={cls} style={{ flexGrow: v }} /> : null);
 
 /** A slot's figure over (or under) its bar. Twelve of them side by side need their room: in a chart too narrow for the
  *  longest, every one is in its short form, as on the axis (cashflow.css .f7 to .f12; figRoom). */
@@ -49,7 +60,6 @@ const figRoom = (mode: 'm' | 'q', sums: number[]) => {
   return n > 9 ? ' f12' : n > 7 ? ' f9' : n > 6 ? ' f7' : '';
 };
 
-const pct = (v: number) => `${+v.toFixed(3)}%`;
 /**
  * The soft line of the contacts' chart, laid over the bars (owner, 29 Dec 2569: "เอามาใช้ควบคู่กัน ... วางทับๆกัน"; the pick of
  * two: it follows each slot's own sum). Two layers over one drawing: `veil`, what lies under the line, goes under the
@@ -111,7 +121,7 @@ export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (
   const at = slotsAt(mode, year, today), now = at.now, sums = data.map(cashTotal);
   const max = Math.max(0, ...sums);
   const words = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' | ');
-  const label = (c: CashSum, i: number) => `${slotName(mode, i, year)}: ${cashTotal(c) ? `รวม ${fmtMoney(cashTotal(c))} บาท | ${words(c)}` : 'ไม่มีเงินเข้า'}`;
+  const label = (c: CashSum, i: number) => `${slotName(mode, i, year)}${i === now ? NOT_OVER : ''}: ${cashTotal(c) ? `รวม ${fmtMoney(cashTotal(c))} บาท | ${words(c)}` : 'ไม่มีเงินเข้า'}`;
   const toggle = (i: number) => onPick(pick === i ? null : i);
   if (phone)
     return (
@@ -122,9 +132,7 @@ export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (
           return (
             <button key={i} type="button" className={'cf-hr' + (i === now ? ' now' : '') + (t ? '' : ' zero') + (pick === i ? ' pick' : '')} aria-pressed={pick === i} aria-current={i === now ? 'date' : undefined} aria-label={label(c, i)} onClick={() => toggle(i)}>
               <span>{mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`}</span>
-              <span className="trk" aria-hidden="true">
-                {PARTS.map((p) => (c[p.k] ? <i key={p.k} className={p.k} style={{ width: `calc(${pct((c[p.k] / max) * 100)} - 2px)` }} /> : null))}
-              </span>
+              <span className="trk" aria-hidden="true" style={barPc(t, max)}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
               <span>{t ? fmtMoney(t) : '—'}</span>
             </button>
           );
@@ -163,9 +171,7 @@ export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (
                 {t > 0 && (
                   <>
                     <Fig v={t} />
-                    <span className="cf-stack" aria-hidden="true">
-                      {PARTS.map((p) => (c[p.k] ? <i key={p.k} className={p.k} style={{ height: Math.max(3, Math.round((c[p.k] / top) * H) - 2) }} /> : null))}
-                    </span>
+                    <span className="cf-stack" aria-hidden="true" style={{ height: barPx(t, H / top) }}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
                   </>
                 )}
               </button>
@@ -187,14 +193,14 @@ export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (
   );
 }
 
-const OUT_MAX = 110, OUT_LAB = 24; // px the money out may take under the base line at most, and its label's room
+const OUT_MAX = 110, OUT_LAB = 24; // px the plot grows by at most for the money out (past that both sides share H + OUT_MAX), and its label's room
 
 /**
  * The chart with money out (job expenses, for those who see them): one money axis through zero, the money
  * in as before above the base line (received, late, still to come) under its soft line, the money out under
  * it (paid, not paid yet), each column with its totals (the money in over the plot, the money out under its
  * bar). The scale is shared: the money in keeps its height unless the money out needs more room than
- * OUT_MAX. Phones: one row per slot, the money in bar and under it a thinner money out bar, each with its
+ * OUT_MAX; it is never too low for its line. Phones: one row per slot, the money in bar and under it a thinner money out bar, each with its
  * figure; the line runs down through the money in.
  */
 function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: ChartProps & { out: OutSum[] }) {
@@ -204,7 +210,7 @@ function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: Chart
   const inWords = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' | ');
   const outWords = (o: OutSum) => OUT_PARTS.filter((p) => o[p.k]).map((p) => `${p.label} ${fmtMoney(o[p.k])}`).join(' | ');
   const label = (c: CashSum, o: OutSum, i: number) =>
-    `${slotName(mode, i, year)}: ${cashTotal(c) ? `เงินเข้า ${fmtMoney(cashTotal(c))} บาท | ${inWords(c)}` : 'ไม่มีเงินเข้า'} | ${outTotal(o) ? `เงินออก ${fmtMoney(outTotal(o))} บาท | ${outWords(o)}` : 'ไม่มีเงินออก'}`;
+    `${slotName(mode, i, year)}${i === now ? NOT_OVER : ''}: ${cashTotal(c) ? `เงินเข้า ${fmtMoney(cashTotal(c))} บาท | ${inWords(c)}` : 'ไม่มีเงินเข้า'} | ${outTotal(o) ? `เงินออก ${fmtMoney(outTotal(o))} บาท | ${outWords(o)}` : 'ไม่มีเงินออก'}`;
   const toggle = (i: number) => onPick(pick === i ? null : i);
   const name = mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน ปี ' : 'เงินเข้าและเงินออกรายไตรมาส ปี ';
   if (phone) {
@@ -217,13 +223,9 @@ function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: Chart
           return (
             <button key={i} type="button" className={'cf-hr xo' + (i === now ? ' now' : '') + (t || ot ? '' : ' zero') + (pick === i ? ' pick' : '')} aria-pressed={pick === i} aria-current={i === now ? 'date' : undefined} aria-label={label(c, o, i)} onClick={() => toggle(i)}>
               <span>{mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`}</span>
-              <span className="trk" aria-hidden="true">
-                {PARTS.map((p) => (c[p.k] ? <i key={p.k} className={p.k} style={{ width: `calc(${pct((c[p.k] / max) * 100)} - 2px)` }} /> : null))}
-              </span>
+              <span className="trk" aria-hidden="true" style={barPc(t, max)}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
               <span>{t ? fmtMoney(t) : '—'}</span>
-              <span className="trk xo-trk" aria-hidden="true">
-                {OUT_PARTS.map((p) => (o[p.k] ? <i key={p.k} className={p.cls} style={{ width: `calc(${pct((o[p.k] / max) * 100)} - 2px)` }} /> : null))}
-              </span>
+              <span className="trk xo-trk" aria-hidden="true" style={barPc(ot, max)}>{OUT_PARTS.map((p) => part(p.cls, o[p.k]))}</span>
               <span className="xo-v">{ot ? 'ออก ' + fmtMoney(ot) : ''}</span>
             </button>
           );
@@ -237,7 +239,7 @@ function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: Chart
   const step = ticks[1] || 1;
   const topIn = maxIn > 0 ? Math.max(maxIn, Math.floor(maxIn / step) * step) : 0;
   const k = Math.min(topIn > 0 ? H / topIn : Infinity, (H + OUT_MAX) / (topIn + maxOut));
-  const inH = Math.round(topIn * k), outH = Math.round(maxOut * k);
+  const inH = topIn > 0 ? Math.max(LEAST + GAP, Math.round(topIn * k)) : 0, outH = Math.round(maxOut * k); // never too low for the line
   const base = TOP + inH, colH = base + outH + OUT_LAB; // the figures stay right over the plot, however low it is
   const yIn = (v: number) => base - Math.round(v * k), yOut = (v: number) => base + Math.round(v * k);
   const upTicks = ticks.filter((t) => t <= topIn), dnTicks = ticks.filter((t) => t > 0 && t <= maxOut);
@@ -279,18 +281,14 @@ function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: Chart
                   {t > 0 && (
                     <>
                       <Fig v={t} />
-                      <span className="cf-stack" aria-hidden="true">
-                        {PARTS.map((p) => (c[p.k] ? <i key={p.k} className={p.k} style={{ height: Math.max(3, Math.round(c[p.k] * k) - 2) }} /> : null))}
-                      </span>
+                      <span className="cf-stack" aria-hidden="true" style={{ height: barPx(t, k) }}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
                     </>
                   )}
                 </span>
                 <span className="cf-dn" aria-hidden="true">
                   {ot > 0 && (
                     <>
-                      <span className="cf-ostack">
-                        {OUT_PARTS.map((p) => (o[p.k] ? <i key={p.k} className={p.cls} style={{ height: Math.max(3, Math.round(o[p.k] * k) - 2) }} /> : null))}
-                      </span>
+                      <span className="cf-ostack" style={{ height: barPx(ot, k) }}>{OUT_PARTS.map((p) => part(p.cls, o[p.k]))}</span>
                       <Fig v={ot} out />
                     </>
                   )}
