@@ -56,13 +56,7 @@
 .qt-swap-l{font-size:var(--fs-sec);color:var(--ink-2)}
 .qt-swap-v{min-width:0;overflow-wrap:anywhere}
 
-/* the table's QUOTATION row: its note, then "แนบฉบับแก้ไข" */
-.qt-kn{display:flex;align-items:center;gap:10px;min-width:0}
-.qt-kn .sl-clamp{min-width:0}
-.qt-kn .lnk{font-size:var(--fs-sec);flex:none}
-
 /* the phone card's QUOTATION editor */
-.sl-mk-r .sl-mk-e{font-size:var(--fs-sec)}
 .qt-mc{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:var(--r-inner);padding:10px 12px;background:#fff;width:100%;box-sizing:border-box}
 .qt-mc .sl-thumb{width:40px;height:50px}
 .qt-mc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:var(--fs-body);color:var(--ink);line-height:1.45}
@@ -76,7 +70,7 @@
 .qt-mv-n{color:var(--ink)}
 .qt-mv-r{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .qt-mv .lnk{font-size:var(--fs-sec);flex:none}
-.sl-mk-ed .qt-form{border:1px solid var(--line);border-radius:var(--r-inner);background:#fff}
+.oj-ced .qt-form{border:1px solid var(--line);border-radius:var(--r-inner);background:#fff}
 .qt-mdel{align-self:flex-start;margin-top:2px}
 
 /* narrow panels (phones): the versions and the form stack */

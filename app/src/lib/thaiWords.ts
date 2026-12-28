@@ -1,0 +1,54 @@
+/**
+ * Where a line of Thai text may end. A browser finds the words of Thai with a dictionary, which cuts some of them in the
+ * middle: "ของบริษัทฯ" as ขอ|งบ|ริ|ษัทฯ, "รายละเอียด" as ราย|ละเอียด. Here a word with ฯ is found as if the ฯ were not
+ * there, and the words of the sales notes that the dictionary cuts stay whole. components/Th.tsx draws them.
+ */
+const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
+/** (letters and their marks: ฿ and the Thai digits are not words) */
+const THAI = /[\u0E01-\u0E3A\u0E40-\u0E4E]/;
+const WHOLE = new Set(
+  ('รายละเอียด สิ้นเดือน ใบสั่งซื้อ ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี ต้องเตรียม ชำระเงิน เซ็นสัญญา ฟุตพริ้นท์ ที่ปรึกษา เจ้าหน้าที่ ' +
+    'ผู้จัดการ งบประมาณ เพิ่มเติม เปรียบเทียบ วันที่ เลขที่ ทวนสอบ ตรวจสอบ วางบิล นัดหมาย ข้อเสนอ ประสานงาน สิ่งแวดล้อม').split(' '),
+);
+/** the most pieces the dictionary cuts one of them into */
+const MOST = 4;
+const OPENS = /^[([{“‘"']+$/, NO_WORD = /^[^\p{L}\p{N}\s]+$/u;
+
+/** The text in pieces a line may end between, spaces as pieces of their own; joined they are the text. Null: leave it to
+ *  the browser (no Thai in it, or a browser that cannot tell words apart). */
+export function thaiWords(text: string): string[] | null {
+  if (!seg || !THAI.test(text)) return null;
+  // the text without its ฯ, and where each letter of it stands in the text
+  let bare = '';
+  const at: number[] = [];
+  for (let i = 0; i < text.length; i++) if (text[i] !== 'ฯ') (bare += text[i]), at.push(i);
+  const raw = [...seg.segment(bare)].map((x) => x.segment), found: string[] = [];
+  let from = 0, k = 0;
+  for (let i = 0; i < raw.length; i++) {
+    let w = raw[i];
+    for (let n = Math.min(MOST, raw.length - i); n > 1; n--) {
+      const j = raw.slice(i, i + n).join('');
+      if (!WHOLE.has(j)) continue;
+      w = j;
+      i += n - 1;
+      break;
+    }
+    k += w.length;
+    // a ฯ after a word is the word's; one after a space opens the next
+    const to = k < at.length ? (w.trim() ? at[k] : at[k - 1] + 1) : w.trim() ? text.length : at[k - 1] + 1;
+    found.push(text.slice(from, to));
+    from = to;
+  }
+  if (from < text.length) found.push(text.slice(from));
+  // brackets and marks stay with their word, letters and digits typed as one stay one
+  const out: string[] = [];
+  let open = false;
+  for (const w of found) {
+    const last = out[out.length - 1];
+    const joins = !!last?.trim() && !!w.trim() && (open || (NO_WORD.test(w) && !OPENS.test(w)) || (!THAI.test(last) && !THAI.test(w)));
+    if (joins) out[out.length - 1] = last + w;
+    else out.push(w);
+    open = OPENS.test(w);
+  }
+  return out;
+}
