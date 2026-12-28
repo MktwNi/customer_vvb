@@ -105,14 +105,16 @@ const Names = ({ n, mode, now, style }: { n: number; mode: 'm' | 'q'; now: numbe
     })}
   </div>
 );
+/** The name of a phone's row, which says the same under it. */
+const RowName = ({ mode, i, now }: { mode: 'm' | 'q'; i: number; now: number }) => <span>{mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`}{mode === 'm' && i === now && <small>ยังไม่จบ</small>}</span>;
 interface ChartProps { data: CashSum[]; mode: 'm' | 'q'; year: string; today: string; pick: number | null; onPick: (i: number | null) => void; phone: boolean }
 
 /**
  * Money by month (12 slots) or quarter (4) of one year, one y axis. Desktop: slim stacked columns under one
  * soft line through their sums, the figures in a row over the plot (none on an empty slot; the line crosses
  * none of them), hairlines with compact ticks, this month or quarter on a tint; a column is a button (it
- * picks that slot for the list below) whose hover or focus shows its parts. Phones: one row per slot, a
- * horizontal bar and the total, the same line running down through the ends of the bars.
+ * picks that slot for the list below, and has a thin line around it then) whose hover or focus shows its parts.
+ * Phones: one row per slot, a horizontal bar and the total, the same line running down through the ends of the bars.
  */
 export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (those who see job expenses) */ out?: OutSum[] | null }) {
   const { data, mode, year, today, pick, onPick, phone } = p;
@@ -131,7 +133,7 @@ export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (
           const t = sums[i];
           return (
             <button key={i} type="button" className={'cf-hr' + (i === now ? ' now' : '') + (t ? '' : ' zero') + (pick === i ? ' pick' : '')} aria-pressed={pick === i} aria-current={i === now ? 'date' : undefined} aria-label={label(c, i)} onClick={() => toggle(i)}>
-              <span>{mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`}</span>
+              <RowName mode={mode} i={i} now={now} />
               <span className="trk" aria-hidden="true" style={barPc(t, max)}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
               <span>{t ? fmtMoney(t) : '—'}</span>
             </button>
@@ -222,7 +224,7 @@ function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: Chart
           const t = sums[i], o = out[i] || { paid: 0, unpaid: 0 }, ot = outTotal(o);
           return (
             <button key={i} type="button" className={'cf-hr xo' + (i === now ? ' now' : '') + (t || ot ? '' : ' zero') + (pick === i ? ' pick' : '')} aria-pressed={pick === i} aria-current={i === now ? 'date' : undefined} aria-label={label(c, o, i)} onClick={() => toggle(i)}>
-              <span>{mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`}</span>
+              <RowName mode={mode} i={i} now={now} />
               <span className="trk" aria-hidden="true" style={barPc(t, max)}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
               <span>{t ? fmtMoney(t) : '—'}</span>
               <span className="trk xo-trk" aria-hidden="true" style={barPc(ot, max)}>{OUT_PARTS.map((p) => part(p.cls, o[p.k]))}</span>
