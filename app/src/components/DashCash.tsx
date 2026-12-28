@@ -61,7 +61,7 @@ export function QuarterStrip({ Y, year, now, pick, onCashTab, onPlan, canPlan, c
   return (
     <section className="card bz-money" aria-labelledby="bz-q-h">
       <div className="ex-card">
-        <SectionHead as="h3" id="bz-q-h" title="เงินเข้ารายไตรมาส" sub="บาท นับตามวันที่เงินเข้า รวมงวดของงานปีอื่นที่เข้าในปีนี้"
+        <SectionHead as="h3" id="bz-q-h" title="เงินเข้ารายไตรมาส" sub="บาท เงินเข้านับตามวันที่รับ ค้างรับตามวันครบกำหนด รวมงวดในปีนี้ของงานปีอื่น"
           link={onCashTab && <button type="button" className="lnk" onClick={onCashTab}>ดูรายงวดใน Cashflow</button>} />
         <div className="bz-st" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
           {Y.quarters.map((q, i) => cell(String(i), Q_TH[i], `ไตรมาส ${i + 1}`, q, pick === i ? ' (ช่วงที่เลือก)' : pick < 0 && now === i ? ' (ตอนนี้)' : ''))}
@@ -88,7 +88,7 @@ export function Fold({ title, sub, label, value, children }: { title: string; su
   return (
     <section className={'bz-fold' + (open ? ' open' : '')} aria-labelledby={id + 't'}>
       <h3>
-        <button type="button" className="bz-fold-h hv" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <button type="button" className="bz-fold-h hv" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen(!open)}>
           <span className="bz-fold-t"><span id={id + 't'}>{title}</span><span className="t-sec">{sub}</span></span>
           <span className="bz-fold-v">{value && <b className="num">{value}</b>}<span className="t-sec">{label}</span></span>
           <span className="bz-fold-c" aria-hidden="true"><Chevron size={16} /></span>

@@ -104,6 +104,10 @@ export function monthCounts(S: SalesState, F: SalesFilter, basis: DateBasis, ceY
   return by.map((l) => (l.length ? viewCount(S, l, job, f) : 0));
 }
 
+/** Of the filters of สรุปผู้บริหาร, the ones the table has a field for (not หน่วยงาน, nor การรับเงิน): what a link takes along
+ *  that opens the table on the jobs the page lists. */
+export const tableFilter = ({ year: _y, unit: _u, pay: _p, ...f }: SalesFilter): Omit<SalesFilter, 'year'> => f;
+
 const thCmp = (a: string, b: string) => a.localeCompare(b, 'th');
 /** What trackerFields reads besides the filters; `units`: the หน่วยงาน field's units (id, name, retired) when the
  *  account sees the revenue split (package dash), else no such field; `hay`: what else the search reads for a deal

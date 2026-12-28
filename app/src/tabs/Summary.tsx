@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useApp, useEngineVersion, type Tab } from '../state';
 import { execSummary, type ExecChange, type ExecFollowUp, type ExecPeriodKind, type ExecStage, type ExecSummary } from '../lib/execSummary';
-import { dmTh, fmtN, isoTh, money, todayISO } from '../lib/format';
+import { dmTh, fmtN, isoTh, money, shareTh, todayISO } from '../lib/format';
 import { rangeTh } from '../lib/dateRange';
 import { Rhythm } from '../components/Rhythm';
 import { Kpi, PageHead, SectionHead, Segmented, Status, type StatusKind } from '../components/ui';
@@ -30,13 +30,6 @@ export function changeWords(c: ExecChange, unit: string): string {
   if (c.delta === 0) return `เท่ากับช่วงก่อน (${fmtN(c.prev)} ${unit})`;
   if (c.pct == null) return 'ช่วงก่อนไม่มีรายการ';
   return `${c.delta > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}ช่วงก่อน ${Math.round(Math.abs(c.pct) * 100)}% (จาก ${fmtN(c.prev)} ${unit})`;
-}
-
-/** A share in words, a whole per cent: a few of many never read "0%", nor nearly all of them "100%". */
-export function shareTh(x: number): string {
-  const pc = Number((x * 100).toFixed(6)); // 29 of 200 is 14.5, not the 14.499999999999998 the product gives
-  if (x > 0 && pc < 0.5) return 'ไม่ถึง 1%';
-  return x < 1 && pc >= 99.5 ? 'เกิน 99%' : `${Math.round(pc)}%`;
 }
 
 /** A bar's width in per cent of the largest figure (0 when nothing is counted). */

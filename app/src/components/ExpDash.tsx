@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { fmtN } from '../lib/format';
+import { fmtN, shareTh } from '../lib/format';
 import { fmtMoney, type CashLine, type CashYear, type SalesFilterIn, type SalesState } from '../lib/sales';
 import { Q_TH } from '../lib/cashUi';
 import { periodRange, unitsOf, type CommPeriod, type UnitCtx } from '../lib/contrib';
@@ -76,14 +76,14 @@ export function ExpNetFold({ S, lines, Y, F, year, today, now, pick, ctx, units,
             </tbody>
           </table>
           <table className="qt qt-narrow xo-qt">
-            <thead><tr><th>ไตรมาส</th><th>รับแล้ว</th><th>ค่าใช้จ่าย</th><th>คงเหลือ</th></tr></thead>
+            <thead><tr><th>ไตรมาส</th><th>รับแล้ว</th><th>ค่าใช้จ่าย</th><th>คงเหลือ และ % ของที่รับ</th></tr></thead>
             <tbody>
               {[...N.q, Yr].map((x, i) => (
                 <tr key={i} className={i === 4 ? 'sum' : i === now ? 'now' : undefined}>
                   <td>{i === 4 ? 'ทั้งปี' : <>ไตรมาส {i + 1}<small className="qn">{Q_TH[i]}</small></>}</td>
                   <td>{z(x.got)}</td>
                   <td>{z(x.paid)}{x.unpaid > 0 && <small className="xo-due">ค้างจ่าย {m0(x.unpaid)}</small>}</td>
-                  <td>{net(x)}{x.pct != null && <small className="xo-due">เหลือ {pctWord(x.pct)}</small>}</td>
+                  <td>{net(x)}{x.pct != null && <small className="xo-due">{pctWord(x.pct)}</small>}</td>
                 </tr>
               ))}
             </tbody>
@@ -111,7 +111,7 @@ export function ExpNetFold({ S, lines, Y, F, year, today, now, pick, ctx, units,
                     <td title={c.c}>{c.c}</td>
                     <td className="xo-b" aria-hidden="true"><span className="ex-bar bz-thin"><i style={{ width: `${Math.max(2, (c.amt / max) * 100)}%` }} /></span></td>
                     <td>{m0(c.amt)}</td>
-                    <td>{Math.round(c.pct)}%</td>
+                    <td>{shareTh(c.pct / 100)}</td>
                   </tr>
                 ))}
                 <tr className="sum"><td>รวม</td><td className="xo-b" aria-hidden="true" /><td>{m0(inP.paid)}</td><td>100%</td></tr>

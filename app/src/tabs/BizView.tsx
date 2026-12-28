@@ -1,10 +1,10 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
-import { bizOverview } from '../lib/bizOverview';
+import { bizOverview, jobsOf } from '../lib/bizOverview';
 import { contactWeeks } from '../lib/execSummary';
 import { dealKey } from '../lib/custColor';
-import { beOf, beYear, cashYear, customersOf, filterDeals, fmtMoney, jointCashLines, jointRole, normSalesFilter, payBasis, quarterOf, salesStats, type PayF, type SalesFilter } from '../lib/sales';
-import { liveCount, monthCounts, trackerFields, withoutDate, yearOptions } from '../lib/salesUi';
+import { beOf, beYear, cashYear, filterDeals, fmtMoney, jointCashLines, jointRole, normSalesFilter, payBasis, quarterOf, salesStats, type PayF, type SalesFilter } from '../lib/sales';
+import { monthCounts, tableFilter, trackerFields, withoutDate, yearOptions } from '../lib/salesUi';
 import { cashCardOf, payIn, payMonthCounts } from '../lib/cashUi';
 import { rangeTh, resolveDate, thisQuarter } from '../lib/dateRange';
 import { commPeriod0, unitsOf, type CommPeriod } from '../lib/contrib';
@@ -96,7 +96,9 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
     if (rest.pay && rest.date) rest.date = { ...rest.date, basis: payBasis(rest.pay) };
     setF(rest);
   };
-  const payCount = (p: PayF) => customersOf(S, filterDeals(S, { ...F, quick: '', pay: p || undefined }, today)).length;
+  /** how many jobs the page would count with `p` in place of what the filters have (as it counts them: jobsOf) */
+  const count = (p: Partial<SalesFilter>) => jobsOf(S, filterDeals(S, { ...F, ...p }, today)).length;
+  const payCount = (p: PayF) => count({ pay: p || undefined });
   const me = e.me();
   const fields = useMemo(
     () => trackerFields(S, F, { yearDeals, job: '', me, today, dash: true, units: comm && uAll.length ? uAll.map((u) => ({ id: u.id, n: u.n, off: u.off })) : undefined }),
@@ -106,7 +108,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
   const allFields = cash && undated ? [...fields, { ...payField(cash.lines, moneyR, date ? rangeTh(moneyR) : `ทั้งปี ${year}`, undated, payCount), sep: true }] : fields;
   // the year is the Sales Tracker's own, so both pages show the same one
   const all = Object.values(S.deals), perYear = new Map<string, number>();
-  customersOf(S, all).forEach((d) => perYear.set(d.year, (perYear.get(d.year) || 0) + 1));
+  jobsOf(S, all).forEach((d) => perYear.set(d.year, (perYear.get(d.year) || 0) + 1));
   const filters = (
     <FilterBar
       fields={allFields}
@@ -121,7 +123,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
           />
           <DateFilter
             value={F.date} onChange={(d) => up({ date: d })} year={year} today={today} unit="งาน"
-            count={(draft) => liveCount(S, F, 'date', draft, '', today)}
+            count={(draft) => count({ date: draft })}
             // with การรับเงิน the months count jobs by their money's own dates, as the filter and its footer do
             monthCounts={(basis, y) => (F.pay && cash ? payMonthCounts(cash.lines, F.pay, y) : monthCounts(S, F, basis, y, '', today))}
             lock={F.pay ? { basis: payBasis(F.pay), hint: F.pay === 'got' ? 'นับงวดที่รับเงินแล้วตามวันที่รับ' : 'นับงวดที่ยังไม่ได้รับตามวันครบกำหนด' } : undefined}
@@ -134,8 +136,8 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
         </>
       }
       anySet={o.filtered} onClearAll={() => setF({})}
-      count={o.filtered ? { shown: customersOf(S, list).length, total: customersOf(S, yearDeals).length } : null}
-      liveCount={(k, d) => (k === 'pay' ? payCount((d?.v[0] || '') as PayF) : liveCount(S, F, k, d, '', today))}
+      count={o.filtered ? { shown: o.sales.jobs, total: jobsOf(S, yearDeals).length } : null}
+      liveCount={(k, d) => (k === 'pay' ? payCount((d?.v[0] || '') as PayF) : count({ [k]: d || undefined }))}
       unit="งาน"
     />
   );
@@ -167,7 +169,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
       <BizPage
         o={o} today={today} covers={o.filtered ? `งานใน Sales Tracker ตามตัวกรอง ${when}` : `ทุกบริการ ${when}`}
         canMoney={money} hidden={[!canCs && 'งานที่ปรึกษา', !canEv && 'คอร์สอบรม'].filter((x): x is string => !!x)}
-        worked={worked} ranged={!!date} next={next} proved={cash && cash.proved} paid={paid} pageSwitch={pageSwitch} filters={filters} contacts={contacts}
+        worked={worked} next={next} proved={cash && cash.proved} paid={paid} pageSwitch={pageSwitch} filters={filters} contacts={contacts}
         owed={cash && { amt: cash.Y.totals.late + cash.Y.totals.wait, late: cash.Y.totals.late }}
         face={(id) => {
           const d = S.deals[id], c = d?.gid != null ? e.company(d.gid) : undefined;
@@ -196,9 +198,9 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
         onCompany={(gid) => open(gid)}
         onGoLine={(k) => (k === 'consult' ? go('consult', { csPage: 'dash' }) : k === 'train' ? go('event', { evPage: 'dash' }) : go('sales', { slView: 'table' }))}
         onPlan={() => go('plan')}
-        onFollow={(overdue) => go('sales', { slView: 'table', slF: overdue ? { quick: 'overdue' } : {} })}
+        onFollow={(overdue) => go('sales', { slView: 'table', slF: { ...tableFilter(F), ...(overdue && { quick: 'overdue' }) } })}
       />
-      {unitsDlg && <UnitsDialog onClose={() => setUnitsDlg(false)} />}
+      {unitsDlg && comm && e.can('set.units') && <UnitsDialog onClose={() => setUnitsDlg(false)} />}
     </>
   );
 }

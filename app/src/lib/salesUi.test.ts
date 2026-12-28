@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptySales, filterDeals, newDeal, planOf, salesStats, setMoneyHidden, type Deal, type PayLine, type SalesState } from './sales';
+import { emptySales, filterDeals, newDeal, normSalesFilter, planOf, salesStats, setMoneyHidden, type Deal, type PayLine, type SalesState } from './sales';
 import {
-  actualSource, beYearInput, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, trackerFields, yearOptions, quoteJobOf
+  actualSource, beYearInput, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
 } from './salesUi';
 
 const deal = (p: Partial<Deal> = {}): Deal => newDeal({ id: p.id || 'd' + Math.random().toString(36).slice(2), client: 'บริษัท ก', year: '2569', ...p }, 'me', '2026-10-01T00:00:00.000Z');
@@ -44,6 +44,16 @@ describe('table filters', () => {
     const resp = trackerFields(S, F, { yearDeals: filterDeals(S, { year: '2569' }), job: 'open', me: '', today: '2026-10-12' }).find((f) => f.key === 'resp')!;
     expect(resp.options.map((o) => o.v)).toEqual(['สมชาย', 'สมหญิง', '(ไม่ระบุ)']); // busiest first (one row each with ได้งาน: สมชาย), empty last
     expect(resp.options.find((o) => o.v === 'สมหญิง')!.n).toBe(0);
+  });
+
+  it('a link into the table takes the filters the table has a field for, not หน่วยงาน or การรับเงิน', () => {
+    const F = normSalesFilter({ year: '2569', resp: { v: ['สมชาย'] }, source: { v: ['TGO'] }, unit: { v: ['u1'] }, pay: 'late', date: { preset: 'q4', basis: 'contact', from: '2026-10-01', to: '2026-12-31' } });
+    expect(F.date).toBeTruthy();
+    const f = tableFilter(F);
+    expect(f).toMatchObject({ resp: { v: ['สมชาย'] }, source: { v: ['TGO'] }, date: F.date });
+    expect(Object.keys(f)).not.toEqual(expect.arrayContaining(['year']));
+    expect([f.unit, f.pay]).toEqual([undefined, undefined]);
+    expect(tableFilter(normSalesFilter({ year: '2569' }))).toEqual({});
   });
 });
 

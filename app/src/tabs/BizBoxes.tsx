@@ -3,7 +3,7 @@ import type { BizGroup, BizOverview, BizSales, BizWin } from '../lib/bizOverview
 import type { ExecWeek } from '../lib/execSummary';
 import { NONE } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
-import { dmTh, fmtN } from '../lib/format';
+import { dmTh, fmtN, shareTh } from '../lib/format';
 import { CoAvatar } from '../components/CoAvatar';
 import { Rhythm } from '../components/Rhythm';
 
@@ -16,8 +16,6 @@ import { Rhythm } from '../components/Rhythm';
 
 /** Money as the page shows it: a plain figure, "—" for none. */
 export const baht = (n: number) => (n ? Math.round(n).toLocaleString('en-US') : '—');
-/** A share as a whole per cent; one that is not all never reads 100, and some never reads 0. */
-export const pct = (a: number, b: number) => (a > 0 && a < b ? Math.min(99, Math.max(1, Math.round((a / b) * 100))) : Math.round((a / b) * 100));
 
 /** What the round logo of a job's customer is drawn from (components/CoAvatar). */
 export interface BizFace { web?: string; set?: string; ckey?: string }
@@ -27,16 +25,19 @@ const Lead = ({ n, zero, children }: { n: ReactNode; zero?: boolean; children: R
   <p className="bz-lead"><b className={'num' + (zero ? ' z' : '')}>{n}</b><span>{children}</span></p>
 );
 
-/** The one with the most received (without ดูยอดเงิน the most jobs won), and those who follow; a job nobody is named on is no
+/** The one with the most received (without ดูยอดเงิน the most jobs won, and no order that would tell the money), and those
+ *  who follow, all by the same measure: while the first received nothing, their Forecast. A job nobody is named on is no
  *  one's, and is listed last. `whole`: the page's money card is of a period, and this money is the whole of each job. */
-function Seller({ people, canMoney, whole }: { people: BizGroup[]; canMoney: boolean; whole: boolean }) {
-  const all = canMoney ? people : [...people].sort((a, b) => Number(a.name === NONE) - Number(b.name === NONE) || b.won - a.won || b.n - a.n);
-  const named = all.filter((p) => p.name !== NONE).length, top = named ? all[0] : undefined, rest = top ? all.slice(1) : all;
+function Seller({ o, canMoney, whole }: { o: BizOverview; canMoney: boolean; whole: boolean }) {
+  const all = canMoney ? o.sales.people : [...o.sales.people].sort((a, b) => b.won - a.won || b.n - a.n || a.name.localeCompare(b.name, 'th'));
+  const [top, ...next] = all.filter((p) => p.name !== NONE), nobody = all.filter((p) => p.name === NONE), rest = [...next, ...nobody];
+  const fc = canMoney && !!top && !top.ac && top.fc > 0;
+  const sum = (p: BizGroup) => (canMoney ? baht(fc ? p.fc : p.ac) : fmtN(p.won));
   const jobs = (p: BizGroup) => (canMoney ? `ปิดได้ ${fmtN(p.won)} จาก ${fmtN(p.n)}\u00a0งาน` : `จากทั้งหมด ${fmtN(p.n)}\u00a0งาน`);
-  const shown = rest.length > 3 ? 2 : 3, sum = top ? (canMoney ? top.ac || top.fc : top.won) : 0;
+  const shown = rest.length > 3 ? 2 : 3;
   return (
     <section className="bz-box bz-top hero" aria-labelledby="bz-b-top">
-      <h3 id="bz-b-top">{named < 2 ? 'ผู้รับผิดชอบ' : canMoney ? 'ผู้ทำยอดสูงสุด' : 'ผู้ปิดการขายได้มากที่สุด'}</h3>
+      <h3 id="bz-b-top">{!next.length ? 'ผู้รับผิดชอบ' : canMoney ? 'ผู้ทำยอดสูงสุด' : 'ผู้ปิดการขายได้มากที่สุด'}</h3>
       {top ? (
         <>
           <div className="bz-top-who">
@@ -44,17 +45,17 @@ function Seller({ people, canMoney, whole }: { people: BizGroup[]; canMoney: boo
             <div><b>{top.name}</b><span>{jobs(top)}</span></div>
           </div>
           <div className="bz-top-n">
-            <span>{!canMoney ? 'ปิดการขายได้' : top.ac || !top.fc ? (whole ? 'รับเงินแล้วรวมทุกงวด' : 'รับเงินแล้ว') : 'ยังไม่มีเงินเข้า Forecast'}</span>
-            <b className="num">{canMoney ? baht(sum) : fmtN(sum)}{(!canMoney || sum > 0) && <small>{canMoney ? 'บาท' : 'งาน'}</small>}</b>
+            <span>{!canMoney ? 'ปิดการขายได้' : fc ? 'ยังไม่มีเงินเข้า Forecast' : whole ? 'รับเงินแล้วรวมทุกงวด' : 'รับเงินแล้ว'}</span>
+            <b className="num">{sum(top)}{(!canMoney || fc || top.ac > 0) && <small>{canMoney ? 'บาท' : 'งาน'}</small>}</b>
           </div>
         </>
-      ) : <p>ใส่ชื่อผู้รับผิดชอบในตารางของ Sales Tracker แล้วชื่อจะขึ้นที่นี่</p>}
+      ) : <p>{nobody.length ? 'ใส่ชื่อผู้รับผิดชอบในตารางของ Sales Tracker แล้วชื่อจะขึ้นที่นี่' : o.filtered ? 'ไม่มีงานตามตัวกรอง' : `ยังไม่มีงานขายในปี ${o.year}`}</p>}
       {rest.length > 0 && (
         <div className="bz-top-r">
           {rest.slice(0, shown).map((p) => (
-            <div key={p.name}><b>{p.name === NONE ? 'ยังไม่ระบุ' : p.name}</b><b className="num">{canMoney ? baht(p.ac) : `${fmtN(p.won)} งาน`}</b><span>{jobs(p)}</span></div>
+            <div key={p.name}><b>{p.name === NONE ? 'ยังไม่ระบุ' : p.name}</b><b className="num">{sum(p)}{canMoney ? '' : ' งาน'}</b><span>{jobs(p)}</span></div>
           ))}
-          {rest.length > shown && <span>และอีก {fmtN(rest.length - shown)} คน</span>}
+          {rest.length > shown && <span>และอีก {fmtN(next.length - shown)} คน{nobody.map((p) => ` · ยังไม่ระบุชื่อ ${fmtN(p.n)}\u00a0งาน`)}</span>}
         </div>
       )}
     </section>
@@ -75,10 +76,11 @@ function Contacts({ weeks }: { weeks: ExecWeek[] }) {
 }
 
 const R = 60, C = 2 * Math.PI * R;
-/** What came in of the Forecast as a ring, its per cent said in words; a small gap is left until all of it came in. */
-function Received({ ac, fc, whole }: { ac: number; fc: number; whole: boolean }) {
-  const id = useId();
-  const on = fc > 0 ? (ac >= fc ? C : Math.min((ac / fc) * C, C - 20)) : 0, per = fc > 0 ? `${fmtN(pct(ac, fc))}%` : '—';
+/** What came in of the Forecast as a ring, its per cent said in words; a small gap is left until all of it came in. Read in
+ *  whole baht, as the two amounts are written. */
+function Received({ whole, ...sum }: { ac: number; fc: number; whole: boolean }) {
+  const id = useId(), ac = Math.round(sum.ac), fc = Math.round(sum.fc);
+  const on = fc > 0 ? (ac >= fc ? C : Math.min((ac / fc) * C, C - 20)) : 0, per = fc > 0 ? shareTh(ac / fc) : '—';
   return (
     <section className="card bz-box bz-fc" aria-labelledby="bz-b-fc">
       <h3 id="bz-b-fc">รับเงินแล้วเทียบ Forecast</h3>
@@ -102,13 +104,13 @@ function Received({ ac, fc, whole }: { ac: number; fc: number; whole: boolean })
 function Results({ X, lost, canMoney, face, onOpen }: { X: BizSales; lost: number; canMoney: boolean; face?: (id: string) => BizFace; onOpen: (id: string) => void }) {
   const decided = X.won + X.no, noResult = lost - X.no;
   const parts = [['won', 'ปิดได้', X.won], ['no', 'ไม่ได้งาน', lost], ['wait', 'รอผล', X.jobs - X.won - lost]] as const;
-  // (the money received is a plain amount, a Forecast says so)
+  // (the list's own head says that an amount is the money received; a Forecast says so itself)
   const sub = (w: BizWin) => [w.at && dmTh(w.at), w.svc, canMoney && w.amt ? `${w.fc ? 'Forecast\u00a0' : ''}${baht(w.amt)}` : w.who].filter(Boolean).join(' · ');
   return (
     <section className="card bz-box bz-res" aria-labelledby="bz-b-res">
       <h3 id="bz-b-res">ผลการขาย</h3>
       <div>
-        <Lead n={decided ? `${pct(X.won, decided)}%` : '—'} zero={!X.won}>Win rate</Lead>
+        <Lead n={decided ? shareTh(X.won / decided) : '—'} zero={!X.won}>Win rate</Lead>
         <span className="t-sec">{decided ? `ปิดได้ ${fmtN(X.won)} จาก ${fmtN(decided)} งานที่รู้ผล` : 'ยังไม่มีงานที่รู้ผล'}{noResult > 0 && ` ไม่รวม ${fmtN(noResult)} งานที่ปิดโดยไม่ระบุผล`}</span>
       </div>
       <div className="bz-split">
@@ -116,7 +118,7 @@ function Results({ X, lost, canMoney, face, onOpen }: { X: BizSales; lost: numbe
         <ul>{parts.map(([k, label, n]) => <li key={k}><i className={k} aria-hidden="true" />{label} <b className="num">{fmtN(n)}</b></li>)}</ul>
       </div>
       <div className="bz-wins">
-        <span className="t-meta">ปิดการขายได้ล่าสุด</span>
+        <span className="t-meta">ปิดการขายได้ล่าสุด{canMoney && X.wins.some((w) => w.amt && !w.fc) && ' และเงินที่รับแล้ว'}</span>
         {X.wins.map((w) => (
           <div key={w.id}>
             <CoAvatar colored name={w.name} size={32} {...face?.(w.id)} />
@@ -143,7 +145,7 @@ export function BizBoxes({ o, canMoney, whole = false, contacts, face, onOpen }:
 }) {
   return (
     <div className="bz-boxes">
-      <Seller people={o.sales.people} canMoney={canMoney} whole={whole} />
+      <Seller o={o} canMoney={canMoney} whole={whole} />
       {contacts && <Contacts weeks={contacts} />}
       {canMoney && <Received ac={o.total.ac} fc={o.total.fc} whole={whole} />}
       <Results X={o.sales} lost={o.total.lost} canMoney={canMoney} face={face} onOpen={onOpen} />
