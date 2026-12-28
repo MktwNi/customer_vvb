@@ -45,6 +45,9 @@ const bars = (html: string) => [...html.matchAll(/<span class="(?:cf-stack|trk)"
 /** Each dot: its class, and where it stands, in % of the drawing. */
 const dots = (html: string) => [...html.matchAll(/<i class="cf-dot([^"]*)" style="left:([\d.]+)%;top:([\d.]+)%"/g)].map((m) => [m[1].trim(), Math.round(+m[2]), Math.round(+m[3])]);
 const count = (html: string, s: string) => html.split(s).length - 1;
+/** The chart's styles, and those of its rules that hold on every screen, in their order: selectors, declarations. */
+const CSS = ['cashflow.css', 'expense-money.css'].map((f) => readFileSync(join(__dirname, '..', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).join('\n');
+const RULES = [...CSS.replace(/@[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ on: m[1].split(',').map((x) => x.trim()), css: m[2] }));
 const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 
 describe("the line over Cashflow's bars", () => {
@@ -91,6 +94,38 @@ describe("the line over Cashflow's bars", () => {
     expect(draw({ data: QUARTERS, mode: 'q' })).toContain('aria-label="ไตรมาส 3 | ก.ค.–ก.ย. 2569 (ยังไม่จบ): รวม 140,000 บาท');
   });
 
+  it('on a phone it says so under its name, as on a computer (owner, 29 Dec 2569)', () => {
+    for (const out of [null, YEAR.map((c) => ({ paid: c.got / 2, unpaid: 0 }))]) {
+      const h = draw({ phone: true, out });
+      expect(h).toContain('<span>ส.ค.<small>ยังไม่จบ</small></span>');
+      expect(count(h, '<small>')).toBe(1);
+      expect(draw({ phone: true, out, today: '2027-02-01' })).not.toContain('<small>');
+      // the quarters say it nowhere on a computer: nor here
+      expect(draw({ phone: true, data: QUARTERS, mode: 'q', out: out && QUARTERS.map((c) => ({ paid: c.got / 2, unpaid: 0 })) })).not.toContain('<small>');
+    }
+  });
+
+  it('the month picked has a thin line around it, on a phone too; the ring of the keyboard goes over it (owner, 29 Dec 2569)', () => {
+    const ring = (on: string) => RULES.flatMap((r, i) => (r.on.includes(on) && r.css.includes('box-shadow') ? [{ i, css: r.css }] : []));
+    for (const on of ['.cf-col.pick::before', '.cf-hr.pick::before']) expect(ring(on).map((r) => r.css)).toEqual(['box-shadow:inset 0 0 0 1.5px #5B84E4']);
+    // both are one class or state on the same box: the later one is the one seen
+    expect(ring('.cf-col:focus-visible::before')[0].i).toBeGreaterThan(ring('.cf-col.pick::before')[0].i);
+    // forced colours show no shadow: an outline there, the keyboard's after it
+    const forced = CSS.match(/@media \(forced-colors:active\)\{[^}]*\.pick\{[^}]*\}[^}]*\}\}/)?.[0] ?? '';
+    expect([...forced.matchAll(/(\.pick|:focus-visible)\{outline:/g)].map((m) => m[1])).toEqual(['.pick', ':focus-visible']);
+  });
+
+  it('that line goes round the figure of its month: a chart turns to the short form before the line would cut one', () => {
+    // the widest figure of each class as a browser draws it, in px (this month's weight): 888,888 | 8,888,888 | 8,888,888.88
+    for (const [cls, fig] of [['f7', 46.7], ['f9', 57.4], ['f12', 75.3]] as const) {
+      const around = fig + 2 * (1.5 + 2); // the line and 2px inside it, at both sides
+      const px = (re: string) => +(CSS.match(new RegExp(re))?.[1] ?? 0);
+      const month = (px(`@container \\(max-width:(\\d+)px\\)\\{\\.${cls} `) + 1 - 56) / 12; // the narrowest with its whole figure, right of the axis' 56px
+      expect(month - 2).toBeGreaterThanOrEqual(around); // 1px of it stays free at both sides, whatever the width
+      expect(px(`\\.${cls} \\.cf-col\\{--fig:(\\d+)px\\}`)).toBeGreaterThanOrEqual(around);
+    }
+  });
+
   it('every month stays a button that says its money, with its figure once over the plot', () => {
     const h = draw({ pick: 4 });
     expect(count(h, '<button')).toBe(12);
@@ -112,8 +147,7 @@ describe("the line over Cashflow's bars", () => {
 
   it('the box of a month pointed at opens under the row of figures: its edge cuts through none of the other months', () => {
     // the figures are in the first 22px of the plot (6px, then 12px letters at 1.2 a line); the line's highest point is at 34
-    const css = ['cashflow.css', 'expense-money.css'].map((f) => readFileSync(join(__dirname, '..', f), 'utf8')).join('\n');
-    expect([...css.matchAll(/\.cf-tip\{[^}]*?(?<![-\w])top:([^;}]+)/g)].map((m) => m[1])).toEqual(['28px']);
+    expect([...CSS.matchAll(/\.cf-tip\{[^}]*?(?<![-\w])top:([^;}]+)/g)].map((m) => m[1])).toEqual(['28px']);
   });
 
   it('a bar ends where the line has its sum, however small one of its parts is', () => {

@@ -53,22 +53,25 @@
 .cf-cols{position:absolute;left:56px;right:0;top:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .cf-colw{position:relative;display:flex;min-width:0}
 .cf-col{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:0;background:none;padding:6px 0 0;font:inherit;color:inherit;cursor:pointer;border-radius:12px;min-width:0}
-.cf-col::before{content:'';position:absolute;z-index:-2;inset:0 4px -52px;border-radius:12px;background:transparent;transition:background-color .12s}
+/* its box: 4px from the next month's edge, or less (never under 1px) where the line around the month picked needs the
+   room to go round the longest figure of the row: --fig, with 2px and the line on both sides of it */
+.cf-col::before{content:'';position:absolute;z-index:-2;inset:0 clamp(1px,(100% - var(--fig,47px))/2,4px) -52px;border-radius:12px;background:transparent;transition:background-color .12s}
+.f7 .cf-col{--fig:54px}.f9 .cf-col{--fig:65px}.f12 .cf-col{--fig:83px}
 @media (hover:hover){.cf-col:hover::before{background:var(--tint)}}
 .cf-col.now::before{background:var(--tint)}
 .cf-col.pick::before{background:var(--tint-2)}
+.cf-col.pick::before,.cf-hr.pick::before{box-shadow:inset 0 0 0 1.5px #5B84E4} /* the two tints are close: a line tells the one picked */
 .cf-col:focus-visible{outline:none}
 .cf-col:focus-visible::before{box-shadow:inset 0 0 0 2px var(--brand)}
-@media (forced-colors:active){.cf-col:focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no shadows there */
+@media (forced-colors:active){:is(.cf-col,.cf-hr).pick{outline:2px dashed Highlight;outline-offset:-2px}:is(.cf-col,.cf-hr):focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no shadows there */
 .cf-col>*{position:relative}
 .cf-val,.cf-oval{font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
 .cf-col.now .cf-val{color:var(--ink);font-weight:500}
-/* twelve figures side by side: where the longest would touch its neighbour, all of them turn short (650K), as on the axis */
+/* twelve figures side by side: where the longest would touch that line, all of them turn short (650K), as on the axis */
 :is(.cf-val,.cf-oval)>small{display:none;font-size:inherit}
-@container (max-width:700px){.cf-col::before{left:1px;right:1px}}
-@container (max-width:690px){.f7 :is(.cf-val,.cf-oval)>span{display:none}.f7 :is(.cf-val,.cf-oval)>small{display:inline}}
-@container (max-width:820px){.f9 :is(.cf-val,.cf-oval)>span{display:none}.f9 :is(.cf-val,.cf-oval)>small{display:inline}}
-@container (max-width:1040px){.f12 :is(.cf-val,.cf-oval)>span{display:none}.f12 :is(.cf-val,.cf-oval)>small{display:inline}}
+@container (max-width:724px){.f7 :is(.cf-val,.cf-oval)>span{display:none}.f7 :is(.cf-val,.cf-oval)>small{display:inline}}
+@container (max-width:852px){.f9 :is(.cf-val,.cf-oval)>span{display:none}.f9 :is(.cf-val,.cf-oval)>small{display:inline}}
+@container (max-width:1068px){.f12 :is(.cf-val,.cf-oval)>span{display:none}.f12 :is(.cf-val,.cf-oval)>small{display:inline}}
 /* a bar is as long as its sum (CashChart.tsx barPx, barPc) and its parts share that by their money. One too thin to see
    keeps 3px of it, as long as the bar has the room; so a bar never runs past the line */
 .cf-stack,.cf-ostack,.cf-hr .trk{display:flex;gap:min(2px,10%)}
@@ -101,6 +104,8 @@
 .cf-hr.pick::before{background:var(--tint-2)}
 .cf-hr>span:first-child{color:var(--muted);white-space:nowrap}
 .cf-hr.now>span:first-child{color:var(--ink);font-weight:500}
+.cf-hr>span:has(small){line-height:1.5} /* two lines in the 36px of a row: the rows stay as high as in a year that is over */
+.cf-hr>span small{display:block;font-size:var(--fs-meta);font-weight:400;line-height:1.15;color:var(--muted)}
 .cf-hr .trk{height:12px;align-items:stretch;min-width:0}
 .cf-hr .trk i{display:block;height:100%;flex:1 1 0;min-width:min(3px,20%)}
 .cf-hr .trk i:last-child{border-radius:0 var(--r-pill) var(--r-pill) 0}
