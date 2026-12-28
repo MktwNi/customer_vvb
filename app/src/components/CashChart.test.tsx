@@ -3,6 +3,8 @@
  * แบบวางทับๆกัน", and the pick แบบ A: the line follows each month's sum). What must hold: the line is of the same figures as
  * the bars, whole through the months that are over and dotted from there on, and the bars stay the buttons they were.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { ComponentProps } from 'react';
@@ -106,6 +108,12 @@ describe("the line over Cashflow's bars", () => {
     expect(draw({ data: YEAR.map((c, i) => (i === 1 ? sum(1234567) : c)) })).toMatch(/<span>1,234,567<\/span><small>1\.23M<\/small>/);
     // four quarters always have the room
     expect(draw({ data: QUARTERS, mode: 'q' })).toContain('<div class="cf-plot"');
+  });
+
+  it('the box of a month pointed at opens under the row of figures: its edge cuts through none of the other months', () => {
+    // the figures are in the first 22px of the plot (6px, then 12px letters at 1.2 a line); the line's highest point is at 34
+    const css = ['cashflow.css', 'expense-money.css'].map((f) => readFileSync(join(__dirname, '..', f), 'utf8')).join('\n');
+    expect([...css.matchAll(/\.cf-tip\{[^}]*?(?<![-\w])top:([^;}]+)/g)].map((m) => m[1])).toEqual(['28px']);
   });
 
   it('a bar ends where the line has its sum, however small one of its parts is', () => {
