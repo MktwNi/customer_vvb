@@ -61,12 +61,13 @@ function whole(s: SalesState, h: MoneyHold, today: string): { off: number; forec
   return { off: sat(plan.total - plan.got - plan.left), forecast: fc != null && Math.abs(fc - plan.total) >= 0.005 ? fc : null };
 }
 
-/** The rows added up: `late` past its due date, `undated` with none. */
-export interface OwedSum { jobs: number; total: number; got: number; owed: number; late: number; undated: number }
+/** The rows added up: `late` past its due date, `undated` with none, `closed` on jobs that are closed. */
+export interface OwedSum { jobs: number; total: number; got: number; owed: number; late: number; undated: number; closed: number }
 export function owedSum(rows: OwedRow[]): OwedSum {
   const add = (f: (r: OwedRow) => number) => sat(rows.reduce((a, r) => a + f(r), 0));
   return {
     jobs: rows.length, total: add((r) => r.total), got: add((r) => r.got), owed: add((r) => r.owed),
     late: add((r) => sum(r.lines.filter((l) => l.status === 'late'))), undated: add((r) => sum(r.lines.filter((l) => !l.date))),
+    closed: add((r) => (r.deal.jobStatus === 'closed' ? r.owed : 0)),
   };
 }

@@ -72,13 +72,13 @@ describe('the demo world against the mockups', () => {
   });
   it('reconciles with today\'s KPI ค้างรับ: 1,020,500 = 736,500 in 2569 + 159,000 in 2570 + 125,000 undated', () => {
     const r = cashRecon(lines, '2569');
-    expect(r).toEqual({ open: 1020500, inYear: 736500, byYear: [{ year: '2570', amt: 159000 }], undated: 125000, closedIn: 0, otherIn: 0 });
+    expect(r).toEqual({ open: 1020500, inYear: 736500, byYear: [{ year: '2570', amt: 159000 }], undated: 125000, closedIn: 0, otherIn: 0, closedUndated: 0, gotUndated: 0 });
     const open = Object.values(s.deals).filter((d) => d.year === '2569' && d.jobStatus === 'open');
     expect(receivables(s, open, T).receivable).toBe(r.open);
     expect(r.open).toBe(r.inYear + r.byYear.reduce((a, y) => a + y.amt, 0) + r.undated);
     expect(cashKpis(Y, '2569', T).owed).toBe(r.inYear + r.closedIn + r.otherIn);
     // 2570 has no deals of its own: its card holds another year's installment
-    expect(cashRecon(lines, '2570')).toEqual({ open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 159000 });
+    expect(cashRecon(lines, '2570')).toEqual({ open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 159000, closedUndated: 0, gotUndated: 0 });
   });
   it('the totals are the sum of the lines; quarters are the sum of their months', () => {
     expect(cashTotal(Y.totals)).toBe(Y.lines.reduce((a, l) => a + l.amt, 0));
@@ -172,6 +172,18 @@ describe('money lines', () => {
     const r = cashRecon(lines, '2569');
     expect(r).toMatchObject({ open: 1020500 - 160500, inYear: 736500 - 160500, closedIn: 160500, otherIn: 0 });
     expect(cashKpis(Y, '2569', T).owed).toBe(r.inYear + r.closedIn + r.otherIn);
+  });
+  it('the undated card is the open jobs\' undated money and what the line names beside it: closed jobs still owing, and money received with no date', () => {
+    const s = world({
+      open: { d: { forecast: 200000 }, steps: YES('2026-05-01') },
+      shut: { d: { forecast: 48880, jobStatus: 'closed', closedDate: '2026-06-01' }, steps: YES('2026-05-01') },
+      nodate: { d: { forecast: 50000, actual: 50000 }, steps: YES('2026-05-01') },
+      other: { d: { forecast: 7000, year: '2568' }, steps: YES('2025-05-01') },
+    });
+    const lines = all(s), r = cashRecon(lines, '2569');
+    expect(r).toMatchObject({ open: 200000, undated: 200000, closedUndated: 48880, gotUndated: 50000 });
+    expect(cashKpis(cashYear(lines, '2569'), '2569', T).undated).toBe(r.undated + r.closedUndated + r.gotUndated);
+    expect(cashRecon(lines, '2568')).toMatchObject({ undated: 7000, closedUndated: 0, gotUndated: 0 });
   });
   it('undated money goes to the deal year\'s bucket, never in a month or the totals', () => {
     const s = world({

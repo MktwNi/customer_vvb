@@ -2327,12 +2327,18 @@ export function cashKpis(Y: CashYear, be: string, today: string): CashKpis {
  * other years (by year), and undated. The card ค้างรับในปีนี้ also holds what closed jobs still owe in the
  * year and the open jobs of other deal years owe in it (`closedIn`, `otherIn`, shown only when not 0), so
  * the line adds up to both figures: open = inYear + Σ byYear + undated, and the card = inYear + closedIn + otherIn.
+ * The card ยังไม่กำหนดวันรับ in the same way holds what closed jobs still owe with no date and what was received on
+ * a day nobody wrote down: undated + closedUndated + gotUndated.
  */
-export interface CashRecon { open: number; inYear: number; byYear: { year: string; amt: number }[]; undated: number; closedIn: number; otherIn: number }
+export interface CashRecon { open: number; inYear: number; byYear: { year: string; amt: number }[]; undated: number; closedIn: number; otherIn: number; closedUndated: number; gotUndated: number }
 export function cashRecon(lines: CashLine[], be: string): CashRecon {
-  const r: CashRecon = { open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 0 };
+  const r: CashRecon = { open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 0, closedUndated: 0, gotUndated: 0 };
   const by: Record<string, number> = {};
   for (const l of lines) {
+    if (!l.date && l.dealYear === be) {
+      if (l.kind === 'got') r.gotUndated += l.amt;
+      else if (l.deal.jobStatus !== 'open') r.closedUndated += l.amt;
+    }
     if (l.kind !== 'owed') continue;
     const y = beOf(l.date), open = l.deal.jobStatus === 'open';
     if (y === be && !open) r.closedIn += l.amt;

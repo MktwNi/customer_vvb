@@ -123,8 +123,8 @@ describe('the sum under the title', () => {
     none: { p: { forecast: 30000, actual: 5000 }, steps: { PAY1: '2026-12-01' } },
     shut: { p: { forecast: 8000, jobStatus: 'closed', closedDate: '2026-12-01' }, pays: { PAY1: P(8000, '2027-01-10') } },
   });
-  it('how many jobs, and the money in all, received, owed, late and undated', () => {
-    expect(owedSum(rowsOf(s()))).toEqual({ jobs: 5, total: 165000, got: 55000, owed: 110000, late: 27000, undated: 25000 });
+  it('how many jobs, and the money in all, received, owed, late, undated and of closed jobs', () => {
+    expect(owedSum(rowsOf(s()))).toEqual({ jobs: 5, total: 165000, got: 55000, owed: 110000, late: 27000, undated: 25000, closed: 8000 });
   });
   it('is the money the cards count: every year’s ค้างรับ and what has no date', () => {
     const S = s(), lines = cashLines(S, all(S), T), sum = owedSum(rowsOf(S));
@@ -133,7 +133,7 @@ describe('the sum under the title', () => {
     expect(cards.reduce((a, k) => a + k.late, 0)).toBe(sum.late);
     expect(cards.reduce((a, k) => a + k.undated, 0)).toBe(sum.undated);
     // and the Sales Tracker's KPI, which leaves closed jobs out
-    expect(receivables(S, all(S), T).receivable).toBe(sum.owed - 8000);
+    expect(receivables(S, all(S), T).receivable).toBe(sum.owed - sum.closed);
   });
 });
 
