@@ -80,7 +80,8 @@
 .cf-xl b{font-weight:500;color:var(--ink)}
 .cf-xl small{display:block;font-size:var(--fs-meta);color:var(--muted)}
 .cf-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider);font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
-.cf-tip{position:absolute;z-index:6;top:0;width:200px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);box-shadow:var(--sh-pop);padding:10px 12px;font-size:var(--fs-sec);color:var(--ink);display:flex;flex-direction:column;gap:6px;pointer-events:none}
+/* the box of a slot pointed at: beside it, and under the row of figures */
+.cf-tip{position:absolute;z-index:6;top:28px;width:200px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);box-shadow:var(--sh-pop);padding:10px 12px;font-size:var(--fs-sec);color:var(--ink);display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .cf-tip.r{left:calc(100% - 2px)}
 .cf-tip.l{right:calc(100% - 2px)}
 .cf-tip-t{font-weight:500;font-size:var(--fs-body)}
