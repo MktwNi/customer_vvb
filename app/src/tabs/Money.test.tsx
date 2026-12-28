@@ -1,0 +1,169 @@
+/**
+ * การเงินรวม › Cashflow: its years, and who still owes (owner, 29 Dec 2569: "ทำไมไม่มี Data ของปี 2570", "ยอดที่ค้างรับเป็น
+ * ของใครบ้าง"). Made-up companies and amounts; react-dom/server, no DOM.
+ */
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppProvider, type UIState } from '../state';
+import { Money } from './Money';
+import { GccEngine } from '../lib/engine';
+import { memoryStore } from '../lib/storage';
+import { emptySales, newDeal, type Deal, type PayLine, type SalesState } from '../lib/sales';
+import { CAP_IDS, type CapId, type CapSet } from '../lib/caps';
+import type { Session } from '../lib/teamSync';
+
+/** What the page's state is set to beside its start: there is no DOM here to click in. */
+const at = vi.hoisted(() => ({ ui: {} as Partial<UIState>, phone: false }));
+vi.mock('../state', async (importOriginal) => {
+  const m = await importOriginal<typeof import('../state')>();
+  const useApp: typeof m.useApp = () => {
+    const c = m.useApp();
+    return { ...c, ui: { ...c.ui, ...at.ui } };
+  };
+  return { ...m, useApp };
+});
+vi.mock('../components/Sidebar', async (importOriginal) => ({ ...(await importOriginal<typeof import('../components/Sidebar')>()), useMedia: (q: string) => at.phone && /max-width: (760|1000)px/.test(q) }));
+
+const TODAY = '2026-12-29', YEAR = '2569', AT = '2026-10-01T03:00:00.000Z';
+beforeAll(() => void vi.stubEnv('TZ', 'Asia/Bangkok'));
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T05:00:00Z`));
+});
+afterEach(() => {
+  at.ui = {};
+  at.phone = false;
+  vi.useRealTimers();
+});
+
+interface Job { p?: Partial<Deal>; won?: string; pays?: Record<string, Partial<PayLine>> }
+/** Jobs of 2569, each won unless said otherwise, with the installments given. */
+function tracker(jobs: Record<string, Job>): SalesState {
+  const s = emptySales();
+  s.pays = {};
+  Object.entries(jobs).forEach(([id, j], i) => {
+    s.deals[id] = newDeal({ id, client: `Company ${id.toUpperCase()}`, year: YEAR, section: 'Partner', resp: 'ทดสอบ', order: i, ...j.p }, 'ทดสอบ', AT);
+    s.steps[`${id}/CLOSED DEAL`] = { d: '2026-11-03', n: j.won ?? 'YES' };
+    for (const [k, l] of Object.entries(j.pays || {})) s.pays![`${id}/${k}`] = { amt: 0, pct: null, due: '', rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: AT, by: 'ทดสอบ', ...l };
+  });
+  return s;
+}
+const URL = 'https://script.google.com/macros/s/x/exec';
+/** The page on its Cashflow tab; `caps`: signed in with these rights, else this browser's own tracker. */
+function page(s: SalesState, ui: Partial<UIState> = {}, phone = false, caps?: CapId[]) {
+  const e = new GccEngine();
+  e.store = memoryStore();
+  e.sales = s;
+  if (caps) {
+    e.teamCfg = { url: URL, key: '', seq: 0, mode: 'accounts', u: 'u1' };
+    e.session = { url: URL, u: 'u1', name: 'ผู้ใช้', role: 'viewer', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'viewer', caps: Object.fromEntries(caps.map((k) => [k, 'all'])) as CapSet } as Session;
+  }
+  at.ui = { mnTab: 'cash', slYear: YEAR, ...ui };
+  at.phone = phone;
+  return renderToStaticMarkup(<AppProvider engine={e}><Money /></AppProvider>).replace(/<!-- -->/g, '');
+}
+/** The years the picker at the top offers, '' without one. */
+const years = (h: string) => [...(/<div[^>]*aria-label="ปี"[\s\S]*?<\/div>/.exec(h)?.[0] || '').matchAll(/>ปี (\d{4})</g)].map((m) => m[1]).join(' ');
+
+/** 100,000 won: half received, half due on 29 Jan 2570. */
+const HALF: Job = { p: { forecast: 100000 }, pays: { PAY1: { amt: 50000, due: '2026-12-08', rcv: '2026-12-08' }, PAY2: { amt: 50000, due: '2027-01-29' } } };
+
+describe('the years Cashflow offers', () => {
+  it('a year that has money due and no job yet is one of them, whichever year is on show', () => {
+    expect(years(page(tracker({ a: HALF })))).toBe('2570 2569');
+    expect(years(page(tracker({ a: HALF }), { slYear: '2570' }))).toBe('2570 2569');
+  });
+  it('ภาพรวม keeps the years of its jobs', () => {
+    expect(years(page(tracker({ a: HALF, b: { p: { year: '2568', forecast: 1000 } } }), { mnTab: 'sum' }))).toBe('2569 2568');
+  });
+});
+
+// ------------------------------------------------------------------ who still owes
+
+/** The words of a piece of markup, as they are read. */
+const words = (h: string) => h.replace(/<span class="th-w">([^<]*)<\/span>/g, '$1').replace(/<wbr\/>/g, '').replace(/<span class="sr-only">[^<]*<\/span>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0]+/g, ' ').trim();
+/** The card of the table; each job's rows in it; the buttons it holds. */
+const card = (h: string) => /<section[^>]*aria-labelledby="ow-t"[\s\S]*?<\/section>/.exec(h)?.[0] || '';
+const jobs = (h: string) => [...card(h).matchAll(/<tbody[^>]*data-job="[^"]*"[\s\S]*?<\/tbody>/g)].map((m) => words(m[0].replace(/<span class="co-av[\s\S]*?<\/span>/g, '')));
+const buttons = (h: string) => [...h.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => words(m[1]));
+const READS: CapId[] = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'docs.open'];
+const EDITS = CAP_IDS.filter((k) => k !== 'set.users' && k !== 'set.data');
+/** A job of one installment due on `due` ('' not set). */
+const due = (day: string, amt = 1000, p: Partial<Deal> = {}): Job => ({ p: { forecast: amt, ...p }, pays: { PAY1: { amt, due: day } } });
+
+describe('ค้างรับรายลูกค้า', () => {
+  it('a customer’s row: in all, received and when, still to come, the day it is due and how long that is', () => {
+    const h = page(tracker({ a: HALF }));
+    expect(words(/<thead[\s\S]*?<\/thead>/.exec(card(h))![0])).toBe('ลูกค้า / งาน ยอดทั้งหมด รับแล้ว ค้างรับ วันครบกำหนด สถานะ');
+    expect(jobs(h)).toEqual(['Company A Partner 100,000 50,000 รับ 8 ธ.ค. 2569 50,000 29 ม.ค. 2570 งวด 2/2 รอชำระ อีก 31 วัน']);
+  });
+  it('is the same whichever year the page shows', () => {
+    const s = tracker({ a: HALF, b: due('2026-12-20') });
+    const at69 = card(page(s));
+    expect(jobs(at69)).toHaveLength(2);
+    expect(card(page(s, { slYear: '2570' }))).toBe(at69);
+    expect(card(page(s, { slYear: '2568' }))).toBe(at69);
+  });
+  it('late money first, in how many days; every unpaid installment of a job on its own line with its amount', () => {
+    const h = page(tracker({ a: HALF, b: { p: { forecast: 90000 }, pays: { PAY1: { amt: 30000, due: '2026-12-19' }, PAY2: { amt: 30000, due: '2027-01-02' }, PAY3: { amt: 30000 } } } }));
+    expect(jobs(h)[0]).toBe('Company B Partner 90,000 — 90,000 19 ธ.ค. 2569 งวด 1/3 | 30,000 เลยกำหนด 10 วัน 2 ม.ค. 2570 งวด 2/3 | 30,000 ถึงกำหนด 4 วัน ยังไม่กำหนด งวด 3/3 | 30,000 กำหนดวันครบกำหนด');
+    expect(jobs(h)[1]).toMatch(/^Company A /);
+  });
+  it('money with no date says what is missing, and leads to it for whoever may set it', () => {
+    const s = tracker({ a: { p: { forecast: 80000 } } });
+    expect(jobs(page(s, {}, false, EDITS))).toEqual(['Company A Partner 80,000 — 80,000 ยังไม่กำหนด ไม่มีแผน ตั้งแผนชำระ']);
+    expect(buttons(card(page(s, {}, false, EDITS)))).toEqual(['Company A', 'ตั้งแผนชำระ']);
+    expect(jobs(page(s, {}, false, READS))).toEqual(['Company A Partner 80,000 — 80,000 ยังไม่กำหนด ไม่มีแผน ยังไม่มีแผนชำระ']);
+    expect(buttons(card(page(s, {}, false, READS)))).toEqual(['Company A']);
+  });
+  it('of several receipts the last one’s day', () => {
+    const h = page(tracker({ a: { p: { forecast: 90000 }, pays: { PAY1: { amt: 30000, due: '2026-10-10', rcv: '2026-10-11' }, PAY2: { amt: 30000, due: '2026-11-10', rcv: '2026-11-12' }, PAY3: { amt: 30000, due: '2027-01-29' } } } }));
+    expect(jobs(h)[0]).toContain('90,000 60,000 ล่าสุด 12 พ.ย. 2569 30,000');
+  });
+  it('a job closed or of another year says so', () => {
+    const h = page(tracker({ a: due('2027-01-10', 8000, { jobStatus: 'closed', closedDate: '2026-12-01' }), b: due('2027-01-11', 7000, { year: '2568' }) }));
+    expect(jobs(h)[0]).toContain('Company A Partner | ปิดงานแล้ว ');
+    expect(jobs(h)[1]).toContain('Company B Partner | งานปี 2568 ');
+  });
+  it('figures that do not add up on their own say why', () => {
+    const h = page(tracker({
+      a: { p: { forecast: 120000 }, pays: { PAY1: { amt: 53500, due: '2026-12-01', rcv: '2026-12-01', got: 52000, full: true }, PAY2: { amt: 53500, due: '2027-01-29' } } },
+      b: { p: { forecast: 100000 }, pays: { PAY1: { amt: 50000, due: '2026-12-01', rcv: '2026-12-01', got: 50500 }, PAY2: { amt: 50000, due: '2027-01-30' } } },
+    }));
+    expect(jobs(h)[0]).toContain('107,000 Forecast 120,000 52,000 รับ 1 ธ.ค. 2569 ถือว่ารับครบ ขาด 1,500 53,500');
+    expect(jobs(h)[1]).toContain('100,000 50,500 รับ 1 ธ.ค. 2569 เกินแผน 500 50,000');
+  });
+  it('the head counts the jobs and the money, late and undated apart; the last row adds the columns up', () => {
+    const h = page(tracker({ a: HALF, b: due('2026-12-20', 27000), c: { p: { forecast: 30000 } } }));
+    expect(words(/<div class="cf-h">[\s\S]*?<\/div><\/div>/.exec(card(h))![0])).toBe('ค้างรับรายลูกค้า | ทุกปี รวม 107,000 บาท จาก 3 งาน | เลยกำหนด 27,000 | ยังไม่กำหนดวันรับ 30,000');
+    expect(words(/<tfoot[\s\S]*?<\/tfoot>/.exec(card(h))![0])).toBe('รวม 3 งาน 157,000 50,000 107,000');
+    // one job: its row says it all
+    expect(card(page(tracker({ a: HALF })))).not.toContain('<tfoot');
+    expect(words(card(page(tracker({ a: HALF }))))).toContain('รวม 50,000 บาท จาก 1 งาน ลูกค้า');
+  });
+  it('eight jobs, then the rest behind a button; the sums are of all of them', () => {
+    const s = tracker(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['j' + i, due(`2027-01-${10 + i}`)])));
+    const h = page(s);
+    expect(jobs(h)).toHaveLength(8);
+    expect(buttons(card(h)).pop()).toBe('แสดงทั้งหมด 10 งาน');
+    expect(words(/<tfoot[\s\S]*?<\/tfoot>/.exec(card(h))![0])).toBe('รวม 10 งาน 10,000 — 10,000');
+  });
+  it('follows the page’s filter', () => {
+    const s = tracker({ a: HALF, b: due('2026-12-20', 27000, { resp: 'มกร' }), c: due('2026-12-20', 400, { resp: 'มกร', year: '2568' }) });
+    const h = page(s, { slCashF: { resp: { v: ['มกร'] } } });
+    expect(jobs(h).map((x) => x.split(' ')[1]).sort()).toEqual(['B', 'C']);
+    expect(words(card(h))).toContain('รวม 27,400 บาท จาก 2 งาน');
+  });
+  it('nothing owed: one line, no table, and what it counts: a job without its YES is not in it', () => {
+    const h = card(page(tracker({ a: { p: { forecast: 5000 }, pays: { PAY1: { amt: 5000, due: '2026-12-01', rcv: '2026-12-01' } } }, wait: { ...HALF, won: 'รอ' } })));
+    expect(words(h)).toBe('ค้างรับรายลูกค้า | ทุกปี ไม่มียอดค้างรับ นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | ยอดตามเอกสาร รวม VAT');
+    expect(h).not.toContain('<table');
+    expect(words(card(page(tracker({ a: HALF }))))).toMatch(/นับเฉพาะงานที่ได้งานแล้ว \(YES\) รวมงานที่ปิดแล้ว \| ยอดตามเอกสาร รวม VAT \| กดแถวเพื่อเปิดงาน$/);
+  });
+  it('on a phone a card for each job, the same words', () => {
+    const h = card(page(tracker({ a: { ...HALF, p: { ...HALF.p, service: ['CFO'] } }, b: { p: { forecast: 80000 } } }), {}, true));
+    expect(h).not.toContain('<table');
+    expect(words(h)).toContain('Company A 50,000 CFO Partner รับแล้ว 50,000 จาก 100,000 | รับ 8 ธ.ค. 2569 ครบกำหนด 29 ม.ค. 2570 | งวด 2/2 รอชำระ | อีก 31 วัน');
+    expect(words(h)).toContain('Company B 80,000 Partner รับแล้ว 0 จาก 80,000 ยังไม่กำหนดวันรับ | ไม่มีแผน ตั้งแผนชำระ');
+  });
+});

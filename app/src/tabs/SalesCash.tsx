@@ -14,9 +14,11 @@ import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
 import { CashChart, CashKey } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
+import { OwedTable } from '../components/OwedTable';
+import { ofEveryYear, owedRows } from '../lib/owed';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
 // joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
-import { customersOf, dealMoney, jobServices } from '../lib/sales';
+import { customersOf, dealMoney, jobServices, jointAttr } from '../lib/sales';
 import { viewCashLines } from '../lib/joint';
 import { Check, Pop, Radio } from '../components/Pop';
 import { Chevron } from '../components/StageTrack';
@@ -232,6 +234,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           liveCount={(k, d) => liveCount(S, F, k, d, '', today)}
         />
       </div>
+      <OwedTable S={S} rows={owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F))} today={today} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
