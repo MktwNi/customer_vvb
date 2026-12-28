@@ -3230,10 +3230,11 @@ export class GccEngine {
     this.ev[rest] = v;
     this.op(keyOf.ev(rest), JSON.parse(JSON.stringify(v)), opt);
   }
-  private evDrop(rest: string) {
+  /** `was`: the record taken back, for one that can be made again under the same key (SyncOp.was). */
+  private evDrop(rest: string, was?: unknown[]) {
     if (!(rest in this.ev)) return;
     delete this.ev[rest];
-    this.op(keyOf.ev(rest));
+    this.op(keyOf.ev(rest), undefined, { was });
   }
   private evSaved() {
     this.persist('ev', this.ev);
@@ -3490,7 +3491,8 @@ export class GccEngine {
   /** Check an attendee in by hand at the door (ev.edit): `at` HH:MM, the session (0 morning, 1 afternoon). False when
    *  they are in for that session already, or it may not be written. One the team has by then (the attendee's own
    *  phone) stands instead; one taken back, here or by a teammate, does not stop it (revive): the key is the same
-   *  person's, so checking them in again after a mistake finds that deletion in the next pull. */
+   *  person's, so checking them in again after a mistake finds that deletion in the next pull. Nor does the one taken
+   *  back here while the team still has it, the cancellation not sent yet (undoCheckIn's `was`). */
   staffCheckIn(run: string, day: number, part: 0 | 1, pid: string, name: string, at: string): boolean {
     const k = ciKey(run, day, part, pid);
     if (!this.can('ev.edit') || !this.ev[run] || this.ev[k]) return false;
@@ -3503,7 +3505,7 @@ export class GccEngine {
   /** Take a check-in back (ev.edit): one made by mistake. */
   undoCheckIn(key: string) {
     if (!this.can('ev.edit') || evKind(key)?.kind !== 'ci') return;
-    this.evDrop(key);
+    this.evDrop(key, [this.ev[key]]);
     this.evSaved();
   }
 
@@ -6348,7 +6350,7 @@ export class GccEngine {
   // ------------------------------------------------------------------ team sync
   /** Queue a shared-record change (v === undefined → delete). No-op until connected — connecting
    *  uploads everything local that the team sheet doesn't have yet. */
-  private op(k: string, v?: unknown, opt: { f?: string[]; lst?: ListEdit; fl?: Record<string, ListEdit>; base?: SyncOp['base']; nx?: boolean; revive?: boolean; dep?: string[] } = {}) {
+  private op(k: string, v?: unknown, opt: { f?: string[]; lst?: ListEdit; fl?: Record<string, ListEdit>; base?: SyncOp['base']; nx?: boolean; revive?: boolean; was?: unknown[]; dep?: string[] } = {}) {
     const cfg = this.teamCfg;
     if (!cfg || this.importing || isLocalOnly(k, v)) return;
     if (!this.canWriteKey(k, v === undefined, v)) {
@@ -6392,6 +6394,9 @@ export class GccEngine {
     // conditional only while every queued write to this record is a document's own (setStep auto)
     if (opt.base !== undefined && (!prev || prev.base !== undefined)) o.base = prev ? prev.base : opt.base;
     if (opt.dep) o.dep = opt.dep;
+    // taken back here since the team last heard: the change it replaces in the queue passes on what it had (SyncOp.was)
+    const was = [...(prev?.was ?? []), ...(opt.was ?? [])];
+    if (was.length) o.was = was;
     this.pending.set(k, o);
     this.unsaved.delete(k);
     if (this.opBatch) this.opBatch.push(o);
@@ -7517,6 +7522,7 @@ export class GccEngine {
           if (o.v !== undefined && p.lst && !p.del) o.lst = p.lst;
           if (o.v !== undefined && p.nx && !p.del) { o.nx = true; if (p.revive) o.revive = true; } // still only filling a gap
           if (p.base !== undefined) o.base = p.base; // still only over what was seen there
+          if (p.was) o.was = p.was; // still in place of what was taken back here
           return o;
         })
         .concat(acctOps);

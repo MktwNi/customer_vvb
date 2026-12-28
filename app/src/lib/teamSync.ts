@@ -40,6 +40,10 @@ export interface SyncOp {
   /** With nx: a deletion the team made of the record does not stop this create (a company made again for a name the
    *  team had deleted, an attendee checked in again after the check-in was taken back); a live row still does. */
   revive?: boolean;
+  /** What this browser took back of the record while the deletion waits to be sent (a check-in taken back): kept on that
+   *  deletion and on the create made over it before it went. The team still has it live then, so a row that is one of
+   *  these does not stop the create (rebaseOp); any other live row still does. Kept in the queue only. */
+  was?: unknown[];
   /** A company made for certificates (cust/): the queue keys (tgo/) of the decisions that made it. The script stores it
    *  only when one of them is accepted (Code.gs push_, dep), so a refused decision leaves no company behind. */
   dep?: string[];
@@ -862,6 +866,13 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
   }
 }
 
+/** The same value, whatever order its fields were written in (the team script writes some records itself). */
+const sameValue = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+  const x = a as Record<string, unknown>, y = b as Record<string, unknown>, ks = Object.keys(x);
+  return ks.length === Object.keys(y).length && ks.every((k) => k in y && sameValue(x[k], y[k]));
+};
 /** Records whose value is an object of fields that people edit separately. */
 const MERGED = /^(?:(deal|ddoc|cust|contact|task|dstep|dpay|dexp|person|jqt|jqm|tgo)\/|scfg\/unit\.)/;
 /**
@@ -877,6 +888,7 @@ export function rebaseOp(row: SyncRow, o: SyncOp): { drop: true } | { v: unknown
   // except fields a person edited here before it was shared (o.f), put on top of the team's record
   if (o.nx) {
     if (o.revive && row.del) return null; // a record the team deleted: this browser's create stands (SyncOp.revive)
+    if (o.was?.some((w) => sameValue(w, row.v))) return { v: o.v }; // the one this browser took back: replaced (SyncOp.was)
     if (!o.f || row.del || !row.v || typeof row.v !== 'object' || !o.v || typeof o.v !== 'object') return { drop: true };
     return { v: withFields(row.v as Record<string, unknown>, o) };
   }

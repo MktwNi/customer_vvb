@@ -456,6 +456,111 @@ describe('from one browser to another', () => {
     await A.teamSync();
     await B.teamSync();
   });
+  /** While `fn` runs, nothing this browser sends reaches the team. */
+  async function offline(e: GccEngine, fn: () => Promise<void>) {
+    const post = e.transport;
+    e.transport = async () => {
+      throw new TypeError('Failed to fetch');
+    };
+    await fn();
+    e.transport = post;
+  }
+  /** The attendee checks in on their own phone, from the day's QR. */
+  async function scan(r: RunRec, hhmm: string) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.parse(`2027-02-10T${hhmm}:00+07:00`));
+    const link = await realLink('https://example.org/', r, 1);
+    const d = remoteDesk(parsePass(link.slice(link.indexOf('#')))!, 'https://script.google.com/macros/s/s/exec', async (_u, body) => sim.post(body));
+    expect(await d.check('0811111111', { pre: 'นาย', name: 'ก ขค', email: 'kor@example.com', ok: true })).toMatchObject({ ok: true, v: { at: hhmm } });
+    vi.useRealTimers();
+  }
+  it('taken back and checked in again at once, before the cancellation is sent: the second check-in stands here and for the team', async () => {
+    vi.useRealTimers();
+    const { r, pid } = await oneAttendee();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:00')).toBe(true);
+    await A.teamSyncNow();
+    A.undoCheckIn(ciKey(r.id, 1, 0, pid));
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:10')).toBe(true);
+    await A.teamSyncNow();
+    await B.teamSyncNow();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['staff', 0, '09:10']], [['staff', 0, '09:10']]]);
+    expect(A.teamPendingN).toBe(0);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('the same twice over while this browser is offline: the last check-in stands', async () => {
+    vi.useRealTimers();
+    const { r, pid } = await oneAttendee();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:00')).toBe(true);
+    await A.teamSyncNow();
+    await offline(A, async () => {
+      for (const at of ['09:10', '09:20']) {
+        A.undoCheckIn(ciKey(r.id, 1, 0, pid));
+        await A.teamSyncNow();
+        expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', at)).toBe(true);
+        await A.teamSyncNow();
+      }
+    });
+    await A.teamSyncNow();
+    await B.teamSyncNow();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['staff', 0, '09:20']], [['staff', 0, '09:20']]]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('the browser disconnected and connected again before they are sent: the second check-in still stands', async () => {
+    vi.useRealTimers();
+    const { r, pid } = await oneAttendee();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:00')).toBe(true);
+    await A.teamSyncNow();
+    await offline(A, async () => {
+      A.undoCheckIn(ciKey(r.id, 1, 0, pid));
+      expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:10')).toBe(true);
+      await A.teamSyncNow();
+      A.teamDisconnect();
+    });
+    expect(await A.teamConnect('https://script.google.com/macros/s/s/exec', 'test-key-123')).toBe(true);
+    await B.teamSyncNow();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['staff', 0, '09:10']], [['staff', 0, '09:10']]]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('the attendee\'s own check-in taken back and done by hand at once: the one by hand stands', async () => {
+    const { r, pid } = await oneAttendee();
+    await scan(r, '08:40');
+    await A.teamSyncNow();
+    expect(inOn(A, r.id)).toEqual([['self', 0, '08:40']]);
+    A.undoCheckIn(ciKey(r.id, 1, 0, pid));
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:10')).toBe(true);
+    await A.teamSyncNow();
+    await B.teamSyncNow();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['staff', 0, '09:10']], [['staff', 0, '09:10']]]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
+  it('the attendee checks in on their own while the second check-in waits to be sent: theirs stands', async () => {
+    const { r, pid } = await oneAttendee();
+    expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:00')).toBe(true);
+    await A.teamSyncNow();
+    await B.teamSyncNow();
+    await offline(A, async () => {
+      A.undoCheckIn(ciKey(r.id, 1, 0, pid));
+      expect(A.staffCheckIn(r.id, 1, 0, pid, 'คุณก ข', '09:10')).toBe(true);
+      await A.teamSyncNow();
+    });
+    B.undoCheckIn(ciKey(r.id, 1, 0, pid));
+    await B.teamSyncNow();
+    await scan(r, '09:12');
+    await A.teamSyncNow();
+    await B.teamSyncNow();
+    expect([inOn(A, r.id), inOn(B, r.id)]).toEqual([[['self', 0, '09:12']], [['self', 0, '09:12']]]);
+    A.deleteRun(r.id);
+    await A.teamSync();
+    await B.teamSync();
+  });
   it('certificates made outside and attached on one browser go to the team\'s Drive and open on the other; a new file trashes the old', async () => {
     vi.useRealTimers();
     const r = A.addRun({ course: 'cfo-basic', start: '2026-11-10', days: 1, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง ก', seats: 40, normal: 4000, early: 0, earlyDays: 0, hours: 6 })!;
