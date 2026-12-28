@@ -1512,7 +1512,7 @@ function brokenIdb(): Store {
   const no = async () => {
     throw new DOMException('Connection to Indexed Database server lost', 'UnknownError');
   };
-  return { get: async () => null, set: no, del: no, delAll: no, update: no };
+  return { get: async () => null, set: no, del: no, delAll: no, keys: no, update: no };
 }
 /** `inner`, except that `key` reads as nothing once (a failed read). */
 function unreadable(inner: Store, key: string): Store {

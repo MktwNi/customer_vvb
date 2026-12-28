@@ -1,13 +1,13 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useApp } from '../../state';
 import type { TeamDir, TeamUser } from '../../lib/engine';
-import { CAP, LOCKED_CAP, closeNeeds, hasWrite, needsChain, resolveCaps, roleLine, unionCaps, type CapGrant, type CapId, type CapSet } from '../../lib/caps';
+import { CAP, closeNeeds, hasWrite, needsChain, resolveCaps, roleLine, unionCaps, type CapGrant, type CapId, type CapSet } from '../../lib/caps';
 import { addDays, isoTh, stampTh, todayISO } from '../../lib/format';
 import { Modal } from '../../components/Dialog';
 import { Select } from '../../components/Select';
 import { DateField, Notice } from '../../components/ui';
 import { authError } from '../../components/Login';
-import { EMAIL_RE, extrasOf, roleOf, userName } from './shared';
+import { EMAIL_RE, extrasOf, givable, roleOf, userName } from './shared';
 import { unitOfName, unitsOf } from '../../lib/contrib';
 
 /**
@@ -42,7 +42,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
   // what this person has now with the role picked and the extras kept: what can still be given
   const keep = extras.filter((x) => !drop.includes(x.k));
   const now = resolveCaps(role, Object.fromEntries(dir.roles.map((x) => [x.id, x.c])), { c: [...keep, ...add].map((x) => ({ ...x, until: x.until || undefined })) }, today);
-  const givable = e.capsShown().filter((c) => c.id !== LOCKED_CAP && !now[c.id]);
+  const free = givable(e.capsShown(), now);
   const nameOk = !u.ll; // the display name is fixed once the account has signed in
   const emailChanged = em.trim() !== (u.em || '');
   const verified = !!u.em && !emailChanged && (u.ok === 1 || u.ok === true);
@@ -185,13 +185,14 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
             </div>
             {give ? (
               <div className="rl-give">
-                <Select label="สิทธิ์ที่ให้เพิ่ม" value={give.k} onChange={(v) => setGive({ ...give, k: v as CapId })} placeholder="เลือกสิทธิ์" options={givable.map((c) => ({ v: c.id, label: c.label }))} />
+                <Select label="สิทธิ์ที่ให้เพิ่ม" value={give.k} onChange={(v) => setGive({ ...give, k: v as CapId })} placeholder="เลือกสิทธิ์" options={free.map((c) => ({ v: c.id, label: c.label }))} describedBy={give.k ? ids + 'gd' : undefined} />
                 <DateField value={give.until} onChange={(v) => setGive({ ...give, until: v })} min={addDays(today, 1)} placeholder="ไม่มีวันสิ้นสุด" label="ถึงวันที่ (ไม่บังคับ)" />
                 <button type="button" className="btn sm" disabled={!give.k} onClick={stage}>เพิ่ม</button>
                 <button type="button" className="quiet" onClick={() => setGive(null)}>ยกเลิก</button>
+                {give.k && <span id={ids + 'gd'} className="rl-sub" style={{ flexBasis: '100%' }}>{CAP[give.k].desc}</span>}
               </div>
             ) : (
-              givable.length > 0 && <button type="button" className="lnk" style={{ marginTop: 8 }} onClick={() => setGive({ k: '', until: '' })}>ให้สิทธิ์เพิ่ม</button>
+              free.length > 0 && <button type="button" className="lnk" style={{ marginTop: 8 }} onClick={() => setGive({ k: '', until: '' })}>ให้สิทธิ์เพิ่ม</button>
             )}
           </div>
         )}

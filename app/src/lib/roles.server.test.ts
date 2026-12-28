@@ -20,17 +20,19 @@ const REFRESH = 'มีเวอร์ชันใหม่ กรุณาร�
 // ------------------------------------------------------------------ the catalogue as designed
 
 const IDS = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'view.exp', 'docs.open', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'edit.exp', 'docs.up', 'edit.ctag', 'edit.jqt', 'edit.share', 'del.rec', 'del.log', 'qt.check', 'pay.check', 'notify.mail', 'set.lists', 'set.units', 'set.dedup', 'set.data', 'mp.view', 'mp.edit', 'cs.view', 'cs.edit', 'ev.view', 'ev.edit', 'set.users'];
-const NEEDS: Record<string, string> = { 'mp.edit': 'mp.view', 'cs.edit': 'cs.view', 'ev.edit': 'ev.view', 'view.cash': 'view.money', 'view.comm': 'view.money', 'view.exp': 'view.money', 'docs.open': 'view.money', 'edit.deal': 'view.money', 'edit.pay': 'view.money', 'edit.exp': 'view.exp', 'docs.up': 'view.money', 'edit.jqt': 'view.money', 'edit.share': 'view.comm', 'qt.check': 'view.money', 'pay.check': 'view.cash', 'set.units': 'view.comm' };
+const NEEDS: Record<string, string> = { 'mp.edit': 'mp.view', 'cs.edit': 'cs.view', 'ev.edit': 'ev.view', 'view.cash': 'view.money', 'view.comm': 'view.money', 'view.exp': 'qt.check', 'docs.open': 'view.money', 'edit.deal': 'view.money', 'edit.pay': 'view.money', 'edit.exp': 'view.exp', 'docs.up': 'view.money', 'edit.jqt': 'view.money', 'edit.share': 'view.comm', 'qt.check': 'view.money', 'pay.check': 'view.cash', 'set.units': 'view.comm' };
 const SCOPED = ['edit.deal', 'edit.pay', 'edit.exp', 'del.log'];
 const REAL = ['view.money', 'view.comm', 'view.exp'];
+// the owner's decision (28 Dec 2569): job expenses are seen and recorded by the admins and by whoever checks quotations,
+// nobody else. The two are no choice of their own: they come with qt.check, and are never asked for or given alone
+const AUTO = ['view.exp', 'edit.exp'];
 const ones = (l: string[]): Caps => Object.fromEntries(l.map((c) => [c, 1]));
 const VIEW = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'docs.open'];
-// job expenses (the owner's decision): sales sees them and records them on its own deals; the viewer neither
-const SALES = [...VIEW, 'view.exp', 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'docs.up', 'edit.ctag', 'edit.jqt', 'notify.mail'];
-const BUILT: Record<string, Caps> = { admin: ones(IDS), sales: { ...ones(SALES), 'edit.exp': 'own', 'del.log': 'own' }, viewer: ones(VIEW) };
-// the custom roles of the mockups (a sales head records the expenses of every deal)
-const HEAD: Caps = { ...ones(SALES), 'edit.exp': 1, 'view.comm': 1, 'edit.share': 1, 'del.rec': 1, 'del.log': 1, 'qt.check': 1 };
-const ACCT: Caps = ones(['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'docs.open', 'edit.pay', 'docs.up', 'qt.check', 'pay.check', 'notify.mail', 'set.units']);
+const SALES = [...VIEW, 'edit.cust', 'edit.deal', 'edit.task', 'edit.pay', 'docs.up', 'edit.ctag', 'edit.jqt', 'notify.mail'];
+const BUILT: Record<string, Caps> = { admin: ones(IDS), sales: { ...ones(SALES), 'del.log': 'own' }, viewer: ones(VIEW) };
+// the custom roles of the mockups: both check quotations
+const HEAD: Caps = { ...ones(SALES), 'view.exp': 1, 'edit.exp': 1, 'view.comm': 1, 'edit.share': 1, 'del.rec': 1, 'del.log': 1, 'qt.check': 1 };
+const ACCT: Caps = ones(['view.sales', 'view.plan', 'view.money', 'view.cash', 'view.comm', 'view.exp', 'docs.open', 'edit.pay', 'edit.exp', 'docs.up', 'qt.check', 'pay.check', 'notify.mail', 'set.units']);
 
 /**
  * plan.md §1 "Consolidated server allow-list": [prefix, write, delete]; a list = any one of them;
@@ -81,9 +83,12 @@ const TABLE: [string, string | string[] | null, string | string[] | null][] = [
 ];
 /** Records whose own work is the deal's ผู้รับผิดชอบ (deal/ by the new value too), to write and to delete. */
 const DEAL_OWN = { w: ['deal/', 'dstep/', 'dact/', 'dpay/', 'dexp/'], d: ['dstep/', 'dpay/', 'dexp/'] };
+/** The records about job expenses: an expense, its history, its month check, and a month's expenses closed. */
+const ABOUT_EXP = /^(dexp\/|dlog\/exp\.|dchk\/[^/]+\/exp\.|mclose\/[^/]+\/)/;
 /** What the table gives `caps` for key k. The records here are nobody's yet: an own-work capability counts
  *  for a record of its writer (never written: it may), not for a deal's (there is no such deal). */
 function model(caps: Caps, k: string, del: boolean) {
+  if (ABOUT_EXP.test(k) && !caps['view.exp']) return false; // never by an account that may not see them
   const row = TABLE.find(([p]) => k.startsWith(p));
   const need = row ? (del ? row[2] : row[1]) : /^scfg\/[^.]*$/.test(k) ? 'set.lists' : 'set.users';
   if (need === null) return false;
@@ -159,6 +164,7 @@ describe('the capability catalogue (CAPS_)', () => {
       expect([c.id, c.needs ?? null]).toEqual([c.id, NEEDS[c.id] ?? null]);
       expect([c.id, !!c.scope]).toEqual([c.id, SCOPED.includes(c.id)]);
       expect([c.id, !!c.real]).toEqual([c.id, REAL.includes(c.id)]);
+      expect([c.id, !!c.auto]).toEqual([c.id, AUTO.includes(c.id)]);
       expect(c.th).toMatch(/[ก-๙]/);
       expect(['v', 'e', 'a']).toContain(c.g);
       if (c.needs) expect(IDS).toContain(c.needs);
@@ -234,18 +240,26 @@ describe('what each role may push: the script equals the allow-list, prefix by p
     expect(allowed.some((k) => k.startsWith('zzz/') || k.startsWith('scfg/zzz.'))).toBe(name === 'admin');
     // the history of money received is any money writer's; that of the expenses, theirs and accounting's
     if (name === 'รับเงินอย่างเดียว') expect(allowed.filter((k) => k.startsWith('dlog/'))).toEqual(['dlog/w12']);
-    if (name === 'ตรวจรับเงินอย่างเดียว') expect(allowed.filter((k) => k.startsWith('dlog/'))).toEqual(['dlog/exp.w11', 'dlog/w12']);
+    if (name === 'ตรวจรับเงินอย่างเดียว') expect(allowed.filter((k) => k.startsWith('dlog/'))).toEqual(['dlog/w12']);
     expect(allowed.includes('dchk/w22')).toBe(['admin', 'บัญชี/การเงิน', 'ตรวจรับเงินอย่างเดียว'].includes(name));
-    // expenses: whoever records them for every deal (sales only on its own deals: none here)
-    expect(allowed.includes('dexp/w15')).toBe(['admin', 'หัวหน้าฝ่ายขาย'].includes(name));
+    // expenses and their history: whoever checks quotations, and the admins
+    for (const k of ['dexp/w15', 'dlog/exp.w11']) expect([k, allowed.includes(k)]).toEqual([k, ['admin', 'หัวหน้าฝ่ายขาย', 'บัญชี/การเงิน'].includes(name)]);
   });
 
   it('viewer, and a role with read capabilities only: no push at all (forbidden), nothing stored', () => {
     const { s, admin } = team();
     const v = member(s, admin, 'vee', 'วี', 'viewer');
-    const q = member(s, admin, 'qee', 'คิว', role(s, admin, 'ผู้ตรวจ', ones(['view.money', 'qt.check', 'notify.mail'])));
+    const q = member(s, admin, 'qee', 'คิว', role(s, admin, 'รับอีเมล', ones(['view.money', 'notify.mail'])));
     for (const tok of [v, q]) expect(call(s, tok, 'push', { ops: ops.map((x) => x.op) })).toMatchObject({ ok: false, error: 'forbidden' });
     expect(Number(s.props.SEQ || 0)).toBe(0);
+  });
+
+  it('a role that only checks quotations: the job expenses that come with it, and nothing else', () => {
+    const { s, admin } = team();
+    const q = member(s, admin, 'qee', 'คิว', role(s, admin, 'ผู้ตรวจ', ones(['view.money', 'qt.check', 'notify.mail'])));
+    const r = call(s, q, 'push', { ops: ops.map((x) => x.op) });
+    expect(rowsOf(call(s, admin, 'pull', { since: 0, xp: 1 })).map((x) => x.k)).toEqual(['dlog/exp.w11', 'dexp/w15', 'dexp/d15', 'dexp/n15']);
+    expect(r).toMatchObject({ ok: true, n: 4 });
   });
 
   it('qchk/ is refused for an admin too, and with the team code it is not stored either', () => {
@@ -561,11 +575,14 @@ describe('tabs open on a build from before the five steps (cv < 5; before capabi
   it('me.role keeps the old names for older builds: admin = set.users, sales = any write, else viewer', () => {
     const { s, admin } = team();
     const acct = member(s, admin, 'fon', 'ฝน', role(s, admin, 'บัญชี/การเงิน', ACCT));
-    const look = member(s, admin, 'pla', 'ปลา', role(s, admin, 'ดูและตรวจ', ones(['view.sales', 'view.money', 'qt.check'])));
+    const look = member(s, admin, 'pla', 'ปลา', role(s, admin, 'ดูและรับอีเมล', ones(['view.sales', 'view.money', 'notify.mail'])));
+    // whoever checks quotations records job expenses too: a write
+    const chk = member(s, admin, 'qee', 'คิว', role(s, admin, 'ดูและตรวจ', ones(['view.sales', 'view.money', 'qt.check'])));
     expect(call(s, admin, 'me').me).toMatchObject({ role: 'admin', rid: 'admin', rn: 'ผู้ดูแลระบบ', rq: 0 });
     expect(call(s, acct, 'me').me).toMatchObject({ role: 'sales', rn: 'บัญชี/การเงิน', caps: ACCT });
     expect(call(s, acct, 'me').me).not.toHaveProperty('rq');
-    expect(call(s, look, 'me').me).toMatchObject({ role: 'viewer', rn: 'ดูและตรวจ' });
+    expect(call(s, look, 'me').me).toMatchObject({ role: 'viewer', rn: 'ดูและรับอีเมล' });
+    expect(call(s, chk, 'me').me).toMatchObject({ role: 'sales', rn: 'ดูและตรวจ' });
     expect(login(s, 'fon', 'own-fon').me).toMatchObject({ u: 'fon', role: 'sales', caps: ACCT });
   });
 });
@@ -578,13 +595,16 @@ describe('roles (set.users)', () => {
     const id = role(s, admin, 'หัวหน้าฝ่ายขาย', HEAD);
     const tok = member(s, admin, 'mint', 'มินท์', id);
     expect(call(s, tok, 'me').me).toMatchObject({ rid: id, rn: 'หัวหน้าฝ่ายขาย', caps: HEAD, role: 'sales' });
+    // without the check, the job expenses that came with it go too
     const r = call(s, admin, 'role_save', { id, c: { ...HEAD, 'qt.check': 0, 'set.units': 1 }, d: 'คำอธิบาย' });
-    expect(r).toMatchObject({ ok: true, id, roles: { [id]: { n: 'หัวหน้าฝ่ายขาย', d: 'คำอธิบาย', c: { ...ones(Object.keys(HEAD).filter((k) => k !== 'qt.check')), 'set.units': 1 } } } });
+    const left = Object.keys(HEAD).filter((k) => k !== 'qt.check' && !AUTO.includes(k));
+    expect(r).toMatchObject({ ok: true, id, roles: { [id]: { n: 'หัวหน้าฝ่ายขาย', d: 'คำอธิบาย' } } });
+    expect(rolesOf(r)[id].c).toEqual({ ...ones(left), 'set.units': 1 });
     expect(call(s, tok, 'pull', { since: 0 }).me).toMatchObject({ caps: { 'set.units': 1 } });
-    expect(meOf(call(s, tok, 'me')).caps).not.toHaveProperty('qt.check');
+    for (const k of ['qt.check', ...AUTO]) expect(meOf(call(s, tok, 'me')).caps).not.toHaveProperty([k]);
     expect(audit(s).filter((a) => a.action === 'role_save').map((a) => a.detail)).toEqual([
       { id, n: 'หัวหน้าฝ่ายขาย', add: Object.keys(HEAD), del: [], new: true },
-      { id, n: 'หัวหน้าฝ่ายขาย', add: ['set.units'], del: ['qt.check'], new: false },
+      { id, n: 'หัวหน้าฝ่ายขาย', add: ['set.units'], del: ['view.exp', 'edit.exp', 'qt.check'], new: false },
     ]);
   });
 
@@ -966,21 +986,21 @@ describe('going back to the script before capabilities (prepareRollback, README 
     expect(usersOf(s)).toMatchObject({ lead: { r: 'admin' }, boss2: { r: 'admin' }, somchai: { r: 'viewer' } });
   });
 
-  it('the job-expense capabilities do not count: the old script neither hides nor guards expenses, so turning them off moves nobody', () => {
+  it('the job-expense capabilities do not count: the old script neither hides nor guards expenses, so having none moves nobody', () => {
     const { s, admin } = team();
     member(s, admin, 'somchai', 'สมชาย', 'sales');
-    // the mockups' หัวหน้าฝ่ายขาย as a build before expenses made it (no view.exp / edit.exp, no `from`)
-    const { 'view.exp': _v, 'edit.exp': _e, ...headBefore } = HEAD;
-    const head = role(s, admin, 'หัวหน้าฝ่ายขาย', headBefore);
-    expect(props(s, 'ROLES').roles[head].c).not.toHaveProperty('view.exp');
+    const head = role(s, admin, 'หัวหน้าฝ่ายขาย', HEAD);
     member(s, admin, 'mint', 'มินท์', head);
-    // the admin turned expenses off for พนักงานขาย (who sees them is the owner's choice)
-    expect(call(s, admin, 'role_save', { id: 'sales', c: { ...BUILT.sales, 'view.exp': 0, 'edit.exp': 0 } })).toMatchObject({ ok: true });
+    // a role with all พนักงานขาย has, more besides, and no expenses (it does not check quotations)
+    const { 'qt.check': _q, 'view.exp': _v, 'edit.exp': _e, ...deputy } = HEAD;
+    const dep = role(s, admin, 'รองหัวหน้าฝ่ายขาย', deputy);
+    expect(props(s, 'ROLES').roles[dep].c).not.toHaveProperty(['view.exp']);
+    member(s, admin, 'nok', 'นก', dep);
     const moved = s.run<{ u: string; from: string; to: string }[]>('prepareRollback');
-    expect(moved.map((x) => [x.u, x.from, x.to])).toEqual([['mint', head, 'sales']]);
-    expect(usersOf(s)).toMatchObject({ somchai: { r: 'sales' }, mint: { r: 'sales' } });
+    expect(moved.map((x) => [x.u, x.from, x.to])).toEqual([['mint', head, 'sales'], ['nok', dep, 'sales']]);
+    expect(usersOf(s)).toMatchObject({ somchai: { r: 'sales' }, mint: { r: 'sales' }, nok: { r: 'sales' } });
     // anything else the original พนักงานขาย had still counts
-    const { 'edit.task': _t, ...noTask } = headBefore;
+    const { 'edit.task': _t, ...noTask } = HEAD;
     const narrow = role(s, admin, 'ไม่มีนัดหมาย', noTask);
     member(s, admin, 'kai', 'ไก่', narrow);
     expect(s.run<{ u: string; to: string }[]>('prepareRollback').map((x) => [x.u, x.to])).toEqual([['kai', 'viewer']]);

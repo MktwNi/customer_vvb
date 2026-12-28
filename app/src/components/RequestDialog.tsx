@@ -24,7 +24,7 @@ export function RequestDialog({ onClose }: { onClose: () => void }) {
   const [k, setK] = useState<'role' | 'caps'>(ui.reqInit?.k || pend?.k || 'role');
   const [roles, setRoles] = useState<RoleDef[]>(e.knownRoles);
   const [role, setRole] = useState(pend?.k === 'role' ? pend.role || '' : '');
-  const [pick, setPick] = useState<CapSet>(() => Object.fromEntries((pend?.caps || []).map((x) => [x.k, x.s])) as CapSet);
+  const [pick, setPick] = useState<CapSet>(() => Object.fromEntries((pend?.caps || []).filter((x) => !CAP[x.k].auto).map((x) => [x.k, x.s])) as CapSet);
   const [note, setNote] = useState(pend?.note || '');
   const [tmp, setTmp] = useState(!!pend?.until);
   const [until, setUntil] = useState(pend?.until || '');
@@ -41,7 +41,8 @@ export function RequestDialog({ onClose }: { onClose: () => void }) {
   // the roles one may ask for: not admin (an admin sets that), not the one held now
   const choices = roles.filter((r) => r.id !== 'admin' && r.id !== rid);
   const tomorrow = addDays(todayISO(), 1);
-  // capabilities to ask for: not held, never set.users; ticking one asks for what it needs too
+  // capabilities to ask for: not held, never set.users nor one that only comes with another (job expenses, with
+  // ตรวจ/อนุมัติใบเสนอราคา); ticking one asks for what it needs too
   const toggle = (id: CapId) =>
     setPick((p) => {
       const n: CapSet = { ...p };
@@ -135,7 +136,7 @@ export function RequestDialog({ onClose }: { onClose: () => void }) {
             <p className="rl-lbl">เลือกสิทธิ์ที่ขอเพิ่ม{picked.length ? ` · เลือกแล้ว ${picked.length} รายการ` : ''}</p>
             <div className="rl-capl">
               {GROUPS.map((g) => {
-                const items = e.capsShown().filter((c) => c.g === g.id && (!have[c.id] || wider(c.id)) && c.id !== LOCKED_CAP);
+                const items = e.capsShown().filter((c) => c.g === g.id && !c.auto && (!have[c.id] || wider(c.id)) && c.id !== LOCKED_CAP);
                 if (!items.length) return null;
                 return (
                   <div key={g.id} role="group" aria-label={g.title} style={{ display: 'contents' }}>

@@ -1,9 +1,10 @@
 /**
  * The web app and the team script decide the same (plan.md §1: one catalogue, mirrored as CAPS_ in Code.gs
  * "with a parity test"). The script's own tables and helpers are read and called through the simulator:
- * - CAPS_ / BUILTIN_ROLES ⇄ lib/caps.ts CAPS / BUILTIN (ids, order, groups, labels, real, scope, needs, defaults);
+ * - CAPS_ / BUILTIN_ROLES ⇄ lib/caps.ts CAPS / BUILTIN (ids, order, groups, labels, real, scope, needs, auto, defaults);
  * - KEY_CAP ⇄ keyRule, and keyAccess_ ⇄ canWriteKey over random capability sets, every prefix, write and delete,
  *   own work or not;
+ * - settleCaps_ ⇄ settleCaps over random capability sets (what a set of ticks really gives: needs, and what comes along);
  * - capsOf_ ⇄ resolveCaps over random roles, temporary roles and extras (dates around today);
  * - legacyRole_ ⇄ legacyRole (me.role for builds before capabilities);
  * - redact_ ⇄ PULL_CAPS (the capabilities that decide what a pull brings);
@@ -12,7 +13,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import {
-  BUILTIN, BUILTIN_IDS, CAPS, CAP_IDS, KNOWN_PREFIXES, PULL_CAPS, canWriteKey, capsWire, keyRule, legacyRole, parseCaps, resolveCaps, type CapId, type CapSet, type Grants,
+  BUILTIN, BUILTIN_IDS, CAPS, CAP_IDS, KNOWN_PREFIXES, PULL_CAPS, canWriteKey, capsWire, isExpKey, keyRule, legacyRole, parseCaps, resolveCaps, settleCaps, type CapId, type CapSet, type Grants,
 } from './caps';
 import { fpOf, needsCheck, sameFp, type QtFp } from './notify';
 import { toDeal, toDoc, type SalesState } from './sales';
@@ -41,13 +42,23 @@ function randomCaps(R: ReturnType<typeof rng>, p = 0.35): Wire {
 const fromWire = (w: Wire): CapSet => parseCaps(w) || {};
 
 describe('the catalogue: CAPS_ in Code.gs = CAPS in lib/caps.ts', () => {
-  it('same ids in the same order, groups, labels, real redaction, scopes and needs', () => {
+  it('same ids in the same order, groups, labels, real redaction, scopes, needs, and which come with another (auto)', () => {
     const S = sim.consts.CAPS_!;
     expect(S.map((c) => c.id)).toEqual(CAP_IDS);
     S.forEach((c, i) => {
       const w = CAPS[i];
-      expect({ id: c.id, g: c.g, th: c.th, real: !!c.real, scope: !!c.scope, needs: c.needs || '' }).toEqual({ id: w.id, g: w.g, th: w.label, real: !!w.real, scope: !!w.scope, needs: w.needs || '' });
+      expect({ id: c.id, g: c.g, th: c.th, real: !!c.real, scope: !!c.scope, needs: c.needs || '', auto: !!c.auto }).toEqual({ id: w.id, g: w.g, th: w.label, real: !!w.real, scope: !!w.scope, needs: w.needs || '', auto: !!w.auto });
     });
+    // one that comes with another names it, and one that comes with such a one stands after it (each side adds them in one pass)
+    const auto = CAPS.filter((c) => c.auto);
+    auto.forEach((c, i) => expect([c.id, !!c.needs, auto.findIndex((x) => x.id === c.needs) < i]).toEqual([c.id, true, true]));
+  });
+  it('what a set of ticks really gives: settleCaps_ = settleCaps, over random sets', () => {
+    const R = rng(20261228);
+    for (let i = 0; i < 400; i++) {
+      const w = randomCaps(R, R.pick([0.1, 0.3, 0.6, 0.9]));
+      expect(fromWire(sim.run<Wire>('settleCaps_', { ...w })), JSON.stringify(w)).toEqual(settleCaps(fromWire(w)));
+    }
   });
   it('the built-in roles: same ids, names, descriptions and default capabilities', () => {
     const B = sim.consts.BUILTIN_ROLES!;
@@ -66,7 +77,9 @@ describe('the catalogue: CAPS_ in Code.gs = CAPS in lib/caps.ts', () => {
 /** A key under each prefix the script knows, plus the ones it must refuse. */
 function sampleKeys() {
   const ks = sim.consts.KEY_CAP!.map((r) => (r.p.endsWith('/') ? r.p + 'd1/x' : r.p + 'k1'));
-  return [...ks, 'scfg/stages', 'scfg/sources', 'scfg/other.kind', 'scfg/units', 'catalog/x', 'deals/x', 'nokey', 'jdoc/h/d', 'jpay/h/d', 'log/1/a', 'dact/d1/a1'];
+  return [...ks, 'scfg/stages', 'scfg/sources', 'scfg/other.kind', 'scfg/units', 'catalog/x', 'deals/x', 'nokey', 'jdoc/h/d', 'jpay/h/d', 'log/1/a', 'dact/d1/a1',
+    // the month check of the money coming in, and of the money going out
+    'dchk/d1/PAY1', 'dchk/d1/exp.e1', 'mclose/2026-10', 'mclose/2026-10/out', 'dlog/l1', 'dlog/exp.l1'];
 }
 const OWN: Record<string, string> = { deal: 'resp', resp: 'resp', by: 'by' };
 
@@ -84,6 +97,13 @@ describe('which record needs which capability: KEY_CAP in Code.gs = keyRule in l
           expect(c, `${k} ${del ? 'delete' : 'write'}`).toEqual({ caps: Array.isArray(need) ? need : [need], ...(own ? { own: OWN[own] } : {}) });
         }
       }
+  });
+  it('which records are about job expenses: those a pull leaves out without ดูค่าใช้จ่าย = isExpKey', () => {
+    const keys = [...sampleKeys(), 'dexp/', 'dexp', 'dlog/export', 'dchk/exp.e1', 'mclose/2026-10/', 'xdexp/d1/e1'];
+    const less = Object.fromEntries(CAP_IDS.filter((k) => k !== 'view.exp').map((k) => [k, 1]));
+    const hidden = (k: string) => sim.run<{ del: boolean }>('redact_', { seq: 1, k, v: { n: 'x' }, del: false, by: 'เอก', at: '2026-12-28T03:00:00.000Z' }, less).del;
+    for (const k of keys) expect([k, isExpKey(k)]).toEqual([k, hidden(k)]);
+    expect(keys.filter(isExpKey).length).toBeGreaterThan(5);
   });
   it('every prefix the web app lists is in the script\'s table (or is scfg/, decided by the name)', () => {
     const P = sim.consts.KEY_CAP!.map((r) => r.p);
