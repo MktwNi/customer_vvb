@@ -365,6 +365,8 @@ describe('the chart axis and the help centre', () => {
     expect([0, 50000, 200000, 1000000, 1500000, 2500].map(compactBaht)).toEqual(['0', '50K', '200K', '1M', '1.5M', '2.5K']);
     // a month's own figure in the same short form; what rounds up to a million is one
     expect([41230, 650000, 999949, 999950, 1234567].map(compactBaht)).toEqual(['41.2K', '650K', '999.9K', '1M', '1.23M']);
+    // a half goes up, as in any sum by hand: 262,150 is 262.2K, as 187,250 is 187.3K
+    expect([187250, 262150, 112350, 1005000].map(compactBaht)).toEqual(['187.3K', '262.2K', '112.4K', '1.01M']);
     // under a thousand it is short as it is: 350 is not 0.4K, nor 40 none at all, and no two ticks of an axis are the same
     expect([2.5, 40, 350.25, 999.999, 1000].map(compactBaht)).toEqual(['2.5', '40', '350.25', '1K', '1K']);
     for (const max of [3, 49, 150, 820, 1100, 9400, 49000, 1100000]) {

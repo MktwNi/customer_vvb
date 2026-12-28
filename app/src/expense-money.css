@@ -30,7 +30,6 @@
 .cf-ostack{width:18px;flex-direction:column}
 .cf-ostack i:last-child{border-radius:0 0 var(--r-pill) var(--r-pill)}
 .cf-oval{margin-top:6px}
-.cf-plot.xo .cf-tip{top:12px}
 /* on a phone: the money in bar, and under it a thinner money out bar with its figure. The line runs through the money
    in, whose middle is 10px over the middle of the row */
 .cf-hr.xo{grid-template-rows:20px 16px;row-gap:4px;padding-top:6px;padding-bottom:6px}

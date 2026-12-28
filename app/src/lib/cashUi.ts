@@ -267,4 +267,4 @@ export function slotsAt(mode: 'm' | 'q', be: string, today: string): { now: numb
 }
 /** A tick label, and a figure of the chart where there is no room for all of it: 0, 350, 50K, 200K, 1M, 1.5M. */
 export const compactBaht = (v: number) =>
-  !v ? '0' : v >= 999950 ? `${+(v / 1e6).toFixed(2)}M` : v >= 999.995 ? `${+(v / 1e3).toFixed(1)}K` : `${+v.toFixed(2)}`;
+  !v ? '0' : v >= 999950 ? `${Math.round(v / 1e4) / 100}M` : v >= 999.995 ? `${Math.round(v / 100) / 10}K` : `${+v.toFixed(2)}`;
