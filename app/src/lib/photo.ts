@@ -25,25 +25,43 @@ export const ZOOM = { min: 1, max: 3 } as const;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 /** How far a cut-out may be moved, in cards: most of it stays in sight. */
-const ROAM = { x: 0.4, up: 0.25, down: 0.4 };
+const ROAM = { x: 0.4, down: 0.4 };
+
+/** The side of the square part that shows, `z` times larger than at first. */
+const side = (src: Box, f: Frame, z: number) => (f === STAND ? Math.max(src.h / STAND.tall, src.w / STAND.wide) : Math.min(src.w, src.h)) / z;
+/** Where a cut-out person stands before they are moved: in the middle, some air over the head, but the feet never above
+ *  the floor of the card. */
+const stands = (src: Box, s: number) => ({ x: src.x + src.w / 2 - s / 2, y: Math.min(src.y - (1 - STAND.tall) * s, src.y + src.h - s) });
 
 /** The square part of the picture that fills the frame, in its own pixels (`src`: the whole photo, or the person in it). */
 export function cropOf(src: Box, f: Frame, fit: Fit): Box {
+  const s = side(src, f, fit.z);
+  if (f !== STAND) return { x: src.x + fit.x * (src.w - s), y: src.y + fit.y * (src.h - s), w: s, h: s };
+  const at = stands(src, s);
+  return { x: at.x - fit.x * s, y: at.y - fit.y * s, w: s, h: s };
+}
+/** Where the picture sits so that the square part of side `s` starts at x, y; it stops at its edges. `was`: kept where there
+ *  is no room to move. */
+function fitOf(src: Box, f: Frame, z: number, x: number, y: number, was: Fit): Fit {
+  const s = side(src, f, z);
   if (f === STAND) {
-    const s = Math.max(src.h / STAND.tall, src.w / STAND.wide) / fit.z;
-    // some air over the head, but the feet never above the floor of the card
-    const y = Math.min(src.y - (1 - STAND.tall) * s, src.y + src.h - s);
-    return { x: src.x + src.w / 2 - s / 2 - fit.x * s, y: y - fit.y * s, w: s, h: s };
+    const at = stands(src, s), floor = src.y + src.h - s; // up only until its lower edge is on the floor: a jump must not bare it
+    return { z, x: clamp((at.x - x) / s, -ROAM.x, ROAM.x), y: Math.min((at.y - Math.min(y, floor)) / s, ROAM.down) };
   }
-  const s = Math.min(src.w, src.h) / fit.z;
-  return { x: src.x + fit.x * (src.w - s), y: src.y + fit.y * (src.h - s), w: s, h: s };
+  const to = (v: number, room: number, had: number) => (room > 0 ? clamp(v / room, 0, 1) : had);
+  return { z, x: to(x - src.x, src.w - s, was.x), y: to(y - src.y, src.h - s, was.y) };
 }
 /** The picture pulled by dx, dy pixels in a frame `px` wide on the screen; it stops at its edges. */
 export function moved(src: Box, f: Frame, fit: Fit, dx: number, dy: number, px: number): Fit {
-  if (f === STAND) return { ...fit, x: clamp(fit.x + dx / px, -ROAM.x, ROAM.x), y: clamp(fit.y + dy / px, -ROAM.up, ROAM.down) };
   const c = cropOf(src, f, fit), k = c.w / px;
-  const at = (v: number, room: number, was: number) => (room > 0 ? clamp(v / room, 0, 1) : was);
-  return { ...fit, x: at(c.x - src.x - dx * k, src.w - c.w, fit.x), y: at(c.y - src.y - dy * k, src.h - c.h, fit.y) };
+  return fitOf(src, f, fit.z, c.x - dx * k, c.y - dy * k, fit);
+}
+/** The middle of what shows over the pocket, in parts of the frame: it stays where it is while the picture grows. */
+export const EYE = { x: 0.5, y: 0.4 } as const;
+/** The picture made `z` times as large as at first. */
+export function zoomed(src: Box, f: Frame, fit: Fit, z: number): Fit {
+  const c = cropOf(src, f, fit), s = side(src, f, z);
+  return fitOf(src, f, z, c.x + EYE.x * (c.w - s), c.y + EYE.y * (c.h - s), fit);
 }
 /** The whole picture laid under its frame so that the part `c` fills it: a CSS place, in % of the frame. */
 export const laid = (whole: Box, c: Box) => {

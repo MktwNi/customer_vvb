@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useApp, useEngineVersion } from '../state';
-import { ZOOM, bodyBox, cropOf, frameOf, laid, moved, seeThrough, start, type Box, type Fit } from '../lib/photo';
+import { ZOOM, bodyBox, cropOf, frameOf, laid, moved, seeThrough, start, zoomed, type Box, type Fit } from '../lib/photo';
 import { DialogActions, Modal } from './Dialog';
 import { PocketAva } from './PocketAva';
 
@@ -141,7 +141,7 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
             <span>ลากรูปเพื่อจัดตำแหน่ง</span>
             <label>
               ขนาด
-              <input type="range" min={ZOOM.min} max={ZOOM.max} step={0.02} value={fit.z} onChange={(ev) => setFit((f) => ({ ...f, z: +ev.target.value }))} />
+              <input type="range" min={ZOOM.min} max={ZOOM.max} step={0.02} value={fit.z} onChange={(ev) => { const z = +ev.target.value; setFit((f) => zoomed(pic.body, frame, f, z)); }} />
             </label>
           </div>
         )}

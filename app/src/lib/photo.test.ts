@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRINT, STAND, bodyBox, cropOf, frameOf, moved, seeThrough, start, type Fit, laid } from './photo';
+import { bodyBox, cropOf, EYE, type Fit, frameOf, laid, moved, PRINT, seeThrough, STAND, start, zoomed } from './photo';
 
 /** A picture of w × h pixels, see-through but for the box given. */
 function alpha(w: number, h: number, box: [number, number, number, number]) {
@@ -81,6 +81,15 @@ describe('the part of a photo that shows', () => {
     expect(gone.y).toBeLessThan(800);
     expect(gone.y + gone.h).toBeGreaterThan(400);
   });
+  it('pulled up, a cut-out stops with its lower edge on the floor of the card: nobody floats over the pocket', () => {
+    const body = { x: 0, y: 0, w: 400, h: 800 };
+    for (const z of [1, 1.7, 3]) {
+      const up = cropOf(body, STAND, moved(body, STAND, { ...start(STAND), z }, 0, -9000, 200));
+      expect(up.y + up.h).toBeCloseTo(800, 5);
+      const back = cropOf(body, STAND, zoomed(body, STAND, moved(body, STAND, { ...start(STAND), z }, 0, -9000, 200), 1));
+      expect(back.y + back.h).toBeLessThanOrEqual(800 + 1e-6);
+    }
+  });
   it('the frame of each kind', () => {
     expect(frameOf(true)).toBe(STAND);
     expect(frameOf(false)).toBe(PRINT);
@@ -95,5 +104,21 @@ describe('the picture laid under its frame while it is being chosen', () => {
   });
   it('a cut-out person may have room around them', () => {
     expect(laid({ x: 0, y: 0, w: 400, h: 400 }, { x: -50, y: -100, w: 500, h: 500 })).toEqual({ left: '10%', top: '20%', width: '80%', height: '80%' });
+  });
+});
+
+describe('made larger', () => {
+  const eye = (c: { x: number; y: number; w: number; h: number }) => [c.x + c.w * EYE.x, c.y + c.h * EYE.y];
+  it('what is in the middle of the part in sight stays there, so a face does not slide down into the pocket', () => {
+    const photo = { x: 0, y: 0, w: 900, h: 1200 }, one = { ...start(PRINT), y: 0.4 };
+    const two = zoomed(photo, PRINT, one, 2);
+    expect(two.z).toBe(2);
+    eye(cropOf(photo, PRINT, two)).forEach((v, i) => expect(v).toBeCloseTo(eye(cropOf(photo, PRINT, one))[i], 5));
+    const body = { x: 50, y: 80, w: 400, h: 800 }, had = moved(body, STAND, start(STAND), 6, 4, 200);
+    eye(cropOf(body, STAND, zoomed(body, STAND, had, 1.4))).forEach((v, i) => expect(v).toBeCloseTo(eye(cropOf(body, STAND, had))[i], 5));
+  });
+  it('and back again, never past the edges of a photo', () => {
+    const photo = { x: 0, y: 0, w: 900, h: 1200 }, far = zoomed(photo, PRINT, { z: 3, x: 1, y: 1 }, 1), c = cropOf(photo, PRINT, far);
+    expect(c).toEqual({ x: 0, y: 300, w: 900, h: 900 });
   });
 });
