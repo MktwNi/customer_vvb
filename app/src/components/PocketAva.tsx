@@ -4,6 +4,9 @@ import { DUCK, PEEK, REST, look, poke, still, tick, type Fig } from '../lib/poke
 import { nameLetter } from './Login';
 import { lessMotion } from './motion';
 
+/** What the card is called where it can be clicked. With less motion it stays as it is, so nothing is promised. */
+export const pokeLabel = () => 'รูปโปรไฟล์ของคุณ' + (lessMotion() ? '' : ' กดแล้วขยับได้');
+
 /** Six quick clicks: it has had enough and hides in the pocket for a moment. */
 const ENOUGH = { clicks: 6, within: 1700, away: 620 };
 

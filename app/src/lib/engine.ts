@@ -7618,6 +7618,7 @@ export class GccEngine {
       this.saveSession(s);
     } else if (s && this.auth === 'change') {
       s.mc = true;
+      this.goesOn = true;
       this.saveSession(s);
     }
     const msg = { disabled: 'บัญชีนี้ถูกปิดการใช้งาน', change: 'ตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน', expired: 'หมดเวลาการเข้าระบบ — เข้าสู่ระบบอีกครั้งเพื่อซิงก์ต่อ' }[this.auth];
@@ -7862,6 +7863,8 @@ export class GccEngine {
   /** Sign-ins on this page's own sign-in screens, counted once the app opens (after the password, where one had to be set):
    *  each is greeted once (components/Welcome.tsx). Not a session that expired and goes on, nor one of another tab. */
   hellos = 0;
+  /** The password being set is for a session that was open in the app when it ended: it goes on after that. */
+  private goesOn = false;
   /** Sign in with a username and password. Throws a TeamSyncError with a Thai message on failure. */
   async teamLogin(u: string, pw: string, rm: boolean) {
     const url = this.authUrl || this.teamCfg?.url || '';
@@ -7915,7 +7918,8 @@ export class GccEngine {
       this.session = s;
       this.sightChanged(was, capsOf(s) || {}); // an admin may have changed them meanwhile
       this.authMsg = '';
-      if (!s.mc && this.auth !== 'expired') this.hellos++;
+      this.goesOn = this.auth === 'expired';
+      if (!s.mc && !this.goesOn) this.hellos++;
       this.auth = s.mc ? 'change' : '';
       if (!this.auth) {
         this.setTeam({ status: 'syncing', msg: '' });
@@ -7960,6 +7964,7 @@ export class GccEngine {
     this.authMsg = '';
     this.teamJoinUrl = '';
     this.teamNeedKey = false;
+    this.goesOn = false;
     if (s.mc) {
       this.auth = 'change';
       this.emit();
@@ -8001,7 +8006,7 @@ export class GccEngine {
     this.saveSession(s);
     this.lastPw = '';
     if (this.auth === 'change') {
-      this.hellos++;
+      if (!this.goesOn) this.hellos++;
       this.auth = '';
       const cfg = this.teamCfg;
       if (cfg) {

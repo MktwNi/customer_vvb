@@ -5,6 +5,7 @@
   box-shadow:0 0 0 1px rgba(16,40,120,.05),0 1px 2px rgba(16,40,120,.06),0 calc(var(--s)*.1) calc(var(--s)*.2) calc(var(--s)*-.08) rgba(16,40,120,.24);
   cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;transition:transform .34s cubic-bezier(.3,1.8,.5,1)}
 .pk:active{transform:scale(.95);transition-duration:.07s}
+@media (prefers-reduced-motion:reduce){.pk:active{transform:none}}
 .pk:focus-visible{border-radius:24%}
 .pk>svg{position:absolute}
 .pk-in,.pk-front,.pk-glass,.pk-fig{position:absolute;inset:0;display:block}
@@ -16,7 +17,7 @@
 .pk-glass .pk-fig{filter:blur(calc(var(--s)*.045));opacity:.42}
 /* a photo: a print with a wide margin at its foot, which stays in the pocket however high it jumps */
 .pk-paper{position:absolute;left:17%;right:17%;top:18%;bottom:-16%;display:block;border-radius:calc(var(--s)*.07);background:#fff;box-shadow:0 0 0 calc(var(--s)*.004) rgba(16,40,120,.08),0 calc(var(--s)*.015) calc(var(--s)*.07) rgba(16,40,120,.26)}
-.pk-pic{position:absolute;left:calc(var(--s)*.032);right:calc(var(--s)*.032);top:calc(var(--s)*.032);height:calc(var(--s)*.596);display:block;overflow:hidden;border-radius:calc(var(--s)*.045);background:var(--info-bg)}
+.pk-pic{position:absolute;left:calc(var(--s)*.032);right:calc(var(--s)*.032);top:calc(var(--s)*.032);height:calc(var(--s)*.596);display:block;overflow:hidden;border-radius:calc(var(--s)*.045);background:#fff}
 /* no picture chosen: the letter of the name on a tile of the company's blue */
 .pk.letter .pk-paper{background:linear-gradient(160deg,#5E93F5,var(--brand));box-shadow:0 calc(var(--s)*.015) calc(var(--s)*.07) rgba(16,40,120,.3)}
 .pk.letter b{position:absolute;left:0;right:0;top:calc(var(--s)*.07);height:calc(var(--s)*.42);display:grid;place-items:center;color:#fff;font-size:calc(var(--s)*.3);font-weight:500;line-height:1}
@@ -31,10 +32,11 @@
 /* the window itself comes in only once the card has opened over it */
 body:has(.wlc) .frame{animation:wlc-wait .46s}
 @keyframes wlc-wait{0%,99%{opacity:0}}
+body:has(.wlc:not(.out)) .frame{pointer-events:none}
 .wlc-c{display:flex;flex-direction:column;align-items:center;max-width:min(920px,100%);margin-top:-4vh;text-align:center}
 .wlc-hi,.wlc-name{font-size:var(--fs-hero);font-weight:500;line-height:1.35}
 .wlc-hi{display:flex;align-items:center;justify-content:center;gap:18px}
-.wlc-name{margin-top:8px;text-wrap:balance}
+.wlc-name{max-width:100%;margin-top:8px;text-wrap:balance;overflow-wrap:anywhere}
 .wlc-day{margin-top:18px;font-size:var(--fs-card);color:var(--muted);opacity:0;transform:translateY(6px);transition:opacity .4s ease,transform .5s cubic-bezier(.2,.8,.2,1)}
 .wlc-day.on{opacity:1;transform:none}
 /* the letter just typed comes in softly; the caret stands after it, and blinks while nothing is typed */
@@ -90,6 +92,8 @@ body:has(.wlc:not(.out)) :is(.hm-hello,.hm-tile,.hm-main,.hm-side){animation:non
 .mypic-card.move{touch-action:none}
 .mypic-card.move .pk{cursor:grab;touch-action:none}
 .mypic-card.move .pk:active{cursor:grabbing;transform:none}
+/* a cut-out person larger than the card: cut at its edges, as what is kept will be */
+.mypic-card.move .pk.cut .pk-fig{overflow:hidden}
 .mypic-fit{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink-2)}
 .mypic-fit label{display:flex;align-items:center;gap:12px}
 .mypic-fit input{width:200px;accent-color:var(--brand)}

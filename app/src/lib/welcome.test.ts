@@ -20,6 +20,10 @@ describe('the words of the greeting', () => {
     // Latin letters stand apart from the Thai word
     expect(khun('Makorntawat N.')).toBe('คุณ Makorntawat N.');
     expect(khun('คุณ Makorntawat')).toBe('คุณ Makorntawat');
+    expect(khun('คุณMakorntawat')).toBe('คุณ Makorntawat');
+    // typed twice into the account
+    expect(khun('คุณ คุณสมชาย ใจดี')).toBe('คุณสมชาย ใจดี');
+    expect(khun('คุณคุณากร')).toBe('คุณคุณากร');
     expect(khun('  ')).toBe('');
   });
   it('the name without its คุณ', () => {

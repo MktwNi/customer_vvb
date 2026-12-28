@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type PointerEvent } from 'react';
 import { useApp, useEngineVersion } from '../state';
-import { ZOOM, bodyBox, cropOf, frameOf, laid, moved, seeThrough, start, zoomed, type Box, type Fit } from '../lib/photo';
+import { ZOOM, cropOf, frameOf, kindOf, laid, moved, start, zoomed, type Box, type Fit } from '../lib/photo';
+import { puller } from '../lib/pull';
 import { DialogActions, Modal } from './Dialog';
-import { PocketAva } from './PocketAva';
+import { PocketAva, pokeLabel } from './PocketAva';
 
 /** The longest side a picture is worked on at, the size of the copy looked through for a cut-out, and the side of what is kept. */
 const WORK = 1200, LOOK = 240, SIDE = 320;
+
+/** An opening that takes longer than this, in ms, is said. */
+const SLOW = 300;
 
 /** A picture just chosen: itself (upright, not larger than needed), its address for the screen, and the person in it. */
 interface Pic { c: HTMLCanvasElement; url: string; body: Box; cut: boolean }
@@ -13,7 +17,7 @@ interface Pic { c: HTMLCanvasElement; url: string; body: Box; cut: boolean }
 const canvas = (w: number, h: number) => Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(w)), height: Math.max(1, Math.round(h)) });
 const inkOf = (c: HTMLCanvasElement, read?: boolean) => c.getContext('2d', { willReadFrequently: !!read })!;
 
-/** Opens the file (rejects for one the browser cannot show). */
+/** Opens the file (rejects for one the browser cannot show, and for an empty picture). */
 async function readPic(f: File): Promise<Pic> {
   const url = URL.createObjectURL(f);
   try {
@@ -25,10 +29,10 @@ async function readPic(f: File): Promise<Pic> {
     inkOf(c).drawImage(img, 0, 0, c.width, c.height);
     const q = Math.min(1, LOOK / Math.max(c.width, c.height)), s = canvas(c.width * q, c.height * q), x = inkOf(s, true);
     x.drawImage(c, 0, 0, s.width, s.height);
-    const px = x.getImageData(0, 0, s.width, s.height).data, cut = seeThrough(px, s.width, s.height);
-    const b = cut ? bodyBox(px, s.width, s.height) : { x: 0, y: 0, w: s.width, h: s.height };
-    const kx = c.width / s.width, ky = c.height / s.height;
-    return { c, url, cut, body: { x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky } };
+    const k0 = kindOf(x.getImageData(0, 0, s.width, s.height).data, s.width, s.height);
+    if (!k0) throw new Error('nothing in it to see');
+    const b = k0.body, kx = c.width / s.width, ky = c.height / s.height;
+    return { c, url, cut: k0.cut, body: { x: b.x * kx, y: b.y * ky, w: b.w * kx, h: b.h * ky } };
   } catch (err) {
     URL.revokeObjectURL(url);
     throw err;
@@ -56,14 +60,18 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
   const [fit, setFit] = useState<Fit>({ z: 1, x: 0, y: 0 });
   const [none, setNone] = useState(false); // ลบรูป was pressed
   const [err, setErr] = useState('');
+  const [busy, setBusy] = useState<'' | 'open' | 'save'>(''); // a file is being opened, or the picture kept: บันทึก waits
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(busy === 'open'), busy === 'open' ? SLOW : 0);
+    return () => clearTimeout(t);
+  }, [busy]);
   const file = useRef<HTMLInputElement>(null);
   // each choice, ลบรูป and closing are a new turn: a large file that opens only after that no longer counts
   const turn = useRef(0);
   useEffect(() => () => void turn.current++, []);
   useEffect(() => () => void (pic && URL.revokeObjectURL(pic.url)), [pic]);
-  // the finger on the picture: where it was last, and whether it has moved (a click that moved nothing pokes it)
-  const drag = useRef<{ x: number; y: number; far: number } | null>(null);
-  const pulled = useRef(false);
+  const [pull] = useState(puller);
   const s = e.session;
   if (!s) return null;
 
@@ -77,6 +85,7 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
     if (!f) return;
     const mine = ++turn.current;
     setErr('');
+    setBusy('open');
     try {
       const p = await readPic(f);
       if (mine !== turn.current) return URL.revokeObjectURL(p.url);
@@ -84,38 +93,38 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
       setFit(start(frameOf(p.cut)));
       setNone(false);
     } catch {
-      if (mine === turn.current) setErr('เปิดไฟล์นี้ไม่ได้ ลองใช้ไฟล์ JPG, PNG หรือ WebP');
+      if (mine !== turn.current) return;
+      setErr('เปิดไฟล์นี้ไม่ได้ ลองใช้ไฟล์ JPG, PNG หรือ WebP');
     }
+    setBusy('');
+  };
+  const remove = () => {
+    turn.current++;
+    setBusy('');
+    setPic(null);
+    setNone(true);
+    setErr('');
   };
   const save = async () => {
+    const mine = turn.current;
+    setErr('');
+    setBusy('save');
     try {
       await e.setPhoto(pic && crop ? { d: small(pic, crop), cut: pic.cut } : null);
-      onClose();
+      if (mine === turn.current) onClose(); // else it was closed meanwhile
     } catch {
-      setErr('บันทึกรูปไม่ได้ พื้นที่เก็บข้อมูลของเบราว์เซอร์อาจเต็ม');
+      setErr('บันทึกรูปไม่ได้ ลองอีกครั้ง ถ้ายังไม่ได้ พื้นที่เก็บข้อมูลของเบราว์เซอร์อาจเต็ม');
+      setBusy('');
     }
   };
   /** The width of the frame on the screen: the card for a cut-out person, the print in it for a photo. */
   const wide = (el: HTMLElement) => (el.querySelector('.pk-pic') || el.querySelector('.pk'))!.getBoundingClientRect().width;
   const by = (el: HTMLElement, dx: number, dy: number) => pic && setFit((f) => moved(pic.body, frame, f, dx, dy, wide(el)));
-  const down = (ev: PointerEvent) => {
-    pulled.current = false;
-    drag.current = pic && ev.button === 0 ? { x: ev.clientX, y: ev.clientY, far: 0 } : null;
-  };
   const move = (ev: PointerEvent<HTMLElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = ev.clientX - d.x, dy = ev.clientY - d.y;
-    d.far += Math.abs(dx) + Math.abs(dy);
-    d.x = ev.clientX;
-    d.y = ev.clientY;
-    if (d.far > 4 && !pulled.current) {
-      pulled.current = true;
-      ev.currentTarget.setPointerCapture(ev.pointerId); // only now: a plain click must stay the card's own
-    }
-    by(ev.currentTarget, dx, dy);
+    const was = pull.pulled, d = pull.move(ev);
+    if (pull.pulled && !was) ev.currentTarget.setPointerCapture(ev.pointerId); // only now: a plain click must stay the card's own
+    if (d) by(ev.currentTarget, d.dx, d.dy);
   };
-  const up = () => void (drag.current = null);
   const keys = (ev: KeyboardEvent<HTMLElement>) => {
     const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key];
     if (!pic || !k) return;
@@ -129,14 +138,14 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
       <div className="mypic">
         <div
           className={'mypic-card' + (pic ? ' move' : '')}
-          onPointerDown={down}
+          onPointerDown={(ev) => pull.down(ev, !!pic)}
           onPointerMove={move}
-          onPointerUp={up}
-          onPointerCancel={up}
+          onPointerUp={pull.up}
+          onPointerCancel={pull.up}
           onKeyDown={keys}
-          onClickCapture={(ev: MouseEvent) => pulled.current && ev.stopPropagation()}
+          onClickCapture={(ev: MouseEvent) => pull.pulled && ev.stopPropagation()}
         >
-          <PocketAva photo={shown} name={s.name} label={pic ? 'รูปที่เลือก ใช้ปุ่มลูกศรจัดตำแหน่ง' : 'รูปโปรไฟล์ของคุณ กดแล้วขยับได้'} at={pic && crop ? laid({ x: 0, y: 0, w: pic.c.width, h: pic.c.height }, crop) : undefined} />
+          <PocketAva photo={shown} name={s.name} label={pic ? 'รูปที่เลือก ใช้ปุ่มลูกศรจัดตำแหน่ง' : pokeLabel()} at={pic && crop ? laid({ x: 0, y: 0, w: pic.c.width, h: pic.c.height }, crop) : undefined} />
         </div>
         {pic && (
           <div className="mypic-fit">
@@ -148,8 +157,8 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
           </div>
         )}
         <div className="mypic-acts">
-          <button type="button" className={'btn' + (shown ? '' : ' pri')} onClick={() => file.current?.click()}>{shown ? 'เลือกรูปอื่น' : 'เลือกรูป'}</button>
-          {shown && <button type="button" className="quiet" onClick={() => (turn.current++, setPic(null), setNone(true), setErr(''))}>ลบรูป</button>}
+          <button type="button" className={'btn' + (shown ? '' : ' pri')} disabled={busy === 'save'} onClick={() => file.current?.click()}>{slow ? 'กำลังเปิดรูป…' : shown ? 'เลือกรูปอื่น' : 'เลือกรูป'}</button>
+          {shown && <button type="button" className="quiet" disabled={busy === 'save'} onClick={remove}>ลบรูป</button>}
           <input type="file" ref={file} accept="image/png,image/jpeg,image/webp" hidden onChange={(ev) => (choose(ev.target.files?.[0]), (ev.target.value = ''))} />
         </div>
         {err && <p className="mypic-err" role="alert">{err}</p>}
@@ -157,7 +166,7 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
       </div>
       <DialogActions>
         <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-        <button type="button" className="btn pri" disabled={!changed} onClick={save}>บันทึก</button>
+        <button type="button" className="btn pri" disabled={!changed || !!busy} onClick={save}>บันทึก</button>
       </DialogActions>
     </Modal>
   );

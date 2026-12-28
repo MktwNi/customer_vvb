@@ -12,8 +12,9 @@ export const longDate = (d: string) => `${DAYS[dow(d)]} ${+d.slice(8)} ${MONTHS[
 /** สวัสดีตอนเช้า before noon, ตอนบ่าย until five, ตอนเย็น after, by the hour of the clock */
 export const greetOf = (hour: number) => (hour < 12 ? 'สวัสดีตอนเช้า' : hour < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น');
 
-/** A name without a leading "คุณ" (but names such as "คุณากร" keep theirs). */
-export const bareName = (name: string) => name.trim().replace(/^คุณ(?=\s|[ก-ฮเแโใไ])\s*/, '').trim() || name.trim();
+/** A name without the "คุณ" before it (typed twice: without both). One that a vowel or a mark goes on from is the name's own:
+ *  "คุณากร" keeps it. */
+export const bareName = (name: string) => name.trim().replace(/^(?:คุณ(?!$|[\u0e30-\u0e3a\u0e45\u0e47-\u0e4e])\s*)+/, '').trim() || name.trim();
 /** The name with one คุณ in front, a space before Latin letters; '' for no name. */
 export function khun(name: string) {
   const n = bareName(name);

@@ -1511,6 +1511,25 @@ describe('the greeting after signing in, and the account\'s own picture', () => 
     expect([A.e.auth, A.e.hellos]).toEqual(['', 2]);
   });
 
+  it('a session that ended because an admin gave a new password goes on too, once the own one is set: not greeted', async () => {
+    const L = await lead();
+    const A = await member(L, 'aem', 'เอ', 'sales');
+    const was = A.e.hellos;
+    const { temp } = await L.e.adminReset('aem');
+    await A.e.teamSyncNow();
+    expect(A.e.auth).toBe('expired');
+    await A.e.teamLogin('aem', temp, true);
+    expect([A.e.auth, A.e.hellos]).toEqual(['change', was]);
+    await A.e.teamChangePassword('', 'aem-pass-456');
+    expect([A.e.auth, A.e.hellos]).toEqual(['', was]);
+    // the next sign-in is one again, with a new password given meanwhile too
+    await A.e.teamLogout();
+    const again = await L.e.adminReset('aem');
+    await A.e.teamLogin('aem', again.temp, true);
+    await A.e.teamChangePassword('', 'aem-pass-789');
+    expect([A.e.auth, A.e.hellos]).toEqual(['', was + 1]);
+  });
+
   it('a page opened on a browser that is signed in is not greeted, and shows the picture from the first frame', async () => {
     const L = await lead();
     const { temp } = await L.e.adminCreate({ u: 'aem', name: 'เอ', role: 'sales' });

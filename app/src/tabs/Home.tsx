@@ -16,7 +16,7 @@ import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
 import { planServices, planTodo } from '../lib/masterPlan';
 import { lessMotion } from '../components/motion';
-import { PocketAva } from '../components/PocketAva';
+import { PocketAva, pokeLabel } from '../components/PocketAva';
 
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 /** A number that counts up from 0 when the page opens (about 0.7 s, easing out); with less motion, or on the server, it
@@ -185,7 +185,7 @@ export function Home() {
     <div className="hm hm-portal">
       <header className="hm-hello">
         <div className="hm-me">
-          {s && <PocketAva photo={e.photo} name={me} label="รูปโปรไฟล์ของคุณ กดแล้วขยับได้" />}
+          {s && <PocketAva photo={e.photo} name={me} label={pokeLabel()} />}
           <div className="hm-hello-t">
             <span className="hm-date">{longDate(today)}</span>
             <h1 id="page-title">{greetOf(new Date().getHours())}{me && <> <span className="hm-who">{khun(me)}</span></>}</h1>

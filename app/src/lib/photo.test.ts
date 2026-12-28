@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bodyBox, cropOf, EYE, type Fit, frameOf, laid, moved, PRINT, seeThrough, STAND, start, zoomed } from './photo';
+import { cropOf, EYE, frameOf, kindOf, laid, moved, PRINT, RIM, STAND, start, zoomed } from './photo';
 
 /** A picture of w × h pixels, see-through but for the box given. */
 function alpha(w: number, h: number, box: [number, number, number, number]) {
@@ -10,16 +10,26 @@ function alpha(w: number, h: number, box: [number, number, number, number]) {
 
 describe('which kind of picture it is', () => {
   it('a photo fills its frame; a person cut out of the background is told by the see-through part around them', () => {
-    expect(seeThrough(alpha(40, 40, [0, 0, 40, 40]), 40, 40)).toBe(false);
-    expect(seeThrough(alpha(40, 40, [10, 8, 30, 40]), 40, 40)).toBe(true);
+    expect(kindOf(alpha(40, 40, [0, 0, 40, 40]), 40, 40)).toEqual({ cut: false, body: { x: 0, y: 0, w: 40, h: 40 } });
+    // where they are in it, without the empty margin
+    expect(kindOf(alpha(40, 50, [10, 8, 30, 50]), 40, 50)).toEqual({ cut: true, body: { x: 10, y: 8, w: 20, h: 42 } });
     // rounded corners of a screenshot are not a cut-out
     const r = alpha(40, 40, [0, 0, 40, 40]);
     for (const i of [0, 39, 39 * 40, 39 * 40 + 39]) r[i * 4 + 3] = 0;
-    expect(seeThrough(r, 40, 40)).toBe(false);
+    expect(kindOf(r, 40, 40)).toEqual({ cut: false, body: { x: 0, y: 0, w: 40, h: 40 } });
   });
-  it('where the person is in a cut-out, without the empty margin', () => {
-    expect(bodyBox(alpha(40, 50, [10, 8, 30, 50]), 40, 50)).toEqual({ x: 10, y: 8, w: 20, h: 42 });
-    expect(bodyBox(alpha(40, 50, [0, 0, 0, 0]), 40, 50)).toEqual({ x: 0, y: 0, w: 40, h: 50 }); // nothing in it: all of it
+  it('a few people side by side still stand in the pocket; a logo, wide and low, would be gone in it: a print, all of it on white', () => {
+    expect(kindOf(alpha(60, 50, [4, 10, 55, 40]), 60, 50)).toMatchObject({ cut: true });
+    const k = kindOf(alpha(60, 20, [5, 8, 55, 14]), 60, 20)!;
+    expect(k.cut).toBe(false);
+    const c = cropOf(k.body, PRINT, start(PRINT));
+    expect(c.w).toBeCloseTo(c.h, 5);
+    expect(c.x).toBeLessThan(5); // all of it, with a margin
+    expect(c.x + c.w).toBeGreaterThan(55);
+    expect(c.y + c.h / 2).toBeCloseTo(11, 5); // in the middle
+  });
+  it('nothing in it to see: no picture', () => {
+    expect(kindOf(alpha(40, 50, [0, 0, 0, 0]), 40, 50)).toBe(null);
   });
 });
 
@@ -70,24 +80,33 @@ describe('the part of a photo that shows', () => {
     const w = cropOf({ x: 0, y: 0, w: 900, h: 500 }, STAND, start(STAND));
     expect(900 / w.w).toBeLessThanOrEqual(1);
   });
-  it('a cut-out can be made larger and moved, and does not leave the card', () => {
-    const body = { x: 0, y: 0, w: 400, h: 800 };
-    const at = (f: Fit) => cropOf(body, STAND, f);
-    expect(at({ ...start(STAND), z: 2 }).h).toBeCloseTo(at(start(STAND)).h / 2, 5);
-    const gone = at(moved(body, STAND, start(STAND), 9000, -9000, 200));
-    // still a good part of them in it
-    expect(gone.x).toBeLessThan(400);
-    expect(gone.x + gone.w).toBeGreaterThan(0);
-    expect(gone.y).toBeLessThan(800);
-    expect(gone.y + gone.h).toBeGreaterThan(400);
+  it('a cut-out can be made larger and moved; wherever it is put, some of it looks out of the pocket', () => {
+    const person = { x: 0, y: 0, w: 400, h: 800 }, group = { x: 30, y: 60, w: 1300, h: 760 };
+    expect(cropOf(person, STAND, { ...start(STAND), z: 2 }).h).toBeCloseTo(cropOf(person, STAND, start(STAND)).h / 2, 5);
+    for (const body of [person, group])
+      for (const z of [1, 1.5, 3])
+        for (const [dx, dy] of [[0, 9000], [9000, 9000], [-9000, 9000], [9000, -9000]]) {
+          const c = cropOf(body, STAND, moved(body, STAND, { ...start(STAND), z }, dx, dy, 200));
+          // the rim of the pocket is at .645 of the card (components/PocketAva.tsx)
+          expect((body.y - c.y) / c.h).toBeLessThan(0.6);
+          expect((body.x + body.w - c.x) / c.w).toBeGreaterThan(0.25);
+          expect((body.x - c.x) / c.w).toBeLessThan(0.75);
+        }
   });
-  it('pulled up, a cut-out stops with its lower edge on the floor of the card: nobody floats over the pocket', () => {
+  it('a row of people made larger can be moved until any of them is in the middle', () => {
+    const group = { x: 0, y: 0, w: 1300, h: 760 }, z = 2.6;
+    const c = cropOf(group, STAND, moved(group, STAND, { ...start(STAND), z }, 380, 0, 200)); // to the one on the left
+    expect(c.x + c.w / 2).toBeLessThan(300);
+  });
+  it('nobody floats over the pocket, and no head is cut off flat at the edge of the card, however it is pulled or made larger', () => {
     const body = { x: 0, y: 0, w: 400, h: 800 };
-    for (const z of [1, 1.7, 3]) {
-      const up = cropOf(body, STAND, moved(body, STAND, { ...start(STAND), z }, 0, -9000, 200));
-      expect(up.y + up.h).toBeCloseTo(800, 5);
-      const back = cropOf(body, STAND, zoomed(body, STAND, moved(body, STAND, { ...start(STAND), z }, 0, -9000, 200), 1));
-      expect(back.y + back.h).toBeLessThanOrEqual(800 + 1e-6);
+    for (const z of [1, 1.3, 1.7, 3]) {
+      const up = moved(body, STAND, { ...start(STAND), z }, 0, -9000, 200);
+      for (const f of [up, { ...start(STAND), z }, zoomed(body, STAND, start(STAND), z), zoomed(body, STAND, up, 1)]) {
+        const c = cropOf(body, STAND, f);
+        expect(c.y + c.h).toBeLessThanOrEqual(800 + 1e-6); // the lower edge is on the floor of the card, or under it
+        expect(c.y).toBeLessThan(0); // the top of the head is in the card, with a little air
+      }
     }
   });
   it('the frame of each kind', () => {
@@ -114,8 +133,21 @@ describe('made larger', () => {
     const two = zoomed(photo, PRINT, one, 2);
     expect(two.z).toBe(2);
     eye(cropOf(photo, PRINT, two)).forEach((v, i) => expect(v).toBeCloseTo(eye(cropOf(photo, PRINT, one))[i], 5));
+    // a cut-out person grows up from the rim of the pocket, until their head is at the edge of the card
     const body = { x: 50, y: 80, w: 400, h: 800 }, had = moved(body, STAND, start(STAND), 6, 4, 200);
-    eye(cropOf(body, STAND, zoomed(body, STAND, had, 1.4))).forEach((v, i) => expect(v).toBeCloseTo(eye(cropOf(body, STAND, had))[i], 5));
+    const rim = (c: { x: number; y: number; w: number; h: number }) => [c.x + c.w * EYE.x, c.y + c.h * RIM];
+    rim(cropOf(body, STAND, zoomed(body, STAND, had, 1.2))).forEach((v, i) => expect(v).toBeCloseTo(rim(cropOf(body, STAND, had))[i], 5));
+    const near = cropOf(body, STAND, zoomed(body, STAND, had, 2.4));
+    expect((80 - near.y) / near.h).toBeCloseTo(0.03, 5);
+  });
+  it('and smaller again: a cut-out person is back where they stood', () => {
+    const body = { x: 50, y: 80, w: 400, h: 800 };
+    for (const had of [start(STAND), moved(body, STAND, start(STAND), 30, 25, 200)]) {
+      let f = had;
+      for (const z of [1.4, 2.2, 3, 2, 1.1, 1]) f = zoomed(body, STAND, f, z);
+      const a = cropOf(body, STAND, f), b = cropOf(body, STAND, had);
+      expect([a.x, a.y, a.w]).toEqual([b.x, b.y, b.w].map((v) => expect.closeTo(v, 5)));
+    }
   });
   it('and back again, never past the edges of a photo', () => {
     const photo = { x: 0, y: 0, w: 900, h: 1200 }, far = zoomed(photo, PRINT, { z: 3, x: 1, y: 1 }, 1), c = cropOf(photo, PRINT, far);

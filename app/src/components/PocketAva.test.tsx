@@ -3,18 +3,24 @@
  * card shows for each kind of picture. Its spring is tested in lib/poke.test.ts, the moving itself in a real browser.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
-import { PocketAva } from './PocketAva';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PocketAva, pokeLabel } from './PocketAva';
 import { DUCK } from '../lib/poke';
 
 const D = 'data:image/webp;base64,AAAA';
 const html = (p: Partial<Parameters<typeof PocketAva>[0]> = {}) => renderToStaticMarkup(<PocketAva photo={null} name="คุณสมชาย ใจดี" {...p} />);
 
 describe('the picture in the pocket', () => {
+  afterEach(() => void vi.unstubAllGlobals());
   it('with a label it is a button, for the keyboard too; without one only a picture', () => {
     expect(html({ label: 'รูปโปรไฟล์' })).toMatch(/^<button type="button" class="pk[^>]*aria-label="รูปโปรไฟล์"/);
     expect(html()).toMatch(/^<span class="pk/);
     expect(html()).not.toContain('<button');
+  });
+  it('its name says that it moves, but not where it stays still: with less motion', () => {
+    expect(pokeLabel()).toBe('รูปโปรไฟล์ของคุณ กดแล้วขยับได้');
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    expect(pokeLabel()).toBe('รูปโปรไฟล์ของคุณ');
   });
   it('no picture chosen: the letter of the name, without its คุณ', () => {
     // twice: the figure, and the same figure seen through the front of the pocket

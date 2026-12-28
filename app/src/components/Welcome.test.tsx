@@ -6,7 +6,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { GreetingView, Typed, greets } from './Welcome';
+import { GreetingView, Typed, greets, hush } from './Welcome';
 import { letters } from '../lib/welcome';
 
 const words = (html: string) => html.replace(/<[^>]+>/g, '');
@@ -51,6 +51,38 @@ describe('when it plays', () => {
     expect(greets({ less: true, hidden: false, busy: false })).toBe(false);
     expect(greets({ less: false, hidden: true, busy: false })).toBe(false);
     expect(greets({ less: false, hidden: false, busy: true })).toBe(false);
+  });
+});
+
+describe('the key that skipped it, still held down', () => {
+  /** what the page hears of the keys pressed after that (its own listener comes after the greeting's) */
+  const page = () => {
+    const win = new EventTarget(), heard: string[] = [];
+    const hit = (type: string, code: string, repeat = false) => win.dispatchEvent(Object.assign(new Event(type, { cancelable: true }), { code, repeat }));
+    const listen = () => win.addEventListener('keydown', (ev) => heard.push((ev as KeyboardEvent).code));
+    return { win, heard, hit, listen };
+  };
+  it('goes on repeating: the page does not hear it, however long that takes', () => {
+    const { win, heard, hit, listen } = page();
+    hush('Space', win);
+    listen();
+    for (let i = 0; i < 40; i++) expect(hit('keydown', 'Space', true)).toBe(false); // no scrolling either
+    expect(heard).toEqual([]);
+  });
+  it('let go, or another key pressed: the page hears every key again, the same one held down too', () => {
+    for (const end of [['keyup', 'Space'], ['keydown', 'ArrowDown']]) {
+      const { win, heard, hit, listen } = page();
+      hush('Space', win);
+      listen();
+      hit('keydown', 'Space', true);
+      hit('keyup', 'ShiftLeft'); // one let go meanwhile says nothing about it
+      hit('keydown', 'Space', true);
+      expect(heard).toEqual([]);
+      hit(end[0], end[1]);
+      expect(hit('keydown', 'Space')).toBe(true);
+      expect(hit('keydown', 'Space', true)).toBe(true);
+      expect(heard.slice(-2)).toEqual(['Space', 'Space']);
+    }
   });
 });
 

@@ -31,6 +31,18 @@ export function Welcome({ name, photo, busy, onDone }: { name: string; photo: Ph
 /** The keys that go on to the page: not a shortcut of the browser, nor a key still held down from the sign-in. */
 const goesOn = (ev: KeyboardEvent) => !ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && !/^(Shift|Control|Alt|Meta|CapsLock|F\d+)$/.test(ev.key);
 
+/** The key that skipped the greeting, still held down, goes on repeating, long after the greeting is gone: the page does not
+ *  hear that (หน้าแรก would scroll away), until it is let go or another one is pressed. */
+export function hush(code: string, on: EventTarget = window) {
+  const at = { capture: true }; // before anything of the page
+  const hear = (e: Event) => {
+    const ev = e as KeyboardEvent, down = ev.type === 'keydown';
+    if (down && ev.repeat && ev.code === code) return ev.preventDefault(), ev.stopImmediatePropagation();
+    if (down || ev.code === code) for (const t of ['keydown', 'keyup']) on.removeEventListener(t, hear, at);
+  };
+  for (const t of ['keydown', 'keyup']) on.addEventListener(t, hear, at);
+}
+
 function Greeting({ name, photo, onDone }: { name: string; photo: Photo | null; onDone: () => void }) {
   const [words] = useState(() => ({ hi: greetOf(new Date().getHours()), who: khun(name), day: longDate(todayISO()) }));
   const plan = useMemo(() => typePlan(letters(words.hi).length, letters(words.who).length), [words]);
@@ -48,7 +60,9 @@ function Greeting({ name, photo, onDone }: { name: string; photo: Photo | null; 
       if (!goesOn(ev) && !ev.repeat) return;
       ev.preventDefault(); // it is for the greeting, not for the page underneath
       ev.stopPropagation();
-      if (!ev.repeat) leave.current();
+      if (ev.repeat) return;
+      hush(ev.code);
+      leave.current();
     };
     window.addEventListener('keydown', key, true);
     leave.current = () => {
@@ -73,11 +87,12 @@ function Greeting({ name, photo, onDone }: { name: string; photo: Photo | null; 
   return <GreetingView {...words} name={name} photo={photo} at={{ ...typedAt(plan, t), ava: t >= plan.ava, sub: t >= plan.sub }} fly={fly} boxRef={box} onSkip={() => leave.current()} onPoke={play} />;
 }
 
-/** The picture's way from the greeting to its place on หน้าแรก, when that is the page underneath and in sight. */
+/** The picture's way from the greeting to its place on หน้าแรก: when it has come, and that is the page underneath and in sight. */
 function wayHome(box: HTMLElement | null): CSSProperties {
-  const a = box?.querySelector('.pk')?.getBoundingClientRect(), b = document.querySelector('.hm-hello .pk')?.getBoundingClientRect();
-  if (!a?.width || !b?.width || b.bottom < 0 || b.top > innerHeight) return {};
-  return { '--fx': `${b.left + b.width / 2 - a.left - a.width / 2}px`, '--fy': `${b.top + b.height / 2 - a.top - a.height / 2}px`, '--fk': b.width / a.width } as CSSProperties;
+  const pk = box?.querySelector<HTMLElement>('.wlc-ava.on .pk'), a = pk?.getBoundingClientRect(), b = document.querySelector('.hm-hello .pk')?.getBoundingClientRect();
+  if (!pk || !a?.width || !b?.width || b.bottom < 0 || b.top > innerHeight) return {};
+  // it may still be growing into its place: its own size (offsetWidth), not the one it has at this moment
+  return { '--fx': `${b.left + b.width / 2 - a.left - a.width / 2}px`, '--fy': `${b.top + b.height / 2 - a.top - a.height / 2}px`, '--fk': b.width / pk.offsetWidth } as CSSProperties;
 }
 
 interface ViewProps {
