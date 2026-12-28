@@ -5,7 +5,7 @@
  * summarises already uses, so the page agrees with them:
  * - contacts: the company log's call, e-mail, meeting and follow entries (COMPANY_CONTACT) and the Sales Tracker's
  *   contact records (sales.acts) of a deal that exists; a person with no company is a contact, not a company;
- * - companies: companyCount, the Dashboard's count (a free-text row named as a linked company is that company);
+ * - companies: companyCount (a free-text row named as a linked company is that company);
  * - jobs won and their money: the ปิดงาน tab's rows with result YES (the same closed-day rule, workTally, moneySum);
  * - follow-ups: the ติดตาม page's rows and counts (followRows, followCounts, followContact).
  * The only rules of its own are the period (execPeriod), the four buckets of the period, and the funnel's map of

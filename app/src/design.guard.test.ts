@@ -27,9 +27,6 @@ const FILES = walk(SRC).map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'),
 /** Files not on the system yet (none left: the Sales Tracker, the deal panel and the feeds' text are on
  *  it). An entry needs a reason and the list must end empty. */
 const PENDING: Record<string, string> = {};
-/** The Sales dashboard (.sd-*) is the owner's own layout, kept as designed: its sizes stay off the scale on
- *  purpose; its weights and glyphs are still checked. */
-const SIZES_KEPT = /\.sd-/;
 
 // blank out comments but keep line numbers
 const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/^(\s*)\/\/.*$/gm, '$1');
@@ -97,11 +94,11 @@ function codeWeightDrift(rel: string, src: string, fw: Record<string, number>) {
       .flatMap((m) => weightsIn(m[1], fw).filter((w) => w !== 400 && w !== 500))
       .map((w) => `${rel}:${i + 1} weight ${w}`));
 }
-/** Sizes off the scale in a stylesheet, rule by rule (the dashboard's own .sd-* and the wordmark kept). */
+/** Sizes off the scale in a stylesheet, rule by rule (the wordmark kept). */
 function cssSizeDrift(rel: string, css: string) {
   const code = noComments(css);
   return cssRules(code).flatMap(({ sel, body, at }) =>
-    all(sel, SIZES_KEPT) || all(sel, WORDMARK)
+    all(sel, WORDMARK)
       ? []
       : [...body.matchAll(/font-size\s*:([^;]*)/g)].flatMap((m) =>
           nums(m[1]).filter((n) => n >= 6 && n <= 120 && !SCALE.has(n)).map((n) => `${rel}:${lineAt(code, at + m.index!)} ${sel} size ${n}`)));
@@ -200,10 +197,10 @@ describe('design system guard', () => {
     expect(codeWeightDrift('x.tsx', "style={{ fontWeight: 'var(--fw-band)' }}", FW)).toEqual(['x.tsx:1 weight 600']);
     // the line a finding names is the declaration's
     expect(cssWeightDrift('a.css', '.a{color:red}\n\n.b{\n  font-weight:600}', FW)).toEqual(['a.css:4 .b weight 600']);
-    // sizes are read rule by rule too: the dashboard's own sizes stay theirs only
-    expect(cssSizeDrift('index.css', '.sd-big{font-size:34px}.sd-x span{font-size:12.5px}')).toEqual([]);
-    expect(cssSizeDrift('index.css', '.sd-big{font-size:34px}.other{font-size:15px}')).toEqual(['index.css:1 .other size 15']);
-    expect(cssSizeDrift('index.css', '.sd-big,.other{font-size:34px}')).toEqual(['index.css:1 .sd-big,.other size 34']);
+    // sizes are read rule by rule too: the wordmark's own size stays its own only
+    expect(cssSizeDrift('index.css', '.brand-word{font-size:19px}')).toEqual([]);
+    expect(cssSizeDrift('index.css', '.brand-word{font-size:19px}.other{font-size:15px}')).toEqual(['index.css:1 .other size 15']);
+    expect(cssSizeDrift('index.css', '.brand-word,.other{font-size:19px}')).toEqual(['index.css:1 .brand-word,.other size 19']);
   });
   it('lists what is still pending (shrink to nothing)', () => {
     expect(Object.keys(PENDING).every((k) => FILES.some((f) => f.rel === k))).toBe(true);

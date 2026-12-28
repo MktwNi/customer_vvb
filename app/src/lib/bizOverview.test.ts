@@ -3,8 +3,8 @@
  * out by hand from the fixture below.
  */
 import { describe, expect, it } from 'vitest';
-import { bizOverview, lineOf, NO_SERVICE, servicesByLine, type BizSrc } from './bizOverview';
-import { emptySales, newDeal, type Deal, type SalesState } from './sales';
+import { bizOverview, lineOf, NO_SERVICE, type BizCount, type BizSrc } from './bizOverview';
+import { customersOf, emptySales, filterDeals, newDeal, salesStats, type Deal, type SalesState } from './sales';
 import { makeProject, recToProject, type ProjStatus } from './consult';
 import type { Run } from './event';
 
@@ -41,6 +41,26 @@ function project(id: string, deal: string, status: ProjStatus, budget = 0, paid 
   return { p, deal };
 }
 
+/** A joint quotation (h, payer Company P, VVB-CFP, 90,000) for three companies: J1 (its share 60,000), J2 (the rest) and
+ *  J3, which withdrew. `won`: the payer said YES; `own`: J1 and J2 have a YES of their own as well; `paid`: the payer's
+ *  one payment came in; `closed`: the whole quotation is closed. */
+function joint(s: SalesState, o: { won?: boolean; own?: boolean; paid?: boolean; closed?: boolean } = {}): SalesState {
+  const add = (id: string, p: Partial<Deal> & { client: string }) => (s.deals[id] = newDeal({ id, year: YEAR, section: 'Event Exhibition', order: 50, ...(o.closed ? { jobStatus: 'closed', closedDate: '2026-11-25' } : {}), ...p }, 'ทดสอบ', '2026-09-01T05:00:00.000Z'));
+  add('h', { client: 'Company P', service: ['VVB-CFP'], resp: 'หมิว', forecast: 90000, ...(o.paid ? { actual: 90000 } : {}) });
+  add('j1', { client: 'Company J1', resp: 'หมิว', source: ['Event'] });
+  add('j2', { client: 'Company J2', resp: 'มกร', source: ['Event', 'TGO'] });
+  add('j3', { client: 'Company J3', resp: 'มกร', source: ['Event'] });
+  const at = '2026-10-01T03:00:00.000Z';
+  s.jqt = { h: { title: 'CFP Company P', at, by: 'ทดสอบ' } };
+  s.jqm = { 'h/j1': { share: 60000, pct: null, at, by: 'ทดสอบ' }, 'h/j2': { share: null, pct: null, at, by: 'ทดสอบ' }, 'h/j3': { share: null, pct: null, at, by: 'ทดสอบ' } };
+  for (const id of ['h', 'j1', 'j2', 'j3']) s.steps[`${id}/QUOTATION`] = { d: '2026-10-01', n: 'QT-2569-001' };
+  s.steps['j3/CLOSED DEAL'] = { d: '2026-10-05', n: 'NO' };
+  if (o.won) s.steps['h/CLOSED DEAL'] = { d: '2026-10-20', n: 'YES' };
+  if (o.own) for (const id of ['j1', 'j2']) s.steps[`${id}/CLOSED DEAL`] = { d: '2026-10-20', n: 'YES' };
+  if (o.paid) s.steps['h/PAY1'] = { d: '2026-11-20', n: 'รับชำระแล้ว' };
+  return s;
+}
+
 const run = (id: string, start: string, end: string, status: Run['status'], reg: number, revenue: number, due: number): Run => ({
   id, code: 'CFO-B0' + id, course: 'cfo-basic', name: '', no: 1, start, end, time: '', mode: 'onsite', venue: '', seats: 40, status,
   price: { early: 0, earlyEnd: '', normal: 0, group: 0, alumni: 0 }, certPct: 80, hours: 12, agenda: [], budget: [], reg, paid: reg, revenue, due,
@@ -70,25 +90,28 @@ describe('the line a service is sold under', () => {
 });
 
 describe('bizOverview', () => {
-  const o = bizOverview(src(), TODAY, YEAR);
+  const o = bizOverview(src(), TODAY, { year: YEAR });
   const line = (k: string) => o.lines.find((l) => l.key === k)!;
 
-  it('counts each job once, by line and state; lost jobs and other years left out', () => {
+  it('counts each job once, by line and state; a lost job apart, other years left out', () => {
     expect(line('verify')).toMatchObject({ sell: 1, doing: 1, done: 0, fc: 85800 + 62400, ac: 43680, sellFc: 85800, wonFc: 62400 });
     expect(line('verify').rows.map((r) => r.name)).toEqual(['VVB-CFO']);
     // C's job (through its project) and H's project on its own
     expect(line('consult')).toMatchObject({ sell: 0, doing: 2, done: 0, fc: 300000 + 200000, ac: 50000 });
-    expect(line('consult').rows.map((r) => [r.name, r.doing])).toEqual([['CFO', 2]]);
     // E's in-house course, run 1 done and run 3 taking registrations
     expect(line('train')).toMatchObject({ sell: 1, doing: 0, done: 2, fc: 50000 + 300000 + 120000, ac: 50000 + 300000 + 80000 });
     expect(line('other').rows).toEqual([expect.objectContaining({ name: NO_SERVICE, sell: 1 })]);
-    expect(o.total).toMatchObject({ sell: 3, doing: 3, done: 2 });
-    expect(o.lost).toBe(1);
+    // D's job was lost: in its line and the total as lost, its Forecast in no other sum
+    expect(line('consult')).toMatchObject({ lost: 1, lostFc: 90000 });
+    expect(line('consult').rows.map((r) => [r.name, r.doing, r.lost])).toEqual([['CFO', 2, 0], ['CFP', 0, 1]]);
+    expect(o.total).toMatchObject({ sell: 3, doing: 3, done: 2, lost: 1, lostFc: 90000 });
+    expect(o.filtered).toBe(false);
   });
 
-  it('puts each job of the tracker at the furthest step it reached', () => {
-    expect(o.stages.map((g) => [g.label, g.n])).toEqual([
-      ['ติดต่อประสานงาน', 1], ['ส่งใบเสนอราคา', 1], ['ติดตามผล', 0], ['ได้งาน รอชำระ', 3], ['ชำระเงิน', 0],
+  it('puts each job of the tracker at the furthest step it reached: money received puts it at ชำระเงิน', () => {
+    // B and E have an Actual typed without a payment recorded; C is won and nothing came in yet
+    expect(o.stages.map((g) => [g.label, g.n, g.fc, g.ac])).toEqual([
+      ['ติดต่อประสานงาน', 1, 0, 0], ['ส่งใบเสนอราคา', 1, 85800, 0], ['ติดตามผล', 0, 0, 0], ['ได้งาน รอชำระ', 1, 300000, 0], ['ชำระเงิน', 2, 112400, 93680],
     ]);
   });
 
@@ -99,25 +122,101 @@ describe('bizOverview', () => {
   });
 
   it('gives zeros and no rows for an empty team', () => {
-    const z = bizOverview({ sales: emptySales(), projects: [], runs: [] }, TODAY, YEAR);
-    expect(z.total).toMatchObject({ sell: 0, doing: 0, done: 0, fc: 0, ac: 0 });
+    const z = bizOverview({ sales: emptySales(), projects: [], runs: [] }, TODAY, { year: YEAR });
+    expect(z.total).toMatchObject({ sell: 0, doing: 0, done: 0, lost: 0, fc: 0, ac: 0 });
     expect(z.lines.map((l) => l.key)).toEqual(['verify', 'consult', 'train']);
     expect(z.active).toEqual([]);
   });
 });
 
-describe('ลูกค้าตามบริการ by line (Sales Tracker Dashboard)', () => {
-  it('groups services into ทวนสอบ, ที่ปรึกษา, อบรม; a customer once per line; empty lines left out', () => {
-    const s = tracker();
-    // a customer that lists two consulting services and one verification service
-    s.deals.dX = newDeal({ id: 'dX', year: YEAR, section: 'Partner', order: 99, client: 'Company X', service: ['CFO', 'T-VER', 'VVB-T-VER'] }, 'ทดสอบ', '2026-09-01T05:00:00.000Z');
-    const g = servicesByLine(s, Object.values(s.deals));
-    expect(g.map((x) => [x.key, x.n])).toEqual([['verify', 3], ['consult', 4], ['train', 1]]);
-    expect(g[0].rows).toEqual([['VVB-CFO', 2], ['VVB-T-VER', 1]]);
-    expect(g[1].rows).toEqual([['CFO', 3], ['CFP', 1], ['T-VER', 1]]);
-    expect(g[2].rows).toEqual([['Course Training', 1]]);
+/** The jobs of a count, lost ones too. */
+const jobs = (c: BizCount) => c.sell + c.doing + c.done + c.lost;
+
+describe('a joint quotation', () => {
+  const of = (o: Parameters<typeof joint>[1], F = {}) => bizOverview({ ...src(), sales: joint(tracker(), o) }, TODAY, { year: YEAR, ...F });
+  const verify = (o: ReturnType<typeof bizOverview>) => o.lines.find((l) => l.key === 'verify')!;
+
+  it('gives each company its part of the money, the quotation counted once', () => {
+    const o = of({ won: true, own: true, paid: true, closed: true });
+    // A selling, B doing (as before), J1 and J2 done with the whole 90,000 between them, J3 withdrew
+    expect(verify(o)).toMatchObject({ sell: 1, doing: 1, done: 2, lost: 1, sellFc: 85800, wonFc: 62400 + 90000, fc: 85800 + 62400 + 90000, ac: 43680 + 90000, lostFc: 0 });
+    expect(verify(o).rows.map((r) => [r.name, r.done, r.lost, r.ac])).toEqual([['VVB-CFP', 2, 1, 90000], ['VVB-CFO', 0, 0, 43680]]);
   });
-  it('says nothing for no customers', () => {
-    expect(servicesByLine(tracker(), [])).toEqual([]);
+
+  it('is paid through its payer: its companies are at ชำระเงิน once the payer has paid', () => {
+    expect(of({ won: true, own: true, paid: true }).stages.map((g) => g.n)).toEqual([1, 1, 0, 1, 4]);
+    expect(of({ won: true, own: true }).stages.map((g) => [g.n, g.fc])).toEqual([[1, 0], [1, 85800], [0, 0], [3, 390000], [2, 112400]]);
+  });
+
+  it('won by the payer, its companies without a result of their own are won too (as closing it records)', () => {
+    const o = of({ won: true });
+    expect(verify(o)).toMatchObject({ sell: 1, doing: 3, done: 0, lost: 1, sellFc: 85800, wonFc: 152400 });
+    expect(of({}).lines[0]).toMatchObject({ sell: 3, doing: 1, lost: 1, sellFc: 175800 });
+  });
+
+  it('adds up to the Sales Tracker: its jobs, Forecast and Actual', () => {
+    const s = joint(tracker(), { won: true, own: true, paid: true, closed: true });
+    const st = salesStats(s, filterDeals(s, { year: YEAR }, TODAY), TODAY);
+    const o = bizOverview({ sales: s, projects: [], runs: [] }, TODAY, { year: YEAR });
+    expect(jobs(o.total)).toBe(st.total);
+    expect(o.total.fc + o.total.lostFc).toBe(st.forecast);
+    expect(o.total.ac).toBe(st.actual);
+    expect(o.stages.reduce((a, g) => a + g.n, 0) + o.total.lost).toBe(st.total);
+    expect(o.stages.reduce((a, g) => a + g.fc, 0)).toBe(o.total.fc);
+    expect(o.stages.reduce((a, g) => a + g.ac, 0)).toBe(o.total.ac);
+    expect([o.sales.won, o.sales.no, o.sales.overdue]).toEqual([st.yes, st.no, st.overdue]);
+  });
+
+  it('without a company yet is one job under its payer, its money still counted', () => {
+    const s = joint(tracker(), { won: true });
+    s.jqm = {};
+    for (const id of ['j1', 'j2', 'j3']) delete s.deals[id];
+    expect(customersOf(s, Object.values(s.deals)).map((d) => d.id)).not.toContain('h');
+    expect(verify(bizOverview({ ...src(), sales: s }, TODAY, { year: YEAR }))).toMatchObject({ sell: 1, doing: 2, lost: 0, wonFc: 152400 });
+  });
+});
+
+describe('with a filter', () => {
+  const s = joint(tracker(), { won: true, own: true, paid: true, closed: true });
+  const o = bizOverview({ ...src(), sales: s }, TODAY, { year: YEAR, resp: { v: ['หมิว'] } });
+
+  it('counts only the jobs of the tracker that pass, a joint quotation by the parts of the companies left', () => {
+    expect(o.filtered).toBe(true);
+    // J1 alone (the payer is not a customer): 60,000 of the 90,000
+    expect(o.total).toMatchObject({ sell: 0, doing: 0, done: 1, lost: 0, fc: 60000, ac: 60000 });
+    expect(o.lines.map((l) => [l.key, jobs(l)])).toEqual([['verify', 1], ['consult', 0], ['train', 0]]);
+  });
+
+  it('leaves out the projects without a job and the training runs, which have no such fields', () => {
+    expect(o.active).toEqual([]);
+    // a project made from a job that passes stays with it
+    const c = bizOverview({ ...src(), sales: s }, TODAY, { year: YEAR, service: { v: ['CFO'] } });
+    expect(c.active.map((a) => a.key)).toEqual(['p:C']);
+    expect(c.total).toMatchObject({ doing: 1, fc: 300000 });
+  });
+});
+
+describe('the sales side: who sells, where customers come from, the latest wins, what to follow up', () => {
+  const o = bizOverview({ ...src(), sales: joint(tracker(), { won: true, own: true, paid: true, closed: true }) }, TODAY, { year: YEAR });
+
+  it('gives each person their jobs, wins and money, the most received first, nobody named last', () => {
+    expect(o.sales.people.map((p) => [p.name, p.n, p.won, p.fc, p.ac])).toEqual([
+      ['หมิว', 1, 1, 60000, 60000], ['มกร', 2, 1, 30000, 30000], ['(ไม่ระบุ)', 6, 3, 85800 + 62400 + 300000 + 50000, 93680],
+    ]);
+    expect(o.sales.people.reduce((a, p) => a + p.ac, 0)).toBe(43680 + 50000 + 90000);
+  });
+
+  it('counts a job in every SOURCE it lists, with the results known', () => {
+    expect(o.sales.sources.map((x) => [x.name, x.n, x.won, x.no])).toEqual([['Event', 3, 2, 1], ['TGO', 1, 1, 0]]);
+  });
+
+  it('lists the latest wins, newest first, with what came in or the Forecast', () => {
+    expect(o.sales.wins.map((w) => [w.id, w.at, w.amt, w.fc])).toEqual([['dB', '2026-11-01', 43680, false], ['dE', '2026-11-01', 50000, false], ['j1', '2026-10-20', 60000, false]]);
+  });
+
+  it('lists what to follow up: not contacted in 14 days first, then the jobs with no result yet', () => {
+    // A was last contacted on 10 Nov (28 days ago), F the day its row was made; B is won and B's rest is still owed
+    expect(o.sales.follow.map((f) => [f.id, f.over])).toEqual([['dF', 98], ['dC', 54], ['dB', 37], ['dA', 28]]);
+    expect(o.sales.overdue).toBe(4);
   });
 });

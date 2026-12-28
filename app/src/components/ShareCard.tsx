@@ -16,7 +16,7 @@ const pctIn = (s: string) => (s.trim() === '' ? NaN : Number(s.trim().replace(',
 
 /**
  * สัดส่วนรายได้ (% Contribution) in the deal panel (dash impl-note §4, mockups 05, 05b, 06): how this deal's
- * money is split between units, which the Dashboard's quarter and commission cards count. Not saved: 100%
+ * money is split between units, which the commission on สรุปผู้บริหาร counts. Not saved: 100%
  * to the ผู้รับผิดชอบ's unit (computed). Saved: the units with their %, what each got of the money received
  * and of the whole job (Forecast). Editing: a unit and a % per row, "เพิ่มหน่วยงาน", "แบ่งเท่ากัน", and
  * บันทึก only once it adds up to 100. Only for accounts that see commission; read-only without
@@ -54,7 +54,7 @@ export function ShareCard({ d }: { d: Deal }) {
       </section>
     );
   const sh = shareOf(ctx, d);
-  // what this job received, by unit, as the Dashboard counts it (contrib lineParts): a joint quotation's
+  // what this job received, by unit, as สรุปผู้บริหาร counts it (contrib lineParts): a joint quotation's
   // member company has no money of its own, its part of the header's comes through the parts hook (and its
   // whole job is its part of the quotation); a unit retired by the day money came in gets none of it
   // (ยังไม่ระบุหน่วยงาน)
@@ -203,7 +203,7 @@ export function ShareCard({ d }: { d: Deal }) {
   const by = sh.rec?.by ? `แก้ล่าสุดโดย ${sh.rec.by}${sh.rec.at ? ' · ' + isoTh(localDay(sh.rec.at)) : ''}` : '';
   return (
     <section className="dp-card sp-card" aria-labelledby="dp-share">
-      {head(editLink, `แบ่งให้ ${sh.lines.length} หน่วยงาน · รวม 100% · ใช้คิดยอดและค่าคอมมิชชั่นตามหน่วยงานใน Dashboard`)}
+      {head(editLink, `แบ่งให้ ${sh.lines.length} หน่วยงาน · รวม 100% · ใช้คิดยอดและค่าคอมมิชชั่นตามหน่วยงานในสรุปผู้บริหาร`)}
       <div className="sp-bar" role="img" aria-label={sh.lines.map((l) => `${ctx.units[l.u]?.n || 'ยังไม่ระบุหน่วยงาน'} ${l.p}%`).join(' · ')}>
         {sh.lines.map((l) => <i key={l.u || '-'} className={unitCls(ctx, l.u)} style={{ flex: `${l.p} 1 0` }} />)}
       </div>

@@ -1,6 +1,6 @@
 /**
  * The words and files of the money views (the Cashflow tab, the table's lens "เงินเข้าตามปี", the deal
- * panel's year line, the Dashboard's การรับเงิน): pure helpers over sales.ts cashLines / cashYear, so they
+ * panel's year line, การรับเงิน on สรุปผู้บริหาร): pure helpers over sales.ts cashLines / cashYear, so they
  * are unit-tested. No DOM.
  */
 import { TH_M, dmTh } from './format';
@@ -117,7 +117,7 @@ export function splitExample(lines: CashLine[]): { deal: Deal; total: number; n:
   return best;
 }
 
-/** การรับเงิน's choices (the Dashboard's filter) and the grey line under each. */
+/** การรับเงิน's choices (สรุปผู้บริหาร's filter) and the grey line under each. */
 export const PAY_TH: Record<Exclude<PayF, ''>, { label: string; desc: string }> = {
   got: { label: 'รับแล้ว', desc: 'นับตามวันที่รับเงิน' },
   owed: { label: 'ค้างรับ', desc: 'นับตามวันครบกำหนด' },
@@ -128,6 +128,17 @@ export const PAY_TH: Record<Exclude<PayF, ''>, { label: string; desc: string }> 
 export function payIn(lines: CashLine[], p: Exclude<PayF, ''>, r: Range) {
   const ls = lines.filter((l) => payMatch(l, p) && inRange(l.date, r));
   return { amt: ls.reduce((a, l) => a + l.amt, 0), n: ls.length, deals: new Set(ls.map((l) => l.deal.id)).size };
+}
+/** The money of a period or of การรับเงิน as a card: what it is ("รับเงินแล้วไตรมาส 3", "ค้างรับ"), how much, in how many
+ *  installments of how many jobs, when; `bad`: late money, in red. */
+export interface CashCard { label: string; amt: number; n: number; deals: number; when: string; bad: boolean }
+/** The money card of สรุปผู้บริหาร when a range is picked in ช่วงเวลา (`ranged`; `pick`: its quarter, 0 to 3, -1 another
+ *  range) or การรับเงิน is in use: the money by its own dates in the range, as the quarter strip counts it. null: neither
+ *  is, and the card is what the jobs have received in all. */
+export function cashCardOf(lines: CashLine[], pay: PayF, r: Range, ranged: boolean, pick: number): CashCard | null {
+  if (!pay && !ranged) return null;
+  const label = pay ? PAY_TH[pay].label : pick >= 0 ? `รับเงินแล้วไตรมาส ${pick + 1}` : 'รับเงินแล้วในช่วงนี้';
+  return { label, ...payIn(lines, pay || 'got', r), when: rangeTh(r), bad: pay === 'late' };
 }
 
 /**

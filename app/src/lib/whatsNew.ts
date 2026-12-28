@@ -16,6 +16,14 @@ export interface WnRound { id: string; date: string; items: WnItem[] }
 
 export const WHATS_NEW: WnRound[] = [
   {
+    // a second round of that day: the first was on the real site by then, so the menu says ใหม่ again
+    id: '2026-12-28b',
+    date: '2026-12-28',
+    items: [
+      { area: 'สรุปผู้บริหาร', title: 'รวม Dashboard เป็นหน้าเดียว', text: 'Dashboard ของ Sales Tracker รวมเข้ากับ สรุปผู้บริหาร หน้า ภาพรวมธุรกิจ แล้ว เหลือหน้าเดียว ดูงานทุกบริการ ขั้นตอนการขาย ผู้รับผิดชอบ ลูกค้ามาจากไหน งานที่ต้องติดตาม และเงินเข้ารายไตรมาสได้ในที่เดียว เลือกปีและใช้ตัวกรองแบบเดียวกับ Sales Tracker ได้ ค่าคอมมิชชั่นและค่าใช้จ่ายกดเปิดดูได้ท้ายหน้า ยอดเงินรวมใบเสนอราคาร่วมแล้ว ตัวเลขทุกจุดในหน้าจึงตรงกัน', to: 'exec' },
+    ],
+  },
+  {
     id: '2026-12-28',
     date: '2026-12-28',
     items: [

@@ -5,7 +5,7 @@ import { cashTotal, fmtMoney, type CashSum } from '../lib/sales';
 import { MONTHS_TH, Q_TH, compactBaht, moneyTicks } from '../lib/cashUi';
 
 /** The three parts of a bar, bottom up: received (brand), late (the reserved late colour), still to come
- *  (the light fill with a brand outline, as the Dashboard's money not received yet). */
+ *  (the light fill with a brand outline). */
 const PARTS: { k: 'got' | 'late' | 'wait'; label: string }[] = [
   { k: 'got', label: 'รับแล้ว' },
   { k: 'late', label: 'เลยกำหนด' },

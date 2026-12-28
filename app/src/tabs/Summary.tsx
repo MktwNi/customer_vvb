@@ -4,9 +4,7 @@ import { execSummary, type ExecChange, type ExecFollowUp, type ExecPeriodKind, t
 import { TH_M, dmTh, dow, fmtN, isoTh, money, todayISO } from '../lib/format';
 import { rangeTh } from '../lib/dateRange';
 import { Kpi, PageHead, SectionHead, Segmented, Status, type StatusKind } from '../components/ui';
-import { bizOverview } from '../lib/bizOverview';
-import { evData } from '../lib/evStore';
-import { BizPage } from './BizOverview';
+import { BizView } from './BizView';
 import type { ReactNode } from 'react';
 
 /** The two pages of สรุปผู้บริหาร: ภาพรวมธุรกิจ (every service, lib/bizOverview.ts) first, then the contacts and sales. */
@@ -63,33 +61,9 @@ export function Summary() {
   const [view, setView] = useState<SummaryView>(DEFAULT_VIEW);
   const [kind, setKind] = useState<ExecPeriodKind>(DEFAULT_PERIOD);
   const today = todayISO();
-  const canCs = e.can('cs.view'), canEv = e.can('ev.view');
   const s = useMemo(() => (view === 'sales' ? execSummary(e, kind, today, { year: ui.slYear }) : null), [e, view, kind, today, ui.slYear, v]);
-  const o = useMemo(
-    () => (view === 'biz'
-      ? bizOverview({
-        sales: e.sales,
-        projects: canCs ? e.projects().map((r) => ({ p: e.projectOf(r), deal: r.deal })) : [],
-        runs: canEv ? evData(e.ev, today).runs : [],
-      }, today, ui.slYear)
-      : null),
-    [e, view, today, ui.slYear, canCs, canEv, v],
-  );
   const pageSwitch = <Segmented value={view} label="หน้าสรุป" options={VIEWS} onChange={setView} />;
-  if (o) {
-    return (
-      <BizPage
-        o={o} today={today} canMoney={e.can('view.money')} pageSwitch={pageSwitch}
-        hidden={[!canCs && 'งานที่ปรึกษา', !canEv && 'คอร์สอบรม'].filter((x): x is string => !!x)}
-        onOpen={(a) => {
-          if (a.kind === 'deal') set({ deal: a.id });
-          else if (a.kind === 'project') go('consult', { csPage: 'list', csProj: a.id });
-          else go('event', { evPage: 'batches', evBatch: a.id, evTab: 'ov' });
-        }}
-        onGoLine={(k) => (k === 'consult' ? go('consult', { csPage: 'dash' }) : k === 'train' ? go('event', { evPage: 'dash' }) : go('track'))}
-      />
-    );
-  }
+  if (view === 'biz') return <BizView pageSwitch={pageSwitch} />;
   return (
     <SummaryPage
       s={s!} kind={kind} year={ui.slYear} today={today} canMoney={e.can('view.money')} pageSwitch={pageSwitch}

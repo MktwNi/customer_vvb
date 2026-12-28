@@ -15,7 +15,7 @@ import { FilterBar, sentence, type FVal } from '../components/FilterBar';
 import { CashChart, CashKey } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
-// joint quotations (package quotes, item 7): the same money as the Dashboard under a person filter; customers per company
+// joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
 import { customersOf, dealMoney, jobServices } from '../lib/sales';
 import { viewCashLines } from '../lib/joint';
 import { Check, Pop, Radio } from '../components/Pop';
@@ -151,7 +151,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const base = filterDeals(S, { year, money: 'cash' }, today);
   const deals = filterDeals(S, F, today);
   // a ผู้รับผิดชอบ / SOURCE / REFERRAL filter counts a joint quotation by the parts of its companies listed,
-  // as the Dashboard and the KPIs do (lib/joint viewCashLines)
+  // as สรุปผู้บริหาร and the KPIs do (lib/joint viewCashLines)
   const lines = viewCashLines(S, F, today, deals);
   const Y = cashYear(lines, year), K = cashKpis(Y, year, today), R = cashRecon(lines, year);
   const own = Object.values(S.deals).some((d) => d.year === year);

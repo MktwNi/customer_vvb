@@ -1,6 +1,6 @@
 /**
  * The screens agree (owner: "how many companies we worked for", the 10-company quotation closed once): for the
- * same tracker and the same filters, the ปิดงาน tab's line, its counter, the Dashboard's ทำงานให้ card, the
+ * same tracker and the same filters, the ปิดงาน tab's line, its counter, สรุปผู้บริหาร's ทำงานให้ card, the
  * export's menu line and the export's columns (their SUM in Excel) say the same numbers, and the money once.
  * Each screen's figure is read here the way the screen reads it (lib/workUi: its list and its words; the
  * engine's workTally and closedCsv), so a screen that drifted to a count of its own fails here.
@@ -8,8 +8,8 @@
 import { describe, expect, it } from 'vitest';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { DEAL_STAGE, basisDates, customersOf, filterDeals, followsPayer, jointAttr, jointOf, lastContactInfo, moneySum, normSalesFilter, stepOf, type SalesFilter, type SalesState } from './sales';
-import { liveCount, monthCounts, trackerFields, weekContacts } from './salesUi';
+import { DEAL_STAGE, basisDates, customersOf, filterDeals, followsPayer, jointAttr, jointOf, lastContactInfo, moneySum, normSalesFilter, stepContactDay, stepOf, type SalesFilter, type SalesState } from './sales';
+import { liveCount, monthCounts, trackerFields } from './salesUi';
 import { closeSummary, closedJoint, closedOrder, payerShort } from './joint';
 import { closedExportSub, closedLine, closedMeta, closedTabRows, jointCloseCount, lineText, workCardRows, workCardSub } from './workUi';
 import { IDS, PAYER, T, b82, none, world, yes10 } from './work.fixture';
@@ -33,7 +33,7 @@ function sheet(text: string) {
   return { head, rows, sum: (k: string) => rows.reduce((a, r) => a + (Number(r[col(k)]) || 0), 0), cell: (i: number, k: string) => rows[i][col(k)] };
 }
 type Fx = Omit<SalesFilter, 'year'>;
-/** Every screen's figures for tracker `e` and the filters `F` (the table's, the ปิดงาน tab's and the Dashboard's
+/** Every screen's figures for tracker `e` and the filters `F` (the table's, the ปิดงาน tab's and สรุปผู้บริหาร's
  *  rows are each one: the same filters picked on both). */
 function screens(e: GccEngine, F: Fx = {}) {
   const S = e.sales, Fy = normSalesFilter({ year: '2569', ...F }), attr = jointAttr(Fy);
@@ -42,8 +42,8 @@ function screens(e: GccEngine, F: Fx = {}) {
   const t = e.workTally(rows, { attr }), m = moneySum(S, rows, attr);
   // its tab's counter (Sales: closedN, the year without filters)
   const counter = e.workTally(closedTabRows(S, { year: '2569' }, T)).jobs;
-  // the Dashboard's card (tabs/SalesDash.tsx)
-  const card = e.workTally(workCardRows(S, Fy, T), { attr }).worked;
+  // สรุปผู้บริหาร's card (tabs/BizView.tsx)
+  const card = e.workTally(workCardRows(S, Fy, T), { attr: true }).worked;
   // the export (⋯ on the ปิดงาน tab: its menu line and the file)
   const csv = sheet(e.closedCsv(rows, attr));
   return { t, m, rows, counter, card, csv, line: lineText(closedLine(t, { fc: m.fc, ac: m.ac })), meta: closedMeta(t, ''), menu: closedExportSub(e.workTally(rows, { attr })) };
@@ -59,7 +59,7 @@ const agree = (x: ReturnType<typeof screens>) => {
   expect(x.menu).toBe(`${x.t.jobs} งาน · ทำงานให้ ${x.t.worked} บริษัท · ตามตัวกรองของแท็บนี้`);
 };
 
-describe('the ปิดงาน line, its counter, the Dashboard card and the export say the same', () => {
+describe('the ปิดงาน line, its counter, สรุปผู้บริหาร\'s card and the export say the same', () => {
   it('10 YES / 8 YES + 2 NO / no company results: 6 jobs and 13 / 11 / 3 companies everywhere; the money once', () => {
     for (const [s, worked, lost, noResult] of [[yes10(), 13, 2, 0], [b82(), 11, 4, 0], [none(), 3, 2, 10]] as const) {
       const x = screens(eng(s));
@@ -199,31 +199,31 @@ describe('the ปิดงาน tab\'s filter popovers count jobs, as its line 
   });
 });
 
-describe('a joint quotation\'s companies given the payer\'s result at closing are not contacts (review: +10 "การติดต่อสัปดาห์นี้")', () => {
-  it('closing fills 10 results on the payer\'s day: the week\'s contacts, each company\'s last contact and the มีการติดต่อ range stay as they were', () => {
+describe('a joint quotation\'s companies given the payer\'s result at closing are not contacts (review: ten more contacts that day)', () => {
+  it('closing fills 10 results on the payer\'s day: the day\'s contacts, each company\'s last contact and the มีการติดต่อ range stay as they were', () => {
     // the payer said YES this week (Mon 12 Oct), the companies have no result yet
     const s = world({ closed: false });
     s.steps['h/CLOSED DEAL'] = { d: T, n: 'YES' };
     s.steps['m1/CALL1'] = { d: '2026-09-20', n: 'โทรคุยแล้ว' };
-    const e = eng(s), ids = new Set(Object.keys(e.sales.deals));
-    const before = weekContacts(e.sales, ids, T), last = lastContactInfo(e.sales, e.sales.deals.m1, T);
+    const e = eng(s), ids = Object.keys(e.sales.deals);
+    // the jobs a person contacted on a day, by their steps
+    const on = (day: string) => ids.filter((id) => Object.keys(e.sales.steps).some((k) => k.startsWith(id + '/') && stepContactDay(e.sales, id, k.slice(id.length + 1)) === day));
+    const before = on(T), last = lastContactInfo(e.sales, e.sales.deals.m1, T);
     expect(e.closeJoint('h')).toBe(11);
     // the fill: YES on the payer's day for all 10
     expect(IDS.every((id) => followsPayer(e.sales, id) && stepOf(e.sales, id, DEAL_STAGE).d === T)).toBe(true);
-    const after = weekContacts(e.sales, ids, T);
-    expect(after.perDay).toEqual(before.perDay);
-    expect(after.perDay[T]).toBe(1); // the payer's own result, recorded by a person
+    expect(on(T)).toEqual(before);
+    expect(before).toEqual(['h']); // the payer's own result, recorded by a person
     expect(lastContactInfo(e.sales, e.sales.deals.m1, T)).toEqual(last);
     expect(basisDates(e.sales, e.sales.deals.m1, 'contact', T).map((x) => x.d)).toEqual(['2026-09-20']);
     // it still dates the result (ได้ผลการขาย)
     expect(basisDates(e.sales, e.sales.deals.m1, 'result', T).map((x) => x.d)).toEqual([T]);
     // a result of the company's own (another day, or not the payer's) is a contact as before
-    // (Monday 5 Oct: the same day of last week)
+    const was = on('2026-10-05');
     e.sales.steps['m2/CLOSED DEAL'] = { d: '2026-10-05', n: 'YES' };
     e.sales.steps['m3/CLOSED DEAL'] = { d: T, n: 'NO' };
     expect([followsPayer(e.sales, 'm2'), followsPayer(e.sales, 'm3'), followsPayer(e.sales, 'h'), followsPayer(e.sales, 'c1')]).toEqual([false, false, false, false]);
-    const own = weekContacts(e.sales, ids, T);
-    expect([own.perDay, own.lastWeek]).toEqual([{ [T]: 2 }, after.lastWeek + 1]);
+    expect([on(T).sort(), on('2026-10-05').filter((id) => !was.includes(id))]).toEqual([['h', 'm3'], ['m2']]);
     expect(lastContactInfo(e.sales, e.sales.deals.m2, T)).toMatchObject({ date: '2026-10-05', from: 'CLOSE' }); // CLOSED DEAL, as its step shows
   });
 });

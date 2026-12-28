@@ -1,6 +1,6 @@
 /**
  * Joint quotations (package quotes, item 7): the roles a deal can have, the money counted once (on the
- * header) across the KPIs, the sections, the Dashboard, Cashflow and the closed tab, customers counted per
+ * header) across the KPIs, the sections, สรุปผู้บริหาร, Cashflow and the closed tab, customers counted per
  * member, the header's money apportioned to the members' people by their parts (an equal split by default,
  * none for a company that withdrew), and the screens' helpers (lib/joint.ts). One demo world: the CFP of
  * มจพ for four companies (mockups 09–15), Mon 12 Oct 2569.
@@ -173,7 +173,7 @@ describe('money counted once, customers per member', () => {
     expect(receivedIn(s, all(s), { from: '2026-01-01', to: '2026-12-31' }, T)).toBe(642000);
     expect(owedIn(s, all(s), { from: '2026-01-01', to: '2026-12-31' }, T)).toBe(642000);
     expect(payDue(s, all(s), '', '2026-12-31', T).map((x) => [x.deal.id, x.line.stage])).toEqual([['h', 'PAY2']]);
-    // KPI = Cashflow = the Dashboard's money: one figure
+    // KPI = Cashflow = สรุปผู้บริหาร's money: one figure
     const st = salesStats(s, all(s), T), Y = cashYear(lines, '2569');
     expect(st.actual).toBe(642000);
     expect(Y.totals.got).toBe(st.actual);
@@ -218,7 +218,7 @@ describe('under a ผู้รับผิดชอบ / SOURCE / REFERRAL filte
     const F = normSalesFilter({ year: '2569', ...f });
     return { F, list: filterDeals(s, F, T), attr: jointAttr(F) };
   };
-  it('a person\'s filtered figures equal that person\'s row of the unfiltered summary (the Dashboard and the KPIs)', () => {
+  it('a person\'s filtered figures equal that person\'s row of the unfiltered summary (สรุปผู้บริหาร and the KPIs)', () => {
     const s = world({ yes: true, plan: true, paid1: true, shares: [{ share: 500000 }] });
     s.deals.b3.referral = 'งานสัมมนา';
     const st0 = salesStats(s, all(s), T);
@@ -247,7 +247,7 @@ describe('under a ผู้รับผิดชอบ / SOURCE / REFERRAL filte
     const ref = view(s, { referral: { v: ['งานสัมมนา'] } });
     expect(salesStats(s, ref.list, T, ref.attr).forecast).toBe(st0.byReferral['งานสัมมนา'].forecast);
   });
-  it('the other money of the view follows: ค้างรับ, received / owed in a range, the section and closed sums, the Dashboard\'s Cashflow lines', () => {
+  it('the other money of the view follows: ค้างรับ, received / owed in a range, the section and closed sums, สรุปผู้บริหาร\'s Cashflow lines', () => {
     const s = world({ yes: true, plan: true, paid1: true });
     const { list } = view(s, { resp: { v: ['คุณบี'] } });
     const yr = { from: '2026-01-01', to: '2026-12-31' };
@@ -542,12 +542,12 @@ describe('sync: the two records', () => {
 
 // ------------------------------------------------------------------ the second review's findings
 
-describe('review 2: the Cashflow tab counts a joint quotation as the Dashboard does', () => {
-  // the tab's filter (tabs/SalesCash CashView) and the Dashboard's money of the period (tabs/SalesDash)
+describe('review 2: the Cashflow tab counts a joint quotation as สรุปผู้บริหาร does', () => {
+  // the tab's filter (tabs/SalesCash CashView) and สรุปผู้บริหาร's money of the period (tabs/BizView)
   const tab = (_s: SalesState, f: Omit<SalesFilterIn, 'year'>) => normSalesFilter({ year: '2569', ...f, money: 'cash' });
-  const dash = (s: SalesState, F: SalesFilterIn) => jointCashLines(s, filterDeals(s, { ...F, date: null, pay: undefined, money: 'cash' }, T), T, jointAttr(F));
+  const dash = (s: SalesState, F: SalesFilterIn) => jointCashLines(s, filterDeals(s, { ...F, date: null, pay: undefined, money: 'cash' }, T), T, true);
   const sum = (ls: { amt: number }[]) => ls.reduce((a, l) => a + l.amt, 0);
-  it('under a ผู้รับผิดชอบ filter: the tab\'s money equals the Dashboard\'s and that person\'s row of สรุปยอดตามผู้รับผิดชอบ', () => {
+  it('under a ผู้รับผิดชอบ filter: the tab\'s money equals สรุปผู้บริหาร\'s and that person\'s row of สรุปยอดตามผู้รับผิดชอบ', () => {
     const s = world({ yes: true, plan: true, paid1: true });
     delete s.deals.p1; // (not won: no money in Cashflow, but a Forecast in หมิว's row)
     const st0 = salesStats(s, all(s), T);

@@ -1,0 +1,353 @@
+/**
+ * สรุปผู้บริหาร › ภาพรวมธุรกิจ as markup: the one page that took the Sales Tracker's Dashboard in (owner, Dec 2569: "อยากให้มี
+ * แค่หน้าเดียว ... อะไรเหมือนกันก็รวมกัน"). A made-up team (Company A to P, no real names or amounts), its figures worked out by
+ * hand from the fixture below; the counting itself is lib/bizOverview.test.ts's. No DOM here: the page is rendered with
+ * react-dom/server, its buttons are reached through the element tree.
+ */
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppProvider } from '../state';
+import { BizPage, type BizPageProps } from './BizOverview';
+import { BizView } from './BizView';
+import { Sales } from './Sales';
+import { Fold, QuarterStrip } from '../components/DashCash';
+import { bizOverview } from '../lib/bizOverview';
+import { cashCardOf } from '../lib/cashUi';
+import { cashYear, emptySales, jointCashLines, newDeal, type Deal, type PayLine, type SalesFilterIn, type SalesState } from '../lib/sales';
+import { GccEngine } from '../lib/engine';
+import { memoryStore } from '../lib/storage';
+import type { CapId } from '../lib/caps';
+import type { Built, Company, Task } from '../lib/types';
+
+/** A rendered element; its props are read by the tests (any shape). */
+type El<P = any> = ReactElement<P>;
+
+const TODAY = '2026-12-08'; // in the fourth quarter of 2569
+const YEAR = '2569';
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(`${TODAY}T05:00:00Z`));
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+/**
+ * The tracker of 2569. A is being sold (85,800). B is won, 43,680 of its 62,400 received on 1 Nov, the rest without a plan.
+ * L is lost (30,000), N closed without a result. A joint quotation paid by Company P, 90,000 received on 20 Nov, for J1
+ * (60,000 of it), J2 (the rest) and J3, which withdrew. So 7 jobs: 1 being sold, 1 under way, 2 done, 3 lost.
+ */
+function tracker(): SalesState {
+  const s = emptySales();
+  const deal = (id: string, p: Partial<Deal> & { client: string }, steps: Record<string, [string, string?]> = {}) => {
+    s.deals[id] = newDeal({ id, year: YEAR, section: 'Partner', order: Object.keys(s.deals).length, ...p }, 'ทดสอบ', '2026-09-01T05:00:00.000Z');
+    for (const [k, [d, n = '']] of Object.entries(steps)) s.steps[`${id}/${k}`] = { d, n };
+  };
+  const shut = { jobStatus: 'closed' as const, closedDate: '2026-11-25' };
+  deal('dA', { client: 'Company A', gid: 101, service: ['VVB-CFO'], resp: 'คนที่หนึ่ง', source: ['Event'], forecast: 85800 }, { CONTACT: ['2026-11-01'], QUOTATION: ['2026-11-10'] });
+  deal('dB', { client: 'Company B', gid: 102, service: ['VVB-CFO'], resp: 'คนที่หนึ่ง', source: ['TGO'], forecast: 62400, actual: 43680 }, { 'CLOSED DEAL': ['2026-10-25', 'YES'], PAY1: ['2026-11-01', 'รับชำระแล้ว'] });
+  deal('dL', { client: 'Company L', service: ['CFP'], resp: 'คนที่สอง', source: ['Event'], forecast: 30000, ...shut }, { 'CLOSED DEAL': ['2026-11-02', 'NO'] });
+  deal('dN', { client: 'Company N', service: ['CFP'], resp: 'คนที่สอง', ...shut }, { CONTACT: ['2026-11-02'] });
+  deal('h', { client: 'Company P', service: ['VVB-CFP'], resp: 'คนที่หนึ่ง', forecast: 90000, actual: 90000, ...shut }, { QUOTATION: ['2026-10-01', 'QT-2569-001'], 'CLOSED DEAL': ['2026-10-20', 'YES'], PAY1: ['2026-11-20', 'รับชำระแล้ว'] });
+  const at = '2026-10-01T03:00:00.000Z';
+  s.jqt = { h: { title: 'CFP Company P', at, by: 'ทดสอบ' } };
+  s.jqm = {};
+  for (const [id, share, resp, res] of [['j1', 60000, 'คนที่หนึ่ง', 'YES'], ['j2', null, 'คนที่สอง', 'YES'], ['j3', null, 'คนที่สอง', 'NO']] as const) {
+    deal(id, { client: `Company ${id.toUpperCase()}`, resp, source: ['Event'], ...shut }, { 'CLOSED DEAL': ['2026-10-20', res] });
+    s.jqm[`h/${id}`] = { share, pct: null, at, by: 'ทดสอบ' };
+  }
+  return s;
+}
+const biz = (sales: SalesState, F: Omit<SalesFilterIn, 'year'> = {}) => bizOverview({ sales, projects: [], runs: [] }, TODAY, { ...F, year: YEAR });
+
+/** The page's props for the made-up team, with the handlers as spies. */
+function props(o: Partial<BizPageProps> = {}) {
+  const spies = { onOpen: vi.fn(), onCompany: vi.fn(), onGoLine: vi.fn(), onPlan: vi.fn(), onFollow: vi.fn() };
+  const p: BizPageProps = {
+    o: biz(tracker()), today: TODAY, covers: 'ทุกบริการ ทั้งปี 2569', canMoney: true, hidden: [],
+    worked: { n: 3, sub: 'ได้งานและปิดงานแล้ว' }, ranged: false, next: [], proved: null, ...spies, ...o,
+  };
+  return { p, spies };
+}
+/** The page as text markup: React's separators between adjacent text pieces removed. */
+const html = (el: El) => renderToStaticMarkup(el).replace(/<!-- -->/g, '');
+/** Its words alone, a space at every tag. */
+const words = (page: string) => page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const page = (o: Partial<BizPageProps> = {}) => html(<BizPage {...props(o).p} />);
+
+/** The value of a card of the KPI row, and of a cell of the steps or the quarters, by its words. */
+const kpi = (h: string, label: string) => new RegExp(`<span class="kpi-l">${label.replace(/[()]/g, '\\$&')}</span><span class="kpi-v[^"]*">(.*?)</span>(?:<span class="kpi-f">|</div>)`).exec(h)?.[1].replace(/<[^>]+>/g, '');
+const cell = (h: string, label: string) => new RegExp(`<span class="bz-st-l">${label}</span><b class="num[^"]*">(.*?)</b>`).exec(h)?.[1];
+const n = (x: string | undefined) => +(x || '').replace(/[^\d]/g, '');
+
+/** Every element of the page, its own small parts opened too (a part without state is a plain function of its props). */
+function walk(node: unknown, visit: (el: El) => void): void {
+  if (Array.isArray(node)) return node.forEach((x) => walk(x, visit));
+  if (!isValidElement(node)) return;
+  const el = node as El;
+  if (typeof el.type === 'function') return walk((el.type as (p: unknown) => ReactNode)(el.props), visit);
+  visit(el);
+  for (const v of Object.values(el.props as Record<string, unknown>)) walk(v, visit);
+}
+const text = (node: ReactNode): string => (Array.isArray(node) ? node.map(text).join('') : isValidElement(node) ? text((node as El).props.children) : typeof node === 'string' || typeof node === 'number' ? String(node) : '');
+/** Press the button that says `label` (the one of a section, when several do). */
+function press(root: ReactNode, label: string, section?: string) {
+  let at = root;
+  if (section) walk(root, (el) => el.type === 'section' && el.props['aria-labelledby'] === section && (at = el));
+  const hits: El[] = [];
+  walk(at, (el) => el.type === 'button' && text(el.props.children) === label && hits.push(el));
+  expect(hits.length, `button "${label}"`).toBe(1);
+  hits[0].props.onClick();
+}
+
+const co = (id: number, name: string) => ({ id, name, cfoSt: 'none', days: null, giDays: null, fl: {}, code: '', hay: name }) as unknown as Company;
+/** A GccEngine holding the made-up tracker; `caps`: only these capabilities (left out: every one). */
+function engine(caps?: CapId[], sales = tracker(), tasks: Task[] = []) {
+  const e = new GccEngine();
+  e.B = { byId: new Map([co(101, 'Company A'), co(102, 'Company B')].map((c) => [c.id, c])), alias: new Map() } as unknown as Built;
+  e.sales = sales;
+  e.crm = { stages: {}, notes: {}, tasks, watch: [], owners: {}, team: [], log: {} };
+  e.store = memoryStore();
+  e.can = (k: CapId) => !caps || caps.includes(k);
+  return e;
+}
+const routed = (e: GccEngine) => html(<AppProvider engine={e}><BizView /></AppProvider>);
+
+describe('one set of figures', () => {
+  const h = () => routed(engine());
+
+  it('says the same money received in the key figures, the lines, the steps, the people and the quarters', () => {
+    // B's 43,680 and the joint quotation's 90,000, counted once
+    expect(kpi(h(), 'รับเงินแล้ว (Actual, บาท)')).toBe('133,680');
+    const o = biz(tracker());
+    expect([o.lines.reduce((a, l) => a + l.ac, 0), o.stages.reduce((a, g) => a + g.ac, 0), o.sales.people.reduce((a, p) => a + p.ac, 0)]).toEqual([133680, 133680, 133680]);
+    expect(words(h())).toContain('ขั้นที่ 5 ชำระเงิน 3 รับแล้ว 133,680');
+    expect([cell(h(), 'ไตรมาส 4'), cell(h(), 'ทั้งปี 2569')]).toEqual(['133,680', '133,680']);
+    expect([cell(h(), 'ไตรมาส 1'), cell(h(), 'ไตรมาส 2'), cell(h(), 'ไตรมาส 3')]).toEqual(['—', '—', '—']);
+  });
+
+  it('counts each job in one state: the lines and the steps come to the total', () => {
+    expect(kpi(h(), 'งานทั้งหมดปี 2569')).toBe('7งาน');
+    expect(words(h())).toContain('เสนอขาย 1 · กำลังทำ 1 เสร็จแล้ว 2 · ไม่ได้งาน 3');
+    const steps = ['ติดต่อประสานงาน', 'ส่งใบเสนอราคา', 'ติดตามผล', 'ได้งาน รอชำระเงิน', 'ชำระเงิน', 'ไม่ได้งาน'].map((l) => n(cell(h(), l)));
+    expect(steps).toEqual([0, 1, 0, 0, 3, 3]);
+    // the payer of a joint quotation is not a job: its companies are
+    expect(words(h())).toMatch(/งานทวนสอบ \(VVB\) 5 เคส เสนอขาย 1 กำลังทำ 1 เสร็จแล้ว 2 ไม่ได้งาน 1/);
+    expect(words(h())).toMatch(/งานที่ปรึกษา 2 งาน เสนอขาย 0 กำลังทำ 0 เสร็จแล้ว 0 ไม่ได้งาน 2/);
+  });
+
+  it('says in words what a percentage is of, and how a lost job ended', () => {
+    // won: B, J1, J2; lost: L, J3. N was closed without a result: lost, but in no win rate
+    expect(kpi(h(), 'ปิดการขายได้')).toBe('3งาน');
+    expect(words(h())).toContain('Win rate 60% จาก 5 งานที่รู้ผล');
+    expect(words(h())).toContain('คิดเป็น 88% ของงานที่ได้ Forecast งานที่ได้ 152,400');
+    expect(words(h())).toContain('ไม่ไปต่อ ไม่ได้งาน 3 ปิดโดยไม่ระบุผล 1');
+  });
+
+  it('writes nothing and calls no network', () => {
+    const net = vi.fn();
+    vi.stubGlobal('fetch', net);
+    const e = engine(), before = structuredClone({ crm: e.crm, sales: e.sales });
+    routed(e);
+    expect(net).not.toHaveBeenCalled();
+    expect(structuredClone({ crm: e.crm, sales: e.sales })).toEqual(before);
+  });
+});
+
+describe('what an account may see', () => {
+  it('without ดูยอดเงิน: no amount, no money row and no การรับเงิน filter; the companies worked for instead', () => {
+    const h = routed(engine(['view.sales', 'cs.view', 'ev.view', 'view.cash', 'view.exp', 'view.comm']));
+    for (const w of ['Forecast', 'Actual', 'บาท', 'เงินเข้ารายไตรมาส', 'ค่าคอมมิชชั่น', 'ค่าใช้จ่าย', 'การรับเงิน', '133,680', '43,680', '85,800']) expect(h, w).not.toContain(w);
+    // J1 and J2, won and closed; B's job is still open
+    expect(kpi(h, 'ทำงานให้แล้ว')).toBe('2บริษัท');
+    expect(h.match(/ทำงานให้แล้ว/g)).toHaveLength(1);
+    expect(words(h)).toContain('ผู้รับผิดชอบ ปิดการขายได้ คนที่หนึ่ง 2 งาน จากทั้งหมด 3 งาน');
+  });
+
+  it('opens the commission row to ดูค่าคอมมิชชั่น and the expenses row to ดูค่าใช้จ่าย, both closed at first', () => {
+    const base: CapId[] = ['view.sales', 'view.money', 'cs.view', 'ev.view'];
+    const rows = (caps: CapId[]) => {
+      const h = routed(engine([...base, ...caps]));
+      expect(h).not.toContain('bz-fold-b');
+      return [...h.matchAll(/<button type="button" class="bz-fold-h hv" aria-expanded="false"[^>]*><span class="bz-fold-t"><span[^>]*>(.*?)<\/span>/g)].map((m) => m[1]);
+    };
+    expect(rows([])).toEqual([]);
+    expect(rows(['view.comm'])).toEqual(['ค่าคอมมิชชั่นและสัดส่วนรายได้']);
+    expect(rows(['view.exp'])).toEqual(['ค่าใช้จ่ายและคงเหลือ']);
+    expect(rows(['view.comm', 'view.exp'])).toEqual(['ค่าคอมมิชชั่นและสัดส่วนรายได้', 'ค่าใช้จ่ายและคงเหลือ']);
+  });
+
+  it('says what it left out for an account that may not see งานที่ปรึกษา or คอร์สอบรม', () => {
+    expect(words(routed(engine(['view.sales'])))).toContain('นับจาก Sales Tracker แต่ละงานนับครั้งเดียว · บัญชีนี้ยังไม่มีสิทธิ์ดูงานที่ปรึกษาและคอร์สอบรม จึงไม่ได้นับ');
+    expect(words(routed(engine(['view.sales', 'cs.view'])))).toContain('นับจาก Sales Tracker และงานที่ปรึกษา แต่ละงานนับครั้งเดียว · บัญชีนี้ยังไม่มีสิทธิ์ดูคอร์สอบรม จึงไม่ได้นับ');
+    expect(words(routed(engine()))).toContain('นับจาก Sales Tracker งานที่ปรึกษา และคอร์สอบรม แต่ละงานนับครั้งเดียว ใบเสนอราคาร่วม');
+    expect(routed(engine())).not.toContain('ยังไม่มีสิทธิ์');
+  });
+
+  it('offers to set a payment plan, and Cashflow, to those who may', () => {
+    const all = routed(engine());
+    expect(words(all)).toContain('ยังไม่กำหนดวันรับ 18,720 บาท Company B ได้งานแล้วแต่ยังไม่ตั้งแผนชำระ ตั้งแผนชำระ');
+    expect(all).toContain('ดูรายงวดใน Cashflow');
+    const read = routed(engine(['view.sales', 'view.money']));
+    expect(words(read)).toContain('ยังไม่กำหนดวันรับ 18,720 บาท');
+    expect(read).not.toContain('>ตั้งแผนชำระ</button>');
+    expect(read).not.toContain('ดูรายงวดใน Cashflow');
+  });
+});
+
+describe('with a filter', () => {
+  it('names it: the jobs of the tracker that pass, a line without any, and what the figures cover', () => {
+    const h = page({ o: biz(tracker(), { resp: { v: ['คนที่สอง'] } }), covers: 'งานใน Sales Tracker ตามตัวกรอง ทั้งปี 2569' });
+    // L, N, J2 (30,000 of the joint quotation) and J3
+    expect(kpi(h, 'งานทั้งหมดตามตัวกรอง')).toBe('4งาน');
+    expect(kpi(h, 'รับเงินแล้ว (Actual, บาท)')).toBe('30,000');
+    expect(h).toContain('ไม่มีงานตามตัวกรอง');
+    expect(words(h)).toContain('ใช้ตัวกรองอยู่ จึงนับเฉพาะงานใน Sales Tracker ที่ตรงตัวกรอง');
+    expect(page()).not.toContain('ตามตัวกรอง');
+    expect(words(page())).toContain('ใบเสนอราคาร่วมนับเงินครั้งเดียวแล้วแบ่งให้แต่ละบริษัท');
+  });
+
+  it('การรับเงิน puts that money in the money card, a late one in red', () => {
+    const late = page({ paid: { label: 'เลยกำหนด', amt: 12500, n: 2, deals: 1, when: 'ทั้งปี 2569', bad: true } });
+    expect(kpi(late, 'เลยกำหนด (บาท)')).toBe('12,500');
+    expect(late).toContain('<span class="bz-bad">12,500</span>');
+    expect(words(late)).toContain('2 งวด จาก 1 งาน ทั้งปี 2569');
+    expect(late).not.toContain('รับเงินแล้ว (Actual');
+    const none = page({ paid: { label: 'เลยกำหนด', amt: 0, n: 0, deals: 0, when: 'ทั้งปี 2569', bad: true } });
+    expect(kpi(none, 'เลยกำหนด (บาท)')).toBe('—');
+    expect(words(none)).toContain('ไม่มีงวดในช่วงนี้ ทั้งปี 2569');
+    // the companies worked for do not follow การรับเงิน: not said beside jobs that do
+    expect(page({ worked: null })).not.toContain('ทำงานให้แล้ว');
+  });
+
+  it('in a period the money card is what came in in it, the quarter strip\'s own figure', () => {
+    const s = tracker(), lines = jointCashLines(s, Object.values(s.deals), TODAY, true);
+    const q4 = { from: '2026-10-01', to: '2026-12-31' }, q3 = { from: '2026-07-01', to: '2026-09-30' };
+    // B's payment and the joint quotation's one payment
+    expect(cashCardOf(lines, '', q4, true, 3)).toEqual({ label: 'รับเงินแล้วไตรมาส 4', amt: cashYear(lines, YEAR).quarters[3].got, n: 2, deals: 2, when: 'ต.ค. – ธ.ค. 2569', bad: false });
+    expect(cashCardOf(lines, '', q3, true, 2)).toMatchObject({ label: 'รับเงินแล้วไตรมาส 3', amt: 0, n: 0 });
+    expect(cashCardOf(lines, '', { from: '2026-11-01', to: '2026-11-15' }, true, -1)).toMatchObject({ label: 'รับเงินแล้วในช่วงนี้', amt: 43680, n: 1, deals: 1 });
+    // การรับเงิน in use says its own word; neither: the card is what the jobs received in all
+    expect(cashCardOf(lines, 'late', q4, true, 3)).toMatchObject({ label: 'เลยกำหนด', amt: 0, bad: true });
+    expect(cashCardOf(lines, '', q4, false, -1)).toBeNull();
+    const h = page({ paid: cashCardOf(lines, '', q4, true, 3), ranged: true });
+    expect(kpi(h, 'รับเงินแล้วไตรมาส 4 (บาท)')).toBe('133,680');
+    expect(h).toContain('ไม่ใช่เฉพาะช่วงที่เลือก');
+    expect(page()).not.toContain('ไม่ใช่เฉพาะช่วงที่เลือก');
+  });
+
+  it('in a period, the companies worked for are those whose job closed in it, and it says so', () => {
+    expect(words(page())).toContain('ทำงานให้แล้ว 3 บริษัท ');
+    expect(page()).not.toContain('ปิดในช่วงนี้');
+    expect(words(page({ worked: { n: 1, sub: 'ปิดงานในไตรมาส 4' }, ranged: true }))).toContain('ทำงานให้แล้ว 1 บริษัท (ปิดในช่วงนี้)');
+  });
+});
+
+describe('the names and the links open what they say', () => {
+  const next = [{ id: 't1', gid: 108, name: 'Company Q', kind: 'โทร', day: TODAY, time: '10:00' }];
+  const make = (o: Partial<BizPageProps> = {}) => {
+    const { p, spies } = props({ next, ...o });
+    return { root: BizPage(p), spies };
+  };
+
+  it('a job by its name, wherever it is listed', () => {
+    const { root, spies } = make();
+    press(root, 'Company B', 'bz-l-verify'); // under way
+    press(root, 'Company J1', 'bz-p-h'); // the latest wins
+    press(root, 'Company A', 'bz-f-h'); // to follow up
+    expect(spies.onOpen.mock.calls.map(([a]) => a)).toEqual([{ kind: 'deal', id: 'dB' }, { kind: 'deal', id: 'j1' }, { kind: 'deal', id: 'dA' }]);
+  });
+
+  it('the next appointment opens its company, today said in words, and the link the plan', () => {
+    const { root, spies } = make();
+    expect(words(html(<>{root}</>))).toContain('นัดถัดไป เปิดแผนติดต่อ Company Q วันนี้ โทร · 10:00');
+    press(root, 'Company Q', 'bz-f-h');
+    press(root, 'เปิดแผนติดต่อ');
+    expect(spies.onCompany.mock.calls).toEqual([[108]]);
+    expect(spies.onPlan).toHaveBeenCalledTimes(1);
+    expect(words(page())).toContain('นัดถัดไป เปิดแผนติดต่อ ยังไม่มีนัด');
+  });
+
+  it('each line its own system: VVB is a site of its own, บริการอื่น the Sales Tracker', () => {
+    const s = tracker();
+    s.deals.dA.service = [];
+    const { root, spies } = make({ o: biz(s) });
+    press(root, 'เปิดงานที่ปรึกษา');
+    press(root, 'เปิดคอร์สอบรม');
+    press(root, 'เปิด Sales Tracker', 'bz-l-other');
+    expect(spies.onGoLine.mock.calls).toEqual([['consult'], ['train'], ['other']]);
+    expect(html(<>{root}</>)).toMatch(/<a class="lnk" href="https:[^"]+" target="_blank" rel="noopener noreferrer">เปิดระบบงาน VVB<\/a>/);
+  });
+
+  it('what to follow up: three rows, the rest in the Sales Tracker, on the overdue ones when more than three are', () => {
+    // A (last contacted on 10 Nov) and B (on 1 Nov) are overdue; five jobs more, called yesterday (not) or in November (overdue)
+    const more = (day: string) => {
+      const s = tracker();
+      for (let i = 1; i <= 5; i++) {
+        s.deals['x' + i] = newDeal({ id: 'x' + i, year: YEAR, section: 'Partner', order: 60 + i, client: `Company X${i}` }, 'ทดสอบ', `${day}T05:00:00.000Z`);
+        s.steps[`x${i}/CONTACT`] = { d: day, n: '' };
+      }
+      return biz(s);
+    };
+    const now = make({ o: more('2026-12-07') });
+    expect(words(html(<>{now.root}</>))).toContain('ต้องติดตาม ค้าง 2 จาก 7 งาน');
+    press(now.root, 'ดูอีก 4 งานใน Sales Tracker');
+    const old = make({ o: more('2026-11-05') });
+    expect(words(html(<>{old.root}</>))).toContain('ต้องติดตาม ค้าง 7 จาก 7 งาน');
+    press(old.root, 'ดูอีก 4 งานใน Sales Tracker');
+    expect([now.spies.onFollow.mock.calls, old.spies.onFollow.mock.calls]).toEqual([[[false]], [[true]]]);
+    expect(page()).not.toContain('ดูอีก');
+  });
+});
+
+describe('the money by quarter', () => {
+  const pay = (p: Partial<PayLine>): PayLine => ({ amt: null, pct: null, due: '', rel: null, how: 'transfer', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: '', by: '', ...p });
+  /** B with a plan: 20,000 late since 30 Nov, 22,400 due in the first quarter of 2570. */
+  const planned = () => {
+    const s = tracker();
+    s.deals.dB.actual = 20000;
+    s.pays = { 'dB/PAY1': pay({ amt: 20000, due: '2026-11-01', rcv: '2026-11-01', got: 20000 }), 'dB/PAY2': pay({ amt: 20000, due: '2026-11-30' }), 'dB/PAY3': pay({ amt: 22400, due: '2027-01-31' }) };
+    return s;
+  };
+  const strip = (s: SalesState, o: Partial<Parameters<typeof QuarterStrip>[0]> = {}) => {
+    const Y = cashYear(jointCashLines(s, Object.values(s.deals), TODAY, true), YEAR);
+    return html(<QuarterStrip Y={Y} year={YEAR} now={3} pick={-1} onPlan={() => {}} canPlan {...o} />);
+  };
+
+  it('a quarter: what came in, what is owed in it, and the late part in red', () => {
+    const h = strip(planned());
+    expect(cell(h, 'ไตรมาส 4')).toBe('110,000');
+    expect(words(h)).toContain('ไตรมาส 4 110,000 ค้างรับ 20,000 เลยกำหนด 20,000');
+    expect(h).toContain('<span class="num t-sec bz-bad">เลยกำหนด 20,000</span>');
+    // the installment of 2570 is not in this year's
+    expect(words(h)).toContain('ทั้งปี 2569 110,000 ค้างรับ 20,000');
+    expect(h).not.toContain('ยังไม่กำหนดวันรับ');
+  });
+
+  it('names the quarter we are in, or the one picked in ช่วงเวลา', () => {
+    expect(words(strip(planned()))).toMatch(/\(ตอนนี้\) ไตรมาส 4/);
+    const h = words(strip(planned(), { pick: 1 }));
+    expect(h).toMatch(/\(ช่วงที่เลือก\) ไตรมาส 2/);
+    expect(h).not.toContain('ตอนนี้');
+    expect(words(strip(planned(), { now: -1 }))).not.toContain('ตอนนี้');
+  });
+
+  it('a row that opens shows its title and figure only, until it is opened', () => {
+    const h = html(<Fold title="หัวข้อ" sub="คำอธิบาย" label="บาท ทั้งปี 2569" value="1,000"><p>รายละเอียด</p></Fold>);
+    expect(words(h)).toContain('หัวข้อ คำอธิบาย 1,000 บาท ทั้งปี 2569');
+    expect(h).toContain('aria-expanded="false"');
+    expect(h).not.toContain('รายละเอียด');
+  });
+});
+
+describe('the Sales Tracker', () => {
+  it('has no Dashboard tab any more: four tabs, the table first', () => {
+    const h = html(<AppProvider engine={engine()}><Sales /></AppProvider>);
+    const tabs = [...h.matchAll(/<button role="tab" aria-selected="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[1], words(m[2]).trim()]);
+    expect(tabs.map(([, t]) => t.replace(/\s*\d+$/, ''))).toEqual(['ตาราง ติดตาม', 'Cashflow', 'ปิดงาน', 'ประวัติ การแก้ไข']);
+    expect(tabs[0][0]).toBe('true');
+    expect(h).not.toContain('Dashboard');
+  });
+});

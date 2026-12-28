@@ -25,7 +25,7 @@ export type GroupId = 'v' | 'e' | 'a';
 export interface CapDef { id: CapId; g: GroupId; label: string; desc: string; real?: boolean; scope?: boolean; needs?: CapId }
 
 export const CAPS: CapDef[] = [
-  { id: 'view.sales', g: 'v', label: 'ดู Sales Tracker และผู้ติดต่อ', desc: 'รายชื่อลูกค้า ดีล ขั้นตอน บันทึกการติดต่อ และ Dashboard' },
+  { id: 'view.sales', g: 'v', label: 'ดู Sales Tracker และผู้ติดต่อ', desc: 'รายชื่อลูกค้า ดีล ขั้นตอน บันทึกการติดต่อ และสรุปผู้บริหาร' },
   { id: 'view.plan', g: 'v', label: 'ดูแผนติดต่อ', desc: 'ปฏิทินนัดหมายของทีม' },
   { id: 'view.money', g: 'v', label: 'ดูยอดเงิน', desc: 'Forecast, Actual, งวดชำระ และยอดในเอกสาร', real: true },
   { id: 'view.cash', g: 'v', label: 'ดู Cashflow', desc: 'เงินที่รับแล้วและเงินที่จะเข้า แยกตามปีและไตรมาส', needs: 'view.money' },

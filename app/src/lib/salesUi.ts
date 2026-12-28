@@ -1,9 +1,9 @@
 /** Small pure helpers behind the Sales Tracker screens (no DOM, so they are unit-tested). */
-import { addDays, daysBetween, dmTh, dow, localDay, todayISO } from './format';
-import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, stepContactDay, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
+import { daysBetween, dmTh, localDay, todayISO } from './format';
+import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
   DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, stepCode, countedAt, dealMoney, dealResult, dealStatus, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, overdueDays, payState, quoteSent, stepOf,
-  type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type SalesStats, type StepView,
+  type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
 import { withSvc } from './jobs';
@@ -33,7 +33,7 @@ export function yearOptions(deals: Iterable<Deal>, shown: string, now = beYear()
 // ------------------------------------------------------------------ the filter row (filters spec §6)
 
 /** Filters when the tracker's year changes (filters spec §7.6), from wherever it changes (the year picker,
- *  ส่งเข้า Sales Tracker, an import's "ดูตารางปี", the Dashboard's own row): a date range goes back to the
+ *  ส่งเข้า Sales Tracker, an import's "ดูตารางปี", สรุปผู้บริหาร's own row): a date range goes back to the
  *  whole year (a named range of the old year is not one of the new year's), the other filters stay. */
 export function withoutDate<F extends { date?: unknown }>(f: F): F {
   if (!f.date) return f;
@@ -66,14 +66,14 @@ export const RESULT_OPTS: { v: Exclude<ResultF, ''>; label: string; chip: string
 ];
 
 /** The rows a view counts from: the table's open jobs (with its quick view), the closed tab's closed jobs
- *  (no quick view), or the Dashboard's every job of the year. */
+ *  (no quick view), or สรุปผู้บริหาร's every job of the year. */
 export type ViewJob = 'open' | 'closed' | '';
 const viewOf = (F: SalesFilter, job: ViewJob): SalesFilter => ({ ...F, job, quick: job === 'open' ? F.quick : '' });
 
 /**
  * How many the rows `rows` of a view are, as the view counts them: the ปิดงาน tab counts jobs (a joint quotation
  * one however many of its companies are listed, workTally under the filters `f`, as its line and its counter
- * say); the table and the Dashboard count customers, in ราย (a joint quotation's header is not one, its
+ * say); the table and สรุปผู้บริหาร count customers, in ราย (a joint quotation's header is not one, its
  * companies are).
  */
 export function viewCount(S: SalesState, rows: Deal[], job: ViewJob, f: SalesFilter): number {
@@ -115,7 +115,7 @@ export interface FieldsCtx { yearDeals: Deal[]; job: ViewJob; me: string; today:
  * and Services). Choices come from all of the year's deals, not the rows left (a chosen value never drops
  * out of its own list), and always include the chosen ones. ผู้รับผิดชอบ: you first ("ฉัน"), then the
  * busiest; SOURCE / Services: the configured order; หมวด: the table's order; empty values last.
- * `dash`: the Dashboard's row (no ผลการขาย: it reports results). หน่วยงาน (with `units`): the units in their
+ * `dash`: สรุปผู้บริหาร's row (no ผลการขาย: it reports results). หน่วยงาน (with `units`): the units in their
  * order, a deal under every unit its money goes to.
  */
 export function trackerFields(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
@@ -187,36 +187,6 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
     fields.push({ key: 'quote', label: 'ใบเสนอราคา', hint: 'ส่งแล้ว = ขั้นใบเสนอราคาเสร็จ หรือมีไฟล์ใบเสนอราคาแนบ', kind: 'single', all: 'ทั้งหมด', options: QUOTE_OPTS.map((o) => ({ ...o, n: qn.get(o.v) || 0 })) });
   }
   return fields;
-}
-
-/**
- * The Dashboard's การติดต่อสัปดาห์นี้: the steps and contact records of the deals `ids` dated this week (Monday
- * `mon` to today: a later date is a plan, not a contact yet) by day, and how many on the same days of last
- * week. A joint quotation's company given the payer's result when it closed is not a contact (stepContactDay).
- */
-export function weekContacts(S: SalesState, ids: Set<string>, today: string) {
-  const mon = addDays(today, -((dow(today) + 6) % 7));
-  const days = Array.from({ length: 7 }, (_, i) => addDays(mon, i));
-  const perDay: Record<string, number> = {};
-  let lastWeek = 0;
-  const prevMon = addDays(mon, -7), prevToday = addDays(today, -7);
-  const contact = (day: string) => {
-    if (day >= mon && day <= today) perDay[day] = (perDay[day] || 0) + 1;
-    else if (day >= prevMon && day <= prevToday) lastWeek++;
-  };
-  Object.keys(S.steps).forEach((k) => {
-    const i = k.indexOf('/'), id = k.slice(0, i), day = ids.has(id) ? stepContactDay(S, id, k.slice(i + 1)) : '';
-    if (day) contact(day);
-  });
-  Object.entries(S.acts || {}).forEach(([k, x]) => x.d && ids.has(k.slice(0, k.indexOf('/'))) && contact(x.d));
-  return { mon, days, perDay, lastWeek };
-}
-
-/** Win rate (%) of each SOURCE that has deals with a known result — a channel at 0% is kept. */
-export function winRateBySource(by: SalesStats['bySource']): [string, number][] {
-  return Object.entries(by)
-    .filter(([, x]) => x.decided > 0)
-    .map(([k, x]) => [k, Math.round((x.yes / x.decided) * 100)]);
 }
 
 // ------------------------------------------------------------------ the tracker's words (tracker spec §5, payment plan spec §3)

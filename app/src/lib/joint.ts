@@ -313,7 +313,7 @@ export function bandPart(s: SalesState, b: Pick<Extract<JRow, { k: 'band' }>, 'g
 /**
  * The Cashflow tab's money for filter `F` (its cards, chart, list and CSV): the lines of the deals passing it,
  * a joint quotation's carrying the parts of its companies listed under a ผู้รับผิดชอบ / SOURCE / REFERRAL
- * filter (jointAttr), as the Dashboard, the KPIs and the money lens count it: the same money on every screen.
+ * filter (jointAttr), as สรุปผู้บริหาร, the KPIs and the money lens count it: the same money on every screen.
  * `deals`: those deals when the caller has them already.
  */
 export const viewCashLines = (s: SalesState, F: SalesFilterIn, today: string, deals = filterDeals(s, F, today)): CashLine[] => jointCashLines(s, deals, today, jointAttr(F));

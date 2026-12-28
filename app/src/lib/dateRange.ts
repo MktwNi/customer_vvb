@@ -1,5 +1,5 @@
 /**
- * Date ranges for the filters (Sales Tracker, its Dashboard): local calendar days 'YYYY-MM-DD' compared
+ * Date ranges for the filters (Sales Tracker, สรุปผู้บริหาร): local calendar days 'YYYY-MM-DD' compared
  * as strings, both ends included; weeks start on Monday; the ready-made ranges are about today inside the
  * year shown (a Buddhist-era year), clamped to it; and the Thai words of a range ("1–12 ต.ค. 2569").
  * Pure: no DOM, and today is always passed in. Date maths goes through format.ts (UTC arithmetic on

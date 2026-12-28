@@ -2,7 +2,7 @@
  * Keeping a closed job for a later follow-up (เก็บไว้ติดตาม) and starting its next cycle (เปิดรอบใหม่).
  *
  * - A single job closed with "ปิดแต่เก็บไว้ติดตาม" keeps a recontact date (`recontact`, ISO). It is still a closed
- *   job (the ปิดงาน tab, the counts, the Dashboard); the tab lists those jobs at its top, รอติดต่อใหม่, by date.
+ *   job (the ปิดงาน tab, the counts, สรุปผู้บริหาร); the tab lists those jobs at its top, รอติดต่อใหม่, by date.
  *   A job reopened loses its date; clearing the date returns it to a plain ปิดงาน.
  * - เปิดรอบใหม่ starts a NEW job of the same company for a later year (`from`: the job it continues). It takes the
  *   company, the contact details, who looks after it, where it sits and its services; nothing of the work (steps,

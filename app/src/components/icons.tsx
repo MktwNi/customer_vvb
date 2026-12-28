@@ -205,7 +205,7 @@ const PATHS = {
   ),
   // an arrow to the right: a card of หน้าแรก that opens its system
   go: <path d="M5 12h14M13 6l6 6-6 6" />,
-  // a building: the companies worked for (the Dashboard's ทำงานให้ card)
+  // a building: a company
   company: (
     <>
       <path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16" />

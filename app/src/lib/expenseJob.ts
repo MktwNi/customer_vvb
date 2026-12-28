@@ -10,7 +10,7 @@
  * - ค่าใช้จ่าย = every expense recorded on the job, paid or not (a bill not paid yet is still a cost of the job),
  *   and the card's line is the owner's: "เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)" (เงินเข้า −
  *   all of them, `after`). Under it, with a bill not paid yet, the split "จ่ายแล้ว 29,000 · ค้างจ่าย 6,000" and
- *   what is left counting the PAID ones only (`left`: received − paid), as Cashflow and the Dashboard count
+ *   what is left counting the PAID ones only (`left`: received − paid), as Cashflow and สรุปผู้บริหาร count
  *   it, so the money views' figure for the same job and period is on the card too.
  * - A joint quotation's panel adds its member companies' expenses to the header's own: each expense belongs
  *   to one deal, so a total over the header and its members counts every one once. A member company counts
@@ -232,7 +232,7 @@ export function headPartExps(s: SalesState, d: Deal): HeadPart | null {
  * The card's figures: เงินเข้า (inc); ค่าใช้จ่าย (`t`: this job's own expenses, for a joint quotation's header its
  * members' too, for a member company its part of the header's); `after` = the card's คงเหลือ, inc − all of them
  * (paid or not), and its % of inc (null with nothing received); `left` = inc − the paid ones only (as Cashflow
- * and the Dashboard: received − paid), said under the line while a bill is not paid yet; and the same against
+ * and สรุปผู้บริหาร: received − paid), said under the line while a bill is not paid yet; and the same against
  * the Forecast "ถ้ารับครบตาม Forecast" (all of them; null without one). `own` / `members` / `head` = the job's
  * own expenses, a header's members', a member's part of its header's.
  */
