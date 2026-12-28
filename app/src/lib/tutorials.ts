@@ -39,7 +39,7 @@ export const TUTORIALS: Tutorial[] = [
   { n: 12, sys: 'mp', sec: 56, title: 'Master Plan', covers: 'งานที่ต้องทำของทุกระบบในหน้าเดียว' },
   { n: 13, sys: 'event', sec: 105, title: 'สร้างรุ่นอบรมและผู้สมัคร', covers: 'สร้างรุ่น เปิดรับสมัคร และใส่ผู้สมัคร' },
   { n: 14, sys: 'event', sec: 103, title: 'เตรียมวันงานและเช็กอิน', covers: 'เอกสาร ผังที่นั่ง โหมดซ้อม และเช็กอินด้วย QR' },
-  { n: 15, sys: 'event', sec: 73, title: 'หลังอบรมและเมนูอื่น', covers: 'ใบประกาศ Checklist ปฏิทินอบรม แผนโปรโมต และผู้เรียน' },
+  { n: 15, sys: 'event', sec: 111, title: 'หลังอบรมและเมนูอื่น', covers: 'ทำใบประกาศ ให้ผู้เรียนโหลดเอง Checklist ปฏิทินอบรม แผนโปรโมต และผู้เรียน' },
   { n: 16, sys: 'admin', sec: 80, live: true, title: 'ผู้ใช้และสิทธิ์', covers: 'เพิ่มผู้ใช้ บทบาท คำขอสิทธิ์ และการแจ้งเตือน' },
 ];
 
@@ -49,7 +49,7 @@ export const siteTutorials = (systems: boolean = SYSTEMS_ON) => TUTORIALS.filter
 /** "1:27". */
 export const tutTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
 
-/** Total minutes of a list of clips, rounded ("ราว 23 นาที"). */
+/** Total minutes of a list of clips, rounded ("ราว 24 นาที"). */
 export const tutMinutes = (list: Tutorial[]) => Math.max(1, Math.round(list.reduce((s, t) => s + t.sec, 0) / 60));
 
 /**
