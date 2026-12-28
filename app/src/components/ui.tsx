@@ -5,8 +5,6 @@ import { isoTh } from '../lib/format';
 
 /** One white card (design §7.2): radius 20, hairline border, the card shadow. The class `.card` is the same. */
 export const card: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)' };
-/** The brand gradient: the shell, the hero KPI card and the sign-in panel only. */
-export const heroGrad = 'var(--hero)';
 // fields and buttons are classes (.fld, .btn.pri, .btn, .lnk, .quiet in index.css; dropdowns are Select.tsx), not inline
 // styles: an inline background or border would beat their :hover
 export const labelCol: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' };

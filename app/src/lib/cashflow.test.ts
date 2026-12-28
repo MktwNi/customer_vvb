@@ -260,7 +260,7 @@ describe('the money lens and the การรับเงิน filter', () => {
   });
 });
 
-describe('the table lens and the Dashboard money', () => {
+describe('the table lens and สรุปผู้บริหาร\'s money', () => {
   const s = demo(), deals = Object.values(s.deals);
   it('2570 in the lens: the 2569 deal counts 159,000 (งวด 3), its first two installments stay in 2569', () => {
     const L = cashLensOf(s, filterDeals(s, { year: '2570', money: 'cash' }, T), '2570', null, T);
@@ -334,7 +334,7 @@ describe('the table lens and the Dashboard money', () => {
     expect(payIn(lines, 'owed', { from: '2027-01-01', to: '2027-12-31' }).amt).toBe(159000);
   });
   it('the date popover\'s months under การรับเงิน count the money\'s own dates, as the filter does (พฤกษา in ก.ย.)', () => {
-    // the Dashboard's money deals: every deal of the filters, any deal year with money in this one
+    // สรุปผู้บริหาร's money deals: every deal of the filters, any deal year with money in this one
     const F = { year: '2569' };
     const lines = cashLines(s, filterDeals(s, { ...F, money: 'cash' }, T), T);
     const got = payMonthCounts(lines, 'got', 2026);

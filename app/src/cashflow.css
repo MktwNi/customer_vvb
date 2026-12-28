@@ -1,5 +1,5 @@
 /* ---- money by year (cash and dash packages, phase 1): the Sales Tracker's Cashflow tab, the table's lens
-   "นับยอด", the deal panel's year line, and the Dashboard's การรับเงิน, quarter presets and quarter card.
+   "นับยอด", the deal panel's year line, and the money tables of สรุปผู้บริหาร.
    The app's own tokens only (index.css :root); sizes on the scale, weights 400 / 500 (a month band name is
    an .sl-sec-name band, 600 there). Money not received yet is one look on both tabs: a light fill with a
    brand outline; late money is the reserved late colour, always with its word. */
@@ -7,7 +7,7 @@
 .cf-sw,.cf-stack i,.cf-hr .trk i,.ud{display:inline-block;flex:none}
 .cf-sw.got,.cf-stack i.got,.cf-hr .trk i.got,.ud.got{background:var(--bar)}
 .cf-sw.late,.cf-stack i.late,.cf-hr .trk i.late{background:var(--mark-no)}
-.cf-sw.wait,.cf-stack i.wait,.cf-hr .trk i.wait,.ud.wait,.qc-col i.wait{background:var(--cash-wait);box-shadow:inset 0 0 0 1.5px var(--brand)}
+.cf-sw.wait,.cf-stack i.wait,.cf-hr .trk i.wait,.ud.wait{background:var(--cash-wait);box-shadow:inset 0 0 0 1.5px var(--brand)}
 
 /* ---- the Cashflow tab */
 .cf-hint b{font-weight:500;color:var(--ink)}
@@ -189,46 +189,7 @@
   .cf-dlg .seg>button{justify-content:flex-start}
 }
 
-/* ---- the Dashboard (its layout untouched: a 4th stat, a filter, presets, one new row of cards) */
-.sd-stat.cash .sd-stat-l svg{color:var(--brand)}
-.sd-stat.cash small em{font-style:normal;color:var(--bad)}
-.sd-stat.cash.bad .sd-stat-v b{color:var(--bad)}
-.sd-grid2{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;align-items:stretch}
-.sd-grid2.one{grid-template-columns:minmax(0,1fr)}
-.sd-cash h3{margin:0;line-height:1.4}
-.sd-h-lnk{font-size:13px;white-space:nowrap}
-.sd-sub{margin:-8px 0 0;font-size:13px;color:var(--ink-2);line-height:1.5}
-.qk{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--ink-2);line-height:1.4}
-.qk>span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.ud{width:10px;height:10px;border-radius:3px}
-.qc{display:flex;flex-direction:column;gap:6px;padding-left:40px}
-.qc-plot{position:relative;height:200px}
-.qc-gl{position:absolute;left:0;right:0;border-top:1px solid var(--divider)}
-.qc-gl.base{border-top-color:#C3C9D9}
-.qc-yl{position:absolute;left:-40px;width:32px;text-align:right;transform:translateY(50%);font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.qc-cols{position:absolute;inset:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-.qc-g{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;border-radius:12px 12px 0 0;outline:none}
-@media (hover:hover){.qc-g:hover{background:var(--tint)}}
-.qc-g:focus-visible{background:var(--tint);box-shadow:inset 0 0 0 2px var(--brand)}
-.qc-g.pick{background:var(--tint)}
-.qc-pick{position:absolute;top:4px;left:0;right:0;text-align:center;font-size:12px;color:var(--link)}
-.qc-tip{position:absolute;left:50%;transform:translateX(-50%);z-index:5;width:184px;display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);box-shadow:var(--sh-pop);font-size:12px;color:var(--ink-2);line-height:1.45;pointer-events:none}
-.qc-tip span{display:flex;align-items:center;gap:6px}
-.qc-tip b{margin-left:auto;font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
-.qc-tip-t{font-size:13px;color:var(--ink)!important;margin-bottom:2px}
-.qc-tip-s{border-top:1px solid var(--divider);padding-top:4px;margin-top:2px}
-.qc-tip .bad,.qc-tip .bad b{color:var(--bad)}
-.qc-col{width:24px;display:flex;flex-direction:column-reverse;gap:2px}
-.qc-col i{display:block;width:100%;flex:none}
-.qc-col i.rcv{background:var(--brand)}
-.qc-col i:last-child{border-radius:4px 4px 0 0}
-.qc-lab{display:flex;flex-direction:column;align-items:center;font-size:13px;line-height:1.35;text-align:center}
-.qc-lab b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
-.qc-lab b.z{color:var(--muted);font-weight:400}
-.qc-lab small{font-size:12px;color:var(--muted);white-space:nowrap}
-.qc-x{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));text-align:center;font-size:13px;color:var(--ink-2);line-height:1.35}
-.qc-x small{display:block;font-size:12px;color:var(--muted)}
-.qc-x .now,.qc-x .now small{color:var(--link)}
+/* ---- the money tables of สรุปผู้บริหาร (components/CommCard.tsx, ExpDash.tsx): quarters across, on a narrow card down */
 .qt{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums;table-layout:fixed}
 .qt th{font-size:12px;font-weight:400;color:var(--muted);text-align:right;padding:6px;border-bottom:1px solid var(--line);line-height:1.35;vertical-align:bottom}
 .qt td{padding:8px 6px;text-align:right;border-top:1px solid var(--divider);color:var(--ink);vertical-align:top;line-height:1.45}
@@ -245,28 +206,9 @@
 .qt-narrow{display:none}
 .qt-narrow td small.qn{color:var(--muted)}
 .qt-narrow tr.now td:first-child,.qt-narrow tr.now td small.qn{color:var(--link)}
-.qc-und{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-top:auto;padding:10px 14px;border-radius:var(--r-inner);background:var(--frame);font-size:13px;color:var(--ink-2)}
-.qc-und b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
-.qc-und-s{color:var(--muted);font-size:12px}
-.qc-und .lnk{margin-left:auto;font-size:13px}
-@container (min-width:1100px){
-  .sd-grid2.one .sd-cash{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);column-gap:40px;row-gap:12px;align-items:start}
-  .sd-grid2.one .sd-cash>:is(.sd-card-h,.sd-sub,.qc-und){grid-column:1/-1}
-  .sd-grid2.one .sd-cash>.qk{grid-column:1;grid-row:3}
-  .sd-grid2.one .sd-cash>.qc{grid-column:1;grid-row:4}
-  .sd-grid2.one .sd-cash>.qt-wide{grid-column:2;grid-row:3/5;align-self:center}
-}
 @container (max-width:640px){
-  .sd-heroes .sd-stat.cash{grid-column:1/-1;border-left:0;border-top:1px solid #DCE2EE;margin-top:12px;padding:12px 0 0}
-  .sd-heroes .sd-stat.cash small{display:block}
-  .qc{padding-left:34px}
-  .qc-yl{left:-34px;width:28px}
-  .qc-x{font-size:12px}
-  .qc-x small{display:none}
-  .qc-lab{font-size:12px}
-  .qt-wide{display:none}
+  .qt-wide,.qt-cap{display:none}
   .qt-narrow{display:table}
-  .qc-und .lnk{margin-left:0}
 }
 
 /* the date popover: this year's four quarters in one row (ไตรมาสนี้ ringed, the chosen one filled) */

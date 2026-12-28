@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { GccEngine } from './engine';
-import { execBuckets, execPeriod, execSummary } from './execSummary';
+import { contactWeeks, execBuckets, execPeriod, execSummary } from './execSummary';
 import { followCounts, followRows } from './follow';
 import { lineText, closedLine, closedTabRows } from './workUi';
 import { emptySales, moneySum, newDeal, normSalesFilter, type ActType, type Deal, type DealAct, type SalesState } from './sales';
@@ -128,6 +128,25 @@ describe('contacts and channels', () => {
   it('the period before with no contacts has a null change, not a made-up one', () => {
     const s = execSummary(engine({}), 'month', TODAY);
     expect(s.kpis.contacts.pct).toBeNull();
+  });
+});
+
+describe('contactWeeks: the last weeks up to today (the card of ภาพรวมธุรกิจ)', () => {
+  const e = engine({ sales: tracker(), log: logs(), people: PEOPLE });
+  it('whole weeks from Monday to Sunday, this one last, counted as the page counts them', () => {
+    const w = contactWeeks(e, TODAY, 5);
+    expect(w.map((x) => [x.from, x.to, x.count])).toEqual([
+      ['2026-09-14', '2026-09-20', 0], ['2026-09-21', '2026-09-27', 0], ['2026-09-28', '2026-10-04', 1], ['2026-10-05', '2026-10-11', 2], ['2026-10-12', '2026-10-18', 8],
+    ]);
+    expect(w.every((x) => x.unit === 'week' && !x.future)).toBe(true);
+    // this week is the page's own figure for สัปดาห์นี้
+    expect(w[4].count).toBe(execSummary(e, 'week', TODAY).kpis.contacts.value);
+  });
+  it('only the contacts asked for: of a job, or of a company (a merged one under both of its ids)', () => {
+    const of = (ok: (deal: string, companyId: number | null) => boolean) => contactWeeks(e, TODAY, 3, ok).map((x) => x.count);
+    expect(of((deal) => deal === 'd1')).toEqual([0, 1, 1]);
+    expect(of((deal, id) => !deal && id === 102)).toEqual([0, 1, 2]);
+    expect(of(() => false)).toEqual([0, 0, 0]);
   });
 });
 

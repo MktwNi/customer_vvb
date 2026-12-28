@@ -1,6 +1,6 @@
 /**
  * The work count (owner question "how many companies did we work for"): lib/sales workTally, the one count
- * behind the ปิดงาน line and tab, the closing dialog, the Dashboard card, the CSV columns and the พร้อมปิดงาน
+ * behind the ปิดงาน line and tab, the closing dialog, สรุปผู้บริหาร's card, the CSV columns and the พร้อมปิดงาน
  * view; and what closing a joint quotation records for its companies (lib/joint jointFill, closedJoint,
  * closeSummary). The fixture is the investigation's: 5 ordinary closed jobs (3 YES, 2 NO) and one joint
  * quotation of 10 companies (QT-2569-099, 1,000,000 paid by มจพ), closed.

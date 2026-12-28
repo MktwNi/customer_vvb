@@ -32,7 +32,6 @@ import { Av, insidePop } from '../components/Pop';
 import { Select } from '../components/Select';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
-import { SalesDash } from './SalesDash';
 import { CashKpiRow, CashView, LensChip, LensMoney, LensNote } from './SalesCash';
 import { cashLines, cashYear, cashYears } from '../lib/sales';
 import { askPay } from '../components/PayChk';
@@ -110,7 +109,7 @@ export function Sales() {
   const all = Object.values(S.deals);
   const v = ui.slView;
   // Cashflow moved to การเงินรวม (owner, Dec 2569: "ย้าย Cashflow ไปไว้การเงิน", UAT first, then the real site): where that page
-  // opens, the tab here and every link to Cashflow (slView 'cash': the Dashboard, a plan, a notification) go there
+  // opens, the tab here and every link to Cashflow (slView 'cash': สรุปผู้บริหาร, a plan, a notification) go there
   const cashMoved = e.can('view.cash') && pageOk(e, 'money');
   useEffect(() => {
     if (cashMoved && v === 'cash') go('money', { mnTab: 'cash', slView: 'table' });
@@ -135,9 +134,8 @@ export function Sales() {
   const closedN = e.workTally(closedTabRows(S, { year }, today)).jobs;
   const [said, setSaid] = useState('');
   const tabs: [typeof v, ReactNode, number | null, string?][] = [
-    // five tabs fit a phone's row: the first reads "ตาราง" there
+    // four tabs fit a phone's row: the first reads "ตาราง" there
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
-    ['dash', 'Dashboard', null],
     ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
     ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน · เปิดกลับได้ · ยอดยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
@@ -145,7 +143,7 @@ export function Sales() {
   // Cashflow is for an account that may see it (ดู Cashflow): without it the tab goes, and a remembered
   // choice of it opens the table
   const cashOk = e.can('view.cash');
-  if (!cashOk) tabs.splice(2, 1);
+  if (!cashOk) tabs.splice(tabs.findIndex(([k]) => k === 'cash'), 1);
   const view = v === 'cash' && (!cashOk || cashMoved) ? 'table' : v;
 
   return (
@@ -155,7 +153,7 @@ export function Sales() {
         sub="ตารางติดตามสถานะการขาย · ทั้งทีมเห็นข้อมูลเดียวกัน"
         right={
           <div className="sl-ph-r">
-            {/* the year picks the table (and the Dashboard, ปิดงาน and history follow it); a date range goes
+            {/* the year picks the table (and สรุปผู้บริหาร, ปิดงาน and history follow it); a date range goes
                 back to the whole year, the other filters stay */}
             <Select
               variant="head"
@@ -165,7 +163,7 @@ export function Sales() {
               ariaLabel={`ปี ${year} (พ.ศ.)`}
               width={240}
               search={false}
-              // customers (rows: each company of a joint quotation one) in ราย, as the Dashboard's ลูกค้า card; "งาน"
+              // customers (rows: each company of a joint quotation one) in ราย; "งาน"
               // is a job on the ปิดงาน tab (a joint quotation one)
               options={years.map((y) => ({ v: y, label: `ปี ${y}`, sub: yearSub(y), n: moneyLines ? yearMoneyLabel(cashYear(moneyLines, y)) : perYear.get(y) ? `${fmtN(perYear.get(y)!)} ราย` : 'ยังไม่มีงาน' }))}
               onChange={(y) => {
@@ -216,7 +214,6 @@ export function Sales() {
         {view === 'cash' ? <><b>เงินเข้าตามปี</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
       </p>
       {view === 'table' && <TableView e={e} S={S} F={fT} deals={shown.filter((d) => d.jobStatus === 'open')} base={noQuick.filter((d) => d.jobStatus === 'open')} all={noQuick} facets={tableYear} today={today} openN={openN} />}
-      {view === 'dash' && <SalesDash S={S} deals={yearDeals} today={today} year={ui.slYear} />}
       {view === 'cash' && <CashView S={S} today={today} year={ui.slYear} />}
       {view === 'closed' && <ClosedView S={S} F={f} deals={closedRows} facets={yearDeals} total={closedN} today={today} />}
       {view === 'log' && <LogView S={S} year={year} />}
@@ -529,7 +526,7 @@ function ListsModal({ onClose }: { onClose: () => void }) {
  * chips in use, "เพิ่มตัวกรอง", "ล้างทั้งหมด" and "แสดง 5 จาก 32 ราย". ปิดงาน: no quick views, the search leads
  * the filter row. Filters are view state only: an account that can only read uses them too.
  * What is counted: the table counts its rows, one per company, in ราย (a joint quotation's 10 companies are 10,
- * as the year picker and the Dashboard's ลูกค้า say); พร้อมปิดงาน and the ปิดงาน tab count jobs, งาน (a joint
+ * as the year picker says); พร้อมปิดงาน and the ปิดงาน tab count jobs, งาน (a joint
  * quotation is one: lib/salesUi viewCount).
  */
 function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: SalesState; F: SalesFilter; yearDeals: Deal[]; base?: Deal[]; today: string; job: 'open' | 'closed'; shown: number; total: number }) {
@@ -2756,7 +2753,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // other rows in their order (mockup 14; the export follows it, closedCsv)
   const flat = closedOrder(S, deals);
   // the work it holds (owner: "how many companies we worked for"): jobs, a joint quotation one, and the
-  // companies won and closed, each once (workTally; the tab's counter, the Dashboard card and the export count it so)
+  // companies won and closed, each once (workTally; the tab's counter, สรุปผู้บริหาร and the export count it so)
   const t = e.workTally(deals, { attr });
   const which = !on ? '' : date ? `ตามตัวกรอง · ${dateWords(date.f, date.r).field} ${dateWords(date.f, date.r).op} ${rangeTh(date.r)}` : 'ตามตัวกรอง';
   // reopening a joint quotation is the whole group's: refused (said why) when the account may not edit one of its rows

@@ -1,7 +1,7 @@
 /* ---- job expenses in the money views (lib/expenseMoney.ts; components/ExpCash.tsx, ExpDash.tsx, CashChart.tsx
    InOutChart): the Cashflow tab's money out (cards, the chart under its zero line, the switch เงินเข้า / เงินออก,
-   the out side of the month check and its year table, the CSV) and the Dashboard's card ค่าใช้จ่ายและคงเหลือ.
-   The app's tokens and classes only (.kpi, .cf-card, .cf-list, .mc-*, .seg, .qt, .cm-k, .sd-bars); sizes on
+   the out side of the month check and its year table, the CSV) and ค่าใช้จ่ายและคงเหลือ of สรุปผู้บริหาร.
+   The app's tokens and classes only (.kpi, .cf-card, .cf-list, .mc-*, .seg, .qt); sizes on
    the scale, weights 400 / 500. Money out has one calm colour of its own (validated against the brand blue
    and the late colour for colour-blind readers), never red: red is late money; it always comes with a word. */
 :root{--cash-out:#009494;--cash-out-wait:#D4EEEC}
@@ -48,35 +48,23 @@
 .mc-mi.xo-sel{background:var(--tint-2);border-radius:10px;padding-left:8px;padding-right:8px}
 .mc-mi .mc-ev{flex-direction:row;align-items:baseline;gap:8px}
 
-/* the Dashboard's card: the year by quarter on the left, the period's categories and units on the right */
-.sd-xo h3{margin:0;line-height:1.4}
-.xo-dash{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px 28px;align-items:start}
-.xo-dash-l,.xo-dash-r{display:flex;flex-direction:column;gap:12px;min-width:0}
-.xo-qt td small.xo-due{color:var(--muted)}
-.xo-qt td small.xo-pct,.xo-ut td small.xo-pct{color:var(--muted)}
-.qt.xo-qt tr.xo-ex td{color:var(--ink-2)}
-.qt.xo-qt th:first-child{width:72px}
-.xo-h{display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--ink);line-height:1.45}
-.xo-h small{font-size:12px;color:var(--muted)}
-.xo-cats .sd-bar-row{font-size:13px;grid-template-columns:minmax(0,132px) minmax(0,1fr) auto}
-.xo-cats .sd-bar-t i{background:var(--cash-out)}
-.xo-cats .sd-bar-v small{margin-left:6px;font-size:12px;font-weight:400;color:var(--muted)}
-.qt.xo-ut th:first-child{width:auto}
-.xo-ut .un{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%}
-.xo-ut .un-n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@container (max-width:900px){
-  .xo-dash{grid-template-columns:minmax(0,1fr)}
-}
-@media (max-width:900px){
-  .xo-dash{grid-template-columns:minmax(0,1fr)}
-}
+/* ค่าใช้จ่ายและคงเหลือ of สรุปผู้บริหาร (components/ExpDash.tsx): the quarters, the categories, the units */
+.qt.xo-qt.qt-wide th:first-child{width:118px}
+.xo-qt tr.xo-of td{color:var(--ink-2)}
+.qt td small.xo-due{color:var(--muted)}
+.xo-cats th:first-child{width:36%}
+.xo-cats th:nth-child(3){width:26%}
+.xo-cats th:last-child{width:17%}
+.xo-cats td:first-child{overflow-wrap:anywhere}
+.xo-cats .ex-bar{margin-top:7px}
+.xo-ut th:first-child{width:30%}
+.xo-ut td:first-child{overflow-wrap:anywhere}
+/* a phone: the share is said by its own column, so the bars go; four columns fit by unit, the last one on the edge */
 @container (max-width:640px){
-  .sd-xo .qt-wide{display:none}
-  .sd-xo .qt-narrow{display:table}
+  .xo-cats .xo-b,.xo-ut .xo-pc{display:none}
+  .xo-cats th:first-child{width:auto}
+  .xo-ut .xo-net{padding-right:0}
+  .qt-narrow.xo-qt th:first-child{width:22%}
+  .qt-narrow.xo-qt th:nth-child(3){width:28%}
 }
-@media (max-width:640px){
-  .sd-xo .qt-wide{display:none}
-  .sd-xo .qt-narrow{display:table}
-  .xo-cats .sd-bar-row{grid-template-columns:minmax(0,96px) minmax(0,1fr) auto}
-}
-@media (forced-colors:active){.xo-bar i,.xo-bar-k i,.cf-ostack i,.xo-cats .sd-bar-t i{forced-color-adjust:none}}
+@media (forced-colors:active){.xo-bar i,.xo-bar-k i,.cf-ostack i{forced-color-adjust:none}}

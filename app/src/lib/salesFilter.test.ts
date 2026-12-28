@@ -279,7 +279,7 @@ describe('ใบเสนอราคา: ส่งแล้ว or ยังไ�
     expect(liveCount(S, normSalesFilter({ year: '2569', quote: 'sent' }), 'quote', null, 'open', T)).toBe(3);
   });
 
-  it('the Dashboard\'s row has no ใบเสนอราคา field (it reports the same deals as the table without this filter)', () => {
+  it('สรุปผู้บริหาร\'s row has no ใบเสนอราคา field (it reports the same deals as the table without this filter)', () => {
     const ds = [deal({ id: 'a' })];
     const fields = trackerFields(state(ds), normSalesFilter({ year: '2569' }), { yearDeals: ds, job: '', me: 'me', today: T, dash: true });
     expect(fields.some((f) => f.key === 'quote')).toBe(false);

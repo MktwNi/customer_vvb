@@ -8,7 +8,7 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '../state';
-import { Summary, SummaryPage, DEFAULT_PERIOD, DEFAULT_VIEW, changeWords, shareTh, type SummaryPageProps } from './Summary';
+import { Summary, SummaryPage, DEFAULT_PERIOD, DEFAULT_VIEW, changeWords, type SummaryPageProps } from './Summary';
 import { GccEngine } from '../lib/engine';
 import { execSummary, type ExecPeriodKind, type ExecSummary } from '../lib/execSummary';
 import { memoryStore } from '../lib/storage';
@@ -279,14 +279,6 @@ describe('the figures in words', () => {
     expect(changeWords({ value: 1, prev: 2, delta: -1, pct: -0.5 }, 'ครั้ง')).toBe('ต่ำกว่าช่วงก่อน 50% (จาก 2 ครั้ง)');
     expect(changeWords({ value: 2, prev: 2, delta: 0, pct: 0 }, 'บริษัท')).toBe('เท่ากับช่วงก่อน (2 บริษัท)');
     expect(changeWords({ value: 3, prev: 0, delta: 3, pct: null }, 'บริษัท')).toBe('ช่วงก่อนไม่มีรายการ');
-  });
-});
-
-describe('a share in words', () => {
-  it('is a whole per cent; a few of many never read 0%, nor nearly all of them 100%', () => {
-    expect([0, 14 / 360, 342 / 360, 1].map(shareTh)).toEqual(['0%', '4%', '95%', '100%']);
-    expect([1 / 360, 1 / 200, 199 / 200, 359 / 360].map(shareTh)).toEqual(['ไม่ถึง 1%', '1%', 'เกิน 99%', 'เกิน 99%']);
-    expect(shareTh(29 / 200)).toBe('15%'); // 14.5, which 0.145 * 100 misses by a hair
   });
 });
 
