@@ -52,7 +52,6 @@
 .qt-back{margin:0 14px 10px 68px;padding:10px 12px;border-radius:var(--r-inner);background:var(--neutral-bg);display:flex;flex-direction:column;gap:2px}
 .qt-back-h{font-size:var(--fs-meta);color:var(--ink-2)}
 .qt-back p{margin:0;font-size:var(--fs-sec);color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
-.qt-kn .chip{flex:none}
 .qt-mc-g{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .qt-mc+.qt-back{margin:8px 0 0}
 .qt-go{font-size:var(--fs-sec);align-self:flex-start}

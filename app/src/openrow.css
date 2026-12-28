@@ -1,0 +1,177 @@
+/* An opened job of the Sales Tracker (tabs/SalesOpen.tsx; แบบ B แนวนอน, owner's pick, Dec 2569): its steps on one line,
+   light to deep up to where the job stands. The line is one stroke from mark to mark, never a row of dashes; nothing here
+   is boxed: what a step holds stands under its mark, a hairline parts the foot, one pale band holds what is typed or listed. */
+
+/* the items of a line with a bar between them: each carries the bar before it, and the first item of every line has its bar
+   cut off, so no line ends or starts with one (components/Bits.tsx) */
+.bits{display:flex;flex-wrap:wrap;align-items:baseline;margin-left:-17px;clip-path:inset(-6px -6px -6px 12px)}
+.bits>span{position:relative;padding-left:17px;min-width:0}
+.bits>span>i{position:absolute;left:7px;font-style:normal;color:#B4BCD0}
+/* (a link among them keeps to the line's height; its padding is what a finger gets) */
+.bits .lnk{display:inline-block;min-height:0;padding:5px 0;margin:-5px 0}
+/* a word stays in one piece at the end of a line (components/Th.tsx) */
+.th-w{white-space:nowrap}
+.oj-mk{flex:none;display:block;position:relative;z-index:1}
+
+/* ---- on the table: one cell across it */
+.sl-table .oj-r>td{padding:0;height:auto;vertical-align:top}
+.oj{container:oj/inline-size;padding:10px 24px 0 48px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.55}
+.oj .lnk,.oj .quiet{font-size:var(--fs-sec)}
+.oj-line{--oj-pay:320px;list-style:none;margin:0;padding:0 0 18px;display:grid}
+/* (a team with steps of its own: the line may be wider than the row, and then scrolls in itself) */
+.oj.many .oj-scroll{overflow-x:auto;margin:0 -24px 0 -48px;padding:0 24px 0 48px}
+.oj-s{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding-right:20px;min-width:0}
+.oj-s:last-child{padding-right:0}
+.oj-s>.oj-mk{margin-bottom:8px}
+/* from this mark into the next one */
+.oj-s::before{content:'';position:absolute;left:10px;right:-10px;top:8px;height:4px;background:var(--hv2)}
+.oj-s.on::before{background:linear-gradient(90deg,var(--a),var(--b))}
+.oj-s:last-child::before{display:none}
+.oj-h{display:flex;align-items:baseline;gap:10px;line-height:1.4;white-space:nowrap}
+.oj-h b{font-size:var(--fs-body);font-weight:500;color:var(--muted)}
+.oj-s.past .oj-h b{color:var(--ink)}
+.oj-s.now .oj-h b{color:var(--link)}
+.oj-cap{color:var(--muted);line-height:1.5}
+/* "แก้ไข" comes with the pointer or the keys; a finger has no pointer to bring it */
+.oj-ed{opacity:0}
+.oj-s:hover .oj-h .oj-ed,.oj-pay li:hover .oj-ed,.oj-ed:focus-visible{opacity:1}
+@media (hover:none){.oj-ed{opacity:1}}
+/* (a finger gets more of a word than its letters, the lines stay as they are) */
+@media (pointer:coarse){.sl-table .oj :is(.lnk,.quiet,.oj-amt){padding:6px 4px;margin:-6px -4px}}
+
+/* what a step holds */
+.oj-b{align-self:stretch;min-width:0;margin-top:8px;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.oj-b>*{max-width:100%}
+.oj b{font-weight:500}
+.oj-note{margin:0;overflow-wrap:anywhere;max-height:4.65em;overflow:hidden}
+.oj-note.all{max-height:none}
+.oj-note.auto{color:var(--muted)}
+.oj-note b,.oj-book b,.oj-log b{color:var(--ink)}
+.oj-links{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.oj-acts{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.oj-b>:not(:first-child).oj-acts,.oj-b>:not(:first-child).sl-qp{margin-top:4px}
+.oj-acts .btn{white-space:nowrap}
+/* the next step's buttons side by side: they run on under the step after it, which holds nothing yet */
+.oj-s.run .oj-acts{flex-wrap:nowrap;width:0;min-width:100%;max-width:none;position:relative;z-index:1}
+.oj-s.run .oj-acts>*{flex:none}
+.oj-amt{cursor:pointer;border:0;padding:0;font:inherit;font-weight:500;color:var(--ink);white-space:nowrap}
+@media (hover:hover){.oj-amt:hover{color:var(--link)}}
+.oj-fig small,.oj-pay small{font-size:var(--fs-sec);white-space:nowrap}
+
+/* every installment: which, how much, its day in words */
+.oj-pay{list-style:none;margin:0;padding:0;align-self:stretch;display:grid;grid-template-columns:14px auto auto minmax(0,1fr) auto;gap:6px 8px}
+.oj-pay>li{position:relative;grid-column:1/-1;display:grid;grid-template-columns:var(--oj-li,14px 44px 56px minmax(0,1fr) auto);column-gap:8px;align-items:start}
+.oj-pay>li>.oj-mk{margin-top:3px}
+@supports (grid-template-columns:subgrid){.oj-pay>li{grid-template-columns:var(--oj-li,subgrid)}}
+.oj-pay>li>span:nth-of-type(1){white-space:nowrap}
+.oj-pay b,.oj-pay .oj-amt{font-weight:400;color:inherit;text-align:right;white-space:nowrap}
+.oj-pay li.now>span,.oj-pay li.now b,.oj-pay li.now .oj-amt{color:var(--ink);font-weight:500}
+.oj-pay li.out{color:var(--muted)}
+.oj-pay li .oj-pay-w{grid-area:var(--oj-day,auto);color:var(--muted);font-weight:400}
+.oj-pay li>.oj-pay-n{grid-column:2/-1;font-weight:400;color:var(--ink-2)}
+/* (over the end of its line, so that the words keep their room until it is called) */
+@media (hover:hover){.oj-pay .oj-ed{position:absolute;right:0;top:0;padding-left:8px;background-color:var(--card)}}
+/* a narrow table (a tablet held upright), or many steps on it: less room between the steps, then each installment's day
+   goes under its amount */
+@container oj (max-width:800px){.oj-line{--oj-pay:290px}.oj-s{padding-right:14px}}
+@container oj (max-width:740px){
+  .oj-line{--oj-pay:172px;--oj-li:14px auto auto 1fr auto;--oj-day:2/2/auto/-1}
+  .oj-s{padding-right:12px}
+  .oj .sl-yn button{padding:0 8px}
+  .oj-acts .btn{padding:0 11px}
+}
+@container oj (max-width:900px){.oj.many .oj-line{--oj-pay:172px;--oj-li:14px auto auto 1fr auto;--oj-day:2/2/auto/-1}}
+.oj-line:has(>:nth-child(7)){--oj-pay:172px;--oj-li:14px auto auto 1fr auto;--oj-day:2/2/auto/-1}
+
+/* ---- the one place under the line: a step's editor, a new contact, a step's contacts */
+.oj-pane{--hv:var(--hv2);background:var(--tint);margin:0 -24px 0 -48px;padding:14px 24px 16px 48px;scroll-margin:calc(var(--sl-head-h,52px) + 56px) 0 24px}
+.oj-ph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;min-height:32px;margin-bottom:8px}
+.oj-ph b{font-size:var(--fs-body);color:var(--ink)}
+.oj-ph>.lnk{margin-left:auto}
+.oj-log{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:auto auto minmax(0,1fr) auto auto;gap:8px 16px}
+.oj-log>li{grid-column:1/-1;display:grid;grid-template-columns:64px 72px minmax(0,1fr) auto auto;column-gap:16px;align-items:baseline}
+@supports (grid-template-columns:subgrid){.oj-log>li{grid-template-columns:subgrid}}
+.oj-log>li>span:first-child,.oj-log b,.oj-log-by{white-space:nowrap}
+.oj-log-by{color:var(--muted)}
+.oj-log>li>:is(.quiet,.lnk){grid-column:5;justify-self:end;padding:0}
+
+/* ---- the foot */
+.oj-foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 24px;min-height:46px;padding:6px 0;border-top:1px solid var(--divider)}
+.oj-pane+.oj-foot{border-top-color:transparent}
+.oj-close{display:flex;align-items:center;gap:12px;margin-left:auto;color:var(--muted)}
+.oj-close .btn{flex:none}
+
+/* ---- a phone's card: the marks alone on the line, one step at a time in a pale band under it */
+.oj-card{padding:0;border-top:1px solid var(--divider)}
+.oj-stops{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);margin:12px -8px 0}
+.oj-stop{cursor:pointer;position:relative;border:0;background:none;padding:6px 0 10px;font:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;color:var(--muted)}
+.oj-stop b{font-weight:400;font-size:var(--fs-meta);line-height:1.5;letter-spacing:-.02em;white-space:nowrap}
+.oj-stop[aria-pressed=true] b{color:var(--link);font-weight:500}
+/* each stop draws its half of the line to either side; a pixel over the next one's, so that it stays one stroke */
+.oj-stop::before,.oj-stop::after{content:'';position:absolute;top:14px;height:4px;background:var(--oj-to,var(--hv2))}
+.oj-stop::before{left:0;right:50%}
+.oj-stop::after{left:50%;right:-1px}
+.oj-stop.in::before{background:linear-gradient(90deg,var(--a),var(--b))}
+.oj-stop.on::after{background:linear-gradient(90deg,var(--b),var(--c))}
+.oj-stop:first-child::before,.oj-stop:last-child::after{display:none}
+.oj-stops.many b{display:none}
+.oj-stops.many .oj-stop{padding-bottom:12px}
+
+.oj-at,.oj-card .oj-pane{background:var(--tint);margin:0 -16px;padding:12px 16px 16px}
+/* the job opened last lies on a tint of its own: there the band and what is still to come are white, as its figures */
+.sl-mc.cur{--oj-to:#fff;--divider:var(--hv3)}
+.sl-mc.cur .pg,.sl-mc.cur :is(.oj-at,.oj-pane){background:#fff}
+.oj-was,.oj-xp{padding:14px 0}
+.oj-xp{display:flex;flex-direction:column;gap:6px}
+.oj-xp>.lnk{align-self:flex-start}
+.oj-was+.oj-xp{border-top:1px solid var(--divider)}
+.oj-th{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:24px;line-height:1.5}
+.oj-th b{color:var(--ink);font-size:var(--fs-body)}
+.oj-th>.lnk{flex:none;opacity:1}
+.oj-nx{margin-right:4px}
+.oj-card .oj-b{margin-top:4px;flex-direction:row;flex-wrap:wrap;gap:4px 16px}
+.oj-card .oj-b>:not(.lnk){flex:0 0 100%}
+.oj-card .oj-acts,.oj-card .sl-yn{align-self:stretch}
+.oj-card .oj-acts{flex-wrap:nowrap}
+.oj-card .oj-acts>.btn{flex:1 1 auto;height:40px;padding:0 10px}
+/* (a finger's result: three buttons as wide as the others) */
+.oj-card .oj-acts>.sl-yn{flex:1}
+.oj-card .sl-yn{background:none;padding:0;gap:8px}
+.oj-card .sl-yn button{flex:1 1 auto;height:40px;padding:0 8px;border:1px solid var(--field);background-color:var(--card);color:var(--ink);font-size:var(--fs-body)}
+.oj-card .sl-yn button[aria-pressed=true]{border-color:transparent;box-shadow:none}
+.oj-card .sl-qp{flex-direction:column;align-items:stretch;gap:8px;align-self:stretch}
+.oj-card .sl-qp-l{font-size:var(--fs-sec)}
+.oj-card .sl-qp-b{gap:8px}
+.oj-card .sl-qp-b .btn.xs{flex:1 1 auto;height:36px;font-size:var(--fs-sec)}
+.oj-card .sl-qp-b .lnk{font-size:var(--fs-sec);padding:0 4px}
+
+/* a step's editor in the band */
+.oj-ced{display:flex;flex-direction:column;gap:8px;margin-top:8px}
+.oj-ced textarea.fld{width:100%;height:auto;min-height:72px;padding:8px 12px;line-height:1.5;resize:vertical;background-color:var(--card)}
+.oj-ced-r{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.oj-ced-r .btn.pri{height:40px;min-width:88px}
+.oj-ced-r .quiet{margin-left:auto}
+.oj-or{font-size:var(--fs-meta);color:var(--muted)}
+.oj-card .sl-af{background:none;border:0;padding:0}
+
+/* its contacts: the day, type and author in one line, the note under it */
+.oj-card .oj-log{grid-template-columns:auto auto minmax(0,1fr) auto;gap:10px 8px;align-self:stretch}
+.oj-card .oj-log>li{grid-template-columns:auto auto minmax(0,1fr) auto;column-gap:8px}
+.oj-card .oj-log>li>b{grid-area:1/1}
+.oj-card .oj-log>li>span:first-child{grid-area:1/2;color:var(--muted)}
+.oj-card .oj-log-by{grid-area:1/3}
+.oj-card .oj-log>li>:is(.quiet,.lnk){grid-area:1/4}
+.oj-card .oj-log>li>span:nth-child(3){grid-area:2/1/auto/-1}
+
+.oj-card .oj-foot{flex-direction:column;align-items:flex-start;gap:4px;min-height:0;padding:12px 0 0}
+.oj-card .oj-close{margin:0}
+.oj-at+.oj-foot{border-top-color:transparent}
+/* a small phone: a step takes the room its name needs */
+@container oj (max-width:310px){.oj-stops:not(.many){grid-auto-columns:auto}}
+
+@media (forced-colors:active){.oj-mk,.oj-s::before,.oj-stop::before,.oj-stop::after{forced-color-adjust:none}:is(.oj,.oj-card) .btn.pri{border:1px solid}}
+@media print{
+  /* (a printer leaves backgrounds out, but the line is a sign, not a ground) */
+  .oj-s::before,.oj-stop::before,.oj-stop::after{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .oj-ed,.oj-acts,.oj .sl-qp-b,.oj-foot .btn,.oj-foot .bits>span:has(>.lnk){display:none!important}
+}

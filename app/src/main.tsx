@@ -22,6 +22,8 @@ import './notify.css';
 import './joint.css';
 // the five steps: a step's contacts inside it (the panel, the table's rows, the phone card)
 import './steps.css';
+// an opened job of the Sales Tracker: its steps on one line (tabs/SalesOpen.tsx)
+import './openrow.css';
 // units, % contribution and commission: the commission's tables on สรุปผู้บริหาร, the deal panel's
 // สัดส่วนรายได้, the units dialog (lib/contrib.ts)
 import './units.css';
