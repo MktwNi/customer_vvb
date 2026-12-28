@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { scrollTop, useApp, useEngineVersion, useNarrow } from '../state';
 import { CONFIG, CST, FEEDS, GDESC, SRCC, STG, stageOf } from '../lib/constants';
 import { fmtN, isoTh, ymTh } from '../lib/format';
-import { CLEAR_FILTERS, filterAll, joinVals, splitVals, type Filters } from '../lib/search';
+import { CLEAR_FILTERS, MULTI, filterAll, joinVals, splitVals, type Filters } from '../lib/search';
 import type { CfoStatus, Cert, Company } from '../lib/types';
 import { Pager, Status, card, srcWords, tabular } from '../components/ui';
 import { Icon } from '../components/icons';
@@ -128,12 +128,12 @@ export function Search() {
   const hasFilter = Object.keys(CLEAR_FILTERS).some((k) => s[k as keyof Filters] !== '');
   const mainSel = MAIN.map((k) => selects.find((x) => x[1] === k)!);
   const moreSel = selects.filter(([, k]) => !MAIN.includes(k));
-  // the filter row: each field one choice, "ทั้งหมด" first; counts where the lists have them (provinces,
-  // industries, operator types), a find field over a long list
+  // the filter row: "ทั้งหมด" first in each field; counts where the lists have them (provinces, industries,
+  // operator types), a find field over a long list
   const unit = s.view === 'cert' ? 'ใบรับรอง' : 'บริษัท';
-  // the rounds take several ticks; every other field is one choice
+  // provinces, industries and rounds take several ticks (lib/search.ts MULTI); every other field is one choice
   const fields: FField[] = [...mainSel, ...moreSel].map(([label, k, options], i) => ({
-    key: k, label, kind: k === 'rnd' ? 'multi' : 'single', all: 'ทั้งหมด', sep: i === MAIN.length,
+    key: k, label, kind: MULTI.has(k) ? 'multi' : 'single', all: 'ทั้งหมด', sep: i === MAIN.length,
     hint: k === 'mail' ? 'มีบันทึกติดต่อแบบอีเมล รวมเสนอบริการ' : undefined,
     options: options.map((o) => ({ v: o.v, label: 'l' in o ? String(o.l) : o.label, n: 'n' in o ? Number(o.n) : undefined })),
   }));
