@@ -48,6 +48,8 @@ export function sysState(e: Pick<GccEngine, 'can'>, k: SysId): SysState {
  */
 const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตสคริปต์-งานที่ปรึกษา', mp: 'อัปเดตสคริปต์-master-plan', verify: 'อัปเดตสคริปต์-master-plan', event: 'อัปเดตสคริปต์-คอร์สอบรม' };
 export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
+/** The section for a script that may still send job expenses to others than the admins and whoever checks quotations. */
+export const EXP_GUIDE = `${CONFIG.teamGuideUrl}#อัปเดตสคริปต์-ค่าใช้จ่ายของงาน`;
 export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ · ดูวิธีอัปเดต';
 /**
  * The systems the team script is too old for, as an admin sees them (the same rule as OLD_SCRIPT): [] for any other

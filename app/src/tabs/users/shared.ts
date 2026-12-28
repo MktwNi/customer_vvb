@@ -3,7 +3,7 @@
  * requests, the audit trail) and the questions they ask of it. Pure (tests read them).
  */
 import type { TeamDir, TeamUser } from '../../lib/engine';
-import { BUILTIN, isBuiltin, live, type RoleDef } from '../../lib/caps';
+import { BUILTIN, LOCKED_CAP, isBuiltin, live, liveExtras, type CapDef, type CapSet, type RoleDef } from '../../lib/caps';
 
 export const isOn = (u: Pick<TeamUser, 'on'>) => u.on === 1 || u.on === true;
 /** The role with this id (a role deleted meanwhile: its id, no capabilities). */
@@ -16,8 +16,10 @@ export const effRole = (dir: Pick<TeamDir, 'grants'>, u: Pick<TeamUser, 'u' | 'r
   // an admin stays one whatever GRANTS says (the script's capsOf_)
   return u.role !== 'admin' && r && r.id !== 'admin' && live(r.until, today) ? r.id : u.role;
 };
-/** The account's extras that still hold. */
-export const extrasOf = (dir: Pick<TeamDir, 'grants'>, u: string, today: string) => (dir.grants[u]?.c || []).filter((x) => live(x.until, today));
+/** The account's extras that still do something. */
+export const extrasOf = (dir: Pick<TeamDir, 'grants'>, u: string, today: string) => liveExtras(dir.grants[u], today);
+/** The capabilities one person can be given on top of what they have (`now`). */
+export const givable = (shown: CapDef[], now: CapSet) => shown.filter((c) => c.id !== LOCKED_CAP && !c.auto && !now[c.id]);
 /** "ใช้กับ 2 คน: เอก, มกร" */
 export function peopleLine(dir: Pick<TeamDir, 'users'>, rid: string) {
   const m = membersOf(dir, rid);

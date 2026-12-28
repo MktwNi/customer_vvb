@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useApp } from '../../state';
 import type { TeamDir } from '../../lib/engine';
 import {
-  CAP, CAPS, GROUPS, LOCKED_CAP, MAX_ROLES, REAL_TIP, REAL_WORD, ROLE_NAME_MAX, capShort, closeNeeds, roleLine, sameCaps, scopeWord,
+  GROUPS, LOCKED_CAP, MAX_ROLES, REAL_TIP, REAL_WORD, ROLE_NAME_MAX, capNote, capShort, roleLine, sameCaps, scopeWord, settleCaps, toggleCap,
   type CapDef, type CapId, type CapSet, type RoleDef, type Scope,
 } from '../../lib/caps';
 import { Modal } from '../../components/Dialog';
@@ -21,7 +21,7 @@ import { membersOf, peopleLine } from './shared';
 export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promise<void> | void; lost: (x: unknown) => void }) {
   const { engine: e } = useApp();
   const [sel, setSel] = useState<string>('cmp');
-  const [draft, setDraft] = useState<CapSet | null>(null);
+  const [draft, setDraft] = useState<RoleEdit | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [dlg, setDlg] = useState<null | { kind: 'new' | 'copy' | 'rename' | 'del'; r?: RoleDef }>(null);
@@ -31,8 +31,8 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
   useEffect(() => {
     if (sel !== 'cmp' && !roles.some((x) => x.id === sel)) setSel('cmp');
   }, [roles, sel]);
-  const cur = r ? draft || r.c : {};
-  const dirty = !!r && !!draft && !sameCaps(draft, r.c);
+  const edit: RoleEdit = r ? draft || { c: r.c, was: {} } : { c: {}, was: {} };
+  const dirty = !!r && !!draft && !sameCaps(draft.c, r.c);
   const pick = (id: string) => {
     if (id === sel) return;
     if (dirty && !window.confirm('ยังไม่ได้บันทึกสิทธิ์ที่แก้ไว้ ออกจากบทบาทนี้โดยไม่บันทึก?')) return;
@@ -45,7 +45,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
     setBusy(true);
     setErr('');
     try {
-      await e.roleSave({ id: r.id, n: r.n, d: r.d, c: closeNeeds(draft) });
+      await e.roleSave({ id: r.id, n: r.n, d: r.d, c: settleCaps(draft.c) });
       await reload();
       setDraft(null);
     } catch (x) {
@@ -109,11 +109,11 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
               )}
             </div>
             {err && <div className="rl-ed-note"><Notice kind="error" role="alert">{err}</Notice></div>}
-            <Editor r={r} cur={cur} locked={r.id === 'admin' || !dir.v4} onChange={setDraft} />
+            <Editor r={r} cur={edit.c} was={edit.was} locked={r.id === 'admin' || !dir.v4} onChange={(c) => setDraft(editStep(edit, c))} />
             {dirty && (
               <div className="rl-save">
                 <span className="rl-save-t" role="status">
-                  <SaveWords from={r.c} to={draft!} /> · มีผลกับ{membersOf(dir, r.id).length ? ' ' + membersOf(dir, r.id).map((u) => u.name).join(', ') : 'ผู้ใช้บทบาทนี้'} ภายใน 1 นาทีหลังบันทึก
+                  <SaveWords from={r.c} to={edit.c} /> · มีผลกับ{membersOf(dir, r.id).length ? ' ' + membersOf(dir, r.id).map((u) => u.name).join(', ') : 'ผู้ใช้บทบาทนี้'} ภายใน 1 นาทีหลังบันทึก
                 </span>
                 <button type="button" className="quiet" disabled={busy} onClick={() => setDraft(null)}>ยกเลิก</button>
                 <button type="button" className="btn pri" disabled={busy} onClick={save}>
@@ -149,9 +149,11 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
 
 /** "แก้แล้ว 2 รายการ: เปิด ค่าคอมมิชชั่น, แก้สัดส่วน % ของงาน" */
 function SaveWords({ from, to }: { from: CapSet; to: CapSet }) {
-  const on = CAPS.filter((c) => to[c.id] && !from[c.id]).map((c) => capShort(c.id));
-  const off = CAPS.filter((c) => from[c.id] && !to[c.id]).map((c) => capShort(c.id));
-  const sc = CAPS.filter((c) => from[c.id] && to[c.id] && from[c.id] !== to[c.id]).map((c) => `${capShort(c.id)} ${scopeWord(c.id, to[c.id]!)}`);
+  const { engine: e } = useApp();
+  const shown = e.capsShown(); // the boxes on screen, no others
+  const on = shown.filter((c) => to[c.id] && !from[c.id]).map((c) => capShort(c.id));
+  const off = shown.filter((c) => from[c.id] && !to[c.id]).map((c) => capShort(c.id));
+  const sc = shown.filter((c) => from[c.id] && to[c.id] && from[c.id] !== to[c.id]).map((c) => `${capShort(c.id)} ${scopeWord(c.id, to[c.id]!)}`);
   const n = on.length + off.length + sc.length;
   return (
     <>
@@ -166,17 +168,15 @@ function SaveWords({ from, to }: { from: CapSet; to: CapSet }) {
   );
 }
 
-/** The capabilities of one role, ticked or not, in their three groups. */
-function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; locked: boolean; onChange: (c: CapSet) => void }) {
+/** A role being changed: its capabilities as they stand, and the scope each had when it was last on in this edit
+ *  (toggleCap gives it back to what returns with a tick). */
+export interface RoleEdit { c: CapSet; was: CapSet }
+export const editStep = (x: RoleEdit, c: CapSet): RoleEdit => ({ c, was: { ...x.was, ...x.c } });
+
+/** The capabilities of one role, ticked or not, in their three groups. (Exported for tests.) */
+export function Editor({ r, cur, was, locked, onChange }: { r: RoleDef; cur: CapSet; was?: CapSet; locked: boolean; onChange: (c: CapSet) => void }) {
   const { engine: e } = useApp();
   const shown = e.capsShown(); // less what the team script does not know yet
-  const toggle = (k: CapId) => {
-    const n: CapSet = { ...cur };
-    if (n[k]) {
-      delete n[k];
-      onChange(closeNeeds(n)); // what needed it goes too
-    } else onChange({ ...n, [k]: 'all' });
-  };
   const scope = (k: CapId, s: Scope) => onChange({ ...cur, [k]: s });
   return (
     <>
@@ -187,7 +187,7 @@ function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; locked:
             <span>{g.note}</span>
           </div>
           {shown.filter((c) => c.g === g.id).map((c) => (
-            <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => toggle(c.id)} onScope={(s) => scope(c.id, s)} />
+            <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => onChange(toggleCap(cur, c.id, was))} onScope={(s) => scope(c.id, s)} />
           ))}
           {g.id === 'v' && <p className="rl-foot">หน้าทะเบียนบริษัท (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) ทุกบทบาทเห็นเสมอ เพราะเป็นข้อมูลสาธารณะ</p>}
           {g.id === 'e' && <p className="rl-foot">งานของตัวเอง คือดีลที่ ผู้รับผิดชอบ เป็นชื่อของบัญชีนั้น</p>}
@@ -203,18 +203,19 @@ function CapRow({ c, cur, saved, locked, onToggle, onScope }: { c: CapDef; cur: 
   // a capability whose prerequisite is off can't be ticked (it says which)
   const blocked = !!c.needs && !cur[c.needs] && !on;
   const dis = locked || blocked;
+  // one that comes with another has no tick of its own: it follows that one's (its line says which)
+  const fixed = dis || !!c.auto;
   const changed = (saved[c.id] || '') !== (v || '');
   const id = useId();
-  const desc = blocked ? `ต้องเปิด “${CAP[c.needs!].label}” ก่อน` : c.desc;
   return (
     <div className={'rl-cap' + (on ? ' on' : '') + (changed ? ' chg' : '') + (dis ? ' dis' : '')}>
-      <label className={'fck rl-ck' + (on ? ' on' : '') + (dis ? ' dis' : '')}>
-        <input type="checkbox" className="sr-only" checked={on} disabled={dis} onChange={onToggle} aria-labelledby={id} aria-describedby={id + 'd'} />
+      <label className={'fck rl-ck' + (on ? ' on' : '') + (fixed ? ' dis' : '')}>
+        <input type="checkbox" className="sr-only" checked={on} disabled={fixed} onChange={onToggle} aria-labelledby={id} aria-describedby={id + 'd'} />
         <Check on={on} />
       </label>
       <span className="rl-cap-t">
         <b id={id}>{c.label}</b>
-        <span id={id + 'd'}>{desc}</span>
+        <span id={id + 'd'}>{capNote(c, cur)}</span>
       </span>
       <span className="rl-cap-r">
         {c.real && <span className="rl-real" title={REAL_TIP}>{REAL_WORD}</span>}

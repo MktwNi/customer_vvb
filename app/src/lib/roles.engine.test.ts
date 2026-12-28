@@ -218,7 +218,7 @@ describe('against the team script with configurable roles (Code.gs v4)', () => {
     await L.e.adminUpdate('fon', { role: id });
     await settle(A);
     expect(A.e.roleName()).toBe('บัญชี/การเงิน');
-    expect(A.e.myCaps()).toEqual(acct);
+    expect(A.e.myCaps()).toEqual({ ...acct, 'view.exp': 'all', 'edit.exp': 'all' }); // (job expenses come with ตรวจ/อนุมัติใบเสนอราคา)
     A.e.markPaid(d.id, 'PAY1', { date: '2026-10-15', amount: 1000 });
     expect(A.e.sales.pays[`${d.id}/PAY1`]).toMatchObject({ rcv: '2026-10-15', got: 1000 });
     expect(A.e.sales.steps[`${d.id}/PAY1`]).toBeUndefined();

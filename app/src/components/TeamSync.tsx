@@ -5,7 +5,7 @@ import { CONFIG } from '../lib/constants';
 import { dtTh, fmtN } from '../lib/format';
 import { deploymentId, type TeamStatus } from '../lib/teamSync';
 import { SYSTEMS_ON } from '../lib/uat';
-import { scriptGuide, scriptLacks } from './Systems';
+import { EXP_GUIDE, scriptGuide, scriptLacks } from './Systems';
 import { Notice, labelCol } from './ui';
 
 /** [label, dot colour on white, dot colour on the dark header] */
@@ -183,12 +183,14 @@ export function TeamSyncCard() {
   // the systems (lib/uat.ts SYSTEMS_ON) this sheet's script is too old for, as its admin sees them; the sheet's code lets them check the
   // script they updated is the one at this link (Manage deployments' Web app URL ends with it)
   const lacks = SYSTEMS_ON && acct ? scriptLacks(e) : [];
+  const expOld = !!acct && e.expScriptOld; // the same script may still send job expenses to others
   const sheetId = deploymentId(cfg.url);
-  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length;
+  // up to date: only once the script has said so (not while it is being asked, nor when it gave no answer)
+  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length && e.caps?.url === cfg.url && !!e.caps.xq;
 
   return (
     // a problem keeps it open (it needs the person's attention)
-    <details id="team-sync" className="card upd-fold" open={bad || !!e.teamNeedKey || stuck || lacks.length > 0 || undefined}>
+    <details id="team-sync" className="card upd-fold" open={bad || !!e.teamNeedKey || stuck || lacks.length > 0 || expOld || undefined}>
       <summary className="hv">
         <span className="upd-head" style={{ padding: '18px 22px' }}>
           <span className="upd-t">
@@ -205,13 +207,14 @@ export function TeamSyncCard() {
           <span title={cfg.url}><span className="t-muted">รหัสชีตของทีม</span> …{sheetId}</span>
           {scriptOk && <span><span className="t-muted">สคริปต์ของทีม</span> รู้จักทุกระบบแล้ว</span>}
         </span>
-        {lacks.length > 0 && (
+        {(lacks.length > 0 || expOld) && (
           <div className="sc-lack" role="status">
-            <span className="sc-lack-h">สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า จึงยังเปิด {andList(lacks.map((s) => s.name))} ไม่ได้</span>
+            {lacks.length > 0 && <span className="sc-lack-h">สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า จึงยังเปิด {andList(lacks.map((s) => s.name))} ไม่ได้</span>}
+            {expOld && <span className="sc-lack-h">{lacks.length ? 'และ' : 'สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า จึง'}อาจยังส่งค่าใช้จ่ายของงานไปที่เครื่องของคนที่ไม่มีสิทธิ์ (หน้าเว็บไม่แสดงให้เห็นแล้ว)</span>}
             <span>1. ตรวจว่าแก้ถูกสคริปต์: ใน Apps Script กด Deploy แล้วเลือก Manage deployments ลิงก์ Web app ต้องลงท้ายด้วย <code>{sheetId}/exec</code></span>
             <span>2. วางโค้ดใหม่แล้วกดบันทึก จากนั้นกดรูปดินสอ (Edit) ที่รายการนั้น เลือก Version เป็น New version แล้วกด Deploy</span>
             <span>3. กลับมากด ซิงก์ตอนนี้ ข้อความนี้จะหายไปเมื่อสคริปต์อัปเดตแล้ว</span>
-            <a href={scriptGuide(lacks[0].key)} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูวิธีอัปเดตทีละขั้น</a>
+            <a href={lacks.length ? scriptGuide(lacks[0].key) : EXP_GUIDE} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูวิธีอัปเดตทีละขั้น</a>
           </div>
         )}
         {e.teamJoinUrl && e.teamJoinUrl !== cfg.url && !home && (
@@ -273,7 +276,7 @@ export function TeamSyncCard() {
           </span>
         )}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button onClick={() => e.teamSync()} disabled={t.status === 'syncing' || !!busy || !!e.auth} className="btn sm">{t.status === 'syncing' ? 'กำลังซิงก์…' : 'ซิงก์ตอนนี้'}</button>
+          <button onClick={() => (e.teamSync(), expOld && e.askScript())} disabled={t.status === 'syncing' || !!busy || !!e.auth} className="btn sm">{t.status === 'syncing' ? 'กำลังซิงก์…' : 'ซิงก์ตอนนี้'}</button>
           {(!acct || e.can('set.users')) && <button onClick={copy} className="btn sm">{copied ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์เชิญทีม'}</button>}
           {acct ? (
             <button onClick={() => set({ acctDlg: 'logout' })} className="quiet">ออกจากระบบ</button>

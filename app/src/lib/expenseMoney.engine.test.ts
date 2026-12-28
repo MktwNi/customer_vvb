@@ -1,11 +1,11 @@
 /**
  * The month check of money out through the engine and the real team script (team-sync/Code.gs in the
- * simulator): an account whose role has ตรวจยืนยันรับเงิน and ดูค่าใช้จ่ายและกำไรของงาน checks an expense a
- * salesperson recorded (the script signs the check, `dchk/<dealId>/exp.<expId>`, and its history row
- * `dlog/exp.<id>` reaches no account without ดูค่าใช้จ่าย); the recorder may not check their own; undo; sent
+ * simulator): an account whose role has ตรวจยืนยันรับเงิน and ตรวจ/อนุมัติใบเสนอราคา (job expenses come with it)
+ * checks an expense a colleague recorded (the script signs the check, `dchk/<dealId>/exp.<expId>`, and its history
+ * row `dlog/exp.<id>` reaches no account without ดูค่าใช้จ่าย); the recorder may not check their own; undo; sent
  * back with a note; a change after the check waits again; an expense deleted or marked unpaid after its check
  * is an orphan until acknowledged; the out side of a month closed (`mclose/<YYYY-MM>/out`) and opened again,
- * refused while another person's expense waits; a pay.check role without ดูค่าใช้จ่าย has no out side at all.
+ * refused while another person's expense waits; a pay.check role that does not check quotations has no out side at all.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -15,7 +15,7 @@ import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import { canClose, sumRows } from './payCheck';
 import { expChkRows, expLines, type XRow } from './expenseMoney';
-import type { CapSet } from './caps';
+import { BUILTIN, type CapSet } from './caps';
 import type { Role } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
 
@@ -118,15 +118,20 @@ const stored = (L: Tab, k: string) => sim.post({ action: 'pull', since: 0, cv: 5
 const rowsOf = (t: Tab) => expChkRows(t.e.sales, expLines(t.e.sales), t.e.expChecks(), t.e.payChkCfg().since);
 const rowOf = (t: Tab, key: string) => rowsOf(t).find((r) => r.key === key) as XRow;
 const BASE: CapSet = { 'view.sales': 'all', 'view.plan': 'all', 'view.money': 'all', 'view.cash': 'all', 'docs.open': 'all', 'pay.check': 'all' };
-const ACCT: CapSet = { ...BASE, 'view.exp': 'all' };
+const ACCT: CapSet = { ...BASE, 'qt.check': 'all' };
+/** A salesperson who checks quotations too: records the expenses of their own deals. */
+async function recorder(L: Tab) {
+  const { id } = await L.e.roleSave({ n: 'หัวหน้าทีมขาย', d: '', c: { ...BUILTIN.sales.c, 'qt.check': 'all', 'edit.exp': 'own' } });
+  return member(L, 'aek', 'เอก', id as Role);
+}
 const exp = (o: Record<string, unknown> = {}) => ({ c: 'ผู้รับเหมา', amt: 25000, d: '2026-09-25', paid: '2026-09-28', ...o });
 
 describe('the month check of money out against the team script', () => {
-  it('accounting checks an expense a salesperson recorded: the script signs it, the history row stays with those who see expenses; the recorder can\'t; undo; the out side of a month closed and opened again', async () => {
+  it('accounting checks an expense a colleague recorded: the script signs it, the history row stays with those who see expenses; the recorder can\'t; undo; the out side of a month closed and opened again', async () => {
     const L = await lead();
     const { id: acct } = await L.e.roleSave({ n: 'บัญชี/การเงิน', d: '', c: ACCT });
     const F = await member(L, 'fon', 'ฝน', acct);
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const V = await member(L, 'pla', 'ปลา', 'viewer');
     expect([F.e.can('pay.check'), F.e.can('view.exp'), S.e.can('pay.check')]).toEqual([true, true, false]);
     const d = S.e.addDeal({ client: 'บริษัท เงินออก จำกัด', year: '2569', resp: 'เอก' });
@@ -137,7 +142,7 @@ describe('the month check of money out against the team script', () => {
     const key = d.id + '/e1';
     const r = rowOf(F, key);
     expect([r.kind, r.state, r.by, r.amt, r.date, r.fp]).toEqual(['got', 'wait', ['เอก'], 25000, '2026-09-28', { amt: 25000, d: '2026-09-28', f: 'bill1' }]);
-    // the salesperson: no ตรวจยืนยันรับเงิน; nothing is written
+    // the recorder: no ตรวจยืนยันรับเงิน; nothing is written
     expect(S.e.expCheckBlock(rowOf(S, key))).toBe('cap');
     expect(S.e.checkExps([rowOf(S, key)])).toEqual([]);
     expect(S.e.canWriteKey(`dchk/${d.id}/exp.e1`, false)).toBe(false);
@@ -211,7 +216,7 @@ describe('the month check of money out against the team script', () => {
     const L = await lead();
     const { id: acct } = await L.e.roleSave({ n: 'บัญชี/การเงิน', d: '', c: ACCT });
     const F = await member(L, 'fon', 'ฝน', acct);
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = S.e.addDeal({ client: 'บริษัท ส่งกลับ จำกัด', year: '2569', resp: 'เอก' });
     await settle(S);
     push(S, [{ k: `dexp/${d.id}/e1`, v: exp({ paid: '2026-10-05', d: '2026-10-05' }) }, { k: `dexp/${d.id}/e2`, v: exp({ paid: '2026-10-06', d: '2026-10-06', amt: 900, c: 'ค่าเดินทาง' }) }]);
@@ -244,7 +249,7 @@ describe('the month check of money out against the team script', () => {
     expect(rowsOf(F).some((x) => x.kind === 'orphan')).toBe(false);
   });
 
-  it('a role with ตรวจยืนยันรับเงิน but without ดูค่าใช้จ่าย: no out side, nothing written', async () => {
+  it('a role with ตรวจยืนยันรับเงิน that does not check quotations: no out side, nothing written', async () => {
     const L = await lead();
     const { id: acct } = await L.e.roleSave({ n: 'บัญชีรับเงิน', d: '', c: BASE });
     const F = await member(L, 'fon', 'ฝน', acct);
@@ -272,7 +277,7 @@ describe('the month check of money out against the team script', () => {
     const { 'docs.open': _open, ...shut } = ACCT;
     const { id: acct2 } = await L.e.roleSave({ n: 'บัญชีไม่เปิดไฟล์', d: '', c: shut });
     const F = await member(L, 'fon', 'ฝน', acct);
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const G = await member(L, 'kate', 'เก๋', acct2);
     const d = S.e.addDeal({ client: 'บริษัท บิล จำกัด', year: '2569', resp: 'เอก' });
     await settle(S);

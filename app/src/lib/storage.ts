@@ -13,6 +13,8 @@ export interface KVStore {
   del(key: string): Promise<void>;
   /** Delete every value whose key starts with `prefix`: all of them, or (refused) none. */
   delAll(prefix: string): Promise<void>;
+  /** The keys that start with `prefix`. */
+  keys(prefix: string): Promise<string[]>;
   /** Read-modify-write in a single transaction (safe across tabs). Returns the stored value. */
   update<T>(key: string, fn: (cur: T | null) => T): Promise<T>;
 }
@@ -46,6 +48,7 @@ function indexedDbStore(dbName = ns('gcc-registry'), store = 'kv'): KVStore {
     set: (k, v) => tx<void>('readwrite', (s) => s.put(v, k)),
     del: (k) => tx<void>('readwrite', (s) => s.delete(k)),
     delAll: (p) => tx<void>('readwrite', (s) => s.delete(IDBKeyRange.bound(p, p + '\uffff'))),
+    keys: (p) => tx<string[]>('readonly', (s) => s.getAllKeys(IDBKeyRange.bound(p, p + '\uffff'))),
     update: <T>(k: string, fn: (cur: T | null) => T) =>
       db().then(
         (d) =>
@@ -81,6 +84,7 @@ export function memoryStore(): KVStore {
     set: async (k, v) => void m.set(k, structuredClone(v)),
     del: async (k) => void m.delete(k),
     delAll: async (p) => [...m.keys()].forEach((k) => k.startsWith(p) && m.delete(k)),
+    keys: async (p) => [...m.keys()].filter((k) => k.startsWith(p)),
     update: async <T>(k: string, fn: (cur: T | null) => T) => {
       const next = fn(out<T>(k));
       m.set(k, structuredClone(next));

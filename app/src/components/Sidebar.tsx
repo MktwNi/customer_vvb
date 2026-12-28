@@ -81,7 +81,8 @@ export const CS_NAV: { title: string; items: { cs: CsPage; label: string; icon: 
   { title: 'การเงิน', items: [{ cs: 'bill', label: 'วางบิลและค่าใช้จ่าย', icon: 'sales', cap: 'view.money' }] },
   { title: 'ตั้งค่า', items: [{ cs: 'tpl', label: 'แม่แบบแผนงาน', icon: 'notes' }] },
 ];
-export const csLabel = (k: CsPage) => CS_NAV.flatMap((g) => g.items).find((i) => i.cs === k)?.label || 'งานที่ปรึกษา';
+/** A page's name for this account: วางบิล alone for one that does not see job expenses (the page then has none). */
+export const csLabel = (k: CsPage, e: Pick<GccEngine, 'can'>) => (k === 'bill' && !e.can('view.exp') ? 'วางบิล' : CS_NAV.flatMap((g) => g.items).find((i) => i.cs === k)?.label || 'งานที่ปรึกษา');
 /** คอร์สอบรม & Event's own menu (tabs/Event.tsx): the runs, their marketing, the people, the courses. */
 export const EV_NAV: { title: string; items: { ev: EvPage; label: string; icon: IconName }[] }[] = [
   {
@@ -198,7 +199,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
       : cs
       ? CS_NAV.map((g) => ({
           title: g.title,
-          items: g.items.filter((it) => !it.cap || e.can(it.cap)).map((it): Entry => ({ id: 'cs-' + it.cs, label: it.label, icon: it.icon, on: ready && ui.tab === 'consult' && ui.csPage === it.cs, open: () => go('consult', { csPage: it.cs, csProj: null }), b: 0, rq: false, nw: false })),
+          items: g.items.filter((it) => !it.cap || e.can(it.cap)).map((it): Entry => ({ id: 'cs-' + it.cs, label: csLabel(it.cs, e), icon: it.icon, on: ready && ui.tab === 'consult' && ui.csPage === it.cs, open: () => go('consult', { csPage: it.cs, csProj: null }), b: 0, rq: false, nw: false })),
         }))
       : // เมนูแบบ A (components/Sections.tsx): five entries, the pages of each are tabs on the page
         [{

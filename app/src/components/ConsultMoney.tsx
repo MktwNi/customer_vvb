@@ -1,6 +1,7 @@
 import { useApp } from '../state';
 import { Icon } from './icons';
 import { Status, type StatusKind } from './ui';
+import { csLabel } from './Sidebar';
 import { wonWaiting } from './ConsultNew';
 import { dmTh, fmtN, isoTh } from '../lib/format';
 import { PAY_STATUS_TH, type LineView, type PayStatus } from '../lib/sales';
@@ -99,7 +100,7 @@ export function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec | null; p: P
 
 /**
  * วางบิลและค่าใช้จ่าย with the team's projects: the installments of each project's job, what came in and what is owed;
- * the jobs' expenses for the accounts that see them (ดูค่าใช้จ่าย).
+ * the jobs' expenses for the accounts that see them (ดูค่าใช้จ่าย), for the others วางบิล alone.
  */
 export function CsBill({ recs, projects, today, openP }: { recs: ProjRec[]; projects: Project[]; today: string; openP: (id: string) => void }) {
   const { engine: e } = useApp();
@@ -119,7 +120,7 @@ export function CsBill({ recs, projects, today, openP }: { recs: ProjRec[]; proj
     <>
       <div className="cs-h">
         <div>
-          <h1 id="page-title">วางบิลและค่าใช้จ่าย</h1>
+          <h1 id="page-title">{csLabel('bill', e)}</h1>
           <p>งวดเงินของแต่ละโครงการ จากแผนชำระของงานใน Sales Tracker · หน่วยเป็นบาท</p>
         </div>
       </div>
