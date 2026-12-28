@@ -35,6 +35,8 @@ import { MasterPlan } from './tabs/MasterPlan';
 import { HelpPage } from './tabs/Help';
 import { AuthScreen, ChangePasswordDialog, LogoutDialog, ReLogin } from './components/Login';
 import { MyPerms } from './components/MyPerms';
+import { PhotoDialog } from './components/PhotoDialog';
+import { Welcome } from './components/Welcome';
 import { RequestDialog } from './components/RequestDialog';
 import { NotifySettings } from './components/NotifySettings';
 import { QtCheckSheet } from './components/QtCheckSheet';
@@ -91,6 +93,8 @@ export default function App() {
   // a slid-out menu doesn't survive a change of layout (it would reappear when coming back)
   useEffect(() => setNavOpen(false), [mobile, wide]);
   const closeNav = useCallback(() => setNavOpen(false), []);
+  // the greeting is owed once for each sign-in on this page (engine.ts hellos; components/Welcome.tsx)
+  const [greeted, setGreeted] = useState(0);
   const toggleNav = useCallback(() => {
     if (!wide || mobile) return setNavOpen((o) => !o);
     setNavOpen(false);
@@ -325,6 +329,7 @@ export default function App() {
       )}
       {e.session && ui.acctDlg === 'passwd' && <ChangePasswordDialog onClose={() => set({ acctDlg: '' })} />}
       {e.session && ui.acctDlg === 'logout' && <LogoutDialog onClose={() => set({ acctDlg: '' })} />}
+      {e.session && ui.acctDlg === 'photo' && <PhotoDialog onClose={() => set({ acctDlg: '' })} />}
       {e.session && ui.acctDlg === 'perms' && <MyPerms onClose={() => set({ acctDlg: '' })} />}
       {e.session && ui.acctDlg === 'request' && <RequestDialog key={ui.reqInit?.k || ''} onClose={() => set({ acctDlg: '', reqInit: null })} />}
       {e.session && ui.acctDlg === 'notify' && <NotifySettings onClose={() => set({ acctDlg: '' })} />}
@@ -346,6 +351,8 @@ export default function App() {
           <ExpDialogHost />
         </ErrorBoundary>
       )}
+      {/* just signed in: the greeting, typed over the page while it gets ready underneath */}
+      {ready && !auth && e.hellos > greeted && <Welcome key={e.hellos} name={e.me()} photo={e.photo} busy={() => !!goRead()} onDone={() => setGreeted(e.hellos)} />}
       {/* the session ended: sign in again over the app (open panels and typed text stay) */}
       {auth === 'expired' && !ui.hideRelogin && <ReLogin onClose={() => set({ hideRelogin: true })} />}
     </div>

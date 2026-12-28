@@ -59,6 +59,11 @@ describe('help search', () => {
     for (const q of ['หลายจังหวัด', '2 จังหวัด', 'หลายอุตสาหกรรม', 'เลือกหลายจังหวัด']) expect(ids(searchHelp(q).topics)[0]).toBe('search');
   });
 
+  it('finds the profile picture and the greeting by the words people use for them', () => {
+    for (const q of ['รูปโปรไฟล์', 'เปลี่ยนรูป', 'avatar', 'ลบพื้นหลัง']) expect(ids(searchHelp(q).topics)[0], q).toBe('profile-photo');
+    expect(ids(searchHelp('คำทักทาย').topics)[0]).toBe('sign-in');
+  });
+
   it('puts the payment plan first for "แผนชำระ" and a call for "โทร" (Enter opens the first)', () => {
     const plan = searchHelp('แผนชำระ').topics;
     expect(ids(plan).slice(0, 2)).toEqual(['sales-quickplan', 'sales-plan']);

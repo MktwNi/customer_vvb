@@ -42,6 +42,8 @@ import './consult.css';
 // คอร์สอบรม & Event (tabs/Event.tsx)
 import './event.css';
 import './systems.css';
+// the greeting after signing in and the profile picture that moves (components/Welcome, PocketAva, PhotoDialog)
+import './welcome.css';
 import { SYSTEMS_ON, UAT } from './lib/uat';
 import { UatBadge } from './components/UatBadge';
 import { parsePass, remoteDesk } from './lib/evCheckin';

@@ -101,9 +101,9 @@ export interface UIState {
   addPerson: { gid?: number; company?: string; deal?: string; main?: boolean } | null;
   /** The record being worked on: open, or opened last (marked in its list so you keep your place). */
   last: { deal?: string; person?: string };
-  /** Account dialog open over the app (team accounts): change password, sign out, สิทธิ์ของฉัน, or
+  /** Account dialog open over the app (team accounts): change password, sign out, รูปโปรไฟล์, สิทธิ์ของฉัน, or
    *  ขอเปลี่ยนสิทธิ์ (`reqInit`: what it opens with — the pending request to look at, or a new one). */
-  acctDlg: '' | 'passwd' | 'logout' | 'perms' | 'request' | 'notify';
+  acctDlg: '' | 'passwd' | 'logout' | 'photo' | 'perms' | 'request' | 'notify';
   reqInit: { k: 'role' | 'caps' } | null;
   /** ผู้ใช้และสิทธิ์: the section open (บัญชีผู้ใช้, บทบาทและสิทธิ์, คำขอสิทธิ์, การแจ้งเตือน). */
   usersSec: 'acc' | 'roles' | 'req' | 'notify';

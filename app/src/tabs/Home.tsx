@@ -5,6 +5,7 @@ import { Icon } from '../components/icons';
 import { OLD_SCRIPT, SYSTEMS, VVB_URL, scriptGuide, sysState, useOpenSystem, type SysId } from '../components/Systems';
 import { TT } from '../lib/constants';
 import { addDays, dmTh, dow, fmtN, isoTh, todayISO } from '../lib/format';
+import { MONTHS, greetOf, khun, longDate } from '../lib/welcome';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
@@ -15,17 +16,9 @@ import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
 import { planServices, planTodo } from '../lib/masterPlan';
 import { lessMotion } from '../components/motion';
+import { PocketAva, pokeLabel } from '../components/PocketAva';
 
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
-const DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
-/** "อังคาร 8 ธันวาคม 2569" */
-const longDate = (d: string) => `${DAYS[dow(d)]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(0, 4) + 543}`;
-/** สวัสดีตอนเช้า before noon, ตอนบ่าย until five, ตอนเย็น after, by this computer's clock */
-const greet = () => {
-  const h = new Date().getHours();
-  return h < 12 ? 'สวัสดีตอนเช้า' : h < 17 ? 'สวัสดีตอนบ่าย' : 'สวัสดีตอนเย็น';
-};
 /** A number that counts up from 0 when the page opens (about 0.7 s, easing out); with less motion, or on the server, it
  *  is the number at once. A later change of the number shows at once. */
 function CountUp({ n }: { n: number }) {
@@ -191,13 +184,17 @@ export function Home() {
   return (
     <div className="hm hm-portal">
       <header className="hm-hello">
-        <div className="hm-hello-t">
-          <span className="hm-date">{longDate(today)}</span>
-          <h1 id="page-title">{greet()}{me ? ` คุณ${me}` : ''}</h1>
-          <span className="hm-links">
-            <WhatsNewMenu />
-            <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
-          </span>
+        <div className="hm-me">
+          {s && <PocketAva photo={e.photo} name={me} label={pokeLabel()} />}
+          <div className="hm-hello-t">
+            <span className="hm-date">{longDate(today)}</span>
+            <h1 id="page-title">{greetOf(new Date().getHours())}{me && <> <span className="hm-who">{khun(me)}</span></>}</h1>
+            <span className="hm-links">
+              <WhatsNewMenu />
+              <button type="button" className="lnk" onClick={() => go('help')}>คู่มือการใช้งาน</button>
+              {s && !e.photo && <button type="button" className="lnk" onClick={() => set({ acctDlg: 'photo' })}>ใส่รูปโปรไฟล์</button>}
+            </span>
+          </div>
         </div>
         {kpis.length > 0 && (
           <dl className="hm-kpis">
