@@ -4906,7 +4906,7 @@ export class GccEngine {
     });
   }
   /** How many companies `deals` hold, each once however many jobs it has (lib/jobs.ts companyCount), by the same
-   *  company key as workTally: the Dashboard's ลูกค้า card says it beside the rows when they differ. */
+   *  company key as workTally (สรุปผู้บริหาร › การติดต่อและการขาย). */
   companyCount(deals: Deal[]): number {
     const B = this.B;
     return companyCount(this.sales, deals, {

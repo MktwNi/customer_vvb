@@ -244,8 +244,3 @@ textarea.fld.rl-ta{height:auto;min-height:76px;padding:9px 12px;line-height:1.55
 /* the hidden checkbox and radio inputs sit inside their label: an absolutely positioned input whose
    containing block were the app frame would make focusing it scroll the frame (which hides overflow) */
 .rl-ck,.rl-rc .fck,.rl-tmp .fck{position:relative}
-
-/* the dashboard of an account without ดูยอดเงิน: no money card, ผลการขาย takes its place */
-.sd-grid.sd-nomoney{grid-template-areas:"top act win win" "week week follow acc"}
-@container (max-width:1099px){.sd-grid.sd-nomoney{grid-template-areas:"top act" "win win" "week week" "follow acc"}}
-@container (max-width:640px){.sd-grid.sd-nomoney{grid-template-areas:"top" "act" "win" "week" "follow" "acc"}}

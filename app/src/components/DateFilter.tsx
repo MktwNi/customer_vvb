@@ -42,7 +42,7 @@ export function DateFilter({ value, onChange, year, today, count, monthCounts, b
   unit?: string;
   /** a draft whose rows are not in this view: where they are, in place of "· 0 งาน" (null: they are here) */
   elsewhere?: (draft: DateF) => string | null;
-  /** the date basis set by another filter (the Dashboard's การรับเงิน): shown, not chosen, with its hint */
+  /** the date basis set by another filter (การรับเงิน on สรุปผู้บริหาร): shown, not chosen, with its hint */
   lock?: { basis: DateBasis; hint: string };
   /** the money of a draft range, after the count in the footer ("รับในช่วงนี้ 227,000 บาท"; null: none) */
   money?: (draft: DateF) => string | null;
@@ -124,7 +124,7 @@ export function DateFilter({ value, onChange, year, today, count, monthCounts, b
   );
 }
 
-/** What a locked basis reads (the Dashboard's การรับเงิน counts money on its own dates). */
+/** What a locked basis reads (การรับเงิน counts money on its own dates). */
 const LOCK_TH: Partial<Record<DateBasis, string>> = { paid: 'วันที่รับเงิน', due: 'วันครบกำหนด' };
 
 function DatePop({ init, year, today, bases, unit, count, monthCounts, elsewhere, lock, money, id, anchor, onClose, onApply }: {

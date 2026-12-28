@@ -49,7 +49,7 @@ export interface UIState {
   // Sales Tracker
   /** การเงินรวม's tab (tabs/Money.tsx): the summary, or Cashflow (moved here from the Sales Tracker, owner Dec 2569). */
   mnTab: 'sum' | 'cash';
-  slView: 'table' | 'dash' | 'cash' | 'closed' | 'log'; slYear: string; slF: Omit<SalesFilter, 'year'>; slCollapsed: Record<string, 1>;
+  slView: 'table' | 'cash' | 'closed' | 'log'; slYear: string; slF: Omit<SalesFilter, 'year'>; slCollapsed: Record<string, 1>;
   /** How the table counts money ("นับยอด"): by the deal's year (as always) or "เงินเข้าตามปี" (each
    *  installment in the year it is received or due). The Cashflow tab: months or quarters, the bar picked
    *  (its month or quarter; null = the whole year), the card picked (the list shows only that money), and

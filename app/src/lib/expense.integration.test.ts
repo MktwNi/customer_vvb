@@ -1,6 +1,6 @@
 /**
  * Job expenses together (step B of ค่าใช้จ่ายของงาน): the deal card (lib/expenseJob.ts) and the money views
- * (lib/expenseMoney.ts: Cashflow's money out, the Dashboard's card, the month check's out side), built apart,
+ * (lib/expenseMoney.ts: Cashflow's money out, สรุปผู้บริหาร's card, the month check's out side), built apart,
  * meet on one fixture made through the engine as the screens make it:
  *
  * - the owner's job: 100,000 received in August; ผู้รับเหมา 30,000 paid in September and ค่าเดินทาง 5,000 not
@@ -11,7 +11,7 @@
  * - accounting (ฝน, who recorded none of it) checked July's money out and the ผู้รับเหมา bill, and closed July's
  *   out side.
  *
- * For the same job and period the card's เงินเข้า / คงเหลือ equal Cashflow's and the Dashboard's (คงเหลือ =
+ * For the same job and period the card's เงินเข้า / คงเหลือ equal Cashflow's and สรุปผู้บริหาร's (คงเหลือ =
  * received − paid; a bill not paid yet is said apart), a joint quotation counts each expense once (its
  * companies' cards add up to its own), and the card shows and guards accounting's check.
  */
@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { cashKpis, cashYear, filterDeals, jointAttr, jointCashLines, normSalesFilter, type PlanInput, type SalesFilterIn } from './sales';
+import { cashKpis, cashYear, filterDeals, jointCashLines, normSalesFilter, type PlanInput, type SalesFilterIn } from './sales';
 import { viewCashLines } from './joint';
 import { headPartExps, jobBar, jobSum } from './expenseJob';
 import {
@@ -122,17 +122,17 @@ function cashflow(S: Fx['S'], f: Partial<SalesFilterIn>) {
   const X = expYear(expView(S, F, TODAY, expLines(S)), Y69);
   return { K, X, XK: expKpis(X, K.got) };
 }
-/** The Dashboard's card "ค่าใช้จ่ายและคงเหลือ" of the year under a filter (SalesDash, components/ExpDash). */
+/** สรุปผู้บริหาร's row "ค่าใช้จ่ายและคงเหลือ" of the year under a filter (tabs/BizView, components/ExpDash). */
 function dashboard(S: Fx['S'], f: Partial<SalesFilterIn>) {
   const F = normSalesFilter({ year: Y69, ...f });
   const moneyDeals = filterDeals(S, { ...F, date: null, pay: undefined, money: 'cash' }, TODAY);
-  const Y = cashYear(jointCashLines(S, moneyDeals, TODAY, jointAttr(F)), Y69);
+  const Y = cashYear(jointCashLines(S, moneyDeals, TODAY, true), Y69);
   const X = expYear(expView(S, { ...F, date: null, pay: undefined }, TODAY), Y69);
   return netQuarters(Y, X);
 }
 const resp = (...v: string[]) => ({ resp: { v } });
 
-describe('the owner\'s job: the card, Cashflow and the Dashboard say the same', () => {
+describe('the owner\'s job: the card, Cashflow and สรุปผู้บริหาร say the same', () => {
   it('"เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)", and paid only "จ่ายแล้ว 30,000 · คงเหลือ 70,000 (70%)" = the money views', () => {
     const { S, p } = fx;
     const j = jobSum(S, p, TODAY);
@@ -144,7 +144,7 @@ describe('the owner\'s job: the card, Cashflow and the Dashboard say the same', 
     // Cashflow under คุณบี (this job alone): รับแล้ว, จ่ายแล้ว, ค้างจ่าย, คงเหลือสุทธิ and its %
     const c = cashflow(S, resp('คุณบี'));
     expect([c.K.got, c.XK.paid, c.XK.unpaid, c.XK.net, c.XK.pct]).toEqual([j.inc, j.t.paid, j.t.unpaid, j.left, j.pct]);
-    // the Dashboard's year row: รับแล้ว, ค่าใช้จ่าย (paid), คงเหลือ and its %, ค้างจ่าย apart
+    // สรุปผู้บริหาร's year row: รับแล้ว, ค่าใช้จ่าย (paid), คงเหลือ and its %, ค้างจ่าย apart
     const y = dashboard(S, resp('คุณบี')).year;
     expect([y.got, y.paid, y.unpaid, y.net, y.pct]).toEqual([j.inc, j.t.paid, j.t.unpaid, j.left, j.pct]);
     // expenses count in the period they were paid: September for the 30,000; the bill not paid yet in no paid total
@@ -170,7 +170,7 @@ describe('the joint quotation: expenses on the header and on a company, each cou
     expect(A.t.out + B.t.out).toBe(H.t.out);
     expect(A.left + B.left).toBe(H.left);
   });
-  it('under each company\'s person, Cashflow and the Dashboard equal that company\'s card; both persons, the header\'s', () => {
+  it('under each company\'s person, Cashflow and สรุปผู้บริหาร equal that company\'s card; both persons, the header\'s', () => {
     const { S, h, m1, m2 } = fx;
     for (const [who, d] of [['หมิว', m1], ['มกร', m2]] as const) {
       const j = jobSum(S, d, TODAY), c = cashflow(S, resp(who)), y = dashboard(S, resp(who)).year;

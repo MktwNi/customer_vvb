@@ -6,7 +6,7 @@ import { GccEngine } from './lib/engine';
 import './index.css';
 // the filter row, popovers and dropdowns (components/Pop, Select, FilterBar, DateFilter)
 import './filters.css';
-// money by year: the Cashflow tab, the table's lens, the Dashboard's การรับเงิน and quarter card
+// money by year: the Cashflow tab, the table's lens, the money tables of สรุปผู้บริหาร
 import './cashflow.css';
 // the quotation card, its versions and the revision dialog (components/QtCard, DocAttach)
 import './quotes.css';
@@ -22,14 +22,14 @@ import './notify.css';
 import './joint.css';
 // the five steps: a step's contacts inside it (the panel, the table's rows, the phone card)
 import './steps.css';
-// units, % contribution and commission: the Dashboard's commission card and unit split, the deal panel's
+// units, % contribution and commission: the commission's tables on สรุปผู้บริหาร, the deal panel's
 // สัดส่วนรายได้, the units dialog (lib/contrib.ts)
 import './units.css';
 // the month check for accounting: the month card and year table under the Cashflow chart, the deal panel's chip
 import './paycheck.css';
 // job expenses where a job is worked on: the deal panel's ค่าใช้จ่ายของงาน, its dialog, the phone card's row
 import './expense.css';
-// job expenses in the money views: Cashflow's money out, the out side of the month check, the Dashboard's card
+// job expenses in the money views: Cashflow's money out, the out side of the month check, สรุปผู้บริหาร's row
 import './expense-money.css';
 // many search results at once: the boxes, เลือกทั้งหมด and the bar over the list (components/BulkBar)
 import './bulk.css';

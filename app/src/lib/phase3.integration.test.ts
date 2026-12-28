@@ -1,7 +1,7 @@
 /**
  * Phase 3 together (plan.md §5 "one money fixture"): the joint quotation (item 7), units, % contribution and
  * commission (items 8, 9b) and the month check for accounting (item 6 follow-up), built apart, meet on one
- * money core with phase 1 (Cashflow, the Dashboard's การรับเงิน filter, the quotation) and phase 2 (the
+ * money core with phase 1 (Cashflow, สรุปผู้บริหาร's การรับเงิน filter, the quotation) and phase 2 (the
  * quotation check, payDue, the capabilities):
  *
  * - one joint quotation of 900,000 paid by its payer (whose own person is in no unit) for three companies
@@ -11,7 +11,7 @@
  *   job received 100,000 in July and owes 100,000 since 5 October (late);
  * - accounting checked the June payment and closed June.
  *
- * Every screen counts the money once, on the joint quotation, and agrees: the KPI, Cashflow, the Dashboard's
+ * Every screen counts the money once, on the joint quotation, and agrees: the KPI, Cashflow, สรุปผู้บริหาร's
  * quarters, the units' contribution and commission, the month check (also under a person filter, as the
  * parts of the companies listed), and the หน่วยงาน filter finds the joint quotation through its companies.
  */
@@ -160,7 +160,7 @@ describe('the joint quotation: money once, customers per company (item 7)', () =
   });
 });
 
-describe('Cashflow and the Dashboard (phase 1) count the joint quotation once', () => {
+describe('Cashflow and สรุปผู้บริหาร (phase 1) count the joint quotation once', () => {
   it('the year, its quarters, the late line and the reconciliation', () => {
     const { S, hid } = fx;
     const lines = cashLines(S, Object.values(S.deals), TODAY);
@@ -175,7 +175,7 @@ describe('Cashflow and the Dashboard (phase 1) count the joint quotation once', 
     expect(payerName(lines.find((l) => l.deal.id === hid)!)).toBe(PAYER);
     expect(jointLineWords(lines.find((l) => l.deal.id === hid)!)).toBe('ใบเสนอราคาร่วม · 3 บริษัท');
   });
-  it('การรับเงิน (Dashboard) in Q3: the joint quotation and the plain job; customers per company', () => {
+  it('การรับเงิน (สรุปผู้บริหาร) in Q3: the joint quotation and the plain job; customers per company', () => {
     const { S, hid, p1 } = fx;
     const q3 = { basis: 'paid' as const, preset: 'q3' as const, from: Q3.from, to: Q3.to };
     const got = year(S, { pay: 'got', date: q3 });
@@ -218,7 +218,7 @@ describe('units, % contribution and commission (items 8, 9b) take the joint quot
     expect(Object.fromEntries(g.by)).toEqual({ [cons]: 129600, [sale]: 86400 });
     expect(dealGot(ctx, header, hid).got).toBe(0);
   });
-  it('under a person filter the Dashboard\'s lines carry only that person\'s companies: their units alone', () => {
+  it('under a person filter สรุปผู้บริหาร\'s lines carry only that person\'s companies: their units alone', () => {
     const { S, sale, cons } = fx;
     const F = normSalesFilter({ year: '2569', resp: 'มกร', money: 'cash' });
     const c = contribIn(unitCtx(S), viewCashLines(S, F, TODAY), Q2);

@@ -3,6 +3,13 @@ export const DAY = 864e5;
 
 export const pad = (n: number | string) => String(n).padStart(2, '0');
 export const fmtN = (n: number | null | undefined) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
+/** A share in words, a whole per cent: a few of many never read "0%", nor nearly all of them "100%", nor more than all. */
+export function shareTh(x: number): string {
+  const pc = Number((x * 100).toFixed(6)); // 29 of 200 is 14.5, not the 14.499999999999998 the product gives
+  if (x > 0 && pc < 0.5) return 'ไม่ถึง 1%';
+  if (x < 1 && pc >= 99.5) return 'เกิน 99%';
+  return x > 1 && pc < 100.5 ? 'เกิน 100%' : `${fmtN(Math.round(pc))}%`;
+}
 
 /** ISO date (YYYY-MM-DD) → "6 ต.ค. 2569" */
 export const isoTh = (s?: string | null) => {

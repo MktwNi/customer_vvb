@@ -1,6 +1,6 @@
 /**
  * The work count (owner: "how many companies we worked for", the joint quotation of 10 companies closed once)
- * as each screen says it: the ปิดงาน tab's line and small line, the ทำงานให้ card on the Dashboard, the export's
+ * as each screen says it: the ปิดงาน tab's line and small line, ทำงานให้แล้ว on สรุปผู้บริหาร, the export's
  * menu line and the closing dialog's count. The numbers are always one workTally (lib/sales; the engine's
  * wrapper keys a company by its registry entry); these give each screen its list and its words, so the screens
  * and their parity test (workUi.test.ts) read the same thing. Pure, no DOM.
@@ -13,14 +13,14 @@ import { filterDeals, fmtMoney, type Deal, type SalesFilter, type SalesState, ty
 export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?: (d: Deal) => string): Deal[] => filterDeals(s, { ...F, quick: '', job: 'closed' }, today, hay);
 
 /**
- * The Dashboard's ทำงานให้ card's list for its filters `F`: a date range is read on the day each job closed
+ * The list of สรุปผู้บริหาร's ทำงานให้แล้ว for its filters `F`: a date range is read on the day each job closed
  * (owner text: "นับงานที่กดปิดงานในช่วงนั้น"), whatever the range's own basis; การรับเงิน does not apply (it would
- * read the range on the money's dates while the card says "ปิดใน…", critic 5). Its number is the companies
+ * read the range on the money's dates while the figure says "ปิดใน…", critic 5). Its number is the companies
  * worked for of this list (workTally with jointAttr(F)).
  */
 export const workCardRows = (s: SalesState, F: SalesFilter, today: string): Deal[] =>
   filterDeals(s, { ...F, quick: '', pay: undefined, date: F.date ? { ...F.date, basis: 'closed' } : null }, today);
-/** The card's small line: what it counts, in the period picked (`q` a quarter picked, else `ranged` any range). */
+/** Its small line: what it counts, in the period picked (`q` a quarter picked, else `ranged` any range). */
 export const workCardSub = (q: number, ranged: boolean) => `ได้งานและ${q ? `ปิดในไตรมาส ${q}` : ranged ? 'ปิดในช่วงนี้' : 'ปิดงานแล้ว'} · ไม่นับซ้ำ`;
 
 /** A line in pieces: [words, the figure (bold), unit], read joined with " · ". */

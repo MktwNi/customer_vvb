@@ -205,7 +205,15 @@ const PATHS = {
   ),
   // an arrow to the right: a card of หน้าแรก that opens its system
   go: <path d="M5 12h14M13 6l6 6-6 6" />,
-  // a building: the companies worked for (the Dashboard's ทำงานให้ card)
+  // a banknote: the money received
+  cash: (
+    <>
+      <rect x="3" y="6" width="18" height="12" rx="2" />
+      <circle cx="12" cy="12" r="2.5" />
+      <path d="M6.5 9.5h.01M17.5 14.5h.01" />
+    </>
+  ),
+  // a building: a company
   company: (
     <>
       <path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16" />

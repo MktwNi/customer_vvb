@@ -499,7 +499,7 @@ export const actsOf = (s: SalesState, id: string): DealAct[] =>
   ix && ix.s === s ? [...(ix.acts.get(id) || [])] : Object.values(s.acts || {}).filter((a) => a.deal === id).sort(actOrder);
 /**
  * Runs `fn` with the contact records and documents indexed by deal, so a pass over many deals (filterDeals, the
- * filter row's counts, the Dashboard) reads each deal's records without scanning them all again, and works out
+ * filter row's counts, สรุปผู้บริหาร) reads each deal's records without scanning them all again, and works out
  * each deal's steps once. The index lives only for this synchronous call: the engine changes `s.acts` and
  * `s.docs` in place, so nothing is kept between calls.
  */
@@ -623,14 +623,16 @@ export function dealStatus(s: SalesState, d: Deal) {
  *  deal nobody has contacted yet counts from the day it was added (so it isn't forgotten). Not for a
  *  deal ready to close (lost, or won and paid: it needs closing, not a call), nor for a won deal with a
  *  payment plan (followed by its due dates: "เลยกำหนด" on the installment). A joint quotation's header is
- *  not a customer (its members are followed up), and a won member is paid through it. */
+ *  not a customer (its members are followed up), and a won member is paid through it: won by its own result or, while it
+ *  has none, by its payer's (closing the joint quotation records it on each: lib/joint jointFill). */
 export function overdueDays(s: SalesState, d: Deal, today: string, t?: DealSteps) {
   if (d.jobStatus === 'closed') return null;
   const jr = jointRole(s, d);
   if (jr === 'header') return null;
   // (a company that withdrew from a joint quotation waits for it to close: nothing to follow up)
   // (a won job whose money is only counted twice is not one to call: payDone, not closeReady)
-  if (dealResult(s, d) === 'NO' || payDone(s, d, today, t) || (dealResult(s, d) === 'YES' && (jr === 'member' || hasPlan(s, d.id)))) return null;
+  const r = dealResult(s, d), won = r === 'YES' || (r !== 'NO' && dealResult(s, payerDeal(s, d)) === 'YES');
+  if (r === 'NO' || payDone(s, d, today, t) || (won && (jr === 'member' || hasPlan(s, d.id)))) return null;
   const lc = lastContact(s, d, today) || (d.at || '').slice(0, 10);
   if (!lc || lc > today) return null;
   const n = Math.floor((Date.parse(today + 'T00:00:00') - Date.parse(lc + 'T00:00:00')) / 864e5);
@@ -675,7 +677,7 @@ export interface StepView extends StepDef {
    *  quotation's company's own payment) */
   counted: boolean;
   /** something is recorded at it: a record (its own or an older stage's), a contact at CONTACT / FOLLOW, an
-   *  installment received or noted (the Dashboard's pipeline counts these) */
+   *  installment received or noted (the sales steps of สรุปผู้บริหาร count these) */
   filled: boolean;
   /** its date: a planned one ahead; else the newest of its records and contacts up to today; an installment's
    *  received day, else its due date ('' none) */
@@ -727,7 +729,7 @@ export const REST_TH = 'ส่วนที่เหลือ';
 
 /**
  * A deal's steps, its next step and how far it is (lib/steps.ts): what the panel, the table, the phone card, the
- * plan list, the Dashboard, the filters and closing all read.
+ * plan list, สรุปผู้บริหาร, the filters and closing all read.
  * - CONTACT, FOLLOW read their older stages (CALL2, CALL1; FOLLOW2, FOLLOW1): the newest date wins, the older
  *   records are entries; a record or a contact record up to today completes them, and a date booked ahead as
  *   well is their `ahead` (the next call: they are the next step while nothing after them is done). QUOTATION,
@@ -1636,12 +1638,12 @@ export interface SalesFilter {
   /** หน่วยงาน (package dash): the units a deal's money goes to (lib/contrib.ts dealUnits; NONE = ยังไม่ระบุหน่วยงาน) */
   unit?: ListF;
   result?: ResultF; date?: DateF | null;
-  /** ใบเสนอราคา: sent (quoteSent) or not yet (the Sales Tracker's filter row; not the Dashboard's) */
+  /** ใบเสนอราคา: sent (quoteSent) or not yet (the Sales Tracker's filter row; not สรุปผู้บริหาร's) */
   quote?: QuoteF;
   /** 'cash' (the table's lens "เงินเข้าตามปี", the Cashflow tab): a deal of another year counts in this one
    *  when one of its installments is received or due in it. Unset: the deal's own year only (as always). */
   money?: 'cash';
-  /** the Dashboard's การรับเงิน: deals with money of that kind (cashLines) inside the date range, else the
+  /** การรับเงิน of สรุปผู้บริหาร: deals with money of that kind (cashLines) inside the date range, else the
    *  year; it reads the range on its own dates (received / due), never basisDates. Implies money 'cash'. */
   pay?: PayF;
 }
@@ -1997,7 +1999,7 @@ export const customersOf = (s: SalesState, deals: Deal[]) => deals.filter((d) =>
 
 /**
  * The work a list holds (the owner's "how many companies we worked for"): the one count behind the ปิดงาน
- * line and its tab, the closing dialog, the Dashboard's ทำงานให้ card, the CSV's two columns and the
+ * line and its tab, the closing dialog, สรุปผู้บริหาร's ทำงานให้แล้ว, the CSV's two columns and the
  * พร้อมปิดงาน view, so every screen says the same.
  * - `jobs` (งาน): a plain row is one job; a joint quotation is one job however many companies it has, with its
  *   payer's row or any company of it in the list. Under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter (`attr`,
@@ -2407,7 +2409,7 @@ export interface SalesStats extends Receivables {
   byReferral: Record<string, { n: number; forecast: number; actual: number }>;
 }
 
-/** Dashboard numbers (same definitions as the original tracker: win rate = YES / (YES + NO)). A joint
+/** The sales figures (same definitions as the original tracker: win rate = YES / (YES + NO)). A joint
  *  quotation counts once: its header carries the money (apportioned to its members' people, sources and
  *  referrals by their parts) and is not a customer; its members are customers with no money of their own. */
 export function salesStats(s: SalesState, deals: Deal[], today: string, attr = false): SalesStats {

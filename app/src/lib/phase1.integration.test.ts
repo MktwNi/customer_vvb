@@ -1,7 +1,7 @@
 /**
  * Phase 1 together (items 1, 2, 3, 6, 9a; plan.md §5 "one money fixture"): the features built apart meet
  * on one money core. A revised quotation (item 3) is counted once by every money view (the KPI, Cashflow,
- * the table lens, the Dashboard's การรับเงิน); the แผนติดต่อ calendar's "รับเงิน" entries (item 1) are the
+ * the table lens, สรุปผู้บริหาร's การรับเงิน); the แผนติดต่อ calendar's "รับเงิน" entries (item 1) are the
  * dated installments Cashflow counts as owed (item 6, closed jobs still owing included, owner Q10 ก); and a
  * customer keeps its colour whatever happens to its quotations.
  */
@@ -90,7 +90,7 @@ describe('a revised quotation in the money views', () => {
     expect(own(e, d).map((l) => [l.src, l.amt])).toEqual([['rest', 192600]]);
   });
 
-  it('with a plan: the installments are the money, the table lens and the Dashboard\'s การรับเงิน count them once', async () => {
+  it('with a plan: the installments are the money, the table lens and สรุปผู้บริหาร\'s การรับเงิน count them once', async () => {
     const e = mk();
     const { d } = await revised(e);
     // planned from the revised total, the last installment in 2570
@@ -106,7 +106,7 @@ describe('a revised quotation in the money views', () => {
     const lens69 = cashLensOf(S, Object.values(S.deals), '2569', null, TODAY);
     expect(lensSum(lens69, [S.deals[d.id]])).toEqual({ fc: 91485, ac: 0 });
     expect(cashKpis(cashYear(cashLines(S, Object.values(S.deals), TODAY), '2570'), '2570', TODAY)).toMatchObject({ total: 91485, from: { '2569': 1 } });
-    // the Dashboard's การรับเงิน: late money in 2569 finds this deal, once
+    // สรุปผู้บริหาร's การรับเงิน: late money in 2569 finds this deal, once
     expect(filterDeals(S, { year: '2569', pay: 'late' }, TODAY).map((x) => x.id)).toEqual([d.id]);
     expect(filterDeals(S, { year: '2570', pay: 'owed' }, TODAY).map((x) => x.id)).toEqual([d.id]);
   });
