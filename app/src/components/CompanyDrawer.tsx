@@ -394,7 +394,7 @@ export function CompanyDrawer() {
                 <SelField style={field} text="ผู้รับผิดชอบ" value={C.owners[c.id] || ''} onChange={(v) => e.setOwner(c.id, v)} options={[{ v: '', label: 'ยังไม่มีผู้รับผิดชอบ' }, ...C.team.map((v) => ({ v, label: v }))]} />
                 {/* with accounts the names come from the accounts an admin creates (the Update page has no team list) */}
                 {!C.team.length && (!accounts || e.can('set.users') ? (
-                  <button onClick={() => go(accounts ? 'users' : 'update', { sel: null })} className="lnk" style={{ gridColumn: '1/-1', justifySelf: 'start', fontSize: 13 }}>
+                  <button onClick={() => go(accounts ? 'users' : 'update', { sel: null, updAt: accounts ? '' : 'team-names' })} className="lnk" style={{ gridColumn: '1/-1', justifySelf: 'start', fontSize: 13 }}>
                     {accounts ? 'ยังไม่มีรายชื่อทีม สร้างบัญชีให้ทีมได้ที่ ผู้ใช้และสิทธิ์' : 'ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล'}
                   </button>
                 ) : (

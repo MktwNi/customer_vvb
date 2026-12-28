@@ -1,8 +1,8 @@
 /**
  * The TGO review queue as markup (tabs/Update.tsx TgoQueue), from the real engine: every row's buttons name their
- * certificate (no two alike), the queue announces what an action did (role=status), a row's dates do not break
- * between the day and the month, and rejecting a whole company asks first (the confirmation is not shown until asked).
- * A viewer reads the queue and gets no buttons.
+ * certificate (no two alike), a company with several has a pair for all of them too, ten companies are on a page, the queue
+ * announces what an action did (role=status), a row's dates do not break between the day and the month, and rejecting a whole
+ * company asks first (the confirmation is not shown until asked). A viewer reads the queue and gets no buttons.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -52,7 +52,31 @@ describe('the TGO review queue on the Update page', () => {
     const want = ['รับใบ TGO CFO FY27-771', 'ไม่รับใบ TGO CFO FY27-771', 'รับใบ TGO CFO FY27-772', 'ไม่รับใบ TGO CFO FY27-772', 'รับใบ TGO CFO FY27-773', 'ไม่รับใบ TGO CFO FY27-773'];
     expect([...rowLabels].sort()).toEqual([...want].sort()); // the order of the companies is not the point here
     expect(new Set(rowLabels).size).toBe(rowLabels.length);
-    expect(labels.filter((l) => l.startsWith('รับทั้งบริษัท ')).length).toBe(2); // one per company
+  });
+  it('a company with several certificates has a pair of buttons for all of them; one with a single certificate only that one\'s', () => {
+    const h = html(true);
+    const labels = [...h.matchAll(/aria-label="([^"]+)"/g)].map((m) => m[1]);
+    expect(labels.filter((l) => /^(รับ|ไม่รับ)ทั้งบริษัท /.test(l))).toEqual(['รับทั้งบริษัท บริษัท ทดสอบ หนึ่ง จำกัด', 'ไม่รับทั้งบริษัท บริษัท ทดสอบ หนึ่ง จำกัด']);
+    expect((h.match(/<button/g) || []).length).toBe(3 * 2 + 2);
+    // and one of them stands out: the company's, or its only certificate's
+    expect([...h.matchAll(/<button[^>]*?class="btn[^"]*"[^>]*>([^<]*)</g)].map((m) => m[1]).sort()).toEqual(['รับ', 'รับทั้งบริษัท']);
+  });
+  it('ten companies are on a page, and the page says which of how many', () => {
+    const h = html(true, (e) => {
+      const one = e.tgo['77003'];
+      e.tgo = Object.fromEntries(Array.from({ length: 23 }, (_, i) => [String(78001 + i), { ...one, id: String(78001 + i), cert: `TGO CFO FY27-${801 + i}`, org: `บริษัท รายที่ ${String(i + 1).padStart(2, '0')} จำกัด` }]));
+    });
+    const t = h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    expect((h.match(/class="co-name dense"/g) || []).length).toBe(10);
+    expect(t).toContain('รอตรวจ 23 ใบ จาก 23 บริษัท');
+    expect(t).toContain('บริษัทที่ 1–10 จาก 23');
+    expect(t).toContain('บริษัท รายที่ 10 จำกัด');
+    expect(t).not.toContain('บริษัท รายที่ 11 จำกัด');
+  });
+  it('an empty queue says so, and does not send anyone to a pull that is gone', () => {
+    const h = html(true, (e) => (e.tgo = {}));
+    expect(h).toContain('ไม่มีใบที่รอตรวจ');
+    expect(h).not.toContain('ดึง');
   });
   it('two of one company without a number say so, and are told apart by their web ids', () => {
     const h = html(true, (e) => {
@@ -63,16 +87,17 @@ describe('the TGO review queue on the Update page', () => {
     expect(h).toContain('aria-label="รับใบ ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77001)"');
     expect(h).toContain('aria-label="ไม่รับใบ ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77002)"');
   });
-  it('the queue announces what an action did, and the row buttons keep a 24 px target', () => {
+  it('the queue announces what an action did, and every button keeps a 24 px target', () => {
     const h = html(true);
     expect(h).toMatch(/<div role="status" aria-live="polite"/);
-    expect((h.match(/class="quiet tgo-act"/g) || []).length).toBeGreaterThanOrEqual(6);
+    const cls = [...h.matchAll(/<button[^>]*?class="([^"]*)"/g)].map((m) => m[1]);
+    expect(cls).toHaveLength(8);
+    cls.forEach((c) => expect(c).toMatch(/\b(btn|tgo-act)\b/));
   });
-  it('a row date stays on one line: no break between the day, the month and the year', () => {
+  it('a row date stays on one line with its label: no break before the day, the month or the year', () => {
     const h = html(true);
-    expect(h).toContain('อนุมัติ 20 ต.ค. 2569');
-    expect(h).toContain('ถึง 19 ต.ค. 2570');
-    expect(h).not.toMatch(/อนุมัติ 20 /);
+    expect(h).toContain('อนุมัติ 20 ต.ค. 2569'.replace(/ /g, '\u00a0'));
+    expect(h).toContain('ถึง 19 ต.ค. 2570'.replace(/ /g, '\u00a0'));
   });
   it('rejecting a whole company is not done until the second, confirming step: nothing is asked for before the click', () => {
     const h = html(true);

@@ -100,7 +100,7 @@ function LastFile({ r }: { r: TgoFileRec | null }) {
   return (
     <>
       <span className="upd-line">
-        <span><span className="t-muted">ข้อมูลวันที่</span> {nb(isoTh(r.d))}</span>
+        <span><span className="t-muted">ไฟล์ล่าสุด ข้อมูลวันที่</span> {nb(isoTh(r.d))}</span>
         <span><span className="t-muted">บันทึกเมื่อ</span> {nb(dtTh(r.at))}{r.by && ` โดย ${r.by}`}</span>
       </span>
       <span>{did || 'ไม่มีอะไรใหม่'}</span>
@@ -110,9 +110,10 @@ function LastFile({ r }: { r: TgoFileRec | null }) {
 
 /**
  * The team lead's daily TGO file (lib/tgoFile.ts): what the last one saved did, and picking one here, which is read and shown
- * first and saved only by its button. `given`: a file picked at the page's other Excel block that is one of these.
+ * first and saved only by its button. A workbook says by its sheets which of the page's two cards it belongs to: `given` is a
+ * daily file picked at the other card, `onSheetFile` takes a file picked here that is the other's.
  */
-export function TgoFileCard({ given }: { given?: { f: File } | null }) {
+export function TgoFileCard({ given, onSheetFile }: { given?: { f: File } | null; onSheetFile?: (f: File) => void }) {
   const { engine: e } = useApp();
   const v = useEngineVersion();
   const [pick, setPick] = useState<{ name: string; file: TgoFile } | null>(null);
@@ -144,6 +145,7 @@ export function TgoFileCard({ given }: { given?: { f: File } | null }) {
     run('กำลังอ่านไฟล์…', async () => {
       setPick(null);
       const { kind, names } = await workbookKind(f);
+      if ((kind === 'template' || kind === 'full') && onSheetFile) return onSheetFile(f);
       if (kind !== 'tgo') throw new Error(`ไฟล์นี้ไม่ใช่รายชื่อองค์กร CFO ของ อบก. (ไม่มีชีต ${SHEET_FILE} พบชีต ${names.join(', ')})`);
       const file = await readTgoFile(f);
       if (!file.rows.length) throw new Error(`ชีต ${SHEET_FILE} ในไฟล์นี้ไม่มีใบรับรอง`);
@@ -165,16 +167,17 @@ export function TgoFileCard({ given }: { given?: { f: File } | null }) {
     <UpdSection
       id="tgo-file"
       title="รายชื่อ อบก. จากไฟล์ประจำวัน"
+      when="ใช้ทุกครั้งที่มีไฟล์รายชื่อใหม่จากเว็บ อบก. ที่เก็บไว้ใน OneDrive ระบบเพิ่มใบรับรองใหม่ เบอร์โทร และอีเมลให้ทั้งทีม"
       status={<LastFile r={e.tgoFile} />}
       action={
         <>
-          <button type="button" className="btn" style={{ flex: 'none' }} disabled={!!busy} onClick={() => input.current?.click()}>เลือกไฟล์ .xlsx</button>
+          <button type="button" className="btn pri" style={{ flex: 'none' }} disabled={!!busy} onClick={() => input.current?.click()}>เลือกไฟล์ประจำวัน</button>
           <input ref={input} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) open(f); }} />
         </>
       }
       more={
         <>
-          <span>{`ใช้กับไฟล์รายชื่อองค์กร CFO ที่ดึงจาก อบก. ในแต่ละวัน (ไฟล์ที่มีชีต “${SHEET_FILE}”) เลือกไฟล์แล้วดูก่อนได้ ยังไม่มีอะไรเข้าระบบจนกว่าจะกดบันทึก เลือกไฟล์เดิมซ้ำก็ไม่เพิ่มซ้ำ`}</span>
+          <span>{`ใช้กับไฟล์รายชื่อองค์กร CFO (ไฟล์ .xlsx ที่มีชีต “${SHEET_FILE}”) เลือกไฟล์แล้วดูก่อนได้ ยังไม่มีอะไรเข้าระบบจนกว่าจะกดบันทึก เลือกไฟล์เดิมซ้ำก็ไม่เพิ่มซ้ำ`}</span>
           <span>ใบรับรองใหม่ของบริษัทที่มีในทะเบียนอยู่แล้วเข้าทะเบียนเลย ส่วนบริษัทที่ยังไม่มีในทะเบียน ชื่อที่ตรงกับหลายบริษัท และใบที่เลขที่หรือวันที่ไม่ครบ ไปรอที่กล่อง “รอตรวจก่อนเข้าระบบ”</span>
           <span>เบอร์โทร อีเมล เว็บไซต์ LINE และ Facebook ใส่ในช่องที่ว่างหรือต่อท้ายของเดิม ไม่ทับสิ่งที่ทีมพิมพ์ไว้ และค่าที่ทีมลบออกแล้วจะไม่กลับมา เห็นเฉพาะคนที่เข้าสู่ระบบ</span>
         </>

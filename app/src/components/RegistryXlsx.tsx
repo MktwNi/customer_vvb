@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
 import { Notice } from './ui';
@@ -83,12 +83,12 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
 }
 
 /**
- * Certificates by sheet: the template (ใบรับรอง CFO) or the export of what the app holds, read by header name.
- * The sheet is read and planned here; nothing is saved until the confirm button. The old full workbook (a
- * ทะเบียนบริษัท sheet) goes to the engine's own upload, with its own preview, as before; a daily TGO file goes to its own
- * card (`onTgoFile`).
+ * Editing or adding many certificates by sheet: the export of what the app holds, edited in Excel, or the blank template
+ * (ใบรับรอง CFO), read by header name. The sheet is read and planned here; nothing is saved until the confirm button. The old
+ * full workbook (a ทะเบียนบริษัท sheet) goes to the engine's own upload, with its own preview, as before. `given`: such a file
+ * picked at the page's other card; `onTgoFile` takes a daily TGO file picked here.
  */
-export function RegistryXlsx({ onTgoFile }: { onTgoFile?: (f: File) => void }) {
+export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null; onTgoFile?: (f: File) => void }) {
   const { engine: e } = useApp();
   useEngineVersion();
   const [pick, setPick] = useState<{ name: string; sheet: string; lines: CertLine[]; unknown: string[] } | null>(null);
@@ -97,8 +97,8 @@ export function RegistryXlsx({ onTgoFile }: { onTgoFile?: (f: File) => void }) {
   const [busy, setBusy] = useState(false);
   const fileIn = useRef<HTMLInputElement>(null);
   const u = e.up;
-  const st = e.base.source === 'upload' ? `ไฟล์ที่อัปโหลด ${e.base.fileName || ''}` : 'ไฟล์ข้อมูลต้นฉบับของเว็บ';
-  const status = `ข้อมูล ณ ${isoTh(e.base.asOf)} · ${st} · ${fmtN(e.B.companies.length)} บริษัท · ${fmtN(e.B.certs.length)} ใบรับรอง CFO`;
+  // a file whose data this browser uses in place of the site's own (a save that changed certificates, or an old full workbook)
+  const own = e.base.source === 'upload';
   const plan = pick ? e.certPlan(pick.lines, pick.unknown) : null;
   const canSet = e.can('set.data');
   // a save writes queue rows for the team too, so it also needs the queue's right (edit.cust)
@@ -129,6 +129,11 @@ export function RegistryXlsx({ onTgoFile }: { onTgoFile?: (f: File) => void }) {
       setErr((x as Error)?.message || String(x));
     }
   }
+  useEffect(() => {
+    if (!given) return;
+    document.getElementById('cert-sheet')?.focus();
+    void onPick(given.f);
+  }, [given]);
   async function save() {
     if (!pick) return;
     setBusy(true);
@@ -147,20 +152,25 @@ export function RegistryXlsx({ onTgoFile }: { onTgoFile?: (f: File) => void }) {
 
   return (
     <UpdSection
-      title="นำเข้าใบรับรอง CFO จากไฟล์ Excel"
-      status={status}
-      action={
+      id="cert-sheet"
+      title="แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel"
+      when="ใช้เมื่อต้องแก้หรือเพิ่มหลายใบพร้อมกัน ส่งออกข้อมูลปัจจุบันไปแก้ใน Excel แล้วนำไฟล์นั้นกลับเข้ามา"
+      more={
         <>
-          <button type="button" className="btn" style={{ flex: 'none' }} onClick={() => fileIn.current?.click()}>เลือกไฟล์ .xlsx</button>
-          <input ref={fileIn} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void onPick(f); }} />
+          <span>ถ้าจะเพิ่มใบใหม่อย่างเดียว ใช้แม่แบบเปล่าได้ แม่แบบมีชีต “คำอธิบาย” บอกว่าแต่ละช่องกรอกอย่างไร ระบบอ่านจากชื่อหัวคอลัมน์ในแถวแรก ลำดับคอลัมน์ไม่สำคัญ คอลัมน์ที่ไม่รู้จักจะขึ้นเตือนก่อนบันทึก</span>
+          <span>ก่อนบันทึกจะเห็นทุกแถวของชีต พร้อมค่าเดิม ค่าใหม่ และเหตุผลของแถวที่ข้าม ช่องที่ว่างในชีตไม่ทำให้ค่าเดิมหาย บันทึกแถวเดิมซ้ำก็ไม่เพิ่มซ้ำ</span>
+          <span>ใบใหม่ไปรอที่กล่อง “รอตรวจก่อนเข้าระบบ” ส่วนแถวที่หาบริษัทไม่พบหรือรหัส GCC ไม่ตรงจะมีกล่อง “รอตรวจสอบจากไฟล์ชีต” ขึ้นในหน้านี้ ระบบไม่สร้างบริษัทใหม่จากไฟล์นี้ และใบที่รับเข้าจากรายการของ อบก. แล้วแก้จากไฟล์นี้ไม่ได้</span>
+          <span>{`ไฟล์ฐานข้อมูลลูกค้าแบบเดิม (มีชีต ทะเบียนบริษัท) ยังใช้ได้ที่ปุ่มเดียวกัน · ข้อมูลตั้งต้นที่ใช้อยู่เป็นของวันที่ ${isoTh(e.base.asOf)}`}</span>
         </>
       }
-      more={`ใช้แม่แบบ "ใบรับรอง CFO" ที่มี 27 คอลัมน์เดียวกับชีต ข้อมูล CFO ของ TGO และมีชีต "คำอธิบาย" บอกว่าแต่ละคอลัมน์ต้องกรอกอย่างไร ระบบอ่านจากชื่อหัวคอลัมน์ในแถวแรก ลำดับคอลัมน์ไม่สำคัญ คอลัมน์ที่ระบบไม่รู้จักจะขึ้นเตือนก่อนบันทึก ก่อนบันทึกจะแสดงทุกแถวของชีต ทั้งใบใหม่ ใบที่มีอยู่แล้ว ใบที่เปลี่ยน (พร้อมค่าเดิมและค่าใหม่) ใบที่อยู่ในรายการ TGO แล้ว และแถวที่ข้าม พร้อมเหตุผล ช่องที่ว่างในชีตไม่ทำให้ค่าเดิมหาย ใบรับรองใหม่จากชีตจะเข้ารายการรอตรวจ TGO ที่ทั้งทีมเห็น ยังไม่เข้าทะเบียนจนกว่าผู้ตรวจจะกดรับ แถวที่หาบริษัทในระบบไม่พบหรือรหัส GCC ไม่ตรงจะไปอยู่ในกล่อง “รอตรวจสอบจากไฟล์ชีต” ด้านล่าง ระบบไม่สร้างบริษัทใหม่จากไฟล์นี้ บันทึกแถวเดิมซ้ำจะไม่เพิ่มซ้ำ ใบที่รับเข้าจาก TGO แล้วแก้จากไฟล์นี้ไม่ได้ การแก้ใบเดิมในทะเบียนเก็บไว้ในเบราว์เซอร์เครื่องนี้ ไฟล์ฐานข้อมูลลูกค้าแบบเดิม (มีชีต ทะเบียนบริษัท) ยังใช้ได้เหมือนเดิม`}
     >
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button onClick={() => void download('แม่แบบใบรับรอง_CFO.xlsx', templateSheets())} className="btn">ดาวน์โหลดแม่แบบ</button>
-        <button onClick={exportNow} className="btn">ส่งออกข้อมูลปัจจุบัน</button>
+      <div className="upd-acts">
+        <button type="button" onClick={exportNow} className="btn">ส่งออกข้อมูลปัจจุบัน</button>
+        <button type="button" className="btn" onClick={() => fileIn.current?.click()}>นำเข้าไฟล์ที่แก้แล้ว</button>
+        <input ref={fileIn} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void onPick(f); }} />
+        <button type="button" onClick={() => void download('แม่แบบใบรับรอง_CFO.xlsx', templateSheets())} className="lnk">ดาวน์โหลดแม่แบบเปล่า</button>
       </div>
+      <span className="upd-status">ใบใหม่ไปรอตรวจก่อน ทั้งทีมเห็น ส่วนการแก้ใบที่มีอยู่แล้วเก็บไว้ในเบราว์เซอร์เครื่องนี้ คนอื่นในทีมไม่เห็น</span>
 
       {busy && <span className="t-link" style={{ fontSize: 14 }} role="status">กำลังบันทึก…</span>}
       {err && <Notice kind="error" role="alert">{err}</Notice>}
@@ -210,7 +220,12 @@ export function RegistryXlsx({ onTgoFile }: { onTgoFile?: (f: File) => void }) {
       )}
 
       {/* a save of new certificates only leaves the base as it was, but its waiting rows are still undone here */}
-      {(e.base.source === 'upload' || e.certImports.length > 0) && canSet && <button onClick={() => e.revertUpload()} className="lnk" style={{ alignSelf: 'flex-start' }}>กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ</button>}
+      {(own || (e.certImports.length > 0 && canSet)) && (
+        <span className="note">
+          {own && <span>{`เครื่องนี้ใช้ข้อมูลจากไฟล์ ${e.base.fileName || 'ที่นำเข้า'}`}</span>}
+          {canSet && <button type="button" onClick={() => e.revertUpload()} className="lnk">กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ</button>}
+        </span>
+      )}
     </UpdSection>
   );
 }

@@ -127,6 +127,4 @@ export interface Detail { t: { src: number; x: unknown[] }[]; g: { src: number; 
 
 export interface MonEvent { t: string; id: number; at: string }
 export interface MonitorCfg { snap: Record<string, string> | null; events: MonEvent[]; last: string | null; seenAt: string | null; notify: boolean }
-/** `feed`: the CFO web app's link (Google Sheet feed); empty = read TGO's page through `proxy`. */
-export interface SyncCfg { freq: 'open' | 'daily' | 'weekly' | 'off'; proxy: string; feed: string; autoApply: boolean; last?: string; lastMsg?: string; total?: number | null }
 export interface SetSnap { syms: string[]; at: string; newSyms: Record<string, string> }

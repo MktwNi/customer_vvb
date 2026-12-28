@@ -13,7 +13,7 @@ import { giveDiff, type GivePlan } from './evCertGive';
 import { LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, makeProject, prPut, progKey, recToProject, roleOwner, tidyTeam, setTeamTemplates, templateRecs, tidyTemplate, tplRec, TPL_ID, type ProjRec, type Team, type TaskChange, type TaskProg, type TemplateId, type TplRec } from './consult';
 import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
-  SetSnap, StageKey, SyncCfg, Task, TaskForm, TaskType,
+  SetSnap, StageKey, Task, TaskForm, TaskType,
 } from './types';
 import { allDetails, build, dataUrl, setPriv, fixName, getDetail, joinAm, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
 import { IMPORT_TAG, applyCertPlan, countLog, heldFrom, importNameKey, planCertRows, sameRecord, sheetNoteOf, type CertAction, type CertImportRec, type CertLine, type CertFields, type CertLogEntry, type CertPlan, type ExportRow } from './registryXlsx';
@@ -133,19 +133,18 @@ const cap = <T extends string | undefined>(s: T): T => (s && s.length > TEXT_MAX
 
 export interface RoundInfo { key: string; r?: Round; ideal?: string | null; lapse?: number }
 export interface UploadState { status?: 'busy' | 'error' | 'done' | 'preview'; msg?: string; head?: string; preview?: { k: string; v: string }[] }
-export interface SyncState { status?: 'running' | 'error' | 'done' | 'ready' | ''; msg?: string }
 
 /** An expense's bill kept in this browser (GccEngine.billKey). */
 interface BillBlob { name: string; mime: string; data: ArrayBuffer; by: string; fid?: string }
-/** A certificate's company for the TGO queue: its id, and the new record when this pull or approval made it (companyFor). */
+/** A certificate's company for the TGO queue: its id, and the new record when this approval made it (companyFor). */
 type CoRef = { id: number; fresh: CustomCo | null };
-/** The fields a pull fills in on a queued certificate that lacks them (fillDetails): only those are written, so a decision stands. */
+/** The fields a file fills in on a queued certificate that lacks them (fillDetails): only those are written, so a decision stands. */
 const TGO_DETAILS = ['addr', 'zip', 'changwat', 'ind', 'size', 's1', 's2', 's3', 'fy', 'id'] as const;
 /** sameRecord for two rows of TGO's list, where the number may be missing or a word in its place (certNo). A sheet a person
  *  typed is compared as it is written (sameRecord itself): there such a word is a mistake to show, not a missing number. */
 const sameListed = (a: Pick<TGOSync.TgoItem, 'cert' | 'org'>, b: Pick<TGOSync.TgoItem, 'cert' | 'org'>) =>
   sameRecord({ org: a.org, cert: TGOSync.certNo(a.cert) }, { org: b.org, cert: TGOSync.certNo(b.cert) });
-/** A sheet row as a queue item: the feed's fields, so one certificate is one record whichever way it came in. */
+/** A sheet row as a queue item: the queue's own fields, so one certificate is one record whichever way it came in. */
 const sheetItem = (f: CertFields): TGOSync.TgoItem => ({
   cert: f.cert, act: f.act, org: f.org, branch: f.branch, prov: f.prov, apBE: beOf(f.ap), exBE: beOf(f.ex), ap: f.ap, ex: f.ex, fy: f.fy, id: f.webId,
   addr: f.addr, zip: f.zip, changwat: f.prov, ind: f.ind, size: f.size, s1: f.s1, s2: f.s2, s3: f.s3,
@@ -179,7 +178,6 @@ export class GccEngine {
   ref = todayISO();
   win = CONFIG.soonWindow;
   up: UploadState = {};
-  sy: SyncState = {};
   tmMsg = '';
   monMsg = '';
 
@@ -246,7 +244,6 @@ export class GccEngine {
 
   private day = '';
   private timer: ReturnType<typeof setInterval> | null = null;
-  private syncing = false;
   private pendingUpload: ParsedUpload | null = null;
 
   // ---- team sync (shared CRM data via Google Apps Script; see lib/teamSync.ts)
@@ -554,7 +551,6 @@ export class GccEngine {
       this.loading = false;
       this.emit();
       this.timer = setInterval(() => this.tick(), 6e5);
-      if (this.syncDue(this.syncCfg())) setTimeout(() => this.runSync(true), 1500);
       if (typeof window !== 'undefined') {
         window.addEventListener('storage', this.teamPrefsChanged);
         window.addEventListener('pageshow', this.teamPageShow);
@@ -591,8 +587,6 @@ export class GccEngine {
       this.day = d;
       this.recalc();
     } else this.checkMonitor();
-    const c = this.syncCfg();
-    if (c.freq !== 'open' && this.syncDue(c)) this.runSync(true);
     this.emit();
   }
   persist(k: string, v: unknown) {
@@ -620,7 +614,7 @@ export class GccEngine {
     this.tgoCerts = this.tgoCertRows();
     const B = build(this.base, this.dec, { added: [...this.added, ...this.customRaw()], contacts: this.contacts, certs: this.tgoCerts.map((c) => ({ ...c, tgo: true })), priv: this.priv });
     this.B = B;
-    // certificates pulled from the TGO website count towards their company's CFO state
+    // certificates accepted from the queue count towards their company's CFO state
     B.certs.forEach((ct) => {
       if (!ct.tgo) return;
       const c = B.byId.get(ct.gid);
@@ -641,7 +635,7 @@ export class GccEngine {
       // names under 3 characters are not matched (build's duplicate check skips them too)
       if (k.length >= 3 && !this.byNorm.has(k)) this.byNorm.set(k, c.id);
     });
-    // held certificates and every queue row (waiting, accepted or rejected): a pull never adds them again
+    // held certificates and every queue row (waiting, accepted or rejected): a file never adds them again
     const queued = Object.values(this.tgo);
     this.certKeys = new Set([...B.certs.map((ct) => ({ cert: ct.cert, org: ct.org, id: String(ct.webId ?? '').trim() })), ...queued].map(TGOSync.listKey));
     this.certIds = new Map();
@@ -831,33 +825,16 @@ export class GccEngine {
     this.emit();
   }
 
-  // ------------------------------------------------------------------ TGO sync (the review queue)
-  syncCfg(): SyncCfg {
-    const c: SyncCfg = { freq: 'off', proxy: '', feed: TGOSync.FEED_URL, autoApply: false, ...prefs.get<Partial<SyncCfg>>(PREF.sync, {}) };
-    // an empty link (also one saved by a build that had no built-in link) means the built-in one
-    c.feed = String(c.feed || '').trim() || TGOSync.FEED_URL;
-    return c;
-  }
-  saveSync(p: Partial<SyncCfg>) {
-    const c = { ...this.syncCfg(), ...p };
-    prefs.set(PREF.sync, c);
-    this.emit();
-    return c;
-  }
-  syncDue(c: SyncCfg) {
-    if (c.freq === 'off') return false;
-    if (!c.last || c.freq === 'open') return true;
-    return Date.now() - Date.parse(c.last) >= (c.freq === 'weekly' ? 168 : 24) * 36e5;
-  }
+  // ------------------------------------------------------------------ TGO's certificates (the review queue)
   /** Already held, or already in the review queue (waiting, accepted or rejected): the same certificate no. + organisation,
    *  or the same TGO record id with the same number (sameListed: a web id typed for another certificate does not block this
    *  one). One without a number is known by its web id, as its organisation may have several such; by its organisation only
-   *  where the one held has no web id (listKey). A pull never adds a known row again. */
+   *  where the one held has no web id (listKey). A file never adds a known row again. */
   isKnownCert(it: TGOSync.TgoItem) {
     const web = it.id ? this.certIds.get(it.id) : undefined;
     return !!web?.some((h) => sameListed(it, h)) || this.certKeys.has(TGOSync.key(it.cert, it.org));
   }
-  /** Fields of a pulled certificate that come from the feed (the list page has none of them). */
+  /** A queued certificate's details (address, industry, size, scopes), as the registry's fields. */
   certDetail(it: TGOSync.TgoItem): Partial<Cert> {
     const CD = this.base.cdicts;
     const ix = (a: string[], v?: string) => (v ? a.indexOf(v) : -1);
@@ -887,83 +864,16 @@ export class GccEngine {
       }));
   }
   /** One queue record: this browser's copy and the team's (a change of the queue is a write of that record). `nx`: a
-   *  certificate pulled as new, which a team row for it (a decision made since) stands over; `f`: only these fields
-   *  change (the details a pull fills in), so a decision a teammate made meanwhile is not undone. */
+   *  certificate a file brings as new, which a team row for it (a decision made since) stands over; `f`: only these fields
+   *  change (the details a file fills in), so a decision a teammate made meanwhile is not undone. */
   private setTgo(rid: string, rec: TGOSync.TgoRec, opt: { nx?: boolean; f?: string[] } = {}) {
     this.tgo[rid] = rec;
     this.op(keyOf.tgo(rid), { ...rec }, opt);
   }
-  /** Pull the feed (or the TGO page through a proxy) into the review queue. A new certificate waits there (st 'p') for an
-   *  approver; a pull never adds to the registry. Needs edit.cust: a viewer reads the queue and cannot change it. */
-  async runSync(auto: boolean) {
-    if (this.syncing || !this.B) return;
-    const c = this.syncCfg();
-    const feed = (c.feed || '').trim();
-    if (!this.can('edit.cust')) {
-      this.sy = { status: 'error', msg: 'บัญชีของคุณดูรายการรอตรวจได้อย่างเดียว ให้ผู้ที่แก้ข้อมูลลูกค้าได้เป็นผู้ดึงข้อมูล' };
-      this.emit();
-      return;
-    }
-    this.syncing = true;
-    this.sy = { status: 'running', msg: feed ? 'กำลังอ่านข้อมูลจาก Google Sheet…' : 'กำลังเชื่อมต่อเว็บไซต์ TGO…' };
-    this.emit();
-    try {
-      const onProgress = (m: string) => {
-        this.sy = { status: 'running', msg: m };
-        this.emit();
-      };
-      const res = feed
-        ? await TGOSync.fetchFeed({ url: feed, onProgress })
-        : await TGOSync.fetchAll({ proxy: c.proxy, maxPages: 3, isKnown: (it) => this.isKnownCert(it), onProgress });
-      // certificates pulled earlier without details: the feed's address, industry, size and scopes
-      const filled = feed ? this.fillDetails(res.items) : 0;
-      // a certificate is queued once per pull
-      const seen = new Set<string>();
-      const nw = res.items.filter((it) => {
-        const k = TGOSync.listKey(it);
-        if (this.isKnownCert(it) || seen.has(k)) return false;
-        seen.add(k);
-        return true;
-      });
-      const at = new Date().toISOString();
-      if (nw.length) {
-        const by = this.me();
-        this.batchOps(() =>
-          nw.forEach((it) => {
-            // a web id another queue record holds is not this row's key (that record would be overwritten): number + organisation is
-            const rid = it.id && this.tgo[it.id] ? 'h' + TGOSync.shortHash(TGOSync.key(it.cert, it.org)) : TGOSync.ridOf(it);
-            this.setTgo(rid, { ...it, st: 'p', gid: null, by, at, note: '' }, { nx: true });
-          }),
-        );
-        this.persist('tgoRecs', this.tgo);
-        this.rebuild();
-      }
-      this.saveSync({ last: at, lastMsg: nw.length ? `รอตรวจ ${fmtN(nw.length)} ใบ` : 'ไม่มีใบรับรองใหม่', total: res.total });
-      const waiting = Object.values(this.tgo).filter((r) => r.st === 'p').length;
-      const fillMsg = filled ? ` · เติมรายละเอียดใบที่ดึงไว้ ${fmtN(filled)} ใบ` : '';
-      const waitMsg = waiting ? ` · รอตรวจ ${fmtN(waiting)} ใบ` : '';
-      if (nw.length) {
-        this.sy = { status: 'ready', msg: `พบใบรับรองใหม่ ${fmtN(nw.length)} ใบ รอตรวจก่อนเข้าระบบ${fillMsg}` };
-      } else {
-        this.sy = {
-          status: auto && !filled ? '' : 'done',
-          msg: feed
-            ? `ข้อมูลตรงกับ Google Sheet แล้ว (ตรวจ ${fmtN(res.items.length)} รายการ)${fillMsg}${waitMsg}`
-            : `ข้อมูลตรงกับเว็บไซต์ TGO แล้ว (ตรวจ ${fmtN(res.items.length)} รายการล่าสุด)${fillMsg}${waitMsg}`,
-        };
-      }
-      this.saveSync({ total: res.total });
-    } catch (e) {
-      this.sy = { status: 'error', msg: (auto ? 'ซิงก์อัตโนมัติไม่สำเร็จ: ' : '') + ((e as Error)?.message || e) };
-    } finally {
-      this.syncing = false;
-      this.emit();
-    }
-  }
-  /** Gives queued and accepted certificates that lack details (the list page, or a feed row with no address yet) the
-   *  feed's address, industry, size and scopes. What a record has already stays. Returns how many were filled in. */
+  /** Gives queued and accepted certificates that lack details (records from TGO's list page had none) a file's address,
+   *  industry, size and scopes. What a record has already stays. Returns how many were filled in. */
   fillDetails(items: TGOSync.TgoItem[]) {
-    // several feed rows may carry one web id (a typed id of another certificate): each is tried with sameListed
+    // several rows may carry one web id (a typed id of another certificate): each is tried with sameListed
     const byId = new Map<string, TGOSync.TgoItem[]>();
     items.forEach((it) => {
       if (it.id) byId.set(it.id, [...(byId.get(it.id) ?? []), it]);
@@ -976,7 +886,7 @@ export class GccEngine {
         const web = r.id ? (byId.get(r.id) ?? []).find((h) => sameListed(r, h)) : undefined;
         const it = web || byKey.get(TGOSync.listKey(r));
         if (!it || (!it.addr && !it.ind)) return;
-        // an address is always written, '' when the feed has none: a record's details are read only with one (toTgoRec)
+        // an address is always written, '' when the file has none: a record's details are read only with one (toTgoRec)
         const add: Partial<TGOSync.TgoRec> = { addr: it.addr || '' };
         TGO_DETAILS.forEach((k) => (r[k] == null || r[k] === '') && it[k] != null && it[k] !== '' && Object.assign(add, { [k]: it[k] }));
         this.setTgo(rid, { ...r, ...add }, { f: Object.keys(add) });
@@ -1048,7 +958,7 @@ export class GccEngine {
     const plan = this.tgoFilePlan(file.rows);
     this.bulk(() => {
       const queue = (it: TGOSync.TgoItem, st: 'a' | 'p', gid: number | null) => {
-        // a web id another queue record holds is not this row's key (runSync keys it so): number + organisation is
+        // a web id another queue record holds is not this row's key (that record would be overwritten): number + organisation is
         const rid = it.id && this.tgo[it.id] ? 'h' + TGOSync.shortHash(TGOSync.key(it.cert, it.org)) : TGOSync.ridOf(it);
         this.setTgo(rid, { ...it, st, gid, by, at, note }, { nx: true });
       };
@@ -1062,7 +972,7 @@ export class GccEngine {
       this.persist('tgoFile', this.tgoFile);
     });
     if (plan.accept.length || plan.wait.length) this.rebuild();
-    // certificates pulled earlier without their details (the list page has none) get the file's
+    // certificates queued earlier without their details get the file's
     this.fillDetails(file.rows.map((r) => r.it));
     this.emit();
     const done = planText(plan);
@@ -1087,7 +997,7 @@ export class GccEngine {
     this.op(keyOf.contact(p.co), { ...e }, x ? { f: [...p.f, 'file', ...(own ? ['at'] : [])], fl } : { nx: true });
     this.patchContact(c, e);
   }
-  /** The registry company for a pulled certificate's organisation: the one with that name, else a new customer kept on
+  /** The registry company for a waiting certificate's organisation: the one with that name, else a new customer kept on
    *  this device (`fresh`, shared by saveCos with the decisions that made it). `made` keeps the companies made in this
    *  batch, so two certificates of one new organisation make one. */
   private companyFor(r: Pick<TGOSync.TgoItem, 'org' | 'act' | 'addr' | 'prov' | 'changwat' | 'ind'>, made: Map<string, number>, by: string, at: string): CoRef {
@@ -1141,7 +1051,7 @@ export class GccEngine {
         if (!r || r.st !== 'p') return;
         // a sheet row keeps the company its import chose (gid): it attaches there, and no company is made for it (R1, R15);
         // a row an older build saved with no gid (the import tag in its note) attaches to the one shared company its name
-        // matches, else it waits; a pulled row gets its company as before
+        // matches, else it waits; a row of TGO's own list gets its company by name, or a new one
         if (r.gid != null && !this.B.byId.has(this.canonical(r.gid))) return;
         let co: CoRef;
         if (r.gid != null) co = { id: this.canonical(r.gid), fresh: null };
@@ -1150,7 +1060,7 @@ export class GccEngine {
           if (id == null) return;
           co = { id, fresh: null };
         } else co = this.companyFor(r, made, by, at);
-        // a sheet row keeps the note it was saved with; a pulled row gets the note of its pull
+        // a row keeps the note it was saved with; one the web pull queued (until 28 Dec 2569) has none, and says where it came from
         const note = r.note || ((r.addr != null ? 'ดึงจาก Google Sheet ที่อัปเดตจากเว็บ อบก. ' : 'ดึงจากเว็บไซต์ TGO อัตโนมัติ ') + isoTh(todayISO()));
         this.setTgo(rid, { ...r, st: 'a', gid: co.id, by, at, note });
         this.noteCo(fresh, co, rid);
@@ -1166,7 +1076,7 @@ export class GccEngine {
     this.emit();
     return n;
   }
-  /** Turn waiting certificates down: kept as rejected, so no pull adds them again; nothing reaches the registry. */
+  /** Turn waiting certificates down: kept as rejected, so no file adds them again; nothing reaches the registry. */
   rejectTgo(rids: string[]) {
     if (!this.can('edit.cust')) {
       this.deny();
@@ -1205,7 +1115,7 @@ export class GccEngine {
       legacy.forEach((c) => {
         const id = c.webId ? String(c.webId) : '';
         const item = { cert: c.cert || '', org: c.org || '' };
-        // a web id another queue record holds is not this row's key (runSync and applyCertRows key it so): number + organisation is
+        // a web id another queue record holds is not this row's key (applyTgoFile and applyCertRows key it so): number + organisation is
         const taken = id ? this.tgo[id] : undefined;
         const rid = taken && !sameRecord(item, taken) ? 'h' + TGOSync.shortHash(TGOSync.key(item.cert, item.org)) : TGOSync.ridOf({ id, ...item });
         if (this.tgo[rid] || (!c.cert && !c.org)) return;
@@ -1291,10 +1201,10 @@ export class GccEngine {
   }
   async revertUpload() {
     if (!this.can('set.data')) return this.deny();
-    // removing a waiting row is an edit of the queue (edit.cust, as a pull and a decision are): refused without it
+    // removing a waiting row is an edit of the queue (edit.cust, as a decision is): refused without it
     if (!this.can('edit.cust') && this.certImports.some((imp) => (imp.rids ?? []).some((rid) => this.tgo[rid]?.st === 'p'))) return this.deny();
     // a sheet save's companies go back (by id), and the queue rows it made that are still waiting are removed. Rows the
-    // team has decided since (accepted or rejected) stay, and so does every row a pull brought in after the save. A company
+    // team has decided since (accepted or rejected) stay, and so does every row that came another way after the save. A company
     // an accepted row now goes to stays too.
     let added = this.added.slice();
     const used = new Set(Object.values(this.tgo).filter((r) => r.st === 'a' && r.gid != null).map((r) => r.gid));
@@ -1351,7 +1261,7 @@ export class GccEngine {
 
   // ------------------------------------------------------------------ certificate sheet (lib/registryXlsx.ts)
   /** The review queue's records, to find the one a sheet row means (`of`): its web id with the same number (sameRecord),
-   *  else the same number + organisation (TGOSync.key), else the only record with its number, as a pull matches them. */
+   *  else the same number + organisation (TGOSync.key), else the only record with its number. */
   private queueIndex() {
     // several records may carry one web id (a typed id of another certificate): each is tried with sameRecord
     const byId = new Map<string, TGOSync.TgoRec[]>(), byKey = new Map<string, TGOSync.TgoRec>(), byNo = new Map<string, TGOSync.TgoRec[]>();
@@ -1422,7 +1332,7 @@ export class GccEngine {
         return { ok: false, msg: 'บันทึกไม่สำเร็จ ข้อมูลยังไม่เปลี่ยน ลองใหม่อีกครั้ง', log: [] };
       }
     }
-    // a pull that landed during that write may have queued one of these certificates: it is not queued twice
+    // a daily file or a teammate's row that landed during that write may have queued one of these certificates: it is not queued twice
     const q = this.queueIndex();
     const news = plan.news.filter((n) => !q.of(n.f));
     const by = this.me();

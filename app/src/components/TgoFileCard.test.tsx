@@ -93,11 +93,11 @@ describe('the preview of a daily TGO file', () => {
 });
 
 describe('the daily TGO file card', () => {
-  it('says no file has been saved yet, and has one button', () => {
+  it('says when it is for, that no file has been saved yet, and has one button, the page\'s main one', () => {
     const h = card();
+    expect(text(h)).toContain('ใช้ทุกครั้งที่มีไฟล์รายชื่อใหม่จากเว็บ อบก.');
     expect(text(h)).toContain('ยังไม่เคยบันทึกไฟล์');
-    expect((h.match(/<button/g) || []).length).toBe(1);
-    expect(h).toContain('เลือกไฟล์ .xlsx');
+    expect([...h.matchAll(/<button[^>]*class="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual([['btn pri', 'เลือกไฟล์ประจำวัน']]);
   });
   it('says the last file\'s day, when and by whom it was saved, and what it did', () => {
     const t = text(card((e) => (e.tgoFile = { d: '2026-12-25', at: '2026-12-26T07:40:00Z', by: 'หมิว', a: 310, p: 113, c: 449 })));

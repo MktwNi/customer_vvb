@@ -161,9 +161,8 @@ vi.stubGlobal('fetch', async (u: string) => {
   const body = f === 'gcc.json' ? { asOf: base.asOf, dicts: base.dicts, rows: base.rows } : f === 'gcc-certs.json' ? { dicts: base.cdicts, rows: base.certs } : f === 'rounds.json' ? R : [];
   return { json: async () => structuredClone(body) };
 });
-/** A page load in tab `t` (no TGO website sync); `wait`: the dataset arrives once it settles. */
+/** A page load in tab `t`; `wait`: the dataset arrives once it settles. */
 function pageLoad(t: Tab, wait?: Promise<void>) {
-  at(t.browser, () => prefs.set(PREF.sync, { freq: 'off' }));
   slow = wait || null;
   return t.e.load();
 }

@@ -3,7 +3,7 @@
  * certificate TGO's site lists, and for the organisations looked up so far their phone numbers, e-mails, web site, LINE and
  * Facebook, each with where it was found.
  *
- * The certificates are read as the feed's rows are (tgoSync.ts), so one certificate is one record whichever way it came in.
+ * The certificates are read as every TGO list is (tgoSync.ts), so one certificate is one record whichever way it came in.
  * What a file does is planned here (planTgoFile) and saved by the engine (applyTgoFile):
  *  - a new certificate of the one registry company with its organisation's name goes straight into the registry; any other
  *    (a new organisation, a name two companies have, a row without a number or a date) waits in the review queue for a person;

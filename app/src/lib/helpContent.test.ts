@@ -107,3 +107,31 @@ describe('help content', () => {
     expect(all.filter((s) => GLYPH.test(s) || /(^|\s)\+ [฀-๿]/.test(s))).toEqual([]);
   });
 });
+
+describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by file; the pull from the web is gone)', () => {
+  const words = (id: string) => {
+    const x = HELP_TOPICS.find((t) => t.id === id);
+    return x ? [x.title, x.summary, ...x.steps, ...x.tips].join(' ') : '';
+  };
+  it('sends nobody to the pull, nor to a button or a box by its old name', () => {
+    const all = [...HELP_TOPICS.map((x) => words(x.id)), ...HELP_FAQ.map((f) => f.q + ' ' + f.a)].join(' ');
+    for (const gone of ['ดึงใบรับรอง', 'ดึงข้อมูลล่าสุดตอนนี้', 'รอบอัปเดตอัตโนมัติ', 'ลิงก์ข้อมูล', 'นำเข้าใบรับรอง CFO จากไฟล์ Excel', '“เลือกไฟล์ .xlsx”', 'ครั้งละ 40', 'กดดึงในเครื่อง', 'ป้าย “ทีม”'])
+      expect(all.includes(gone), gone).toBe(false);
+  });
+  it('has an article for each way in and one for what waits, in the page\'s own names', () => {
+    for (const w of ['“รายชื่อ อบก. จากไฟล์ประจำวัน”', '“เลือกไฟล์ประจำวัน”']) expect(words('tgo-file')).toContain(w);
+    for (const w of ['“แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel”', '“ส่งออกข้อมูลปัจจุบัน”', '“นำเข้าไฟล์ที่แก้แล้ว”', '“ดาวน์โหลดแม่แบบเปล่า”']) expect(words('cert-sheet')).toContain(w);
+    for (const w of ['“รอตรวจก่อนเข้าระบบ”', '“รอตรวจสอบจากไฟล์ชีต”', '“รับทั้งบริษัท”', '10 บริษัท']) expect(words('tgo-queue')).toContain(w);
+  });
+  it('says what the rest of the team sees of a file, in the FAQ', () => {
+    const a = HELP_FAQ.find((f) => f.id === 'local-data')!.a;
+    expect(a).toContain('“รายชื่อ อบก. จากไฟล์ประจำวัน”');
+    expect(a).toContain('“แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel”');
+  });
+  it('is found by the words people have for it, the old ones too', () => {
+    expect(searchHelp('ดึงใบรับรอง').topics[0].id).toBe('tgo-file');
+    expect(searchHelp('ไฟล์ประจำวัน').topics[0].id).toBe('tgo-file');
+    expect(searchHelp('แก้ใบรับรอง').topics[0].id).toBe('cert-sheet');
+    expect(searchHelp('รอตรวจ').topics[0].id).toBe('tgo-queue');
+  });
+});

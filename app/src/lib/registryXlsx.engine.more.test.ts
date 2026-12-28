@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { certFields, type CertFields, type CertLine } from './registryXlsx';
 import { gccCode } from './format';
 import type { TgoRec } from './tgoSync';
-import { counts, engine, feedRow, feedServes, newCert, row, stubBrowserGlobals, waitingCerts } from './registryXlsx.engine.helpers';
+import { counts, engine, newCert, row, stubBrowserGlobals, waitingCerts } from './registryXlsx.engine.helpers';
+import { listItem, queuePulled, saveDaily } from './tgoQueue.helpers';
 
 vi.setConfig({ testTimeout: 30000 });
 beforeEach(stubBrowserGlobals);
@@ -36,13 +37,12 @@ describe('the certificate sheet against the queue and the registry', () => {
     expect(plan.same).toBe(1);
   });
 
-  it('a feed row and a sheet row for one certificate give one row, when the feed repeats the บริษัท prefix', async () => {
+  it('a row of TGO\'s list and a sheet row for one certificate give one row, when the list repeats the บริษัท prefix', async () => {
     const e = engine();
-    // no TGO id on the feed row: the sheet row is matched by number and organisation, the key the repeated prefix must not break
-    feedServes([feedRow({ cert: 'REV-P', org: 'บริษัท บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME', s1: 1, s2: 0, s3: 0 })]);
-    await e.runSync(false);
+    // no TGO id on the list's row: the sheet row is matched by number and organisation, the key the repeated prefix must not break
+    queuePulled(e, [listItem({ cert: 'REV-P', org: 'บริษัท บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME', s1: 1, s2: 0, s3: 0 })]);
     expect(waitingCerts(e)).toEqual(['REV-P']);
-    // the sheet row carries the pulled row's values (a row that changes a queued certificate is refused, not waiting)
+    // the sheet row carries the waiting row's values (a row that changes a queued certificate is refused, not waiting)
     const sheet = newCert({ cert: 'REV-P', org: 'บริษัท ทดสอบซ้ำ จำกัด', branch: '', addr: '1 ถนนทดสอบ', prov: 'ชลบุรี', size: 'SME', ap: '2026-02-01', ex: '2027-01-31', s1: 1, s2: 0, s3: 0, fy: 'FY27' });
     const plan = e.certPlan([row(sheet)]);
     expect(plan.errors).toEqual([]);
@@ -52,9 +52,9 @@ describe('the certificate sheet against the queue and the registry', () => {
     expect(waitingCerts(e)).toEqual(['REV-P']);
     const f = engine();
     await f.applyCertRows([row(newCert({ cert: 'REV-Q', org: 'บริษัท ทดสอบซ้ำ จำกัด' }))], 'rev.xlsx');
-    feedServes([feedRow({ id: '99041', cert: 'REV-Q', org: 'บริษัท บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-    await f.runSync(false);
+    await saveDaily(f, [listItem({ id: '99041', cert: 'REV-Q', org: 'บริษัท บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
     expect(waitingCerts(f)).toEqual(['REV-Q']);
+    expect(f.tgoRows('a')).toEqual([]);
   });
 
   it('a waiting certificate whose organisation has a leading space: an unchanged re-save of its row is no change, refused or saved', async () => {
@@ -82,23 +82,21 @@ describe('the certificate sheet against the queue and the registry', () => {
 
   it('a sheet row whose web id belongs to another queued certificate is queued as its own certificate, and that record stays', async () => {
     const e = engine();
-    feedServes([feedRow({ id: '99050', cert: 'FEED-B', org: 'บริษัท บี ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-    await e.runSync(false);
+    queuePulled(e, [listItem({ id: '99050', cert: 'LIST-B', org: 'บริษัท บี ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
     expect(await e.applyCertRows([row(newCert({ cert: 'SHEET-C', org: 'บริษัท ซี ทดสอบ จำกัด', webId: '99050' }))], 'c.xlsx')).toMatch(/^บันทึกแล้ว: เข้ารอตรวจ 1 ใบ/);
-    expect(waitingCerts(e)).toEqual(['FEED-B', 'SHEET-C']);
-    expect(e.tgo['99050'].cert).toBe('FEED-B');
+    expect(waitingCerts(e)).toEqual(['LIST-B', 'SHEET-C']);
+    expect(e.tgo['99050'].cert).toBe('LIST-B');
   });
 
-  it('a sheet row saved with a typed web id first does not block a pulled certificate with that id: both stay queued', async () => {
+  it('a sheet row saved with a typed web id first does not block a certificate of the daily file with that id: both stay queued', async () => {
     const e = engine();
     const sheet = newCert({ cert: 'SHEET-C', org: 'บริษัท ซี ทดสอบ จำกัด', webId: '99050' });
     expect(await e.applyCertRows([row(sheet)], 'c.xlsx')).toMatch(/^บันทึกแล้ว: เข้ารอตรวจ 1 ใบ/);
-    feedServes([feedRow({ id: '99050', cert: 'FEED-B', org: 'บริษัท บี ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-    await e.runSync(false);
-    expect(waitingCerts(e)).toEqual(['FEED-B', 'SHEET-C']);
+    await saveDaily(e, [listItem({ id: '99050', cert: 'FILE-9050', org: 'บริษัท ไม่มีในระบบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
+    expect(waitingCerts(e)).toEqual(['FILE-9050', 'SHEET-C']);
     // the sheet row still means its own record: saved again unchanged, it adds nothing and is still waiting
     expect(await e.applyCertRows([row(sheet)], 'c.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
-    expect(waitingCerts(e)).toEqual(['FEED-B', 'SHEET-C']);
+    expect(waitingCerts(e)).toEqual(['FILE-9050', 'SHEET-C']);
   });
 
   it('a sheet row whose organisation differs from a queued one only by its legal form is the same certificate (its number is unique): queued once, and a second save adds nothing', async () => {
@@ -127,10 +125,9 @@ describe('the certificate sheet against the queue and the registry', () => {
     expect(e.B.certs.some((c) => c.cert === 'NEWNO-9')).toBe(false);
   });
 
-  it('a sheet row with a queued certificate\'s web id and organisation but another number waits as its own certificate; a pull after it does not queue it again', async () => {
+  it('a sheet row with a queued certificate\'s web id and organisation but another number waits as its own certificate', async () => {
     const e = engine();
-    feedServes([feedRow({ id: '77001', cert: 'PA-1', org: 'บริษัท พีเอ ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-    await e.runSync(false);
+    queuePulled(e, [listItem({ id: '77001', cert: 'PA-1', org: 'บริษัท พีเอ ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
     expect(waitingCerts(e)).toEqual(['PA-1']);
     const sheet = newCert({ cert: 'PA-2', org: 'บริษัท พีเอ ทดสอบ จำกัด', webId: '77001' });
     expect(e.certPlan([row(sheet)])).toMatchObject({ errors: [], waiting: [], news: [{ f: { cert: 'PA-2' } }] });
@@ -139,34 +136,32 @@ describe('the certificate sheet against the queue and the registry', () => {
     expect(e.tgo['77001'].cert).toBe('PA-1');
   });
 
-  it('a pulled certificate whose web id a sheet row holds, with another number, is queued as its own certificate, and the next pull does not queue it again', async () => {
+  it('a certificate of the daily file whose web id a sheet row holds, with another number, comes in as its own, and the next file does not bring it again', async () => {
     const e = engine();
     expect(await e.applyCertRows([row(newCert({ cert: 'PA-2', org: 'บริษัท พีเอ ทดสอบ จำกัด', webId: '77001' }))], 'pa.xlsx')).toMatch(/^บันทึกแล้ว: เข้ารอตรวจ 1 ใบ/);
-    feedServes([feedRow({ id: '77001', cert: 'PA-1', org: 'บริษัท พีเอ ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-    await e.runSync(false);
-    expect(waitingCerts(e)).toEqual(['PA-1', 'PA-2']);
-    expect(e.tgo['77001'].cert).toBe('PA-2');
-    await e.runSync(false);
-    expect(waitingCerts(e)).toEqual(['PA-1', 'PA-2']);
+    const daily = [listItem({ id: '77001', cert: 'PA-1', org: 'บริษัท พีเอ ทดสอบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })];
+    for (let i = 0; i < 2; i++) {
+      await saveDaily(e, daily);
+      expect(e.tgoRows('a').map((r) => r.rec.cert)).toEqual(['PA-1']); // its company is in the app: straight into the registry
+      expect(waitingCerts(e)).toEqual(['PA-2']);
+      expect(e.tgo['77001'].cert).toBe('PA-2');
+    }
   });
 
-  it('a pull that lands during a save\'s dataset write does not queue the same certificate twice', async () => {
+  it('a daily file saved during a sheet save\'s dataset write does not leave the same certificate there twice', async () => {
     const e = engine();
     const real = e.store;
     e.store = {
       ...real,
       set: async (k: string, v: unknown) => {
-        if (k === 'dataset') {
-          feedServes([feedRow({ id: '99060', cert: 'REV-S', org: 'บริษัท ทดสอบแข่ง จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-          await e.runSync(false);
-        }
+        if (k === 'dataset') await saveDaily(e, [listItem({ id: '99060', cert: 'REV-S', org: 'บริษัท ทดสอบแข่ง จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
         return real.set(k, v);
       },
     };
     const i = e.B.certs.findIndex((c) => c.s1 != null);
     const first = certFields(e.B.certs[i], e.B.CD);
     await e.applyCertRows([row({ ...first, s1: 0.5, s2: 0.4, s3: 0.1 }, 2), row(newCert({ cert: 'REV-S', org: 'บริษัท ทดสอบแข่ง จำกัด' }), 3)], 'rev.xlsx');
-    expect(waitingCerts(e)).toEqual(['REV-S']);
+    expect(Object.values(e.tgo).map((r) => r.cert)).toEqual(['REV-S']);
   });
 
   it('a save of new certificates only can be reverted: its waiting rows go', async () => {

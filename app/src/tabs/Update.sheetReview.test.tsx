@@ -105,7 +105,8 @@ describe('the review list of the certificate sheet on the Update page (R16)', ()
     expect(h).toContain('บัญชีของคุณดูรายการนี้ได้อย่างเดียว');
   });
 
-  it('an empty list says so', () => {
-    expect(html([], true)).toContain('ไม่มีแถวที่รอตรวจจากไฟล์ชีต');
+  it('with nothing waiting it is not on the page', () => {
+    expect(html([], true)).toBe('');
+    expect(html([{ ...waiting(), st: 'a' as const, dBy: 'ผู้ทดสอบ', dAt: '2026-10-26T04:00:00Z' }], true)).toBe('');
   });
 });

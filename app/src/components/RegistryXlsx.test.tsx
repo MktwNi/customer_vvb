@@ -5,7 +5,11 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ChangeReport } from './RegistryXlsx';
+import { AppProvider } from '../state';
+import { GccEngine } from '../lib/engine';
+import { memoryStore } from '../lib/storage';
+import type { Dataset } from '../lib/types';
+import { ChangeReport, RegistryXlsx } from './RegistryXlsx';
 import { SHEET, readCertSheetFull, type CertLogEntry } from '../lib/registryXlsx';
 import { xlsxBytes, type XSheet } from '../lib/xlsx';
 
@@ -73,5 +77,39 @@ describe('the change report of a certificate-sheet save', () => {
     expect(h).toContain('มีอยู่แล้ว ไม่เพิ่ม: old@example.test');
     expect(h).toContain('เพิ่ม 1 · มีอยู่แล้ว 1');
     expect(h).toContain('GCC-000361 · บริษัท ทดสอบ ห้า จำกัด · เลขที่ใบรับรอง SYN-5');
+  });
+});
+
+describe('the Excel card on the Update page', () => {
+  const card = (base: Partial<Dataset> = {}) => {
+    const e = new GccEngine();
+    e.store = memoryStore();
+    e.base = { asOf: '2026-10-06', rows: [], certs: [], source: 'file', ...base } as unknown as Dataset;
+    e.B = { companies: [], certs: [] } as unknown as GccEngine['B'];
+    e.loading = false;
+    return renderToStaticMarkup(<AppProvider engine={e}><RegistryXlsx /></AppProvider>);
+  };
+  const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
+  /** What is on the card before its details are opened. */
+  const face = (h: string) => text(h.split('<details')[0]);
+
+  it('says when it is for, and has the two steps as buttons: export, then the edited file in; the blank template is a link', () => {
+    const h = card();
+    expect(face(h)).toContain('ใช้เมื่อต้องแก้หรือเพิ่มหลายใบพร้อมกัน');
+    expect([...h.matchAll(/<button[^>]*class="([^"]*)"[^>]*>([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual([
+      ['btn', 'ส่งออกข้อมูลปัจจุบัน'], ['btn', 'นำเข้าไฟล์ที่แก้แล้ว'], ['lnk', 'ดาวน์โหลดแม่แบบเปล่า'],
+    ]);
+  });
+  it('says on its face what the team sees of it: new certificates wait for everyone, edits stay in this browser', () => {
+    const t = face(card());
+    expect(t).toContain('ใบใหม่ไปรอตรวจ');
+    expect(t).toContain('เก็บไว้ในเบราว์เซอร์เครื่องนี้');
+  });
+  it('names the set this browser uses only when it is not the site\'s own, with the way back', () => {
+    expect(face(card())).not.toContain('ข้อมูลจากไฟล์');
+    expect(text(card())).not.toContain('กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ');
+    const t = text(card({ source: 'upload', fileName: 'ใบรับรองที่แก้.xlsx' }));
+    expect(t).toContain('เครื่องนี้ใช้ข้อมูลจากไฟล์ ใบรับรองที่แก้.xlsx');
+    expect(t).toContain('กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ');
   });
 });

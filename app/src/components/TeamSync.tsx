@@ -7,6 +7,7 @@ import { deploymentId, type TeamStatus } from '../lib/teamSync';
 import { SYSTEMS_ON } from '../lib/uat';
 import { scriptGuide, scriptLacks } from './Systems';
 import { Notice, labelCol } from './ui';
+import { UpdFold } from './UpdSection';
 
 /** [label, dot colour on white, dot colour on the dark header] */
 export const TEAM_ST: Record<TeamStatus, [string, string, string]> = {
@@ -27,6 +28,8 @@ export function inviteLink(url: string, home = '') {
   return `${location.origin}${location.pathname}#team=${encodeURIComponent(url)}`;
 }
 
+/** The team's sheet on the Update page: a card with the form while this browser has not joined one, and once it has, a folded
+ *  row (UpdFold) among what the system does by itself; the page (tabs/Update.tsx) puts each in its place. */
 export function TeamSyncCard() {
   const { engine: e, set } = useApp();
   useEngineVersion();
@@ -115,7 +118,7 @@ export function TeamSyncCard() {
     }
   };
 
-  const status = !cfg ? TEAM_ST.off[0] : e.auth === 'expired' ? 'ต้องเข้าสู่ระบบ' : label + (!e.auth && t.status === 'ok' && t.last ? ` ${hhmm(t.last)}` : '');
+  const status = !cfg ? TEAM_ST.off[0] : e.auth === 'expired' ? 'ต้องเข้าสู่ระบบ' : label;
   const bad = !!cfg && (e.auth === 'expired' || t.status === 'error' || t.status === 'offline');
   const chip = <span className={'chip' + (bad ? ' bad' : '')} style={{ flex: 'none' }}>{status}</span>;
   const title = 'แชร์ข้อมูลทีม (ทุกเครื่องเห็นเหมือนกัน)';
@@ -127,10 +130,9 @@ export function TeamSyncCard() {
   );
   const about = 'เชื่อมกับ Google Sheet ของทีม แล้ว ติดตาม สถานะการขาย ผู้รับผิดชอบ นัด บันทึกการติดต่อ เบอร์ที่แก้ รายชื่อทีม และผลตรวจข้อมูลซ้ำ จะซิงก์ระหว่างทุกเครื่องอัตโนมัติ ทันทีที่แก้ไข และดึงของคนอื่นทุก 30 วินาที';
 
-  // not connected yet: the form, open; connected: one folded line that opens to the details
   if (!cfg)
     return (
-      <section id="team-sync" className="card upd-sec">
+      <section id="team-sync" className="card upd-sec" tabIndex={-1}>
         <div className="upd-head">
           <div className="upd-t">
             <h3 className="card-t">{title}</h3>
@@ -185,122 +187,118 @@ export function TeamSyncCard() {
   const lacks = SYSTEMS_ON && acct ? scriptLacks(e) : [];
   const sheetId = deploymentId(cfg.url);
   const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length;
+  // an invite opened here that is another sheet's than the one joined
+  const other = !!e.teamJoinUrl && e.teamJoinUrl !== cfg.url && !home;
 
   return (
     // a problem keeps it open (it needs the person's attention)
-    <details id="team-sync" className="card upd-fold" open={bad || !!e.teamNeedKey || stuck || lacks.length > 0 || undefined}>
-      <summary className="hv">
-        <span className="upd-head" style={{ padding: '18px 22px' }}>
-          <span className="upd-t">
-            <span className="card-t">{title}</span>
-            <span className="upd-status">{acct ? `เข้าสู่ระบบในชื่อ ${acct.name} (${e.roleName()}) · ` : ''}ซิงก์ล่าสุด {t.last ? dtTh(t.last) : '—'} · รอส่ง {fmtN(e.teamPendingN)} รายการ</span>
-          </span>
-          {chip}
-        </span>
-      </summary>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 22px 20px' }}>
-        <span className="upd-line">
-          <span><span className="t-muted">ซิงก์ล่าสุด</span> {t.last ? dtTh(t.last) : '—'}</span>
-          <span><span className="t-muted">รอส่งขึ้นชีต</span> {fmtN(e.teamPendingN)} รายการ</span>
-          <span title={cfg.url}><span className="t-muted">รหัสชีตของทีม</span> …{sheetId}</span>
-          {scriptOk && <span><span className="t-muted">สคริปต์ของทีม</span> รู้จักทุกระบบแล้ว</span>}
-        </span>
-        {lacks.length > 0 && (
-          <div className="sc-lack" role="status">
-            <span className="sc-lack-h">สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า จึงยังเปิด {andList(lacks.map((s) => s.name))} ไม่ได้</span>
-            <span>1. ตรวจว่าแก้ถูกสคริปต์: ใน Apps Script กด Deploy แล้วเลือก Manage deployments ลิงก์ Web app ต้องลงท้ายด้วย <code>{sheetId}/exec</code></span>
-            <span>2. วางโค้ดใหม่แล้วกดบันทึก จากนั้นกดรูปดินสอ (Edit) ที่รายการนั้น เลือก Version เป็น New version แล้วกด Deploy</span>
-            <span>3. กลับมากด ซิงก์ตอนนี้ ข้อความนี้จะหายไปเมื่อสคริปต์อัปเดตแล้ว</span>
-            <a href={scriptGuide(lacks[0].key)} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูวิธีอัปเดตทีละขั้น</a>
-          </div>
-        )}
-        {e.teamJoinUrl && e.teamJoinUrl !== cfg.url && !home && (
-          <Notice kind="error" role="alert">
-            ลิงก์เชิญที่เปิดมาชี้ไปชีตอื่น (…{deploymentId(e.teamJoinUrl)}) ไม่ใช่ชีตที่เชื่อมอยู่ (…{deploymentId(cfg.url)}) ถ้าหัวหน้าทีมย้ายชีตจริง ให้กด ยกเลิกการเชื่อมต่อ แล้วเชื่อมใหม่ด้วยลิงก์เชิญ (รายการที่ยังค้างส่งจะตามไปที่ลิงก์ใหม่)
-          </Notice>
-        )}
-        {e.teamNote && !stuck && (
-          <span className="note" role="status">
-            <span>{e.teamNote}</span>
-            <button
-              onClick={() => {
-                e.teamNote = '';
-                e.emit();
-              }}
-              className="quiet"
-            >
-              ซ่อน
-            </button>
-          </span>
-        )}
-        {stuck && (
-          <span className="note">
-            <span className="t-warn">บัญชีดูอย่างเดียวส่งการแก้ไขไม่ได้ · รอส่ง {fmtN(e.teamPendingN)} รายการ</span>
-            <button onClick={dropUnsent} disabled={!!busy} className="btn sm">ทิ้งรายการที่ส่งไม่ได้</button>
-          </span>
-        )}
-        {t.status !== 'ok' && t.msg && (
-          <Notice kind="error" role="alert">
-            {t.msg} · ข้อมูลที่แก้ไว้ยังอยู่ในเครื่อง{e.teamNeedKey ? ' ใส่รหัสทีมใหม่ด้านล่างเพื่อส่งต่อ' : ' และจะส่งให้เองเมื่อเชื่อมต่อได้'}
-            {e.auth === 'expired' && (
-              <>
-                {' '}
-                <button onClick={() => set({ hideRelogin: false })} className="lnk" style={{ color: 'inherit', fontSize: 'inherit', fontWeight: 500 }}>
-                  เข้าสู่ระบบ
-                </button>
-              </>
-            )}
-          </Notice>
-        )}
-        {e.teamNeedKey && !acct && (
-          <form onSubmit={setKey} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <label style={labelCol}>
-              รหัสทีมใหม่ (หัวหน้าทีมเปลี่ยนรหัสแล้ว)
-              <input type="password" value={newKey} onChange={(ev) => setNewKey(ev.target.value)} className="fld" autoComplete="off" />
-            </label>
-            <button type="submit" disabled={!!busy} className="btn pri">{busy === 'key' ? 'กำลังตรวจรหัส…' : 'ใช้รหัสใหม่'}</button>
-          </form>
-        )}
-        {caps && caps.v === 3 && caps.mode === 'legacy' && (
-          <span className="note">
-            <span>สคริปต์รองรับบัญชีผู้ใช้แล้ว</span>
-            <button onClick={enableAccounts} className="btn sm">เปิดใช้บัญชีผู้ใช้ (หัวหน้าทีม)</button>
-          </span>
-        )}
-        {caps && caps.v === 2 && (
-          <span className="t-meta" style={{ lineHeight: 1.6 }}>
-            หัวหน้าทีม: อัปเดต Code.gs เพื่อเปิดระบบเข้าสู่ระบบด้วยรหัสผ่าน (<a href={CONFIG.teamGuideUrl} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูคู่มือ</a>)
-          </span>
-        )}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-          <button onClick={() => e.teamSync()} disabled={t.status === 'syncing' || !!busy || !!e.auth} className="btn sm">{t.status === 'syncing' ? 'กำลังซิงก์…' : 'ซิงก์ตอนนี้'}</button>
-          {(!acct || e.can('set.users')) && <button onClick={copy} className="btn sm">{copied ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์เชิญทีม'}</button>}
-          {acct ? (
-            <button onClick={() => set({ acctDlg: 'logout' })} className="quiet">ออกจากระบบ</button>
-          ) : (
-            !home && (
-              <button onClick={disconnect} disabled={!!busy} className="quiet">
-                {busy === 'leave' ? 'กำลังส่งรายการที่ค้าง…' : 'ยกเลิกการเชื่อมต่อ'}
-              </button>
-            )
-          )}
+    <UpdFold
+      id="team-sync"
+      title={title}
+      status={`${acct ? `เข้าสู่ระบบในชื่อ ${acct.name} (${e.roleName()}) · ` : ''}ซิงก์ล่าสุด ${t.last ? dtTh(t.last) : '—'}${e.teamPendingN ? ` · รอส่ง ${fmtN(e.teamPendingN)} รายการ` : ''}`}
+      chip={bad && chip}
+      open={bad || !!e.teamNeedKey || stuck || lacks.length > 0 || other}
+    >
+      <span className="upd-line">
+        <span><span className="t-muted">รอส่งขึ้นชีต</span> {fmtN(e.teamPendingN)} รายการ</span>
+        <span title={cfg.url}><span className="t-muted">รหัสชีตของทีม</span> …{sheetId}</span>
+        {scriptOk && <span><span className="t-muted">สคริปต์ของทีม</span> รู้จักทุกระบบแล้ว</span>}
+      </span>
+      {lacks.length > 0 && (
+        <div className="sc-lack" role="status">
+          <span className="sc-lack-h">สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า จึงยังเปิด {andList(lacks.map((s) => s.name))} ไม่ได้</span>
+          <span>1. ตรวจว่าแก้ถูกสคริปต์: ใน Apps Script กด Deploy แล้วเลือก Manage deployments ลิงก์ Web app ต้องลงท้ายด้วย <code>{sheetId}/exec</code></span>
+          <span>2. วางโค้ดใหม่แล้วกดบันทึก จากนั้นกดรูปดินสอ (Edit) ที่รายการนั้น เลือก Version เป็น New version แล้วกด Deploy</span>
+          <span>3. กลับมากด ซิงก์ตอนนี้ ข้อความนี้จะหายไปเมื่อสคริปต์อัปเดตแล้ว</span>
+          <a href={scriptGuide(lacks[0].key)} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูวิธีอัปเดตทีละขั้น</a>
         </div>
-        {more(
-          <>
-            <span>{about}</span>
-            <span>
-              {acct
-                ? (e.can('set.users')
-                    ? (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ เปิดแล้วจะเจอหน้าเข้าสู่ระบบของทีม' : 'ลิงก์เชิญจะพาเพื่อนไปหน้าเข้าสู่ระบบของทีมนี้') +
-                      ' ส่งชื่อผู้ใช้และรหัสผ่านชั่วคราวให้แต่ละคนแยกกันทางแชตส่วนตัว (สร้างได้ที่ ผู้ใช้และสิทธิ์) · '
-                    : '') + 'ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง'
-                : (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ ส่งรหัสทีมให้แยกต่างหาก' : 'ลิงก์เชิญจะพาเพื่อนมาที่หน้านี้พร้อมลิงก์ชีตใส่ไว้ให้ ส่งรหัสทีมให้แยกต่างหาก และบอก รหัสชีตของทีม ให้เพื่อนตรวจว่าลิงก์ถูกต้อง') +
-                  ' · ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง รวมถึงค่าที่แก้ตอนออฟไลน์ ซึ่งจะส่งเมื่อกลับมาออนไลน์'}
-            </span>
-          </>,
+      )}
+      {other && (
+        <Notice kind="error" role="alert">
+          ลิงก์เชิญที่เปิดมาชี้ไปชีตอื่น (…{deploymentId(e.teamJoinUrl)}) ไม่ใช่ชีตที่เชื่อมอยู่ (…{deploymentId(cfg.url)}) ถ้าหัวหน้าทีมย้ายชีตจริง ให้กด ยกเลิกการเชื่อมต่อ แล้วเชื่อมใหม่ด้วยลิงก์เชิญ (รายการที่ยังค้างส่งจะตามไปที่ลิงก์ใหม่)
+        </Notice>
+      )}
+      {e.teamNote && !stuck && (
+        <span className="note" role="status">
+          <span>{e.teamNote}</span>
+          <button
+            onClick={() => {
+              e.teamNote = '';
+              e.emit();
+            }}
+            className="quiet"
+          >
+            ซ่อน
+          </button>
+        </span>
+      )}
+      {stuck && (
+        <span className="note">
+          <span className="t-warn">บัญชีดูอย่างเดียวส่งการแก้ไขไม่ได้ · รอส่ง {fmtN(e.teamPendingN)} รายการ</span>
+          <button onClick={dropUnsent} disabled={!!busy} className="btn sm">ทิ้งรายการที่ส่งไม่ได้</button>
+        </span>
+      )}
+      {t.status !== 'ok' && t.msg && (
+        <Notice kind="error" role="alert">
+          {t.msg} · ข้อมูลที่แก้ไว้ยังอยู่ในเครื่อง{e.teamNeedKey ? ' ใส่รหัสทีมใหม่ด้านล่างเพื่อส่งต่อ' : ' และจะส่งให้เองเมื่อเชื่อมต่อได้'}
+          {e.auth === 'expired' && (
+            <>
+              {' '}
+              <button onClick={() => set({ hideRelogin: false })} className="lnk" style={{ color: 'inherit', fontSize: 'inherit', fontWeight: 500 }}>
+                เข้าสู่ระบบ
+              </button>
+            </>
+          )}
+        </Notice>
+      )}
+      {e.teamNeedKey && !acct && (
+        <form onSubmit={setKey} style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <label style={labelCol}>
+            รหัสทีมใหม่ (หัวหน้าทีมเปลี่ยนรหัสแล้ว)
+            <input type="password" value={newKey} onChange={(ev) => setNewKey(ev.target.value)} className="fld" autoComplete="off" />
+          </label>
+          <button type="submit" disabled={!!busy} className="btn pri">{busy === 'key' ? 'กำลังตรวจรหัส…' : 'ใช้รหัสใหม่'}</button>
+        </form>
+      )}
+      {caps && caps.v === 3 && caps.mode === 'legacy' && (
+        <span className="note">
+          <span>สคริปต์รองรับบัญชีผู้ใช้แล้ว</span>
+          <button onClick={enableAccounts} className="btn sm">เปิดใช้บัญชีผู้ใช้ (หัวหน้าทีม)</button>
+        </span>
+      )}
+      {caps && caps.v === 2 && (
+        <span className="t-meta" style={{ lineHeight: 1.6 }}>
+          หัวหน้าทีม: อัปเดต Code.gs เพื่อเปิดระบบเข้าสู่ระบบด้วยรหัสผ่าน (<a href={CONFIG.teamGuideUrl} target="_blank" rel="noopener noreferrer" className="hv-tx">ดูคู่มือ</a>)
+        </span>
+      )}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <button onClick={() => e.teamSync()} disabled={t.status === 'syncing' || !!busy || !!e.auth} className="btn sm">{t.status === 'syncing' ? 'กำลังซิงก์…' : 'ซิงก์ตอนนี้'}</button>
+        {(!acct || e.can('set.users')) && <button onClick={copy} className="btn sm">{copied ? 'คัดลอกลิงก์แล้ว' : 'คัดลอกลิงก์เชิญทีม'}</button>}
+        {acct ? (
+          <button onClick={() => set({ acctDlg: 'logout' })} className="quiet">ออกจากระบบ</button>
+        ) : (
+          !home && (
+            <button onClick={disconnect} disabled={!!busy} className="quiet">
+              {busy === 'leave' ? 'กำลังส่งรายการที่ค้าง…' : 'ยกเลิกการเชื่อมต่อ'}
+            </button>
+          )
         )}
       </div>
-    </details>
+      {more(
+        <>
+          <span>{about}</span>
+          <span>
+            {acct
+              ? (e.can('set.users')
+                  ? (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ เปิดแล้วจะเจอหน้าเข้าสู่ระบบของทีม' : 'ลิงก์เชิญจะพาเพื่อนไปหน้าเข้าสู่ระบบของทีมนี้') +
+                    ' ส่งชื่อผู้ใช้และรหัสผ่านชั่วคราวให้แต่ละคนแยกกันทางแชตส่วนตัว (สร้างได้ที่ ผู้ใช้และสิทธิ์) · '
+                  : '') + 'ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง'
+              : (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ ส่งรหัสทีมให้แยกต่างหาก' : 'ลิงก์เชิญจะพาเพื่อนมาที่หน้านี้พร้อมลิงก์ชีตใส่ไว้ให้ ส่งรหัสทีมให้แยกต่างหาก และบอก รหัสชีตของทีม ให้เพื่อนตรวจว่าลิงก์ถูกต้อง') +
+                ' · ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง รวมถึงค่าที่แก้ตอนออฟไลน์ ซึ่งจะส่งเมื่อกลับมาออนไลน์'}
+          </span>
+        </>,
+      )}
+    </UpdFold>
   );
 }
 
