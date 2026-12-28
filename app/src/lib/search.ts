@@ -1,8 +1,8 @@
 import type { Cert, Company, FeedKey } from './types';
 import type { GccEngine } from './engine';
 
-/** Search-tab filters. '' = no filter. Selects hold dictionary indices as strings. `rnd` holds one round key, or
- *  several comma-joined (see joinVals). */
+/** Search-tab filters. '' = no filter. Selects hold dictionary indices as strings. The filters in MULTI hold one
+ *  value, or several comma-joined (see joinVals). */
 export interface Filters {
   view: 'co' | 'cert';
   q: string; tgt: string; src: string; ind: string; prov: string; type: string; cfo: string; gi: string; ph: string; inv: string;
@@ -12,16 +12,14 @@ export interface Filters {
   // certificate-level filters set from the CFO dashboard
   expM: string; cInd: string; cFy: string; cProv: string;
 }
-/** A filter that takes several values (the rounds) keeps them in one string, comma-joined: "6/2569,1/2570". One
- *  value is that value alone, which is how Notes sets a single round. Round keys never contain a comma. */
+/** The filters that take several values (ticks on the page): the rounds, the provinces and the industries. A row
+ *  stays when its own is any of them. */
+export const MULTI: ReadonlySet<keyof Filters> = new Set<keyof Filters>(['rnd', 'prov', 'ind']);
+/** Their values are kept in one string, comma-joined: "6/2569,1/2570". One value is that value alone, which is how
+ *  the other pages set a single round, province or industry. Neither round keys nor indices contain a comma. */
 export const VAL_SEP = ',';
-/** The values a filter string holds, spaces trimmed, empty ones dropped; '' holds none (no filter). One entry is
- *  kept: filterAll asks for the same string once per company, so it is split once, not per row. */
-let lastSplit: { s: string; v: readonly string[] } = { s: '', v: [] };
-export function splitVals(s: string): readonly string[] {
-  if (lastSplit.s !== s) lastSplit = { s, v: s.split(VAL_SEP).map((x) => x.trim()).filter(Boolean) };
-  return lastSplit.v;
-}
+/** The values a filter string holds, spaces trimmed, empty ones dropped; '' holds none (no filter). */
+export const splitVals = (s: string): readonly string[] => s.split(VAL_SEP).map((x) => x.trim()).filter(Boolean);
 export const joinVals = (v: readonly string[]) => v.join(VAL_SEP);
 export const EMPTY_FILTERS: Filters = {
   view: 'co', q: '', tgt: '', src: '', ind: '', prov: '', type: '', cfo: '', gi: '', ph: '', inv: '', feed: '', ym: '', rnd: '', stage: '', owner: '', mail: '', sort: 'default',
@@ -48,12 +46,25 @@ export function mailedIds(e: GccEngine): Set<number> {
   return out;
 }
 
-function matchCo(e: GccEngine, c: Company, s: Filters, q: string[] | null, skipTgt: boolean, skipCfo = false, mailed: Set<number> | null = null) {
+/** What the filters ask for, read once per search and not once per company (55,000 of them): the values of the
+ *  several-value filters and the companies e-mailed; null = no filter. */
+interface Asked { rnd: ReadonlySet<string> | null; prov: ReadonlySet<number> | null; ind: ReadonlySet<number> | null; mailed: ReadonlySet<number> | null }
+function askedBy(e: GccEngine, s: Filters): Asked {
+  const rnd = splitVals(s.rnd), prov = splitVals(s.prov), ind = splitVals(s.ind);
+  return {
+    rnd: rnd.length ? new Set(rnd) : null,
+    prov: prov.length ? new Set(prov.map(Number)) : null,
+    ind: ind.length ? new Set(ind.map(Number)) : null,
+    mailed: s.mail === '1' || s.mail === '0' ? mailedIds(e) : null,
+  };
+}
+
+function matchCo(e: GccEngine, c: Company, s: Filters, a: Asked, q: string[] | null, skipTgt: boolean, skipCfo = false) {
   const C = e.crm;
   if (!skipTgt && s.tgt !== '' && c.tgt !== +s.tgt) return false;
   if (s.src !== '' && !(c.src & (1 << +s.src))) return false;
-  if (s.ind !== '' && c.ind !== +s.ind) return false;
-  if (s.prov !== '' && c.prov !== +s.prov) return false;
+  if (a.ind && !a.ind.has(c.ind)) return false;
+  if (a.prov && !a.prov.has(c.prov)) return false;
   if (s.type !== '' && c.type !== +s.type) return false;
   if (!skipCfo && s.cfo && c.cfoSt !== s.cfo) return false;
   if (s.gi) {
@@ -68,14 +79,10 @@ function matchCo(e: GccEngine, c: Company, s: Filters, q: string[] | null, skipT
   if (s.inv && !((c.invest || 0) >= +s.inv)) return false;
   if (s.feed && !c.fl[s.feed]) return false;
   if (s.ym && c.newYm !== s.ym) return false;
-  // several rounds: the company's round is one of them; none chosen = no filter
-  if (s.rnd) {
-    const rs = splitVals(s.rnd);
-    if (rs.length && !rs.includes(c.rndKey)) return false;
-  }
+  if (a.rnd && !a.rnd.has(c.rndKey)) return false;
   if (s.stage && (C.stages[c.id] || 'none') !== s.stage) return false;
   if (s.owner && (s.owner === '-' ? !!C.owners[c.id] : C.owners[c.id] !== s.owner)) return false;
-  if (mailed && (s.mail === '1') !== mailed.has(e.canonical(c.id))) return false;
+  if (a.mailed && (s.mail === '1') !== a.mailed.has(e.canonical(c.id))) return false;
   if (q) for (const w of q) if (!c.hay.includes(w)) return false;
   return true;
 }
@@ -93,7 +100,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
   const sorted = o.sort !== false;
   const q = s.q.toLowerCase().split(/\s+/).filter(Boolean);
   const tc = Array(9).fill(0);
-  const mailed = s.mail === '1' || s.mail === '0' ? mailedIds(e) : null;
+  const asked = askedBy(e, s);
   if (s.view === 'cert') {
     const certs: Cert[] = [];
     e.B.certs.forEach((ct) => {
@@ -105,7 +112,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
       if (s.cFy && ct.yr !== s.cFy) return;
       if (s.cProv && ct.provName !== s.cProv) return;
       const qq = q.filter((w) => !ct.hay.includes(w));
-      if (!matchCo(e, c, s, qq.length ? qq : null, true, true, mailed)) return;
+      if (!matchCo(e, c, s, asked, qq.length ? qq : null, true, true)) return;
       tc[c.tgt]++;
       if (s.tgt === '' || c.tgt === +s.tgt) certs.push(ct);
     });
@@ -120,7 +127,7 @@ export function filterAll(e: GccEngine, s: Filters, o: { sort?: boolean } = {}):
   const cos: Company[] = [];
   e.B.companies.forEach((c) => {
     if (s.expM && (c.cfoEx || '').slice(0, 7) !== s.expM) return;
-    if (!matchCo(e, c, s, q, true, false, mailed)) return;
+    if (!matchCo(e, c, s, asked, q, true)) return;
     tc[c.tgt]++;
     if (s.tgt === '' || c.tgt === +s.tgt) cos.push(c);
   });
