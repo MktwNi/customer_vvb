@@ -28,6 +28,9 @@ export type CapSet = Partial<Record<CapId, Scope>>;
 export type GroupId = 'v' | 'e' | 'a';
 export interface CapDef { id: CapId; g: GroupId; label: string; desc: string; real?: boolean; scope?: boolean; needs?: CapId; auto?: boolean }
 
+/** What ตรวจ/อนุมัติใบเสนอราคา brings along (the two `auto` ones), in words: in its line, and on a request for it. */
+export const WITH_CHECK = 'เห็นและบันทึกค่าใช้จ่ายของงานได้ด้วย';
+
 export const CAPS: CapDef[] = [
   { id: 'view.sales', g: 'v', label: 'ดู Sales Tracker และผู้ติดต่อ', desc: 'รายชื่อลูกค้า ดีล ขั้นตอน บันทึกการติดต่อ และ Dashboard' },
   { id: 'view.plan', g: 'v', label: 'ดูแผนติดต่อ', desc: 'ปฏิทินนัดหมายของทีม' },
@@ -49,7 +52,7 @@ export const CAPS: CapDef[] = [
   { id: 'del.rec', g: 'e', label: 'ลบดีล ลูกค้า และผู้ติดต่อ', desc: 'ลบออกจากข้อมูลของทีม' },
   { id: 'del.log', g: 'e', label: 'ลบบันทึกการติดต่อ', desc: 'บันทึกการติดต่อและนัดที่ผ่านมา', scope: true },
 
-  { id: 'qt.check', g: 'a', label: 'ตรวจ/อนุมัติใบเสนอราคา', desc: 'กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข · เห็นและบันทึกค่าใช้จ่ายของงานได้ด้วย', needs: 'view.money' },
+  { id: 'qt.check', g: 'a', label: 'ตรวจ/อนุมัติใบเสนอราคา', desc: 'กด อนุมัติ ว่าข้อมูลถูกต้อง หรือ ส่งกลับแก้ไข · ' + WITH_CHECK, needs: 'view.money' },
   { id: 'pay.check', g: 'a', label: 'ตรวจยืนยันรับเงิน (บัญชี)', desc: 'กด ตรวจแล้ว ที่เงินเข้าและเงินออกแต่ละรายการ หรือ ส่งกลับแก้ไข และปิดเดือน', needs: 'view.cash' },
   { id: 'notify.mail', g: 'a', label: 'รับอีเมลแจ้งเตือน', desc: 'ใบเสนอราคาใหม่ งวดถึงกำหนด และนัดหมาย' },
   { id: 'set.lists', g: 'a', label: 'ตั้งค่ารายการ', desc: 'หมวด SOURCE Services และประเภทลูกค้า' },
@@ -141,6 +144,13 @@ export function settleCaps(c: CapSet): CapSet {
   });
   return closeNeeds(out);
 }
+/** The role editor's tick on a capability (a second one unticks it): what comes with it follows, what needed it goes. */
+export function toggleCap(cur: CapSet, k: CapId): CapSet {
+  const n: CapSet = { ...cur };
+  if (n[k]) delete n[k];
+  else n[k] = 'all';
+  return settleCaps(n);
+}
 /** The capability an `auto` one comes with in the end (บันทึกค่าใช้จ่าย → ดูค่าใช้จ่าย → ตรวจ/อนุมัติใบเสนอราคา); null for the others. */
 export function comesWith(k: CapId): CapId | null {
   let c = CAP[k];
@@ -207,8 +217,8 @@ export interface Grants { r?: RoleGrant; c?: CapGrant[] }
 export const live = (until: string | undefined, today: string) => !until || until >= today;
 
 /**
- * What an account may do: the role's capabilities plus its unexpired extras, as settleCaps leaves them. The role
- * is the temporary one while it holds. `roles` maps role ids to their capabilities; an unknown role
+ * What an account may do: the role's capabilities plus its unexpired extras, as settleCaps leaves them (an extra for a
+ * capability that only comes with another, given before it did, counts for nothing). The role is the temporary one while it holds. `roles` maps role ids to their capabilities; an unknown role
  * gives nothing (default deny); admin is always everything.
  */
 export function resolveCaps(baseRole: string, roles: Record<string, CapSet>, g: Grants | undefined, today: string): CapSet {
@@ -219,7 +229,7 @@ export function resolveCaps(baseRole: string, roles: Record<string, CapSet>, g: 
   let c: CapSet = { ...(roles[rid] || {}) };
   delete c[LOCKED_CAP];
   (g?.c || []).forEach((x) => {
-    if (isCap(x.k) && x.k !== LOCKED_CAP && live(x.until, today)) c = unionCaps(c, { [x.k]: x.s === 'own' && CAP[x.k].scope ? 'own' : 'all' });
+    if (isCap(x.k) && x.k !== LOCKED_CAP && !CAP[x.k].auto && live(x.until, today)) c = unionCaps(c, { [x.k]: x.s === 'own' && CAP[x.k].scope ? 'own' : 'all' });
   });
   return settleCaps(c);
 }

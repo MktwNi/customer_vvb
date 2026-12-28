@@ -2,7 +2,7 @@ import { useEffect, useId, useState, type FormEvent } from 'react';
 import { useApp } from '../../state';
 import type { TeamDir } from '../../lib/engine';
 import {
-  CAP, CAPS, GROUPS, LOCKED_CAP, MAX_ROLES, REAL_TIP, REAL_WORD, ROLE_NAME_MAX, capShort, closeNeeds, roleLine, sameCaps, scopeWord,
+  GROUPS, LOCKED_CAP, MAX_ROLES, REAL_TIP, REAL_WORD, ROLE_NAME_MAX, capNote, capShort, roleLine, sameCaps, scopeWord, settleCaps, toggleCap,
   type CapDef, type CapId, type CapSet, type RoleDef, type Scope,
 } from '../../lib/caps';
 import { Modal } from '../../components/Dialog';
@@ -45,7 +45,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
     setBusy(true);
     setErr('');
     try {
-      await e.roleSave({ id: r.id, n: r.n, d: r.d, c: closeNeeds(draft) });
+      await e.roleSave({ id: r.id, n: r.n, d: r.d, c: settleCaps(draft) });
       await reload();
       setDraft(null);
     } catch (x) {
@@ -149,9 +149,11 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
 
 /** "แก้แล้ว 2 รายการ: เปิด ค่าคอมมิชชั่น, แก้สัดส่วน % ของงาน" */
 function SaveWords({ from, to }: { from: CapSet; to: CapSet }) {
-  const on = CAPS.filter((c) => to[c.id] && !from[c.id]).map((c) => capShort(c.id));
-  const off = CAPS.filter((c) => from[c.id] && !to[c.id]).map((c) => capShort(c.id));
-  const sc = CAPS.filter((c) => from[c.id] && to[c.id] && from[c.id] !== to[c.id]).map((c) => `${capShort(c.id)} ${scopeWord(c.id, to[c.id]!)}`);
+  const { engine: e } = useApp();
+  const shown = e.capsShown(); // the boxes on screen, no others
+  const on = shown.filter((c) => to[c.id] && !from[c.id]).map((c) => capShort(c.id));
+  const off = shown.filter((c) => from[c.id] && !to[c.id]).map((c) => capShort(c.id));
+  const sc = shown.filter((c) => from[c.id] && to[c.id] && from[c.id] !== to[c.id]).map((c) => `${capShort(c.id)} ${scopeWord(c.id, to[c.id]!)}`);
   const n = on.length + off.length + sc.length;
   return (
     <>
@@ -166,17 +168,10 @@ function SaveWords({ from, to }: { from: CapSet; to: CapSet }) {
   );
 }
 
-/** The capabilities of one role, ticked or not, in their three groups. */
-function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; locked: boolean; onChange: (c: CapSet) => void }) {
+/** The capabilities of one role, ticked or not, in their three groups. (Exported for tests.) */
+export function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; locked: boolean; onChange: (c: CapSet) => void }) {
   const { engine: e } = useApp();
   const shown = e.capsShown(); // less what the team script does not know yet
-  const toggle = (k: CapId) => {
-    const n: CapSet = { ...cur };
-    if (n[k]) {
-      delete n[k];
-      onChange(closeNeeds(n)); // what needed it goes too
-    } else onChange({ ...n, [k]: 'all' });
-  };
   const scope = (k: CapId, s: Scope) => onChange({ ...cur, [k]: s });
   return (
     <>
@@ -187,7 +182,7 @@ function Editor({ r, cur, locked, onChange }: { r: RoleDef; cur: CapSet; locked:
             <span>{g.note}</span>
           </div>
           {shown.filter((c) => c.g === g.id).map((c) => (
-            <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => toggle(c.id)} onScope={(s) => scope(c.id, s)} />
+            <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => onChange(toggleCap(cur, c.id))} onScope={(s) => scope(c.id, s)} />
           ))}
           {g.id === 'v' && <p className="rl-foot">หน้าทะเบียนบริษัท (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) ทุกบทบาทเห็นเสมอ เพราะเป็นข้อมูลสาธารณะ</p>}
           {g.id === 'e' && <p className="rl-foot">งานของตัวเอง คือดีลที่ ผู้รับผิดชอบ เป็นชื่อของบัญชีนั้น</p>}
@@ -203,18 +198,19 @@ function CapRow({ c, cur, saved, locked, onToggle, onScope }: { c: CapDef; cur: 
   // a capability whose prerequisite is off can't be ticked (it says which)
   const blocked = !!c.needs && !cur[c.needs] && !on;
   const dis = locked || blocked;
+  // one that comes with another has no tick of its own: it follows that one's (its line says which)
+  const fixed = dis || !!c.auto;
   const changed = (saved[c.id] || '') !== (v || '');
   const id = useId();
-  const desc = blocked ? `ต้องเปิด “${CAP[c.needs!].label}” ก่อน` : c.desc;
   return (
     <div className={'rl-cap' + (on ? ' on' : '') + (changed ? ' chg' : '') + (dis ? ' dis' : '')}>
-      <label className={'fck rl-ck' + (on ? ' on' : '') + (dis ? ' dis' : '')}>
-        <input type="checkbox" className="sr-only" checked={on} disabled={dis} onChange={onToggle} aria-labelledby={id} aria-describedby={id + 'd'} />
+      <label className={'fck rl-ck' + (on ? ' on' : '') + (fixed ? ' dis' : '')}>
+        <input type="checkbox" className="sr-only" checked={on} disabled={fixed} onChange={onToggle} aria-labelledby={id} aria-describedby={id + 'd'} />
         <Check on={on} />
       </label>
       <span className="rl-cap-t">
         <b id={id}>{c.label}</b>
-        <span id={id + 'd'}>{desc}</span>
+        <span id={id + 'd'}>{capNote(c, cur)}</span>
       </span>
       <span className="rl-cap-r">
         {c.real && <span className="rl-real" title={REAL_TIP}>{REAL_WORD}</span>}

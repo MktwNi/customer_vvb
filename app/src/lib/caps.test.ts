@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ALL_CAPS, BUILTIN, CAP, CAPS, CAP_IDS, GROUPS, KNOWN_PREFIXES, LATE_CAPS, LOCKED_CAP, SERVER_ONLY, WRITE_CAPS, bringsAlong, can, canWriteKey, capNote, capsOf, capsWire, closeNeeds, comesWith,
   gained, hasWrite, isExpKey, keyRule, lateUnknown, legacyRole, listWords, lost, needsChain, parseAudit, parseCaps, parseGrants, parseMyReq, parseReqs, parseRoles, resolveCaps, roleLine, roleWire,
-  sameCaps, sameName, settleCaps, summarize, type CapId, type CapSet,
+  sameCaps, sameName, settleCaps, summarize, toggleCap, type CapId, type CapSet,
 } from './caps';
 import { canWriteKey as legacyWrite } from './auth';
 import { keyOf, parseMe } from './teamSync';
@@ -215,6 +215,20 @@ describe('job expenses come with checking quotations', () => {
     expect(EXP(resolveCaps('sales', roles, g, '2027-01-01'))).toEqual([undefined, undefined]);
     for (const c of [[{ k: 'view.exp' }], [{ k: 'edit.exp' }], [{ k: 'view.exp' }, { k: 'edit.exp', s: 'own' as const }]])
       for (const r of ['sales', 'viewer']) expect([r, EXP(resolveCaps(r, roles, { c }, '2026-12-28'))]).toEqual([r, [undefined, undefined]]);
+    // nor does it widen a role that checks quotations and records its own jobs' only: no screen shows it any more
+    const lead = { lead: { ...CHECKER, 'view.exp': 'all', 'edit.exp': 'own' } as CapSet };
+    expect(EXP(resolveCaps('lead', lead, { c: [{ k: 'edit.exp', s: 'all' }] }, '2026-12-28'))).toEqual(['all', 'own']);
+  });
+  it('the role editor\'s tick: ตรวจ/อนุมัติใบเสนอราคา brings the two and takes them away; what it needs takes all three; any other tick leaves them', () => {
+    const on = toggleCap(BUILTIN.sales.c, 'qt.check');
+    expect(on).toEqual({ ...BUILTIN.sales.c, 'qt.check': 'all', 'view.exp': 'all', 'edit.exp': 'all' });
+    expect(sameCaps(toggleCap(on, 'qt.check'), BUILTIN.sales.c)).toBe(true);
+    const less = toggleCap(on, 'view.money');
+    expect([less['qt.check'], ...EXP(less)]).toEqual([undefined, undefined, undefined]);
+    // a limit to one's own jobs stays while something else is ticked
+    const own: CapSet = { ...on, 'edit.exp': 'own' };
+    expect(toggleCap(own, 'view.comm')).toEqual({ ...own, 'view.comm': 'all' });
+    expect(EXP(toggleCap(own, 'docs.up'))).toEqual(['all', 'own']);
   });
   it('the roles as the script sends them (one from before this too): a checker\'s reads with both, พนักงานขาย\'s without', () => {
     const r = parseRoles({

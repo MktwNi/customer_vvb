@@ -3401,6 +3401,16 @@ export class GccEngine {
     if (ok && this.teamCfg) void this.teamSyncNow().catch(() => {});
     return ok;
   }
+  /** For an admin: the team's script may still send job expenses to accounts that may not see them (one from before they
+   *  came with the quotation check: no xq in its hello). This app shows and keeps none there, whatever the script sends. */
+  get expScriptOld(): boolean {
+    const c = this.caps;
+    return !!this.session && this.can('set.users') && this.can('view.exp') && c?.url === this.teamCfg?.url && c?.v === 3 && !c.xq;
+  }
+  /** Ask the team's script again what it can do: one updated a moment ago counts (else asked now and then, see teamSync). */
+  askScript() {
+    if (this.teamCfg) this.probeCaps(this.teamCfg.url);
+  }
   /** Whether the team's script hands an attendee their certificate (hello's evc), asked afresh: a script updated a
    *  moment ago counts. Null when there is no team or it can't be reached. */
   async certScriptReady(): Promise<boolean | null> {

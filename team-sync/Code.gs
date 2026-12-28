@@ -25,6 +25,7 @@
  *   { action: 'hello' }                          -> { ok, app: 'gcc-team-sync', v: 4, files: true, ev: 1, mode, tid, it, notify }
  *     ev: 1 = this script keeps คอร์สอบรม (evrun/, ev.view / ev.edit) and answers self check-in (ci_*)
  *     evc: 1 = it also hands an attendee their certificate after the run (ci_cert); scripts before it send no evc
+ *     xq: 1 = job expenses go only to the admins and whoever checks quotations; scripts before it send no xq
  *     notify = { on: 1 | 0, since: 'yyyy-mm-dd' | '', now: 1 | 0 }: on = setupNotify() has installed the e-mail trigger;
  *     since = the go-live day (quotations confirmed before it need no check); now = a push mails a new quotation's
  *     checkers itself (scripts before this one: no now). Scripts before notifications send no notify.
@@ -1100,9 +1101,9 @@ function hello_() {
     }
     tid = p.TEAM_ID;
     it = Number(p.KDF_ITER || KDF_ITER_DEFAULT);
-    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
+    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
   }
-  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
+  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
 }
 
 /** hello's notify: { on, since } (see the protocol); from the cached directory, else from Properties. */
@@ -1922,7 +1923,7 @@ function capsOf_(A, u) {
   if (rid !== 'admin') {
     (Array.isArray(g.c) ? g.c : []).forEach((e) => {
       const def = e && capDef_(e.k);
-      if (!def || def.id === 'set.users' || !live_(e.until, today)) return;
+      if (!def || def.id === 'set.users' || def.auto || !live_(e.until, today)) return;
       if (caps[def.id] !== 1) caps[def.id] = e.s === 'own' && def.scope ? 'own' : 1;
     });
     settleCaps_(caps);

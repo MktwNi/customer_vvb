@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useApp } from '../../state';
 import type { TeamDir, TeamUser } from '../../lib/engine';
-import { CAP, gained, listWords, scopeWord, type ReqPending } from '../../lib/caps';
+import { CAP, WITH_CHECK, bringsAlong, gained, listWords, scopeWord, type ReqPending } from '../../lib/caps';
 import { histLine, spanWords } from '../../lib/reqText';
 import { dtTh, todayISO } from '../../lib/format';
 import { Notice } from '../../components/ui';
@@ -107,6 +107,8 @@ function ReqCard({ u, acc, q, dir, self, reload, lost }: { u: string; acc?: Team
   };
   const want = q.k === 'role' && q.role ? roleOf(dir.roles, q.role) : null;
   const g = want ? gained(base.c, want.c) : [];
+  // asked for before job expenses came with ตรวจ/อนุมัติใบเสนอราคา only: nothing to give (the script refuses it too)
+  const late = !want && (q.caps || []).some((c) => CAP[c.k].auto);
   return (
     <article className="us-card rl-req" aria-label={`คำขอของ ${name}`}>
       <div className="rl-req-h">
@@ -151,6 +153,7 @@ function ReqCard({ u, acc, q, dir, self, reload, lost }: { u: string; acc?: Team
                   <li key={c.k}>
                     {CAP[c.k].label}
                     {CAP[c.k].scope && <small>{scopeWord(c.k, c.s)}</small>}
+                    {bringsAlong(c.k).length > 0 && <small>{WITH_CHECK}</small>}
                   </li>
                 ))}
               </ul>
@@ -162,6 +165,7 @@ function ReqCard({ u, acc, q, dir, self, reload, lost }: { u: string; acc?: Team
         <dt>เหตุผล</dt>
         <dd><div className="rl-quote">{q.note || '—'}</div></dd>
       </dl>
+      {late && !self && <Notice kind="info">สิทธิ์เรื่องค่าใช้จ่ายของงานให้แยกเป็นรายคนไม่ได้แล้ว จะได้พร้อมสิทธิ์ “{CAP['qt.check'].label}” เท่านั้น กด ไม่อนุมัติ แล้ว{name}ส่งคำขอใหม่ได้</Notice>}
       {err && <Notice kind="error" role="alert">{err}</Notice>}
       <div className="rl-dec">
         {self ? (
@@ -174,7 +178,7 @@ function ReqCard({ u, acc, q, dir, self, reload, lost }: { u: string; acc?: Team
                 {busy === 'no' && <span className="auth-spin dark" aria-hidden="true" />}
                 ไม่อนุมัติ
               </button>
-              <button type="button" className="btn pri" disabled={!!busy} onClick={() => decide(true)}>
+              <button type="button" className="btn pri" disabled={!!busy || late} onClick={() => decide(true)}>
                 {busy === 'ok' && <span className="auth-spin" aria-hidden="true" />}
                 อนุมัติ
               </button>

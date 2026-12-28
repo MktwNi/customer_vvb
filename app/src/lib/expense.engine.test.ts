@@ -57,12 +57,15 @@ interface Tab { e: GccEngine; browser: string; store: KVStore }
 const tabs: Tab[] = [];
 /** While set, every pull reply reaches the browsers without its job-expense rows (none of their deletions either). */
 let dropExpRows = false;
+/** While set, the script's hello has no xq, as the one deployed before job expenses came with the quotation check. */
+let noXq = false;
 const EXP_ROW = /^(?:dexp\/|dlog\/exp\.|dchk\/[^/]+\/exp\.|mclose\/[^/]+\/)/;
 afterEach(() => {
   tabs.splice(0).forEach((t) => t.e.dispose());
   LS.clear();
   sent.length = 0;
   dropExpRows = false;
+  noXq = false;
   vi.setSystemTime(T0);
 });
 
@@ -78,6 +81,7 @@ function mk(browser: string, store: KVStore = memoryStore()): Tab {
   const post = async (_u: string, body: Record<string, unknown>) => {
     sent.push(body);
     const r = sim.post(body) as Record<string, unknown>;
+    if (noXq && body.action === 'hello') delete r.xq;
     if (dropExpRows && body.action === 'pull' && Array.isArray(r.rows)) r.rows = (r.rows as { k: string }[]).filter((x) => !EXP_ROW.test(x.k));
     return r;
   };
@@ -311,6 +315,19 @@ describe('the team script deployed before that decision (each role\'s own choice
     expect(await T.store.get('expblob:e1')).toBeNull();
   });
 
+  it('the admin hears that this script still sends them, until it is updated: asked again when they sync by hand', async () => {
+    noXq = true;
+    const { L, S } = await team();
+    await settle(L, S);
+    expect([L.e.expScriptOld, S.e.expScriptOld]).toEqual([true, false]);
+    noXq = false; // the new one deployed
+    await settle(L); // the rounds in between do not ask each time
+    expect(L.e.expScriptOld).toBe(true);
+    L.e.askScript();
+    await tick();
+    expect(L.e.expScriptOld).toBe(false);
+  });
+
   it('whoever checks quotations sees and records them there too, once the role is saved from this app', async () => {
     const { L, d } = await team();
     const H = await member(L, 'mint', 'มินท์', await headRole(L));
@@ -333,6 +350,7 @@ describe('a team script with configurable roles from before job expenses (v4, no
     // the admin page reads the roles: its ผู้ดูแลระบบ has every capability the script knows
     const dir = await L.e.adminDir();
     expect(ids(L.e)).toEqual(rest);
+    expect(L.e.expScriptOld).toBe(false); // it has no job expenses to send
     // a role saved from what the script sent: the two go as 0, which that script accepts
     const sales = dir.roles.find((r) => r.id === 'sales')!;
     const { 'edit.task': _t, ...noTask } = sales.c;
