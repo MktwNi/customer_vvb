@@ -1,21 +1,24 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ACTIVE_MAX, allJobs, type BizActive, type BizCount, type BizGroup, type BizLineKey, type BizOverview } from '../lib/bizOverview';
 import { NONE } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import type { CashCard } from '../lib/cashUi';
+import type { ExecWeek } from '../lib/execSummary';
 import { dmTh, fmtN, isoTh } from '../lib/format';
 import { VVB_URL } from '../components/Systems';
+import { Icon, type IconName } from '../components/icons';
 import { Kpi, PageHead, SectionHead } from '../components/ui';
+import { BizBoxes, baht, type BizFace } from './BizBoxes';
 
-/** Money as the page shows it: a plain figure, "—" for none. */
-const baht = (n: number) => (n ? Math.round(n).toLocaleString('en-US') : '—');
-const pct = (a: number, b: number) => Math.round((a / b) * 100);
 /** A bar's width, in per cent of the largest figure of its list. */
 const share = (n: number, max: number) => (max > 0 ? `${(n / max) * 100}%` : '0%');
 /** Where a line's card opens (งานทวนสอบ opens the VVB system, its own site). */
 const LINE_LINK: Record<BizLineKey, string> = { verify: 'เปิดระบบงาน VVB', consult: 'เปิดงานที่ปรึกษา', train: 'เปิดคอร์สอบรม', other: 'เปิด Sales Tracker' };
-/** How many rows each list of the sales cards shows (as many as the jobs under way of a line); the rest are counted under it. */
-const ROWS = 3;
+/** How many rows a list shows, the rest counted under it: two lists share the card of ลูกค้ามาจากไหน, the other two cards are
+ *  one list each. */
+const ROWS = 3, LIST = 5;
+/** How many of the next appointments the page lists. */
+export const NEXT_MAX = LIST;
 
 /** The four states of a line in one bar, in the order of the figures above it: เสนอขาย, กำลังทำ, เสร็จแล้ว from light to
  *  dark, and ไม่ได้งาน as the bare track. */
@@ -48,6 +51,11 @@ function Row({ name, title, onOpen, end, bad, sub, bar }: { name: string; title?
     </div>
   );
 }
+/** A key figure's word, with its small line drawing as the Dashboard had them. */
+const Word = ({ icon, children }: { icon: IconName; children: ReactNode }) => <span className="bz-word"><Icon name={icon} size={16} />{children}</span>;
+/** Phrases read joined with " · ": in a phone's narrow card a short one goes to the next line whole, a long one may break, and
+ *  a number stays with the word before it. */
+const Phrases = ({ t }: { t: string }) => <span>{t.replace(/ (?=\d)/g, '\u00a0').split(' · ').map((x, i, l) => <Fragment key={x}><span className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>{i < l.length - 1 && '\u00a0· '}</Fragment>)}</span>;
 const Rest = ({ n, unit }: { n: number; unit: string }) => (n > 0 ? <span className="t-sec">และอีก {fmtN(n)} {unit}</span> : null);
 
 /** An appointment still to come, as the page lists it. */
@@ -73,6 +81,12 @@ export interface BizPageProps {
   proved: { fc: number; ac: number } | null;
   /** With a range in ช่วงเวลา or the filter การรับเงิน: that money, in place of all the jobs received. */
   paid?: CashCard | null;
+  /** What the year still has to come in, by the day it is due, and the part of it that is late (null without the money). */
+  owed?: { amt: number; late: number } | null;
+  /** The contacts of the last weeks; null when today is outside the period picked. */
+  contacts?: ExecWeek[] | null;
+  /** What the round logo of a job's customer is drawn from. */
+  face?: (dealId: string) => BizFace;
   /** The switch between the two pages of สรุปผู้บริหาร. */
   pageSwitch?: ReactNode;
   /** The filter row: the year and the Sales Tracker's filters. */
@@ -88,13 +102,13 @@ export interface BizPageProps {
   onFollow: (overdue: boolean) => void;
 }
 
-/** ภาพรวมธุรกิจ as markup, the one page of the executive summary and the Sales Tracker's old Dashboard: the KPI row, a card
- *  per line of business, the sales steps, who sells, where customers come from and what to follow up, then the money.
+/** ภาพรวมธุรกิจ as markup, the one page of the executive summary and the Sales Tracker's old Dashboard: the key figures, the
+ *  Dashboard's boxes (BizBoxes), a card per line of business, the sales steps, where customers come from, what to follow up
+ *  and the next appointments, then the money.
  *  Every figure is lib/bizOverview.ts's: no state, no engine. */
-export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, next, proved, paid, pageSwitch, filters, money, onOpen, onCompany, onGoLine, onPlan, onFollow }: BizPageProps) {
-  const T = o.total, X = o.sales, decided = X.won + X.no, noResult = T.lost - X.no;
+export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, next, proved, paid, owed, contacts = null, face, pageSwitch, filters, money, onOpen, onCompany, onGoLine, onPlan, onFollow }: BizPageProps) {
+  const T = o.total, X = o.sales, noResult = T.lost - X.no;
   const deal = (id: string) => () => onOpen({ kind: 'deal', id });
-  const lead = (g: BizGroup) => (canMoney ? g.ac : g.won);
   const max = (g: BizGroup[], f: (x: BizGroup) => number) => Math.max(0, ...g.map(f));
   const from = ['Sales Tracker', ...['งานที่ปรึกษา', 'คอร์สอบรม'].filter((x) => !hidden.includes(x))], last = from.length > 1 ? ' และ' + from.pop() : '';
   return (
@@ -103,24 +117,26 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, ne
       {filters}
 
       <section className="kpis bz-kpis" aria-label="ตัวเลขหลัก">
-        <Kpi label={o.filtered ? 'งานทั้งหมดตามตัวกรอง' : `งานทั้งหมดปี ${o.year}`} value={fmtN(allJobs(T))} unit="งาน" zero={!allJobs(T)}
-          foot={<><span>เสนอขาย {fmtN(T.sell)} · กำลังทำ {fmtN(T.doing)}</span><span>เสร็จแล้ว {fmtN(T.done)} · ไม่ได้งาน {fmtN(T.lost)}</span></>} />
-        <Kpi label="ปิดการขายได้" value={fmtN(X.won)} unit="งาน" zero={!X.won}
-          foot={<><span>{decided ? <>Win rate {pct(X.won, decided)}% <span className="bz-nw">จาก {fmtN(decided)} งานที่รู้ผล</span></> : 'ยังไม่มีงานที่รู้ผล'}</span>{canMoney && worked && <span>ทำงานให้แล้ว {fmtN(worked.n)} บริษัท{ranged ? ' (ปิดในช่วงนี้)' : ''}</span>}</>} />
-        <Kpi label="ค้างติดตาม" value={fmtN(o.need)} unit="งาน" zero={!o.need}
+        <Kpi label={<Word icon="briefcase">{o.filtered ? 'งานตามตัวกรอง' : `งานทั้งหมดปี ${o.year}`}</Word>} value={fmtN(allJobs(T))} unit="งาน" zero={!allJobs(T)}
+          foot={<><Phrases t={`เสนอขาย ${fmtN(T.sell)} · กำลังทำ ${fmtN(T.doing)}`} /><Phrases t={`เสร็จแล้ว ${fmtN(T.done)} · ไม่ได้งาน ${fmtN(T.lost)}`} /></>} />
+        <Kpi label={<Word icon="sales">ปิดการขายได้</Word>} value={X.won ? <span className="bz-win">{fmtN(X.won)}</span> : 0} unit="งาน" zero={!X.won}
+          foot={canMoney && worked ? <><Phrases t={`ทำงานให้แล้ว ${fmtN(worked.n)}\u00a0บริษัท`} /><Phrases t={worked.sub} /></> : <Phrases t={`จากงานขายทั้งหมด ${fmtN(X.jobs)}\u00a0งาน`} />} />
+        <Kpi label={<Word icon="plan">ค้างติดตาม</Word>} value={o.need ? <span className="bz-bad">{fmtN(o.need)}</span> : 0} unit="งาน" zero={!o.need}
           foot={o.lateProjects > 0
-            ? <><span className={X.overdue ? 'bad' : undefined}>ไม่ได้ติดต่อเกิน 14 วัน {fmtN(X.overdue)} งาน</span><span className="bad">โครงการเลยกำหนด {fmtN(o.lateProjects)} งาน</span></>
-            : <span className={o.need ? 'bad' : undefined}>ไม่ได้ติดต่อเกิน 14 วัน</span>} />
+            ? <><Phrases t={`ไม่ได้ติดต่อเกิน 14\u00a0วัน ${fmtN(X.overdue)}\u00a0งาน`} /><Phrases t={`โครงการเลยกำหนด ${fmtN(o.lateProjects)}\u00a0งาน`} /></>
+            : <Phrases t={'ไม่ได้ติดต่อเกิน 14\u00a0วัน'} />} />
         {!canMoney && worked ? (
-          <Kpi label="ทำงานให้แล้ว" value={fmtN(worked.n)} unit="บริษัท" zero={!worked.n} foot={worked.sub.split(' · ').map((x) => <span key={x}>{x}</span>)} />
+          <Kpi label={<Word icon="company">ทำงานให้แล้ว</Word>} value={fmtN(worked.n)} unit="บริษัท" zero={!worked.n} foot={worked.sub.split(' · ').map((x) => <span key={x}>{x}</span>)} />
         ) : paid ? (
-          <Kpi label={`${paid.label} (บาท)`} value={paid.bad && paid.amt ? <span className="bz-bad">{baht(paid.amt)}</span> : baht(paid.amt)} zero={!paid.amt}
+          <Kpi label={<Word icon="cash">{`${paid.label} (บาท)`}</Word>} value={paid.bad && paid.amt ? <span className="bz-bad">{baht(paid.amt)}</span> : baht(paid.amt)} zero={!paid.amt}
             foot={<><span>{paid.n ? `${fmtN(paid.n)} งวด จาก ${fmtN(paid.deals)} งาน` : 'ไม่มีงวดในช่วงนี้'}</span><span>{paid.when}</span></>} />
         ) : (
-          <Kpi label="รับเงินแล้ว (Actual, บาท)" value={baht(T.ac)} zero={!T.ac}
-            foot={T.wonFc ? <><span>คิดเป็น {pct(T.ac, T.wonFc)}% ของงานที่ได้</span><span>Forecast งานที่ได้ {baht(T.wonFc)}</span></> : <span>ยังไม่มีงานที่ได้</span>} />
+          <Kpi label={<Word icon="cash">รับเงินแล้ว (บาท)</Word>} value={baht(T.ac)} zero={!T.ac}
+            foot={owed && <><span>ค้างรับ {fmtN(Math.round(owed.amt))}</span>{owed.late > 0 && <span className="bad">เลยกำหนด {fmtN(Math.round(owed.late))}</span>}</>} />
         )}
       </section>
+
+      <BizBoxes o={o} canMoney={canMoney} contacts={contacts} face={face} onOpen={(id) => onOpen({ kind: 'deal', id })} />
 
       <div className={'bz-lines' + (o.lines.length === 4 ? ' n4' : '') + (canMoney ? '' : ' nm')}>
         {o.lines.map((l) => {
@@ -196,26 +212,6 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, ne
       </section>
 
       <div className="bz-lines bz-sales">
-        <section className="card bz-line" aria-labelledby="bz-p-h">
-          <div className="bz-lh"><h3 id="bz-p-h">ผู้รับผิดชอบ</h3><span className="t-sec">{canMoney ? 'รับเงินแล้ว (บาท)' : 'ปิดการขายได้'}</span></div>
-          <div className="bz-act-l first">
-            {X.people.slice(0, ROWS).map((p) => (
-              <Row key={p.name} name={p.name === NONE ? 'ยังไม่ระบุ' : p.name} end={canMoney ? baht(p.ac) : `${fmtN(p.won)} งาน`}
-                sub={canMoney ? `ปิดได้ ${fmtN(p.won)} จาก ${fmtN(p.n)} งาน` : `จากทั้งหมด ${fmtN(p.n)} งาน`} bar={share(lead(p), max(X.people, lead))} />
-            ))}
-            {!X.people.length && <span className="t-sec">ยังไม่มีงาน</span>}
-            <Rest n={X.people.length - ROWS} unit="คน" />
-          </div>
-          <div className="bz-act-l">
-            <span className="t-meta">ปิดการขายได้ล่าสุด</span>
-            {X.wins.map((w) => (
-              <Row key={w.id} name={shortName(w.name)} title={w.name} onOpen={deal(w.id)} end={w.at ? dmTh(w.at) : ''}
-                sub={[w.svc, w.who, canMoney && w.amt ? `${w.fc ? 'Forecast' : 'รับแล้ว'}\u00a0${baht(w.amt)}\u00a0บาท` : ''].filter(Boolean).join(' · ')} />
-            ))}
-            {!X.wins.length && <span className="t-sec">ยังไม่มีงานที่ปิดได้</span>}
-          </div>
-        </section>
-
         <section className="card bz-line" aria-labelledby="bz-s-h">
           <div className="bz-lh"><h3 id="bz-s-h">ลูกค้ามาจากไหน</h3><span className="t-sec">จำนวนงาน</span></div>
           <div className="bz-act-l first">
@@ -237,16 +233,19 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, ne
 
         <section className="card bz-line" aria-labelledby="bz-f-h">
           <div className="bz-lh"><h3 id="bz-f-h">ต้องติดตาม</h3><span className="t-sec num">{X.overdue ? `ค้าง ${fmtN(X.overdue)} จาก ${fmtN(X.follow.length)} งาน` : `${fmtN(X.follow.length)} งาน`}</span></div>
-          <div className="bz-act-l first">
-            {X.follow.slice(0, ROWS).map((f) => (
+          <div className="bz-act-l first one">
+            {X.follow.slice(0, LIST).map((f) => (
               <Row key={f.id} name={shortName(f.name)} title={f.name} onOpen={deal(f.id)} end={f.over != null ? `ค้าง ${fmtN(f.over)} วัน` : ''} bad={f.over != null}
                 sub={[f.svc, f.who, f.last ? `ติดต่อ ${dmTh(f.last)}` : 'ยังไม่ได้ติดต่อ'].filter(Boolean).join(' · ')} />
             ))}
             {!X.follow.length && <span className="t-sec">ไม่มีงานที่ต้องติดตาม</span>}
-            {X.follow.length > ROWS && <button type="button" className="lnk bz-lnk" onClick={() => onFollow(X.overdue > ROWS)}>ดูอีก {fmtN(X.follow.length - ROWS)} งานใน Sales Tracker</button>}
+            {X.follow.length > LIST && <button type="button" className="lnk bz-lnk" onClick={() => onFollow(X.overdue > LIST)}>ดูอีก {fmtN(X.follow.length - LIST)} งานใน Sales Tracker</button>}
           </div>
-          <div className="bz-act-l">
-            <span className="bz-ai-h"><span className="t-meta">นัดถัดไป</span><button type="button" className="lnk bz-lnk" onClick={onPlan}>เปิดแผนติดต่อ</button></span>
+        </section>
+
+        <section className="card bz-line" aria-labelledby="bz-n-h">
+          <div className="bz-lh"><h3 id="bz-n-h">นัดถัดไป</h3><button type="button" className="lnk bz-lnk" onClick={onPlan}>เปิดแผนติดต่อ</button></div>
+          <div className="bz-act-l first one">
             {next.map((t) => (
               <Row key={t.id} name={shortName(t.name)} title={t.name} onOpen={() => onCompany(t.gid)} end={t.day === today ? 'วันนี้' : dmTh(t.day)} sub={[t.kind, t.time].filter(Boolean).join(' · ')} />
             ))}
@@ -262,7 +261,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, ranged, ne
           ? 'ใช้ตัวกรองอยู่ จึงนับเฉพาะงานใน Sales Tracker ที่ตรงตัวกรอง'
           : `นับจาก ${from.join(' ')}${last} แต่ละงานนับครั้งเดียว${canMoney ? ' ใบเสนอราคาร่วมนับเงินครั้งเดียวแล้วแบ่งให้แต่ละบริษัท' : ''}`}
         {canMoney && ' · Forecast ไม่รวมงานที่ไม่ได้'}
-        {canMoney && ranged && ' · ยอดในการ์ดบริการและขั้นตอนเป็นยอดทั้งหมดของแต่ละงาน ไม่ใช่เฉพาะช่วงที่เลือก'}
+        {canMoney && ranged && ' · ยอดในช่องผู้ทำยอดสูงสุด รับเงินแล้วเทียบ Forecast การ์ดบริการ และขั้นตอน เป็นยอดทั้งหมดของแต่ละงาน ไม่ใช่เฉพาะช่วงที่เลือก'}
         {proved && (proved.fc > 0 || proved.ac > 0) && ` · ยอดที่มีเอกสารยืนยันแล้ว Forecast ${baht(proved.fc)} Actual ${baht(proved.ac)}`}
         {hidden.length > 0 && ` · บัญชีนี้ยังไม่มีสิทธิ์ดู${hidden.join('และ')} จึงไม่ได้นับ`}
       </p>

@@ -164,7 +164,7 @@ describe('a joint quotation', () => {
     expect(o.stages.reduce((a, g) => a + g.n, 0) + o.total.lost).toBe(st.total);
     expect(o.stages.reduce((a, g) => a + g.fc, 0)).toBe(o.total.fc);
     expect(o.stages.reduce((a, g) => a + g.ac, 0)).toBe(o.total.ac);
-    expect([o.sales.won, o.sales.no, o.sales.overdue]).toEqual([st.yes, st.no, st.overdue]);
+    expect([o.sales.jobs, o.sales.won, o.sales.no, o.sales.overdue]).toEqual([st.total, st.yes, st.no, st.overdue]);
   });
 
   it('without a company yet is one job under its payer, its money still counted', () => {

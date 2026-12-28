@@ -86,6 +86,8 @@ export interface BizWin { id: string; name: string; svc: string; who: string; at
 export interface BizFollow { id: string; name: string; svc: string; who: string; last: string; over: number | null }
 /** The sales side, from the tracker's jobs alone. */
 export interface BizSales {
+  /** every job counted: won, not won (NO), closed without a result, and the ones still open without one */
+  jobs: number;
   won: number;
   /** ผลการขาย NO (a job closed without a result is lost, and not in here: nobody knows its result) */
   no: number;
@@ -173,7 +175,7 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
   const usedProjects = new Set<string>(), overdue = new Set<string>(), quotes = new Map<string, BizActive>();
   const people = new Map<string, BizGroup>(), sources = new Map<string, BizGroup>(), referrals = new Map<string, BizGroup>();
   const wins: BizWin[] = [], follow: BizFollow[] = [];
-  let nWon = 0, nNo = 0;
+  let nJobs = 0, nWon = 0, nNo = 0;
   for (const d of jobsOf(S, filterDeals(S, F, today))) {
     const svc = jobServices(S, d)[0] || '';
     const line = lineOf(svc);
@@ -190,6 +192,7 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
     }
     add(rowOf(line, name), isLost ? 'lost' : state, m.fc, m.ac);
 
+    nJobs++;
     if (won) nWon++;
     if (r === 'NO') nNo++;
     const group = (g: Map<string, BizGroup>, k: string) => {
@@ -293,7 +296,7 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
   return {
     year, filtered, lines, total, lateProjects, need, stages, active,
     sales: {
-      won: nWon, no: nNo, overdue: overdue.size, people: byMoney(people), referrals: byMoney(referrals),
+      jobs: nJobs, won: nWon, no: nNo, overdue: overdue.size, people: byMoney(people), referrals: byMoney(referrals),
       sources: [...sources.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'th')),
       wins: wins.sort((a, b) => b.at.localeCompare(a.at)).slice(0, WINS_MAX),
       follow: follow.sort((a, b) => (b.over ?? -1) - (a.over ?? -1) || (a.last || '0').localeCompare(b.last || '0')),

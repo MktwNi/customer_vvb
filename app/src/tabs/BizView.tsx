@@ -1,6 +1,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { bizOverview } from '../lib/bizOverview';
+import { contactWeeks } from '../lib/execSummary';
+import { dealKey } from '../lib/custColor';
 import { beOf, beYear, cashYear, customersOf, filterDeals, fmtMoney, jointCashLines, jointRole, normSalesFilter, payBasis, quarterOf, salesStats, type PayF, type SalesFilter } from '../lib/sales';
 import { liveCount, monthCounts, trackerFields, withoutDate, yearOptions } from '../lib/salesUi';
 import { cashCardOf, payIn, payMonthCounts } from '../lib/cashUi';
@@ -20,7 +22,10 @@ import { CommFold } from '../components/CommCard';
 import { ExpNetFold } from '../components/ExpDash';
 import { seesExp } from '../components/ExpCash';
 import { UnitsDialog } from '../components/UnitsDialog';
-import { BizPage, type BizNext } from './BizOverview';
+import { BizPage, NEXT_MAX, type BizNext } from './BizOverview';
+
+/** How many weeks the box การติดต่อรายสัปดาห์ shows, this one the last. */
+const WEEKS = 5;
 
 /**
  * สรุปผู้บริหาร › ภาพรวมธุรกิจ with its data: the year, the Sales Tracker's filters (their values kept here, apart from the
@@ -138,12 +143,17 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
   // ---- the next appointments: with a filter those of its companies (and, for a person, the companies they own)
   const gids = new Set(list.filter((d) => d.gid != null && jointRole(S, d) !== 'header').map((d) => e.canonical(d.gid as number)));
   const onlyResp = !!F.resp && !F.resp.not && !F.date && !F.source && !F.service && !F.referral && !F.section && !F.unit && !F.pay;
-  const inScope = (t: Task) => !o.filtered || gids.has(e.canonical(t.gid)) || (onlyResp && F.resp!.v.includes(e.crm.owners[e.canonical(t.gid)]));
+  const inCo = (gid: number) => gids.has(e.canonical(gid)) || (onlyResp && F.resp!.v.includes(e.crm.owners[e.canonical(gid)]));
   const next: BizNext[] = e.crm.tasks
-    .filter((t) => !t.done && t.date >= today && inScope(t))
+    .filter((t: Task) => !t.done && t.date >= today && (!o.filtered || inCo(t.gid)))
     .sort((a, b) => a.date.localeCompare(b.date) || (a.time || '99').localeCompare(b.time || '99'))
-    .slice(0, 3)
+    .slice(0, NEXT_MAX)
     .map((t) => ({ id: t.id, gid: t.gid, name: e.company(t.gid)?.name || t.title, kind: (TT.find((x) => x[0] === t.type) || TT[0])[1], day: t.date, time: t.time || '' }));
+
+  // the contacts by week are of now: the page of another year, or of a period today is not in, goes without them
+  const ids = new Set(list.map((d) => d.id));
+  const contacts = today < moneyR.from || today > moneyR.to ? null
+    : contactWeeks(e, today, WEEKS, o.filtered ? (deal, gid) => (deal ? ids.has(deal) : gid != null && inCo(gid)) : undefined);
 
   const w = date && dateWords(date.f, date.r);
   const when = w ? `${w.field} ${w.value}` : `ทั้งปี ${year}`;
@@ -157,7 +167,12 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
       <BizPage
         o={o} today={today} covers={o.filtered ? `งานใน Sales Tracker ตามตัวกรอง ${when}` : `ทุกบริการ ${when}`}
         canMoney={money} hidden={[!canCs && 'งานที่ปรึกษา', !canEv && 'คอร์สอบรม'].filter((x): x is string => !!x)}
-        worked={worked} ranged={!!date} next={next} proved={cash && cash.proved} paid={paid} pageSwitch={pageSwitch} filters={filters}
+        worked={worked} ranged={!!date} next={next} proved={cash && cash.proved} paid={paid} pageSwitch={pageSwitch} filters={filters} contacts={contacts}
+        owed={cash && { amt: cash.Y.totals.late + cash.Y.totals.wait, late: cash.Y.totals.late }}
+        face={(id) => {
+          const d = S.deals[id], c = d?.gid != null ? e.company(d.gid) : undefined;
+          return { web: c?.web, set: c?.set, ckey: d && dealKey(e, d) };
+        }}
         money={cash && (
           <QuarterStrip
             Y={cash.Y} year={year} now={now} pick={pick} canPlan={e.can('edit.pay')}

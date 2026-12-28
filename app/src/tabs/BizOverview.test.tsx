@@ -7,8 +7,9 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppProvider } from '../state';
+import { AppProvider, type UIState } from '../state';
 import { BizPage, type BizPageProps } from './BizOverview';
+import { pct } from './BizBoxes';
 import { BizView } from './BizView';
 import { Sales } from './Sales';
 import { Fold, QuarterStrip } from '../components/DashCash';
@@ -17,8 +18,21 @@ import { cashCardOf } from '../lib/cashUi';
 import { cashYear, emptySales, jointCashLines, newDeal, type Deal, type PayLine, type SalesFilterIn, type SalesState } from '../lib/sales';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
+import { workCardSub } from '../lib/workUi';
 import type { CapId } from '../lib/caps';
-import type { Built, Company, Task } from '../lib/types';
+import type { ExecWeek } from '../lib/execSummary';
+import type { Built, Company, LogEntry, Task } from '../lib/types';
+
+/** What the app's page state is set to beside its start: there is no DOM here to pick it in. */
+const at = vi.hoisted(() => ({ ui: {} as Partial<UIState> }));
+vi.mock('../state', async (importOriginal) => {
+  const m = await importOriginal<typeof import('../state')>();
+  const useApp: typeof m.useApp = () => {
+    const c = m.useApp();
+    return { ...c, ui: { ...c.ui, ...at.ui } };
+  };
+  return { ...m, useApp };
+});
 
 /** A rendered element; its props are read by the tests (any shape). */
 type El<P = any> = ReactElement<P>;
@@ -30,6 +44,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(`${TODAY}T05:00:00Z`));
 });
 afterEach(() => {
+  at.ui = {};
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -78,15 +93,20 @@ const words = (page: string) => page.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' 
 const page = (o: Partial<BizPageProps> = {}) => html(<BizPage {...props(o).p} />);
 
 /** The value of a card of the KPI row, and of a cell of the steps or the quarters, by its words. */
-const kpi = (h: string, label: string) => new RegExp(`<span class="kpi-l">${label.replace(/[()]/g, '\\$&')}</span><span class="kpi-v[^"]*">(.*?)</span>(?:<span class="kpi-f">|</div>)`).exec(h)?.[1].replace(/<[^>]+>/g, '');
+const kpi = (h: string, label: string) => new RegExp(`<span class="kpi-l"><span class="bz-word"><svg[^>]*>(?:(?!</svg>).)*</svg>${label.replace(/[()]/g, '\\$&')}</span></span><span class="kpi-v[^"]*">(.*?)</span>(?:<span class="kpi-f">|</div>)`).exec(h)?.[1].replace(/<[^>]+>/g, '');
+/** A section of the page by the id of its heading, in words ('' when the page has none). */
+const sec = (h: string, id: string) => words(new RegExp(`<section [^>]*aria-labelledby="${id}">.*?</section>`).exec(h)?.[0] || '').trim();
 const cell = (h: string, label: string) => new RegExp(`<span class="bz-st-l">${label}</span><b class="num[^"]*">(.*?)</b>`).exec(h)?.[1];
 const n = (x: string | undefined) => +(x || '').replace(/[^\d]/g, '');
 
+/** The parts with a state or an id of their own: they hold no button. */
+const DRAWN = ['CoAvatar', 'Rhythm', 'Received'];
 /** Every element of the page, its own small parts opened too (a part without state is a plain function of its props). */
 function walk(node: unknown, visit: (el: El) => void): void {
   if (Array.isArray(node)) return node.forEach((x) => walk(x, visit));
   if (!isValidElement(node)) return;
   const el = node as El;
+  if (typeof el.type === 'function' && DRAWN.includes(el.type.name)) return;
   if (typeof el.type === 'function') return walk((el.type as (p: unknown) => ReactNode)(el.props), visit);
   visit(el);
   for (const v of Object.values(el.props as Record<string, unknown>)) walk(v, visit);
@@ -118,9 +138,10 @@ const routed = (e: GccEngine) => html(<AppProvider engine={e}><BizView /></AppPr
 describe('one set of figures', () => {
   const h = () => routed(engine());
 
-  it('says the same money received in the key figures, the lines, the steps, the people and the quarters', () => {
+  it('says the same money received in the key figures, the ring, the lines, the steps, the people and the quarters', () => {
     // B's 43,680 and the joint quotation's 90,000, counted once
-    expect(kpi(h(), 'รับเงินแล้ว (Actual, บาท)')).toBe('133,680');
+    expect(kpi(h(), 'รับเงินแล้ว (บาท)')).toBe('133,680');
+    expect(sec(h(), 'bz-b-fc')).toContain('Actual รับแล้ว 133,680');
     const o = biz(tracker());
     expect([o.lines.reduce((a, l) => a + l.ac, 0), o.stages.reduce((a, g) => a + g.ac, 0), o.sales.people.reduce((a, p) => a + p.ac, 0)]).toEqual([133680, 133680, 133680]);
     expect(words(h())).toContain('ขั้นที่ 5 ชำระเงิน 3 รับแล้ว 133,680');
@@ -141,8 +162,9 @@ describe('one set of figures', () => {
   it('says in words what a percentage is of, and how a lost job ended', () => {
     // won: B, J1, J2; lost: L, J3. N was closed without a result: lost, but in no win rate
     expect(kpi(h(), 'ปิดการขายได้')).toBe('3งาน');
-    expect(words(h())).toContain('Win rate 60% จาก 5 งานที่รู้ผล');
-    expect(words(h())).toContain('คิดเป็น 88% ของงานที่ได้ Forecast งานที่ได้ 152,400');
+    expect(sec(h(), 'bz-b-res')).toContain('60% Win rate ปิดได้ 3 จาก 5 งานที่รู้ผล ไม่รวม 1 งานที่ปิดโดยไม่ระบุผล ปิดได้ 3 ไม่ได้งาน 3 รอผล 1');
+    // A's, B's and the joint quotation's Forecast; what a lost job was worth is not waited for
+    expect(sec(h(), 'bz-b-fc')).toBe('รับเงินแล้วเทียบ Forecast 56% ของ Forecast Actual รับแล้ว 133,680 Forecast 238,200');
     expect(words(h())).toContain('ไม่ไปต่อ ไม่ได้งาน 3 ปิดโดยไม่ระบุผล 1');
   });
 
@@ -163,7 +185,9 @@ describe('what an account may see', () => {
     // J1 and J2, won and closed; B's job is still open
     expect(kpi(h, 'ทำงานให้แล้ว')).toBe('2บริษัท');
     expect(h.match(/ทำงานให้แล้ว/g)).toHaveLength(1);
-    expect(words(h)).toContain('ผู้รับผิดชอบ ปิดการขายได้ คนที่หนึ่ง 2 งาน จากทั้งหมด 3 งาน');
+    expect(sec(h, 'bz-b-top')).toBe('ผู้ปิดการขายได้มากที่สุด ค คนที่หนึ่ง จากทั้งหมด 3 งาน ปิดการขายได้ 2 งาน คนที่สอง 1 งาน จากทั้งหมด 4 งาน');
+    expect(sec(h, 'bz-b-res')).toMatch(/Company J1 20 ต.ค. · VVB-CFP · คนที่หนึ่ง/);
+    expect(h).not.toContain('bz-b-fc');
   });
 
   it('opens the commission row to ดูค่าคอมมิชชั่น and the expenses row to ดูค่าใช้จ่าย, both closed at first', () => {
@@ -201,8 +225,9 @@ describe('with a filter', () => {
   it('names it: the jobs of the tracker that pass, a line without any, and what the figures cover', () => {
     const h = page({ o: biz(tracker(), { resp: { v: ['คนที่สอง'] } }), covers: 'งานใน Sales Tracker ตามตัวกรอง ทั้งปี 2569' });
     // L, N, J2 (30,000 of the joint quotation) and J3
-    expect(kpi(h, 'งานทั้งหมดตามตัวกรอง')).toBe('4งาน');
-    expect(kpi(h, 'รับเงินแล้ว (Actual, บาท)')).toBe('30,000');
+    expect(kpi(h, 'งานตามตัวกรอง')).toBe('4งาน');
+    expect(kpi(h, 'รับเงินแล้ว (บาท)')).toBe('30,000');
+    expect(sec(h, 'bz-b-top')).toBe('ผู้รับผิดชอบ ค คนที่สอง ปิดได้ 1 จาก 4 งาน รับเงินแล้ว 30,000 บาท');
     expect(h).toContain('ไม่มีงานตามตัวกรอง');
     expect(words(h)).toContain('ใช้ตัวกรองอยู่ จึงนับเฉพาะงานใน Sales Tracker ที่ตรงตัวกรอง');
     expect(page()).not.toContain('ตามตัวกรอง');
@@ -214,7 +239,7 @@ describe('with a filter', () => {
     expect(kpi(late, 'เลยกำหนด (บาท)')).toBe('12,500');
     expect(late).toContain('<span class="bz-bad">12,500</span>');
     expect(words(late)).toContain('2 งวด จาก 1 งาน ทั้งปี 2569');
-    expect(late).not.toContain('รับเงินแล้ว (Actual');
+    expect(late).not.toContain('รับเงินแล้ว (บาท)');
     const none = page({ paid: { label: 'เลยกำหนด', amt: 0, n: 0, deals: 0, when: 'ทั้งปี 2569', bad: true } });
     expect(kpi(none, 'เลยกำหนด (บาท)')).toBe('—');
     expect(words(none)).toContain('ไม่มีงวดในช่วงนี้ ทั้งปี 2569');
@@ -239,9 +264,11 @@ describe('with a filter', () => {
   });
 
   it('in a period, the companies worked for are those whose job closed in it, and it says so', () => {
-    expect(words(page())).toContain('ทำงานให้แล้ว 3 บริษัท ');
-    expect(page()).not.toContain('ปิดในช่วงนี้');
-    expect(words(page({ worked: { n: 1, sub: 'ปิดงานในไตรมาส 4' }, ranged: true }))).toContain('ทำงานให้แล้ว 1 บริษัท (ปิดในช่วงนี้)');
+    expect(words(page())).toContain('ทำงานให้แล้ว 3 บริษัท ได้งานและปิดงานแล้ว');
+    const h = page({ worked: { n: 1, sub: workCardSub(4, true) }, ranged: true });
+    expect(words(h)).toContain('ทำงานให้แล้ว 1 บริษัท ได้งานและปิดในไตรมาส 4 · ไม่นับซ้ำ');
+    // on a phone the line breaks between words, never inside "ไตรมาส 4" or "ไม่นับซ้ำ"
+    expect(h).toContain('ปิดในไตรมาส\u00a04</span>\u00a0· <span class="bz-ph">ไม่นับซ้ำ</span>');
   });
 });
 
@@ -255,15 +282,15 @@ describe('the names and the links open what they say', () => {
   it('a job by its name, wherever it is listed', () => {
     const { root, spies } = make();
     press(root, 'Company B', 'bz-l-verify'); // under way
-    press(root, 'Company J1', 'bz-p-h'); // the latest wins
+    press(root, 'Company J1', 'bz-b-res'); // the latest wins
     press(root, 'Company A', 'bz-f-h'); // to follow up
     expect(spies.onOpen.mock.calls.map(([a]) => a)).toEqual([{ kind: 'deal', id: 'dB' }, { kind: 'deal', id: 'j1' }, { kind: 'deal', id: 'dA' }]);
   });
 
   it('the next appointment opens its company, today said in words, and the link the plan', () => {
     const { root, spies } = make();
-    expect(words(html(<>{root}</>))).toContain('นัดถัดไป เปิดแผนติดต่อ Company Q วันนี้ โทร · 10:00');
-    press(root, 'Company Q', 'bz-f-h');
+    expect(sec(html(<>{root}</>), 'bz-n-h')).toBe('นัดถัดไป เปิดแผนติดต่อ Company Q วันนี้ โทร · 10:00');
+    press(root, 'Company Q', 'bz-n-h');
     press(root, 'เปิดแผนติดต่อ');
     expect(spies.onCompany.mock.calls).toEqual([[108]]);
     expect(spies.onPlan).toHaveBeenCalledTimes(1);
@@ -281,7 +308,7 @@ describe('the names and the links open what they say', () => {
     expect(html(<>{root}</>)).toMatch(/<a class="lnk" href="https:[^"]+" target="_blank" rel="noopener noreferrer">เปิดระบบงาน VVB<\/a>/);
   });
 
-  it('what to follow up: three rows, the rest in the Sales Tracker, on the overdue ones when more than three are', () => {
+  it('what to follow up: five rows, the rest in the Sales Tracker, on the overdue ones when more than five are', () => {
     // A (last contacted on 10 Nov) and B (on 1 Nov) are overdue; five jobs more, called yesterday (not) or in November (overdue)
     const more = (day: string) => {
       const s = tracker();
@@ -293,12 +320,86 @@ describe('the names and the links open what they say', () => {
     };
     const now = make({ o: more('2026-12-07') });
     expect(words(html(<>{now.root}</>))).toContain('ต้องติดตาม ค้าง 2 จาก 7 งาน');
-    press(now.root, 'ดูอีก 4 งานใน Sales Tracker');
+    press(now.root, 'ดูอีก 2 งานใน Sales Tracker');
     const old = make({ o: more('2026-11-05') });
     expect(words(html(<>{old.root}</>))).toContain('ต้องติดตาม ค้าง 7 จาก 7 งาน');
-    press(old.root, 'ดูอีก 4 งานใน Sales Tracker');
+    press(old.root, 'ดูอีก 2 งานใน Sales Tracker');
     expect([now.spies.onFollow.mock.calls, old.spies.onFollow.mock.calls]).toEqual([[[false]], [[true]]]);
     expect(page()).not.toContain('ดูอีก');
+  });
+});
+
+describe('the boxes of the old Dashboard', () => {
+  const week = (from: string, to: string, count: number): ExecWeek => ({ from, to, unit: 'week', future: false, count });
+  const weeks = (...c: number[]) => ['2026-11-16', '2026-11-23', '2026-11-30', '2026-12-07'].map((d, i) => week(d, d, c[i]));
+  /** The page of these jobs alone, all of the year's. */
+  const jobs = (...l: Partial<Deal>[]) => {
+    const s = emptySales();
+    l.forEach((d, i) => {
+      s.deals['p' + i] = newDeal({ id: 'p' + i, year: YEAR, section: 'Partner', order: i, client: `Company P${i}`, ...d }, 'ทดสอบ', '2026-12-01T05:00:00.000Z');
+      if (d.actual || d.forecast) s.steps[`p${i}/CLOSED DEAL`] = { d: '2026-12-01', n: 'YES' };
+    });
+    return page({ o: biz(s) });
+  };
+
+  it('stand under the key figures, above the lines of business', () => {
+    const ids = [...page({ contacts: weeks(1, 2, 3, 4) }).matchAll(/aria-labelledby="(bz-[a-z]+-[a-z]+)"/g)].map((m) => m[1]);
+    expect(ids).toEqual(['bz-b-top', 'bz-b-ct', 'bz-b-fc', 'bz-b-res', 'bz-l-verify', 'bz-l-consult', 'bz-l-train', 'bz-st-h', 'bz-s-h', 'bz-f-h', 'bz-n-h']);
+  });
+
+  it('who sells the most: the money, the jobs won in words, and those who follow', () => {
+    expect(sec(page(), 'bz-b-top')).toBe('ผู้ทำยอดสูงสุด ค คนที่หนึ่ง ปิดได้ 2 จาก 3 งาน รับเงินแล้ว 103,680 บาท คนที่สอง 30,000 ปิดได้ 1 จาก 4 งาน');
+    // one name is no contest; nothing received yet: the Forecast, said to be one; nothing at all: a dash, no unit
+    expect(sec(jobs({ resp: 'คนที่หนึ่ง', forecast: 5000 }), 'bz-b-top')).toBe('ผู้รับผิดชอบ ค คนที่หนึ่ง ปิดได้ 1 จาก 1 งาน ยังไม่มีเงินเข้า Forecast 5,000 บาท');
+    expect(sec(jobs({ resp: 'คนที่หนึ่ง' }), 'bz-b-top')).toBe('ผู้รับผิดชอบ ค คนที่หนึ่ง ปิดได้ 0 จาก 1 งาน รับเงินแล้ว —');
+    // a job nobody is named on is no one's: listed, never the first; without a name at all, how to get one
+    expect(sec(jobs({ actual: 9000 }, { resp: 'คนที่หนึ่ง', actual: 100 }), 'bz-b-top')).toMatch(/^ผู้รับผิดชอบ ค คนที่หนึ่ง .* ยังไม่ระบุ 9,000 ปิดได้ 1 จาก 1 งาน$/);
+    expect(sec(jobs({ actual: 9000 }), 'bz-b-top')).toMatch(/^ผู้รับผิดชอบ ใส่ชื่อผู้รับผิดชอบในตาราง/);
+  });
+
+  it('names three who follow, or two and how many more', () => {
+    const team = (n: number) => sec(jobs(...Array.from({ length: n }, (_, i) => ({ resp: `คนที่ ${i + 1}`, actual: 9000 - i }))), 'bz-b-top');
+    expect(team(4)).toMatch(/คนที่ 2 8,999 .* คนที่ 4 8,997 ปิดได้ 1 จาก 1 งาน$/);
+    expect(team(5)).toMatch(/คนที่ 3 8,998 ปิดได้ 1 จาก 1 งาน และอีก 2 คน$/);
+  });
+
+  it('the contacts by week: this one in words, the week before beside it; weeks with none are said, not drawn', () => {
+    const h = page({ contacts: weeks(4, 0, 12, 3) });
+    expect(sec(h, 'bz-b-ct')).toContain('การติดต่อรายสัปดาห์ 3 ครั้งในสัปดาห์นี้ สัปดาห์ก่อน 12 ครั้ง นับจันทร์ถึงอาทิตย์ 4');
+    expect(h).toContain('ex-ln');
+    const none = page({ contacts: weeks(0, 0, 0, 0) });
+    expect(sec(none, 'bz-b-ct')).toBe('การติดต่อรายสัปดาห์ 0 ครั้งในสัปดาห์นี้ ไม่มีการติดต่อใน 4 สัปดาห์ล่าสุด');
+    expect(none).not.toContain('ex-ln');
+    expect(page()).not.toContain('bz-b-ct');
+  });
+
+  it('the ring is closed, and says 100%, only when all of the Forecast came in', () => {
+    const ring = (ac: number, fc: number) => {
+      const h = page({ o: { ...biz(tracker()), total: { ...biz(tracker()).total, ac, fc } } });
+      return [/(\S+) (?:ของ|ยังไม่มี) Forecast/.exec(sec(h, 'bz-b-fc'))?.[1], n(/stroke-dasharray="(\d+)/.exec(h)?.[1])];
+    };
+    expect(ring(99999, 100000)).toEqual(['99%', 356]);
+    expect(ring(100000, 100000)).toEqual(['100%', 376]);
+    expect(ring(250000, 20000)).toEqual(['1,250%', 376]);
+    expect(ring(0, 5000)).toEqual(['0%', 0]);
+    expect(ring(0, 0)).toEqual(['—', 0]);
+    expect([pct(1, 1000), pct(999, 1000), pct(3, 3)]).toEqual([0, 99, 100]);
+  });
+
+  it('the latest wins: the day, the service, what came in (or the Forecast, said to be one)', () => {
+    expect(sec(page(), 'bz-b-res')).toMatch(/ปิดการขายได้ล่าสุด CB Company B 25 ต.ค. · VVB-CFO · 43,680 CJ Company J1 20 ต.ค. · VVB-CFP · 60,000 CJ Company J2 20 ต.ค. · VVB-CFP · 30,000$/);
+    expect(sec(jobs({ forecast: 5000 }), 'bz-b-res')).toMatch(/1 ธ.ค. · ไม่ระบุบริการ · Forecast 5,000$/);
+    expect(sec(jobs({}), 'bz-b-res')).toBe('ผลการขาย — Win rate ยังไม่มีงานที่รู้ผล ปิดได้ 0 ไม่ได้งาน 0 รอผล 1 ปิดการขายได้ล่าสุด ยังไม่มีงานที่ปิดได้');
+  });
+
+  it('the contacts are of now: with the team\'s own, and gone from the page of another year', () => {
+    const log = (day: string): LogEntry => ({ at: day, by: 'ทดสอบ', type: 'call' });
+    const e = engine();
+    e.crm.log = { 101: [log('2026-12-07T03:00:00.000Z'), log('2026-12-03T03:00:00.000Z')], 102: [log('2026-12-03T04:00:00.000Z')] };
+    expect(sec(routed(e), 'bz-b-ct')).toContain('1 ครั้งในสัปดาห์นี้ สัปดาห์ก่อน 2 ครั้ง');
+    at.ui = { slYear: '2568' };
+    expect(sec(routed(e), 'bz-b-res')).toContain('ผลการขาย');
+    expect(routed(e)).not.toContain('bz-b-ct');
   });
 });
 

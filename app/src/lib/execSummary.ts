@@ -181,6 +181,20 @@ function contactsOf(src: ExecSrc, S: SalesState, from: string, today: string): E
   return out;
 }
 
+/**
+ * The contacts of the last `n` weeks, Monday to Sunday, this week (up to today, not over yet) the last: ภาพรวมธุรกิจ's card,
+ * counted as the page การติดต่อและการขาย counts them, so the two never differ. `ok`: only the contacts it says yes to, by the
+ * job each was logged on ('' for a company's or a person's own log) and its company.
+ */
+export function contactWeeks(src: ExecSrc, today: string, n: number, ok?: (deal: string, companyId: number | null) => boolean): ExecWeek[] {
+  const S = src.sales, from = addDays(weekStart(today), -7 * (n - 1));
+  const all = withActIndex(S, () => contactsOf(src, S, from, today)).filter((c) => !ok || ok(c.deal, c.companyId));
+  return Array.from({ length: n }, (_, i) => {
+    const r = { from: addDays(from, 7 * i), to: addDays(from, 7 * i + 6) };
+    return { ...r, unit: 'week' as const, future: false, count: all.filter((c) => inRange(c.day, r)).length };
+  });
+}
+
 /** Each company's contact log by its canonical id (a merged company's logs under both of its ids together); persons left out. */
 function logsByCompany(src: ExecSrc): Map<number, LogEntry[]> {
   const out = new Map<number, LogEntry[]>();

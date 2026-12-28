@@ -420,6 +420,64 @@ button.kpi{cursor:pointer}
 .bz-kpis{grid-template-rows:repeat(3,auto)}
 .bz-kpis>.kpi{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:6px}
 .bz-kpis .kpi-f{display:grid;align-content:start;margin:0}
+/* a key figure's word with its small line drawing; the jobs won in the brand's blue, the ones late in red */
+.bz-word{display:inline-flex;align-items:center;gap:8px}
+.bz-word svg{flex:none;color:var(--brand)}
+.bz-win{color:var(--link)}
+/* a short phrase of a grey line goes to the next line whole */
+.bz-ph{white-space:nowrap}
+/* the boxes of the Dashboard (tabs/BizBoxes.tsx): one row of equal boxes, three when one has nothing to say (no money: no
+   ring; another year: no contacts). The first is the blue one, with the shell's soft circles (.hero) */
+.bz-boxes{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:var(--sp-4)}
+.bz-box{display:flex;flex-direction:column;gap:14px;min-width:0;padding:var(--sp-5)}
+.bz-box h3{margin:0;font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.bz-lead{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0;color:var(--ink-2)}
+.bz-lead b{font-size:var(--fs-hero);font-weight:400;line-height:1.1;color:var(--ink)}
+:is(.bz-lead,.bz-ring) b.z{color:var(--muted)}
+/* who sells the most: the round picture and the name, the money, and those who follow at the foot */
+.bz-top{border-radius:var(--r-card);background:var(--hero);box-shadow:var(--sh-hero);color:var(--on-hero-2);font-size:var(--fs-sec)}
+.bz-top :is(h3,b){color:#fff;font-weight:500}
+.bz-top p{margin:0}
+.bz-top-who{display:flex;align-items:center;gap:14px}
+.bz-top-who div,.bz-top-n{display:grid;gap:2px;min-width:0}
+.bz-top-who b{font-size:var(--fs-title);line-height:1.3;overflow-wrap:anywhere}
+.bz-top-n b{font-size:var(--fs-kpi);line-height:1.25}
+.bz-top-n small{margin-left:6px;font-size:var(--fs-body);font-weight:400;color:var(--on-hero-2)}
+.bz-top-r{display:grid;gap:10px;margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.25)}
+.bz-top-r div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:baseline}
+.bz-top-r div>span{grid-column:1/-1}
+/* the contacts by week: the line takes the height the box has */
+.bz-box .ex-wk{flex:1;grid-template-rows:auto minmax(84px,1fr) auto}
+.bz-box .ex-wk-c{font-size:var(--fs-meta)}
+/* what came in of the Forecast */
+.bz-ring{position:relative;flex:1;display:grid;place-items:center;min-height:150px}
+.bz-ring svg{width:min(100%,168px);aspect-ratio:1}
+.bz-ring circle{fill:none;stroke-width:12}
+.bz-ring .all{stroke:var(--tint-2)}
+.bz-ring .got{stroke-linecap:round;transition:stroke-dasharray .4s ease}
+.bz-ring p{position:absolute;display:grid;justify-items:center;margin:0;font-size:var(--fs-sec);color:var(--ink-2)}
+.bz-ring b{font-size:var(--fs-hero);font-weight:400;line-height:1.1;color:var(--ink)}
+.bz-ring b.long{font-size:var(--fs-kpi)}
+.bz-key{display:grid;gap:6px;margin:0}
+.bz-key div{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.bz-key dt{color:var(--ink-2);font-size:var(--fs-sec)}
+.bz-key dd{margin:0;font-weight:500;color:var(--ink)}
+:is(.bz-key,.bz-split li) i{display:inline-block;width:10px;height:10px;margin-right:8px;border-radius:50%;background:var(--tint-2)}
+.bz-key .on{background:var(--bar)}
+/* how the sales ended: one thin bar of every job, a gap between its parts */
+.bz-split{display:grid;gap:10px}
+.bz-split>span{display:flex;gap:2px;height:10px;border-radius:var(--r-pill);overflow:hidden;background:var(--bar-track)}
+.bz-split>span i{flex:1 1 0;min-width:4px}
+.bz-split .won{background:linear-gradient(90deg,#6E93E8,var(--bar))}
+.bz-split .no{background:var(--mark-no)}
+.bz-split .wait{background:#C9D7F8}
+.bz-split ul{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin:0;padding:0;list-style:none;font-size:var(--fs-sec);color:var(--ink-2)}
+.bz-split li b{font-weight:500;color:var(--ink)}
+.bz-split li i{margin-right:6px}
+.bz-split li .won{background:var(--bar)}
+.bz-wins{display:grid;gap:10px;margin-top:auto;padding-top:12px;border-top:1px solid var(--divider)}
+.bz-wins>div{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px;align-items:start}
+.bz-wins>div>span:last-child{display:grid;gap:2px}
 .bz-lines{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(7,auto);gap:var(--sp-4)}
 .bz-lines.n4{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(14,auto)}
 .bz-lines.bz-sales{grid-template-rows:repeat(3,auto)}
@@ -443,6 +501,7 @@ button.kpi{cursor:pointer}
 .bz-types div{display:flex;justify-content:space-between;gap:8px}
 .bz-act-l{display:grid;gap:12px;align-content:start;padding-top:12px;border-top:1px solid var(--divider)}
 .bz-act-l.first{padding-top:0;border-top:0}
+.bz-act-l.one{grid-row:span 2}
 .bz-ai{display:grid;gap:4px;min-width:0}
 .bz-ai-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}
 .bz-ai-h>.num{white-space:nowrap}
@@ -485,8 +544,33 @@ button.kpi{cursor:pointer}
 .fb .sel-btn.tool .sel-v{font-weight:500}
 .bz-cap{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0;color:var(--ink);line-height:1.5}
 @container (max-width:860px){.bz-2{grid-template-columns:minmax(0,1fr)}}
-@media (prefers-reduced-motion:reduce){.bz-fold-c{transition:none}}
+@media (prefers-reduced-motion:reduce){.bz-fold-c,.bz-ring .got{transition:none}}
 @media (max-width:1100px){.bz-kpis{grid-template-rows:none}}
+/* no room for four boxes: two and two, and an odd last one across, its list beside its figures */
+@container bz (max-width:1099px){
+  .bz-boxes{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@container bz (min-width:560px) and (max-width:859px){
+  .bz-ring svg{width:200px}
+}
+/* two wide ones side by side: the ring beside its key, the latest wins beside the figures */
+@container bz (min-width:860px) and (max-width:1099px){
+  .bz-fc{display:grid;grid-template:auto 1fr/auto minmax(0,1fr);gap:14px 32px;align-items:center}
+  .bz-fc h3{grid-column:1/-1}
+  .bz-ring svg{width:184px}
+  .bz-fc .bz-key{gap:18px}
+  .bz-fc .bz-key div{display:grid;justify-content:start;gap:2px}
+  .bz-fc .bz-key dd{padding-left:18px;font-size:var(--fs-section)}
+  .bz-res{display:grid;grid-template:auto auto 1fr/minmax(0,1fr) minmax(0,1.4fr);gap:14px 28px}
+  .bz-res>.bz-wins{grid-area:1/2/-1/3;margin:0;padding:4px 0 0;border:0}
+  .bz-res .bz-split ul{display:grid;gap:8px}
+}
+@container bz (min-width:560px) and (max-width:1099px){
+  .bz-box:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template:auto auto 1fr/repeat(2,minmax(0,1fr));gap:14px 32px}
+  .bz-box:last-child:nth-child(odd)>:is(h3,.bz-split){grid-column:1}
+  .bz-box:last-child:nth-child(odd)>.bz-wins{grid-area:1/2/-1/3;margin:0;padding:4px 0 0;border:0}
+  .bz-box:last-child:nth-child(odd) .bz-split ul{display:flex}
+}
 /* no room for three cards: one under another, each with its figures on the left and its lists on the right */
 @container bz (max-width:819px){
   .bz-lines,.bz-lines.n4,.bz-lines.nm,.bz-lines.nm.n4,.bz-lines.bz-sales{grid-template-columns:minmax(0,1fr);grid-template-rows:none}
@@ -496,6 +580,8 @@ button.kpi{cursor:pointer}
   .bz-half>.bz-types,.bz-sales .bz-act-l{padding-top:0;border-top:0}
 }
 @container bz (max-width:559px){
+  .bz-boxes{grid-template-columns:minmax(0,1fr)}
+  .bz-box{padding:var(--sp-4)}
   .bz-line,.bz-lines.nm>.bz-line,.bz-sales>.bz-line{grid-template-columns:minmax(0,1fr);padding:var(--sp-4)}
   .bz-half>.bz-types,.bz-sales .bz-act-l:not(.first){padding-top:12px;border-top:1px solid var(--divider)}
   .bz-st{grid-template-columns:minmax(0,1fr)!important}
