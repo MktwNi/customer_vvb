@@ -105,7 +105,10 @@ describe('การเงินรวม', () => {
     // received the year before the first job's own year
     s.pays!['w7/PAY1'] = P(80000, '2024-02-10', { rcv: '2024-02-12' });
     expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568', '2567']);
-    // money with no date is in no year
+    // the year it came in, not the one it was due in
+    s.pays!['w7/PAY1'] = P(80000, '2028-02-10', { rcv: '2024-02-12' });
+    expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568', '2567']);
+    // money with no date brings no year of its own
     s.pays!['w2/PAY2'] = P(47500, '');
     expect(cashflowYears(s, '2569', today)).toEqual(['2569', '2568', '2567']);
     // a bill dated next year counts for those who see expenses only
@@ -113,12 +116,15 @@ describe('การเงินรวม', () => {
     expect(cashflowYears(s, '2569', today)).not.toContain('2570');
     expect(cashflowYears(s, '2569', today, { exp: true })[0]).toBe('2570');
   });
-  it('the years of Cashflow: this year and three before it at most, every later one, and the one on show', () => {
+  it('the years of Cashflow: of this year and the ones before it the four newest that hold anything, every later one, and the one on show', () => {
     const s = state();
     ['2564', '2565', '2566', '2567'].forEach((y, i) => (s.deals['o' + i] = D('o' + i, y, ['CFO'], 1000)));
     expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568', '2567', '2566']);
     expect(cashflowYears(s, '2569', today, { shown: '2564' })).toEqual(['2570', '2569', '2568', '2567', '2566', '2564']);
     expect(cashflowYears(s, '2569', today, { shown: '2568' })).toEqual(['2570', '2569', '2568', '2567', '2566']);
+    // a year with nothing in it is not offered, and an older one that holds something takes its place
+    delete s.deals.o3;
+    expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568', '2566', '2565']);
   });
   it("a project's money is its job's installments; one with no job has its own value only", () => {
     const s = state();

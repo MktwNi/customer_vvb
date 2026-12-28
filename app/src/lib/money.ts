@@ -158,7 +158,8 @@ export function moneyYears(s: SalesState, now: string): string[] {
  * The years Cashflow offers, the newest first: beside the years with a job, every year money is received or due in
  * (`exp`: or paid out in, for those who see expenses), as the Sales Tracker's picker does (yearOptions). An installment
  * due next year is money of next year before that year has a job of its own (owner, 29 Dec 2569: "ทำไมไม่มี Data ของปี
- * 2570"). Every later year, this one and the three before it, and the one on show (a link leads to any year).
+ * 2570"). Every later year; of this year and the ones before it the four newest that hold anything (as the summary beside
+ * it); and the one on show (a link leads to any year).
  */
 export function cashflowYears(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean } = {}): string[] {
   const money = [...cashYears(cashLines(s, Object.values(s.deals), today)), ...(o.exp ? expLines(s).map((l) => beOf(l.date)).filter(Boolean) : [])];

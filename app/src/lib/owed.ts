@@ -1,17 +1,17 @@
 /**
  * Who still owes, and how much (การเงินรวม › Cashflow, "ค้างรับรายลูกค้า"; owner, 29 Dec 2569: "บ. A ต้องจ่าย 100k แต่จ่ายมาแล้ว 50k
  * อีก 50k ค้างรับอยู่ แล้วมีวันที่บอกด้วย"): one row per won job with money to come, of any year, closed ones too. The money is
- * Cashflow's own lines (sales cashLines), so the rows add up to what its cards call ค้างรับ and ยังไม่กำหนดวันรับ over every
- * year. Pure, unit-tested, no DOM.
+ * Cashflow's own lines (sales cashLines), so the rows add up to every year's ค้างรับ and what of ยังไม่กำหนดวันรับ is still to
+ * come (that card also holds money received on a day nobody wrote down: cashRecon gotUndated). Pure, unit-tested, no DOM.
  */
-import { dealMoney, filterDeals, holdPart, jointCashLines, moneyHolds, planOf, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
+import { filterDeals, holdPart, jointCashLines, moneyHolds, planOf, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
 
 export interface OwedRow {
   /** the job (a joint quotation: its header, the payer's) */
   deal: Deal;
   joint?: CashLine['joint'];
-  /** to be paid in all: the plan's installments, without a plan the Forecast; received of it, in how many amounts, and the
-   *  last day one came in ('' none, or no day known); still to come */
+  /** to be paid in all: the plan's installments, without a plan the Forecast; received of it, in how many amounts (each
+   *  receipt, and each one noted by hand), and the last day one came in ('' none, or no day known); still to come */
   total: number; got: number; gotN: number; lastGot: string; owed: number;
   /** total − got − owed: more than 0 an installment was counted complete with less ("ถือว่ารับครบ"), less than 0 more came in
    *  than was planned */
@@ -36,29 +36,42 @@ export function ofEveryYear(s: SalesState, f: SalesFilter, today: string): Deal[
 /** One row per job of `deals` with money still to come; `attr`: a joint quotation as the part of its companies among them
  *  (sales jointAttr). The first due first (the longest late), jobs with no due date last, the most money first. */
 export function owedRows(s: SalesState, deals: Deal[], today: string, attr = false): OwedRow[] {
+  return withActIndex(s, () => rowsPass(s, deals, today, attr));
+}
+function rowsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): OwedRow[] {
   const by = new Map<string, CashLine[]>();
-  for (const l of jointCashLines(s, deals, today, attr)) by.set(l.deal.id, [...(by.get(l.deal.id) || []), l]);
+  for (const l of jointCashLines(s, deals, today, attr)) {
+    const ls = by.get(l.deal.id);
+    if (ls) ls.push(l);
+    else by.set(l.deal.id, [l]);
+  }
   const rows: OwedRow[] = [];
   for (const h of moneyHolds(s, deals, attr)) {
     const all = by.get(h.d.id) || [], lines = all.filter((l) => l.kind === 'owed').sort((a, b) => byDate(a.date, b.date) || a.n - b.n);
     if (!lines.length) continue;
     const gots = all.filter((l) => l.kind === 'got'), got = sum(gots), owed = sum(lines);
-    const m = whole(s, h, today);
+    const m = whole(s, h, today, gots);
     // (a joint quotation's part: each amount is shared out on its own, so the total is what the row shows added up)
     const off = m.off < 0 ? -holdPart(s, h, -m.off) : holdPart(s, h, m.off);
     rows.push({
-      deal: h.d, joint: lines[0].joint, total: sat(got + owed + off), got, gotN: gots.length, lastGot: gots.map((l) => l.date).sort().pop() || '', owed, off,
+      deal: h.d, joint: lines[0].joint, total: sat(got + owed + off), got, gotN: m.days.length, lastGot: m.days.sort().pop() || '', owed, off,
       forecast: m.forecast == null ? null : holdPart(s, h, m.forecast), lines,
     });
   }
   return rows.sort((a, b) => byDate(a.lines[0].date, b.lines[0].date) || b.owed - a.owed || a.deal.client.localeCompare(b.deal.client, 'th'));
 }
-/** A job's plan against what came in and what is left (see OwedRow.off), and its Forecast when the plan differs from it. */
-function whole(s: SalesState, h: MoneyHold, today: string): { off: number; forecast: number | null } {
+/** A job's plan against what came in and what is left (see OwedRow.off), its Forecast when the plan differs from it, and the
+ *  day of each amount received (`gots`: its lines of money received, which say it all without a plan). */
+function whole(s: SalesState, h: MoneyHold, today: string, gots: CashLine[]): { off: number; forecast: number | null; days: string[] } {
   const plan = planOf(s, h.d, today);
-  if (!plan) return { off: 0, forecast: null };
-  const fc = dealMoney(s, h.d).forecast;
-  return { off: sat(plan.total - plan.got - plan.left), forecast: fc != null && Math.abs(fc - plan.total) >= 0.005 ? fc : null };
+  if (!plan) return { off: 0, forecast: null, days: gots.map((l) => l.date) };
+  const fc = plan.base;
+  return {
+    off: sat(plan.total - plan.got - plan.left),
+    forecast: fc != null && Math.abs(fc - plan.total) >= 0.005 ? fc : null,
+    // (an installment has one day in Cashflow, its receipt's; money noted by hand on top of a receipt has its own)
+    days: plan.lines.filter((l) => l.got > 0).flatMap((l) => [...l.docs.map(() => l.rcvDate), ...(l.hand ? [l.line.rcv] : [])]),
+  };
 }
 
 /** The rows added up: `late` past its due date, `undated` with none, `closed` on jobs that are closed. */

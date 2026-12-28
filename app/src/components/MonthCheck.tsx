@@ -106,13 +106,14 @@ export function LineStatus({ l, today, inline }: { l: CashLine; today: string; i
   return <span className="cf-cell"><Status kind="neutral">รอชำระ</Status>{left && <small>{left}</small>}</span>;
 }
 
-/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. */
+/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. The button opens the
+ *  plan alone, also in a row that opens its job (OwedTable). */
 export function UndatedAct({ l }: { l: CashLine }) {
   const { engine: e, set } = useApp();
   if (l.kind === 'got') return <span className="cf-cell"><Status kind="ok">รับแล้ว</Status><small>ไม่มีวันที่รับ</small></span>;
   const plan = l.src === 'plan';
   if (!e.canDeal('edit.pay', l.deal)) return <span className="cf-mute">{plan ? 'ยังไม่กำหนดวันครบกำหนด' : 'ยังไม่มีแผนชำระ'}</span>;
-  return <button type="button" className="lnk" onClick={() => set({ deal: l.deal.id, dpPlan: 'edit' })}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
+  return <button type="button" className="lnk" onClick={(ev) => (ev.stopPropagation(), set({ deal: l.deal.id, dpPlan: 'edit' }))}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
 }
 /** Under an undated amount: what it comes from ("Forecast 250,000 | รับแล้ว 125,000"). */
 function undatedWhy(S: SalesState, l: CashLine) {
