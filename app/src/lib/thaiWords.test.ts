@@ -1,0 +1,44 @@
+/** Thai text cut only between its words (lib/thaiWords.ts). */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { thaiWords } from './thaiWords';
+
+const cut = (t: string) => (thaiWords(t) || ['(as it is)']).join('/');
+
+describe('the words of a Thai text', () => {
+  it('keeps a word with ฯ whole, which the dictionary cuts in four', () => {
+    expect(cut('ฝ่ายจัดซื้อของบริษัทฯ แล้ว')).toBe('ฝ่าย/จัด/ซื้อ/ของ/บริษัทฯ/ /แล้ว');
+    expect(cut('บริษัทฯ')).toBe('บริษัทฯ');
+    expect(cut('ฯลฯ')).toBe('ฯลฯ');
+  });
+  it('keeps the words of the sales notes whole that the dictionary cuts in two', () => {
+    expect(cut('ขอรายละเอียดขอบเขตงาน')).toBe('ขอ/รายละเอียด/ขอบเขต/งาน');
+    expect(cut('ต้องเตรียมใบเสนอราคาภายในสิ้นเดือน')).toBe('ต้องเตรียม/ใบเสนอราคา/ภายใน/สิ้นเดือน');
+    expect(cut('ชำระเงินงวดที่ 1 เมื่อเซ็นสัญญา')).toBe('ชำระเงิน/งวด/ที่/ /1/ /เมื่อ/เซ็นสัญญา');
+    expect(cut('คาร์บอนฟุตพริ้นท์องค์กร')).toBe('คาร์บอน/ฟุตพริ้นท์/องค์กร'); // (the dictionary: พริ้|นท์)
+  });
+  it('keeps a bracket, a comma and a full stop with the word they belong to', () => {
+    expect(cut('คุยแล้ว (ฝ่ายผลิต), โทรใหม่')).toBe('คุย/แล้ว/ /(ฝ่าย/ผลิต),/ /โทร/ใหม่');
+    expect(cut('ลูกค้ารอผล...')).toBe('ลูกค้า/รอ/ผล...');
+  });
+  it('leaves a run of Latin letters and digits in one piece', () => {
+    expect(cut('ส่ง QT-2569/0012 แล้ว')).toBe('ส่ง/ /QT-2569/0012/ /แล้ว');
+    expect(thaiWords('ดูที่ https://example.com/a-b?c=1 นะ')).toContain('https://example.com/a-b?c=1');
+  });
+  it('loses nothing of the text, whatever is in it', () => {
+    for (const t of ['คุยกับคุณสมหญิง (จัดซื้อ) เรื่อง CFO ปี 2569 | ขอ TOR\nภายใน 15 ธ.ค.', 'ฯพณฯ มาเยี่ยมบริษัทฯ  และโรงงานฯ', 'ก😀ข', ' นำหน้าด้วยช่องว่าง ', 'ราย ละเอียด']) {
+      expect(thaiWords(t)!.join('')).toBe(t);
+    }
+  });
+  it('leaves a text without Thai letters to the browser', () => {
+    for (const t of ['', 'QT-2569-0012', 'CFO scope 1-3', '฿1,000']) expect(thaiWords(t)).toBeNull();
+  });
+  describe('in a browser that cannot tell words apart', () => {
+    afterEach(() => void (vi.unstubAllGlobals(), vi.resetModules()));
+    it('leaves the text as it is', async () => {
+      vi.stubGlobal('Intl', { ...Intl, Segmenter: undefined });
+      vi.resetModules();
+      const m = await import('./thaiWords');
+      expect(m.thaiWords('ของบริษัทฯ')).toBeNull();
+    });
+  });
+});
