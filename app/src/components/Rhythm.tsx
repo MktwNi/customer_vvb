@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import type { ExecWeek } from '../lib/execSummary';
 import { TH_M, dmTh, dow, fmtN } from '../lib/format';
 import { softLine } from '../lib/softLine';
+import { LineShade, VeilShade } from './SoftShades';
 
 const WD = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
 /** A stretch of the chart in words: จ 17 (a day), 17–23 พ.ย. (a week; the month on both ends when it crosses one), พ.ย. (a
@@ -29,24 +30,15 @@ const NOW_TH: Record<ExecWeek['unit'], ReactNode> = {
 export function Rhythm({ weeks, two }: { weeks: ExecWeek[]; two?: boolean }) {
   const id = useId();
   const now = weeks.filter((w) => !w.future).length - 1; // the period ends today, so the last one begun is not over
-  const { width, points, line, tail, area } = softLine(weeks.slice(0, now + 1).map((w) => w.count), weeks.length);
-  // the shades are measured on the drawing: a level line has no height of its own, and a shade measured on it is not painted
-  const across = { gradientUnits: 'userSpaceOnUse', x1: points[0].x, y1: 0, x2: points[now].x, y2: 0 };
+  const s = softLine(weeks.slice(0, now + 1).map((w) => w.count), weeks.length);
+  const { width, points, line, tail, area } = s;
   return (
     <div className="ex-wk" style={{ gridTemplateColumns: `repeat(${weeks.length}, minmax(0, 1fr))` }}>
       {tail && (
         <svg viewBox={`0 0 ${width} 100`} preserveAspectRatio="none" aria-hidden="true">
           <defs>
-            <linearGradient id={`${id}l`} {...across}>
-              <stop offset="0" stopColor="#A9C0F3" /><stop offset=".5" stopColor="#6E93E8" /><stop offset="1" stopColor="#1F5BD8" />
-            </linearGradient>
-            <linearGradient id={`${id}d`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
-              <stop offset="0" stopColor="#6E93E8" stopOpacity=".24" /><stop offset=".95" stopColor="#6E93E8" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id={`${id}s`} {...across}>
-              <stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset={0.5 / now} stopColor="#fff" /><stop offset={1 - 0.8 / now} stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" />
-            </linearGradient>
-            <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" width={width} height="100"><rect width={width} height="100" fill={`url(#${id}s)`} /></mask>
+            <LineShade id={id} s={s} to={now} />
+            <VeilShade id={id} s={s} />
           </defs>
           <path d={area} fill={`url(#${id}d)`} mask={`url(#${id}m)`} />
           {line && <path className="ex-ln" d={line} stroke={`url(#${id}l)`} />}

@@ -16,6 +16,13 @@ export interface WnRound { id: string; date: string; items: WnItem[] }
 
 export const WHATS_NEW: WnRound[] = [
   {
+    id: '2026-12-29',
+    date: '2026-12-29',
+    items: [
+      { area: 'Cashflow', title: 'เส้นโค้งทับกราฟเงินเข้า', text: 'กราฟเงินเข้าใน Cashflow มีเส้นโค้งวางทับแท่ง ลากผ่านยอดรวมของแต่ละเดือนหรือไตรมาส เห็นได้ทันทีว่าช่วงไหนเงินเข้ามากหรือน้อย เส้นประคือช่วงที่ยังไม่จบ ตัวเลขยอดรวมย้ายมาอยู่แถวเดียวกันด้านบน บนมือถือเส้นลากลงมาตามปลายแท่ง กดแท่งเพื่อเปิดเดือนนั้นได้เหมือนเดิม', to: 'money' },
+    ],
+  },
+  {
     // a third round of that day: the second is on the real site since 15:30, so the menu says ใหม่ again
     id: '2026-12-28c',
     date: '2026-12-28',
