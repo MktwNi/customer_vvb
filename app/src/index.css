@@ -351,13 +351,26 @@ button.kpi{cursor:pointer}
 .ex-card{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-5);min-width:0}
 .ex-card .sec-h{margin:0}
 .ex-cap{margin:0 0 var(--sp-2)}
-.ex-chan{display:grid;gap:10px}
-.ex-row{display:grid;grid-template-columns:minmax(0,88px) minmax(0,1fr) minmax(0,76px);gap:10px;align-items:center;font-size:var(--fs-body);color:var(--ink)}
+/* the channels are a small table: the count and its share each in a column of its own under what it is (owner, Dec
+   2569: "ดูยาก งงเลยทำไมมี % เล็กๆแบบนี้", of "14 4%" on one line). The bar is the share: a full track is every contact */
+.ex-chan{width:100%;border-collapse:collapse;table-layout:fixed;font-size:var(--fs-body);line-height:1.5;color:var(--ink)}
+.ex-chan :is(th,td){height:32px;padding:0;font-weight:400;text-align:left;vertical-align:middle}
+.ex-chan thead :is(th,td){height:26px;font-size:var(--fs-meta);color:var(--muted);vertical-align:top}
+.ex-chan th:first-child{width:92px}
+.ex-chan :is(.ex-n,.ex-pc){text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.ex-chan .ex-n{width:64px}
+.ex-chan .ex-pc{width:76px}
+.ex-chan tbody .ex-n{font-weight:500}
+.ex-chan tbody .ex-pc{color:var(--ink-2)}
+.ex-chan .zero :is(th,td){font-weight:400;color:var(--muted)}
 .ex-bar{display:block;height:10px;border-radius:var(--r-pill);background:var(--bar-track);overflow:hidden}
 .ex-bar i{display:block;height:100%;border-radius:var(--r-pill);background:var(--bar)}
-.ex-num{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-.ex-wk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;padding-top:var(--sp-3);border-top:1px solid var(--divider)}
-.ex-wk-c{display:grid;gap:var(--sp-1);justify-items:center;text-align:center;font-size:var(--fs-sec);min-width:0}
+/* the chart by day, week or month: its caption on its own side of the line, not under the channels' counts. The counts,
+   the bars and the dates are the rows of one grid (subgrid), so every bar stands on one floor when a date takes two
+   lines (a phone) or a day to come has no count */
+.ex-weeks{padding-top:var(--sp-4);border-top:1px solid var(--divider)}
+.ex-wk{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(3,auto);gap:var(--sp-1) 10px}
+.ex-wk-c{display:grid;grid-row:span 3;grid-template-rows:subgrid;justify-items:center;text-align:center;font-size:var(--fs-sec);min-width:0}
 .ex-wk-b{display:flex;align-items:flex-end;width:100%;height:96px}
 .ex-wk-b i{display:block;width:100%;max-width:56px;margin:0 auto;border-radius:6px 6px 2px 2px;background:var(--bar)}
 .ex-wk-c.future .t-meta{color:var(--muted)}
@@ -433,7 +446,9 @@ button.kpi{cursor:pointer}
 @media (max-width:900px){.ex-cols{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:640px){
   .ex-card{padding:var(--sp-4)}
-  .ex-row{grid-template-columns:minmax(0,72px) minmax(0,1fr) minmax(0,64px)}
+  .ex-chan th:first-child{width:76px}
+  .ex-chan .ex-n{width:52px}
+  .ex-chan .ex-pc{width:68px}
   .ex-tbl .ex-ch{width:72px}
   .ex-tbl .ex-rs{display:none}
 }

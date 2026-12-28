@@ -16,6 +16,14 @@ export interface WnRound { id: string; date: string; items: WnItem[] }
 
 export const WHATS_NEW: WnRound[] = [
   {
+    // a second round of that day: the first was on the real site by then, so the menu says ใหม่ again
+    id: '2026-12-28b',
+    date: '2026-12-28',
+    items: [
+      { area: 'สรุปผู้บริหาร', title: 'จำนวนครั้งแยกจาก %', text: 'การ์ด ติดต่อด้วยช่องทางไหน ในหน้า การติดต่อและการขาย แยกจำนวนครั้งกับสัดส่วนเป็นคนละช่อง มีหัวบอกว่าช่องไหนคืออะไร สัดส่วนคือกี่ % ของการติดต่อทั้งหมด และแท่งยาวตาม % นั้น', to: 'exec' },
+    ],
+  },
+  {
     id: '2026-12-28',
     date: '2026-12-28',
     items: [

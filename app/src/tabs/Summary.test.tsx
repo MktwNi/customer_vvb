@@ -8,10 +8,11 @@ import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '../state';
-import { Summary, SummaryPage, DEFAULT_PERIOD, DEFAULT_VIEW, changeWords, type SummaryPageProps } from './Summary';
+import { Summary, SummaryPage, DEFAULT_PERIOD, DEFAULT_VIEW, changeWords, shareTh, type SummaryPageProps } from './Summary';
 import { GccEngine } from '../lib/engine';
 import { execSummary, type ExecPeriodKind, type ExecSummary } from '../lib/execSummary';
 import { memoryStore } from '../lib/storage';
+import { HELP_TOPICS } from '../lib/helpContent';
 import { Segmented } from '../components/ui';
 import { emptySales, newDeal, type ActType, type Deal, type DealAct, type SalesState } from '../lib/sales';
 import type { Built, Company, LogEntry, Task } from '../lib/types';
@@ -81,6 +82,10 @@ function props(s: ExecSummary, o: Partial<SummaryPageProps> = {}): SummaryPagePr
 }
 /** The page as text markup: React's separators between adjacent text pieces removed. */
 const html = (el: El) => renderToStaticMarkup(el).replace(/<!-- -->/g, '');
+/** The table of the channels: its markup, and its rows as text, cell by cell (a bar is a picture: its cell says nothing). */
+const chanTable = (page: string) => page.match(/<table class="ex-chan">.*?<\/table>/s)?.[0] ?? '';
+const chanRows = (page: string) => [...chanTable(page).matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)]
+  .map(([, row]) => [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/gs)].map(([, cell]) => cell.replace(/<[^>]+>/g, '')).filter(Boolean));
 
 /** Every element of a rendered tree (the props too: the header's segmented control sits in one). */
 function walk(node: unknown, visit: (el: El) => void) {
@@ -98,6 +103,8 @@ function all(root: unknown, pred: (el: El) => boolean): El[] {
 const textOf = (el: El) => (el.props as { children?: ReactNode }).children;
 /** The table row (or list item) that holds a given text, and its one name button. */
 const rowWith = (root: unknown, tag: 'tr' | 'li', text: string) => all(root, (el) => el.type === tag && all(el, (x) => textOf(x) === text).length > 0)[0];
+/** The table of the recent contacts (the channels are a table too). */
+const recentOf = (root: unknown) => all(root, (el) => el.type === 'table' && el.props.className === 'ex-tbl')[0];
 const nameButton = (row: El) => all(row, (el) => el.type === 'button' && String(el.props.className).includes('ex-name'))[0];
 
 describe('the page with no data: zeros, empty lists and the as-of line', () => {
@@ -139,12 +146,37 @@ describe('the page with synthetic data for the week', () => {
     expect(page).toContain('เกินกำหนด 1</span> · วันนี้ 1');
   });
 
-  it('the channels in the app\'s order, with their counts and shares', () => {
-    expect(page).toContain('>3 <span class="t-muted">50%</span>'); // โทร: two calls to companies and a call to Company D
-    expect(page).toContain('>1 <span class="t-muted">17%</span>'); // อีเมล, นัดพบ, LINE/อื่นๆ
-    const order = ['โทร', 'อีเมล', 'นัดพบ', 'ติดตามผล', 'LINE/อื่นๆ'].map((l) => page.indexOf(`>${l}</span>`));
-    expect(order.every((i) => i >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  it('the channels in the app\'s order, each one\'s count and share in a column of its own that says what it is', () => {
+    // owner, Dec 2569: "ดูยาก งงเลยทำไมมี % เล็กๆแบบนี้": "14 4%" on one line, and nothing said what the % was
+    expect(chanRows(page)).toEqual([
+      ['ช่องทาง', 'ครั้ง', 'สัดส่วน'],
+      ['โทร', '3', '50%'], // two calls to companies and a call to Company D
+      ['อีเมล', '1', '17%'],
+      ['นัดพบ', '1', '17%'],
+      ['ติดตามผล', '0', '0%'],
+      ['LINE/อื่นๆ', '1', '17%'],
+    ]);
+    expect(page).toContain('>ทั้งหมด 6 ครั้ง</span>'); // what the shares are of
+  });
+
+  it('a channel\'s bar is as long as its share: the whole track is every contact', () => {
+    const bars = [...chanTable(page).matchAll(/<i style="width:([\d.]+)%"/g)].map((m) => +m[1]);
+    expect(bars).toHaveLength(5);
+    [3, 1, 1, 0, 1].forEach((n, i) => expect(bars[i]).toBeCloseTo((n / 6) * 100, 6));
+  });
+
+  it('a screen reader gets three columns with their heads, and nothing of the bars', () => {
+    const t = chanTable(page);
+    expect(t.match(/<th scope="col"/g)).toHaveLength(3);
+    expect(t.match(/<th scope="row"/g)).toHaveLength(5);
+    expect(t.match(/<td aria-hidden="true"/g)).toHaveLength(6); // the bars' column, its head too
+  });
+
+  it('the help names every figure of the page', () => {
+    const steps = HELP_TOPICS.find((x) => x.id === 'exec-summary')!.steps.join(' ');
+    const names = [...page.matchAll(/class="kpi-l">([^<]+)</g)].map((m) => m[1]);
+    expect(names).toHaveLength(5);
+    expect(names.filter((n) => !steps.includes(`“${n}”`))).toEqual([]);
   });
 
   it('the won total: one job, its forecast in money, and the funnel by its own labels', () => {
@@ -201,6 +233,14 @@ describe('the figures in words', () => {
   });
 });
 
+describe('a share in words', () => {
+  it('is a whole per cent; a few of many never read 0%, nor nearly all of them 100%', () => {
+    expect([0, 14 / 360, 342 / 360, 1].map(shareTh)).toEqual(['0%', '4%', '95%', '100%']);
+    expect([1 / 360, 1 / 200, 199 / 200, 359 / 360].map(shareTh)).toEqual(['ไม่ถึง 1%', '1%', 'เกิน 99%', 'เกิน 99%']);
+    expect(shareTh(29 / 200)).toBe('15%'); // 14.5, which 0.145 * 100 misses by a hair
+  });
+});
+
 describe('the rows open what they name', () => {
   const s = execSummary(populated(), 'month', TODAY);
   const tree = () => SummaryPage(props(s));
@@ -208,21 +248,21 @@ describe('the rows open what they name', () => {
   it('a job row opens the job, a company row opens the company, a person with no company is plain text', () => {
     const p = props(s);
     const t = SummaryPage(p);
-    nameButton(rowWith(t, 'tr', 'Company D')).props.onClick();
+    nameButton(rowWith(recentOf(t), 'tr', 'Company D')).props.onClick();
     expect(p.spies.onOpenDeal).toHaveBeenLastCalledWith('dD');
 
     const q = props(s);
     const u = SummaryPage(q);
-    nameButton(rowWith(u, 'tr', 'LINE/อื่นๆ')).props.onClick();
+    nameButton(rowWith(recentOf(u), 'tr', 'LINE/อื่นๆ')).props.onClick();
     expect(q.spies.onOpenDeal).toHaveBeenLastCalledWith('dA');
 
     const r = props(s);
     const v = SummaryPage(r);
-    nameButton(rowWith(v, 'tr', 'อีเมล')).props.onClick();
+    nameButton(rowWith(recentOf(v), 'tr', 'อีเมล')).props.onClick();
     expect(r.spies.onOpen).toHaveBeenLastCalledWith(101);
 
-    expect(rowWith(tree(), 'tr', 'Synthetic Person')).toBeDefined();
-    expect(nameButton(rowWith(tree(), 'tr', 'Synthetic Person'))).toBeUndefined();
+    expect(rowWith(recentOf(tree()), 'tr', 'Synthetic Person')).toBeDefined();
+    expect(nameButton(rowWith(recentOf(tree()), 'tr', 'Synthetic Person'))).toBeUndefined();
   });
 
   it('a follow-up opens its company, and the list links to the follow-up page', () => {

@@ -33,6 +33,13 @@ export function changeWords(c: ExecChange, unit: string): string {
   return `${c.delta > 0 ? 'สูงกว่า' : 'ต่ำกว่า'}ช่วงก่อน ${Math.round(Math.abs(c.pct) * 100)}% (จาก ${fmtN(c.prev)} ${unit})`;
 }
 
+/** A share in words, a whole per cent: a few of many never read "0%", nor nearly all of them "100%". */
+export function shareTh(x: number): string {
+  const pc = Number((x * 100).toFixed(6)); // 29 of 200 is 14.5, not the 14.499999999999998 the product gives
+  if (x > 0 && pc < 0.5) return 'ไม่ถึง 1%';
+  return x < 1 && pc >= 99.5 ? 'เกิน 99%' : `${Math.round(pc)}%`;
+}
+
 /** A bar's width in per cent of the largest figure (0 when nothing is counted). */
 const share = (n: number, max: number) => (max > 0 ? `${(n / max) * 100}%` : '0%');
 /** One bucket of the period as a short range: "1–3 ต.ค." (a bucket that is not in the period has no range). */
@@ -122,7 +129,6 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
   const P = s.period;
   const before = PERIODS.find((p) => p.v === kind)?.before ?? '';
   const { won } = s.kpis;
-  const chMax = Math.max(0, ...s.channels.map((c) => c.count));
   const wkMax = Math.max(0, ...s.weeks.map((w) => w.count));
   const stMax = Math.max(0, ...s.funnel.map((f: ExecStage) => f.count));
   const late = s.kpis.followOverdue, due = s.kpis.followDue;
@@ -157,21 +163,27 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
 
       <div className="ex-cols">
         <section className="card ex-card" aria-labelledby="ex-ch-h">
-          <SectionHead as="h3" id="ex-ch-h" title="ติดต่อด้วยช่องทางไหน" sub={`${fmtN(s.total)} ครั้ง`} />
+          <SectionHead as="h3" id="ex-ch-h" title="ติดต่อด้วยช่องทางไหน" sub={`ทั้งหมด ${fmtN(s.total)} ครั้ง`} />
           {s.total === 0 ? (
             <p className="empty">ยังไม่มีการติดต่อในช่วงนี้</p>
           ) : (
-            <div className="ex-chan">
-              {s.channels.map((c) => (
-                <div className="ex-row" key={c.key}>
-                  <span>{c.label}</span>
-                  <span className="ex-bar" aria-hidden="true"><i style={{ width: share(c.count, chMax) }} /></span>
-                  <span className="ex-num">{fmtN(c.count)} <span className="t-muted">{Math.round(c.share * 100)}%</span></span>
-                </div>
-              ))}
-            </div>
+            <table className="ex-chan">
+              <thead>
+                <tr><th scope="col">ช่องทาง</th><td aria-hidden="true" /><th scope="col" className="ex-n">ครั้ง</th><th scope="col" className="ex-pc">สัดส่วน</th></tr>
+              </thead>
+              <tbody>
+                {s.channels.map((c) => (
+                  <tr className={c.count ? undefined : 'zero'} key={c.key}>
+                    <th scope="row">{c.label}</th>
+                    <td aria-hidden="true"><span className="ex-bar"><i style={{ width: `${c.share * 100}%` }} /></span></td>
+                    <td className="ex-n">{fmtN(c.count)}</td>
+                    <td className="ex-pc">{shareTh(c.share)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
-          <div>
+          <div className="ex-weeks">
             <p className="t-meta ex-cap">{BUCKET_CAP[kind]}</p>
             <div className="ex-wk" style={{ gridTemplateColumns: `repeat(${s.weeks.length}, minmax(0, 1fr))` }}>
               {s.weeks.map((w, i) => (
