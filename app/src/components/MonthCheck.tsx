@@ -488,15 +488,16 @@ interface Ctl {
   ack: (r: ChkRow) => void;
 }
 
+/** A group's head, on the list's own columns: its name over the names, its sum over the amounts, the words from the
+ *  date on (both sides' lists have the amount fourth). */
 export function Band({ name, count, sum, right }: { name: string; count: string; sum: number; right: ReactNode }) {
   return (
-    <>
-      <tr className="cf-gap" aria-hidden="true"><td colSpan={7} /></tr>
-      <tr className="cf-band">
-        <th colSpan={4} scope="rowgroup"><span className="cf-bnw"><span className="sl-sec-name cf-bn">{name}</span><span className="cf-bc">{count}</span></span></th>
-        <td colSpan={3}><span className="cf-bwrap">{right && <span className="cf-bs">{right}</span>}<span className="cf-bsum">{m0(sum)}</span></span></td>
-      </tr>
-    </>
+    <tr className="cf-band">
+      <td />
+      <th colSpan={2} scope="rowgroup"><span className="cf-bnw"><span className="sl-sec-name cf-bn">{name}</span><span className="cf-bc">{count}</span></span></th>
+      <td className="r"><span className="cf-bsum">{m0(sum)}</span></td>
+      <td colSpan={3} className="mc-dt">{right && <span className="cf-bs">{right}</span>}</td>
+    </tr>
   );
 }
 
@@ -927,7 +928,6 @@ export function YearCheck({ S, rows, team, filter, year, scope, today, phone, si
             })}
           </tbody>
           <tfoot>
-            <tr className="cf-gap"><td colSpan={6} /></tr>
             <tr>
               <td>รวมปี {year}</td>
               <td className="r">{m0(T.got)}</td>

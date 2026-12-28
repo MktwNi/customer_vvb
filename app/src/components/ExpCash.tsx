@@ -714,7 +714,6 @@ export function ExpYearCheck({ S, rows, team, inRows, inTeam, filter, year, scop
             })}
           </tbody>
           <tfoot>
-            <tr className="cf-gap"><td colSpan={6} /></tr>
             <tr>
               <td>รวมปี {year}</td>
               <td className="r">{m0(T.got)}</td>

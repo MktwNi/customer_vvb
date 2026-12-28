@@ -499,7 +499,7 @@ button.kpi{cursor:pointer}
   --tint:#F0F4FD;     /* hover; chosen tile / day */
   --tint-2:#E8EFFD;   /* the row just worked on; chosen option chips */
   --brand-soft:var(--tint-2);   /* old name */
-  --band:#EEF0F5;     /* หมวด band; segmented-control track; bar track */
+  --band:#EEF0F5;     /* segmented-control track; bar track; a quiet grey box (never a group's head) */
   --tint-line:#B9C8F5;/* border of a hovered tile / applied filter tag */
   --line:#E6EBF5;     /* card border, header underline */
   --divider:#EEF1F8;  /* row hairlines, KPI footer rule */
@@ -529,7 +529,7 @@ button.kpi{cursor:pointer}
 
   /* ---- space, radius, control height */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
-  --r-card:20px; --r-inner:14px; --r-field:12px; --r-band:10px; --r-panel:28px; --r-pill:999px;
+  --r-card:20px; --r-inner:14px; --r-field:12px; --r-panel:28px; --r-pill:999px;
   --ctl:40px; --ctl-tool:36px; --ctl-seg:34px; --ctl-sm:32px;
 
   /* ---- shadows: exactly three */
@@ -1272,16 +1272,14 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-th2{white-space:nowrap}
 .sl-th-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sl-allbtn{font-size:var(--fs-meta)}
-/* the หมวด band (design §7.3): it beats a company row four ways: 16 vs 14, 600 vs 500, a grey band with
-   a 4px brand edge vs white, and 18px of space above. Its totals sit under Forecast / Actual. Sticky
-   under the headings. */
+/* the หมวด band (design §7.3): it beats a company row three ways: 16 vs 14, 600 vs 500, and 18px of space
+   above. Its totals sit under Forecast / Actual. Sticky under the headings. */
 .sl-sgap>td{height:18px;padding:0!important;border:0!important;background:transparent!important}
 .sl-group:first-of-type .sl-sgap>td{height:10px}
-/* the หมวด band, compact: a 40px white bar with a hairline under it and a thin brand edge, so the rows under it read first */
+/* the หมวด band, compact: a 40px white line with a hairline under it, its fold and name over the rows' own, so the
+   rows under it read first; no coloured edge (owner, Dec 2569: "มันดูเป็น ai เกินไป") */
 .sl-sec>*{position:sticky;top:calc(var(--sticky-top) + var(--sl-head-h,52px));z-index:5;height:40px;background:var(--card);background-clip:padding-box;border-bottom:1px solid var(--line)}
-.sl-sec>:first-child{border-radius:0;box-shadow:inset 3px 0 0 var(--brand)}
-.sl-sec>:last-child{border-radius:0}
-.sl-sec .sl-caret{width:22px;height:22px;margin-left:6px}
+.sl-sec .sl-caret{width:22px;height:22px;margin:0 calc(var(--w-chev)/2 - 13px) 0 calc(var(--w-chev)/2 - 19px)}
 .sl-sec .sl-s-n,.sl-msec-bar .sl-s-n{color:var(--muted)}
 .sl-s-in{display:flex;align-items:center;gap:10px;min-width:0}
 .sl-caret{cursor:pointer;flex:none;width:28px;height:28px;margin-left:8px;border-radius:50%;border:0;color:var(--ink-2);display:grid;place-items:center;padding:0}
@@ -1587,8 +1585,10 @@ button.sl-amt{cursor:pointer}
 .sl-mtools{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sec);color:var(--ink-2)}
 .sl-mgroup{display:flex;flex-direction:column;gap:10px}
 .sl-msec{position:sticky;top:var(--sticky-top);z-index:6;margin:0 calc(-1 * var(--main-px));padding:8px var(--main-px) 6px;background:var(--frame)}
-.sl-msec-bar{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px 6px 0;border-radius:0;background:var(--card);border-bottom:1px solid var(--line);box-shadow:inset 3px 0 0 var(--brand);min-width:0}
-.sl-msec-bar .sl-caret{margin-left:8px}
+/* the หมวด's head over its cards: on the page itself, a hairline under it; the name and the sum on one line, the
+   fold's mark and the sum on the cards' inner edges */
+.sl-msec-bar{display:flex;align-items:baseline;gap:8px;min-height:40px;padding:9px 17px 8px 0;border-bottom:1px solid var(--line);min-width:0}
+.sl-msec-bar .sl-caret{align-self:flex-start;margin:-3px 0 -3px 8px}
 .sl-s-tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .sl-msec .sl-sec-name{flex:none;white-space:normal}
 .sl-s-tot{margin-left:auto;flex:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
@@ -1998,7 +1998,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 
 /* motion, high contrast, print */
 @media (prefers-reduced-motion:reduce){.sl-chev svg,.sl-caret svg,.sl-row>*,.sl-mc-tog svg,.sl-addbtn,.sl-owner,.sl-yn button,.sl-toast button,.sl-drop{transition:none}}
-@media (forced-colors:active){.sl-bd,.sl-chev,.sl-flagb,.sl-pb i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}.sl-sec>:first-child{border-left:4px solid CanvasText}}
+@media (forced-colors:active){.sl-bd,.sl-chev,.sl-flagb,.sl-pb i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}}
 @media print{
   .sl-table thead th,.sl-sec>*,.sl-msec{position:static!important}
   .sl-card,.sl-mc,.dp-card{box-shadow:none}

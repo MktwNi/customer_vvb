@@ -546,7 +546,6 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
   ];
   return (
     <>
-      <tr className="jq-gap" aria-hidden="true"><td colSpan={10} /></tr>
       <tr className={'jq-band' + (folded ? ' folded' : '')} data-jqt={h.id}>
         <td className="k-chev">
           <button type="button" className="sl-caret hv2" aria-expanded={!folded} aria-label={`${folded ? 'แสดง' : 'ย่อ'}บริษัทใน ${title}`} onClick={onFold}><Chevron /></button>
@@ -583,7 +582,6 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
         <td className="k-act"><JMenu label={'เพิ่มเติม ' + title} items={items} /></td>
       </tr>
       {children}
-      <tr className="jq-gap" aria-hidden="true"><td colSpan={10} /></tr>
     </>
   );
 }
@@ -661,10 +659,10 @@ export function JointClosedRows({ b, attr, onReopen }: { b: Extract<JRow, { k: '
         <td className="c-opt t-sec">{h.jobStatus === 'closed' && h.closedDate ? isoTh(h.closedDate) : 'ยังเปิดอยู่'}</td>
         <td className="r">{onReopen && (h.jobStatus === 'closed' || b.shown.some((d) => d.jobStatus === 'closed')) && <button type="button" className="lnk sl-reopen" onClick={onReopen} title="เปิดกลับทั้งใบเสนอราคาและทุกบริษัท">เปิดงานอีกครั้ง</button>}</td>
       </tr>
-      {b.shown.map((d, i) => {
+      {b.shown.map((d) => {
         const r = dealResult(S, d);
         return (
-          <tr key={d.id} className={'jq-cm' + (i === b.shown.length - 1 ? ' last' : '')}>
+          <tr key={d.id} className="jq-cm">
             <td><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button></td>
             <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
             <td className="c-opt">{d.resp || '—'}</td>

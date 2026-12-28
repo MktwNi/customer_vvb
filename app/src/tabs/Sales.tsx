@@ -1071,7 +1071,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                         <DealRows key={r.d.id} d={r.d} open={!!ui.slOpen[r.d.id]} />
                       ) : (
                         <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={attr} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
-                          {!jqFold[r.g.head.id] && r.shown.map((d, i) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm={i === r.shown.length - 1 ? 'last' : 'mid'} />)}
+                          {!jqFold[r.g.head.id] && r.shown.map((d) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm />)}
                         </JointBand>
                       ),
                     )}
@@ -1128,14 +1128,14 @@ function ForDeal({ d, children }: { d: Deal; children: ReactNode }) {
   return <TkCtx.Provider value={ro === tk.ro ? tk : { ...tk, ro }}>{children}</TkCtx.Provider>;
 }
 
-function DealRows(p: { d: Deal; open: boolean; jm?: 'mid' | 'last' }) {
+function DealRows(p: { d: Deal; open: boolean; jm?: boolean }) {
   return (
     <ForDeal d={p.d}>
       <DealRowsIn {...p} />
     </ForDeal>
   );
 }
-function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: 'mid' | 'last' }) {
+function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: boolean }) {
   const { S, today } = useTk();
   // (the deal's steps, worked out once for the row and everything in it: dealSteps)
   const t = dealSteps(S, d, today);
@@ -1150,7 +1150,7 @@ function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: 'mid' | 'las
   );
 }
 
-function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSteps; kidIds: string[]; jm?: 'mid' | 'last' }) {
+function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSteps; kidIds: string[]; jm?: boolean }) {
   const tk = useTk();
   const { e, S, today } = tk;
   const c = d.gid != null ? e.company(d.gid) : undefined;
@@ -1166,7 +1166,7 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
   const reached = reachedOf(t.steps.filter((v) => v.counted));
   const dup = tk.dup(d);
   return (
-    <tr className={'sl-row' + (cur ? ' cur' : '') + (open ? ' og ogf' : '') + (jm ? ' jq-m' + (jm === 'last' && !open ? ' last' : '') : '')} aria-current={cur ? 'true' : undefined} data-id={d.id} style={open && reached >= 0 ? { '--line-c': 'var(--brand)' } : undefined}>
+    <tr className={'sl-row' + (cur ? ' cur' : '') + (open ? ' og ogf' : '') + (jm ? ' jq-m' : '')} aria-current={cur ? 'true' : undefined} data-id={d.id} style={open && reached >= 0 ? { '--line-c': 'var(--brand)' } : undefined}>
       <td className="k-chev">
         <button type="button" className="sl-chev" data-chev={d.id} aria-expanded={open} aria-controls={kidIds.join(' ')} aria-label={`${open ? 'ซ่อน' : 'แสดง'}ขั้นตอนของ ${name}`} onClick={() => tk.toggle(d.id, true)}>
           <Chevron />
