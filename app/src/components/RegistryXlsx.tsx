@@ -58,7 +58,7 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
         <Notice kind="warn">{`คอลัมน์ที่ไม่รู้จัก ${warnings.map((h) => `“${h}”`).join(', ')} | ระบบไม่อ่านคอลัมน์เหล่านี้`}</Notice>
       )}
       <div className="upd-line" role="status">
-        {count('เข้ารอตรวจ TGO', c.queued)}
+        {count('รอตรวจก่อนเข้าระบบ', c.queued)}
         {count('อัปเดตใบรับรอง', c.updated)}
         {count('ไม่เปลี่ยน', c.attached + c.unchanged)}
         {count('อยู่ในรายการ TGO แล้ว', c['already queued'])}

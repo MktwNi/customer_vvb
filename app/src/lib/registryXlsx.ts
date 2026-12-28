@@ -448,7 +448,7 @@ const DESC_WORDS: [string, string][] = [
   ['ประเภทที่ 1–3', 'สัดส่วนของ CFO แยกตามประเภทที่ อบก. กำหนด'],
   ['ปีงบประมาณ (FY)', 'ปีงบประมาณที่ใบรับรองอ้างถึง เช่น FY67'],
   ['บริษัทที่ไม่พบในระบบ', 'ชื่อหรือรหัส GCC ไม่ตรงกับบริษัทในระบบ ใบนี้ไปอยู่ในรายการรอตรวจสอบจากไฟล์ชีต ระบบไม่สร้างบริษัทใหม่'],
-  ['รอตรวจ', 'ใบรับรองใหม่ที่บันทึกจากชีตนี้ รอการรับในรายการรอตรวจ TGO ยังไม่เข้าทะเบียนจนกว่าจะรับ'],
+  ['รอตรวจ', 'ใบรับรองใหม่ที่บันทึกจากชีตนี้ รอการรับในรายการรอตรวจก่อนเข้าระบบ ยังไม่เข้าทะเบียนจนกว่าจะรับ'],
 ];
 /** The description sheet: each column, whether it is required, its format and what it means, then the words the app uses. */
 function descSheet(): XSheet {
@@ -517,7 +517,7 @@ export const ACTION_TH: Record<CertAction, string> = {
   attached: 'ตรงกับใบที่รับจาก TGO แล้ว',
   updated: 'อัปเดตใบรับรอง',
   unchanged: 'ไม่เปลี่ยนแปลง',
-  queued: 'เข้ารอตรวจ TGO',
+  queued: 'รอตรวจก่อนเข้าระบบ',
   'already queued': 'อยู่ในรายการ TGO แล้ว',
   rejected: 'ข้ามแถว',
   refused: 'ต้องแก้ที่รายการ TGO',
@@ -814,7 +814,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
     }
     // a new certificate with no branch cell takes the branch named in the company's bracketed suffix (R4)
     plan.news.push({ rowNo: L.rowNo, f: { ...f, branch: f.branch || branchOfName(f.org) }, gid: r.co });
-    note(L, rowLog(L, 'queued', 'เข้ารอตรวจ TGO (เข้าทะเบียนเมื่อผู้ตรวจรับแล้ว)', r.co));
+    note(L, rowLog(L, 'queued', 'ส่งไปรายการรอตรวจก่อนเข้าระบบ (เข้าทะเบียนเมื่อผู้ตรวจรับแล้ว)', r.co));
   }
 
   // one e-mail decision per company, from all its rows at once (R8, v3): the sheet's new addresses are added to the company's own

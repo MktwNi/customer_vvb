@@ -7,7 +7,7 @@ import { SelField } from '../components/Select';
 import { TeamSyncCard } from '../components/TeamSync';
 import { RegistryXlsx } from '../components/RegistryXlsx';
 import { TgoFileCard } from '../components/TgoFileCard';
-import { TgoQueue, thenNext } from '../components/TgoQueue';
+import { TgoQueue, fromTop, thenNext } from '../components/TgoQueue';
 import { UpdFold, UpdSection } from '../components/UpdSection';
 import { Icon } from '../components/icons';
 import { canAcceptReview, missingFields, type ReviewRec } from '../lib/sheetReview';
@@ -99,10 +99,9 @@ export function SheetReview({ canEdit }: { canEdit: boolean }) {
   // a device-local company (ids from 900000) is not the team's, so a row cannot be attached to it (R16)
   const companies = e.B.companies.filter((c) => !isLocalId(c.id));
   const pages = Math.ceil(waiting.length / REVIEW_PAGE), at = Math.max(0, Math.min(page, pages - 1));
-  // the page turned to is read from its top
   const turn = (p: number) => {
     setPage(p);
-    requestAnimationFrame(() => document.getElementById('sheet-review')?.scrollIntoView({ block: 'start' }));
+    fromTop('sheet-review');
   };
   return (
     <UpdSection
@@ -115,7 +114,7 @@ export function SheetReview({ canEdit }: { canEdit: boolean }) {
           <span><span className="t-muted">ไม่รับ</span> {fmtN(rejected)} แถว</span>
         </span>
       }
-      more="แถวจากไฟล์ใบรับรอง CFO ที่บันทึกเข้าระบบไม่ได้ จะมาอยู่ที่นี่แทนที่จะถูกทิ้ง ได้แก่ หาบริษัทในระบบไม่พบ รหัส GCC ไม่พบหรือไม่ตรงกับชื่อ มีบริษัทชื่อเดียวกันหลายแห่ง หรือรหัส GCC ไม่ตรงกับบริษัทของใบรับรองที่มีอยู่แล้ว ระบบไม่สร้างบริษัทใหม่ให้ เลือกบริษัทที่มีอยู่แล้ว แล้วกด “รับ” ระบบจะบันทึกแถวนั้นให้บริษัทที่เลือก เหมือนแถวปกติของไฟล์ (ใบใหม่เข้ารอตรวจ TGO ใบที่มีอยู่แล้วแก้เฉพาะช่องที่มีค่าในชีต) กด “ไม่รับ” แล้วแถวนั้นจะไม่ถูกเพิ่มซ้ำจากไฟล์ใดอีก"
+      more="แถวจากไฟล์ใบรับรอง CFO ที่บันทึกเข้าระบบไม่ได้ จะมาอยู่ที่นี่แทนที่จะถูกทิ้ง ได้แก่ หาบริษัทในระบบไม่พบ รหัส GCC ไม่พบหรือไม่ตรงกับชื่อ มีบริษัทชื่อเดียวกันหลายแห่ง หรือรหัส GCC ไม่ตรงกับบริษัทของใบรับรองที่มีอยู่แล้ว ระบบไม่สร้างบริษัทใหม่ให้ เลือกบริษัทที่มีอยู่แล้ว แล้วกด “รับ” ระบบจะบันทึกแถวนั้นให้บริษัทที่เลือก เหมือนแถวปกติของไฟล์ (ใบใหม่ไปรอที่กล่อง “รอตรวจก่อนเข้าระบบ” ใบที่มีอยู่แล้วแก้เฉพาะช่องที่มีค่าในชีต) กด “ไม่รับ” แล้วแถวนั้นจะไม่ถูกเพิ่มซ้ำจากไฟล์ใดอีก"
     >
       <div role="status" aria-live="polite" className="t-meta upd-live">{msg}</div>
       {!canEdit && <span className="t-meta">บัญชีของคุณดูรายการนี้ได้อย่างเดียว การรับหรือไม่รับทำได้เฉพาะผู้ที่แก้ข้อมูลลูกค้าได้</span>}

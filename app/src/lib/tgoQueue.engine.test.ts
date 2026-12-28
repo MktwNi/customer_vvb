@@ -230,6 +230,7 @@ describe('which company a waiting certificate goes to', () => {
     return { ids, org: e.B.byId.get(ids[0])!.name };
   };
   const only = (e: GccEngine) => e.tgoRows('p')[0];
+  const co = (name: string) => ({ name, jur: '', prov: '', ind: '', biz: '', addr: '', phone: '', email: '', web: '', contact: '', note: '' });
   // one registry for them all, with an empty queue each time (making it takes a second)
   let made: GccEngine | undefined;
   const fresh = () => {
@@ -262,7 +263,6 @@ describe('which company a waiting certificate goes to', () => {
   });
   it('a name of one company goes to it, also where one side has the vowel อำ as two letters', () => {
     const e = fresh();
-    const co = (name: string) => ({ name, jur: '', prov: '', ind: '', biz: '', addr: '', phone: '', email: '', web: '', contact: '', note: '' });
     e.addCustomer(co('บริษัท น\u0E4D\u0E49\u0E32ใสทดสอบ จ\u0E4D\u0E32กัด'));
     const id = e.B.companies.find((c) => c.name.includes('ใสทดสอบ'))!.id;
     queuePulled(e, [item({ id: '99102', cert: 'TGO CFO FY27-912', org: 'บริษัท น้ำใสทดสอบ จำกัด (สำนักงานใหญ่)' })]);
@@ -293,22 +293,18 @@ describe('which company a waiting certificate goes to', () => {
     expect(e.approveTgo(['99104', '99105', '99106'], new Map([['99106', ids[0]]]))).toBe(1);
     expect(rids(e.tgoRows('p'))).toEqual(['99104', '99105']);
   });
+  it('a name under 3 characters is nobody\'s: the certificate makes its own company', () => {
+    const e = fresh();
+    e.addCustomer(co('AB'));
+    const abc = e.addCustomer(co('ABC'));
+    queuePulled(e, [item({ id: '99107', cert: 'TGO CFO FY27-917', org: 'AB' }), item({ id: '99108', cert: 'TGO CFO FY27-918', org: 'ABC' })]);
+    expect(e.tgoRows('p').map((r) => [r.gid, r.same])).toEqual([[null, []], [abc, []]]);
+  });
   it('how many wait, are accepted and were turned down is counted without making the lists', () => {
     const e = fresh();
     queuePulled(e, [SAME_CO, NEW_CO, NEW_CO_2, EXPIRED]);
     e.approveTgo(['99001', '99002']);
     e.rejectTgo(['88001']);
     expect(e.tgoCount()).toEqual({ p: 1, a: 2, r: 1 });
-  });
-});
-
-describe('name keys', () => {
-  it('byNorm skips names under 3 characters, like the duplicate check does', () => {
-    const e = engine();
-    const co = (name: string) => ({ name, jur: '', prov: '', ind: '', biz: '', addr: '', phone: '', email: '', web: '', contact: '', note: '' });
-    e.addCustomer(co('AB'));
-    e.addCustomer(co('ABC'));
-    expect(e.byNorm.has('ab')).toBe(false);
-    expect(e.byNorm.has('abc')).toBe(true);
   });
 });

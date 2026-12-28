@@ -16,7 +16,7 @@ import { xlsxBytes, type XSheet } from '../lib/xlsx';
 
 const logRow = (over: Partial<CertLogEntry>): CertLogEntry => ({
   row: 2, action: 'queued', co: 1e12 + 1, gcc: 'NEW-1', company: 'บริษัท ทดสอบ จำกัด', cert: 'SYN-1', changes: [],
-  email: { action: 'none', from: '', to: '' }, msg: 'เข้ารอตรวจ TGO (เข้าทะเบียนเมื่อผู้ตรวจรับแล้ว)', ...over,
+  email: { action: 'none', from: '', to: '' }, msg: 'ส่งไปรายการรอตรวจก่อนเข้าระบบ (เข้าทะเบียนเมื่อผู้ตรวจรับแล้ว)', ...over,
 });
 
 describe('the change report of a certificate-sheet save', () => {
@@ -42,7 +42,7 @@ describe('the change report of a certificate-sheet save', () => {
     const log = Array.from({ length: 60 }, (_, i) => logRow({ row: i + 2, cert: `SYN-${i}`, company: `บริษัท ทดสอบ ${i} จำกัด` }));
     const h = renderToStaticMarkup(<ChangeReport log={log} warnings={[]} />);
     expect((h.match(/role="listitem"/g) || []).length).toBe(60);
-    expect(h).toContain('แถว 61 | เข้ารอตรวจ TGO');
+    expect(h).toContain('แถว 61 | รอตรวจก่อนเข้าระบบ');
     expect(h).toContain('ทุกแถวของชีต 60 แถว');
     expect(h).toContain('max-height:360px;overflow:auto');
     expect(h).not.toContain('และอีก');

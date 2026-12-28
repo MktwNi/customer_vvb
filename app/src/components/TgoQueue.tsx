@@ -39,6 +39,15 @@ export async function thenNext(list: string, btn: HTMLElement, run: () => void |
   });
 }
 
+/** A list's page turned: it is read from its top, and the keyboard is there. */
+export function fromTop(id: string) {
+  requestAnimationFrame(() => {
+    const el = document.getElementById(id);
+    el?.scrollIntoView({ block: 'start' });
+    el?.focus({ preventScroll: true });
+  });
+}
+
 /** A decision on `rids`, certificates of `cos`; `name`: what they are called when they are one, or one company's. `btn`: what asked. */
 interface Act { kind: 'a' | 'r'; cos: QCo[]; rids: string[]; name: string; btn: HTMLElement }
 
@@ -116,15 +125,10 @@ export function TgoQueue({ canEdit }: { canEdit: boolean }) {
     setAsk({ ...ask, busy: true });
     requestAnimationFrame(() => setTimeout(() => (setAsk(null), decide(ask.act))));
   };
-  // the page turned to is read from its top
   const turn = (kind: Kind, p: number) => {
     touch();
     setPage({ ...page, [kind]: p });
-    requestAnimationFrame(() => {
-      const el = document.getElementById('tq-' + kind);
-      el?.scrollIntoView({ block: 'start' });
-      el?.focus({ preventScroll: true });
-    });
+    fromTop('tq-' + kind);
   };
 
   const group = (g: QGroup) => {

@@ -236,7 +236,6 @@ export class GccEngine {
   // ---- derived
   B!: Built;
   certsBy = new Map<number, Cert[]>();
-  byNorm = new Map<string, number>();
   /** The companies the team shares by name (orgKey), all of a name several have; one of this device only is not among them */
   private named = new Map<string, number[]>();
   /** The same by the name a sheet's rows are matched on (importNameKey), made when a row first asks for it */
@@ -637,18 +636,15 @@ export class GccEngine {
       a.push(ct);
       this.certsBy.set(ct.gid, a);
     });
-    this.byNorm = new Map();
     this.named = new Map();
     this.namedSheet = null;
     B.companies.forEach((c) => {
-      const k = norm(c.name);
+      const k = orgKey(c.name);
       // names under 3 characters are not matched (build's duplicate check skips them too)
-      if (k.length < 3) return;
-      if (!this.byNorm.has(k)) this.byNorm.set(k, c.id);
-      if (isLocalId(c.id)) return;
-      const j = joinAm(c.name) === c.name ? k : orgKey(c.name), same = this.named.get(j);
+      if (k.length < 3 || isLocalId(c.id)) return;
+      const same = this.named.get(k);
       if (same) same.push(c.id);
-      else this.named.set(j, [c.id]);
+      else this.named.set(k, [c.id]);
     });
     // held certificates and every queue row (waiting, accepted or rejected): a file never adds them again
     const queued = Object.values(this.tgo);
