@@ -118,7 +118,7 @@ describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by 
   };
   it('sends nobody to the pull, nor to a button or a box by its old name', () => {
     const all = [...HELP_TOPICS.map((x) => words(x.id)), ...HELP_FAQ.map((f) => f.q + ' ' + f.a)].join(' ');
-    for (const gone of ['ดึงใบรับรอง', 'ดึงข้อมูลล่าสุดตอนนี้', 'รอบอัปเดตอัตโนมัติ', 'ลิงก์ข้อมูล', 'นำเข้าใบรับรอง CFO จากไฟล์ Excel', '“เลือกไฟล์ .xlsx”', 'ครั้งละ 40', 'กดดึงในเครื่อง', 'ป้าย “ทีม”'])
+    for (const gone of ['ดึงใบรับรอง', 'ดึงข้อมูลล่าสุดตอนนี้', 'รอบอัปเดตอัตโนมัติ', 'ลิงก์ข้อมูล', 'นำเข้าใบรับรอง CFO จากไฟล์ Excel', '“เลือกไฟล์ .xlsx”', 'ครั้งละ 40', 'กดดึงในเครื่อง', 'ป้าย “ทีม”', 'รายการ TGO'])
       expect(all.includes(gone), gone).toBe(false);
   });
   it('has an article for each way in and one for what waits, in the page\'s own names', () => {

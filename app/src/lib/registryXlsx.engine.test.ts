@@ -110,7 +110,7 @@ describe('a sheet certificate waits in the TGO review queue', () => {
     expect(e.rejectTgo([rid])).toBe(1);
     expect(e.B.certs.some((c) => c.cert === 'REV-1')).toBe(false);
     expect(e.B.companies.filter((c) => c.name === newCert().org)).toHaveLength(1);
-    expect(await e.applyCertRows([row(newCert())], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(newCert())], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(e.tgoRows('p')).toHaveLength(0);
     expect(e.tgoRows('r').map((r) => r.rec.cert)).toEqual(['REV-1']);
   });
@@ -123,7 +123,7 @@ describe('a sheet certificate waits in the TGO review queue', () => {
     // the sheet carries the waiting row's values: a row that changes a queued certificate is refused, not counted as waiting
     const sameInSheet = newCert({ cert: 'REV-2', org: 'บริษัท ทดสอบซ้ำ จำกัด', webId: '99010', branch: '', addr: '1 ถนนทดสอบ', prov: 'ชลบุรี', ind: 'การผลิต', size: 'SME', ap: '2026-02-01', ex: '2027-01-31', s1: 1, s2: 0, s3: 0, fy: 'FY27' });
     expect(e.certPlan([row(sameInSheet)]).waiting.map((w) => w.st)).toEqual(['p']);
-    expect(await e.applyCertRows([row(sameInSheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(sameInSheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(waitingCerts(e)).toEqual(['REV-2']);
     // the sheet first: a daily file with the same certificate (no TGO id in the sheet) adds nothing
     const f = engine();

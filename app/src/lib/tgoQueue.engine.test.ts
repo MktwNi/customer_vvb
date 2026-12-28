@@ -208,6 +208,15 @@ describe('the review queue', () => {
     expect(e.B.certs.find((c) => c.cert === 'TGO CFO FY25-5')!.gid).toBe(r.gid);
   });
 
+  it('a legacy certificate whose name several companies have waits for a person to say which', () => {
+    const e = engine(), by = new Map<string, number[]>();
+    e.B.companies.forEach((c) => by.set(norm(c.name), [...(by.get(norm(c.name)) ?? []), c.id]));
+    const ids = [...by.entries()].find(([k, v]) => k.length >= 3 && v.length === 2)![1], org = e.B.byId.get(ids[0])!.name;
+    e.adoptLegacyCerts([{ cert: 'TGO CFO FY25-8', org, webId: '55003', ap: '2025-07-01', ex: '2026-06-30' }]);
+    e.rebuild();
+    expect(e.tgoRows('p').map((r) => [r.rid, r.gid, r.same])).toEqual([['55003', null, ids]]);
+  });
+
   it('two legacy certificates with one web id are both adopted: the second under its number and organisation, not dropped', () => {
     const e = engine();
     const leg = (cert: string, org: string) => ({
@@ -293,12 +302,46 @@ describe('which company a waiting certificate goes to', () => {
     expect(e.approveTgo(['99104', '99105', '99106'], new Map([['99106', ids[0]]]))).toBe(1);
     expect(rids(e.tgoRows('p'))).toEqual(['99104', '99105']);
   });
-  it('a name under 3 characters is nobody\'s: the certificate makes its own company', () => {
+  it('one a person sent to a company waits when its name is not that company\'s any more, also when one other is left', () => {
+    const e = fresh(), name = 'บริษัท ชื่อซ้ำทดสอบ จำกัด';
+    const [a, b] = [e.addCustomer(co(name)), e.addCustomer(co(name))];
+    queuePulled(e, [item({ id: '99109', cert: 'TGO CFO FY27-919', org: name })]);
+    expect([only(e).gid, new Set(only(e).same)]).toEqual([null, new Set([a, b])]);
+    e.updateCustomer(b, { name: 'บริษัท เปลี่ยนชื่อแล้ว จำกัด' });
+    expect(only(e)).toMatchObject({ gid: a, same: [] });
+    const before = e.B.companies.length;
+    expect(e.approveTgo(['99109'], new Map([['99109', b]]))).toBe(0);
+    e.updateCustomer(a, { name: 'บริษัท เปลี่ยนชื่ออีกแห่ง จำกัด' });
+    expect(e.approveTgo(['99109'], new Map([['99109', b]]))).toBe(0);
+    expect([e.tgo['99109'].st, e.B.companies.length]).toEqual(['p', before]);
+  });
+  it('a short name is a name like any other: the company its first certificate made gets the next one', () => {
     const e = fresh();
-    e.addCustomer(co('AB'));
-    const abc = e.addCustomer(co('ABC'));
-    queuePulled(e, [item({ id: '99107', cert: 'TGO CFO FY27-917', org: 'AB' }), item({ id: '99108', cert: 'TGO CFO FY27-918', org: 'ABC' })]);
-    expect(e.tgoRows('p').map((r) => [r.gid, r.same])).toEqual([[null, []], [abc, []]]);
+    const of = (rid: string) => item({ id: rid, cert: 'TGO CFO FY27-' + rid, org: 'บริษัท ที จำกัด' });
+    queuePulled(e, [of('99107')]);
+    expect(only(e)).toMatchObject({ gid: null, same: [], lost: false });
+    expect(e.approveTgo(['99107'])).toBe(1);
+    queuePulled(e, [of('99108')]);
+    expect(only(e)).toMatchObject({ gid: e.tgo['99107'].gid, same: [], lost: false });
+  });
+  it('a very long name is kept whole, so the company it made is found by the next one (TGO has one of 237 characters)', () => {
+    const e = fresh(), org = `บริษัท กลุ่มทดสอบ จำกัด (${Array.from({ length: 7 }, (_, i) => `บริษัท ในกลุ่มทดสอบลำดับที่ ${i} จำกัด`).join(', ')})`;
+    expect(org.length).toBeGreaterThan(237);
+    const of = (rid: string) => item({ id: rid, cert: 'TGO CFO FY27-' + rid, org });
+    queuePulled(e, [of('99110')]);
+    e.approveTgo(['99110']);
+    queuePulled(e, [of('99111')]);
+    expect(only(e)).toMatchObject({ gid: e.tgo['99110'].gid, same: [], lost: false });
+  });
+  it('two names with nothing in them but the kind of company make two companies, and are not taken for one the registry has', () => {
+    const e = fresh(), none = 'ห้างหุ้นส่วน จำกัด';
+    expect(e.B.companies.some((c) => c.name === none)).toBe(true);
+    queuePulled(e, [item({ id: '99114', cert: 'TGO CFO FY27-924', org: none })]);
+    expect(only(e)).toMatchObject({ gid: null, same: [] });
+    e.rejectTgo(['99114']);
+    queuePulled(e, [item({ id: '99112', cert: 'TGO CFO FY27-922', org: 'บริษัท จำกัด' }), item({ id: '99113', cert: 'TGO CFO FY27-923', org: '(บจก.)' })]);
+    expect(e.approveTgo(['99112', '99113'])).toBe(2);
+    expect(['99112', '99113'].map((rid) => e.company(e.tgo[rid].gid!)!.name)).toEqual(['บริษัท จำกัด', '(บจก.)']);
   });
   it('how many wait, are accepted and were turned down is counted without making the lists', () => {
     const e = fresh();

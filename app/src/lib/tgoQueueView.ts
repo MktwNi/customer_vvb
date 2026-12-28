@@ -1,4 +1,4 @@
-import { joinAm, norm } from './core';
+import { joinAm, orgKey } from './core';
 import { fmtN, gccCode } from './format';
 import { certFaults, provName, type TgoRow } from './tgoSync';
 
@@ -39,7 +39,7 @@ const plain = (s: string) => joinAm(s).toLowerCase().replace(/\s+/g, '');
 /** What makes certificates one line: they go the same way when accepted, to one company, to one of the same several, to a new one of
  *  that name, or nowhere yet. */
 const keyOf = ({ gid, same, lost, rec: { org } }: QRow) =>
-  gid != null ? 'c' + gid : same.length ? 's' + same.join() : (lost ? 'l' : 'n') + (norm(joinAm(org)) || org);
+  gid != null ? 'c' + gid : same.length ? 's' + same.join() : (lost ? 'l' : 'n') + orgKey(org);
 
 /** The waiting certificates (in the order given) by company, and the companies by what accepting them does. A company is one line,
  *  however its certificates write its name, and in one group: with one certificate to look at, all of them are there. */
@@ -55,7 +55,7 @@ export function queueGroups(rows: QRow[]): QGroup[] {
     const { gid, same, lost, rec: { org } } = of[0], provs = uniq(of.map((r) => provName(r.rec.changwat || r.rec.prov)).filter(Boolean));
     const co: QCo = {
       key, org, rows: of, gid, same, lost, provs, faults: uniq(of.flatMap((r) => certFaults(r.rec))),
-      text: [gid != null ? gccCode(gid) : '', ...provs, ...of.flatMap((r) => [r.rec.org, r.rec.cert, r.rec.prov])].map(plain).join('\n'),
+      text: [...(gid != null ? [gid] : same).map(gccCode), ...provs, ...of.flatMap((r) => [r.rec.org, r.rec.cert, r.rec.prov])].map(plain).join('\n'),
     };
     const g = groups[co.faults.length || co.same.length || co.lost ? 2 : gid != null ? 0 : 1];
     g.cos.push(co);
@@ -64,16 +64,36 @@ export function queueGroups(rows: QRow[]): QGroup[] {
   return groups.filter((g) => g.cos.length);
 }
 
-/** A company's grey line: what there is to look at, else where its certificates go and its province. `to`: the company a person
- *  chose of those that have its name. */
-export function midText(co: QCo, to?: number): string {
-  const look = [...co.faults];
-  if (co.same.length) look.push(to != null ? `เข้า ${gccCode(to)}` : `ชื่อตรงกับ ${fmtN(co.same.length)} บริษัท`);
-  if (co.lost) look.push('ไม่พบบริษัทนี้ในทะเบียน');
-  if (look.length) return look.join(' | ');
+/** What a person said of the certificates whose name several companies have: the company each goes to, by certificate. */
+export type Chosen = ReadonlyMap<string, number>;
+/** The company of the registry a certificate goes to when it is accepted now; null: a new one is made, or nobody has said which yet. */
+export const goesTo = (r: QRow, to: Chosen): number | null => r.gid ?? r.same.find((id) => id === to.get(r.rid)) ?? null;
+
+/** Where a company's certificates go, in words; '' for a new one when that is all there is to say (its group says so). */
+export function whereTo(co: QCo, to: Chosen = new Map()): string {
+  if (co.gid != null) return gccCode(co.gid);
+  if (co.lost) return 'ไม่พบบริษัทนี้ในทะเบียน';
+  if (!co.same.length) return co.faults.length ? 'บริษัทใหม่' : '';
+  const ids = uniq(co.rows.map((r) => goesTo(r, to)));
+  if (ids.includes(null)) return `ชื่อตรงกับ ${fmtN(co.same.length)} บริษัท`;
+  return 'เข้า ' + (ids.length === 1 ? gccCode(ids[0]!) : `${fmtN(ids.length)} บริษัท`);
+}
+/** A company's grey line: what its certificates lack, where they go, and the province. */
+export function midText(co: QCo, to?: Chosen): string {
   const [first, ...rest] = co.provs;
   const prov = !first ? 'ไม่ระบุจังหวัด' : first + (rest.length ? ` และอีก ${fmtN(rest.length)} จังหวัด` : '');
-  return co.gid != null ? `${gccCode(co.gid)} | ${prov}` : prov;
+  return [...co.faults, whereTo(co, to), prov].filter(Boolean).join(' | ');
+}
+/** A company's certificates in the parts a person is asked about: those whose name several companies have by the address on them
+ *  (each can be another of the companies), any others in one. */
+export function byAddress(co: QCo): { addr: string; rows: QRow[] }[] {
+  const parts = new Map<string, { addr: string; rows: QRow[] }>();
+  co.rows.forEach((r) => {
+    const addr = (co.same.length && r.rec.addr) || '', part = parts.get(plain(addr));
+    if (part) part.rows.push(r);
+    else parts.set(plain(addr), { addr, rows: [r] });
+  });
+  return [...parts.values()];
 }
 
 /* ---------- finding and picking ---------- */
@@ -93,81 +113,93 @@ export function tickOf(co: QCo, picked: ReadonlySet<string>): boolean | 'mixed' 
   const n = co.rows.filter((r) => picked.has(r.rid)).length;
   return n === co.rows.length || (n > 0 && 'mixed');
 }
+/** The tick for all of the companies listed. */
+export function ticksOf(cos: QCo[], picked: ReadonlySet<string>): boolean | 'mixed' {
+  const ticks = cos.map((c) => tickOf(c, picked));
+  return ticks.some(Boolean) && (ticks.every((t) => t === true) || 'mixed');
+}
 /** What is picked in a group: the certificates still waiting there, and their companies. */
 export function pickedIn(g: QGroup, picked: ReadonlySet<string>): { cos: QCo[]; rids: string[] } {
   const cos = g.cos.filter((c) => tickOf(c, picked));
   return { cos, rids: cos.flatMap((c) => c.rows.map((r) => r.rid).filter((id) => picked.has(id))) };
 }
-/** The companies that can be accepted, those that wait for a person to say which of the companies with their name it is (`to`: said
- *  so far, by the line's key), and those whose company was not found. */
-export function ready(cos: QCo[], to: ReadonlyMap<string, number>): { go: QCo[]; unset: QCo[]; lost: QCo[] } {
-  const out = { go: [] as QCo[], unset: [] as QCo[], lost: [] as QCo[] };
-  cos.forEach((c) => out[c.lost ? 'lost' : c.same.length && !to.has(c.key) ? 'unset' : 'go'].push(c));
-  return out;
-}
 
 /* ---------- a decision ---------- */
 
-/** Whether a decision asks first. Accepting does when a company of it is not in front of the person (`seen`: the lines on the page
- *  now); turning down does for more than one certificate, as none of them comes back. */
-export const asksFirst = (kind: 'a' | 'r', cos: QCo[], n: number, seen: ReadonlySet<string>) => (kind === 'a' ? cos.some((c) => !seen.has(c.key)) : n > 1);
+const NOT_FOUND = 'ไม่พบบริษัทในทะเบียน';
 
-/** What accepting takes in: `n` certificates, `bad` of them lacking something, to `have` companies of the registry and `fresh` new
- *  ones; `unset` and `lost` companies stay (ready). */
-export interface AskA { n: number; have: number; fresh: number; unset: number; lost: number; bad: number }
-export interface AskR { n: number; cos: number }
-/** The question before a decision. */
-export function askWords(kind: 'a', d: AskA): { title: string; body: string[]; ok: string };
-export function askWords(kind: 'r', d: AskR): { title: string; body: string[]; ok: string };
-export function askWords(kind: 'a' | 'r', d: AskA | AskR) {
-  const n = `${fmtN(d.n)} ใบ`;
-  if (kind === 'r') return { title: `ไม่รับ ${n} จาก ${fmtN((d as AskR).cos)} บริษัท`, body: ['ใบที่ไม่รับจะไม่เข้าทะเบียน และไม่กลับมาในรายการรอตรวจอีก แม้อยู่ในไฟล์ใหม่'], ok: `ไม่รับ ${n}` };
-  const { have, fresh, unset, lost, bad } = d as AskA;
-  const stay = (n: number, why: string) => n && `อีก ${fmtN(n)} บริษัทจะยังรอตรวจอยู่ เพราะ${why}`;
-  const goes = ['ใบรับรองเข้าทะเบียน', have && `ไปอยู่กับบริษัทเดิม ${fmtN(have)} บริษัท`, fresh && `และระบบสร้างบริษัทใหม่ ${fmtN(fresh)} บริษัทให้ทั้งทีม`];
+/** The certificates that can be accepted, those that wait for a person to say which of the companies with their name it is, and those
+ *  whose company was not found. */
+export function ready(rows: QRow[], to: Chosen): { go: QRow[]; unset: QRow[]; lost: QRow[] } {
+  const out = { go: [] as QRow[], unset: [] as QRow[], lost: [] as QRow[] };
+  rows.forEach((r) => out[r.lost ? 'lost' : r.same.length && goesTo(r, to) == null ? 'unset' : 'go'].push(r));
+  return out;
+}
+
+/** Whether a decision on certificates asks first: when one of them is not in front of the person (`seen`: those of the companies on
+ *  the page now), and when more than one is turned down, as none of them comes back. */
+export const asksFirst = (kind: 'a' | 'r', rids: string[], seen: ReadonlySet<string>) => (kind === 'r' && rids.length > 1) || rids.some((id) => !seen.has(id));
+
+/** What a decision on certificates comes to: `n` are decided, of `cos` companies; accepted, they go into `have` companies of the registry
+ *  and `fresh` new ones, `bad` of them lacking something. `unset` and `lost` stay (ready). */
+export interface Sum { n: number; cos: number; have: number; fresh: number; bad: number; unset: number; lost: number }
+/** That of certificates as they stand now; `go`: the ones it decides. */
+export function weigh(kind: 'a' | 'r', rows: QRow[], to: Chosen): Sum & { go: QRow[] } {
+  const { go, unset, lost } = kind === 'a' ? ready(rows, to) : { go: rows, unset: [], lost: [] };
   return {
-    title: `รับใบรับรอง ${n}`,
+    go, n: go.length, unset: unset.length, lost: lost.length, cos: uniq(go.map(keyOf)).length,
+    have: uniq(go.map((r) => goesTo(r, to))).filter((id) => id != null).length, fresh: uniq(go.filter((r) => goesTo(r, to) == null).map(keyOf)).length,
+    bad: go.filter((r) => certFaults(r.rec).length).length,
+  };
+}
+/** The question before a decision; `name`: the certificates' company when they are of one. With none left to decide it says why, and has
+ *  nothing to press (`ok`: the button). */
+export function askWords(kind: 'a' | 'r', d: Sum, name = ''): { title: string; body: string[]; ok: string } {
+  const n = `${fmtN(d.n)} ใบ`, of = name && ` ของ ${name}`;
+  const stay = (k: number, why: string) => k > 0 && `${d.n ? 'อีก ' : ''}${fmtN(k)} ใบจะยังรอตรวจอยู่ เพราะ${why}`;
+  const stays = [stay(d.unset, 'ยังไม่ได้เลือกว่าเข้าบริษัทไหน'), stay(d.lost, NOT_FOUND)].filter((s): s is string => !!s);
+  if (!d.n) return { title: stays.length ? 'ยังรับใบเหล่านี้ไม่ได้' : 'มีคนตัดสินใบเหล่านี้ไปแล้ว', body: stays, ok: '' };
+  if (kind === 'r') return { title: `ไม่รับ ${n}${of || ` จาก ${fmtN(d.cos)} บริษัท`}`, body: ['ใบที่ไม่รับจะไม่เข้าทะเบียน และไม่กลับมาในรายการรอตรวจอีก แม้อยู่ในไฟล์ใหม่'], ok: `ไม่รับ ${n}` };
+  const goes = ['ใบรับรองเข้าทะเบียน', d.have && `ไปอยู่กับบริษัทเดิม ${fmtN(d.have)} บริษัท`, d.fresh && `และระบบสร้างบริษัทใหม่ ${fmtN(d.fresh)} บริษัทให้ทั้งทีม`];
+  return {
+    title: `รับใบรับรอง ${n}${of}`,
     body: [
-      goes.filter(Boolean).join(' '),
-      bad && `ในจำนวนนี้มี ${fmtN(bad)} ใบที่ข้อมูลไม่ครบ`,
-      stay(unset, 'ยังไม่ได้เลือกว่าเข้าบริษัทไหน'),
-      stay(lost, 'ไม่พบบริษัทในทะเบียน'),
+      goes.filter(Boolean).join(' '), ...(d.bad ? [`ในจำนวนนี้มี ${fmtN(d.bad)} ใบที่ข้อมูลไม่ครบ`] : []), ...stays,
       'รับแล้วย้อนกลับไม่ได้ ถ้ายังไม่แน่ใจ กดยกเลิกแล้วเปิดดูรายชื่อก่อน',
-    ].filter((s): s is string => !!s),
+    ],
     ok: `รับ ${n}`,
   };
 }
-
-/** The row the keyboard goes to after a decision: the next one down the list that is there now, else the one before; null with none
- *  left. `before`: the page's rows as they were, `after`: as they are (what comes up from the next page, or came in meanwhile, is
- *  in it). */
-export function nextInQueue(before: string[], gone: string[], after: string[]): string | null {
-  const from = before.findIndex((id) => gone.includes(id));
+/** The row the keyboard goes to after a decision: the next one down the list that is there now, else the one before; after all of a
+ *  page, the top of the page there now; null with none left. `before`: the page's rows as they were, `after`: as they are (what
+ *  comes up from the next page, or came in meanwhile, is in it). */
+export function nextInQueue(before: string[], after: string[]): string | null {
+  const there = new Set(after), from = before.findIndex((id) => !there.has(id));
   for (let i = from - 1; i >= 0; i--) {
     const at = after.indexOf(before[i]);
     if (at >= 0) return after[at + 1] ?? after[at];
   }
-  // none above it: the first; a page left empty shows the page before it, so its last
-  return (before.some((id) => after.includes(id)) ? after[0] : after[after.length - 1]) ?? null;
+  return after[0] ?? null;
 }
 
-/** What a decision did, and what is left, so two in a row never read the same. `n` of the `of` certificates asked for were decided, of
- *  `cos` companies, and `made` companies were made; still waiting: `stuck`, whose company was not found, and `unset`, with a name
- *  several companies have. `name`: the certificate, or the company of several; '' when they are of several companies. */
-export interface Did { kind: 'a' | 'r'; n: number; of: number; cos: number; made: number; stuck: number; unset: number; name: string; left: number }
+/** What a decision did: `n` certificates of `cos` companies, and `made` companies were made. Of the others asked for, a teammate had
+ *  decided `gone` before it, and `lost` and `unset` still wait (ready). `cert`: the certificate, when it was one's own button;
+ *  `name`: the company, when they are of one. `left`: how many wait now. */
+export interface Did { kind: 'a' | 'r'; n: number; cos: number; made: number; gone: number; lost: number; unset: number; cert: string; name: string; left: number }
 export function decidedText(d: Did): string {
-  const what = (n: number, of = '') => (d.of === 1 ? d.name : `${fmtN(n)} ใบ${d.name ? `ของ ${d.name}` : of}`);
-  const why = 'เพราะไม่พบบริษัทของใบในทะเบียน';
-  const did: string[] = [];
-  if (d.n) {
-    did.push(`${d.kind === 'a' ? 'รับแล้ว' : 'ไม่รับแล้ว'} ${what(d.n, ` จาก ${fmtN(d.cos)} บริษัท`)}`);
-    if (d.made) did.push(`สร้างบริษัทใหม่ ${fmtN(d.made)} บริษัท`);
-    if (d.stuck) did.push(`อีก ${fmtN(d.stuck)} ใบรับไม่ได้ ${why}`);
-    if (d.unset) did.push(`อีก ${fmtN(d.unset)} ใบต้องเลือกก่อนว่าเข้าบริษัทไหน`);
-  } else {
-    if (d.stuck) did.push(`รับ ${what(d.stuck)} ไม่ได้ ${why}`);
-    if (d.unset) did.push(`เลือกก่อนว่า ${what(d.unset)} เข้าบริษัทไหน แล้วกดรับอีกครั้ง`);
-    if (!did.length) did.push(`${what(d.of)} มีคนตัดสินไปแล้ว`);
-  }
-  return [...did, d.left ? `เหลือรอตรวจ ${fmtN(d.left)} ใบ` : 'ไม่มีใบที่รอตรวจแล้ว'].join(' | ');
+  const what = (n: number, of = '') => d.cert || `${fmtN(n)} ใบ${d.name ? `ของ ${d.name}` : of}`;
+  const did = d.n
+    ? [
+        `${d.kind === 'a' ? 'รับแล้ว' : 'ไม่รับแล้ว'} ${what(d.n, ` จาก ${fmtN(d.cos)} บริษัท`)}`,
+        d.made && `สร้างบริษัทใหม่ ${fmtN(d.made)} บริษัท`,
+        d.gone && `อีก ${fmtN(d.gone)} ใบมีคนตัดสินไปแล้ว`,
+        d.lost && `อีก ${fmtN(d.lost)} ใบรับไม่ได้ เพราะ${NOT_FOUND}`,
+        d.unset && `อีก ${fmtN(d.unset)} ใบต้องเลือกก่อนว่าเข้าบริษัทไหน`,
+      ]
+    : [
+        d.gone && `${what(d.gone)} มีคนตัดสินไปแล้ว`,
+        d.lost && `รับ ${what(d.lost)} ไม่ได้ เพราะ${NOT_FOUND}`,
+        d.unset && `เลือกก่อนว่า ${what(d.unset)} เข้าบริษัทไหน แล้วกดรับอีกครั้ง`,
+      ];
+  return [...did, d.left ? `เหลือรอตรวจ ${fmtN(d.left)} ใบ` : 'ไม่มีใบที่รอตรวจแล้ว'].filter(Boolean).join(' | ');
 }

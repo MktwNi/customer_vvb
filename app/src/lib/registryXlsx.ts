@@ -125,7 +125,7 @@ const isKnownHead = (h: string) => {
 };
 
 /** Why a sheet row is not applied as an ordinary import row (the change report's messages). */
-export const TGO_EDIT_REFUSED = 'ใบนี้อยู่ในรายการ TGO แล้ว แก้จากไฟล์นี้ไม่ได้ ไม่บันทึกแถวนี้ | ใบที่ยังรอตรวจให้รับหรือไม่รับที่กล่อง “รอตรวจก่อนเข้าระบบ” ก่อน ใบที่รับเข้าทะเบียนแล้วให้แจ้งผู้ดูแลทะเบียนเพื่อแก้ใบนั้น';
+export const TGO_EDIT_REFUSED = 'ใบนี้มาทางรายการรอตรวจก่อนเข้าระบบ แก้จากไฟล์นี้ไม่ได้ ไม่บันทึกแถวนี้ | ใบที่ยังรอตรวจให้รับหรือไม่รับที่กล่อง “รอตรวจก่อนเข้าระบบ” ก่อน ใบที่รับเข้าทะเบียนแล้วให้แจ้งผู้ดูแลทะเบียนเพื่อแก้ใบนั้น';
 /** The template's example row (R11): skipped on a save. */
 const EXAMPLE_CERT = 'CFO-EXAMPLE-0001';
 /** The status of the e-mail search that makes a row's e-mail count (R8). */
@@ -518,12 +518,12 @@ export const ACTION_TH: Record<CertAction, string> = {
   updated: 'อัปเดตใบรับรอง',
   unchanged: 'ไม่เปลี่ยนแปลง',
   queued: 'รอตรวจก่อนเข้าระบบ',
-  'already queued': 'อยู่ในรายการ TGO แล้ว',
+  'already queued': 'อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว',
   rejected: 'ข้ามแถว',
-  refused: 'ต้องแก้ที่รายการ TGO',
+  refused: 'แก้จากไฟล์นี้ไม่ได้',
   error: 'ข้อผิดพลาด',
-  review: 'รอตรวจสอบ',
-  'already in review': 'อยู่ในรายการรอตรวจสอบแล้ว',
+  review: 'รอตรวจสอบจากไฟล์ชีต',
+  'already in review': 'อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว',
   'declined before': 'ถูกปฏิเสธไว้แล้ว',
 };
 /** An e-mail decision for a row's company (R8, v3): filled (the sheet brings an address the company does not hold: the company's
@@ -721,7 +721,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
     // an accept (ctx.force) decides its own record, which is waiting: that record is not a duplicate of the row
     const known = ctx.force == null ? ctx.review(id) : undefined;
     const dup = reviewIds.has(id) ? 'already in review' : known === 'p' ? 'already in review' : known === 'r' ? 'declined before' : undefined;
-    if (dup === 'already in review') return note(L, rowLog(L, dup, 'อยู่ในรายการรอตรวจสอบแล้ว ไม่เพิ่มซ้ำ', co));
+    if (dup === 'already in review') return note(L, rowLog(L, dup, 'อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว ไม่เพิ่มซ้ำ', co));
     if (dup === 'declined before') return note(L, rowLog(L, dup, 'ถูกปฏิเสธไว้แล้ว ไม่เพิ่มซ้ำ', co));
     reviewIds.set(id, L.rowNo);
     plan.reviews.push({ rowNo: L.rowNo, reason, line: L });
@@ -773,7 +773,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
       const fields = changedFields(f, h.f);
       if (!fields.length) {
         plan.same++;
-        note(L, rowLog(L, h.origin === 'tgo' ? 'attached' : 'unchanged', h.origin === 'tgo' ? 'ตรงกับใบที่รับจากรายการ TGO แล้ว ไม่เปลี่ยน' : 'ตรงกับทะเบียนแล้ว ไม่มีการเปลี่ยนแปลง', hco));
+        note(L, rowLog(L, h.origin === 'tgo' ? 'attached' : 'unchanged', h.origin === 'tgo' ? 'ตรงกับใบที่รับเข้าทะเบียนแล้ว ไม่เปลี่ยน' : 'ตรงกับทะเบียนแล้ว ไม่มีการเปลี่ยนแปลง', hco));
         continue;
       }
       const changes = diffFields(f, h.f);
@@ -796,7 +796,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
       } else if (changedFields(f, q.f).length) {
         note(L, rowLog(L, 'refused', TGO_EDIT_REFUSED, co, diffFields(f, q.f)));
       } else {
-        note(L, rowLog(L, 'already queued', 'อยู่ในรายการ TGO แล้ว ไม่เพิ่มซ้ำ', co));
+        note(L, rowLog(L, 'already queued', 'อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ', co));
       }
       continue;
     }

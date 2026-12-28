@@ -24,6 +24,12 @@ export const norm = (s: unknown) =>
     .replace(/\((สำนักงานใหญ่|สาขา[^)]*|\d{5}[^)]*|มหาชน)\)/g, '')
     .replace(/บริษัท|บจก\.?|บมจ\.?|จำกัด|มหาชน|ห้างหุ้นส่วน|หจก\.?|สามัญ|นิติบุคคล|\(|\)|\.|,|\s+/g, '')
     .toLowerCase();
+/** The name an organisation of TGO's lists and a company are one by: norm's key, with "อำ" read as one letter however it was typed; a
+ *  name with nothing in it but the kind of company is itself. */
+export const orgKey = (s: string) => {
+  const t = joinAm(s.trim());
+  return norm(t) || t;
+};
 /** Phone keys: first 9 digits of each "|"-separated number. */
 export const phones = (s: unknown) =>
   String(s || '').split('|').map((x) => x.replace(/\D/g, '').slice(0, 9)).filter((x) => x.length >= 8);

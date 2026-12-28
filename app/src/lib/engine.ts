@@ -15,7 +15,7 @@ import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, Task, TaskForm, TaskType,
 } from './types';
-import { allDetails, build, dataUrl, setPriv, fixName, getDetail, joinAm, loadBase, norm, parseXlsx, readXlsxRows, siteBase, status, type ParsedUpload } from './core';
+import { allDetails, build, dataUrl, setPriv, fixName, getDetail, loadBase, norm, orgKey, parseXlsx, readXlsxRows, siteBase, status, type ParsedUpload } from './core';
 import { IMPORT_TAG, applyCertPlan, countLog, heldFrom, importNameKey, planCertRows, sameRecord, sheetNoteOf, type CertAction, type CertImportRec, type CertLine, type CertFields, type CertLogEntry, type CertPlan, type ExportRow } from './registryXlsx';
 import { decideReview, makeReview, type ReviewRec } from './sheetReview';
 import { editText, goneOf, takenOut, textEdit, valueKeys, type ContactValues } from './contact';
@@ -136,7 +136,7 @@ export interface UploadState { status?: 'busy' | 'error' | 'done' | 'preview'; m
 
 /** An expense's bill kept in this browser (GccEngine.billKey). */
 interface BillBlob { name: string; mime: string; data: ArrayBuffer; by: string; fid?: string }
-/** A certificate's company for the TGO queue: its id, and the new record when this approval made it (companyFor). */
+/** A certificate's company for the TGO queue: its id, and the new record when this approval made it (newCo). */
 type CoRef = { id: number; fresh: CustomCo | null };
 /** The fields a file fills in on a queued certificate that lacks them (fillDetails): only those are written, so a decision stands. */
 const TGO_DETAILS = ['addr', 'zip', 'changwat', 'ind', 'size', 's1', 's2', 's3', 'fy', 'id'] as const;
@@ -168,8 +168,15 @@ const contactRec = (e: ContactEdit): ContactEdit => {
   return e;
 };
 const emptyCrm = (): Crm => ({ stages: {}, notes: {}, tasks: [], watch: [], owners: {}, team: [], log: {} });
-/** The name an organisation of TGO's lists and a company are one by: norm's key, with "อำ" read as one letter however it was typed. */
-const orgKey = (s: string) => norm(joinAm(s));
+/** The longest name kept of a company a certificate makes. Whole, its next certificate finds the company by it: a certificate of a group
+ *  names every member, in over 230 characters. */
+const ORG_MAX = 500;
+/** One more in the list of a key. */
+const pushTo = <K, V>(m: Map<K, V[]>, k: K, v: V) => {
+  const list = m.get(k);
+  if (list) list.push(v);
+  else m.set(k, [v]);
+};
 /** Thai order, with the numbers in a name or a certificate's number by their value. */
 const TH = new Intl.Collator('th', { numeric: true });
 
@@ -639,12 +646,8 @@ export class GccEngine {
     this.named = new Map();
     this.namedSheet = null;
     B.companies.forEach((c) => {
-      const k = orgKey(c.name);
-      // names under 3 characters are not matched (build's duplicate check skips them too)
-      if (k.length < 3 || isLocalId(c.id)) return;
-      const same = this.named.get(k);
-      if (same) same.push(c.id);
-      else this.named.set(k, [c.id]);
+      // (a name with nothing in it but the kind of company is nobody's)
+      if (norm(c.name) && !isLocalId(c.id)) pushTo(this.named, orgKey(c.name), c.id);
     });
     // held certificates and every queue row (waiting, accepted or rejected): a file never adds them again
     const queued = Object.values(this.tgo);
@@ -1018,18 +1021,17 @@ export class GccEngine {
     this.op(keyOf.contact(p.co), { ...e }, x ? { f: [...p.f, 'file', ...(own ? ['at'] : [])], fl } : { nx: true });
     this.patchContact(c, e);
   }
-  /** The registry company for a certificate's organisation: the one the team shares with that name (the first of several), else a
-   *  new customer (`fresh`, shared by saveCos with the decisions that made it). `made` keeps the companies made in this
-   *  batch, so two certificates of one new organisation make one. */
-  private companyFor(r: Pick<TGOSync.TgoItem, 'org' | 'act' | 'addr' | 'prov' | 'changwat' | 'ind'>, made: Map<string, number>, by: string, at: string): CoRef {
-    const k = orgKey(r.org);
-    const have = this.named.get(k)?.[0] ?? made.get(k);
+  /** A new customer for a certificate's organisation, one no company of the team has the name of (placeOf): `fresh`, shared by saveCos
+   *  with the decisions that made it. `made` keeps the companies made in this batch, so two certificates of one organisation
+   *  make one. */
+  private newCo(r: Pick<TGOSync.TgoItem, 'org' | 'act' | 'addr' | 'prov' | 'changwat' | 'ind'>, made: Map<string, number>, by: string, at: string): CoRef {
+    const k = orgKey(r.org), have = made.get(k);
     if (have != null) return { id: have, fresh: null };
     let id = customIdOf(r.org);
     if (this.custom[id] || this.B.byId.has(id)) id = CUSTOM_ID_MIN + Math.floor(Math.random() * 8e12);
     const D = this.base.dicts;
     const c: CustomCo = {
-      id, name: r.org.trim().slice(0, 200), jur: '', prov: TGOSync.provName(r.changwat || r.prov || ''), ind: r.ind && D.ind.includes(r.ind) ? r.ind : 'ไม่ระบุ',
+      id, name: r.org.trim().slice(0, ORG_MAX), jur: '', prov: TGOSync.provName(r.changwat || r.prov || ''), ind: r.ind && D.ind.includes(r.ind) ? r.ind : 'ไม่ระบุ',
       biz: r.act || '', addr: r.addr || '', phone: '', email: '', web: '', contact: '', note: '', at, by,
     };
     this.custom[id] = c;
@@ -1053,14 +1055,15 @@ export class GccEngine {
       const m = (this.namedSheet = new Map<string, number[]>());
       this.B.companies.forEach((c) => {
         const k = importNameKey(c.name);
-        if (k && !isLocalId(c.id)) m.set(k, [...(m.get(k) ?? []), c.id]);
+        if (k && !isLocalId(c.id)) pushTo(m, k, c.id);
       });
     }
     return this.namedSheet.get(importNameKey(org)) ?? [];
   }
-  /** Accept waiting certificates into the registry: each one's company (placeOf; `to`: the one a person chose for a row, of
-   *  those that have its name; a new one is a customer shared with the team) and the certificate itself. A row whose company is
-   *  not known stays waiting. Returns how many were accepted. */
+  /** Accept waiting certificates into the registry: each one's company (placeOf; a new one is a customer shared with the team) and
+   *  the certificate itself. `to`: the companies rows were shown to go to, or were sent to by a person. One that is not a place for
+   *  its row any more leaves it waiting, to be looked at again, as does a row whose company is not known. Returns how many
+   *  were accepted. */
   approveTgo(rids: string[], to?: ReadonlyMap<string, number>) {
     if (!this.can('edit.cust')) {
       this.deny();
@@ -1074,10 +1077,10 @@ export class GccEngine {
       rids.forEach((rid) => {
         const r = this.tgo[rid];
         if (!r || r.st !== 'p') return;
-        const at0 = this.placeOf(r);
-        const id = at0.gid ?? at0.same.find((x) => x === to?.get(rid));
-        if (id == null && (at0.same.length || at0.lost)) return;
-        const co: CoRef = id != null ? { id, fresh: null } : this.companyFor(r, made, by, at);
+        const { gid, same, lost } = this.placeOf(r), want = to?.get(rid);
+        const id = want == null ? gid : [gid, ...same].find((x) => x === this.canonical(want));
+        if (id == null && (want != null || same.length || lost)) return;
+        const co: CoRef = id != null ? { id, fresh: null } : this.newCo(r, made, by, at);
         // a row keeps the note it was saved with; one the web pull queued (until 28 Dec 2569) has none: it says where it came from, and when
         const note = r.note || 'ดึงจากเว็บ อบก.' + (r.at ? ' ' + stampTh(r.at) : '');
         this.setTgo(rid, { ...r, st: 'a', gid: co.id, by, at, note });
@@ -1141,18 +1144,20 @@ export class GccEngine {
         const org = (local ? addedName.get(c.gid!) : undefined) ?? c.org ?? '';
         const prov = c.prov != null && c.prov >= 0 ? CD.prov[c.prov] || '' : c.provTxt || '';
         const ind = c.ind != null && c.ind >= 0 ? CD.ind[c.ind] || '' : c.indTxt || '';
-        const co: CoRef = local || c.gid == null ? this.companyFor({ org, act: c.act || '', addr: c.addr, prov, changwat: '', ind }, made, '', at) : { id: c.gid, fresh: null };
+        const ids = local || c.gid == null ? this.named.get(orgKey(org)) ?? [] : [c.gid];
+        // (a name several companies have: it waits for a person to say which)
+        const co = ids.length > 1 ? null : ids.length ? { id: ids[0], fresh: null } : this.newCo({ org, act: c.act || '', addr: c.addr, prov, changwat: '', ind }, made, '', at);
         // a team decision for the certificate (made since) stands: the create does not replace it (nx)
         this.setTgo(
           rid,
           {
-            st: 'a', gid: co.id, by: '', at, note: c.note || '', cert: c.cert || '', org, act: c.act || '', branch: c.branch || '', prov, apBE: '', exBE: '',
+            st: co ? 'a' : 'p', gid: co?.id ?? null, by: '', at, note: c.note || '', cert: c.cert || '', org, act: c.act || '', branch: c.branch || '', prov, apBE: '', exBE: '',
             ap: c.ap || '', ex: c.ex || '', fy: c.fy != null && c.fy >= 0 ? CD.fy[c.fy] || '' : '', id,
             ...(c.addr != null ? { addr: c.addr || '', zip: c.zip || '', changwat: prov, ind, size: c.size != null && c.size >= 0 ? CD.size[c.size] || '' : '', s1: c.s1 ?? null, s2: c.s2 ?? null, s3: c.s3 ?? null } : {}),
           },
           { nx: true },
         );
-        this.noteCo(fresh, co, rid);
+        if (co) this.noteCo(fresh, co, rid);
       });
       this.saveCos(fresh);
     });
@@ -1349,7 +1354,7 @@ export class GccEngine {
     const changes = plan.news.length + plan.changed.length + plan.reviews.length + plan.emails.filter((e) => e.action === 'filled').length;
     if (!changes) {
       const dup = plan.log.some((r) => r.action === 'already queued' || r.action === 'declined before');
-      return { ok: true, msg: 'ไม่มีการเปลี่ยนแปลงให้บันทึก' + (dup ? ' (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)' : ''), log: plan.log };
+      return { ok: true, msg: 'ไม่มีการเปลี่ยนแปลงให้บันทึก' + (dup ? ' (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)' : ''), log: plan.log };
     }
     const at = new Date().toISOString();
     const addStart = this.added.length;
@@ -1407,11 +1412,11 @@ export class GccEngine {
     if (c.queued) parts.push(`เข้ารอตรวจ ${fmtN(c.queued)} ใบ`);
     if (c.updated) parts.push(`อัปเดต ${fmtN(c.updated)} ใบ`);
     if (c.attached + c.unchanged) parts.push(`ไม่เปลี่ยน ${fmtN(c.attached + c.unchanged)} ใบ`);
-    if (c['already queued']) parts.push(`อยู่ในรายการ TGO แล้ว ${fmtN(c['already queued'])} ใบ (ไม่เพิ่มซ้ำ)`);
+    if (c['already queued']) parts.push(`อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ${fmtN(c['already queued'])} ใบ (ไม่เพิ่มซ้ำ)`);
     if (c['declined before']) parts.push(`ถูกปฏิเสธไว้แล้ว ${fmtN(c['declined before'])} ใบ`);
-    if (c.refused) parts.push(`ต้องแก้ที่รายการ TGO ${fmtN(c.refused)} ใบ (ไม่บันทึก)`);
-    if (c.review) parts.push(`รอตรวจสอบ ${fmtN(c.review)} ใบ`);
-    if (c['already in review']) parts.push(`อยู่ในรายการรอตรวจสอบแล้ว ${fmtN(c['already in review'])} ใบ`);
+    if (c.refused) parts.push(`แก้จากไฟล์นี้ไม่ได้ ${fmtN(c.refused)} ใบ (ไม่บันทึก)`);
+    if (c.review) parts.push(`รอตรวจสอบจากไฟล์ชีต ${fmtN(c.review)} ใบ`);
+    if (c['already in review']) parts.push(`อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว ${fmtN(c['already in review'])} ใบ`);
     if (c.error + c.rejected) parts.push(`ข้าม ${fmtN(c.error + c.rejected)} แถว`);
     if (c.emailFilled) parts.push(`เพิ่มอีเมล ${fmtN(c.emailFilled)} บริษัท`);
     if (c.emailKept) parts.push(`มีอีเมลอยู่แล้ว ${fmtN(c.emailKept)} บริษัท ไม่เพิ่ม`);

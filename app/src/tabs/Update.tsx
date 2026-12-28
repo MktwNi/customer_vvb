@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { dtTh, fmtN, gccCode } from '../lib/format';
 import type { Company } from '../lib/types';
@@ -94,11 +94,12 @@ export function SheetReview({ canEdit }: { canEdit: boolean }) {
   const [page, setPage] = useState(0);
   const recs = e.reviewRecs();
   const waiting = recs.filter((r) => r.st === 'p');
+  // a device-local company (ids from 900000) is not the team's, so a row cannot be attached to it (R16)
+  const companies = useMemo(() => e.B.companies.filter((c) => !isLocalId(c.id)), [e.B]);
+  const pages = Math.ceil(waiting.length / REVIEW_PAGE), at = Math.max(0, Math.min(page, pages - 1));
+  if (at < page) setPage(at); // (a page that is gone is not gone back to when the list grows again)
   if (!waiting.length && !msg) return null;
   const accepted = recs.filter((r) => r.st === 'a').length, rejected = recs.filter((r) => r.st === 'r').length;
-  // a device-local company (ids from 900000) is not the team's, so a row cannot be attached to it (R16)
-  const companies = e.B.companies.filter((c) => !isLocalId(c.id));
-  const pages = Math.ceil(waiting.length / REVIEW_PAGE), at = Math.max(0, Math.min(page, pages - 1));
   const turn = (p: number) => {
     setPage(p);
     fromTop('sheet-review');

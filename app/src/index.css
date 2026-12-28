@@ -333,7 +333,8 @@ button.kpi{cursor:pointer}
 .tq-pg{display:flex;justify-content:center;padding-top:14px;border-top:1px solid var(--divider)}
 .tq-l :is([data-q],button){scroll-margin-top:calc(var(--sticky-top) + 72px)}
 @media(max-width:700px){
-  .tq-find{width:100%}
+  .tq-find{width:100%;height:44px}
+  .tq-g :is(.tq-ga,.tq-pg) button{min-height:44px}
   .tq-gh{grid-template-columns:auto auto minmax(0,1fr);gap:4px 16px}
   .tq-gt{display:contents}
   .tq-gn,.tq-gd,.tq-gh>.tq-ga{grid-column:1/-1}
@@ -341,7 +342,7 @@ button.kpi{cursor:pointer}
   .tq-gd{order:2}
   .tq-gh>.tq-ga{order:3;justify-content:flex-start;padding-top:8px}
   .tq-lh{grid-template-columns:22px minmax(0,1fr);padding:10px 0}
-  .tq-lh>.tq-ga{grid-column:1/-1;justify-content:flex-start;min-height:var(--ctl-tool)}
+  .tq-lh>.tq-ga{grid-column:1/-1;justify-content:flex-start;min-height:44px}
   .tq-r{grid-template-columns:22px minmax(0,1fr) 44px;padding:8px 0}
   .tq-l.ro>.tq-r{grid-template-columns:minmax(0,1fr) 44px}
   .tq-mn{display:inline}
@@ -353,7 +354,7 @@ button.kpi{cursor:pointer}
   .tq-l .ckb::after{content:"";position:absolute;inset:-11px}
   .tq-c1{grid-template-columns:minmax(0,1fr) auto}
   .tq-c1>.tq-m{grid-area:2/1/auto/-1}
-  .tq-l .tq-ga>.tgo-act{min-height:44px;padding:0 6px} /* (a thumb's width apart: neither can be taken back) */
+  .tq-l .tq-ga>.tgo-act{padding:0 6px} /* (a thumb's width apart: neither can be taken back) */
   .tq-l :is([data-q],button){scroll-margin-top:calc(var(--sticky-top) + 112px)}
 }
 /* the daily TGO file's preview: what goes in, by kind, and its lists (folded, each in a box that scrolls) */

@@ -14,7 +14,7 @@ import { norm } from '../lib/core';
 import { GccEngine } from '../lib/engine';
 import { HELP_TOPICS } from '../lib/helpContent';
 import { memoryStore } from '../lib/storage';
-import { queueGroups } from '../lib/tgoQueueView';
+import { queueGroups, type Chosen } from '../lib/tgoQueueView';
 import type { TgoRec } from '../lib/tgoSync';
 import type { Dataset, RoundRaw } from '../lib/types';
 
@@ -101,6 +101,15 @@ describe('the review queue with a few waiting', () => {
     expect(new Set(all.map((c) => c.name)).size).toBe(all.length);
     all.forEach((c) => expect(c.name).toContain(c.says));
   });
+  it('two lines of one name are told apart by where their certificates go', () => {
+    const [x, y] = e.B.companies.slice(0, 2).map((c) => c.id), gcc = (id: number) => `GCC-${String(id).padStart(6, '0')}`;
+    const h = html({ 1: rec('77771', one, { gid: x }), 2: rec('77772', one, { gid: y }), 3: rec('77773', one, { gid: 899999999 }), 4: rec('77774', one) });
+    expect(names(h).filter((n) => n.startsWith('เลือก บริษัท'))).toEqual([`เลือก ${one} ${gcc(x)}`, `เลือก ${one} ${gcc(y)}`, `เลือก ${one}`, `เลือก ${one} ไม่พบบริษัทนี้ในทะเบียน`]);
+    expect(new Set(names(h)).size).toBe(names(h).length);
+  });
+  it('the name of a group is a heading in a block, not inside a line of text', () => {
+    expect(html(FEW())).not.toMatch(/<span[^>]*><h4/);
+  });
   it('the keyboard can be given each row, which says its name', () => {
     const h = html(FEW());
     const rows = [...h.matchAll(/<div (?=[^>]*data-q="([^"]+)")(?=[^>]*role="group")(?=[^>]*tabindex="-1")[^>]*aria-label="([^"]+)"/g)].map((m) => [m[1][0], m[2]]);
@@ -122,9 +131,16 @@ describe('the review queue with a few waiting', () => {
 });
 
 describe('the help on the review queue', () => {
+  it('says what can be typed to search, as the list does', () => {
+    const { tips } = HELP_TOPICS.find((x) => x.id === 'tgo-queue')!, h = html(many(3000));
+    for (const what of ['ชื่อบริษัท', 'เลขที่ใบ', 'จังหวัด', 'รหัส GCC']) {
+      expect(/placeholder="([^"]*)"/.exec(h)![1]).toContain(what);
+      expect(tips.find((t) => t.includes('ช่องค้นหา'))).toContain(what);
+    }
+  });
   it('calls its groups and buttons what the list calls them', () => {
     const { steps, tips } = HELP_TOPICS.find((x) => x.id === 'tgo-queue')!, help = [...steps, ...tips].join(' ');
-    const h = html(many(3000)) + wrap(<PickBar name="" total={5} cos={1} rids={1} all={false} onAll={() => {}} onTake={() => {}} onTurn={() => {}} onClear={() => {}} />);
+    const h = html(many(3000)) + wrap(<PickBar name="" total={5} cos={1} rids={1} on="mixed" onAll={() => {}} onTake={() => {}} onTurn={() => {}} onClear={() => {}} />);
     for (const name of ['มีบริษัทในทะเบียนแล้ว', 'บริษัทใหม่', 'ต้องดูก่อนรับ', 'ดูรายชื่อ', 'รับทั้งหมด', 'รับที่เลือก', 'ไม่รับที่เลือก']) {
       expect(text(h), name).toContain(name);
       expect(help, name).toContain(`“${name}”`);
@@ -134,7 +150,7 @@ describe('the help on the review queue', () => {
 });
 
 describe('the first line of a list', () => {
-  const bar = (n: number) => wrap(<PickBar name="บริษัทใหม่" total={450} cos={n} rids={n * 3} all={false} onAll={() => {}} onTake={() => {}} onTurn={() => {}} onClear={() => {}} />);
+  const bar = (n: number, on: boolean | 'mixed' = n > 0 && 'mixed') => wrap(<PickBar name="บริษัทใหม่" total={450} cos={n} rids={n * 3} on={on} onAll={() => {}} onTake={() => {}} onTurn={() => {}} onClear={() => {}} />);
   it('offers all of them, and what ticking is for', () => {
     expect(text(bar(0))).toContain('เลือกทั้งหมด 450 บริษัท');
     expect(names(bar(0))).toEqual(['เลือกทั้งหมด 450 บริษัท บริษัทใหม่']);
@@ -145,13 +161,17 @@ describe('the first line of a list', () => {
     expect(bar(3).match(/class="btn pri/g)).toHaveLength(1);
     expect(bar(3)).toContain('aria-checked="mixed"');
   });
+  it('with a search that shows none of the ticked, the tick for all is empty, and what is ticked is still counted', () => {
+    expect(bar(3, false)).toContain('aria-checked="false"');
+    expect(text(bar(3, false))).toContain('เลือก 3 บริษัท (9 ใบ)');
+  });
 });
 
 describe('a company of a list, opened', () => {
-  const line = (tgo: Record<string, TgoRec>, o: { canEdit?: boolean; to?: number; open?: boolean } = {}) => {
+  const line = (tgo: Record<string, TgoRec>, o: { canEdit?: boolean; to?: Chosen; open?: boolean } = {}) => {
     e.tgo = tgo;
     const co = queueGroups(e.tgoRows('p'))[0].cos[0];
-    return wrap(<CoLine co={co} canEdit={o.canEdit ?? true} tick={false} open={o.open ?? true} to={o.to} onTick={() => {}} onOpen={() => {}} onTo={() => {}} onDecide={() => {}} />);
+    return wrap(<CoLine co={co} canEdit={o.canEdit ?? true} tick={false} open={o.open ?? true} to={o.to ?? new Map()} onTick={() => {}} onOpen={() => {}} onTo={() => {}} onDecide={() => {}} />);
   };
   const certs = (h: string) => [...h.matchAll(/data-q="r:[^"]*"[\s\S]*?<span class="tq-m">([^<]*)</g)].map((m) => plain(m[1]));
   const { '77771': a, '77772': b } = FEW();
@@ -182,19 +202,38 @@ describe('a company of a list, opened', () => {
   it('two without a number are told apart by their web ids', () => {
     expect(names(line({ 1: { ...a, cert: '-' }, 2: { ...b, cert: '' } })).filter((n) => n.startsWith('รับใบ'))).toEqual(['รับใบ ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77771)', 'รับใบ ไม่มีเลขที่ใบรับรอง (รหัสเว็บ 77772)']);
   });
-  it('a name several companies have: says so, gives the address on the certificate, and lets a person say which', () => {
+  /** Two companies of the registry that have one name, and that name. */
+  const twins = () => {
     const by = new Map<string, number[]>();
     e.B.companies.forEach((c) => by.set(norm(c.name), [...(by.get(norm(c.name)) ?? []), c.id]));
-    const ids = [...by.entries()].find(([k, v]) => k.length >= 3 && v.length === 2)![1], org = e.B.byId.get(ids[0])!.name;
-    const twin = { 1: { ...a, org, addr: '1 ถนนสีลม บางรัก' } };
+    const ids = [...by.entries()].find(([k, v]) => k.length >= 3 && v.length === 2)![1];
+    return { ids, org: e.B.byId.get(ids[0])!.name };
+  };
+  it('a name several companies have: says so, gives the address on the certificate, and lets a person say which', () => {
+    const { ids, org } = twins(), twin = { 1: { ...a, org, addr: '1 ถนนสีลม บางรัก' } };
     const h = line(twin);
     expect(text(h)).toContain('ชื่อตรงกับ 2 บริษัท');
     expect(text(h)).toContain('ที่อยู่ในใบ 1 ถนนสีลม บางรัก');
     expect(names(h)).toContain(`เลือกบริษัทให้ใบของ ${org}: เลือกบริษัท`);
-    const chosen = line(twin, { to: ids[1] });
+    const chosen = line(twin, { to: new Map([['1', ids[1]]]) });
     expect(text(chosen)).toContain(`เข้า GCC-${String(ids[1]).padStart(6, '0')}`);
     expect(text(chosen)).not.toContain('ชื่อตรงกับ 2 บริษัท');
-    expect(names(line(twin, { canEdit: false }))).toEqual([`ใบของ ${org}`]);
+    expect(names(line(twin, { canEdit: false }))).toEqual([`ใบของ ${org} ชื่อตรงกับ 2 บริษัท`]);
+    expect(text(line({ 1: { ...a, org } }))).toContain('ที่อยู่ในใบ ไม่ระบุ');
+  });
+  it('certificates of that name with different addresses are asked for apart: each address, then its certificates', () => {
+    const { ids, org } = twins(), at = (r: TgoRec, addr: string) => ({ ...r, org, addr });
+    const h = line({ 1: at(a, '1 ถนนสีลม'), 2: at(b, '9 นิคมมาบตาพุด') }, { to: new Map([['1', ids[1]]]) });
+    const code = `GCC-${String(ids[1]).padStart(6, '0')}`;
+    expect(names(h).filter((n) => n.startsWith('เลือกบริษัทให้'))).toEqual([expect.stringContaining(`เลือกบริษัทให้ใบของ ${org} ที่อยู่ 1 ถนนสีลม: ${code}`), `เลือกบริษัทให้ใบของ ${org} ที่อยู่ 9 นิคมมาบตาพุด: เลือกบริษัท`]);
+    const order = ['ที่อยู่ในใบ 1 ถนนสีลม', 'TGO CFO FY27-771', 'ที่อยู่ในใบ 9 นิคมมาบตาพุด', 'TGO CFO FY27-772'].map((x) => text(h).indexOf(x));
+    expect(order).toEqual([...order].sort((x, y) => x - y));
+    expect(order[0]).toBeGreaterThan(0);
+  });
+  it('one that came in after the person said which is not taken for one of those: the choice is open again', () => {
+    const { ids, org } = twins(), h = line({ 1: { ...a, org }, 2: { ...b, org } }, { to: new Map([['1', ids[1]]]) });
+    expect(names(h)).toContain(`เลือกบริษัทให้ใบของ ${org}: เลือกบริษัท`);
+    expect(text(h)).toContain('ชื่อตรงกับ 2 บริษัท');
   });
   it('a viewer sees the certificates without buttons', () => {
     const h = line({ 1: a }, { canEdit: false });

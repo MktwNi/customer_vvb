@@ -49,7 +49,7 @@ describe('the certificate sheet against the queue and the registry', () => {
     expect(plan.errors).toEqual([]);
     expect(plan.news).toEqual([]);
     expect(plan.waiting.map((w) => [w.rowNo, w.st])).toEqual([[2, 'p']]);
-    expect(await e.applyCertRows([row(sheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(sheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(waitingCerts(e)).toEqual(['REV-P']);
     const f = engine();
     await f.applyCertRows([row(newCert({ cert: 'REV-Q', org: 'บริษัท ทดสอบซ้ำ จำกัด' }))], 'rev.xlsx');
@@ -75,7 +75,7 @@ describe('the certificate sheet against the queue and the registry', () => {
     expect(plan.news).toEqual([]);
     expect(plan.waiting.map((w) => [w.rowNo, w.st])).toEqual([[2, 'p']]);
     const set = vi.spyOn(e.store, 'set');
-    expect(await e.applyCertRows([row(sheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(sheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(set.mock.calls.some(([k]) => k === 'dataset')).toBe(false);
     expect(waitingCerts(e)).toEqual(['REV-L']);
     expect(e.tgo['99070'].st).toBe('p');
@@ -96,7 +96,7 @@ describe('the certificate sheet against the queue and the registry', () => {
     await saveDaily(e, [listItem({ id: '99050', cert: 'FILE-9050', org: 'บริษัท ไม่มีในระบบ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
     expect(waitingCerts(e)).toEqual(['FILE-9050', 'SHEET-C']);
     // the sheet row still means its own record: saved again unchanged, it adds nothing and is still waiting
-    expect(await e.applyCertRows([row(sheet)], 'c.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(sheet)], 'c.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(waitingCerts(e)).toEqual(['FILE-9050', 'SHEET-C']);
   });
 
@@ -246,7 +246,7 @@ describe('the review list, the e-mail and the report of a sheet save (owner v2)'
   it('a row whose company is not in the app is kept for review once: the same row again is already in review, and nothing is made', async () => {
     const e = engine();
     const unknown = newCert({ cert: 'RV-1', org: 'บริษัท ไม่มีในระบบ จำกัด' });
-    expect(await e.applyCertRows([row(unknown)], 'rv.xlsx')).toMatch(/รอตรวจสอบ 1 ใบ/);
+    expect(await e.applyCertRows([row(unknown)], 'rv.xlsx')).toMatch(/รอตรวจสอบจากไฟล์ชีต 1 ใบ/);
     expect(e.reviewRecs()).toMatchObject([{ st: 'p', cert: 'RV-1', reason: 'ไม่พบบริษัทในระบบ', file: 'rv.xlsx' }]);
     expect(e.tgoRows('p')).toHaveLength(0);
     expect(e.B.companies.some((c) => c.name === unknown.org)).toBe(false);
@@ -293,7 +293,7 @@ describe('the review list, the e-mail and the report of a sheet save (owner v2)'
     expect(other.id).not.toBe(own);
     // the held certificate's values, with the GCC code of another company: the row goes to review (R3e), the certificate is not moved
     const f = certFields(held, e.B.CD);
-    expect(await e.applyCertRows([{ ...row(f), gcc: gccCode(other.id) }], 'hv.xlsx')).toMatch(/รอตรวจสอบ 1 ใบ/);
+    expect(await e.applyCertRows([{ ...row(f), gcc: gccCode(other.id) }], 'hv.xlsx')).toMatch(/รอตรวจสอบจากไฟล์ชีต 1 ใบ/);
     const [rec] = e.reviewRecs();
     expect(rec).toMatchObject({ st: 'p', reason: 'รหัส GCC ไม่ตรงกับบริษัทของใบรับรองนี้' });
     const before = counts(e);
@@ -341,7 +341,7 @@ describe('the review list, the e-mail and the report of a sheet save (owner v2)'
     expect(await e.applyCertRows([line], 'em.xlsx')).toMatch(/เพิ่มอีเมล 1 บริษัท/);
     expect(e.B.companies.find((c) => c.id === co.id)!.email).toBe('x@x.co | y@x.co');
     expect(e.contacts[co.id]).toMatchObject({ email: 'x@x.co | y@x.co' });
-    expect(await e.applyCertRows([line], 'em.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([line], 'em.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
   });
 
   it('the save keeps its change report with the import record (R14)', async () => {
@@ -400,7 +400,7 @@ describe('the company e-mail union through the contact record (R8, v3)', () => {
     const before = JSON.stringify(e.contacts[co.id]);
     const line = { ...row(cert), gcc: '', email: 'A@Example.TEST', emailSt: 'พบ' };
     expect(e.certPlan([line]).emails).toEqual([expect.objectContaining({ action: 'kept', to: 'a@example.test' })]);
-    expect(await e.applyCertRows([line], 'kp.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([line], 'kp.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(JSON.stringify(e.contacts[co.id])).toBe(before);
     expect(emailOfCo(e, co.id)).toBe('a@example.test');
   });
@@ -415,7 +415,7 @@ describe('the company e-mail union through the contact record (R8, v3)', () => {
     ];
     expect(await e.applyCertRows(lines, 'un2.xlsx')).toMatch(/เพิ่มอีเมล 1 บริษัท/);
     expect(emailOfCo(e, co.id)).toBe('a@example.test | b@example.test | c@example.test');
-    expect(await e.applyCertRows(lines, 'un2.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows(lines, 'un2.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(emailOfCo(e, co.id)).toBe('a@example.test | b@example.test | c@example.test');
   });
 });

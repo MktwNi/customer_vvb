@@ -61,16 +61,16 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
         {count('รอตรวจก่อนเข้าระบบ', c.queued)}
         {count('อัปเดตใบรับรอง', c.updated)}
         {count('ไม่เปลี่ยน', c.attached + c.unchanged)}
-        {count('อยู่ในรายการ TGO แล้ว', c['already queued'])}
+        {count('อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว', c['already queued'])}
         {count('ถูกปฏิเสธไว้แล้ว', c['declined before'])}
-        {count('ต้องแก้ที่รายการ TGO', c.refused)}
+        {count('แก้จากไฟล์นี้ไม่ได้', c.refused)}
         {count('รอตรวจสอบจากไฟล์ชีต', c.review)}
-        {count('อยู่ในรายการรอตรวจสอบแล้ว', c['already in review'])}
+        {count('อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว', c['already in review'])}
         {count('แถวที่ข้าม', c.error + c.rejected)}
         <span><span className="t-muted">อีเมลบริษัท</span> {`เพิ่ม ${fmtN(c.emailFilled)} | มีอยู่แล้ว ${fmtN(c.emailKept)}`}</span>
         <span>ไม่สร้างบริษัทใหม่</span>
       </div>
-      {reasons.length > 0 && <span className="t-meta">{`รอตรวจสอบ ${fmtN(c.review)} แถว | ${reasons.join(' | ')}`}</span>}
+      {reasons.length > 0 && <span className="t-meta">{`รอตรวจสอบจากไฟล์ชีต ${fmtN(c.review)} แถว | ${reasons.join(' | ')}`}</span>}
       {log.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="t-muted" style={{ fontSize: 14 }}>{`ทุกแถวของชีต ${fmtN(log.length)} แถว`}</span>

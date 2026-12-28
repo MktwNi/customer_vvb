@@ -11,7 +11,7 @@ import { memoryStore } from '../lib/storage';
 import type { TgoRec } from '../lib/tgoSync';
 import type { Dataset } from '../lib/types';
 import { ChangeReport, RegistryXlsx, revertQuestion } from './RegistryXlsx';
-import { SHEET, readCertSheetFull, type CertLogEntry } from '../lib/registryXlsx';
+import { ACTION_TH, SHEET, TGO_EDIT_REFUSED, readCertSheetFull, type CertLogEntry } from '../lib/registryXlsx';
 import { xlsxBytes, type XSheet } from '../lib/xlsx';
 
 const logRow = (over: Partial<CertLogEntry>): CertLogEntry => ({
@@ -55,10 +55,19 @@ describe('the change report of a certificate-sheet save', () => {
       logRow({ row: 4, action: 'review', msg: 'ไม่พบบริษัทในระบบ | ส่งไปรายการรอตรวจสอบจากไฟล์ชีต', reason: 'ไม่พบบริษัทในระบบ' }),
     ];
     const h = renderToStaticMarkup(<ChangeReport log={log} warnings={[]} />);
-    expect(h).toContain('รอตรวจสอบ 3 แถว | ไม่พบบริษัทในระบบ 2 แถว | รหัส GCC ไม่พบในระบบ 1 แถว');
+    expect(h).toContain('รอตรวจสอบจากไฟล์ชีต 3 แถว | ไม่พบบริษัทในระบบ 2 แถว | รหัส GCC ไม่พบในระบบ 1 แถว');
     expect(h).toContain('รอตรวจสอบจากไฟล์ชีต</span> 3');
     expect(h).toContain('ไม่สร้างบริษัทใหม่');
     expect(h).not.toContain('>บริษัทใหม่<');
+  });
+  it('calls the two lists that wait by their names on the page, also for a row that is in one already', () => {
+    const log = [logRow({ row: 2, action: 'already queued' }), logRow({ row: 3, action: 'already in review' }), logRow({ row: 4, action: 'review' })];
+    const h = renderToStaticMarkup(<ChangeReport log={log} warnings={[]} />);
+    for (const [row, words] of [[2, 'อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว'], [3, 'อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว'], [4, 'รอตรวจสอบจากไฟล์ชีต']] as const) {
+      expect(h).toContain(`แถว ${row} | ${words}`);
+      expect(h).toContain(`${words}</span> 1`);
+    }
+    expect([...Object.values(ACTION_TH), TGO_EDIT_REFUSED].join()).not.toContain('รายการ TGO'); // (no list has that name)
   });
 
   it('shows each changed field as the old value and the new one, and the e-mail decision: an added address with the value before and after, a kept one as it is (R8 v3)', () => {
