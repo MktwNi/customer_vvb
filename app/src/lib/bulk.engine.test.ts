@@ -58,6 +58,7 @@ function countingStore() {
   const st: KVStore = {
     get: s.get,
     del: s.del,
+    delAll: s.delAll,
     set: (k, v) => (n.set.set(k, (n.set.get(k) || 0) + 1), s.set(k, v)),
     update: (k, fn) => (n.update.set(k, (n.update.get(k) || 0) + 1), s.update(k, fn)),
   };

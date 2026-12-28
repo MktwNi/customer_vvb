@@ -3269,6 +3269,10 @@ export class GccEngine {
   }
   /** This browser's key for its copy of a run's attached certificates (lib/evStore.ts CertFile). */
   private certFileKey = (run: string) => 'evcert:' + run;
+  /** This browser's copies of them, every run's: gone. */
+  private dropCertCopies() {
+    return this.store.delAll(this.certFileKey('')).catch(() => {});
+  }
   /**
    * Attach a run's certificates made outside the system (ev.edit; on a team also แนบเอกสาร, as every file the script
    * keeps): one PDF, `map` whose page is whose. Kept in this browser, and uploaded to the team's Drive now when on a
@@ -6907,8 +6911,8 @@ export class GccEngine {
    * What this account may see went from `before` to `after`, however this tab came to know: a reply said so (adoptMe),
    * another tab of this browser heard it first (adoptSession), or the account signed in again over the app (signedIn).
    * One that gains or loses what the script hides (PULL_CAPS) pulls everything again: the rows held here were sent for
-   * the old set. One that may no longer open documents drops the copies kept in this browser, and one that may no
-   * longer see job expenses, or คอร์สอบรม (the attendees' phone numbers and e-mails), drops them at once.
+   * the old set. The rest of what it may no longer see leaves with that pull; this goes at once: the copies of
+   * documents and bills, the job expenses, and คอร์สอบรม (dropEvents).
    */
   private sightChanged(before: CapSet, after: CapSet) {
     const cfg = this.teamCfg;
@@ -6928,12 +6932,23 @@ export class GccEngine {
       this.purgeBillCopies();
       if (purgeExpenses(this.sales)) this.saveSales();
     }
-    // คอร์สอบรม the same way, with this browser's copies of the certificates the team's Drive has
-    if (lost('ev.view')) {
-      this.evRuns().forEach((r) => r.cf?.id && this.store.del(this.certFileKey(r.id)).catch(() => {}));
-      this.ev = {};
-      this.persist('ev', this.ev);
-    }
+    if (lost('ev.view')) this.dropEvents();
+  }
+  /** คอร์สอบรม leaves this browser, for an account that may not see it: the runs with the attendees' phone numbers and
+   *  e-mails, the copies of their certificates, and this account's changes not sent yet, which hold the same numbers and
+   *  which the script would refuse. What the browser fails to delete is tried again at each session's first round
+   *  (syncRoundBody). */
+  private dropEvents() {
+    this.dropCertCopies();
+    this.ev = {};
+    this.persist('ev', this.ev);
+    const cfg = this.teamCfg;
+    if (!cfg) return;
+    const ev = (o: SyncOp) => o.k.startsWith('evrun/');
+    const n = new Set([...this.pending.values(), ...this.unsaved.values()].filter(ev).map((o) => o.k)).size;
+    [this.pending, this.unsaved].forEach((m) => m.forEach((o, k) => ev(o) && m.delete(k)));
+    this.writePending(this.qk(cfg), (ops) => ops.filter((o) => !ev(o))).catch(() => {});
+    if (n) this.teamNote = `มี ${fmtN(n)} รายการที่บัญชีของคุณแก้ไม่ได้ จึงใช้ค่าของทีมแทน`;
   }
   /** The account's capabilities changed what the script sends it: pull everything again (sightChanged). */
   private repull = false;
@@ -7027,6 +7042,8 @@ export class GccEngine {
       // On a shared computer, records another account made here and has not sent yet (still in its
       // queue) are not this account's to see or send: they leave this view, and stay queued for it.
       this.acctsRead.add(cfg);
+      // คอร์สอบรม still kept here (from another account, or not deleted when the right went) goes when it may not see it
+      if (!this.can('ev.view')) this.dropEvents();
       this.others = (await this.accts(cfg.url)).filter((a) => a.u !== cfg.u);
       for (const a of this.others) ((await this.store.get<SyncOp[]>(pendKey(cfg.url) + '#' + a.u).catch(() => null)) || []).forEach((o) => hd.add(o.k));
       if (!live()) return;
