@@ -126,8 +126,8 @@ export default function App() {
       if (!isTeamUrl(url) || e.foreign(url)) return;
       setInvited(true);
       e.teamOpen(url).then((m) => {
-        // the team-code form, at the top of that page (or, on a team already, why the link failed: said in the team's row)
-        if (m === 'legacy' || m === '') set({ tab: 'update', sel: null, updAt: e.teamCfg ? 'team-sync' : '' });
+        // the team's part of that page: its team-code form or, on a team already, why the link failed
+        if (m === 'legacy' || m === '') set({ tab: 'update', sel: null, updAt: 'team-sync' });
       });
     };
     onHash();

@@ -105,6 +105,19 @@ describe('the TGO review queue on the Update page', () => {
     expect(h).not.toContain('ใบที่ไม่รับแล้วจะไม่กลับมาในรายการรอตรวจ');
     expect(h).toContain('ไม่รับทั้งบริษัท');
   });
+  it('the keyboard goes to the next certificate or company itself, not to its button: each can take it, and says its name', () => {
+    const h = html(true);
+    const named = (cls: string) => [...h.matchAll(new RegExp(`<div (?=[^>]*class="${cls}")(?=[^>]*role="group")(?=[^>]*tabindex="-1")[^>]*aria-label="([^"]+)"`, 'g'))].map((m) => m[1]);
+    expect(named('tq-co')).toEqual(['บริษัท ทดสอบ สอง จำกัด', 'บริษัท ทดสอบ หนึ่ง จำกัด']);
+    expect(named('tq-ct').sort()).toEqual(['TGO CFO FY27-771', 'TGO CFO FY27-772', 'TGO CFO FY27-773']);
+  });
+  it('a company says whether its certificates go to one the registry has, or make a new one; where only some do, how many', () => {
+    const says = (over: (e: GccEngine) => void) => [...html(true, over).matchAll(/<span class="t-meta">([^<]*บริษัท(?:เดิม|ใหม่)[^<]*)</g)].map((m) => m[1]);
+    const co = (e: GccEngine) => e.B.companies[0].id;
+    expect(says(() => {})).toEqual(['บริษัทใหม่', 'บริษัทใหม่ · 2 ใบ']);
+    expect(says((e) => ['77001', '77002'].forEach((k) => (e.tgo[k].gid = co(e))))).toEqual(['บริษัทใหม่', 'ผูกกับบริษัทเดิม · 2 ใบ']);
+    expect(says((e) => (e.tgo['77002'].gid = co(e)))).toEqual(['บริษัทใหม่', 'ผูกกับบริษัทเดิม 1 จาก 2 ใบ']);
+  });
   it('a viewer reads the queue and gets no buttons', () => {
     const h = html(false);
     expect(h).toContain('บริษัท ทดสอบ หนึ่ง จำกัด');

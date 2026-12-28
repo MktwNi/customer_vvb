@@ -283,7 +283,7 @@ button.kpi{cursor:pointer}
 /* ---- อัปเดตข้อมูล (tabs/Update.tsx, components/TeamSync.tsx): title, when it is for, one status line, one action */
 .upd-sec{padding:20px 22px;display:flex;flex-direction:column;gap:14px}
 .upd-sec,.upd-fold{scroll-margin-top:calc(var(--sticky-top) + 16px)}
-.upd-sec:focus:not(:focus-visible){outline:none}
+.upd-sec:focus:not(:focus-visible),[data-q]:focus:not(:focus-visible),.tq-co:focus:not(:focus-visible){outline:none}
 .upd-head{display:flex;gap:12px 16px;flex-wrap:wrap;justify-content:space-between;align-items:center}
 .upd-t{display:flex;flex-direction:column;gap:4px;flex:1;min-width:260px}
 .upd-when{font-size:var(--fs-body);color:var(--ink-2);line-height:1.6;max-width:96ch;text-wrap:pretty}
@@ -298,11 +298,13 @@ button.kpi{cursor:pointer}
    the buttons share a line, with the rest under them */
 .upd-live:empty{margin-top:-14px} /* (it has no line of its own while it says nothing) */
 .tq-co{border-top:1px solid var(--divider);padding-top:12px;display:flex;flex-direction:column;gap:6px}
+.tq-co,[data-q]{scroll-margin:calc(var(--sticky-top) + 16px) 0 16px}
 .tq-h{display:flex;gap:6px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .tq-n{display:flex;gap:2px 10px;align-items:baseline;flex-wrap:wrap;min-width:0}
 .tq-b{display:flex;gap:10px;align-items:center;flex:none;margin-left:auto}
 .tq-ct{display:grid;grid-template-columns:170px minmax(0,1fr) auto;gap:2px 14px;align-items:center}
 .tq-pg{border-top:1px solid var(--divider);padding-top:14px;display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap}
+.sr-i{border-top:1px solid var(--divider);padding:10px 0;display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
 @media(max-width:700px){.tq-ct{grid-template-columns:minmax(0,1fr) auto}.tq-ct>.tq-d{grid-area:2/1/auto/-1}}
 .upd-more>summary{list-style:none;display:inline-block;font-size:var(--fs-sec)}
 .upd-more>summary::-webkit-details-marker{display:none}

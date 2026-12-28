@@ -11,6 +11,7 @@ import { UpdFold, UpdSection } from '../components/UpdSection';
 import { Icon } from '../components/icons';
 import { canAcceptReview, missingFields, type ReviewRec } from '../lib/sheetReview';
 import { isLocalId } from '../lib/teamSync';
+import { decidedText, nextInQueue } from '../lib/tgoQueueView';
 import { certName } from '../lib/tgoSync';
 
 /** Companies per page of the review queue: every waiting row is listed on some page. */
@@ -18,21 +19,20 @@ const QUEUE_PAGE = 10;
 /** A date on the queue's rows stays on one line with its label: no break before the day, the month or the year. */
 const nbDate = (label: string, iso: string) => `${label} ${iso ? isoTh(iso) : '—'}`.replace(/ /g, '\u00a0');
 
-/** Runs a queue action and keeps the focus where it was: after the action the control at the same place in the queue
- *  (the next row's or the next company's button, else the one before it) takes the focus, so a keyboard user keeps
- *  their place; with none left, the queue's heading does. */
-function queueAct(btn: HTMLElement, run: () => void) {
-  const at = queueControls('tgo-queue').indexOf(btn as HTMLButtonElement);
-  run();
-  requestAnimationFrame(() => keepFocus('tgo-queue', at));
-}
-/** The enabled buttons of a queue block, in order. */
-const queueControls = (id: string) => Array.from(document.getElementById(id)?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)') ?? []);
-function keepFocus(id: string, at: number) {
-  const ctrls = queueControls(id);
-  const el = document.getElementById(id);
-  if (ctrls.length) ctrls[Math.max(0, Math.min(at, ctrls.length - 1))].focus();
-  else el?.focus();
+/** Runs a decision on `ids` of a waiting list (`list`: its part of the page; its rows carry their id in data-q) and then gives the
+ *  keyboard the next row itself, or with `whole` that row's company, not a button of it: a second Enter, or one held down, decides
+ *  nothing. With none left it goes to the part; where the button pressed is still there, it stays. */
+async function thenNext(list: string, btn: HTMLElement, ids: string[], run: () => void | Promise<void>, whole = false) {
+  const rows = () => Array.from(document.getElementById(list)?.querySelectorAll<HTMLElement>('[data-q]') ?? []);
+  const id = (el: HTMLElement) => el.dataset.q!;
+  const before = rows().map(id);
+  await run();
+  requestAnimationFrame(() => {
+    if (btn.isConnected) return;
+    const after = rows(), to = nextInQueue(before, ids, after.map(id));
+    const row = after.find((el) => id(el) === to);
+    ((whole && row?.parentElement) || row || document.getElementById(list))?.focus();
+  });
 }
 
 /** The TGO review queue (lib/tgoSync.ts): what the files brought, by company, waiting for an approver. Accept or
@@ -41,8 +41,8 @@ function keepFocus(id: string, at: number) {
 export function TgoQueue({ canEdit }: { canEdit: boolean }) {
   const { engine: e } = useApp();
   const [page, setPage] = useState(0);
-  const [sure, setSure] = useState<string | null>(null); // the company whose rejection waits for a yes
-  const [msg, setMsg] = useState(''); // what the last action did, read out by a screen reader
+  const [sure, setSure] = useState<string[]>([]); // what a company had waiting when all of it was turned down: that waits for a yes
+  const [msg, setMsg] = useState<string | null>(''); // what the last decision did, read out by a screen reader; null: the page was turned
   const rows = e.tgoRows('p');
   const groups: { org: string; rows: typeof rows }[] = [];
   rows.forEach((r) => {
@@ -52,30 +52,33 @@ export function TgoQueue({ canEdit }: { canEdit: boolean }) {
   });
   const pages = Math.max(1, Math.ceil(groups.length / QUEUE_PAGE));
   const cur = Math.min(page, pages - 1);
+  if (page !== cur) setPage(cur);
+  const range = `บริษัทที่ ${fmtN(cur * QUEUE_PAGE + 1)}–${fmtN(Math.min(groups.length, (cur + 1) * QUEUE_PAGE))} จาก ${fmtN(groups.length)}`;
   const shown = groups.slice(cur * QUEUE_PAGE, (cur + 1) * QUEUE_PAGE);
   const accepted = e.tgoRows('a').length, rejected = e.tgoRows('r').length;
   const today = todayISO();
-  const accept = (ids: string[]) => {
-    const n = e.approveTgo(ids);
-    setMsg(n ? `รับแล้ว ${fmtN(n)} ใบ` : '');
-  };
-  const reject = (ids: string[]) => {
-    const n = e.rejectTgo(ids);
-    setSure(null);
-    setMsg(n ? `ไม่รับแล้ว ${fmtN(n)} ใบ` : '');
-  };
-  // the question put away: the keyboard goes back to the button that asked it
+  const decide = (btn: HTMLElement, kind: 'a' | 'r', ids: string[], name: string, whole = false) =>
+    void thenNext('tgo-queue', btn, ids, () => {
+      const n = kind === 'a' ? e.approveTgo(ids) : e.rejectTgo(ids);
+      const stuck = kind === 'a' ? ids.filter((id) => e.tgo[id]?.st === 'p').length : 0;
+      setSure([]);
+      setMsg(decidedText({ kind, n, of: ids.length, stuck, name, left: e.tgoRows('p').length }));
+    }, whole);
+  // the question put away: the keyboard goes back to the button that asked it (gone once the company has one left: to the company)
   const keep = (btn: HTMLElement) => {
-    const asked = btn.closest('.tq-co')?.querySelector<HTMLElement>('[aria-expanded]');
-    setSure(null);
-    asked?.focus();
+    const co = btn.closest<HTMLElement>('.tq-co');
+    setSure([]);
+    (co?.querySelector<HTMLElement>('[aria-expanded]') ?? co)?.focus();
   };
-  // the next page is read from its top; the keyboard stays on the button pressed (off at the last page, and at the first: on the other)
-  const turn = (to: number, btn: HTMLButtonElement) => {
+  // the page turned to is read from its top
+  const turn = (to: number) => {
     setPage(to);
+    setSure([]);
+    setMsg(null);
     requestAnimationFrame(() => {
-      document.getElementById('tgo-queue')?.scrollIntoView({ block: 'start' });
-      (btn.disabled ? queueControls('tgo-pager')[0] : btn)?.focus({ preventScroll: true });
+      const el = document.getElementById('tgo-queue');
+      el?.scrollIntoView({ block: 'start' });
+      el?.focus({ preventScroll: true });
     });
   };
   return (
@@ -96,44 +99,47 @@ export function TgoQueue({ canEdit }: { canEdit: boolean }) {
         </>
       }
     >
-      <div role="status" aria-live="polite" className="t-meta upd-live">{msg}</div>
+      <div role="status" aria-live="polite" className="t-meta upd-live">{msg ?? range}</div>
       {!canEdit && <span className="t-meta">บัญชีของคุณดูรายการนี้ได้อย่างเดียว การรับหรือไม่รับทำได้เฉพาะผู้ที่แก้ข้อมูลลูกค้าได้</span>}
       {shown.map((g) => {
         const ids = g.rows.map((r) => r.rid);
-        const many = ids.length > 1;
+        const n = ids.length, many = n > 1;
+        const asked = sure.filter((id) => ids.includes(id)); // (what came in since the question is not part of it)
+        const tied = g.rows.filter((r) => r.gid != null).length;
+        const to = tied && tied < n ? `ผูกกับบริษัทเดิม ${fmtN(tied)} จาก ${fmtN(n)} ใบ` : (tied ? 'ผูกกับบริษัทเดิม' : 'บริษัทใหม่') + (many ? ` · ${fmtN(n)} ใบ` : '');
         return (
-          <div key={g.org} className="tq-co">
+          <div key={g.org} className="tq-co" role="group" tabIndex={-1} aria-label={g.org}>
             <div className="tq-h">
               <span className="tq-n">
                 <span className="co-name dense">{g.org}</span>
-                <span className="t-meta">{(g.rows[0].gid != null ? 'ผูกกับบริษัทเดิม' : 'บริษัทใหม่') + (many ? ` · ${fmtN(ids.length)} ใบ` : '')}</span>
+                <span className="t-meta">{to}</span>
               </span>
               {canEdit && many && (
                 <span className="tq-b">
-                  <button onClick={(ev) => queueAct(ev.currentTarget, () => accept(ids))} className="btn xs" aria-label={`รับทั้งบริษัท ${g.org}`}>รับทั้งบริษัท</button>
-                  <button onClick={() => setSure(g.org)} className="quiet tgo-act" aria-label={`ไม่รับทั้งบริษัท ${g.org}`} aria-expanded={sure === g.org}>ไม่รับทั้งบริษัท</button>
+                  <button onClick={(ev) => decide(ev.currentTarget, 'a', ids, g.org, true)} className="btn xs" aria-label={`รับทั้งบริษัท ${g.org}`}>รับทั้งบริษัท</button>
+                  <button onClick={() => setSure(ids)} className="quiet tgo-act" aria-label={`ไม่รับทั้งบริษัท ${g.org}`} aria-expanded={asked.length > 0}>ไม่รับทั้งบริษัท</button>
                 </span>
               )}
             </div>
-            {canEdit && sure === g.org && (
+            {canEdit && asked.length > 0 && (
               <div role="group" aria-label={`ยืนยันไม่รับ ${g.org}`} className="tq-h">
-                <span className="t-meta">{`ไม่รับ ${fmtN(ids.length)} ใบของบริษัทนี้ ใบที่ไม่รับแล้วจะไม่กลับมาในรายการรอตรวจ`}</span>
+                <span className="t-meta">{`ไม่รับ ${fmtN(asked.length)} ใบของบริษัทนี้ ใบที่ไม่รับแล้วจะไม่กลับมาในรายการรอตรวจ${asked.length < n ? ` ส่วนอีก ${fmtN(n - asked.length)} ใบเพิ่งเข้ามา จะยังรอตรวจอยู่` : ''}`}</span>
                 <span className="tq-b">
-                  <button onClick={(ev) => queueAct(ev.currentTarget, () => reject(ids))} className="quiet tgo-act">ยืนยันไม่รับ</button>
+                  <button onClick={(ev) => decide(ev.currentTarget, 'r', asked, g.org, true)} className="quiet tgo-act">ยืนยันไม่รับ</button>
                   <button onClick={(ev) => keep(ev.currentTarget)} className="quiet tgo-act" autoFocus>ยกเลิก</button>
                 </span>
               </div>
             )}
             {g.rows.map((r) => {
-              const expired = !!r.rec.ex && r.rec.ex < today;
+              const expired = !!r.rec.ex && r.rec.ex < today, name = certName(r.rec);
               return (
-                <div key={r.rid} className="tq-ct">
-                  <span className="t-sec">{certName(r.rec)}</span>
+                <div key={r.rid} data-q={r.rid} className="tq-ct" role="group" tabIndex={-1} aria-label={name}>
+                  <span className="t-sec">{name}</span>
                   <span className="t-meta tq-d">{`${r.rec.act || 'ไม่ระบุกิจกรรม'} · ${r.rec.prov || 'ไม่ระบุจังหวัด'} · ${nbDate('อนุมัติ', r.rec.ap)} · ${nbDate(expired ? 'หมดอายุแล้ว' : 'ถึง', r.rec.ex)}`}</span>
                   {canEdit && (
                     <span className="tq-b">
-                      <button onClick={(ev) => queueAct(ev.currentTarget, () => accept([r.rid]))} className={many ? 'lnk tgo-act' : 'btn xs'} aria-label={`รับใบ ${certName(r.rec)}`}>รับ</button>
-                      <button onClick={(ev) => queueAct(ev.currentTarget, () => reject([r.rid]))} className="quiet tgo-act" aria-label={`ไม่รับใบ ${certName(r.rec)}`}>ไม่รับ</button>
+                      <button onClick={(ev) => decide(ev.currentTarget, 'a', [r.rid], name)} className={many ? 'lnk tgo-act' : 'btn xs'} aria-label={`รับใบ ${name}`}>รับ</button>
+                      <button onClick={(ev) => decide(ev.currentTarget, 'r', [r.rid], name)} className="quiet tgo-act" aria-label={`ไม่รับใบ ${name}`}>ไม่รับ</button>
                     </span>
                   )}
                 </div>
@@ -143,11 +149,11 @@ export function TgoQueue({ canEdit }: { canEdit: boolean }) {
         );
       })}
       {pages > 1 && (
-        <div id="tgo-pager" className="tq-pg">
-          <span className="t-meta">{`บริษัทที่ ${fmtN(cur * QUEUE_PAGE + 1)}–${fmtN(Math.min(groups.length, (cur + 1) * QUEUE_PAGE))} จาก ${fmtN(groups.length)}`}</span>
+        <div className="tq-pg">
+          <span className="t-meta">{range}</span>
           <span className="tq-b">
-            <button onClick={(ev) => turn(cur - 1, ev.currentTarget)} disabled={cur === 0} className="btn xs">ก่อนหน้า</button>
-            <button onClick={(ev) => turn(cur + 1, ev.currentTarget)} disabled={cur >= pages - 1} className="btn xs">ถัดไป</button>
+            <button onClick={() => turn(cur - 1)} disabled={cur === 0} className="btn xs">ก่อนหน้า</button>
+            <button onClick={() => turn(cur + 1)} disabled={cur >= pages - 1} className="btn xs">ถัดไป</button>
           </span>
         </div>
       )}
@@ -172,16 +178,18 @@ function SheetReviewItem({ rec, canEdit, companies, onDone }: { rec: ReviewRec; 
   const found = k ? companies.filter((c) => coKey(c.name).includes(k) || coKey(gccCode(c.id)).replace(/-/g, '').includes(kd)).slice(0, 8) : [];
   const missing = missingFields(rec.f);
   const ok = canAcceptReview(rec, co);
-  const decide = async (accept: boolean) => {
+  const decide = (btn: HTMLElement, accept: boolean) => {
     if (accept && co == null) return;
     setBusy(true);
-    const msg = accept ? await e.acceptReview(rec.id, co as number) : e.rejectReview(rec.id);
-    setBusy(false);
-    onDone(msg);
+    void thenNext('sheet-review', btn, [rec.id], async () => {
+      const msg = accept ? await e.acceptReview(rec.id, co as number) : e.rejectReview(rec.id);
+      setBusy(false);
+      onDone(msg);
+    });
   };
   const vals = Object.entries(rec.vals);
   return (
-    <div style={{ borderTop: '1px solid var(--divider)', padding: '10px 0', display: 'flex', flexDirection: 'column', gap: 6, overflowWrap: 'anywhere' }}>
+    <div data-q={rec.id} className="sr-i" role="group" tabIndex={-1} aria-label={`${rec.org || 'ไม่ระบุชื่อองค์กร'} ${rec.cert}`}>
       <span className="co-name dense">{rec.org || 'ไม่ระบุชื่อองค์กร'}</span>
       <span className="t-meta">{`เหตุผล ${rec.reason} · เลขที่ใบรับรอง ${rec.cert || 'ไม่ระบุ'} · รหัส GCC ตามชีต ${rec.gcc || 'ไม่ได้กรอก'}`}</span>
       <span className="t-meta">{`จากไฟล์ ${rec.file} · ${dtTh(rec.at)}`}</span>
@@ -212,8 +220,8 @@ function SheetReviewItem({ rec, canEdit, companies, onDone }: { rec: ReviewRec; 
           )}
           {missing.length > 0 && <span className="t-meta">{missing.join(' · ')}</span>}
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button type="button" onClick={() => void decide(true)} disabled={!ok || busy} className="btn pri sm" aria-label={`รับใบ ${rec.cert}`}>รับ</button>
-            <button type="button" onClick={() => void decide(false)} disabled={busy} className="quiet tgo-act" aria-label={`ไม่รับใบ ${rec.cert}`}>ไม่รับ</button>
+            <button type="button" onClick={(ev) => decide(ev.currentTarget, true)} disabled={!ok || busy} className="btn pri sm" aria-label={`รับใบ ${rec.cert}`}>รับ</button>
+            <button type="button" onClick={(ev) => decide(ev.currentTarget, false)} disabled={busy} className="quiet tgo-act" aria-label={`ไม่รับใบ ${rec.cert}`}>ไม่รับ</button>
           </span>
         </div>
       )}
@@ -299,13 +307,14 @@ export function PrivSection() {
   );
 }
 
-/** Brings a part of the page into view, unfolds it, and gives it the keyboard. */
+/** Brings a part of the page into view, unfolds it, and gives it the keyboard; a field of it that took it as it came (the team
+ *  code's) keeps it. */
 function showPart(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
   if (el instanceof HTMLDetailsElement) el.open = true;
   el.scrollIntoView({ block: 'start' });
-  (el.querySelector<HTMLElement>(':scope>summary') ?? el).focus({ preventScroll: true });
+  if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>(':scope>summary') ?? el).focus({ preventScroll: true });
 }
 
 /**
@@ -319,6 +328,7 @@ export function Update() {
   // a file picked at the card it is not for goes to the other one: its sheets say which it is
   const [daily, setDaily] = useState<{ f: File } | null>(null);
   const [sheet, setSheet] = useState<{ f: File } | null>(null);
+  const backup = useRef<HTMLInputElement>(null);
   // a link about one part of the page lands on it (state.tsx updAt), after the page's own move to the top (go); joining or
   // leaving a team moves the team's part between the top and the foot of the page, and the person goes with it
   const at = ui.updAt, joined = !!e.teamCfg;
@@ -400,17 +410,15 @@ export function Update() {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <button onClick={() => e.exportCrm()} className="btn">ส่งออกไฟล์สำรอง (.json)</button>
-            <label className="btn">
-              นำเข้าไฟล์สำรอง
-              <input type="file" accept=".json" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) e.importCrm(f); }} style={{ display: 'none' }} />
-            </label>
+            <button type="button" className="btn" onClick={() => backup.current?.click()}>นำเข้าไฟล์สำรอง</button>
+            <input ref={backup} type="file" accept=".json" aria-label="เลือกไฟล์สำรองที่จะนำเข้า" onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) e.importCrm(f); }} style={{ display: 'none' }} />
             {e.tmMsg && <span className="t-ok" style={{ fontSize: 14 }}>{e.tmMsg}</span>}
           </div>
         </UpdSection>
       )}
 
       <section className="upd-auto" aria-labelledby="upd-auto">
-        <SectionHead id="upd-auto" title="ระบบทำให้เอง" sub="ไม่ต้องกดอะไร เปิดดูได้เมื่ออยากรู้สถานะ" />
+        <SectionHead id="upd-auto" title="ระบบทำให้เอง" sub="ปกติไม่ต้องกดอะไร ถ้ามีเรื่องที่ต้องทำ แถวนั้นจะเปิดไว้ให้" />
         <div className="card">
           {joined && <TeamSyncCard />}
           <UpdFold title="ตรวจสถานะหมดอายุอัตโนมัติ" status={mon.last ? `ตรวจล่าสุด ${dtTh(mon.last)} · เหตุการณ์ทั้งหมด ${fmtN((mon.events || []).length)}` : 'ยังไม่เคยตรวจ'}>

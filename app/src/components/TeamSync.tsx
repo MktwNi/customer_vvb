@@ -7,7 +7,7 @@ import { deploymentId, type TeamStatus } from '../lib/teamSync';
 import { SYSTEMS_ON } from '../lib/uat';
 import { scriptGuide, scriptLacks } from './Systems';
 import { Notice, labelCol } from './ui';
-import { UpdFold } from './UpdSection';
+import { UpdFold, UpdSection } from './UpdSection';
 
 /** [label, dot colour on white, dot colour on the dark header] */
 export const TEAM_ST: Record<TeamStatus, [string, string, string]> = {
@@ -122,24 +122,26 @@ export function TeamSyncCard() {
   const bad = !!cfg && (e.auth === 'expired' || t.status === 'error' || t.status === 'offline');
   const chip = <span className={'chip' + (bad ? ' bad' : '')} style={{ flex: 'none' }}>{status}</span>;
   const title = 'แชร์ข้อมูลทีม (ทุกเครื่องเห็นเหมือนกัน)';
-  const more = (x: ReactNode) => (
-    <details className="upd-more">
-      <summary className="lnk">รายละเอียด</summary>
-      <div className="upd-more-b">{x}</div>
-    </details>
-  );
   const about = 'เชื่อมกับ Google Sheet ของทีม แล้ว ติดตาม สถานะการขาย ผู้รับผิดชอบ นัด บันทึกการติดต่อ เบอร์ที่แก้ รายชื่อทีม และผลตรวจข้อมูลซ้ำ จะซิงก์ระหว่างทุกเครื่องอัตโนมัติ ทันทีที่แก้ไข และดึงของคนอื่นทุก 30 วินาที';
 
   if (!cfg)
     return (
-      <section id="team-sync" className="card upd-sec" tabIndex={-1}>
-        <div className="upd-head">
-          <div className="upd-t">
-            <h3 className="card-t">{title}</h3>
-            <span className="upd-status">{home ? 'ใส่รหัสทีมที่ได้จากหัวหน้าทีม แล้วกด เชื่อมต่อ' : 'วางลิงก์ที่หัวหน้าทีมส่งให้ แล้วกด ถัดไป'}</span>
-          </div>
-          {chip}
-        </div>
+      <UpdSection
+        id="team-sync"
+        title={title}
+        status={keyStep ? 'ใส่รหัสทีมที่ได้จากหัวหน้าทีม แล้วกด เชื่อมต่อ' : 'วางลิงก์ที่หัวหน้าทีมส่งให้ แล้วกด ถัดไป'}
+        action={chip}
+        more={
+          <>
+            <span>{about}</span>
+            <span>
+              {keyStep
+                ? 'ตอนเชื่อมต่อครั้งแรก ข้อมูลที่บันทึกในเครื่องนี้และยังไม่มีในชีตจะถูกส่งขึ้นไปด้วย ส่วนรายการที่ชีตมีอยู่แล้วจะใช้ค่าจากชีต'
+                : 'ถ้าทีมใช้บัญชีผู้ใช้ จะไปหน้าเข้าสู่ระบบ ถ้าใช้รหัสทีม จะให้ใส่รหัสทีม'}
+            </span>
+          </>
+        }
+      >
         <form onSubmit={next} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           {e.teamJoinUrl && !home && (
             <Notice kind="ok">
@@ -167,19 +169,9 @@ export function TeamSyncCard() {
             )}
           </div>
           <a href={CONFIG.teamGuideUrl} target="_blank" rel="noopener noreferrer" className="hv-tx" style={{ fontSize: 14, alignSelf: 'flex-start' }}>วิธีตั้งค่า Google Sheet ของทีม (ทำครั้งเดียว ประมาณ 5 นาที)</a>
-          {more(
-            <>
-              <span>{about}</span>
-              <span>
-                {keyStep
-                  ? 'ตอนเชื่อมต่อครั้งแรก ข้อมูลที่บันทึกในเครื่องนี้และยังไม่มีในชีตจะถูกส่งขึ้นไปด้วย ส่วนรายการที่ชีตมีอยู่แล้วจะใช้ค่าจากชีต'
-                  : 'ถ้าทีมใช้บัญชีผู้ใช้ จะไปหน้าเข้าสู่ระบบ ถ้าใช้รหัสทีม จะให้ใส่รหัสทีม'}
-              </span>
-            </>,
-          )}
         </form>
         {t.status === 'error' && t.msg && <Notice kind="error" role="alert">{t.msg}</Notice>}
-      </section>
+      </UpdSection>
     );
 
   // the systems (lib/uat.ts SYSTEMS_ON) this sheet's script is too old for, as its admin sees them; the sheet's code lets them check the
@@ -190,14 +182,31 @@ export function TeamSyncCard() {
   // an invite opened here that is another sheet's than the one joined
   const other = !!e.teamJoinUrl && e.teamJoinUrl !== cfg.url && !home;
 
+  // what in the row needs the person; a round under way finds nothing out until it ends (they run every 30 seconds)
+  const attn = [e.auth === 'expired' ? 'auth' : bad && t.status, e.teamNeedKey && 'key', stuck && 'stuck', lacks.length > 0 && 'script', other && 'invite'].filter((x) => !!x) as string[];
+  const round = t.status === 'syncing' || t.status === 'connecting';
+
   return (
-    // a problem keeps it open (it needs the person's attention)
     <UpdFold
       id="team-sync"
       title={title}
       status={`${acct ? `เข้าสู่ระบบในชื่อ ${acct.name} (${e.roleName()}) · ` : ''}ซิงก์ล่าสุด ${t.last ? dtTh(t.last) : '—'}${e.teamPendingN ? ` · รอส่ง ${fmtN(e.teamPendingN)} รายการ` : ''}`}
-      chip={bad && chip}
-      open={bad || !!e.teamNeedKey || stuck || lacks.length > 0 || other}
+      chip={(bad || !!t.msg) && chip}
+      attn={round ? null : attn}
+      more={
+        <>
+          <span>{about}</span>
+          <span>
+            {acct
+              ? (e.can('set.users')
+                  ? (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ เปิดแล้วจะเจอหน้าเข้าสู่ระบบของทีม' : 'ลิงก์เชิญจะพาเพื่อนไปหน้าเข้าสู่ระบบของทีมนี้') +
+                    ' ส่งชื่อผู้ใช้และรหัสผ่านชั่วคราวให้แต่ละคนแยกกันทางแชตส่วนตัว (สร้างได้ที่ ผู้ใช้และสิทธิ์) · '
+                  : '') + 'ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง'
+              : (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ ส่งรหัสทีมให้แยกต่างหาก' : 'ลิงก์เชิญจะพาเพื่อนมาที่หน้านี้พร้อมลิงก์ชีตใส่ไว้ให้ ส่งรหัสทีมให้แยกต่างหาก และบอก รหัสชีตของทีม ให้เพื่อนตรวจว่าลิงก์ถูกต้อง') +
+                ' · ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง รวมถึงค่าที่แก้ตอนออฟไลน์ ซึ่งจะส่งเมื่อกลับมาออนไลน์'}
+          </span>
+        </>
+      }
     >
       <span className="upd-line">
         <span><span className="t-muted">รอส่งขึ้นชีต</span> {fmtN(e.teamPendingN)} รายการ</span>
@@ -284,20 +293,6 @@ export function TeamSyncCard() {
           )
         )}
       </div>
-      {more(
-        <>
-          <span>{about}</span>
-          <span>
-            {acct
-              ? (e.can('set.users')
-                  ? (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ เปิดแล้วจะเจอหน้าเข้าสู่ระบบของทีม' : 'ลิงก์เชิญจะพาเพื่อนไปหน้าเข้าสู่ระบบของทีมนี้') +
-                    ' ส่งชื่อผู้ใช้และรหัสผ่านชั่วคราวให้แต่ละคนแยกกันทางแชตส่วนตัว (สร้างได้ที่ ผู้ใช้และสิทธิ์) · '
-                  : '') + 'ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง'
-              : (home ? 'ลิงก์เชิญคือที่อยู่ของเว็บนี้ ส่งรหัสทีมให้แยกต่างหาก' : 'ลิงก์เชิญจะพาเพื่อนมาที่หน้านี้พร้อมลิงก์ชีตใส่ไว้ให้ ส่งรหัสทีมให้แยกต่างหาก และบอก รหัสชีตของทีม ให้เพื่อนตรวจว่าลิงก์ถูกต้อง') +
-                ' · ถ้าสองคนแก้คนละช่องของรายการเดียวกัน จะเก็บไว้ทั้งสองค่า ถ้าแก้ช่องเดียวกัน จะใช้ค่าที่บันทึกถึงชีตทีหลัง รวมถึงค่าที่แก้ตอนออฟไลน์ ซึ่งจะส่งเมื่อกลับมาออนไลน์'}
-          </span>
-        </>,
-      )}
     </UpdFold>
   );
 }

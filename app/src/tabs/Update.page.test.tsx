@@ -114,6 +114,45 @@ describe('the Update page', () => {
     expect(titles(h)).toContain('ทีมขายและข้อมูลที่บันทึก');
     expect(titles(h.split('ระบบทำให้เอง')[1])).toEqual(['ตรวจสถานะหมดอายุอัตโนมัติ']);
   });
+  it('each part that can take the keyboard is named by its title', () => {
+    for (const e of [signedIn(), bare()]) {
+      const h = page(e);
+      const parts = [...h.matchAll(/<section id="([^"]+)"[^>]*tabindex="-1"[^>]*>/g)];
+      expect(parts.length).toBeGreaterThan(2);
+      for (const [tag, id] of parts) {
+        const by = /aria-labelledby="([^"]+)"/.exec(tag)?.[1];
+        expect(h, id).toMatch(new RegExp(`<h3 id="${by}" class="card-t">[^<]+<`));
+      }
+    }
+  });
+  it('the details of a part say whose they are', () => {
+    const h = page(signedIn());
+    const named = [...h.matchAll(/<summary class="lnk" aria-label="รายละเอียด ([^"]+)">รายละเอียด</g)].map((m) => m[1]);
+    expect(named).toEqual([DAILY, EXCEL, 'เบอร์โทรและอีเมลของทะเบียน', 'รอตรวจก่อนเข้าระบบ', 'แชร์ข้อมูลทีม (ทุกเครื่องเห็นเหมือนกัน)']);
+    expect(h).not.toContain('<summary class="lnk">รายละเอียด<');
+  });
+  it('the connect form says what to do at the step it is at: the link first; with a link or the site\'s own team, the code', () => {
+    const LINK = 'วางลิงก์ที่หัวหน้าทีมส่งให้ แล้วกด ถัดไป', CODE = 'ใส่รหัสทีมที่ได้จากหัวหน้าทีม แล้วกด เชื่อมต่อ';
+    const says = (over: (e: GccEngine) => void) => {
+      const e = bare();
+      over(e);
+      const t = text(page(e));
+      return [t.includes(LINK), t.includes(CODE)];
+    };
+    expect(says(() => {})).toEqual([true, false]);
+    expect(says((e) => (e.teamJoinUrl = URL))).toEqual([false, true]);
+    expect(says((e) => (e.homeTeam = URL))).toEqual([false, true]);
+  });
+  it('the backup file is brought in by a button, as the other files are (a label around a hidden field takes no keyboard)', () => {
+    const h = page(bare());
+    expect(h).toMatch(/<button[^>]*class="btn"[^>]*>นำเข้าไฟล์สำรอง</);
+    expect(h).not.toContain('<label class="btn"');
+  });
+  it('what the system does by itself does not say nothing is ever to do: a row that needs the person opens', () => {
+    const t = text(page(signedIn()));
+    expect(t).toContain('ปกติไม่ต้องกดอะไร');
+    expect(t).toContain('แถวนั้นจะเปิดไว้ให้');
+  });
   it('a viewer reads the page: files can be looked at, nothing can be decided', () => {
     const h = page(signedIn('viewer'));
     expect(titles(h).slice(0, 2)).toEqual([DAILY, EXCEL]);
