@@ -1981,7 +1981,8 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   /* the filter row: one plain line of the filters in use */
   .fb-add,.fb-clear,.fb-count,.fchip-x,.fchip-b svg,.fb .fchip:not(.on),.fb>.sl-search{display:none!important}
   .fb .fchip{border:0;background:none;height:auto;animation:none}
-  .fb .fchip-b,.fb .fchip-t{padding:0}
+  .fb .fchip.on{min-height:0}
+  .fb .fchip.on :is(.fchip-b,.fchip-t){padding:0}
   .fb .fchip.on~.fchip.on::before{content:'·';margin-right:8px;color:var(--muted)}
   .sl-group.closed .sl-sec-name::after{content:' (ย่ออยู่)';font-weight:400}
   tr.sl-sec{break-after:avoid;page-break-after:avoid}
