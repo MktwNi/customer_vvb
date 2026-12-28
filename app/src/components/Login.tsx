@@ -3,6 +3,7 @@ import { useApp, useEngineVersion } from '../state';
 import type { GccEngine } from '../lib/engine';
 import { USER_RE, normUser, passwordChecks } from '../lib/auth';
 import { TeamSyncError, deploymentId, errText } from '../lib/teamSync';
+import { bareName } from '../lib/welcome';
 import { PREF, prefs } from '../lib/storage';
 import { CONFIG } from '../lib/constants';
 import { fmtN, isoTh, localDay, pad } from '../lib/format';
@@ -22,8 +23,7 @@ import mark from '../assets/gcc-mark.png';
 /** The letter in a person's round badge: a leading "คุณ" is skipped (but not in names such as
  *  "คุณากร"), and so is a Thai vowel written before the first consonant. */
 export function nameLetter(name: string) {
-  const base = name.replace(/^\s*คุณ(?=\s|[ก-ฮเแโใไ])\s*/, '') || name;
-  const ch = Array.from(base).find((c) => /[ก-ฮA-Za-z0-9]/.test(c));
+  const ch = Array.from(bareName(name)).find((c) => /[ก-ฮA-Za-z0-9]/.test(c));
   return ch ? ch.toUpperCase() : Array.from(name.trim())[0] || '?';
 }
 /** 14:05 (local time) */

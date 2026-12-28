@@ -5,6 +5,7 @@ import { reqWords, resultNotice } from '../lib/reqText';
 import { TEAM_ST, TeamChip } from './TeamSync';
 import { Icon } from './icons';
 import { RoleChip, hhmm, nameLetter, sessionLine } from './Login';
+import { MyAva } from './MyAva';
 import { menuKeys, usePopover } from './usePopover';
 import { HOME_LABEL, TABS, sysName, csLabel, evLabel, useDataLine } from './Sidebar';
 import { AppGrid } from './Systems';
@@ -201,12 +202,12 @@ function AccountMenu() {
       >
         <span className="tb-me-name">{s.name}</span>
         <RoleChip name={e.roleName()} admin={admin} className="tb-me-role" />
-        <span className="tb-ava" aria-hidden="true">{nameLetter(s.name)}</span>
+        <MyAva className="tb-ava" />
       </button>
       {open && (
         <div ref={pop} className="acct-pop">
           <div className="acct-head">
-            <span className="acct-ava" aria-hidden="true">{nameLetter(s.name)}</span>
+            <MyAva className="acct-ava" />
             <span className="acct-who">
               <b>{s.name}</b>
               <small>@{s.u}</small>
@@ -234,6 +235,9 @@ function AccountMenu() {
             </div>
           )}
           <div id="acct-menu" role="menu" aria-label="บัญชีของฉัน" className="acct-items" onKeyDown={menuKeys}>
+            <button role="menuitem" className="acct-item" onClick={() => pick(() => set({ acctDlg: 'photo' }))}>
+              รูปโปรไฟล์
+            </button>
             <button role="menuitem" className="acct-item" onClick={() => pick(() => set({ acctDlg: 'passwd' }))}>
               เปลี่ยนรหัสผ่าน
             </button>

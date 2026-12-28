@@ -3,7 +3,8 @@ import { useApp, useEngineVersion } from '../state';
 import { CAPS, GROUPS, LOCKED_CAP, capsOf, comesWith, live, liveExtras, scopeWord, type CapId, type CapSet } from '../lib/caps';
 import { isoTh, stampTh, todayISO } from '../lib/format';
 import { Modal } from './Dialog';
-import { RoleChip, nameLetter } from './Login';
+import { RoleChip } from './Login';
+import { MyAva } from './MyAva';
 
 /**
  * สิทธิ์ของฉัน: what this account may do now, by group (ดูได้ / แก้ไขได้ / เข้าถึงและจัดการ), its extras
@@ -37,7 +38,7 @@ export function MyPerms({ onClose }: { onClose: () => void }) {
     <Modal title="สิทธิ์ของฉัน" onClose={onClose} width={600}>
       <div className="rl-form">
         <div className="rl-me">
-          <span className="acct-ava" aria-hidden="true">{nameLetter(s.name)}</span>
+          <MyAva className="acct-ava" />
           <span className="rl-me-t">
             <b>{s.name}</b>
             <small>@{s.u}</small>

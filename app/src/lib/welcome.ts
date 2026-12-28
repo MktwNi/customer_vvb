@@ -6,7 +6,7 @@ import { dow } from './format';
  */
 
 const DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
-const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+export const MONTHS = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
 /** "อังคาร 8 ธันวาคม 2569" */
 export const longDate = (d: string) => `${DAYS[dow(d)]} ${+d.slice(8)} ${MONTHS[+d.slice(5, 7) - 1]} ${+d.slice(0, 4) + 543}`;
 /** สวัสดีตอนเช้า before noon, ตอนบ่าย until five, ตอนเย็น after, by the hour of the clock */
@@ -25,7 +25,7 @@ export const letters = (text: string) => text.match(/\P{M}?[\p{M}\u0e33]*/gu)!.f
 
 /** In ms: the hand first, the greeting's letters, a breath in which the picture comes, the name's letters (at most
  *  `nameMax` for all of them), then the date, the time to read it, and the way out. */
-export const PACE = { start: 460, hi: 54, gap: 380, ava: 60, name: 96, nameMax: 1900, sub: 160, hold: 1250, out: 380 } as const;
+export const PACE = { start: 460, hi: 54, gap: 380, ava: 60, name: 96, nameMax: 1750, sub: 160, hold: 1200, out: 560 } as const;
 /** When each thing happens, in ms from the start. */
 export interface Plan { hi: number[]; ava: number; name: number[]; sub: number; out: number; end: number }
 

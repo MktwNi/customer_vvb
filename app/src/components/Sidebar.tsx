@@ -5,7 +5,8 @@ import { Icon, type IconName } from './icons';
 import { overdueDays } from '../lib/sales';
 import mark from '../assets/gcc-mark.png';
 import { useSlide } from './useSlide';
-import { RoleChip, nameLetter } from './Login';
+import { RoleChip } from './Login';
+import { MyAva } from './MyAva';
 import type { GccEngine } from '../lib/engine';
 import type { CapId } from '../lib/caps';
 import { SYSTEMS_ON, UAT } from '../lib/uat';
@@ -322,7 +323,7 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
         {mobile && s && role && (
           <div className="side-acct">
             <div className="side-acct-who">
-              <span className="acct-ava" aria-hidden="true">{nameLetter(s.name)}</span>
+              <MyAva className="acct-ava" />
               <span className="side-acct-t">
                 <b>{s.name}</b>
                 <small>@{s.u}</small>
@@ -330,6 +331,16 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
               <RoleChip name={e.roleName()} admin={e.can('set.users')} />
             </div>
             <div className="side-acct-btns">
+              <button
+                className="rl-side-my"
+                onClick={() => {
+                  onClose();
+                  document.getElementById('menu-btn')?.focus();
+                  set({ acctDlg: 'photo' });
+                }}
+              >
+                รูปโปรไฟล์
+              </button>
               <button
                 className="rl-side-my"
                 onClick={() => {

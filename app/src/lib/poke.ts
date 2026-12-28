@@ -12,7 +12,10 @@ export interface Fig {
 export const REST: Fig = { y: 0, vy: 0, r: 0, vr: 0 };
 /** Its place while it hides: all of it behind the front of the pocket. */
 export const DUCK = -64;
-export const LIMIT = { up: 25, down: 70, turn: 16 } as const;
+/** Its place while the mouse is over it: it looks up a little. */
+export const PEEK = 4;
+/** Never so high or so far over that its lower edge comes out of the pocket. */
+export const LIMIT = { up: 22, down: 70, turn: 16 } as const;
 
 const UP = { k: 150, c: 7.5, kick: 300, most: 430 };
 const TURN = { k: 120, c: 5.4, kick: 170, most: 260 };

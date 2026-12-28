@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PRINT, STAND, bodyBox, cropOf, frameOf, moved, seeThrough, start, type Fit } from './photo';
+import { PRINT, STAND, bodyBox, cropOf, frameOf, moved, seeThrough, start, type Fit, laid } from './photo';
 
 /** A picture of w × h pixels, see-through but for the box given. */
 function alpha(w: number, h: number, box: [number, number, number, number]) {
@@ -84,5 +84,16 @@ describe('the part of a photo that shows', () => {
   it('the frame of each kind', () => {
     expect(frameOf(true)).toBe(STAND);
     expect(frameOf(false)).toBe(PRINT);
+  });
+});
+
+describe('the picture laid under its frame while it is being chosen', () => {
+  it('the part that fills the frame is the part that will be saved', () => {
+    const pic = { x: 0, y: 0, w: 1000, h: 1500 };
+    // the frame shows the square from 100, 200 on, 500 wide: the whole picture is twice, three times as large as it
+    expect(laid(pic, { x: 100, y: 200, w: 500, h: 500 })).toEqual({ left: '-20%', top: '-40%', width: '200%', height: '300%' });
+  });
+  it('a cut-out person may have room around them', () => {
+    expect(laid({ x: 0, y: 0, w: 400, h: 400 }, { x: -50, y: -100, w: 500, h: 500 })).toEqual({ left: '10%', top: '20%', width: '80%', height: '80%' });
   });
 });

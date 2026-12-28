@@ -45,6 +45,11 @@ export function moved(src: Box, f: Frame, fit: Fit, dx: number, dy: number, px: 
   const at = (v: number, room: number, was: number) => (room > 0 ? clamp(v / room, 0, 1) : was);
   return { ...fit, x: at(c.x - src.x - dx * k, src.w - c.w, fit.x), y: at(c.y - src.y - dy * k, src.h - c.h, fit.y) };
 }
+/** The whole picture laid under its frame so that the part `c` fills it: a CSS place, in % of the frame. */
+export const laid = (whole: Box, c: Box) => {
+  const pc = (v: number) => `${+((v / c.w) * 100).toFixed(3)}%`;
+  return { left: pc(whole.x - c.x), top: pc(whole.y - c.y), width: pc(whole.w), height: pc(whole.h) };
+};
 
 /** Pixels as faint as this are not the person (soft shadows, the last trace of a background). */
 const FAINT = 24;
