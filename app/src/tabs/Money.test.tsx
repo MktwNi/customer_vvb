@@ -94,6 +94,9 @@ const jobs = (h: string) => [...card(h).matchAll(/<tbody[^>]*data-job="[^"]*"[\s
 const buttons = (h: string) => [...h.matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => words(m[1]));
 const READS: CapId[] = ['view.sales', 'view.plan', 'view.money', 'view.cash', 'docs.open'];
 const EDITS = CAP_IDS.filter((k) => k !== 'set.users' && k !== 'set.data');
+/** The card's title, its line and what stands beside them. */
+const head = (h: string) => words(/<div class="cf-h">[\s\S]*?(?=<table|<p |<div class="mc-phl")/.exec(card(h))![0]);
+const foot = (h: string) => words(/<tfoot[\s\S]*?<\/tfoot>/.exec(card(h))?.[0] || '');
 /** A job of one installment due on `due` ('' not set). */
 const due = (day: string, amt = 1000, p: Partial<Deal> = {}): Job => ({ p: { forecast: amt, ...p }, pays: { PAY1: { amt, due: day } } });
 
@@ -118,9 +121,9 @@ describe('ค้างรับรายลูกค้า', () => {
   it('money with no date says what is missing, with the button for it for whoever may set it', () => {
     const s = tracker({ a: { p: { forecast: 80000 } } });
     expect(jobs(page(s, {}, false, EDITS))).toEqual(['Company A Partner 80,000 0 80,000 ยังไม่กำหนด ไม่มีแผน ตั้งแผนชำระ']);
-    expect(buttons(card(page(s, {}, false, EDITS)))).toEqual(['Company A', 'ตั้งแผนชำระ']);
+    expect(buttons(card(page(s, {}, false, EDITS)))).toEqual(['เดือนที่ครบกำหนด ทุกเดือน', 'Company A', 'ตั้งแผนชำระ']);
     expect(jobs(page(s, {}, false, READS))).toEqual(['Company A Partner 80,000 0 80,000 ยังไม่กำหนด ไม่มีแผน ยังไม่มีแผนชำระ']);
-    expect(buttons(card(page(s, {}, false, READS)))).toEqual(['Company A']);
+    expect(buttons(card(page(s, {}, false, READS)))).toEqual(['เดือนที่ครบกำหนด ทุกเดือน', 'Company A']);
   });
   it('that button opens the plan alone: the row it stands in does not open the job on top of it', () => {
     const s = tracker({ a: { p: { forecast: 80000 } } }), l = cashLines(s, Object.values(s.deals), TODAY)[0], stopPropagation = vi.fn();
@@ -155,11 +158,11 @@ describe('ค้างรับรายลูกค้า', () => {
   });
   it('the head counts the jobs and the money, late and undated apart; the last row adds the columns up', () => {
     const h = page(tracker({ a: HALF, b: due('2026-12-20', 27000), c: { p: { forecast: 30000 } } }));
-    expect(words(/<div class="cf-h">[\s\S]*?<\/div><\/div>/.exec(card(h))![0])).toBe('ค้างรับรายลูกค้า | ทุกปี รวม 107,000 บาท จาก 3 งาน | เลยกำหนด 27,000 | ยังไม่กำหนดวันรับ 30,000');
+    expect(head(h)).toBe('ค้างรับรายลูกค้า | ทุกปี รวม 107,000 บาท จาก 3 งาน | เลยกำหนด 27,000 | ยังไม่กำหนดวันรับ 30,000 เดือนที่ครบกำหนด ทุกเดือน');
     expect(words(/<tfoot[\s\S]*?<\/tfoot>/.exec(card(h))![0])).toBe('รวม 3 งาน 157,000 50,000 107,000');
     // one job: its row says it all
     expect(card(page(tracker({ a: HALF })))).not.toContain('<tfoot');
-    expect(words(card(page(tracker({ a: HALF }))))).toContain('รวม 50,000 บาท จาก 1 งาน ลูกค้า');
+    expect(words(card(page(tracker({ a: HALF }))))).toContain('รวม 50,000 บาท จาก 1 งาน เดือนที่ครบกำหนด ทุกเดือน ลูกค้า');
   });
   it('eight jobs, then the rest behind a button; the sums are of all of them', () => {
     const s = tracker(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['j' + i, due(`2027-01-${10 + i}`)])));
@@ -204,6 +207,63 @@ describe('ค้างรับรายลูกค้า', () => {
   it('and says there too why its figures do not add up on their own', () => {
     const h = card(page(tracker({ a: { p: { forecast: 120000 }, pays: { PAY1: { amt: 53500, due: '2026-12-01', rcv: '2026-12-01', got: 52000, full: true }, PAY2: { amt: 53500, due: '2027-01-29' } } } }), {}, true));
     expect(words(h)).toContain('รับแล้ว 52,000 จาก 107,000 | รับ 1 ธ.ค. 2569 Forecast 120,000 ถือว่ารับครบ ขาด 1,500 ครบกำหนด 29 ม.ค. 2570');
+  });
+});
+
+describe('ค้างรับรายลูกค้า, one month of it (owner, 29 Dec 2569: "เดี่ยวต้องมีการตั้งแผนชำระ ดังนั้นเพิ่ม filter เลือกเดือนให้หน่อย")', () => {
+  /** a: late since 19 Dec, 30,000 and 40,000 due in February; b: February too; c: no plan yet. */
+  const A: Job = { p: { forecast: 90000 }, pays: { PAY1: { amt: 20000, due: '2026-12-19' }, PAY2: { amt: 30000, due: '2027-02-05' }, PAY3: { amt: 40000, due: '2027-02-25' } } };
+  const s = () => tracker({ a: A, b: due('2027-02-01', 5000), c: { p: { forecast: 7000 } } });
+  const pill = (h: string) => /<button[^>]*aria-label="(เดือนที่ครบกำหนด: [^"]*)"/.exec(card(h))?.[1];
+  it('every month until one is picked; the picker says which', () => {
+    expect(pill(page(s()))).toBe('เดือนที่ครบกำหนด: ทุกเดือน');
+    expect(jobs(page(s()))).toHaveLength(3);
+    expect(pill(page(s(), { slOwedM: '2027-02' }))).toBe('เดือนที่ครบกำหนด: กุมภาพันธ์ 2570');
+  });
+  it('a month: what is due in it, in the title, the sum and the rows', () => {
+    const h = page(s(), { slOwedM: '2027-02' });
+    expect(head(h)).toBe('ค้างรับรายลูกค้า | กุมภาพันธ์ 2570 รวม 75,000 บาท จาก 2 งาน เดือนที่ครบกำหนด กุมภาพันธ์ 2570');
+    expect(jobs(h)[0]).toBe('Company B Partner 5,000 0 5,000 1 ก.พ. 2570 งวด 1/1 รอชำระ อีก 34 วัน');
+    expect(jobs(h)[1]).toBe('Company A Partner 90,000 0 70,000 ค้างทั้งหมด 90,000 5 ก.พ. 2570 งวด 2/3 | 30,000 รอชำระ อีก 38 วัน 25 ก.พ. 2570 งวด 3/3 | 40,000 รอชำระ อีก 58 วัน');
+    expect(foot(h)).toBe('รวม 2 งาน 95,000 0 75,000 ค้างทั้งหมด 95,000');
+  });
+  it('a month in which every job pays all it owes needs no such words', () => {
+    const h = page(tracker({ b: due('2027-02-01', 5000), d: due('2027-02-02', 6000), a: due('2027-01-05') }), { slOwedM: '2027-02' });
+    expect(foot(h)).toBe('รวม 2 งาน 11,000 0 11,000');
+    expect(words(card(h))).not.toContain('ค้างทั้งหมด');
+  });
+  it('late money of a month says so in its line', () => {
+    expect(head(page(s(), { slOwedM: '2026-12' }))).toBe('ค้างรับรายลูกค้า | ธันวาคม 2569 รวม 20,000 บาท จาก 1 งาน | เลยกำหนด 20,000 เดือนที่ครบกำหนด ธันวาคม 2569');
+  });
+  it('what has no due date yet, with the button to set its plan', () => {
+    const h = page(s(), { slOwedM: '-' }, false, EDITS);
+    expect(head(h)).toBe('ค้างรับรายลูกค้า | ยังไม่กำหนดวันรับ รวม 7,000 บาท จาก 1 งาน เดือนที่ครบกำหนด ยังไม่กำหนดวันรับ');
+    expect(jobs(h)).toEqual(['Company C Partner 7,000 0 7,000 ยังไม่กำหนด ไม่มีแผน ตั้งแผนชำระ']);
+  });
+  it('is the same whichever year the page shows, and follows its filter', () => {
+    const t = tracker({ a: A, b: due('2027-02-01', 5000, { resp: 'มกร' }), e: due('2027-01-05', 900, { resp: 'มกร' }) }), feb = { slOwedM: '2027-02' };
+    expect(card(page(t, { ...feb, slYear: '2570' }))).toBe(card(page(t, feb)));
+    expect(head(page(t, { ...feb, slCashF: { resp: { v: ['มกร'] } } }))).toContain('กุมภาพันธ์ 2570 รวม 5,000 บาท จาก 1 งาน');
+  });
+  it('a month whose money has all come in says so, with the way back to every month', () => {
+    const h = page(s(), { slOwedM: '2027-03' });
+    expect(words(card(h))).toBe('ค้างรับรายลูกค้า | มีนาคม 2570 เดือนที่ครบกำหนด มีนาคม 2570 ไม่มียอดค้างรับที่ครบกำหนดใน มีนาคม 2570 | ดูทุกเดือน นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | ยอดตามเอกสาร รวม VAT');
+    expect(buttons(card(h))).toEqual(['เดือนที่ครบกำหนด มีนาคม 2570', 'ดูทุกเดือน']);
+    expect(words(card(page(tracker({ a: A }), { slOwedM: '-' })))).toContain('ยอดค้างรับมีวันครบกำหนดครบทุกงวดแล้ว | ดูทุกเดือน');
+  });
+  it('nothing owed at all: nothing to pick', () => {
+    const paid = tracker({ a: { p: { forecast: 5000 }, pays: { PAY1: { amt: 5000, due: '2026-12-01', rcv: '2026-12-01' } } } });
+    for (const slOwedM of ['', '2027-02']) {
+      const h = page(paid, { slOwedM });
+      expect(pill(h)).toBeUndefined();
+      expect(head(h)).toBe('ค้างรับรายลูกค้า | ทุกปี');
+      expect(words(card(h))).toContain('ไม่มียอดค้างรับ นับเฉพาะ');
+    }
+  });
+  it('on a phone the same: the picker, the month’s money, and all the job still owes', () => {
+    const h = page(s(), { slOwedM: '2027-02' }, true);
+    expect(head(h)).toBe('ค้างรับรายลูกค้า | กุมภาพันธ์ 2570 รวม 75,000 บาท จาก 2 งาน เดือนที่ครบกำหนด กุมภาพันธ์ 2570');
+    expect(words(card(h))).toContain('Company A 70,000 Partner รับแล้ว 0 จาก 90,000 ค้างทั้งหมด 90,000 ครบกำหนด 5 ก.พ. 2570 | งวด 2/3 | 30,000 รอชำระ | อีก 38 วัน ครบกำหนด 25 ก.พ. 2570 | งวด 3/3 | 40,000');
   });
 });
 

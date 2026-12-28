@@ -22,6 +22,18 @@ const typedHit = (label: string, s: string) => {
 /** "ค้นหาจังหวัด", "ค้นหาหมวด", "ค้นหา SOURCE" (a space before a Latin name), as the filter popovers say it. */
 export const findWordOf = (label: string) => 'ค้นหา' + (/^[A-Za-z]/.test(label) ? ' ' : '') + label;
 
+/** Where a key lands: on option `i`, else the next one that way that can be picked, with none that way the nearest before it
+ *  (Page Down onto a hint at the end); -1 when none can be. */
+export function optAt(list: SelOpt[], i: number, dir: number): number {
+  const seek = (d: number) => {
+    let n = Math.max(0, Math.min(list.length - 1, i));
+    while (list[n]?.disabled) n += d;
+    return list[n] ? n : -1;
+  };
+  const n = seek(dir);
+  return n >= 0 ? n : seek(-dir);
+}
+
 /** What a Select takes (see Select). */
 export interface SelectProps<V extends string> {
   value?: V; defaultValue?: V; onChange?: (v: V) => void;
@@ -148,10 +160,8 @@ function SelList<V extends string>({ id, value, options, label, search, seed, on
   // the chosen (or matched) option is in view and under the highlight from the start
   useLayoutEffect(() => show(act), []); // eslint-disable-line react-hooks/exhaustive-deps
   const go = (i: number, dir = 1) => {
-    if (!list.length) return;
-    let n = Math.max(0, Math.min(list.length - 1, i));
-    while (!ok(n) && n + dir >= 0 && n + dir < list.length) n += dir;
-    if (!ok(n)) return;
+    const n = optAt(list, i, dir);
+    if (n < 0) return;
     setAct(n);
     requestAnimationFrame(() => show(n));
   };

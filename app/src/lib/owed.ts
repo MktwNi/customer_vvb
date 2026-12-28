@@ -4,16 +4,20 @@
  * Cashflow's own lines (sales cashLines), so the rows add up to every year's ค้างรับ and what of ยังไม่กำหนดวันรับ is still to
  * come (that card also holds money received on a day nobody wrote down: cashRecon gotUndated). Pure, unit-tested, no DOM.
  */
-import { filterDeals, holdPart, jointCashLines, moneyHolds, planOf, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
+import type { SelOpt } from '../components/Select';
+import { fmtN } from './format';
+import { ymTh } from './payCheck';
+import { filterDeals, fmtMoney, holdPart, jointCashLines, moneyHolds, planOf, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
 
 export interface OwedRow {
   /** the job (a joint quotation: its header, the payer's) */
   deal: Deal;
   joint?: CashLine['joint'];
   /** to be paid in all: the plan's installments, without a plan the Forecast; received of it, in how many amounts (each
-   *  receipt, and each one noted by hand), and the last day one came in ('' none, or no day known); still to come */
-  total: number; got: number; gotN: number; lastGot: string; owed: number;
-  /** total − got − owed: more than 0 an installment was counted complete with less ("ถือว่ารับครบ"), less than 0 more came in
+   *  receipt, and each one noted by hand), and the last day one came in ('' none, or no day known); still to come (`lines`
+   *  added up); all the job still owes, more than that when one month is picked (dueIn) */
+  total: number; got: number; gotN: number; lastGot: string; owed: number; owedAll: number;
+  /** total − got − owedAll: more than 0 an installment was counted complete with less ("ถือว่ารับครบ"), less than 0 more came in
    *  than was planned */
   off: number;
   /** the Forecast when the plan adds up to something else, else null */
@@ -26,6 +30,8 @@ const sat = (n: number) => Math.round(n * 100) / 100;
 const sum = (ls: CashLine[]) => sat(ls.reduce((a, l) => a + l.amt, 0));
 /** No date after every date. */
 const byDate = (a: string, b: string) => (!a ? 1 : 0) - (!b ? 1 : 0) || a.localeCompare(b);
+/** The first due first (the longest late), jobs with no due date last, the most money first. */
+const bySoonest = (a: OwedRow, b: OwedRow) => byDate(a.lines[0].date, b.lines[0].date) || b.owed - a.owed || a.deal.client.localeCompare(b.deal.client, 'th');
 
 /** The jobs a page's filter lets through, of every year: a job is owed on until it is paid, whichever year the page shows.
  *  (The filter's own year and its money lens are left aside, as payCheck pageKeep does.) */
@@ -33,8 +39,8 @@ export function ofEveryYear(s: SalesState, f: SalesFilter, today: string): Deal[
   return [...new Set(Object.values(s.deals).map((d) => d.year))].flatMap((year) => filterDeals(s, { ...f, year, money: undefined }, today));
 }
 
-/** One row per job of `deals` with money still to come; `attr`: a joint quotation as the part of its companies among them
- *  (sales jointAttr). The first due first (the longest late), jobs with no due date last, the most money first. */
+/** One row per job of `deals` with money still to come, in bySoonest's order; `attr`: a joint quotation as the part of its
+ *  companies among them (sales jointAttr). */
 export function owedRows(s: SalesState, deals: Deal[], today: string, attr = false): OwedRow[] {
   return withActIndex(s, () => rowsPass(s, deals, today, attr));
 }
@@ -54,11 +60,11 @@ function rowsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): O
     // (a joint quotation's part: each amount is shared out on its own, so the total is what the row shows added up)
     const off = m.off < 0 ? -holdPart(s, h, -m.off) : holdPart(s, h, m.off);
     rows.push({
-      deal: h.d, joint: lines[0].joint, total: sat(got + owed + off), got, gotN: m.days.length, lastGot: m.days.sort().pop() || '', owed, off,
+      deal: h.d, joint: lines[0].joint, total: sat(got + owed + off), got, gotN: m.days.length, lastGot: m.days.sort().pop() || '', owed, owedAll: owed, off,
       forecast: m.forecast == null ? null : holdPart(s, h, m.forecast), lines,
     });
   }
-  return rows.sort((a, b) => byDate(a.lines[0].date, b.lines[0].date) || b.owed - a.owed || a.deal.client.localeCompare(b.deal.client, 'th'));
+  return rows.sort(bySoonest);
 }
 /** A job's plan against what came in and what is left (see OwedRow.off), its Forecast when the plan differs from it, and the
  *  day of each amount received (`gots`: its lines of money received, which say it all without a plan). */
@@ -75,12 +81,50 @@ function whole(s: SalesState, h: MoneyHold, today: string, gots: CashLine[]): { 
 }
 
 /** The rows added up: `late` past its due date, `undated` with none, `closed` on jobs that are closed. */
-export interface OwedSum { jobs: number; total: number; got: number; owed: number; late: number; undated: number; closed: number }
+export interface OwedSum { jobs: number; total: number; got: number; owed: number; owedAll: number; late: number; undated: number; closed: number }
 export function owedSum(rows: OwedRow[]): OwedSum {
   const add = (f: (r: OwedRow) => number) => sat(rows.reduce((a, r) => a + f(r), 0));
   return {
-    jobs: rows.length, total: add((r) => r.total), got: add((r) => r.got), owed: add((r) => r.owed),
+    jobs: rows.length, total: add((r) => r.total), got: add((r) => r.got), owed: add((r) => r.owed), owedAll: add((r) => r.owedAll),
     late: add((r) => sum(r.lines.filter((l) => l.status === 'late'))), undated: add((r) => sum(r.lines.filter((l) => !l.date))),
     closed: add((r) => (r.deal.jobStatus === 'closed' ? r.owed : 0)),
   };
+}
+
+// ------------------------------------------------------------------ one month of it
+
+/** The month of an amount still to come ("2027-02"), UNSET without a due date. */
+export const UNSET = '-';
+const dueYm = (l: CashLine) => l.date.slice(0, 7) || UNSET;
+const byMonth = (a: string, b: string) => byDate(a === UNSET ? '' : a, b === UNSET ? '' : b);
+
+/** The rows with what is due in one month alone ('' = as they are): each job with that month's amounts, `owed` their sum. */
+export function dueIn(rows: OwedRow[], m: string): OwedRow[] {
+  if (!m) return rows;
+  const cut = rows.map((r) => ({ ...r, lines: r.lines.filter((l) => dueYm(l) === m) })).filter((r) => r.lines.length);
+  return cut.map((r) => ({ ...r, owed: sum(r.lines) })).sort(bySoonest);
+}
+
+/** The months with money to come, the first first, what has no due date last: how much, of how many jobs. */
+export function dueMonths(rows: OwedRow[]): { m: string; amt: number; jobs: number }[] {
+  return [...new Set(rows.flatMap((r) => r.lines.map(dueYm)))].sort(byMonth).map((m) => {
+    const K = owedSum(dueIn(rows, m));
+    return { m, amt: K.owed, jobs: K.jobs };
+  });
+}
+
+/** A month in the words of the page: "กุมภาพันธ์ 2570", "ยังไม่กำหนดวันรับ". */
+export const dueWord = (m: string) => (m === UNSET ? 'ยังไม่กำหนดวันรับ' : ymTh(m));
+
+/** What "เดือนที่ครบกำหนด" offers: every month with money to come, how much and of how many jobs; the one picked stays among
+ *  them after its money has come in. With no due date anywhere, when the months will be there. */
+export function dueOpts(rows: OwedRow[], picked: string): SelOpt[] {
+  const K = owedSum(rows), ms = dueMonths(rows), dated = ms.some((x) => x.m !== UNSET);
+  if (picked && !ms.some((x) => x.m === picked)) ms.push({ m: picked, amt: 0, jobs: 0 });
+  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(amt) || '0'} บาท` });
+  return [
+    opt('', 'ทุกเดือน', K.owed, K.jobs),
+    ...ms.sort((a, b) => byMonth(a.m, b.m)).map((x) => opt(x.m, dueWord(x.m), x.amt, x.jobs)),
+    ...(dated ? [] : [{ v: 'none', label: 'ยังไม่มีเดือนให้เลือก', sub: 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', disabled: true }]),
+  ];
 }
