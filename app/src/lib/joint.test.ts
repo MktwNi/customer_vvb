@@ -310,6 +310,18 @@ describe('a member follows up on its own row and is paid through the joint quota
     expect(statusView(s, b2, T).sub).toBe('พร้อมปิดงาน');
     expect(nextStepView(s, b2, T).kind).toBe('done');
   });
+  it('a member without a result of its own has its payer\'s: once the joint quotation is won or lost there is no one to follow up', () => {
+    const at = (n: string) => {
+      const s = world({ plan: true });
+      if (n) s.steps['h/CLOSED DEAL'] = { d: '2026-10-07', n };
+      return overdueDays(s, s.deals.b2, '2026-12-31');
+    };
+    expect([at(''), at('รอผล'), at('YES'), at('NO')]).toEqual([86, 86, null, null]);
+    // its own word stays its own: the customer asked to wait, the joint quotation still open
+    const s = world({ plan: true });
+    s.steps['b2/CLOSED DEAL'] = { d: '2026-10-07', n: 'รอผล' };
+    expect(overdueDays(s, s.deals.b2, '2026-12-31')).toBe(85);
+  });
   it('a member that withdrew waits for the joint quotation (it closes as one) and is not followed up; the header is not a customer to follow up', () => {
     const s = world();
     s.steps['b4/CLOSED DEAL'] = { d: '2026-08-02', n: 'NO' };

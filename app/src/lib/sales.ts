@@ -623,14 +623,16 @@ export function dealStatus(s: SalesState, d: Deal) {
  *  deal nobody has contacted yet counts from the day it was added (so it isn't forgotten). Not for a
  *  deal ready to close (lost, or won and paid: it needs closing, not a call), nor for a won deal with a
  *  payment plan (followed by its due dates: "เลยกำหนด" on the installment). A joint quotation's header is
- *  not a customer (its members are followed up), and a won member is paid through it. */
+ *  not a customer (its members are followed up), and a won member is paid through it: won by its own result or, while it
+ *  has none, by its payer's (closing the joint quotation records it on each: lib/joint jointFill). */
 export function overdueDays(s: SalesState, d: Deal, today: string, t?: DealSteps) {
   if (d.jobStatus === 'closed') return null;
   const jr = jointRole(s, d);
   if (jr === 'header') return null;
   // (a company that withdrew from a joint quotation waits for it to close: nothing to follow up)
   // (a won job whose money is only counted twice is not one to call: payDone, not closeReady)
-  if (dealResult(s, d) === 'NO' || payDone(s, d, today, t) || (dealResult(s, d) === 'YES' && (jr === 'member' || hasPlan(s, d.id)))) return null;
+  const r = dealResult(s, d), won = r === 'YES' || (r !== 'NO' && dealResult(s, payerDeal(s, d)) === 'YES');
+  if (r === 'NO' || payDone(s, d, today, t) || (won && (jr === 'member' || hasPlan(s, d.id)))) return null;
   const lc = lastContact(s, d, today) || (d.at || '').slice(0, 10);
   if (!lc || lc > today) return null;
   const n = Math.floor((Date.parse(today + 'T00:00:00') - Date.parse(lc + 'T00:00:00')) / 864e5);
