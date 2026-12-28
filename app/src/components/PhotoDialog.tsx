@@ -57,8 +57,9 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
   const [none, setNone] = useState(false); // ลบรูป was pressed
   const [err, setErr] = useState('');
   const file = useRef<HTMLInputElement>(null);
-  const live = useRef(true);
-  useEffect(() => ((live.current = true), () => void (live.current = false)), []);
+  // each choice, ลบรูป and closing are a new turn: a large file that opens only after that no longer counts
+  const turn = useRef(0);
+  useEffect(() => () => void turn.current++, []);
   useEffect(() => () => void (pic && URL.revokeObjectURL(pic.url)), [pic]);
   // the finger on the picture: where it was last, and whether it has moved (a click that moved nothing pokes it)
   const drag = useRef<{ x: number; y: number; far: number } | null>(null);
@@ -74,15 +75,16 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
 
   const choose = async (f: File | undefined) => {
     if (!f) return;
+    const mine = ++turn.current;
     setErr('');
     try {
       const p = await readPic(f);
-      if (!live.current) return URL.revokeObjectURL(p.url);
+      if (mine !== turn.current) return URL.revokeObjectURL(p.url);
       setPic(p);
       setFit(start(frameOf(p.cut)));
       setNone(false);
     } catch {
-      setErr('เปิดไฟล์นี้ไม่ได้ ลองใช้ไฟล์ JPG, PNG หรือ WebP');
+      if (mine === turn.current) setErr('เปิดไฟล์นี้ไม่ได้ ลองใช้ไฟล์ JPG, PNG หรือ WebP');
     }
   };
   const save = async () => {
@@ -147,7 +149,7 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
         )}
         <div className="mypic-acts">
           <button type="button" className={'btn' + (shown ? '' : ' pri')} onClick={() => file.current?.click()}>{shown ? 'เลือกรูปอื่น' : 'เลือกรูป'}</button>
-          {shown && <button type="button" className="quiet" onClick={() => (setPic(null), setNone(true), setErr(''))}>ลบรูป</button>}
+          {shown && <button type="button" className="quiet" onClick={() => (turn.current++, setPic(null), setNone(true), setErr(''))}>ลบรูป</button>}
           <input type="file" ref={file} accept="image/png,image/jpeg,image/webp" hidden onChange={(ev) => (choose(ev.target.files?.[0]), (ev.target.value = ''))} />
         </div>
         {err && <p className="mypic-err" role="alert">{err}</p>}

@@ -1,4 +1,4 @@
-/* the profile picture in a pocket (components/PocketAva.tsx; owner, 28 Dec 2569, from a picture he sent): a white card, its
+/* the profile picture in a pocket (components/PocketAva.tsx; owner, 28 Dec 2569, from a picture they sent): a white card, its
    lower part the front of a pocket with a dip in the middle, a little see-through; the figure stands behind it. --s is
    the card's side; the spring (lib/poke.ts) writes --y (up, in % of the card), --r (lean, degrees), --sx and --sy. */
 .pk{--s:88px;position:relative;flex:none;display:block;width:var(--s);height:var(--s);padding:0;border:0;border-radius:24%;background:#fff;color:inherit;font:inherit;
@@ -23,7 +23,7 @@
 /* high contrast takes the shadow that is the card's edge away */
 @media (forced-colors:active){.pk{border:1px solid}}
 
-/* the greeting after signing in (components/Welcome.tsx; owner, 28 Dec 2569, from a picture he sent): the sign-in card opens
+/* the greeting after signing in (components/Welcome.tsx; owner, 28 Dec 2569, from a picture they sent): the sign-in card opens
    into the whole window; on it a waving hand, the greeting with the person's picture, and the name, typed letter by letter */
 .wlc{position:fixed;inset:var(--frame-gap);z-index:310;box-sizing:border-box;padding:24px;display:grid;place-items:center;border-radius:var(--frame-r);background:var(--frame);color:var(--ink);
   cursor:default;touch-action:none;-webkit-user-select:none;user-select:none;animation:wlc-open .46s cubic-bezier(.3,.8,.2,1)}
