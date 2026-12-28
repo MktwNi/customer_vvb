@@ -93,12 +93,24 @@ describe('จังหวัด and กลุ่มอุตสาหกรร�
     expect(ids({ prov: '99,5' })).toEqual([1]);
   });
 
+  /** the certificates a filter keeps, one for each of these companies, by the company's id */
+  const certIds = (cos: Company[], f: Partial<Filters>) => {
+    const certs = cos.map((c) => ({ cid: c.id * 100, co: c, gid: c.id, st: 'active', hay: '', org: c.name, ap: `2026-01-0${c.id}`, days: c.id }) as unknown as Cert);
+    const e = { crm: { stages: {}, owners: {} }, B: { companies: cos, certs } } as unknown as GccEngine;
+    return filterAll(e, { ...EMPTY_FILTERS, view: 'cert', sort: 'exp', ...f }).out.map((c) => (c as Cert).gid);
+  };
+
   it('ใบรับรอง CFO: the certificates of the companies in any of the provinces', () => {
-    const certs = rows.map((c) => ({ cid: c.id * 100, co: c, gid: c.id, st: 'active', hay: '', org: c.name, ap: `2026-01-0${c.id}`, days: c.id }) as unknown as Cert);
-    const e = { crm: { stages: {}, owners: {} }, B: { companies: rows, certs } } as unknown as GccEngine;
-    const cids = (f: Partial<Filters>) => filterAll(e, { ...EMPTY_FILTERS, view: 'cert', sort: 'exp', ...f }).out.map((c) => (c as Cert).cid);
-    expect(cids({ prov: '5,12' })).toEqual([100, 200, 300]);
-    expect(cids({ prov: '5,12', ind: '7,10' })).toEqual([300]);
+    expect(certIds(rows, { prov: '5,12' })).toEqual([1, 2, 3]);
+    expect(certIds(rows, { prov: '5,12', ind: '7,10' })).toEqual([3]);
+  });
+
+  it('provinces, industries and rounds at once: companies, and certificates, that are in all three', () => {
+    // [id, province, industry, round]: 3, 4 and 5 are each out for one of the three alone
+    const cos = ([[1, 5, 1, '6/2569'], [2, 12, 7, '2/2570'], [3, 1, 1, '6/2569'], [4, 5, 0, '6/2569'], [5, 12, 7, '1/2570']] as const).map(([id, prov, ind, rnd]) => ({ ...co(id, rnd), prov, ind }) as Company);
+    const f = { prov: '5,12', ind: '1,7', rnd: '6/2569,2/2570' };
+    expect(filterAll(engine(cos), { ...EMPTY_FILTERS, ...f }).out.map((c) => (c as Company).id)).toEqual([1, 2]);
+    expect(certIds(cos, f)).toEqual([1, 2]);
   });
 });
 

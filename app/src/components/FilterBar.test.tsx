@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FilterBar, chipNames, flipVal, listOrder, type FField } from './FilterBar';
+import { FilterBar, chipNames, findEnter, flipVal, foundIn, listOrder, type FField } from './FilterBar';
 import { joinVals } from '../lib/search';
 
 const ROUNDS: FField = {
@@ -105,18 +105,88 @@ describe("a list's order", () => {
   });
 });
 
-// no layout in a test: the rules themselves
-describe('on a phone', () => {
-  const css = readFileSync(join(__dirname, '..', 'filters.css'), 'utf8');
+describe('the find field over a long list', () => {
+  const FOOD: FField = { ...IND, options: ['อาหาร', 'อาหารสัตว์', 'เครื่องดื่ม'].map((label, i) => ({ v: String(i), label, n: 1 })) };
+  const names = (f: FField, q: string) => foundIn(f.options, q).map((o) => o.label);
 
-  it('the box of a long list (77 provinces) is as tall as the list, so the footer with ใช้ตัวกรอง stays at the bottom edge', () => {
+  it('keeps the names that have the word in them, in the list\'s order; an empty field keeps them all', () => {
+    expect(names(FOOD, 'อาหาร')).toEqual(['อาหาร', 'อาหารสัตว์']);
+    expect(names(FOOD, ' ดื่ม ')).toEqual(['เครื่องดื่ม']);
+    expect(names(FOOD, 'ไม่มีชื่อนี้')).toEqual([]);
+    expect(names(FOOD, '  ')).toEqual(['อาหาร', 'อาหารสัตว์', 'เครื่องดื่ม']);
+  });
+
+  it('any case of a Latin name', () => {
+    const src: FField = { ...PROV, options: ['TGO', 'SET/mai'].map((label, i) => ({ v: String(i), label })) };
+    expect(names(src, 'set')).toEqual(['SET/mai']);
+    expect(names(src, 'tgo')).toEqual(['TGO']);
+  });
+
+  it('สระอำ typed as one letter or pasted as two (a name copied from a PDF) is the same name', () => {
+    const one = 'กำแพงเพชร', two = 'ก\u0E4D\u0E32แพงเพชร';
+    const has = (label: string): FField => ({ ...PROV, options: [{ v: '0', label }, { v: '1', label: 'ลำพูน' }] });
+    expect(two).not.toBe(one);
+    expect(names(has(one), two)).toEqual([one]);
+    expect(names(has(two), one)).toEqual([two]);
+  });
+
+  describe('Enter there', () => {
+    const [food, feed] = FOOD.options;
+
+    it('ticks the only name that has the word', () => {
+      expect(findEnter(FOOD.options, 'สัตว์', [])).toBe(feed);
+      expect(findEnter(FOOD.options, 'สัตว์', ['0'])).toBe(feed);
+    });
+
+    it('ticks a name typed in full, although it is part of another one (อาหาร, อาหารสัตว์)', () => {
+      expect(findEnter(FOOD.options, 'อาหาร', [])).toBe(food);
+      expect(findEnter(FOOD.options, ' อาหาร ', ['1'])).toBe(food);
+    });
+
+    it('applies when that name is ticked already: Enter ticks, Enter again uses the filter', () => {
+      expect(findEnter(FOOD.options, 'สัตว์', ['1'])).toBe('apply');
+      expect(findEnter(FOOD.options, 'อาหาร', ['0', '1'])).toBe('apply');
+    });
+
+    it('does nothing on a word that several names have, or none, whatever is ticked: the popup stays open', () => {
+      expect(findEnter(FOOD.options, 'าหา', ['2'])).toBeNull();
+      expect(findEnter(FOOD.options, 'ไม่มีชื่อนี้', ['2'])).toBeNull();
+    });
+
+    it('in the empty field: applies what is ticked, and with nothing ticked does nothing (not an empty filter)', () => {
+      expect(findEnter(FOOD.options, '', ['2'])).toBe('apply');
+      expect(findEnter(FOOD.options, ' ', [])).toBeNull();
+    });
+  });
+});
+
+// no layout in a test: the rules themselves
+describe('the look', () => {
+  const read = (file: string) => readFileSync(join(__dirname, '..', file), 'utf8');
+  const css = read('filters.css');
+
+  it('on a phone the box of a long list (77 provinces) is as tall as the list, so the footer with ใช้ตัวกรอง stays at the bottom edge', () => {
     // shrunk to the sheet, the box lets its sticky footer go halfway down the list
     expect(css).toMatch(/^\.pop-sheet>\.fval\{flex:none\}$/m);
   });
 
-  it('a chip in use that is longer than the row takes a second line: no name is cut', () => {
-    const phone = css.slice(css.indexOf('/* ---- phones:'), css.indexOf('/* ---- motion off'));
-    expect(phone).toMatch(/\.fchip\.on\{height:auto;/);
-    expect(phone).toMatch(/\.fchip\.on \.fchip-b\{[^}]*flex-wrap:wrap;[^}]*white-space:normal/);
+  it('at every width a chip in use that is longer than the row takes a second line: no name is cut', () => {
+    // before the first block for a width: rules of every width
+    const every = css.slice(0, css.indexOf('@media (max-width'));
+    expect(every).toMatch(/^\.fchip\.on\{[^}]*height:auto;min-height:var\(--ctl-tool\)/m);
+    expect(every).toMatch(/^\.fchip\.on \.fchip-b\{[^}]*flex-wrap:wrap;[^}]*white-space:normal/m);
+    expect(every).toMatch(/^\.fchip\.on \.fchip-v\{max-width:100%;overflow-wrap:anywhere\}$/m);
+  });
+
+  it('a chip that only removes (ค้นหา opened from ติดตาม) wraps its words too', () => {
+    const rule = /^\.fchip\.ro \.fchip-t\{([^}]*)\}$/m.exec(css)?.[1];
+    expect(rule).toContain('overflow-wrap:anywhere');
+    expect(rule).not.toMatch(/nowrap|ellipsis/);
+  });
+
+  it('on paper the filters in use stay one plain line: without the height and the padding of a button', () => {
+    const paper = read('index.css').split('/* the filter row: one plain line of the filters in use */')[1];
+    expect(paper).toMatch(/^ {2}\.fb \.fchip\.on\{min-height:0\}$/m);
+    expect(paper).toMatch(/^ {2}\.fb \.fchip\.on :is\(\.fchip-b,\.fchip-t\)\{padding:0\}$/m);
   });
 });

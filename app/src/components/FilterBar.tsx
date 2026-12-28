@@ -1,4 +1,5 @@
 import { useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { joinAm } from '../lib/core';
 import { fmtN } from '../lib/format';
 import { useMedia } from './Sidebar';
 import { Chevron } from './StageTrack';
@@ -45,7 +46,8 @@ const chipWord = (f: FField, v: string) => {
   const o = optOf(f, v);
   return o?.chip ?? (o ? o.label + (o.sub === 'ฉัน' ? ' (ฉัน)' : '') : v === '(ไม่ระบุ)' ? 'ไม่ระบุ' : v);
 };
-/** The most letters two names may have together in a chip (filters.css .fchip-v: 240px). */
+/** How many letters two names may have together and still stand side by side in a chip: a budget that keeps the chip
+ *  short, not a measure of its width (a chip longer than its row takes a second line: filters.css .fchip.on). */
 const ROOM = 32;
 /** Letters that take room: not the vowels and tone marks over and under a Thai letter. */
 const letters = (s: string) => s.replace(/\p{M}/gu, '').length;
@@ -71,6 +73,23 @@ export function flipVal(single: boolean, sel: string[], v: string): string[] {
 export function listOrder(options: FOpt[], chosen: readonly string[]): FOpt[] {
   const rest = options.filter((o) => !chosen.includes(o.v));
   return [...options.filter((o) => chosen.includes(o.v)), ...rest.filter((o) => o.n !== 0), ...rest.filter((o) => o.n === 0)];
+}
+/** A name as the find field compares it: any case, and สระอำ typed as one letter or pasted as two (copied from a PDF). */
+const fold = (s: string) => joinAm(s).trim().toLocaleLowerCase('th');
+/** The names that have the word in them, in the list's order; no word = all of them. */
+export function foundIn(options: FOpt[], word: string): FOpt[] {
+  const w = fold(word);
+  return w ? options.filter((o) => fold(o.label).includes(w)) : options;
+}
+/** What Enter does in the find field. A word stands for one name (the name in full, or the only one that has the word):
+ *  that one is ticked, or the filter applies when it is ticked already. A word that several names have, or none, does
+ *  nothing: the popup never closes on half a name. No word: the filter applies, when anything is ticked. */
+export function findEnter(options: FOpt[], word: string, sel: readonly string[]): FOpt | 'apply' | null {
+  const w = fold(word);
+  if (!w) return sel.length ? 'apply' : null;
+  const has = foundIn(options, word), full = has.filter((o) => fold(o.label) === w);
+  const one = full.length === 1 ? full[0] : has.length === 1 ? has[0] : null;
+  return one && sel.includes(one.v) ? 'apply' : one;
 }
 
 /**
@@ -365,12 +384,15 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
   // the box the focus rests on: the first chosen tick when it opens (after "ทั้งหมด" when there is one), else "ทั้งหมด"
   const [act, setAct] = useState(() => (f.all != null && sel.length ? 1 : 0));
   const listRef = useRef<HTMLDivElement>(null);
+  const findRef = useRef<HTMLInputElement>(null);
+  // read out when Enter in the find field ticks a name (the focus stays in the field)
+  const [said, setSaid] = useState('');
   const hl = useHL();
   const long = f.options.length > 7;
   // fixed while ticking (no row moves under the pointer); the find field cleared, the list is new: what was ticked is first
   const [order, setOrder] = useState(() => listOrder(f.options, sel));
-  const t = q.trim().toLocaleLowerCase('th');
-  const list = t ? order.filter((o) => o.label.toLocaleLowerCase('th').includes(t)) : order;
+  const t = q.trim();
+  const list = foundIn(order, t);
   // the "ทั้งหมด" row is the first box (not while a find narrows the list): the list's boxes come after it
   const first = f.all != null && !t ? 1 : 0;
   // the roving stop of the ticks: on the list as it is now (the find field narrows it)
@@ -379,13 +401,20 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
   // "เหลือ N": a pass over every row (55,000 companies on ค้นหา), so once per draft, not on every key
   const dKey = JSON.stringify(draft);
   const left = useMemo(() => liveCount?.(f.key, draft), [dKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [allN] = useState(() => (f.all != null ? liveCount?.(f.key, null) : undefined));
-  const flip = (v: string) => setSel(flipVal(single, sel, v));
+  // the "ทั้งหมด" row's count: with nothing chosen it is that same one
+  const [allN] = useState(() => (f.all == null ? undefined : draft ? liveCount?.(f.key, null) : left));
+  const flip = (v: string) => {
+    setSaid('');
+    setSel(flipVal(single, sel, v));
+  };
   const apply = () => onApply(draft);
   const boxes = () => [...(listRef.current?.querySelectorAll<HTMLInputElement>('input') || [])];
   const moveTo = (i: number) => {
     const b = boxes();
-    if (!b.length) return;
+    if (!b.length) {
+      findRef.current?.focus(); // the find field found nothing: there is no tick to go to
+      return;
+    }
     const n = Math.max(0, Math.min(b.length - 1, i));
     setAct(n);
     b[n].focus();
@@ -446,7 +475,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
       <div
         className="fval"
         onKeyDown={(ev) => {
-          // Enter anywhere but on a button applies
+          // Enter anywhere but on a button applies (the find field has its own)
           if (ev.key === 'Enter' && !(ev.target as HTMLElement).closest('button')) {
             ev.preventDefault();
             apply();
@@ -467,6 +496,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
         {long && (
           <div className="fval-find">
             <input
+              ref={findRef}
               value={q}
               // back in the field for the next name: typing replaces the last one
               onFocus={(ev) => ev.currentTarget.select()}
@@ -474,19 +504,23 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
                 if (t && !ev.target.value.trim()) setOrder(listOrder(f.options, sel));
                 setQ(ev.target.value);
                 setAct(0);
+                setSaid('');
               }}
               onKeyDown={(ev) => {
                 if (ev.key === 'ArrowDown') {
                   ev.preventDefault();
                   moveTo(0);
                 } else if (ev.key === 'Enter') {
-                  // Enter here ticks the one match; with nothing ticked it does nothing (not an empty filter)
+                  // a typed word comes first here (findEnter), before the popup's own Enter, which applies
                   ev.preventDefault();
                   ev.stopPropagation();
-                  if (list.length === 1 && !(single ? sel[0] === list[0].v : sel.includes(list[0].v))) {
-                    flip(list[0].v);
+                  const hit = findEnter(order, t, sel);
+                  if (hit === 'apply') apply();
+                  else if (hit) {
+                    flip(hit.v);
+                    setSaid(`เลือก ${hit.label} แล้ว` + (single ? '' : ` รวม ${fmtN(sel.length + 1)} รายการ`));
                     ev.currentTarget.select();
-                  } else if (sel.length) apply();
+                  }
                 }
               }}
               placeholder={findWord}
@@ -507,6 +541,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
                   onClick={() => {
                     // this button goes once nothing is chosen: the focus moves to the first tick first
                     moveTo(0);
+                    setSaid('');
                     setSel([]);
                   }}
                 >
@@ -535,9 +570,9 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
           <i className="hl" aria-hidden="true" />
           {f.all != null && !t && row('', f.all, allN, undefined, 0, f.allDesc, f.allDesc && allN != null ? `${fmtN(allN)} ${unit}` : undefined)}
           {list.map((o, i) => row(o.v, o.label, o.n, o.sub, i + first, o.desc, o.meta))}
-          {!list.length && <div className="pop-empty" aria-hidden="true">ไม่พบ “{q.trim()}”</div>}
+          {!list.length && <div className="pop-empty" aria-hidden="true">ไม่พบ “{t}”</div>}
         </div>
-        <span className="sr-only" role="status">{list.length ? '' : `ไม่พบ “${q.trim()}”`}</span>
+        <span className="sr-only" role="status">{list.length ? said : `ไม่พบ “${t}”`}</span>
         {f.note && <p className="fval-note">{f.note}</p>}
         <div className="fval-foot">
           <span className="pop-sum">{f.sum ? f.sum(draft) : left != null && <>เหลือ <b>{fmtN(left)}</b> {unit}</>}</span>
