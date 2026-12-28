@@ -5,7 +5,9 @@
    the scale, weights 400 / 500. Money out has one calm colour of its own (validated against the brand blue
    and the late colour for colour-blind readers), never red: red is late money; it always comes with a word. */
 :root{--cash-out:#009494;--cash-out-wait:#D4EEEC}
-.cf-sw.xpaid,.cf-ostack i.xpaid,.cf-hr .trk i.xpaid{background:var(--cash-out)}
+.cf-sw.xpaid{background:var(--cash-out)}
+.cf-ostack{--to:180deg}
+.cf-ostack i.xpaid,.cf-hr .trk i.xpaid{background:linear-gradient(var(--to),#8ACFCD,var(--cash-out))}
 .cf-sw.xdue,.cf-ostack i.xdue,.cf-hr .trk i.xdue{background:var(--cash-out-wait);box-shadow:inset 0 0 0 1.5px var(--cash-out)}
 
 /* the cards of money out (a row under the money in, the same grid) */
@@ -22,17 +24,19 @@
 .xo-bar-k i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
 
 /* the chart with money out: the money in over the zero line as before, the money out under it */
-.cf-col.xo{justify-content:flex-start}
-.cf-up{flex:none;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
+.cf-col.xo{justify-content:flex-start;padding-top:0}
+.cf-up{flex:none;width:100%;padding-top:6px;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .cf-dn{width:100%;display:flex;flex-direction:column;align-items:center;padding-top:2px}
-.cf-ostack{width:24px;display:flex;flex-direction:column;gap:2px}
+.cf-ostack{width:18px;display:flex;flex-direction:column;gap:2px}
 .cf-ostack i{display:block;width:100%}
-.cf-ostack i:last-child{border-radius:0 0 4px 4px}
-.cf-oval{margin-top:6px;font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
+.cf-ostack i:last-child{border-radius:0 0 var(--r-pill) var(--r-pill)}
+.cf-oval{margin-top:6px}
 .cf-plot.xo .cf-tip{top:12px}
-/* on a phone: the money in bar, and under it a thinner money out bar with its figure */
-.cf-hr.xo{grid-template-rows:auto auto;row-gap:4px;padding-top:6px;padding-bottom:6px}
-.cf-hr.xo>span:first-child{grid-row:1 / 3;align-self:center}
+/* on a phone: the money in bar, and under it a thinner money out bar with its figure. The line runs through the money
+   in, whose middle is 10px over the middle of the row */
+.cf-hr.xo{grid-template-rows:20px 16px;row-gap:4px;padding-top:6px;padding-bottom:6px}
+.cf-hb.xo :is(.cf-veil,.cf-line){top:-12px;bottom:8px}
+.cf-hr.xo>span:nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
 .cf-hr.xo .xo-trk{grid-column:2;grid-row:2;height:8px}
 .cf-hr.xo>.xo-v{grid-column:3;grid-row:2;font-size:var(--fs-meta);color:var(--muted);text-align:right}
 

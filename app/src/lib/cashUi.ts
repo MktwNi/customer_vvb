@@ -5,7 +5,7 @@
  */
 import { TH_M, dmTh } from './format';
 import { inRange, rangeTh, type Range } from './dateRange';
-import { KIND_TH, beOf, cashKpis, cashTotal, cashYear, csvCell, dealMoney, jobServices, jointCashLines, payMatch, type CashKpis, type CashLine, type CashSum, type CashYear, type DateBasis, type Deal, type PayF, type SalesState } from './sales';
+import { KIND_TH, beOf, cashKpis, cashTotal, cashYear, csvCell, dealMoney, jobServices, jointCashLines, payMatch, quarterOf, type CashKpis, type CashLine, type CashSum, type CashYear, type DateBasis, type Deal, type PayF, type SalesState } from './sales';
 import { BASIS_TH } from './salesUi';
 import { svcText } from './jobs';
 
@@ -259,5 +259,11 @@ export function moneyTicks(max: number): { ticks: number[]; top: number } {
   const k = Math.max(1, Math.floor(max / step));
   return { ticks: Array.from({ length: k + 1 }, (_, i) => i * step), top: Math.max(max, k * step) };
 }
-/** A tick label: 0, 50K, 200K, 1M, 1.5M. */
-export const compactBaht = (v: number) => (!v ? '0' : v >= 1e6 ? `${+(v / 1e6).toFixed(2)}M` : `${+(v / 1e3).toFixed(1)}K`);
+/** Where today stands in the months or quarters of the year `be`: the one it is in (-1 in another year), and how many of
+ *  them are over: all of a past year, none of a year to come. */
+export function slotsAt(mode: 'm' | 'q', be: string, today: string): { now: number; over: number } {
+  const at = mode === 'm' ? +today.slice(5, 7) - 1 : quarterOf(today), y = beOf(today);
+  return y === be ? { now: at, over: at } : { now: -1, over: be < y ? (mode === 'm' ? 12 : 4) : 0 };
+}
+/** A tick label, and a figure of the chart where there is no room for all of it: 0, 50K, 200K, 1M, 1.5M. */
+export const compactBaht = (v: number) => (!v ? '0' : v >= 999950 ? `${+(v / 1e6).toFixed(2)}M` : `${+(v / 1e3).toFixed(1)}K`);

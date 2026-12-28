@@ -2,7 +2,7 @@ import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { dmTh, fmtN } from '../lib/format';
 import {
-  beOf, cashKpis, cashLines, cashRecon, cashYear, filterDeals, fmtMoney, normSalesFilter, quarterOf,
+  beOf, cashKpis, cashLines, cashRecon, cashTotal, cashYear, filterDeals, fmtMoney, normSalesFilter, quarterOf,
   type CashKpis, type CashLine, type CashRecon as Recon, type CashYear, type DateBasis, type Deal, type SalesFilter, type SalesState,
 } from '../lib/sales';
 import { rangeTh, type Range } from '../lib/dateRange';
@@ -156,7 +156,6 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const Y = cashYear(lines, year), K = cashKpis(Y, year, today), R = cashRecon(lines, year);
   const own = Object.values(S.deals).some((d) => d.year === year);
   const mode = ui.slCashMode, show = ui.slCashShow;
-  const nowI = beOf(today) === year ? (mode === 'm' ? +today.slice(5, 7) - 1 : quarterOf(today)) : -1;
   const key = JSON.stringify(ui.slCashF);
   const fields = useMemo(() => trackerFields(S, F, { yearDeals: base, job: '', me, today, dash: true }), [ver, key, year, me, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const value: Record<string, FVal | undefined> = { resp: F.resp, source: F.source, service: F.service, referral: F.referral, section: F.section };
@@ -182,6 +181,8 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const xo = xp ? expCheckRows(expChkRows(S, xAll, e.expChecks(), e.payChkCfg().since), ce, expPageKeep(S, F, today)) : null;
   const side = xo ? ui.slChkSide : 'in';
   const anyOut = !!X && X.totals.paid + X.totals.unpaid > 0;
+  // the chart's line is dotted from the last month that is over: in this year, and in one still to come
+  const dotted = beOf(today) <= year && Y.months.some((c) => cashTotal(c) > 0);
   const sideSeg = xo ? <SideSeg side={side} onSide={(v) => set({ slChkSide: v, slCashShow: '' })} waitIn={rows.filter(isWaiting).length} waitOut={waitingOut(xo.rows)} /> : null;
   const outXl: OutXl | undefined = xo
     ? (ym) => {
@@ -244,8 +245,9 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           </div>
         </div>
         {phone && <CashKey out={anyOut} />}
-        <CashChart data={mode === 'm' ? Y.months : Y.quarters} mode={mode} year={year} now={nowI} pick={picked} onPick={onPick} phone={phone} out={X ? (mode === 'm' ? X.months : X.quarters) : null} />
+        <CashChart data={mode === 'm' ? Y.months : Y.quarters} mode={mode} year={year} today={today} pick={picked} onPick={onPick} phone={phone} out={X ? (mode === 'm' ? X.months : X.quarters) : null} />
         <div className="cf-foot">
+          {dotted && 'เส้นประคือช่วงที่ยังไม่จบ | '}
           {anyOut
             ? phone
               ? 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว | เงินออกนับค่าใช้จ่ายของทุกงาน | ยอดรวม VAT | แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'

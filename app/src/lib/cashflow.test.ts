@@ -9,9 +9,9 @@ import {
   cashKpis, cashLines, cashRecon, cashTotal, cashYear, cashYears, emptySales, filterDeals, jointRole, newDeal, normSalesFilter, owedIn, payDue, payMatch, quarterOf, receivables, receivedIn, receivedOf,
   type Deal, type DealDoc, type PayLine, type SalesState,
 } from './sales';
-import { cashCardWords, cashCsv, cashLensOf, cashRows, compactBaht, crossYearTag, instSub, instText, instWords, lensSum, lensWhere, moneyTicks, monthYearTh, payIn, payMonthCounts, splitExample, statusWord, yearMoneyLabel, yearSplit } from './cashUi';
+import { cashCardWords, cashCsv, cashLensOf, cashRows, compactBaht, crossYearTag, instSub, instText, instWords, lensSum, lensWhere, moneyTicks, monthYearTh, payIn, payMonthCounts, slotsAt, splitExample, statusWord, yearMoneyLabel, yearSplit } from './cashUi';
 import { monthEnd } from './dateRange';
-import { searchHelp } from './helpContent';
+import { HELP_TOPICS, searchHelp } from './helpContent';
 import { liveCount, monthCounts, trackerFields, yearOptions } from './salesUi';
 
 const T = '2026-10-12';
@@ -363,6 +363,21 @@ describe('the chart axis and the help centre', () => {
     expect(moneyTicks(159000).ticks).toEqual([0, 50000, 100000, 150000]);
     expect(moneyTicks(0)).toEqual({ ticks: [0], top: 1 });
     expect([0, 50000, 200000, 1000000, 1500000, 2500].map(compactBaht)).toEqual(['0', '50K', '200K', '1M', '1.5M', '2.5K']);
+    // a month's own figure in the same short form; what rounds up to a million is one
+    expect([41230, 650000, 999949, 999950, 1234567].map(compactBaht)).toEqual(['41.2K', '650K', '999.9K', '1M', '1.23M']);
+  });
+  it('knows the month or quarter today is in, and how many of the year are over', () => {
+    expect(slotsAt('m', '2569', '2026-10-12')).toEqual({ now: 9, over: 9 });
+    expect(slotsAt('q', '2569', '2026-10-12')).toEqual({ now: 3, over: 3 });
+    expect(slotsAt('m', '2569', '2026-01-02')).toEqual({ now: 0, over: 0 });
+    // a year that is over, and one not begun
+    expect([slotsAt('m', '2568', '2026-10-12'), slotsAt('q', '2568', '2026-10-12')]).toEqual([{ now: -1, over: 12 }, { now: -1, over: 4 }]);
+    expect([slotsAt('m', '2570', '2026-10-12'), slotsAt('q', '2570', '2026-10-12')]).toEqual([{ now: -1, over: 0 }, { now: -1, over: 0 }]);
+  });
+  it('the help says what the line over the bars is', () => {
+    const steps = (id: string) => HELP_TOPICS.find((t) => t.id === id)!.steps.join(' ');
+    expect(steps('sales-cashflow')).toMatch(/เส้นโค้งที่วางทับแท่งคือยอดรวม.*เส้นประคือช่วงที่ยังไม่จบ/);
+    expect(steps('exp-cashflow')).toContain('เส้นโค้งคือยอดเงินเข้า');
   });
   it('finds the Cashflow topic', () => {
     expect(searchHelp('Cashflow').topics[0].id).toBe('sales-cashflow');
