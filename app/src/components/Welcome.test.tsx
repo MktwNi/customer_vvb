@@ -2,6 +2,8 @@
  * The greeting after signing in, typed letter by letter (owner, 28 Dec 2569: "ตอนเข้าสู่ระบบเสร็จมีการแจ้งชื่ออะไรมาแบบนี้เหมือน
  * ค่อยๆพิม"): what stands on the screen at a moment of it, and when it does not play. Its clock is tested in lib/welcome.test.ts.
  */
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { GreetingView, Typed, greets } from './Welcome';
@@ -49,5 +51,16 @@ describe('when it plays', () => {
     expect(greets({ less: true, hidden: false, busy: false })).toBe(false);
     expect(greets({ less: false, hidden: true, busy: false })).toBe(false);
     expect(greets({ less: false, hidden: false, busy: true })).toBe(false);
+  });
+});
+
+describe('its styles (welcome.css)', () => {
+  const src = join(__dirname, '..');
+  const rules = (f: string) => readFileSync(join(src, f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').match(/[^{};]+(?=\{)/g)!.map((x) => x.trim()).filter((x) => !x.startsWith('@'));
+  it('touch nothing else in the app: the classes it lays down are its own', () => {
+    const own = new Set(rules('welcome.css').flatMap((r) => r.split(',').map((x) => /^\.([\w-]+)/.exec(x.trim())?.[1] ?? '')).filter((c) => c && !c.startsWith('hm-')));
+    expect(own.size).toBeGreaterThan(20);
+    const others = readdirSync(src).filter((f) => f.endsWith('.css') && f !== 'welcome.css').flatMap((f) => rules(f).flatMap((r) => [...r.matchAll(/\.([\w-]+)/g)].map((m) => `${m[1]} ${f}`)));
+    expect([...new Set(others)].filter((x) => own.has(x.split(' ')[0]))).toEqual([]);
   });
 });

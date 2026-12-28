@@ -71,10 +71,10 @@ describe('the round badges', () => {
   const bar = <TopBar navOpen={false} docked onMenu={() => {}} onToggle={() => {}} sys="sales" burger />;
   it('show the picture once there is one, the letter until then', async () => {
     const some = await engine(PRINT), none = await engine(null);
-    expect(draw(some, bar)).toMatch(/<span class="tb-ava pic"[^>]*><img src="data:image\/webp;base64,QUFB" alt=""/);
+    expect(draw(some, bar)).toMatch(/<span class="tb-ava ava-pic"[^>]*><img src="data:image\/webp;base64,QUFB" alt=""/);
     expect(draw(none, bar)).toMatch(/<span class="tb-ava"[^>]*>ส<\/span>/);
-    expect(draw(some, <MyPerms onClose={() => {}} />)).toMatch(/<span class="acct-ava pic"[^>]*><img/);
-    expect(draw(some, <Sidebar open mobile docked={false} onClose={() => {}} sys="sales" />)).toMatch(/<span class="acct-ava pic"[^>]*><img/);
+    expect(draw(some, <MyPerms onClose={() => {}} />)).toMatch(/<span class="acct-ava ava-pic"[^>]*><img/);
+    expect(draw(some, <Sidebar open mobile docked={false} onClose={() => {}} sys="sales" />)).toMatch(/<span class="acct-ava ava-pic"[^>]*><img/);
   });
 });
 

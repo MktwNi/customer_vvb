@@ -8,5 +8,5 @@ export function MyAva({ className }: { className: string }) {
   useEngineVersion();
   const p = e.photo;
   if (!p) return <span className={className} aria-hidden="true">{nameLetter(e.session?.name || '')}</span>;
-  return <span className={`${className} pic`} aria-hidden="true"><img src={p.d} alt="" draggable={false} /></span>;
+  return <span className={`${className} ava-pic`} aria-hidden="true"><img src={p.d} alt="" draggable={false} /></span>;
 }

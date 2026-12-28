@@ -124,9 +124,9 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal title="รูปโปรไฟล์" onClose={onClose} width={420}>
-      <div className="ph">
+      <div className="mypic">
         <div
-          className={'ph-card' + (pic ? ' move' : '')}
+          className={'mypic-card' + (pic ? ' move' : '')}
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}
@@ -137,7 +137,7 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
           <PocketAva photo={shown} name={s.name} label={pic ? 'รูปที่เลือก ใช้ปุ่มลูกศรจัดตำแหน่ง' : 'รูปโปรไฟล์ของคุณ กดแล้วขยับได้'} at={pic && crop ? laid({ x: 0, y: 0, w: pic.c.width, h: pic.c.height }, crop) : undefined} />
         </div>
         {pic && (
-          <div className="ph-fit">
+          <div className="mypic-fit">
             <span>ลากรูปเพื่อจัดตำแหน่ง</span>
             <label>
               ขนาด
@@ -145,13 +145,13 @@ export function PhotoDialog({ onClose }: { onClose: () => void }) {
             </label>
           </div>
         )}
-        <div className="ph-acts">
+        <div className="mypic-acts">
           <button type="button" className={'btn' + (shown ? '' : ' pri')} onClick={() => file.current?.click()}>{shown ? 'เลือกรูปอื่น' : 'เลือกรูป'}</button>
           {shown && <button type="button" className="quiet" onClick={() => (setPic(null), setNone(true), setErr(''))}>ลบรูป</button>}
           <input type="file" ref={file} accept="image/png,image/jpeg,image/webp" hidden onChange={(ev) => (choose(ev.target.files?.[0]), (ev.target.value = ''))} />
         </div>
-        {err && <p className="ph-err" role="alert">{err}</p>}
-        <p className="ph-note">ถ้าใช้รูป PNG ที่ลบพื้นหลังแล้ว ตัวคนจะยืนอยู่ในกระเป๋า<br />รูปเก็บไว้ในเครื่องนี้เท่านั้น เครื่องอื่นและคนอื่นในทีมยังไม่เห็น</p>
+        {err && <p className="mypic-err" role="alert">{err}</p>}
+        <p className="mypic-note">ถ้าใช้รูป PNG ที่ลบพื้นหลังแล้ว ตัวคนจะยืนอยู่ในกระเป๋า<br />รูปเก็บไว้ในเครื่องนี้เท่านั้น เครื่องอื่นและคนอื่นในทีมยังไม่เห็น</p>
       </div>
       <DialogActions>
         <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>

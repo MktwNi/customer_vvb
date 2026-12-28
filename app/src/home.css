@@ -87,7 +87,6 @@ button.hm-tile.locked .hm-lv,a.hm-tile.locked .hm-lv{font-weight:500}
   .hm-n{font-size:var(--fs-section)}
   .hm-hello h1{font-size:var(--fs-title)}
   .hm-me{gap:14px}
-  .hm-me .pk{--s:68px}
   .hm-who{display:block}
   .hm-kpis{gap:8px}
   .hm-kpi{padding-right:12px}

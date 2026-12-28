@@ -44,9 +44,17 @@ function Greeting({ name, photo, onDone }: { name: string; photo: Photo | null; 
     const steps = [...plan.hi, plan.ava, ...plan.name, plan.sub].sort((a, b) => a - b);
     let raf = 0;
     let end: ReturnType<typeof setTimeout> | undefined;
+    const key = (ev: KeyboardEvent) => {
+      if (!goesOn(ev) && !ev.repeat) return;
+      ev.preventDefault(); // it is for the greeting, not for the page underneath
+      ev.stopPropagation();
+      if (!ev.repeat) leave.current();
+    };
+    window.addEventListener('keydown', key, true);
     leave.current = () => {
       if (end) return;
       cancelAnimationFrame(raf);
+      window.removeEventListener('keydown', key, true); // the page is theirs from here on
       setFly(wayHome(box.current));
       end = setTimeout(onDone, PACE.out);
     };
@@ -58,13 +66,6 @@ function Greeting({ name, photo, onDone }: { name: string; photo: Photo | null; 
       else raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
-    const key = (ev: KeyboardEvent) => {
-      if (!goesOn(ev) && !ev.repeat) return;
-      ev.preventDefault(); // it is for the greeting, not for the page underneath
-      ev.stopPropagation();
-      if (!ev.repeat) leave.current();
-    };
-    window.addEventListener('keydown', key, true);
     return () => (cancelAnimationFrame(raf), clearTimeout(end), window.removeEventListener('keydown', key, true));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it comes
   }, []);
@@ -98,7 +99,7 @@ export function GreetingView({ hi, who, day, name, photo, at, fly, boxRef, onSki
         <Hand />
         <div className="wlc-hi">
           <span><Typed text={hi} n={at.hi} caret={!second} /></span>
-          <span className={'wlc-ava' + (at.ava ? ' on' : '')} style={fly ?? undefined} onClick={(ev) => ev.stopPropagation()}>
+          <span className={'wlc-ava' + (at.ava ? ' on' : '')} style={fly ?? undefined} onClick={(ev) => at.ava && ev.stopPropagation()}>
             <PocketAva photo={photo} name={name} up={at.ava} onPoke={onPoke} />
           </span>
         </div>
