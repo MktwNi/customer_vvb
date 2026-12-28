@@ -15,6 +15,7 @@ import { DOC_ACCEPT } from '../lib/teamFiles';
 // question before a checked line (or one of a closed month) changes
 import { dealExpChecks, expGoneCheckWords, expGuard, expGuardText, expNoteOf, type XRow } from '../lib/expenseMoney';
 import { chipOf, type PayFp } from '../lib/payCheck';
+import { Bits } from './Bits';
 import { Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Check } from './Pop';
@@ -351,7 +352,7 @@ export function ExpCard({ d }: { d: Deal }) {
 
 // ------------------------------------------------------------------ the phone card
 
-/** The open phone card's row "ค่าใช้จ่าย": the same summary, the latest lines, and บันทึกค่าใช้จ่าย. */
+/** The open phone card's piece "ค่าใช้จ่าย": the same summary, the latest lines, and บันทึกค่าใช้จ่าย. */
 export function ExpMini({ d, onOpen }: { d: Deal; onOpen: () => void }) {
   const { engine: e } = useApp();
   if (!e.can('view.exp')) return null;
@@ -362,28 +363,25 @@ export function ExpMini({ d, onOpen }: { d: Deal; onOpen: () => void }) {
   if (!can && !list.length && !j.members.length && !j.head) return null;
   const last = [...list].sort((a, b) => (b.d || '').localeCompare(a.d || '') || b.at.localeCompare(a.at)).slice(0, 3);
   return (
-    <div className="sl-mk xp-mk" role="listitem">
-      <span className="sl-mk-dot xp-dot" aria-hidden="true" />
-      <div className="sl-mk-t">
-        <div><b>ค่าใช้จ่าย</b><span>{j.t.n ? `${j.t.n} รายการ` : 'ยังไม่มี'}</span></div>
-        {j.t.n > 0 && <Summary j={j} comm={null} jr={jointRole(S, d)} />}
-        {last.length > 0 && (
-          <ul className="xp-ml" aria-label={'ค่าใช้จ่ายล่าสุดของ ' + shortName(d.client)}>
-            {last.map((x) => (
-              <li key={x.id}>
-                <span>{x.c}</span>
-                <b>{m0(x.amt)}</b>
-                <small className={x.paid ? '' : 't-warn'}>{x.paid ? 'จ่ายแล้ว' : 'ค้างจ่าย'}</small>
-              </li>
-            ))}
-          </ul>
-        )}
-        <span className="xp-ma">
-          {can && <button type="button" className="btn xs" onClick={() => openExp(d.id)}>บันทึกค่าใช้จ่าย</button>}
-          {(list.length > 0 || j.members.length > 0 || !!j.head) && <button type="button" className="lnk" onClick={onOpen}>ดูทั้งหมด</button>}
-        </span>
+    <section className="oj-xp" aria-label={'ค่าใช้จ่ายของ ' + jobName(d)}>
+      <div className="oj-th">
+        <Bits><b>ค่าใช้จ่าย</b>{j.t.n ? `${j.t.n} รายการ` : 'ยังไม่มี'}</Bits>
+        {can && <button type="button" className="lnk" onClick={() => openExp(d.id)}>บันทึกค่าใช้จ่าย</button>}
       </div>
-    </div>
+      {j.t.n > 0 && <Summary j={j} comm={null} jr={jointRole(S, d)} />}
+      {last.length > 0 && (
+        <ul className="xp-ml" aria-label={'ค่าใช้จ่ายล่าสุดของ ' + shortName(d.client)}>
+          {last.map((x) => (
+            <li key={x.id}>
+              <span>{x.c}</span>
+              <b>{m0(x.amt)}</b>
+              <small className={x.paid ? '' : 't-warn'}>{x.paid ? 'จ่ายแล้ว' : 'ค้างจ่าย'}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(list.length > 0 || j.members.length > 0 || !!j.head) && <button type="button" className="lnk" onClick={onOpen}>ดูทั้งหมด</button>}
+    </section>
   );
 }
 

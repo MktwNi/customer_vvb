@@ -169,11 +169,6 @@
 .cf-lnote{margin:0 2px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
 .cf-lnote b{font-weight:500;color:var(--ink)}
 .cf-lnote .lnk{font-size:var(--fs-sec)}
-.sl-kid.cf-off>*{color:var(--muted)}
-.sl-kid.cf-off .sl-kn b,.sl-kid.cf-off .sl-amt{color:var(--muted);font-weight:400}
-.sl-kid.cf-off :is(.sl-kdate,.sl-kdate small,.sl-pk-m,.st){color:var(--muted)}
-.sl-kid.cf-off .st::before{opacity:.5}
-.sl-dno.cf-cnt{color:var(--ink-2)}
 
 /* the deal panel: the plan by year */
 .cf-ysplit{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:var(--fs-sec);color:var(--ink-2)}
