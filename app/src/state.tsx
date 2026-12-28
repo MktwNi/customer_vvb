@@ -55,6 +55,8 @@ export interface UIState {
    *  (its month or quarter; null = the whole year), the card picked (the list shows only that money), and
    *  its own filter row. This browser only, never synced. */
   slLens: 'deal' | 'cash'; slCashMode: 'm' | 'q'; slCashPick: number | null; slCashShow: '' | 'got' | 'owed' | 'late' | 'undated'; slCashF: Omit<SalesFilter, 'year'>;
+  /** The month ค้างรับรายลูกค้า shows, by due date (lib/owed.ts dueIn): "2027-02", UNSET what has none, '' every month. */
+  slOwedM: string;
   /** The Cashflow CSV dialog is open (from its list or the ⋯ menu). */
   slCashCsv: boolean;
   /** The month check under the Cashflow chart (lib/payCheck.ts): the month open (0–11 of the shown year),
@@ -160,7 +162,7 @@ const initial = (): UIState => {
     plColor: s.plColor === 'type' ? 'type' : 'cust', plOnlyT: '', plTypes: [],
     ddF: 'pending', ddPage: 0,
     mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
-    slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
+    slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slOwedM: '', slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
     person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', updAt: '', hideRelogin: false,
     bell: false, qtCheck: null, qtSig: '', jqDlg: null, cycleDlg: null,

@@ -59,6 +59,12 @@ describe('help search', () => {
     for (const q of ['หลายจังหวัด', '2 จังหวัด', 'หลายอุตสาหกรรม', 'เลือกหลายจังหวัด']) expect(ids(searchHelp(q).topics)[0]).toBe('search');
   });
 
+  it('finds how to see one month of what is owed, by the words on the button and those people use', () => {
+    // "เดี่ยวต้องมีการตั้งแผนชำระ ดังนั้นเพิ่ม filter เลือกเดือนให้หน่อย" (owner, 29 Dec 2569)
+    for (const q of ['เดือนที่ครบกำหนด', 'ค้างรับเดือนไหน', 'ค้างรับรายเดือน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
+    expect(ids(searchHelp('เดือนที่ครบกำหนด').faq)).toEqual(['who-owes']);
+  });
+
   it('finds the profile picture and the greeting by the words people use for them', () => {
     for (const q of ['รูปโปรไฟล์', 'เปลี่ยนรูป', 'avatar', 'ลบพื้นหลัง']) expect(ids(searchHelp(q).topics)[0], q).toBe('profile-photo');
     expect(ids(searchHelp('คำทักทาย').topics)[0]).toBe('sign-in');

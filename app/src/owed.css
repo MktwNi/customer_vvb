@@ -3,12 +3,17 @@
 .ow .cf-s b{font-weight:500;color:var(--ink)}
 .ow-none{margin:12px 0 0;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
 .ow .csx-more{margin-top:14px}
+/* เดือนที่ครบกำหนด with a month picked: the look of a filter in use (filters.css .fchip.on) */
+.sel-btn.ow-pick.on{background-color:var(--tint);border-color:var(--tint-line)}
+.sel-btn.ow-pick.on .sel-v{color:var(--link);font-weight:500}
+.ow .cf-h+.mc-phl{margin-top:6px}
 /* whose money it is is never cut: a long name takes two lines, its services the next (one word longer than the column breaks) */
 .ow .cf-nm-l{flex-wrap:wrap;gap:2px 8px}
 .ow .cf-nm-b,.ow .cf-nm-s{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 /* (10px wider than the card's text on each side: the names stand under the title, a row's tint reaches past them) */
 .cf-list.ow-list{width:calc(100% + 20px);margin-left:-10px}
-.ow-list col.o-amt{width:120px}.ow-list col.o-got{width:152px}.ow-list col.o-due{width:178px}.ow-list col.o-st{width:164px}
+/* (o-owed has room for "ค้างทั้งหมด 1,234,567" on one line) */
+.ow-list col.o-amt{width:120px}.ow-list col.o-got{width:152px}.ow-list col.o-owed{width:152px}.ow-list col.o-due{width:178px}.ow-list col.o-st{width:164px}
 .cf-list.ow-list .o-due{padding-left:34px}
 .ow-list .r{font-variant-numeric:tabular-nums}
 .ow-list .r .cf-cell{align-items:flex-end}
@@ -21,9 +26,9 @@
 .ow-list .ow-n [rowspan] .cf-cell{min-height:40px;justify-content:center}
 .cf-list.ow-list tr.ow-more>td{height:48px;padding-top:0;padding-bottom:9px}
 @media (hover:hover){.cf-list.ow-list tbody:hover>tr>*{background:var(--tint)}}
-.cf-list.ow-list tfoot>tr>*{height:52px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cf-list.ow-list tfoot>tr>*{height:52px;padding-top:7px;padding-bottom:7px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .cf-list.ow-list tfoot th{color:var(--ink-2)}
 @media (max-width:1240px){
-  .ow-list col.o-amt{width:116px}.ow-list col.o-got{width:136px}.ow-list col.o-due{width:150px}.ow-list col.o-st{width:146px}
+  .ow-list col.o-amt{width:116px}.ow-list col.o-got{width:136px}.ow-list col.o-owed{width:120px}.ow-list col.o-due{width:150px}.ow-list col.o-st{width:146px}
   .cf-list.ow-list .o-due{padding-left:24px}
 }
