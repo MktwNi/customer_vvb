@@ -4,6 +4,7 @@
  * storage.ts. React subscribes via `subscribe` / `getVersion` (useSyncExternalStore).
  */
 import { mergeRounds, roundWrites, type RoundRec } from './rounds';
+import type { Photo } from './photo';
 import { mergePriv, packPriv, publicContacts, PARTS_MAX as PRIV_PARTS_MAX, type Priv, type PrivRec } from './privateData';
 import {
   assetKey, ciKey, evKind, giveKey, givenOf, makeRun, nextNo, newSecret, orderKey, runRecs, shortId, stepKey, toAttendee, toCertFile, toEvVal, type CertFile, type CertRec, type AssetRec, type CiRec,
@@ -231,6 +232,8 @@ export class GccEngine {
   roundsFile: RoundRaw[] = [];
   /** รอบ อบก. the team keeps (tround/<id>, lib/rounds.ts): added, changed or taken away on หมายเหตุ (set.users) */
   tround: Record<string, RoundRec> = {};
+  /** The pictures accounts chose for themselves (lib/photo.ts), by username: kept in this browser only, never sent. */
+  private photos: Record<string, Photo> = {};
   sources: unknown[][] = [];
   /** Sales Tracker: deals, stage notes, attached documents, change log and lists (lib/sales.ts). */
   sales: SalesState = emptySales();
@@ -465,7 +468,7 @@ export class GccEngine {
       if (this.wipeRaw && !s0 && team0?.mode === 'accounts' && team0.seeded && !team0.seq) await this.dropTeamStores();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
-      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround, tgoFile] = await Promise.all([
+      const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround, tgoFile, photos] = await Promise.all([
         loadBase(),
         this.store.get<Record<string, string>>('dedup'),
         this.store.get<Record<string, ContactEdit>>('contacts'),
@@ -490,6 +493,7 @@ export class GccEngine {
         this.store.get<EvRecs>('ev'),
         this.store.get<Record<string, RoundRec>>('tround'),
         this.store.get<TGOSync.TgoFileRec>('tgoFile'),
+        this.store.get<Record<string, Photo>>('photos'),
       ]);
       this.people = people || {};
       this.plinks = plinks || {};
@@ -512,6 +516,7 @@ export class GccEngine {
       this.pdata = pdata || {};
       this.ev = ev || {};
       this.tround = tround || {};
+      this.photos = photos || {};
       this.privChanged();
       this.setSnap = setSnap || null;
       this.sources = sources;
@@ -1511,6 +1516,20 @@ export class GccEngine {
   setMe(v: string) {
     if (this.teamCfg?.mode === 'accounts') return; // the account says who it is
     prefs.set(PREF.me, v);
+    this.emit();
+  }
+  /** The picture the signed-in account chose on this browser; null: the letter of its name stands for it. */
+  get photo(): Photo | null {
+    return (this.session && this.photos[this.session.u]) || null;
+  }
+  /** Choose a picture, or take it away (null). Rejects when the browser can't keep it: the one before stays. */
+  async setPhoto(p: Photo | null) {
+    const u = this.session?.u;
+    if (!u) return;
+    this.photos = await this.store.update<Record<string, Photo>>('photos', (cur) => {
+      const { [u]: _, ...others } = cur || {};
+      return p ? { ...others, [u]: p } : others;
+    });
     this.emit();
   }
   /** The signed-in account's role (the built-in word the script reports: admin / sales / viewer), or
@@ -7840,6 +7859,9 @@ export class GccEngine {
       this.startTeam();
     } else this.teamForget(); // (none with a home team: its gate stays)
   }
+  /** Sign-ins on this page's own sign-in screens, counted once the app opens (after the password, where one had to be set):
+   *  each is greeted once (components/Welcome.tsx). Not a session that expired and goes on, nor one of another tab. */
+  hellos = 0;
   /** Sign in with a username and password. Throws a TeamSyncError with a Thai message on failure. */
   async teamLogin(u: string, pw: string, rm: boolean) {
     const url = this.authUrl || this.teamCfg?.url || '';
@@ -7893,6 +7915,7 @@ export class GccEngine {
       this.session = s;
       this.sightChanged(was, capsOf(s) || {}); // an admin may have changed them meanwhile
       this.authMsg = '';
+      if (!s.mc && this.auth !== 'expired') this.hellos++;
       this.auth = s.mc ? 'change' : '';
       if (!this.auth) {
         this.setTeam({ status: 'syncing', msg: '' });
@@ -7942,6 +7965,7 @@ export class GccEngine {
       this.emit();
       return;
     }
+    this.hellos++;
     this.auth = '';
     this.setTeam({ status: 'syncing', msg: '', last: '' });
     await this.teamSync({ first: !cfg.seeded });
@@ -7977,6 +8001,7 @@ export class GccEngine {
     this.saveSession(s);
     this.lastPw = '';
     if (this.auth === 'change') {
+      this.hellos++;
       this.auth = '';
       const cfg = this.teamCfg;
       if (cfg) {
@@ -8044,9 +8069,10 @@ export class GccEngine {
       if (typeof location !== 'undefined') location.reload();
     }
   }
-  /** The stores that hold nothing but the team's data, and the copies of certificates: deleted from this browser. */
+  /** The stores that hold nothing but the team's data (and the pictures its people chose), and the copies of certificates:
+   *  deleted from this browser. */
   private async dropTeamStores() {
-    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile', 'tgoRecs', 'sheetrev', 'tround', 'pdata', 'cproj', 'cprog', 'ctpl', 'ev']) await this.store.del(k).catch(() => {});
+    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile', 'tgoRecs', 'sheetrev', 'tround', 'pdata', 'cproj', 'cprog', 'ctpl', 'ev', 'photos']) await this.store.del(k).catch(() => {});
     await this.dropCertCopies();
   }
   /** Delete the team's data kept in this browser, keeping what exists on this browser only (companies

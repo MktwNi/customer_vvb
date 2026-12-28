@@ -1478,6 +1478,111 @@ describe('a site with its home team built in', () => {
   });
 });
 
+describe('the greeting after signing in, and the account\'s own picture', () => {
+  const pic = (x: string) => ({ d: 'data:image/webp;base64,' + x, cut: false });
+
+  it('each sign-in on the sign-in screen is greeted once; a session that goes on, a reload or another tab is not', async () => {
+    const L = await lead();
+    expect(L.e.hellos).toBe(1); // the first admin, on the setup screen
+    const { temp } = await L.e.adminCreate({ u: 'aem', name: 'เอ', role: 'sales' });
+    const store = memoryStore();
+    const A = mk('A', store), other = mk('A', store);
+    await A.e.teamOpen(URL);
+    await other.e.teamOpen(URL);
+    // a temporary password: greeted once the own one is set, not before
+    await A.e.teamLogin('aem', temp, true);
+    expect([A.e.auth, A.e.hellos]).toEqual(['change', 0]);
+    await A.e.teamChangePassword('', 'aem-pass-123');
+    expect([A.e.auth, A.e.hellos]).toEqual(['', 1]);
+    event(other, PREF.session);
+    expect([other.e.auth, other.e.hellos]).toEqual(['', 0]);
+    // a new password from the account's menu is no sign-in
+    await A.e.teamChangePassword('aem-pass-123', 'aem-pass-456');
+    expect(A.e.hellos).toBe(1);
+    // the session ended and goes on, over the app
+    await L.e.adminKick('aem');
+    await A.e.teamSyncNow();
+    expect(A.e.auth).toBe('expired');
+    await A.e.teamLogin('aem', 'aem-pass-456', true);
+    expect([A.e.auth, A.e.hellos]).toEqual(['', 1]);
+    // out and in again: greeted again
+    await A.e.teamLogout();
+    await A.e.teamLogin('aem', 'aem-pass-456', true);
+    expect([A.e.auth, A.e.hellos]).toEqual(['', 2]);
+  });
+
+  it('a page opened on a browser that is signed in is not greeted, and shows the picture from the first frame', async () => {
+    const L = await lead();
+    const { temp } = await L.e.adminCreate({ u: 'aem', name: 'เอ', role: 'sales' });
+    const store = memoryStore();
+    const A = home('A', store);
+    await loaded(A, pageLoad(A));
+    await A.e.teamLogin('aem', temp, true);
+    await A.e.teamChangePassword('', 'aem-pass-123');
+    await A.e.setPhoto(pic('AAAA'));
+    A.e.dispose();
+    const B = home('A', store);
+    await loaded(B, pageLoad(B));
+    expect([B.e.auth, B.e.hellos]).toEqual(['', 0]);
+    expect(B.e.photo).toEqual(pic('AAAA'));
+  });
+
+  it('the picture is there when the greeting starts, belongs to the account, and stays when signing out', async () => {
+    const L = await lead();
+    const store = memoryStore();
+    const A = await member(L, 'aem', 'เอ', 'sales', 'X', store);
+    expect(A.e.photo).toBe(null);
+    await A.e.setPhoto(pic('AAAA'));
+    expect(A.e.photo).toEqual(pic('AAAA'));
+    await A.e.teamLogout();
+    expect(A.e.photo).toBe(null);
+    // someone else on the same browser: their own (none yet)
+    const { temp } = await L.e.adminCreate({ u: 'bee', name: 'บี', role: 'sales' });
+    await A.e.teamLogin('bee', temp, false);
+    await A.e.teamChangePassword('', 'bee-pass-123');
+    expect(A.e.photo).toBe(null);
+    await A.e.teamLogout();
+    // back again: at the moment the sign-in screen goes, the picture is known
+    const seen: unknown[] = [];
+    const off = A.e.subscribe(() => A.e.auth === '' && seen.push(A.e.photo));
+    await A.e.teamLogin('aem', 'aem-pass-123', true);
+    off();
+    expect(seen[0]).toEqual(pic('AAAA'));
+    // taken away: the letter of the name again, also at the next sign-in
+    await A.e.setPhoto(null);
+    expect(A.e.photo).toBe(null);
+    await A.e.teamLogout();
+    await A.e.teamLogin('aem', 'aem-pass-123', true);
+    expect(A.e.photo).toBe(null);
+  });
+
+  it('signing out with the team\'s data deleted takes the pictures of everyone here along', async () => {
+    const L = await lead();
+    const store = memoryStore();
+    const A = await member(L, 'aem', 'เอ', 'sales', 'X', store);
+    await A.e.setPhoto(pic('AAAA'));
+    await A.e.teamLogout();
+    const { temp } = await L.e.adminCreate({ u: 'bee', name: 'บี', role: 'sales' });
+    await A.e.teamLogin('bee', temp, false);
+    await A.e.teamChangePassword('', 'bee-pass-123');
+    await A.e.setPhoto(pic('BBBB'));
+    expect(await store.get('photos')).toEqual({ aem: pic('AAAA'), bee: pic('BBBB') });
+    await A.e.teamLogout({ wipe: true });
+    expect(await store.get('photos')).toBe(null);
+  });
+
+  it('a picture the browser has no room for: said, and the one before stays', async () => {
+    const L = await lead();
+    const A = await member(L, 'aem', 'เอ', 'sales');
+    await A.e.setPhoto(pic('AAAA'));
+    const update = A.store.update;
+    A.store.update = async () => Promise.reject(new Error('QuotaExceededError'));
+    await expect(A.e.setPhoto(pic('BBBB'))).rejects.toThrow();
+    A.store.update = update;
+    expect(A.e.photo).toEqual(pic('AAAA'));
+  });
+});
+
 /** The lead turns accounts on for a team-code script (same sim, so the sheet keeps its rows). */
 async function turnOnAccounts() {
   sim.setup();
