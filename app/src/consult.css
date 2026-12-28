@@ -50,10 +50,8 @@
 .cs-ph,.cs-pr,.cs-nx{display:flex;flex-direction:column;gap:4px;min-width:0}
 .cs-nx b{font-weight:500;font-size:var(--fs-sec);line-height:var(--lh-row)}
 .cs-nx small.late,.cs-tr .due,.cs-li small.due{color:var(--bad)}
-.cs-dots{display:flex;gap:4px}
-.cs-dots i{width:16px;height:6px;border-radius:3px;background:var(--line)}
-.cs-dots i.done{background:var(--cs)}
-.cs-dots i.now{background:#E8A23B}
+.cs .pg{width:100%;max-width:160px}
+/* (the people's load, a comparison, not a progress) */
 .cs-meter{display:block;height:6px;border-radius:3px;background:var(--line);overflow:hidden;width:100%;max-width:160px}
 .cs-meter i{display:block;height:100%;border-radius:3px;background:var(--cs)}
 .cs-tbl .num{text-align:right;font-variant-numeric:tabular-nums}
@@ -80,7 +78,7 @@
 .cs-steps small{font-size:var(--fs-meta);color:var(--muted)}
 .cs-steps b{font-weight:500;font-size:var(--fs-sec)}
 .cs-steps span:last-child{font-size:var(--fs-meta);color:var(--ink-2)}
-.cs-steps .cs-meter{max-width:none}
+.cs-steps .pg{max-width:none}
 
 /* the plan as a timeline: the task columns, then the dates; scrolls sideways on a narrow screen */
 .cs-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:var(--fs-meta);color:var(--ink-2)}
@@ -183,8 +181,7 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 .csx-dot.late{background:var(--bad)}
 .csx-due{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;min-width:92px;text-align:right}
 .csx-due.late{color:var(--bad);font-weight:500}
-.csx-prog .cs-dots{flex:none}
-.csx-prog .cs-meter{width:120px;flex:none}
+.csx-prog .pg{width:160px;flex:none}
 .csx-prog .csx-num{width:44px}
 .csx-sm{height:34px;padding:0 14px;font-size:var(--fs-sec);flex:none}
 .csx-more{align-self:flex-start}
@@ -349,7 +346,7 @@ button.mpv-item,a.mpv-item{cursor:pointer}
   .csx-tt-r{grid-template-columns:40px minmax(0,1fr) 70px}
   .csx-tt-r>:nth-child(3),.csx-tt-r>:nth-child(5){display:none}
   .csx-task{flex-wrap:wrap}
-  .csx-prog .cs-meter{width:70px}
+  .csx-prog .pg{width:88px}
   .csx-who .fld{width:150px}
 }
 
@@ -384,7 +381,8 @@ button.csm-src{cursor:pointer}
   .csm-inst{grid-template-columns:56px minmax(0,1fr) auto;row-gap:6px}
   .csm-st{grid-column:2;text-align:left}
   .csm-act{grid-column:3}
-  .csm-link .fld{max-width:100%}
+  .csm-link{display:flex;min-width:0;max-width:100%}
+  .csm-link .fld{flex:1;min-width:0;max-width:100%}
 }
 /* a task changed on the plan (tabs/Consult.tsx TaskEditor) */
 .cs-tn-ed{cursor:pointer;border:0;background:transparent;padding:0;font:inherit;text-align:left;color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

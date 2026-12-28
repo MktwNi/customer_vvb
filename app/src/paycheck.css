@@ -19,8 +19,9 @@
 .mc-prog-t{font-size:var(--fs-body);color:var(--ink);line-height:1.5}
 .mc-prog-t b{font-weight:500}
 .mc-nw{white-space:nowrap}
-.mc-pb{grid-column:1;height:8px;border-radius:999px;background:#fff;overflow:hidden;display:flex;box-shadow:inset 0 0 0 1px var(--tint-line)}
-.mc-pb i{display:block;height:100%;background:var(--bar);border-radius:999px}
+/* (the bar between the count and the money: on a phone they are two lines, and no line ends in a bar) */
+.mc-bar{font-style:normal;white-space:pre-wrap}
+.mc-prog .pg{grid-column:1;height:8px}
 .mc-prog-r{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:var(--fs-sec);color:var(--ink-2);text-align:right}
 .mc-prog-r .lnk{font-size:var(--fs-sec);text-align:right}
 .mc-prog-n{grid-column:1 / -1;font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
@@ -142,6 +143,8 @@
 .mc-ph .mc-fig-v small{font-size:var(--fs-sec)}
 .mc-ph .mc-fig-f{grid-column:1 / -1}
 .mc-ph .mc-prog{grid-template-columns:1fr;padding:12px 14px;margin-top:6px}
+.mc-ph .mc-prog-t .mc-bar{display:none}
+.mc-ph .mc-prog-t .mc-nw{display:block}
 .mc-ph .mc-prog-r{grid-column:1;grid-row:auto;align-items:flex-start;text-align:left}
 .mc-ph .mc-prog-r .lnk{text-align:left}
 .mc-phl{display:flex;flex-direction:column}

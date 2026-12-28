@@ -9,6 +9,7 @@ import { VVB_URL } from '../components/Systems';
 import { Icon, type IconName } from '../components/icons';
 import { Kpi, PageHead, SectionHead } from '../components/ui';
 import { BizBoxes, baht, type BizFace } from './BizBoxes';
+import { ProgressLine } from '../components/ProgressLine';
 
 /** A bar's width, in per cent of the largest figure of its list. */
 const share = (n: number, max: number) => (max > 0 ? `${(n / max) * 100}%` : '0%');
@@ -175,7 +176,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
                         <span className={'num t-sec' + (a.late ? ' bz-bad' : '')}>{a.late ? a.lateWord : a.due ? dmTh(a.due) : ''}</span>
                       </div>
                       <span className="t-sec">{[a.sub, a.jobs > 1 ? `${fmtN(a.jobs)} บริษัท` : '', a.step, a.who].filter(Boolean).join(' | ')}</span>
-                      <span className={'ex-bar bz-thin' + (a.late ? ' late' : '')} {...(a.open.kind === 'run' ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `ความคืบหน้า ${Math.round(a.pct * 100)}%` })}><i style={{ width: `${Math.round(a.pct * 100)}%` }} /></span>
+                      <ProgressLine p={a.pct} label={a.open.kind === 'run' ? undefined : `ความคืบหน้า ${Math.round(a.pct * 100)}%`} />
                     </div>
                   )) : <span className="t-sec">ไม่มีงานที่กำลังทำ</span>}
                   <Rest n={act.slice(ACTIVE_MAX).reduce((a, x) => a + x.jobs, 0)} unit="งาน" />

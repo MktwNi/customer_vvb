@@ -27,6 +27,7 @@ import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
 import { AssetForm, MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
 import { ImportPanel } from './EvImport';
+import { ProgressLine } from '../components/ProgressLine';
 
 /**
  * คอร์สอบรม & Event, a system of its own (lib/systems.ts; owner, Dec 2569: the training courses GCC runs, "มีคน
@@ -189,7 +190,7 @@ const Mode = ({ m }: { m: EvMode }) => <span className={MODE_CHIP[m]}>{MODE_TH[m
 function Seats({ r }: { r: Run }) {
   return (
     <span className="ev-mt">
-      <span className="ev-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, pct(r.reg, r.seats))}%` }} /></span>
+      <ProgressLine p={r.reg / r.seats} />
       <span>{fmtN(r.reg)}/{fmtN(r.seats)} | ชำระ {fmtN(r.paid)}</span>
     </span>
   );
@@ -395,7 +396,7 @@ export function RunPage(props: Ctx & { r: Run; tab: EvTab; setTab: (t: EvTab) =>
       <Head
         crumb={<><button type="button" className="lnk" onClick={() => openRun(null)}>รุ่นอบรม</button> / {r.code}</>}
         title={r.name}
-        sub={<>{spanTh(r.start, r.end)} | {r.time} | {r.venue} | {whenWords(r, today)}{rec && <> | <Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></>}</>}
+        sub={<>{spanTh(r.start, r.end)} | {r.time} | {r.venue} | {whenWords(r, today)}{rec && <> <Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></>}</>}
         right={
           rec ? (
             <>
@@ -1216,7 +1217,7 @@ function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; t
                   return (
                     <tr key={t.wbs}>
                       <td><span className="ev-wbs">{t.wbs}</span> {t.name}{t.deliver && <small className="ev-t2">ส่งมอบให้ผู้เรียน</small>}</td>
-                      <td>{tWords(t.end, r.start, r.end)} | {dmTh(t.end)}<small className="ev-t2">{st === 'done' ? '' : dueWords(t.end, today)}</small></td>
+                      <td>{tWords(t.end, r.start, r.end)}<i className="ev-bar"> | </i>{dmTh(t.end)}<small className="ev-t2">{st === 'done' ? '' : dueWords(t.end, today)}</small></td>
                       <td>{t.owner}</td>
                       <td>
                         {tick ? (
@@ -1246,7 +1247,7 @@ function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; t
           {r.budget.map((b) => (
             <div className="ev-mt wide" key={b.item}>
               <span className="ev-mt-h"><span>{b.item}</span><span>{fmtN(b.actual)} / {fmtN(b.plan)}</span></span>
-              <span className="ev-meter wide" aria-hidden="true"><i style={{ width: `${Math.min(100, pct(b.actual, b.plan))}%` }} /></span>
+              <ProgressLine p={b.actual / b.plan} />
             </div>
           ))}
         </div>

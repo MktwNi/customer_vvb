@@ -9,6 +9,7 @@ import { projMoney } from '../lib/money';
 import { dealMoney } from '../lib/sales';
 import { savedOf, shown as savedWords } from '../lib/sep';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
+import { ProgressLine } from '../components/ProgressLine';
 import { TH_M, addDays, daysBetween, dmTh, dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
   LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, STATUS_TH, TEAM_ROLES, actualSpan, dueWords, handOver, planPct, roleOwner, teamPeople, teamRoles, templateList, ownerOf, projectView, taskState, templateOf, weekLoad,
@@ -149,14 +150,11 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
                   <span role="cell">{ownerOf(p.owner).name}</span>
                   <span role="cell"><Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status></span>
                   <span role="cell" className="cs-ph" title={v.phaseNow > v.phases.length ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${v.phases.length}`}>
-                    <span className="cs-dots" aria-hidden="true">
-                      {v.phases.map((ph) => <i key={ph.no} className={ph.state === 'done' ? 'done' : ph.no === v.phaseNow && p.status !== 'open' ? 'now' : ''} />)}
-                    </span>
                     <small>{v.phaseNow > v.phases.length ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${v.phases.length}`}</small>
                   </span>
                   <span role="cell" className="cs-pr">
                     <small>{pctW(v.progress)}</small>
-                    <span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(v.progress) }} /></span>
+                    <ProgressLine p={v.progress} />
                   </span>
                   <span role="cell" className="cs-nx" title={p.status === 'done' ? `เสร็จทุกงาน | ปิดเมื่อ ${isoTh(v.to)}` : nx ? `${nx.wbs} ${nx.name} | ${p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}` : undefined}>
                     {late && <span className="st urgent em">{dueWords(nx!.end, today)}</span>}
@@ -270,7 +268,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
           </div>
         )}
         <div className="cs-kpis sm">
-          <div className="cs-kpi"><span>ความคืบหน้าเฉลี่ย</span><b>{pctW(v.progress)}</b><span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(v.progress) }} /></span></div>
+          <div className="cs-kpi"><span>ความคืบหน้าเฉลี่ย</span><b>{pctW(v.progress)}</b><ProgressLine p={v.progress} /></div>
           <div className="cs-kpi"><span>งานเสร็จ</span><b>{fmtN(v.done)}</b><small>จาก {fmtN(v.total)} งาน</small></div>
           <div className={'cs-kpi' + (v.late.length ? ' late' : '')}><span>เลยกำหนด</span><b>{fmtN(v.late.length)}</b><small>งาน</small></div>
         </div>
@@ -279,7 +277,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec?: Proj
             <li key={ph.no} className={ph.state}>
               <small>ช่วงที่ {ph.no}</small>
               <b>{ph.short}</b>
-              <span className="cs-meter" aria-hidden="true"><i style={{ width: pctW(ph.pct) }} /></span>
+              <ProgressLine p={ph.pct} />
               <span>{shortDate(ph.from, today)} ถึง {shortDate(ph.to, today)} | {ph.state === 'done' ? 'เสร็จ' : ph.state === 'now' ? `กำลังทำ ${pctW(ph.pct)}` : 'ยังไม่เริ่ม'}</span>
             </li>
           ))}

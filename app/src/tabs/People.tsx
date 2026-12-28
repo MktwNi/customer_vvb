@@ -10,6 +10,7 @@ import { actCode } from '../components/DealActs';
 import { moneyWords } from '../lib/joint';
 import type { Company, LogEntry, Person, Task } from '../lib/types';
 import { shown } from '../lib/sep';
+import { ProgressLine } from '../components/ProgressLine';
 import { CoAvatar, monoSize } from '../components/CoAvatar';
 import { Modal } from '../components/Dialog';
 import { DoneBox, taskInfo } from './Plan';
@@ -759,9 +760,7 @@ function DealMini({ d, p }: { d: Deal; p: Person }) {
         <span style={{ fontWeight: 500 }}>ปี {d.year} | <JobSvc svc={jobServices(S, d)} /> | {d.section || 'ไม่ระบุหมวด'}</span>
         <span className="pe-sub">{trackerStatus(S, d)}</span>
       </span>
-      <span className="pe-mini" role="img" aria-label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`}>
-        {tr.steps.filter((v) => v.counted).map((v) => <i key={v.id} className={'s-' + v.state} title={v.code} />)}
-      </span>
+      <ProgressLine p={tr.done / tr.total} label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`} />
       <span className="pe-sub">
         {/* (a joint quotation's member: its part, never its own typed figures, which count nowhere) */}
         {[...moneyWords(S, d, e.can('view.money')), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : '', mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' | ')}

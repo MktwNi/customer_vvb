@@ -193,7 +193,8 @@ describe('what an account may see', () => {
     const h = page({
       canMoney: false, worked: null, owed: { amt: 555, late: 444 }, proved: { fc: 333, ac: 222 }, money: <p>เงินเข้ารายไตรมาส 111</p>,
       paid: { label: 'รับเงินแล้วไตรมาส 4', amt: 777, n: 1, deals: 1, when: 'ต.ค. – ธ.ค. 2569', bad: false },
-    });
+      // (how far a job has come is its steps, not money: 1 of 3 is a line of --p:0.333)
+    }).replace(/ style="--p:[\d.]+"/g, '');
     for (const w of ['บาท', 'Forecast', 'Actual', 'รับเงินแล้ว', 'รวมทุกงวด', '111', '222', '333', '444', '555', '777', '133,680']) expect(h, w).not.toContain(w);
     // one figure less, not an empty card
     expect(h.match(/class="kpi-l"/g)).toHaveLength(3);
@@ -325,7 +326,7 @@ describe('the names and the links open what they say', () => {
   });
 
   it('a job under way says how far it is, to a screen reader too; a run\'s seats are in its words already', () => {
-    const bars = (h: string, id: string) => [...new RegExp(`<section [^>]*aria-labelledby="${id}">.*?</section>`).exec(h)![0].matchAll(/<span class="ex-bar bz-thin[^"]*"([^>]*)><i style="width:(\d+)%"/g)].map((m) => [m[1].trim(), m[2]]);
+    const bars = (h: string, id: string) => [...new RegExp(`<section [^>]*aria-labelledby="${id}">.*?</section>`).exec(h)![0].matchAll(/<span class="pg"([^>]*)><i style="--p:([\d.]+)"/g)].map((m) => [m[1].trim(), String(Math.round(+m[2] * 100))]);
     const o = biz(tracker()), run = { ...o.active[0], key: 'r:1', line: 'train' as const, name: 'รุ่นที่ 1', sub: 'สมัคร 12 จาก 40 ที่นั่ง', pct: 0.3, open: { kind: 'run' as const, id: '1' } };
     const h = page({ o: { ...o, active: [...o.active, run] } });
     const [[aria, w]] = bars(h, 'bz-l-verify');

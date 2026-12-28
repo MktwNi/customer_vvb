@@ -259,8 +259,10 @@ export function nextStepView(s: SalesState, d: Deal, today: string, t = dealStep
     const th = t.steps.find((v) => v.id === pl.stage)?.th || '';
     return { kind: 'pay', stage: pl.stage, code: pl.code, th, date: '', hint, tone, line: pl, label: `ถัดไป ${pl.code} ${fmtMoney(pl.amt)} บาท ${hint} — บันทึกรับเงิน` };
   }
-  // won and paid (an installment paid by its document counts even when its note was cleared): ปิดงาน is next
-  if (!nx || (t.result === 'YES' && closeReady(s, d, today, t))) return none('done', 'ครบทุกขั้น');
+  // won and paid (an installment paid by its document counts even when its note was cleared): ปิดงาน is next, and said
+  // so where a step was left empty on the way: "ครบทุกขั้น" over a line that stops at 5 of 6 would contradict it
+  const ready = t.result === 'YES' && closeReady(s, d, today, t);
+  if (!nx || ready) return none('done', ready && t.done < t.total ? 'พร้อมปิดงาน' : 'ครบทุกขั้น');
   // planned: the step itself (a date booked ahead), or a call booked ahead on a step already done (CONTACT, FOLLOW)
   const when = nx.state === 'planned' ? nx.date : nx.ahead || '';
   const planned = !!when;

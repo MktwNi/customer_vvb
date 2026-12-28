@@ -1,4 +1,5 @@
 import { DEAL_STAGE, type StageState, type StepView } from '../lib/sales';
+import { ProgressLine } from './ProgressLine';
 
 /** A step's state in words: every circle says it in its track's label (colour is never the only sign). */
 export const STATE_WORD: Record<StageState, string> = { done: 'ทำแล้ว', yes: 'ได้งาน', no: 'ไม่ได้งาน', wait: 'รอผล', planned: 'นัดไว้', skipped: 'ข้าม', off: 'ไม่ต้องทำ', future: 'ยังไม่ถึง', next: 'ถัดไป' };
@@ -33,23 +34,17 @@ export const trackWords = (steps: Pick<StepView, 'id' | 'code' | 'th' | 'state' 
   steps.map((v) => `${v.rest ? `${v.code} ${v.th}` : v.code} ${v.id === next ? (v.state === 'done' ? 'ทำแล้ว มีนัด' : 'ถัดไป') : STATE_WORD[v.state]}`).join(' | ');
 
 /**
- * The counted steps as a thin line in a row or a card, then "3/5" (dealSteps: an installment outside the plan is not
- * a step). Reached steps are brand, the next step is a tint (red when late), the rest the rail. The steps' names are
- * in the tooltip and the label: the table's column is too narrow to print them. An image with its words as the label:
- * never focusable (the steps are reached through the next-step link and the child rows).
+ * How many of the counted steps are done, as one line (components/ProgressLine), then "3/5" (dealSteps: an installment
+ * outside the plan is not a step). The steps' names and states are in the tooltip and the label: the table's column is
+ * too narrow to print them. An image with its words as the label: never focusable (the steps are reached through the
+ * next-step link and the child rows). A late next step is said by its words and the status, not by the line.
  */
-export function MiniTrack({ steps: all, next, done, late }: { steps: StepView[]; next: string; done: number; late?: boolean }) {
+export function MiniTrack({ steps: all, next, done }: { steps: StepView[]; next: string; done: number }) {
   const steps = all.filter((v) => v.counted);
-  const reached = reachedOf(steps);
   const words = trackWords(steps, next);
-  const cls = (v: StepView, i: number) => (v.id === next ? ' nx' : i <= reached ? ' on' : '');
   return (
     <span className="sl-trk">
-      <span className={'sl-mt' + (late ? ' late' : '')} role="img" aria-label={`ทำแล้ว ${done} จาก ${steps.length} ขั้น: ${words}`} title={words}>
-        <span className="sl-rail" aria-hidden="true">
-          {steps.map((v, i) => <i key={v.id} className={'sl-tick' + cls(v, i)} />)}
-        </span>
-      </span>
+      <ProgressLine p={done / steps.length} label={`ทำแล้ว ${done} จาก ${steps.length} ขั้น: ${words}`} title={words} />
       <span className="sl-trk-n" aria-hidden="true">{done}/{steps.length}</span>
     </span>
   );

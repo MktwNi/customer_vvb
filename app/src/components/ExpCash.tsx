@@ -21,6 +21,7 @@ import { useSalesActs } from './SalesToast';
 import { Band, ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
 // a joint quotation's money-out line named as its money-in line is: "ใบเสนอราคาร่วม QT-… | 4 บริษัท"
 import { SubLine } from './MonthCheck';
+import { ProgressLine } from './ProgressLine';
 import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
@@ -301,8 +302,8 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
     <div className="mc-prog">
       {sum.n ? (
         <>
-          <span className="mc-prog-t">บัญชีตรวจเงินออกแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b> | <span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
-          <span className="mc-pb" role="img" aria-label={`บัญชีตรวจแล้ว ${pct}% ของค่าใช้จ่ายที่จ่ายแล้ว`}><i style={{ width: pct + '%' }} /></span>
+          <span className="mc-prog-t">บัญชีตรวจเงินออกแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b><i className="mc-bar"> | </i><span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
+          <ProgressLine p={pct / 100} label={`บัญชีตรวจแล้ว ${pct}% ของค่าใช้จ่ายที่จ่ายแล้ว`} />
         </>
       ) : (
         <span className="mc-prog-t">{sum.gotN ? 'ค่าใช้จ่ายในช่วงนี้อยู่ก่อนเดือนที่เริ่มตรวจ ไม่ต้องตรวจ' : `ยังไม่มีค่าใช้จ่ายที่จ่ายให้ตรวจ${ym ? 'ในเดือนนี้' : 'ในปีนี้'}`}</span>

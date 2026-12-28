@@ -117,6 +117,23 @@ describe('บริษัทที่ติดตาม: the contact line under 
   });
 });
 
+describe('บริษัทที่ติดตาม: the next appointment', () => {
+  it('its kind, then its day and time kept together: no bar between them, which a narrow column would leave at a line end', () => {
+    const e = engine();
+    const a = e.B.companies[0];
+    e.crm.watch.push(a.id);
+    e.crm.tasks.push({ id: 't1', gid: a.id, title: '', type: 'email', date: '2026-10-30', time: '09:00', note: '', done: false });
+    e.rebuild();
+    e.can = (c) => c.startsWith('view.');
+    const html = renderToStaticMarkup(
+      <AppProvider engine={e}>
+        <FollowList />
+      </AppProvider>,
+    );
+    expect(html.replace(/\u00a0/g, ' ')).toContain('<span>อีเมล <span class="fw-nw">30 ต.ค. 2569 09:00</span></span>');
+  });
+});
+
 describe('บริษัทที่ติดตาม: how far the job has gone, under its status (option B)', () => {
   it('a company with a job this year shows the step line and "done/steps"; one without shows no line', () => {
     const e = engine();
@@ -135,9 +152,9 @@ describe('บริษัทที่ติดตาม: how far the job has gon
     const rowOf = (name: string) => html.split('class="fw-r').find((p) => p.includes(`class="co-name">${esc(name)}<`))!;
     const rowA = rowOf(a.name), rowB = rowOf(b.name);
     expect(rowA).toContain('class="fw-st"');
-    expect(rowA).toMatch(/class="sl-mt[^"]*" role="img" aria-label="ทำแล้ว 2 จาก \d+ ขั้น: CONTACT ทำแล้ว \| QUOTATION ทำแล้ว \| FOLLOW ถัดไป/);
+    expect(rowA).toMatch(/class="pg"[^>]* role="img" aria-label="ทำแล้ว 2 จาก \d+ ขั้น: CONTACT ทำแล้ว \| QUOTATION ทำแล้ว \| FOLLOW ถัดไป/);
     expect(rowA).toMatch(/class="sl-trk-n" aria-hidden="true">2\/\d+</);
-    expect(rowB).not.toContain('sl-mt');
+    expect(rowB).not.toContain('class="pg"');
   });
 });
 

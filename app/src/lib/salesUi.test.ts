@@ -143,7 +143,10 @@ describe('the next-step pill', () => {
       return [v.kind, v.stage, v.hint];
     };
     expect(n({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toEqual(['no', '', 'ไม่ต้องติดตามต่อ']);
-    expect(n(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['done', '', 'ครบทุกขั้น']);
+    const every = { ...YES, 'x/CONTACT': { d: '2026-09-01', n: '' }, 'x/QUOTATION': { d: '2026-09-05', n: '' }, 'x/FOLLOW': { d: '2026-09-20', n: '' } };
+    expect(n(every, {}, { PAY1: 1, PAY2: 1 })).toEqual(['done', '', 'ครบทุกขั้น']);
+    // paid in full with steps left empty on the way (the line beside it stops short): what is next, not "every step"
+    expect(n(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['done', '', 'พร้อมปิดงาน']);
     expect(n({})).toEqual(['next', 'CONTACT', 'ติดต่อประสานงาน']);
     // a call booked ahead (an older build's CALL2) on a CONTACT done: planned, its editor opens CALL2 in place
     expect(n({ 'x/CALL1': { d: '2026-10-07', n: 'x' }, 'x/CALL2': { d: '2026-10-12', n: '' } })).toEqual(['planned', 'CALL2', 'นัด 12 ต.ค.']);

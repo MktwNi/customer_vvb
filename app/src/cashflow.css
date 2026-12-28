@@ -20,7 +20,7 @@
 .cf-recon b{font-weight:500;color:var(--ink-2)}
 .cf-recon .lnk{font-size:var(--fs-sec)}
 .cf-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
-.cf-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);padding:20px 24px 18px;min-width:0}
+.cf-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);--card-x:24px;padding:20px var(--card-x) 18px;min-width:0}
 .cf-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
 .cf-h>div:first-child{min-width:0}
 .cf-t{margin:0;font-size:var(--fs-card);font-weight:500;line-height:1.4;color:var(--ink)}
@@ -88,11 +88,13 @@
 .cf-list tr.cf-band+tr.cf-row>*{border-top-color:transparent}
 .cf-list tr.cf-row{cursor:pointer}
 @media (hover:hover){.cf-list tr.cf-row:hover>*{background:var(--tint)}}
-/* a group's head is a line of the table, as in a ledger: its name over the names, its sum over the amounts, its
-   words from the date on, a hairline under it and space above. No grey box, no coloured edge (owner, Dec 2569:
-   "ไม่เอากรอบแบบนี้ที่มีสีน้ำเงิน … มันดูเป็น ai เกินไป") */
-.cf-list tr.cf-band>*{padding-top:30px;padding-bottom:10px;vertical-align:baseline;border-bottom:1px solid var(--line)}
-.cf-list tr.cf-band:first-child>*{padding-top:18px}
+/* a group's head: the Sales Tracker's flat band of colour (.sl-sec), across the whole card, on the table's own columns:
+   its name over the names, its sum over the amounts, its words from the date on. The clear border is the space above
+   it; the first and the last cell carry the colour over the card's padding to its edges. */
+.cf-list tr.cf-band>*{position:relative;padding-top:11px;padding-bottom:11px;vertical-align:baseline;border-top:14px solid transparent;background:var(--group) padding-box}
+.cf-list tr.cf-band>:is(:first-child,:last-child)::before{content:'';position:absolute;top:0;bottom:0;width:var(--card-x);background:var(--group)}
+.cf-list tr.cf-band>:first-child::before{right:100%}
+.cf-list tr.cf-band>:last-child::before{left:100%}
 .cf-bnw{display:flex;align-items:baseline;min-width:0}
 .cf-bc{margin-left:10px;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;font-weight:400}
 .cf-bs{display:block;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -118,9 +120,9 @@
 .cf-empty{margin-top:12px;border:1px dashed var(--field);border-radius:var(--r-inner);padding:16px 18px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
 .cf-empty b{font-weight:500;color:var(--ink)}
 
-/* the instalment list on a phone: the same heads (name and sum on the rows' own edges), one short card per amount */
-.cf-mband{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:26px 4px 8px;border-bottom:1px solid var(--line)}
-.cf-mband:first-child{padding-top:20px}
+/* the instalment list on a phone: the same bands, from one side of the card to the other (name and sum on the rows'
+   own edges), one short card per amount */
+.cf-mband{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px calc(-1*var(--card-x)) 0;padding:9px calc(var(--card-x) + 4px);background:var(--group)}
 .cf-mi{display:flex;flex-direction:column;gap:3px;padding:12px 4px;border-bottom:1px solid var(--divider);cursor:pointer}
 .cf-mi:last-child{border-bottom:0}
 .cf-mi-1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
@@ -182,7 +184,7 @@
 /* phones: all five tabs fit the row */
 @media (max-width:760px){
   .sl-tabbar .utabs>button{padding:10px 6px 9px}
-  .cf-card{padding:18px 16px}
+  .cf-card{--card-x:16px;padding:18px var(--card-x)}
   .cf-h .btn{flex:none}
   /* the CSV dialog: its three choices one under another, all in view */
   .cf-dlg .seg{display:flex;flex-direction:column;align-items:stretch;overflow:visible;border-radius:18px}

@@ -23,6 +23,7 @@ import { qtFigWords, qtView } from '../lib/quotes';
 import { followStep, stepMoved, type StepEd, type StepFields } from '../lib/stepEditor';
 import { ActForm, ActItem, ActList, ActStageSel, ActTypeSeg, actCode, delActFocus, oldWord, useActForm } from '../components/DealActs';
 import { DateChip } from '../components/DateChip';
+import { ProgressLine } from '../components/ProgressLine';
 import { Bead, Chevron, MiniTrack, beadOf, reachedOf } from '../components/StageTrack';
 import { useSalesActs } from '../components/SalesToast';
 import { CYCLE_LABEL, WAIT_TITLE, dueWords, keptLine, recontactList, recontactOf, recontactDue } from '../lib/recontact';
@@ -1160,7 +1161,6 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
   // short, owner's pick 2A, Dec 2569: the panel and the card say there is none)
   const ctName = e.dealContact(d).name;
   const nx = nextStepView(S, d, today, t);
-  const late = overdueDays(S, d, today, t) != null || nx.tone === 'late';
   const reached = reachedOf(t.steps.filter((v) => v.counted));
   const dup = tk.dup(d);
   return (
@@ -1190,7 +1190,7 @@ function DealRow({ d, open, t, kidIds, jm }: { d: Deal; open: boolean; t: DealSt
       <td className="k-stage">
         <span className="sl-stw">
           <NextPill d={d} v={nx} />
-          <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} late={late} />
+          <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
         </span>
       </td>
       <td className="k-last">{tk.date && tk.date.basis !== 'contact' ? <BasisCell d={d} /> : <ContactCell d={d} t={t} />}</td>
@@ -1251,7 +1251,7 @@ function NextPill({ d, card, v: v0 }: { d: Deal; card?: boolean; v?: NextStepVie
   const tk = useTk();
   const v = v0 || nextStepView(tk.S, d, tk.today);
   if (v.kind === 'no') return <span className="sl-nx txt">ไม่ต้องติดตามต่อ</span>;
-  if (v.kind === 'done') return <span className="sl-nx txt ok">ครบทุกขั้น</span>;
+  if (v.kind === 'done') return <span className="sl-nx txt ok">{v.hint}</span>;
   if (v.kind === 'joint') return <span className="sl-nx txt">{v.hint}</span>;
   const inner = (
     <>
@@ -1860,7 +1860,7 @@ function KidRows({ d, t, list: list0 }: { d: Deal; t: DealSteps; list: StepView[
           {cv.progress && (
             <span className="sl-payp" title={`รับชำระแล้ว ${cv.progress.pct}% ของ${P ? 'แผนการชำระ' : ' Forecast'}`}>
               <span><b>รับแล้ว {cv.progress.pct}%</b><span>{cv.progress.left > 0 ? 'เหลือ ' + fmtMoney(cv.progress.left) : 'ครบ'}</span></span>
-              <span className="sl-pb"><i style={{ width: cv.progress.pct + '%' }} /></span>
+              <ProgressLine p={cv.progress.pct / 100} />
             </span>
           )}
         </td>
@@ -2445,7 +2445,7 @@ function DealCard({ d }: { d: Deal }) {
         </div>
         <div className="sl-mc-st"><Status kind={sv.kind}>{sv.word}</Status></div>
       </div>
-      <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} late={od != null || nx.tone === 'late'} />
+      <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
         <div className="sl-mc-money">
           <div className="sl-mc-m"><span>{tk.cash.range ? 'เงินเข้าในช่วงนี้' : `เงินเข้าปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="fc" won={won} /></div>

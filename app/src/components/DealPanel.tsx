@@ -45,6 +45,7 @@ import { DealSvcRow, OtherJobs } from './DealSvc';
 import { SECTION_LABEL } from '../lib/jobs';
 import { savedOf, shown } from '../lib/sep';
 import { WonDocsCard } from './WonDocs';
+import { ProgressLine } from './ProgressLine';
 
 const TARGET_TH = { forecast: 'เป็น Forecast', actual: 'รวมใน Actual', none: 'ไม่นับยอด' };
 /** A document card's "นับเป็น" choices. */
@@ -1050,7 +1051,7 @@ function PlanRead({ d, recv, attach }: { d: Deal; recv: string; attach: Attach }
       </div>
       {won ? (
         <div className="sl-pc-p">
-          <span className="sl-pb" role="img" aria-label={`รับแล้ว ${pct}% ของแผน`}><i style={{ width: pct + '%' }} /></span>
+          <ProgressLine p={pct / 100} label={`รับแล้ว ${pct}% ของแผน`} />
           <span>
             รับแล้ว <b>{fmtMoney(P.got) || '0'}</b> | {P.left ? <>ค้าง <b>{fmtMoney(P.left)}</b></> : <span className="t-ok">รับครบทุกงวด</span>}
             {over > 0 && <> | <span className="t-warn">รับเกินแผน {fmtMoney(over)}</span></>}

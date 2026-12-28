@@ -20,6 +20,7 @@ import { Check } from './Pop';
 import { Select } from './Select';
 import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
+import { ProgressLine } from './ProgressLine';
 // money out in the same file (job expenses, for those who see them; components/ExpCash.tsx)
 import { X_PREVIEW_HEAD, expSheets, xSheetPreview, type XRow } from '../lib/expenseMoney';
 // a joint quotation's line: its payer is the name (payerName), the quotation goes under it
@@ -331,8 +332,8 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
     <div className="mc-prog">
       {sum.n ? (
         <>
-          <span className="mc-prog-t">บัญชีตรวจแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b> | <span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
-          <span className="mc-pb" role="img" aria-label={`บัญชีตรวจแล้ว ${pct}% ของเงินที่เข้า`}><i style={{ width: pct + '%' }} /></span>
+          <span className="mc-prog-t">บัญชีตรวจแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b><i className="mc-bar"> | </i><span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
+          <ProgressLine p={pct / 100} label={`บัญชีตรวจแล้ว ${pct}% ของเงินที่เข้า`} />
         </>
       ) : (
         <span className="mc-prog-t">{sum.gotN ? 'เงินเข้าในช่วงนี้อยู่ก่อนเดือนที่เริ่มตรวจ ไม่ต้องตรวจ' : `ยังไม่มีเงินเข้าให้ตรวจ${ym ? 'ในเดือนนี้' : 'ในปีนี้'}`}</span>

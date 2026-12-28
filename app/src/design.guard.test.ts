@@ -108,7 +108,7 @@ const FW = tokensOf(FILES);
 /**
  * A coloured edge down one side of a box or a row (owner, Dec 2569, on the grey rounded band with a blue left
  * edge that headed every group of a list: "ไม่เอากรอบแบบนี้ที่มีสีน้ำเงินอะไรแบบนี้มันดูเป็น ai เกินไป"): none. A group's
- * head is its words and its sum on the list's own columns, with a hairline under it. Drawn three ways, each read
+ * head is a flat band of colour with its words and its sum on the list's own columns. An edge is drawn three ways, each read
  * here: an inset shadow with only a sideways offset, a side border of 2px or more, a full-height ::before stripe.
  * Kept: grey rails and dividers, and these, where the line is the content itself.
  */
@@ -143,6 +143,26 @@ function sideEdges(rel: string, css: string) {
 const codeSideEdges = (rel: string, src: string) =>
   noComments(src).split('\n').flatMap((l, i) =>
     /border(?:Left|Right|InlineStart|InlineEnd)(?:Width)?\s*:\s*['"`]?\s*[2-9]/.test(l) || [...l.matchAll(/boxShadow\s*:\s*(['"`])(.*?)\1/g)].some((m) => insetEdge(m[2])) ? [`${rel}:${i + 1}`] : []);
+
+/**
+ * Between the items of a line stands a bar, " | ", never the middle dot (owner, 28 Dec 2569: "ไม่เอาเป็น . แบบนี้ใช้ |
+ * แบบนี้ในการกั้น … ขอแบบนี้ทั้งเวปเลย"). Read in all of the web's own source, comments and lib/ too, however the dot is
+ * written; not in tests, whose saved texts keep it (lib/sep.ts: what the team's sheet already holds is not rewritten,
+ * it is shown through shown()).
+ */
+const everySrc = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? everySrc(p) : /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : []; });
+const DOT = /\u00b7|\\u00b7|\\u\{b7\}|\\xb7|\\0{0,4}b7(?![0-9a-f])|&middot;|&#(?:183|xb7);/gi;
+/** Where the dot is the thing itself: what is saved already is told by it. */
+const DOT_KEPT: Record<string, string> = {
+  'lib/sep.ts': 'the dot of the saved texts, turned into a bar when shown',
+  'lib/registryXlsx.ts': 'reads the names in files the app wrote before the bar',
+};
+/** The files of the page อัปเดตข้อมูล, which PR 144 is rewriting (the bar comes with it): whoever merges second empties this. */
+const DOT_PENDING = ['tabs/Update.tsx', 'components/TgoFileCard.tsx', 'components/RegistryXlsx.tsx', 'components/TeamSync.tsx', 'lib/registryXlsx.ts', 'lib/tgoFile.ts'];
+const dotsIn = (rel: string, src: string) => src.split('\n').flatMap((l, i) => (l.match(DOT) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : []));
+
+/** What drew progress as a row of dashes: none of it comes back (owner, 28 Dec 2569: "ไม่เอาแบบนี้แล้ว … ที่เป็นขีด ๆ"). */
+const DASHES = /(?<![\w-])(sl-tick|sl-rail|sl-mt|sl-pb|cs-dots|pe-mini|oa-bar|mc-pb|ev-meter)(?![\w-])/;
 
 describe('design system guard', () => {
   for (const { rel, src } of FILES) {
@@ -229,6 +249,35 @@ describe('design system guard', () => {
     // what is kept is still there
     const sels = new Set(FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src)).map((r) => r.sel)));
     expect(Object.keys(EDGE_KEPT).filter((k) => !sels.has(k))).toEqual([]);
+  });
+  it('a bar between the items of a line, never the middle dot (owner, 28 Dec 2569)', () => {
+    const all = everySrc(SRC).map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'), src: readFileSync(p, 'utf8') }));
+    expect(all.filter((f) => !DOT_KEPT[f.rel] && !DOT_PENDING.includes(f.rel)).flatMap((f) => dotsIn(f.rel, f.src))).toEqual([]);
+    // the reader sees the dot however it is written
+    for (const x of ["'a \u00b7 b'", "' \\u00b7 '", "'\\xB7'", "content:'\\00B7'", 'a &middot; b', 'a &#183; b']) expect(dotsIn('x', x), x).toHaveLength(1);
+    expect(dotsIn('x', "'a | b' 0xb70 #1fb7a0 \\u00b2")).toEqual([]);
+    // both lists name files that are there, and the kept ones still need it
+    for (const k of [...Object.keys(DOT_KEPT), ...DOT_PENDING]) expect(all.some((f) => f.rel === k), k).toBe(true);
+    for (const k of Object.keys(DOT_KEPT)) expect(dotsIn(k, all.find((f) => f.rel === k)!.src).length, k).toBeGreaterThan(0);
+    // a status has a mark of its own (a dot, a tick): no bar before it, which would hang at the end of a line on a phone
+    expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (/\|\s*<(?:Status|StatusMark)\b/.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
+  });
+  it('progress is one line in one colour, light to deep, never a row of dashes (owner, 28 Dec 2569)', () => {
+    expect(FILES.flatMap(({ rel, src }) => noComments(src).split('\n').flatMap((l, i) => (DASHES.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'index.css')!.src)), fill = rules.find((r) => r.sel === '.pg i')!.body;
+    // as long as what is done, and deeper with it; the module's own blue at both ends, no amber and no red
+    expect(fill).toMatch(/width:calc\(var\(--p\)\*100%\)/);
+    expect(fill).toMatch(/opacity:calc\(\.\d+ \+ \.\d+\*var\(--p\)\)/);
+    expect([...new Set([...fill.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].sort()).toEqual(['--brand', '--brand-deep', '--p']);
+  });
+  it('a group of a list is told apart by one flat band of colour: no frame, no rounding (owner, 28 Dec 2569: "ใช้เป็นสีกั้น")', () => {
+    const rules = FILES.filter((f) => /^(index|cashflow)\.css$/.test(f.rel)).flatMap((f) => cssRules(noComments(f.src)));
+    for (const sel of ['.sl-sec>*', '.sl-msec-bar', '.cf-list tr.cf-band>*', '.cf-mband']) {
+      const own = rules.filter((r) => r.sel === sel);
+      expect(own.some((r) => /background:var\(--group\)/.test(r.body)), sel).toBe(true);
+      expect(own.filter((r) => /border-radius|border-(left|right)|border:\s*\d/.test(r.body)), sel).toEqual([]);
+    }
+    expect(rules.find((r) => r.sel === '.sl-sec-name')!.body).toMatch(/color:var\(--brand-deep\)/);
   });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));

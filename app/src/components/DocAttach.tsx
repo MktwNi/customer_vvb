@@ -10,6 +10,7 @@ import { Modal } from './Dialog';
 import { DOC_ACCEPT, DOC_MAX_BYTES, docMime } from '../lib/teamFiles';
 import { DateField } from './ui';
 import { useSalesActs } from './SalesToast';
+import { ProgressLine } from './ProgressLine';
 
 /** Browsers show PDF and common images in a tab; anything else (HEIC from an iPhone) is downloaded. */
 export const SHOWABLE = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/;
@@ -284,7 +285,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
         {reading && (
           <div className="oa-read" role="status" aria-live="polite">
             <span>{prog!.msg}</span>
-            <span className="oa-bar"><i style={{ width: `${prog!.pct ?? 30}%` }} /></span>
+            <ProgressLine p={(prog!.pct ?? 30) / 100} />
           </div>
         )}
         {bad && (

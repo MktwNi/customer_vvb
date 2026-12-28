@@ -138,6 +138,13 @@ describe('a run, step by step to its day', () => {
     expect(html).toContain('ทำแล้ว 4 จาก 6 ขั้น');
     expect(html).toMatch(/<li class="now" aria-current="step">.*?ซ้อมเช็กอินด้วยมือถือ/);
   });
+  it('Checklist: the day of the plan and its date, the bar between them left out where a phone sets them on two lines', () => {
+    const { e, r } = team();
+    const html = runPage(e, r.id, 'task');
+    expect(html).toMatch(/<td>T-60<i class="ev-bar"> \| <\/i>\d{1,2}\s[^<]+<small/);
+    // the run's status after its place and day: its own mark, no bar before it
+    expect(html).toMatch(/อีก \d+ วัน <span class="st /);
+  });
   it('ผู้สมัคร: empty, the way to add the first; then one row a payer, downloadable', () => {
     const { e, r } = team();
     let html = runPage(e, r.id, 'reg');

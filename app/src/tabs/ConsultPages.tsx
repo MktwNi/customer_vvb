@@ -5,6 +5,7 @@ import { TplEditor, blankDraft, draftOf, type Draft } from '../components/TplEdi
 import { Segmented, Status, type StatusKind } from '../components/ui';
 import { csLabel } from '../components/Sidebar';
 import { wonWaiting } from '../components/ConsultNew';
+import { ProgressLine } from '../components/ProgressLine';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
 import { dealMoney } from '../lib/sales';
 import { projMoney } from '../lib/money';
@@ -98,8 +99,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
               return (
                 <button type="button" className="csx-prog" key={p.id} onClick={() => openP(p.id)}>
                   <span className="csx-tt"><b className="csx-link">{p.name}</b><small>{ownerOf(p.owner).name} | ช่วงที่ {fmtN(Math.min(v.phaseNow, v.phases.length))} {v.phases[v.phaseNow - 1]?.short || ''}</small></span>
-                  <span className="cs-dots" aria-hidden="true">{v.phases.map((ph) => <i key={ph.no} className={ph.state === 'done' ? 'done' : ph.no === v.phaseNow ? 'now' : ''} />)}</span>
-                  <span className="cs-meter" aria-hidden="true"><i style={{ width: pct(v.progress) }} /></span>
+                  <ProgressLine p={v.progress} />
                   <b className="csx-num">{pct(v.progress)}</b>
                 </button>
               );
