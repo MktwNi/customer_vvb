@@ -16,6 +16,14 @@ export interface WnRound { id: string; date: string; items: WnItem[] }
 
 export const WHATS_NEW: WnRound[] = [
   {
+    // a second round of that day: the first was on the real site by then, so the menu says ใหม่ again
+    id: '2026-12-28b',
+    date: '2026-12-28',
+    items: [
+      { area: 'ค้นหา', title: 'เลือกหลายจังหวัดพร้อมกัน', text: 'ที่หน้า ลูกค้า แท็บ ค้นหา กด เพิ่มตัวกรอง แล้วเลือก จังหวัด หรือ กลุ่มอุตสาหกรรม ติ๊กได้หลายรายการพร้อมกัน เช่น ชลบุรี กับ ระยอง แล้วกด ใช้ตัวกรอง จะเห็นบริษัทของทุกจังหวัดที่ติ๊กไว้ บนมือถือ ปุ่ม ใช้ตัวกรอง อยู่ด้านล่างให้กดได้ตลอด แม้เลื่อนรายการยาว ๆ', to: 'search' },
+    ],
+  },
+  {
     id: '2026-12-28',
     date: '2026-12-28',
     items: [
