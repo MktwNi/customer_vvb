@@ -69,9 +69,11 @@
 .fchip-f{color:var(--ink-2);flex:none}
 .fchip-op{color:var(--muted);flex:none}
 .fchip-v{color:var(--ink);font-weight:500;max-width:240px;min-width:0}
+/* "และอีก 2": how many more are chosen, never cut (the names give way) */
+.fchip-n{color:var(--ink);font-weight:500;flex:none}
 .fchip-b svg{color:var(--ink-2);flex:none;margin-left:1px;transition:transform .16s}
 .fchip.on{background:var(--tint);border-color:var(--tint-line)}
-.fchip.on .fchip-v{color:var(--link)}
+.fchip.on :is(.fchip-v,.fchip-n){color:var(--link)}
 .fchip.on .fchip-b{padding-right:4px}
 .fchip-x{cursor:pointer;flex:none;width:28px;height:28px;margin-right:3px;border:0;border-radius:50%;background-color:transparent;color:var(--link);display:grid;place-items:center;padding:0;transition:background-color .12s}
 .fchip.open{border-color:var(--brand);box-shadow:0 0 0 3px rgba(31,91,216,.12)}
@@ -264,6 +266,8 @@
 .pop-sheet .fval-find input{height:var(--ctl)}
 /* a sheet with a footer: the footer is its bottom edge (nothing of the list shows under it) */
 .pop-sheet:has(.fval-foot){padding-bottom:0}
+/* …all the way down a long list: the box it sticks in is as tall as the list, not shrunk to the sheet */
+.pop-sheet>.fval{flex:none}
 .pop-sheet .fval-foot{position:sticky;bottom:0;z-index:2;background:var(--card);margin:6px -16px 0;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px 8px}
 .pop-sheet .fval-foot .pop-sum{grid-column:1/-1}
 .pop-sheet .fval-foot .pop-sum:empty{display:none}
@@ -286,6 +290,10 @@
   .fb>.sl-search{flex:none;max-width:none;width:100%;height:var(--ctl);margin-left:0}
   .fb-count{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   .fchip-v{max-width:170px}
+  /* in use and longer than the row: a second line, broken between its parts (the field, the names, how many more) */
+  .fchip.on{height:auto;min-height:var(--ctl-tool);border-radius:var(--r-card)}
+  .fchip.on .fchip-b{align-self:stretch;height:auto;padding-block:5px;border-radius:inherit;flex-wrap:wrap;row-gap:0;white-space:normal;text-align:start}
+  .fchip.on .fchip-v{max-width:100%}
 }
 
 /* ---- motion off; high contrast */

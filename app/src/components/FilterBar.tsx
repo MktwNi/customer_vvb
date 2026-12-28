@@ -45,11 +45,18 @@ const chipWord = (f: FField, v: string) => {
   const o = optOf(f, v);
   return o?.chip ?? (o ? o.label + (o.sub === 'ฉัน' ? ' (ฉัน)' : '') : v === '(ไม่ระบุ)' ? 'ไม่ระบุ' : v);
 };
-/** "หมิว", "หมิว, คุณบี", "หมิว, คุณบี และอีก 2" */
-export const valText = (f: FField, v: string[]) => {
+/** The most letters two names may have together in a chip (filters.css .fchip-v: 240px). */
+const ROOM = 32;
+/** Letters that take room: not the vowels and tone marks over and under a Thai letter. */
+const letters = (s: string) => s.replace(/\p{M}/gu, '').length;
+/** What a chip says of its values: "หมิว", "หมิว, คุณบี", "หมิว, คุณบี" and 2 more. Two names too long to stand side by
+ *  side (industries): the first one whole, the second counted with the rest. */
+export function chipNames(f: FField, v: string[]): { names: string; more: number } {
   const w = v.map((x) => chipWord(f, x));
-  return w.slice(0, MAX_SHOWN).join(', ') + (w.length > MAX_SHOWN ? ` และอีก ${w.length - MAX_SHOWN}` : '');
-};
+  const two = w.slice(0, MAX_SHOWN);
+  const shown = letters(two.join(', ')) > ROOM ? w.slice(0, 1) : two;
+  return { names: shown.join(', '), more: w.length - shown.length };
+}
 const opWord = (f: FField, v?: FVal) => (f.kind === 'multi' && v?.not ? 'ไม่ใช่' : 'คือ');
 /** The whole sentence of a filter in use: "ผู้รับผิดชอบ คือ หมิว (ฉัน), คุณบี, คุณเอ". */
 export const sentence = (f: FField, v: FVal) => `${f.label} ${opWord(f, v)} ${v.v.map((x) => chipWord(f, x)).join(', ')}`;
@@ -59,6 +66,11 @@ export function flipVal(single: boolean, sel: string[], v: string): string[] {
   if (!v) return [];
   if (single) return [v];
   return sel.includes(v) ? sel.filter((x) => x !== v) : [...sel, v];
+}
+/** A value list's order: the chosen ones first, then the field's own order with the ones nobody has last. */
+export function listOrder(options: FOpt[], chosen: readonly string[]): FOpt[] {
+  const rest = options.filter((o) => !chosen.includes(o.v));
+  return [...options.filter((o) => chosen.includes(o.v)), ...rest.filter((o) => o.n !== 0), ...rest.filter((o) => o.n === 0)];
 }
 
 /**
@@ -114,6 +126,7 @@ export function FilterBar({ fields, value, onChange, lead, extra, search, onClea
     const isOn = !!v?.v.length;
     const open = edit?.key === f.key && edit.from === 'chip';
     const s = isOn ? sentence(f, v!) : `${f.label} ${f.rest ?? 'ทั้งหมด'}`;
+    const { names, more } = chipNames(f, v?.v ?? []);
     return (
       <span key={f.key} className={'fchip' + (isOn ? ' on' : '') + (open ? ' open' : '')}>
         <button
@@ -134,7 +147,8 @@ export function FilterBar({ fields, value, onChange, lead, extra, search, onClea
           {isOn ? (
             <>
               <span className="fchip-op">{opWord(f, v)}</span>
-              <span className="fchip-v">{valText(f, v!.v)}</span>
+              <span className="fchip-v">{names}</span>
+              {more > 0 && <span className="fchip-n">และอีก {more}</span>}
             </>
           ) : (
             <>
@@ -353,12 +367,8 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
   const listRef = useRef<HTMLDivElement>(null);
   const hl = useHL();
   const long = f.options.length > 7;
-  // chosen first (as when it opened), then the field's order with the empty ones last; fixed while ticking
-  const [order] = useState(() => {
-    const picked = f.options.filter((o) => init?.v.includes(o.v));
-    const rest = f.options.filter((o) => !init?.v.includes(o.v));
-    return [...picked, ...rest.filter((o) => o.n !== 0), ...rest.filter((o) => o.n === 0)];
-  });
+  // fixed while ticking (no row moves under the pointer); the find field cleared, the list is new: what was ticked is first
+  const [order, setOrder] = useState(() => listOrder(f.options, sel));
   const t = q.trim().toLocaleLowerCase('th');
   const list = t ? order.filter((o) => o.label.toLocaleLowerCase('th').includes(t)) : order;
   // the "ทั้งหมด" row is the first box (not while a find narrows the list): the list's boxes come after it
@@ -458,7 +468,10 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
           <div className="fval-find">
             <input
               value={q}
+              // back in the field for the next name: typing replaces the last one
+              onFocus={(ev) => ev.currentTarget.select()}
               onChange={(ev) => {
+                if (t && !ev.target.value.trim()) setOrder(listOrder(f.options, sel));
                 setQ(ev.target.value);
                 setAct(0);
               }}
@@ -470,8 +483,10 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
                   // Enter here ticks the one match; with nothing ticked it does nothing (not an empty filter)
                   ev.preventDefault();
                   ev.stopPropagation();
-                  if (list.length === 1 && !(single ? sel[0] === list[0].v : sel.includes(list[0].v))) flip(list[0].v);
-                  else if (sel.length) apply();
+                  if (list.length === 1 && !(single ? sel[0] === list[0].v : sel.includes(list[0].v))) {
+                    flip(list[0].v);
+                    ev.currentTarget.select();
+                  } else if (sel.length) apply();
                 }
               }}
               placeholder={findWord}
