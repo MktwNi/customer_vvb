@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore, PREF } from './storage';
-import { ciKey, ordersOf } from './evStore';
+import { ciKey, orderKey, ordersOf, type EvRecs } from './evStore';
 import type { CapId } from './caps';
 import type { Dataset, RoundRaw } from './types';
 
@@ -50,10 +50,13 @@ interface Tab { e: GccEngine; browser: string; store: Store; sent: Record<string
 const tabs: Tab[] = [];
 /** While set, every pull reply reaches the browsers without its training rows (none of their deletions either). */
 let dropEvRows = false;
+/** Browsers that reach nothing for now. */
+const cut = new Set<string>();
 afterEach(() => {
   tabs.splice(0).forEach((t) => t.e.dispose());
   LS.clear();
   dropEvRows = false;
+  cut.clear();
   vi.setSystemTime(T0);
 });
 
@@ -69,6 +72,7 @@ function mk(browser: string, store: Store = memoryStore()): Tab {
   raw.loading = false;
   const sent: Record<string, unknown>[] = [];
   const post = async (_u: string, body: Record<string, unknown>) => {
+    if (cut.has(browser)) throw new TypeError('Failed to fetch');
     sent.push(body);
     const r = sim.post(body) as Record<string, unknown>;
     if (dropEvRows && body.action === 'pull' && Array.isArray(r.rows)) r.rows = (r.rows as { k: string }[]).filter((x) => !x.k.startsWith('evrun/'));
@@ -109,9 +113,9 @@ async function lead() {
   await settle(L);
   return { L, run, pid: o.people[0].id! };
 }
-/** A พนักงานขาย account (no ดูคอร์สอบรม of its own) signed in on `browser`, with the extras given first. */
-async function member(L: Tab, u: string, extras: CapId[] = [], browser = u, store?: Store) {
-  const { temp } = await L.e.adminCreate({ u, name: u, role: 'sales' });
+/** An account (พนักงานขาย or ดูอย่างเดียว: no ดูคอร์สอบรม of its own) signed in on `browser`, with the extras given first. */
+async function member(L: Tab, u: string, extras: CapId[] = [], browser = u, store?: Store, role: 'sales' | 'viewer' = 'sales') {
+  const { temp } = await L.e.adminCreate({ u, name: u, role });
   if (extras.length) await give(L, u, ...extras);
   const M = mk(browser, store);
   expect(await M.e.teamOpen(URL)).toBe('accounts');
@@ -125,6 +129,23 @@ const give = (L: Tab, u: string, ...k: CapId[]) => L.e.grantSave(u, k.map((x) =>
 const take = (L: Tab, u: string, k: CapId) => L.e.grantDel(u, k);
 const runsOf = (t: Tab) => t.e.evRuns().map((r) => r.name);
 const phones = (t: Tab, run: string) => ordersOf(t.e.ev, run).flatMap((o) => o.people.map((p) => p.phone));
+/** The page opened again on the browser of `t`, its account still signed in: it starts from what the browser kept. */
+async function reopen(t: Tab) {
+  const T = mk(t.browser, t.store);
+  T.e.ev = (await t.store.get<EvRecs>('ev')) || {};
+  await T.e.teamOpen(URL);
+  event(T, PREF.session);
+  await settle(T);
+  return T;
+}
+/** What the browser keeps of an account's changes not sent yet. */
+const waiting = async (t: Tab, u: string) => (await t.store.get<{ k: string; v?: unknown }[]>(`teamPending:${URL}#${u}`)) || [];
+/** An attendee's phone number put right in their registration. */
+function fixPhone(t: Tab, run: string, phone: string) {
+  const o = ordersOf(t.e.ev, run)[0];
+  t.e.saveOrder(run, { ...o, people: [{ ...o.people[0], phone }] });
+  return 'evrun/' + orderKey(run, o.id);
+}
 
 describe('ดูคอร์สอบรม given or taken away while the app is open', () => {
   it('given: the runs, with their registrations, arrive without signing in again or reloading', async () => {
@@ -177,6 +198,73 @@ describe('ดูคอร์สอบรม given or taken away while the app is
     expect(S.e.teamNote).toContain('แก้ไม่ได้');
     await settle(L);
     expect(L.e.ev[ciKey(run.id, 1, 0, pid)]).toBeUndefined();
+  });
+  it('taken away from an account that may change nothing else: its changes not sent yet go too, not kept waiting with the attendees\' numbers in them', async () => {
+    const { L, run } = await lead();
+    const S = await member(L, 'aek', ['ev.view', 'ev.edit'], 'aek', undefined, 'viewer');
+    cut.add('aek');
+    const k = fixPhone(S, run.id, '082-222-2222');
+    await S.e.teamSyncNow();
+    expect((await waiting(S, 'aek')).map((x) => x.k)).toEqual([k]);
+    await take(L, 'aek', 'ev.view');
+    cut.clear();
+    await settle(S);
+    expect([S.e.can('ev.view'), S.e.teamPendingN, await waiting(S, 'aek')]).toEqual([false, 0, []]);
+    expect(S.e.teamNote).toContain('แก้ไม่ได้');
+  });
+  it('the same in the other tab where the change was made, as soon as it hears', async () => {
+    const { L, run } = await lead();
+    const store = memoryStore();
+    const T1 = await member(L, 'aek', ['ev.view', 'ev.edit'], 'X', store, 'viewer');
+    const T2 = await reopen(T1);
+    cut.add('X');
+    fixPhone(T2, run.id, '082-222-2222');
+    await T2.e.teamSyncNow();
+    cut.clear();
+    expect(T2.e.teamPendingN).toBe(1);
+    await take(L, 'aek', 'ev.view');
+    await settle(T1);
+    event(T2, PREF.session);
+    expect([T2.e.teamPendingN, T2.e.ev]).toEqual([0, {}]); // before its own next round
+    await settle(T2);
+    expect(await waiting(T2, 'aek')).toEqual([]);
+  });
+  it('the browser would not delete what it kept: tried again when the page is opened again', async () => {
+    const { L, run, pid } = await lead();
+    await L.e.attachCertFile(run.id, Object.assign(new Blob(['%PDF-1.4 x'], { type: 'application/pdf' }), { name: 'ใบประกาศ.pdf' }), { pages: 1, map: { [pid]: 1 }, how: 'order' });
+    await settle(L);
+    const S = await member(L, 'aek', ['ev.view']);
+    await S.e.certFileBlob(run.id);
+    await tick();
+    const held = (await S.store.get('ev')) as object, works = { ...S.store };
+    const no = async () => {
+      throw new DOMException('Transaction aborted', 'AbortError');
+    };
+    Object.assign(S.store, { del: no, delAll: no, set: (k: string, v: unknown) => (k === 'ev' ? no() : works.set(k, v)), update: (k: string, fn: never) => (k === 'ev' ? no() : works.update(k, fn)) });
+    await take(L, 'aek', 'ev.view');
+    await settle(S);
+    expect(await S.store.get('ev')).toEqual(held);
+    expect(await S.store.get('evcert:' + run.id)).not.toBeNull();
+    Object.assign(S.store, works);
+    dropEvRows = true; // not through the deletions a pull brings
+    await reopen(S);
+    expect(await S.store.get('ev')).toEqual({});
+    expect(await S.store.get('evcert:' + run.id)).toBeNull();
+  });
+  it('another account signing in on a shared computer, without ดูคอร์สอบรม: the certificates the one before opened go too', async () => {
+    const { L, run, pid } = await lead();
+    await L.e.attachCertFile(run.id, Object.assign(new Blob(['%PDF-1.4 x'], { type: 'application/pdf' }), { name: 'ใบประกาศ.pdf' }), { pages: 1, map: { [pid]: 1 }, how: 'order' });
+    await settle(L);
+    const S = await member(L, 'aek', ['ev.view']);
+    await S.e.certFileBlob(run.id);
+    await tick();
+    await S.e.teamLogout();
+    const { temp } = await L.e.adminCreate({ u: 'bee', name: 'bee', role: 'sales' });
+    await S.e.teamLogin('bee', temp, false);
+    await S.e.teamChangePassword('', 'bee-pass-123');
+    await settle(S);
+    expect([S.e.me(), S.e.ev, await S.store.get('ev')]).toEqual(['bee', {}, {}]);
+    expect(await S.store.get('evcert:' + run.id)).toBeNull();
   });
   it('the browser\'s other tab, which hears of it from this one: the same there', async () => {
     const { L, run } = await lead();

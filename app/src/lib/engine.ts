@@ -448,6 +448,9 @@ export class GccEngine {
         else this.unmoved = left; // stays the last link (saveTeamCfg): moved at the next load
       }
       if (this.auth === 'connect') this.teamRetry();
+      // signed out with the team's data deleted, and no one in since: what was left of it then (by an older version, or
+      // because the browser refused) goes now
+      if (this.wipeRaw && !s0 && team0?.mode === 'accounts' && team0.seeded && !team0.seq) await this.dropTeamStores();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
       const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround, tgoFile] = await Promise.all([
@@ -3230,10 +3233,11 @@ export class GccEngine {
     this.ev[rest] = v;
     this.op(keyOf.ev(rest), JSON.parse(JSON.stringify(v)), opt);
   }
-  private evDrop(rest: string) {
+  /** `was`: the record taken back, for one that can be made again under the same key (SyncOp.was). */
+  private evDrop(rest: string, was?: unknown[]) {
     if (!(rest in this.ev)) return;
     delete this.ev[rest];
-    this.op(keyOf.ev(rest));
+    this.op(keyOf.ev(rest), undefined, { was });
   }
   private evSaved() {
     this.persist('ev', this.ev);
@@ -3268,6 +3272,10 @@ export class GccEngine {
   }
   /** This browser's key for its copy of a run's attached certificates (lib/evStore.ts CertFile). */
   private certFileKey = (run: string) => 'evcert:' + run;
+  /** This browser's copies of them, every run's: gone. */
+  private dropCertCopies() {
+    return this.store.delAll(this.certFileKey('')).catch(() => {});
+  }
   /**
    * Attach a run's certificates made outside the system (ev.edit; on a team also แนบเอกสาร, as every file the script
    * keeps): one PDF, `map` whose page is whose. Kept in this browser, and uploaded to the team's Drive now when on a
@@ -3490,7 +3498,8 @@ export class GccEngine {
   /** Check an attendee in by hand at the door (ev.edit): `at` HH:MM, the session (0 morning, 1 afternoon). False when
    *  they are in for that session already, or it may not be written. One the team has by then (the attendee's own
    *  phone) stands instead; one taken back, here or by a teammate, does not stop it (revive): the key is the same
-   *  person's, so checking them in again after a mistake finds that deletion in the next pull. */
+   *  person's, so checking them in again after a mistake finds that deletion in the next pull. Nor does the one taken
+   *  back here while the team still has it, the cancellation not sent yet (undoCheckIn's `was`). */
   staffCheckIn(run: string, day: number, part: 0 | 1, pid: string, name: string, at: string): boolean {
     const k = ciKey(run, day, part, pid);
     if (!this.can('ev.edit') || !this.ev[run] || this.ev[k]) return false;
@@ -3503,7 +3512,7 @@ export class GccEngine {
   /** Take a check-in back (ev.edit): one made by mistake. */
   undoCheckIn(key: string) {
     if (!this.can('ev.edit') || evKind(key)?.kind !== 'ci') return;
-    this.evDrop(key);
+    this.evDrop(key, [this.ev[key]]);
     this.evSaved();
   }
 
@@ -6348,7 +6357,7 @@ export class GccEngine {
   // ------------------------------------------------------------------ team sync
   /** Queue a shared-record change (v === undefined → delete). No-op until connected — connecting
    *  uploads everything local that the team sheet doesn't have yet. */
-  private op(k: string, v?: unknown, opt: { f?: string[]; lst?: ListEdit; fl?: Record<string, ListEdit>; base?: SyncOp['base']; nx?: boolean; revive?: boolean; dep?: string[] } = {}) {
+  private op(k: string, v?: unknown, opt: { f?: string[]; lst?: ListEdit; fl?: Record<string, ListEdit>; base?: SyncOp['base']; nx?: boolean; revive?: boolean; was?: unknown[]; dep?: string[] } = {}) {
     const cfg = this.teamCfg;
     if (!cfg || this.importing || isLocalOnly(k, v)) return;
     if (!this.canWriteKey(k, v === undefined, v)) {
@@ -6392,6 +6401,9 @@ export class GccEngine {
     // conditional only while every queued write to this record is a document's own (setStep auto)
     if (opt.base !== undefined && (!prev || prev.base !== undefined)) o.base = prev ? prev.base : opt.base;
     if (opt.dep) o.dep = opt.dep;
+    // taken back here since the team last heard: the change it replaces in the queue passes on what it had (SyncOp.was)
+    const was = [...(prev?.was ?? []), ...(opt.was ?? [])];
+    if (was.length) o.was = was;
     this.pending.set(k, o);
     this.unsaved.delete(k);
     if (this.opBatch) this.opBatch.push(o);
@@ -6902,8 +6914,8 @@ export class GccEngine {
    * What this account may see went from `before` to `after`, however this tab came to know: a reply said so (adoptMe),
    * another tab of this browser heard it first (adoptSession), or the account signed in again over the app (signedIn).
    * One that gains or loses what the script hides (PULL_CAPS) pulls everything again: the rows held here were sent for
-   * the old set. One that may no longer open documents drops the copies kept in this browser, and one that may no
-   * longer see job expenses, or คอร์สอบรม (the attendees' phone numbers and e-mails), drops them at once.
+   * the old set. The rest of what it may no longer see leaves with that pull; this goes at once: the copies of
+   * documents and bills, the job expenses, and คอร์สอบรม (dropEvents).
    */
   private sightChanged(before: CapSet, after: CapSet) {
     const cfg = this.teamCfg;
@@ -6923,12 +6935,23 @@ export class GccEngine {
       this.purgeBillCopies();
       if (purgeExpenses(this.sales)) this.saveSales();
     }
-    // คอร์สอบรม the same way, with this browser's copies of the certificates the team's Drive has
-    if (lost('ev.view')) {
-      this.evRuns().forEach((r) => r.cf?.id && this.store.del(this.certFileKey(r.id)).catch(() => {}));
-      this.ev = {};
-      this.persist('ev', this.ev);
-    }
+    if (lost('ev.view')) this.dropEvents();
+  }
+  /** คอร์สอบรม leaves this browser, for an account that may not see it: the runs with the attendees' phone numbers and
+   *  e-mails, the copies of their certificates, and this account's changes not sent yet, which hold the same numbers and
+   *  which the script would refuse. What the browser fails to delete is tried again at each session's first round
+   *  (syncRoundBody). */
+  private dropEvents() {
+    this.dropCertCopies();
+    this.ev = {};
+    this.persist('ev', this.ev);
+    const cfg = this.teamCfg;
+    if (!cfg) return;
+    const ev = (o: SyncOp) => o.k.startsWith('evrun/');
+    const n = new Set([...this.pending.values(), ...this.unsaved.values()].filter(ev).map((o) => o.k)).size;
+    [this.pending, this.unsaved].forEach((m) => m.forEach((o, k) => ev(o) && m.delete(k)));
+    this.writePending(this.qk(cfg), (ops) => ops.filter((o) => !ev(o))).catch(() => {});
+    if (n) this.teamNote = `มี ${fmtN(n)} รายการที่บัญชีของคุณแก้ไม่ได้ จึงใช้ค่าของทีมแทน`;
   }
   /** The account's capabilities changed what the script sends it: pull everything again (sightChanged). */
   private repull = false;
@@ -7022,6 +7045,8 @@ export class GccEngine {
       // On a shared computer, records another account made here and has not sent yet (still in its
       // queue) are not this account's to see or send: they leave this view, and stay queued for it.
       this.acctsRead.add(cfg);
+      // คอร์สอบรม still kept here (from another account, or not deleted when the right went) goes when it may not see it
+      if (!this.can('ev.view')) this.dropEvents();
       this.others = (await this.accts(cfg.url)).filter((a) => a.u !== cfg.u);
       for (const a of this.others) ((await this.store.get<SyncOp[]>(pendKey(cfg.url) + '#' + a.u).catch(() => null)) || []).forEach((o) => hd.add(o.k));
       if (!live()) return;
@@ -7517,6 +7542,7 @@ export class GccEngine {
           if (o.v !== undefined && p.lst && !p.del) o.lst = p.lst;
           if (o.v !== undefined && p.nx && !p.del) { o.nx = true; if (p.revive) o.revive = true; } // still only filling a gap
           if (p.base !== undefined) o.base = p.base; // still only over what was seen there
+          if (p.was) o.was = p.was; // still in place of what was taken back here
           return o;
         })
         .concat(acctOps);
@@ -8049,6 +8075,11 @@ export class GccEngine {
       if (typeof location !== 'undefined') location.reload();
     }
   }
+  /** The stores that hold nothing but the team's data, and the copies of certificates: deleted from this browser. */
+  private async dropTeamStores() {
+    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile', 'tgoRecs', 'sheetrev', 'tround', 'pdata', 'cproj', 'cprog', 'ctpl', 'ev']) await this.store.del(k).catch(() => {});
+    await this.dropCertCopies();
+  }
   /** Delete the team's data kept in this browser, keeping what exists on this browser only (companies
    *  from the TGO website sync and what was recorded about them) and, unless asked, unsent edits. */
   private async wipeTeamData(cfg: TeamCfg, dropUnsent: boolean, s: Session | null) {
@@ -8058,7 +8089,7 @@ export class GccEngine {
     const keep: Crm = { ...emptyCrm(), stages: pick(C.stages), owners: pick(C.owners), log: pick(C.log), watch: C.watch.filter(loc), tasks: C.tasks.filter((t) => loc(t.gid)) };
     await this.store.set('crm', keep).catch(() => {});
     await this.store.set('contacts', pick(this.contacts)).catch(() => {});
-    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile']) await this.store.del(k).catch(() => {});
+    await this.dropTeamStores();
     // a file not uploaded yet is an unsent edit too: its only copy, uploaded at the next sign-in (that
     // account's, or this one's unless asked to drop what is unsent)
     const others = (await this.accts(cfg.url)).filter((a) => a.u !== s?.u);
