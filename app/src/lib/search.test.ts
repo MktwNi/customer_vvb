@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GccEngine } from './engine';
-import { EMPTY_FILTERS, VAL_SEP, filterAll, joinVals, mailedIds, splitVals } from './search';
-import type { Company } from './types';
+import { EMPTY_FILTERS, MULTI, VAL_SEP, filterAll, joinVals, mailedIds, splitVals, type Filters } from './search';
+import type { Cert, Company } from './types';
 
 // Synthetic companies: only the fields the filters read. rndKey is the round a company's CFO renewal falls in.
 const co = (id: number, rndKey: string) =>
@@ -45,6 +45,75 @@ describe('rounds filter: one value, several values', () => {
 
   it('a company with no round is out as soon as any round is chosen', () => {
     expect(kept('6/2569,1/2570')).not.toContain(5);
+  });
+});
+
+describe('จังหวัด and กลุ่มอุตสาหกรรม: one value, several values', () => {
+  // [id, province, industry]: places in the registry's lists, which is what the page and the other pages' links set
+  const rows = [[1, 5, 1], [2, 12, 1], [3, 12, 7], [4, 0, 7], [5, 1, 10], [6, 10, 0]].map(([id, prov, ind]) => ({ ...co(id, ''), prov, ind }) as Company);
+  const ids = (f: Partial<Filters>) => filterAll(engine(rows), { ...EMPTY_FILTERS, ...f }).out.map((c) => (c as Company).id);
+
+  it('one province, or one industry, alone keeps its companies (as ภาพรวม and แผนที่ set it)', () => {
+    expect(ids({ prov: '12' })).toEqual([2, 3]);
+    expect(ids({ ind: '7' })).toEqual([3, 4]);
+  });
+
+  it('two provinces keep the companies in either', () => {
+    expect(ids({ prov: '5,12' })).toEqual([1, 2, 3]);
+  });
+
+  it('several industries keep the companies in any of them', () => {
+    expect(ids({ ind: '1,10' })).toEqual([1, 2, 5]);
+    expect(ids({ ind: '10,7,1' })).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it('provinces and industries together: in one of the provinces and in one of the industries', () => {
+    expect(ids({ prov: '5,12', ind: '7,10' })).toEqual([3]);
+  });
+
+  it('the first of a list (place 0) is a choice like the others, not "no filter"', () => {
+    expect(ids({ prov: '0' })).toEqual([4]);
+    expect(ids({ prov: '0,5' })).toEqual([1, 4]);
+    expect(ids({ ind: '0,10' })).toEqual([5, 6]);
+  });
+
+  it('a value is matched whole: 1 is not 10 or 12', () => {
+    expect(ids({ prov: '1' })).toEqual([5]);
+    expect(ids({ prov: '1,5' })).toEqual([1, 5]);
+  });
+
+  it('nothing chosen = no filter', () => {
+    const all = [1, 2, 3, 4, 5, 6];
+    expect(ids({ prov: '', ind: '' })).toEqual(all);
+    expect(ids({ prov: ',', ind: ' , ' })).toEqual(all);
+  });
+
+  it('a place that is not in the lists matches nothing, and does not spoil one chosen with it', () => {
+    expect(ids({ prov: '99' })).toEqual([]);
+    expect(ids({ prov: '99,5' })).toEqual([1]);
+  });
+
+  it('ใบรับรอง CFO: the certificates of the companies in any of the provinces', () => {
+    const certs = rows.map((c) => ({ cid: c.id * 100, co: c, gid: c.id, st: 'active', hay: '', org: c.name, ap: `2026-01-0${c.id}`, days: c.id }) as unknown as Cert);
+    const e = { crm: { stages: {}, owners: {} }, B: { companies: rows, certs } } as unknown as GccEngine;
+    const cids = (f: Partial<Filters>) => filterAll(e, { ...EMPTY_FILTERS, view: 'cert', sort: 'exp', ...f }).out.map((c) => (c as Cert).cid);
+    expect(cids({ prov: '5,12' })).toEqual([100, 200, 300]);
+    expect(cids({ prov: '5,12', ind: '7,10' })).toEqual([300]);
+  });
+});
+
+describe('the filters that take several values (MULTI: the ones the page gives ticks)', () => {
+  it('are the rounds, the provinces and the industries', () => {
+    expect([...MULTI].sort()).toEqual(['ind', 'prov', 'rnd']);
+  });
+
+  // a filter given ticks on the page but read as one value here would find nothing as soon as two are ticked
+  it.each([...MULTI])('%s: two values keep what each of them keeps alone, together', (k) => {
+    const rows = [1, 2, 3].map((n) => ({ ...co(n, String(n)), prov: n, ind: n }) as Company);
+    const ids = (v: string) => filterAll(engine(rows), { ...EMPTY_FILTERS, [k]: v }).out.map((c) => (c as Company).id);
+    expect(ids('1')).toEqual([1]);
+    expect(ids('3')).toEqual([3]);
+    expect(ids(joinVals(['1', '3']))).toEqual([1, 3]);
   });
 });
 
