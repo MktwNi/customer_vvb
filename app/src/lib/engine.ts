@@ -32,7 +32,7 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 // one person, several companies (person/<pid>/co/<gid>) and records merged into one (person/<gone>/into/<keep>)
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
-  CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
+  CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, withPeople, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
   parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
@@ -52,7 +52,8 @@ import { cashCsv, cashRows, type CashCsvMode } from './cashUi';
 import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fileFetchTransport, fileNetFail, fileTimedOut, fileWaitWhy, scriptSupportsFiles, uploadDocFile, type FileTransport } from './teamFiles';
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
-import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
+import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
+import { ownersOf, tidyPeople } from './owners';
 import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
@@ -498,6 +499,7 @@ export class GccEngine {
       this.people = people || {};
       this.plinks = plinks || {};
       this.sales = { ...emptySales(), ...(sales || {}), cfg: { ...emptyCfg(), ...((sales && sales.cfg) || {}) } };
+      this.sales.deals = tidyJobs(this.sales.deals);
       this.custom = custom || {};
       this.base = base;
       this.dec = dec || {};
@@ -3964,7 +3966,9 @@ export class GccEngine {
     }
     // a joint quotation and its companies share a year (package quotes): moveJointYear
     if (!opt.keepJoint && patch.year != null && patch.year !== d.year && jointRole(this.sales, d) !== 'plain') return this.moveJointYear(d, patch);
-    const n: Deal = { ...d, ...patch, id };
+    // who looks after it (lib/owners.ts): naming the main one may move one of the others, and the other way round
+    const who = 'resp' in patch || 'co' in patch;
+    const n: Deal = who ? tidyPeople({ ...d, ...patch, id }) : { ...d, ...patch, id };
     // A forecast typed now is newer than any quotation this browser has seen — also when its clock is
     // behind the attacher's, and when it equals a figure typed earlier that the quotation hides.
     const fcTyped = 'forecast' in patch && (patch.forecast !== d.forecast || (patch.forecast != null && !!dealMoney(this.sales, d).fcDoc));
@@ -3978,11 +3982,11 @@ export class GccEngine {
     if ((closing && !('recontact' in patch)) || reopening) delete n.recontact;
     if ('client' in patch) n.client = String(patch.client || '').trim().slice(0, 200) || d.client;
     if ('gid' in patch) n.gid = patch.gid != null && !isLocalId(patch.gid) ? this.canonical(patch.gid) : null;
-    const changed = (Object.keys(patch) as (keyof Deal)[]).filter((k) => JSON.stringify(d[k]) !== JSON.stringify(n[k]) || (k === 'forecast' && fcTyped));
+    const changed = [...new Set([...(Object.keys(patch) as (keyof Deal)[]), ...(who ? (['resp', 'co'] as const) : [])])].filter((k) => JSON.stringify(d[k]) !== JSON.stringify(n[k]) || (k === 'forecast' && fcTyped));
     if (!changed.length) return;
-    // SOURCE / Services: the items ticked and unticked, so a teammate ticking another item keeps theirs
+    // SOURCE / Services / ผู้ดูแลรอง: the items ticked and unticked, so a teammate ticking another item keeps theirs
     const fl: Record<string, ListEdit> = {};
-    (['source', 'service'] as const).forEach((k) => {
+    (['source', 'service', 'co'] as const).forEach((k) => {
       if (!changed.includes(k)) return;
       const a = d[k] || [], b = n[k] || [];
       fl[k] = { add: b.filter((x) => !a.includes(x)), rm: a.filter((x) => !b.includes(x)) };
@@ -3991,7 +3995,7 @@ export class GccEngine {
     const dated = closing || reopening || n.recontact !== d.recontact;
     this.putDeal(n, [...new Set([...changed, ...(['fcAt', 'closedDate'] as const).filter((k) => n[k] !== d[k]), ...(dated ? ['recontact' as const] : [])])], Object.keys(fl).length ? fl : undefined);
     const TH: Partial<Record<keyof Deal, string>> = {
-      client: 'ชื่อลูกค้า', contactName: 'ผู้ติดต่อ', phone: 'เบอร์', email: 'อีเมล', resp: 'ผู้รับผิดชอบ', referral: 'แหล่งที่มา', contactDate: 'วันที่ติดต่อ',
+      client: 'ชื่อลูกค้า', contactName: 'ผู้ติดต่อ', phone: 'เบอร์', email: 'อีเมล', resp: 'ผู้ดูแลหลัก', co: 'ผู้ดูแลรอง', referral: 'แหล่งที่มา', contactDate: 'วันที่ติดต่อ',
       jobStatus: 'สถานะงาน', forecast: 'Forecast', actual: 'Actual', source: 'SOURCE', service: 'บริการ', section: 'หมวด', gid: 'เชื่อมกับบริษัท',
       recontact: 'ติดต่อใหม่',
     };
@@ -4612,9 +4616,11 @@ export class GccEngine {
     if (locked) throw new Error(locked);
     const title = (p.title.trim() || payer).slice(0, 200);
     const docNo = p.docNo.trim().slice(0, 60);
+    // made from a job, and still looked after by its main one: the job's others are on it too
+    const co = from && sameName(from.resp, p.resp) ? from.co : undefined;
     let hid = '';
     this.batchOps(() => {
-      const h = this.addDeal({ client: payer, gid: p.payerGid, year: p.year, section: p.section, resp: p.resp, service: p.service.slice() }, 'สร้างใบเสนอราคาร่วม');
+      const h = this.addDeal({ client: payer, gid: p.payerGid, year: p.year, section: p.section, resp: p.resp, ...(co ? { co: co.slice() } : {}), service: p.service.slice() }, 'สร้างใบเสนอราคาร่วม');
       hid = h.id;
       const jq = { title, at: new Date().toISOString(), by: this.me() };
       (S.jqt || (S.jqt = {}))[hid] = jq;
@@ -4676,7 +4682,7 @@ export class GccEngine {
         d = this.addDeal({
           year: h.year, section: h.section, service: h.service.slice(),
           ...(gid != null ? { gid } : { client: (x.name || like?.client || '').trim() }),
-          ...(like ? { contactName: like.contactName, phone: like.phone, email: like.email, resp: like.resp } : {}),
+          ...(like ? { contactName: like.contactName, phone: like.phone, email: like.email, resp: like.resp, ...(like.co ? { co: like.co.slice() } : {}) } : {}),
         }, undefined, like && this.dealPeople(like.id).length ? {} : { contact: '' });
         // the company's own row's contacts (links, not copies), else its one person (addDeal)
         if (like) this.carryContacts(like.id, d);
@@ -6152,8 +6158,8 @@ export class GccEngine {
       .concat(C.sources.map((x) => 'SOURCE: ' + x), ['SOURCE อื่น'], C.services.map((x) => 'Service: ' + x), ['Services อื่น'], steps.flatMap((x) => [x.code + ' วันที่', x.code + (x.kind === 'close' ? ' ผล' : ' โน้ต')]), ['การติดต่อ (ครั้ง)', 'ขั้นตอนอื่น'])
       .concat(['ใบเสนอราคาร่วม', 'FORECAST (บาท)', 'Forecast ยืนยันด้วยเอกสาร', 'ACTUAL (บาท)', 'Actual ยืนยันด้วยเอกสาร', 'เอกสารแนบ', 'แผนชำระ'])
       .concat(rows ? ['นับเป็นงาน', 'นับเป็นบริษัทที่ทำงานให้'] : [])
-      // the follow-up date comes last: no column above it moves for a reader that uses positions
-      .concat(['ติดต่อใหม่']);
+      // new columns come last, as they were added: no column above them moves for a reader that uses positions
+      .concat(['ติดต่อใหม่', 'ผู้ดูแลรอง']);
     const list: (Partial<ClosedCsvRow> & { d: Deal })[] = rows || deals.map((d) => ({ d }));
     const lines = list.map((x, i) => {
       const d = x.d;
@@ -6209,7 +6215,7 @@ export class GccEngine {
         .concat(stepCells.map(csvCell), [csvCell(t.contacts), csvCell(otherSteps.join(' | '))])
         .concat([joint, m.forecast ?? '', m.fcConfirmed ? '✓' : '', m.actual ?? '', m.acConfirmed ? '✓' : '', docs.map((x) => `${KIND_TH[x.kind]} ${x.docNo || x.name}${x.amount != null ? ' ' + fmtMoney(x.amount) : ''}`).join(' | '), planCsv(S, d, today)].map(csvCell))
         .concat(rows ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
-        .concat([csvCell(recontactOf(S, d))])
+        .concat([csvCell(recontactOf(S, d)), csvCell((d.co || []).join(', '))])
         .join(',');
     });
     return [head.map(csvCell).join(','), ...lines].join('\r\n');
@@ -6493,7 +6499,7 @@ export class GccEngine {
               const both = p.f!.includes(x) ? editField(k, x, pv, e, v[x]) : undefined;
               if (both !== undefined) v[x] = both;
             });
-            o.v = v;
+            o.v = withPeople(k, f, pv, o.v as Record<string, unknown>, v);
           }
           const fl = f && mergeFieldLists(p, o.f, o.fl);
           if (f) o.f = f;
@@ -6574,7 +6580,7 @@ export class GccEngine {
       crm: ok('crm', crm) ? { ...emptyCrm(), ...crm } : this.crm,
       contacts: ok('contacts', contacts) ? contacts! : this.contacts,
       dec: ok('dedup', dec) ? dec! : this.dec,
-      sales: ok('sales', sales) ? sales! : this.sales,
+      sales: ok('sales', sales) ? { ...sales!, deals: tidyJobs(sales!.deals) } : this.sales,
       custom: ok('customCos', custom) ? custom! : this.custom,
       people: ok('people', people) ? people! : this.people,
       plinks: ok('plinks', plinks) ? plinks! : this.plinks,
@@ -8828,7 +8834,7 @@ export class GccEngine {
     };
     this.crm.team.forEach((x) => add(x));
     Object.values(this.crm.owners).forEach((x) => add(x, 1));
-    Object.values(this.sales.deals).forEach((d) => add(d.resp));
+    Object.values(this.sales.deals).forEach((d) => ownersOf(d).forEach((x) => add(x)));
     Object.values(this.people).forEach((p) => add(p.owner));
     return [...n].map(([name, cos]) => ({ name, cos })).sort((a, b) => b.cos - a.cos || a.name.localeCompare(b.name, 'th'));
   }

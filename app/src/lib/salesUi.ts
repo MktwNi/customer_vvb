@@ -109,16 +109,18 @@ export function monthCounts(S: SalesState, F: SalesFilter, basis: DateBasis, ceY
 export const tableFilter = ({ year: _y, unit: _u, pay: _p, ...f }: SalesFilter): Omit<SalesFilter, 'year'> => f;
 
 const thCmp = (a: string, b: string) => a.localeCompare(b, 'th');
+const MAIN_TH = 'ผู้ดูแลหลัก';
 /** What trackerFields reads besides the filters; `units`: the หน่วยงาน field's units (id, name, retired) when the
  *  account sees the revenue split (package dash), else no such field; `hay`: what else the search reads for a deal
- *  (the table's: the people linked to it), so the counts follow the search as the rows do. */
-export interface FieldsCtx { yearDeals: Deal[]; job: ViewJob; me: string; today: string; dash?: boolean; units?: { id: string; n: string; off?: boolean }[]; hay?: (d: Deal) => string }
+ *  (the table's: the people linked to it), so the counts follow the search as the rows do; `main`: the person is the
+ *  ผู้ดูแลหลัก alone and the field says so (สรุปผู้บริหาร, with sales mainOnly). */
+export interface FieldsCtx { yearDeals: Deal[]; job: ViewJob; me: string; today: string; dash?: boolean; main?: boolean; units?: { id: string; n: string; off?: boolean }[]; hay?: (d: Deal) => string }
 /**
  * The tracker's filter fields with their choices and counts (filters spec §6.3). A count is how many rows
  * of the view pass every other filter and have that value (a deal counts once under each of its SOURCE
  * and Services). Choices come from all of the year's deals, not the rows left (a chosen value never drops
  * out of its own list), and always include the chosen ones. ผู้รับผิดชอบ: you first ("ฉัน"), then the
- * busiest; SOURCE / Services: the configured order; หมวด: the table's order; empty values last.
+ * busiest, a job under everyone on it (lib/owners.ts); SOURCE / Services: the configured order; หมวด: the table's order; empty values last.
  * `dash`: สรุปผู้บริหาร's row (no ผลการขาย: it reports results). หน่วยงาน (with `units`): the units in their
  * order, a deal under every unit its money goes to.
  */
@@ -135,12 +137,13 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
     by.forEach((l, v) => m.set(v, viewCount(S, l, job, f(v))));
     return m;
   };
-  const counts = (k: ListKey) => {
+  /** (`main`: ผู้รับผิดชอบ as the ผู้ดูแลหลัก alone) */
+  const counts = (k: ListKey, main = false) => {
     const f = { ...viewOf(F, job), [k]: undefined }, rows = filterDeals(S, f, today, hay);
     // (a joint quotation's member counts in its header's หมวด, where its row is drawn and filtered)
-    return tally(job === 'closed' ? rows : customersOf(S, rows), (d) => listValues(k === 'section' ? payerDeal(S, d) : d, k, S), (v) => ({ ...f, [k]: { v: [v] } }));
+    return tally(job === 'closed' ? rows : customersOf(S, rows), (d) => listValues(k === 'section' ? payerDeal(S, d) : d, k, S, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
   };
-  const used = (k: ListKey) => new Set(yearDeals.flatMap((d) => listValues(d, k, S)));
+  const used = (k: ListKey, main = false) => new Set(yearDeals.flatMap((d) => listValues(d, k, S, main)));
   const opt = (v: string, n: Map<string, number>, sub?: string): FOpt => ({ v, label: v === NONE ? 'ไม่ระบุ' : v, n: n.get(v) || 0, sub });
   const chosen = (k: ListKey) => F[k]?.v || [];
   /** configured values first (in their order), then any other value the deals use or the filter holds; empty last */
@@ -151,13 +154,18 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
     return vs.map((v) => opt(v, n));
   };
   /** by how many rows have it, then by name; empty last */
-  const busiest = (k: ListKey, first?: string) => {
-    const n = counts(k), vs = [...new Set([...used(k), ...chosen(k), ...(first ? [first] : [])])];
+  const busiest = (k: ListKey, first?: string, main = false) => {
+    const n = counts(k, main), vs = [...new Set([...used(k, main), ...chosen(k), ...(first ? [first] : [])])];
     const rest = vs.filter((v) => v !== first && v !== NONE).sort((a, b) => (n.get(b) || 0) - (n.get(a) || 0) || thCmp(a, b));
     return [...(first ? [opt(first, n, 'ฉัน')] : []), ...rest.map((v) => opt(v, n)), ...(vs.includes(NONE) ? [opt(NONE, n)] : [])];
   };
+  // ผู้รับผิดชอบ is everyone on the job; "เฉพาะผู้ดูแลหลัก" is offered once a job of the year has ผู้ดูแลรอง (or it is on)
+  const only = !ctx.main && (!!F.resp?.main || yearDeals.some((d) => d.co?.length));
   const fields: FField[] = [
-    { key: 'resp', label: 'ผู้รับผิดชอบ', kind: 'multi', ops: true, people: true, pinned: true, rest: 'ทุกคน', options: busiest('resp', me || undefined) },
+    {
+      key: 'resp', label: ctx.main ? MAIN_TH : 'ผู้รับผิดชอบ', kind: 'multi', ops: true, people: true, pinned: true, rest: 'ทุกคน', options: busiest('resp', me || undefined, ctx.main),
+      ...(only && { only: { label: MAIN_TH, tick: 'เฉพาะ' + MAIN_TH, options: busiest('resp', me || undefined, true) } }),
+    },
     { key: 'source', label: 'SOURCE', hint: 'ช่องทางที่ได้ลูกค้า', kind: 'multi', ops: true, options: ordered('source', S.cfg.sources) },
     { key: 'service', label: 'บริการ', hint: 'บริการของงาน เช่น CFO CFP T-VER', kind: 'multi', ops: true, options: ordered('service', S.cfg.services) },
     { key: 'referral', label: 'แหล่งที่มา', hint: 'ใครแนะนำ / มาจากไหน', kind: 'multi', ops: true, find: 'ค้นหาชื่อ', options: busiest('referral') },

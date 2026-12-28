@@ -13,6 +13,7 @@ import type { ContactEdit, Crm, CustomCo, LogEntry, Person, StageKey, Task } fro
 import { intoValue, pcoValue, personKey, toPCo, toPInto, toPLink, toPerson, type PCo, type PInto, type PLink } from './people';
 import { PLAN_FIELDS, toAct, toCust, toDeal, toDoc, toJqm, toJqt, toLog, toPay, toStep, type SalesCfg, type SalesState } from './sales';
 import { parseCaps, parseGrants, parseMyReq, type CapSet, type Grants, type MyReq } from './caps';
+import { mergedPeople, putPeople, readPeople } from './owners';
 import { parseMyNotify, parseNotifyCfg, parseNotifyFlag, toQtCheck, type MyNotify, type NotifyLive } from './notify';
 import { applyUnitRow, unitRecords } from './contrib';
 import { parsePayChkCfg, toMonthClose, toPayCheck } from './payCheck';
@@ -919,12 +920,16 @@ export function rebaseOp(row: SyncRow, o: SyncOp): { drop: true } | { v: unknown
  *  undefined: the edit cannot be done on what they have, so this browser's value goes there whole. */
 export function editField(k: string, f: string, theirs: Record<string, unknown>, e: ListEdit, mine: unknown): unknown {
   if (k.startsWith('contact/')) return f === 'gone' ? applyListEdit(goneOf(theirs), e) : editedField(theirs, f as ContactField, e, mine);
-  return Array.isArray(theirs[f]) ? applyListEdit((theirs[f] as unknown[]).map(String), e) : undefined;
+  // (a job without ผู้ดูแลรอง has no such list: an empty one)
+  const list = theirs[f] ?? (f === 'co' && k.startsWith('deal/') ? [] : undefined);
+  return Array.isArray(list) ? applyListEdit(list.map(String), e) : undefined;
 }
 /** A teammate's record with the fields a queued change names (`f`) put on top; a field edited item by item (`fl`) gets
  *  those additions and removals applied to what the teammate has instead. */
 export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<string, unknown> {
   const mine = o.v as Record<string, unknown>;
+  // (a teammate's job that still has its people as one text is taken apart first)
+  if (namesPeople(o.k, o.f)) theirs = putPeople(theirs, readPeople(theirs));
   const v: Record<string, unknown> = { ...theirs };
   (o.f || []).forEach((f) => {
     const e = o.fl?.[f], x = e && editField(o.k, f, theirs, e, mine[f]);
@@ -935,8 +940,13 @@ export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<s
   // a stage note always has a date: a note written here on a step a teammate cleared keeps ours
   if (o.k.startsWith('dstep/') && v.n && !v.d) v.d = mine.d;
   if (o.k.startsWith('contact/') && o.f?.includes('file')) withFile(v, theirs as unknown as ContactEdit, mine as unknown as ContactEdit);
-  return v;
+  return withPeople(o.k, o.f, theirs, mine, v);
 }
+const namesPeople = (k: string, f: string[] | undefined) => k.startsWith('deal/') && !!f?.some((x) => x === 'resp' || x === 'co');
+/** A record put together from two changes (`v`: `mine` on `theirs`), the people of a job put right when `f` names them
+ *  (lib/owners.ts mergedPeople). */
+export const withPeople = (k: string, f: string[] | undefined, theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>) =>
+  namesPeople(k, f) ? putPeople(v, mergedPeople(readPeople(theirs), readPeople(mine), readPeople(v))) : v;
 /** What a TGO file added, on a teammate's record of the company: where their numbers were found stays with them, and a
  *  record they changed by hand keeps that time, so the company page still says a person did (ContactEdit.file). */
 function withFile(v: Record<string, unknown>, theirs: ContactEdit, mine: ContactEdit) {

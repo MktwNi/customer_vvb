@@ -321,7 +321,7 @@ describe('the duplicate check reads the company\'s jobs of the same year only', 
 });
 
 describe('the tracker CSV', () => {
-  it('has the ติดต่อใหม่ column (the date, or empty) as its last column: the plan column keeps its place before it', async () => {
+  it('has the ติดต่อใหม่ column (the date, or empty) right after the plan column, which keeps its place; a newer column comes after it', async () => {
     const L = await lead();
     const [c1] = companies(L);
     const d = L.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO' });
@@ -334,10 +334,9 @@ describe('the tracker CSV', () => {
       return r[h.indexOf(k)];
     };
     const csv = () => L.e.salesCsv([L.e.sales.deals[d.id]]);
-    // no column before the new one moved: every column of the old layout keeps its index, the new one comes after the plan
+    // no column before a new one moves: every column of the older layouts keeps its index
     const head = csv().split('\r\n')[0].split('","').map(unq);
-    expect(head.at(-1)).toBe('ติดต่อใหม่');
-    expect(head.at(-2)).toBe('แผนชำระ');
+    expect(head.slice(-3)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'ผู้ดูแลรอง']);
     expect(cell(csv(), 'ติดต่อใหม่')).toBe('2027-10-22');
     L.e.updateDeal(d.id, { recontact: '' });
     expect(cell(csv(), 'ติดต่อใหม่')).toBe('');

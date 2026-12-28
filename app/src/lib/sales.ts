@@ -28,6 +28,7 @@ import {
 } from './steps';
 export * from './steps';
 import { SAVED_SEP, shown } from './sep';
+import { isNameList, ownersFrom, ownersOf, tidyPeople } from './owners';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -57,7 +58,10 @@ export interface Deal {
   gid: number | null;
   client: string;
   contactName: string; phone: string; email: string;
+  /** ผู้ดูแลหลัก: one name, whom the job's money, unit and place in a ranking count for (lib/owners.ts). */
   resp: string; referral: string;
+  /** ผู้ดูแลรอง: the others on the job, absent when there are none. "ของฉัน", the filters and the reminders are theirs too. */
+  co?: string[];
   /** Contact date typed in the table (ISO). The last contact also counts stage dates, see lastContact(). */
   contactDate: string;
   jobStatus: 'open' | 'closed';
@@ -221,11 +225,12 @@ export const jobYearOf = (picked: string, now = beYear()) => (/^\d{4}$/.test(pic
 export const yearChangeWords = (year: string) => `เปลี่ยนปีของงานเป็น ${year}`;
 
 export function newDeal(p: Partial<Deal> & { id: string; client: string }, by: string, at = new Date().toISOString()): Deal {
-  return {
+  // (several names in one text, as an import or a typed field may give them: the main one and the others)
+  return tidyPeople({
     year: beYear(at), section: '', gid: null, contactName: '', phone: '', email: '', resp: '', referral: '', contactDate: '',
     jobStatus: 'open', closedDate: '', forecast: null, actual: null, source: [], service: [], order: Date.parse(at) || 0,
     at, by, ...p,
-  };
+  });
 }
 
 // ---- records from the team sheet or a backup file are checked: one malformed record (a crafted
@@ -238,19 +243,27 @@ const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(
 export function toDeal(v: unknown, id: string): Deal | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
+  // (a job saved before ผู้ดูแลรอง may hold several names in `resp`: the main one and the others)
+  const who = ownersFrom(str(o.resp, 1000), strs(o.co));
   const d: Deal = {
     id, year: str(o.year, 4) || beYear(), section: str(o.section, 200), gid: num(o.gid), client: str(o.client, 200) || 'ลูกค้า',
-    contactName: str(o.contactName, 200), phone: str(o.phone, 200), email: str(o.email, 200), resp: str(o.resp, 100), referral: str(o.referral, 200),
+    contactName: str(o.contactName, 200), phone: str(o.phone, 200), email: str(o.email, 200), resp: who.resp, referral: str(o.referral, 200),
     contactDate: iso(o.contactDate).slice(0, 10), jobStatus: o.jobStatus === 'closed' ? 'closed' : 'open', closedDate: iso(o.closedDate).slice(0, 10),
     forecast: num(o.forecast), actual: num(o.actual), source: strs(o.source), service: strs(o.service), order: num(o.order) ?? 0,
     at: iso(o.at), by: str(o.by, 100),
   };
+  if (who.co.length) d.co = who.co;
   if (iso(o.fcAt)) d.fcAt = iso(o.fcAt);
   if (typeof o.imp === 'string') d.imp = o.imp.slice(0, 40);
   // a follow-up date is read on a closed job only: a job reopened (or a stale write on an open one) shows none (lib/recontact.ts)
   if (iso(o.recontact) && d.jobStatus === 'closed') d.recontact = iso(o.recontact).slice(0, 10);
   if (typeof o.from === 'string' && o.from) d.from = o.from.slice(0, 60);
   return d;
+}
+/** The jobs this browser kept, their people read as toDeal reads the team's (kept from before ผู้ดูแลรอง). */
+export function tidyJobs(deals: Record<string, Deal>): Record<string, Deal> {
+  const old = Object.entries(deals).filter(([, d]) => isNameList(d.resp));
+  return old.length ? { ...deals, ...Object.fromEntries(old.map(([id, d]) => [id, tidyPeople(d)])) } : deals;
 }
 const KINDS = ['quotation', 'invoice', 'receipt', 'other'];
 const TARGETS = ['forecast', 'actual', 'none'];
@@ -1622,8 +1635,9 @@ export function quickMatch(s: SalesState, d: Deal, q: QuickView, today: string) 
 }
 
 export type { DateBasis, DateF } from './dateRange';
-/** A list filter: any of these values (OR inside the field); `not` = none of them. */
-export interface ListF { v: string[]; not?: true }
+/** A list filter: any of these values (OR inside the field); `not` = none of them. `main` (ผู้รับผิดชอบ only): the
+ *  ผู้ดูแลหลัก alone is read, not the others on the job. */
+export interface ListF { v: string[]; not?: true; main?: true }
 export type ListKey = 'resp' | 'source' | 'service' | 'referral' | 'section' | 'unit';
 export const LIST_KEYS: ListKey[] = ['resp', 'source', 'service', 'referral', 'section', 'unit'];
 export type ResultF = '' | 'YES' | 'NO' | 'WAIT' | 'EMPTY';
@@ -1680,7 +1694,8 @@ export function normSalesFilter(f: SalesFilterIn): SalesFilter {
   for (const k of LIST_KEYS) {
     const v = f[k];
     const list = typeof v === 'string' ? (v ? [v] : []) : v && Array.isArray(v.v) ? [...new Set(v.v.filter((x) => typeof x === 'string'))] : [];
-    if (list.length) out[k] = typeof v === 'object' && v.not ? { v: list, not: true } : { v: list };
+    const o = typeof v === 'object' ? v : undefined;
+    if (list.length) out[k] = { v: list, ...(o?.not ? { not: true as const } : {}), ...(o?.main && k === 'resp' ? { main: true as const } : {}) };
   }
   if (f.result && RESULTS.includes(f.result)) out.result = f.result;
   if (f.quote && QUOTES.includes(f.quote)) out.quote = f.quote;
@@ -1696,21 +1711,26 @@ export function normSalesFilter(f: SalesFilterIn): SalesFilter {
   return out;
 }
 
-/** A deal's values of a list field: ผู้รับผิดชอบ / แหล่งที่มา / หมวด one each, SOURCE / บริการ a list;
- *  empty is NONE. หน่วยงาน (`s` needed): the ids of the units its money goes to, NONE for ยังไม่ระบุหน่วยงาน.
+/** The filter with its person read as the ผู้ดูแลหลัก only: สรุปผู้บริหาร's, whose figures count a job once, for that one
+ *  (so a person's filtered figures are that person's row of the whole). */
+export const mainOnly = (f: SalesFilter): SalesFilter => (f.resp ? { ...f, resp: { ...f.resp, main: true } } : f);
+
+/** A deal's values of a list field: แหล่งที่มา / หมวด one each, SOURCE / บริการ a list, ผู้รับผิดชอบ everyone on the job,
+ *  the main one first (`main`: that one alone); empty is NONE. หน่วยงาน (`s` needed): the ids of the units its money goes to, NONE for ยังไม่ระบุหน่วยงาน.
  *  บริการ (`s` given): the services the job is sold under (jobServices: a joint quotation's member, its
  *  header's). */
-export function listValues(d: Deal, k: ListKey, s?: SalesState): string[] {
+export function listValues(d: Deal, k: ListKey, s?: SalesState, main = false): string[] {
   if (k === 'unit') return s ? dealUnits(unitCtx(s), d).map((u) => u || NONE) : [NONE];
   if (k === 'service') {
     const v = s ? jobServices(s, d) : d.service;
     return v.length ? v : [NONE];
   }
   if (k === 'source') return d[k].length ? d[k] : [NONE];
+  if (k === 'resp' && !main && d.co?.length) return ownersOf(d);
   return [d[k] || NONE];
 }
 export function listMatch(d: Deal, k: ListKey, f: ListF, s?: SalesState): boolean {
-  const vs = listValues(d, k, s), hit = f.v.some((x) => vs.includes(x));
+  const vs = listValues(d, k, s, !!f.main), hit = f.v.some((x) => vs.includes(x));
   return f.not ? !hit : hit;
 }
 
@@ -1825,7 +1845,7 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       if (terms.length) {
         const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
         const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
-        const hay = [d.client, d.contactName, d.phone, d.email, d.resp, d.referral, d.section, notes, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
+        const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
         if (!terms.every((t) => hay.includes(t))) return false;
       }
       return true;

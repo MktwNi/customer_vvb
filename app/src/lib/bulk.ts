@@ -278,7 +278,7 @@ export const localWord = (n: number) => (n ? ` | ${fmtN(n)} บริษัท�
 /** A tracker row as typed in the table (not who saved it when): a row whose sign differs from the one a
  *  send made has been changed by someone since, and เลิกทำ leaves it. */
 export const dealSig = (d: Deal) =>
-  JSON.stringify([d.year, d.section, d.gid, d.client, d.contactName, d.phone, d.email, d.resp, d.referral, d.contactDate, d.jobStatus, d.closedDate, d.forecast, d.actual, d.source, d.service, d.order]);
+  JSON.stringify([d.year, d.section, d.gid, d.client, d.contactName, d.phone, d.email, d.resp, d.referral, d.contactDate, d.jobStatus, d.closedDate, d.forecast, d.actual, d.source, d.service, d.order, d.co || []]);
 /** What เลิกทำ after a send to the Sales Tracker did: rows someone has changed or added to since stay. */
 export function undoSentNote(r: { removed: number; kept: number; late?: boolean }) {
   if (r.late) return 'เลิกทำได้ภายใน 10 นาทีหลังส่ง ลบทีละรายการได้ที่ Sales Tracker';
