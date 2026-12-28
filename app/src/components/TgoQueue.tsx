@@ -88,11 +88,10 @@ export function TgoQueue({ canEdit }: { canEdit: boolean }) {
 
   const decide = (act: Act) =>
     void thenNext('tgo-queue', act.btn, () => {
-      const ids = new Set(act.rids);
-      const of = (cs: QCo[]) => cs.flatMap((c) => c.rows.map((r) => r.rid).filter((id) => ids.has(id)));
+      const ids = new Set(act.rids), waits = (id: string) => e.tgo[id]?.st === 'p';
+      const of = (cs: QCo[]) => cs.flatMap((c) => c.rows.map((r) => r.rid).filter((id) => ids.has(id) && waits(id)));
       const { go, unset, lost } = act.kind === 'a' ? ready(act.cos, to) : { go: act.cos, unset: [], lost: [] };
-      const waits = (id: string) => e.tgo[id]?.st === 'p';
-      const asked = of(go).filter(waits), had = Object.keys(e.custom).length;
+      const asked = of(go), had = Object.keys(e.custom).length;
       if (asked.length) {
         if (act.kind === 'r') e.rejectTgo(asked);
         else e.approveTgo(asked, new Map(go.flatMap((c) => (to.has(c.key) ? c.rows.map((r): [string, number] => [r.rid, to.get(c.key)!]) : []))));

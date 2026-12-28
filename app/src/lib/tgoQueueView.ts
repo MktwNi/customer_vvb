@@ -36,22 +36,25 @@ const uniq = <T,>(a: T[]) => [...new Set(a)];
 /** A text as it is looked for: "อำ" as one letter, small letters, no spaces. */
 const plain = (s: string) => joinAm(s).toLowerCase().replace(/\s+/g, '');
 
+/** What makes certificates one line: they go the same way when accepted, to one company, to one of the same several, to a new one of
+ *  that name, or nowhere yet. */
+const keyOf = ({ gid, same, lost, rec: { org } }: QRow) =>
+  gid != null ? 'c' + gid : same.length ? 's' + same.join() : (lost ? 'l' : 'n') + (norm(joinAm(org)) || org);
+
 /** The waiting certificates (in the order given) by company, and the companies by what accepting them does. A company is one line,
  *  however its certificates write its name, and in one group: with one certificate to look at, all of them are there. */
 export function queueGroups(rows: QRow[]): QGroup[] {
   const cos = new Map<string, QRow[]>();
   rows.forEach((r) => {
-    const key = r.gid != null ? 'c' + r.gid : 'n' + (norm(joinAm(r.rec.org)) || r.rec.org);
-    const have = cos.get(key);
+    const key = keyOf(r), have = cos.get(key);
     if (have) have.push(r);
     else cos.set(key, [r]);
   });
   const groups = KINDS.map((kind): QGroup => ({ kind, cos: [], n: 0 }));
   cos.forEach((of, key) => {
-    const gid = of[0].gid, provs = uniq(of.map((r) => provName(r.rec.changwat || r.rec.prov)).filter(Boolean));
+    const { gid, same, lost, rec: { org } } = of[0], provs = uniq(of.map((r) => provName(r.rec.changwat || r.rec.prov)).filter(Boolean));
     const co: QCo = {
-      key, org: of[0].rec.org, rows: of, gid, provs,
-      faults: uniq(of.flatMap((r) => certFaults(r.rec))), same: uniq(of.flatMap((r) => r.same)), lost: of.some((r) => r.lost),
+      key, org, rows: of, gid, same, lost, provs, faults: uniq(of.flatMap((r) => certFaults(r.rec))),
       text: [gid != null ? gccCode(gid) : '', ...provs, ...of.flatMap((r) => [r.rec.org, r.rec.cert, r.rec.prov])].map(plain).join('\n'),
     };
     const g = groups[co.faults.length || co.same.length || co.lost ? 2 : gid != null ? 0 : 1];

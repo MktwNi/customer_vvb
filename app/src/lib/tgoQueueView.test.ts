@@ -35,6 +35,14 @@ describe('the groups the waiting certificates fall into', () => {
     const [g] = queueGroups([row('บริษัท เอบีซี จำกัด', { gid: 7 }), row('บริษัท เอบีซี จำกัด', { gid: 9 })]);
     expect(g.cos.map((c) => c.gid)).toEqual([7, 9]);
   });
+  it('certificates that do not go the same way are lines of their own, though the name on them is one', () => {
+    // one whose company was not found does not hold up one that a new company is made for
+    const g = queueGroups([row('บริษัท เอบีซี จำกัด', { lost: true }), row('บริษัท เอบีซี จำกัด')]);
+    expect(g.map((x) => [x.kind, x.cos.map((c) => [c.lost, c.rows.length])])).toEqual([['new', [[false, 1]]], ['look', [[true, 1]]]]);
+    // a sheet's row and a daily file's are matched by names of their own, so the companies to choose from can differ
+    const [s] = queueGroups([row('บริษัท เอบีซี จำกัด', { same: [7, 9] }), row('บริษัท เอบีซี จำกัด', { same: [7, 9, 11] }), row('บจก. เอบีซี', { same: [7, 9] })]);
+    expect(s.cos.map((c) => [c.same, c.rows.length])).toEqual([[[7, 9], 2], [[7, 9, 11], 1]]);
+  });
   it('a company is in one group only: with one certificate to look at, all of its certificates are there', () => {
     const g = queueGroups([row('บริษัท เดิม จำกัด', { gid: 7 }), row('บริษัท เดิม จำกัด', { gid: 7, ap: '' })]);
     expect(g.map((x) => [x.kind, x.n])).toEqual([['look', 2]]);
