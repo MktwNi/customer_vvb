@@ -105,6 +105,11 @@ describe('the daily TGO file card', () => {
     expect(t).toMatch(/บันทึกเมื่อ 26 ธ.ค. 2569 \d\d:40 น. โดย หมิว/);
     expect(t).toContain('เข้าทะเบียน 310 ใบ · รอตรวจ 113 ใบ · ข้อมูลติดต่อ 449 บริษัท');
   });
+  it('says where each contact goes: a number or an e-mail after the ones there, a web site, LINE or Facebook only into an empty field', () => {
+    const t = text(card());
+    expect(t).toContain('เบอร์โทรและอีเมลใส่ในช่องที่ว่างหรือต่อท้ายของเดิม');
+    expect(t).toContain('เว็บไซต์ LINE และ Facebook ใส่เฉพาะช่องที่ว่าง');
+  });
   it('says nothing was new when the last file added nothing', () => {
     const t = text(card((e) => (e.tgoFile = { d: '2026-12-25', at: '2026-12-26T07:40:00Z', by: '', a: 0, p: 0, c: 0 })));
     expect(t).toContain('ไม่มีอะไรใหม่');

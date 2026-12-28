@@ -28,9 +28,13 @@ export const norm = (s: unknown) =>
 export const phones = (s: unknown) =>
   String(s || '').split('|').map((x) => x.replace(/\D/g, '').slice(0, 9)).filter((x) => x.length >= 8);
 
+/** The set this browser uses: one imported here, else the site's own. */
 export async function loadBase(): Promise<Dataset> {
   const ds = await kv.get<Dataset>('dataset');
-  if (ds && ds.rows) return ds;
+  return ds && ds.rows ? ds : siteBase();
+}
+/** The site's own set, from its data files. */
+export async function siteBase(): Promise<Dataset> {
   const [g, c] = await Promise.all([
     fetch(dataUrl('gcc.json')).then((r) => r.json()),
     fetch(dataUrl('gcc-certs.json')).then((r) => r.json()),

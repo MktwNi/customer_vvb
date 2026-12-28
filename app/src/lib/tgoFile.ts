@@ -16,7 +16,7 @@
 import { contactKeys, emailKey, httpUrl, lineHref, phoneKey, phoneText, socialHref, type ContactField, type ContactValues } from './contact';
 import { joinAm } from './core';
 import { isDay } from './dateRange';
-import { fmtN } from './format';
+import { fmtN, isoTh, thaiToday } from './format';
 import { SHEET_FILE, branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
 import { certNo, dateOf, idOf, listKey, provName, type TgoItem } from './tgoSync';
 
@@ -102,6 +102,13 @@ function contactOf(C: (k: Col) => string): FileContact | null {
     web: httpUrl(C('web')), line: lineHref(C('line')) && C('line'), fb: socialHref(C('fb')),
   };
   return ct.phones.length || ct.emails.length || ct.web || ct.line || ct.fb ? ct : null;
+}
+
+/** The day a file's data counts as: its own, or today when it says none or one still to come (no later file would count as
+ *  newer than it); `why` then says so to the person saving it. */
+export function fileDay(pulled: string, today = thaiToday()): { d: string; why: string } {
+  if (pulled && pulled <= today) return { d: pulled, why: '' };
+  return { d: today, why: (pulled ? `วันที่ในไฟล์ (${isoTh(pulled)}) ยังมาไม่ถึง` : 'ไฟล์ไม่ได้บอกวันที่ดึงข้อมูล') + ' จึงนับเป็นข้อมูลของวันนี้' };
 }
 
 /* ---------- adding to what a company has ---------- */

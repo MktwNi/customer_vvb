@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { xlsxBlob, type XCell } from './xlsx';
-import { addContacts, nothingText, planTgoFile, readTgoFile, relatedNames, type FileCtx, type FileRow, type HeldContact } from './tgoFile';
+import { addContacts, fileDay, nothingText, planTgoFile, readTgoFile, relatedNames, type FileCtx, type FileRow, type HeldContact } from './tgoFile';
 import { SHEET_FILE } from './registryXlsx';
 import { toTgoFileRec } from './tgoSync';
 
@@ -120,6 +120,18 @@ describe('adding to what a company has', () => {
   });
   it('is null when there is nothing new', () => {
     expect(addContacts(held({ phone: '02-000-1234 | 038-000-123', email: 'sales@example.com', web: 'a', line: 'b', fb: 'c' }), file1)).toBeNull();
+  });
+});
+
+describe('the day a file\'s data counts as', () => {
+  it('is the file\'s own; without one, or with one still to come, it is today, and that is said', () => {
+    expect(fileDay('2026-12-25', '2026-12-28')).toEqual({ d: '2026-12-25', why: '' });
+    expect(fileDay('2026-12-28', '2026-12-28')).toEqual({ d: '2026-12-28', why: '' });
+    expect(fileDay('', '2026-12-28')).toEqual({ d: '2026-12-28', why: expect.stringContaining('ไม่ได้บอกวันที่') });
+    const ahead = fileDay('2027-01-05', '2026-12-28');
+    expect(ahead.d).toBe('2026-12-28');
+    expect(ahead.why).toContain('5 ม.ค. 2570');
+    expect(ahead.why).toContain('ยังมาไม่ถึง');
   });
 });
 

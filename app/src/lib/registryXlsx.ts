@@ -234,6 +234,10 @@ export async function workbookKind(file: XlsxInput): Promise<{ kind: 'template' 
   if (names.includes(SHEET_FILE)) return { kind: 'tgo', sheet: SHEET_FILE, names };
   return { kind: 'none', sheet: '', names };
 }
+/** What the Excel card says of a workbook with none of the sheets it reads: what would do and where it comes from, and what this one has. */
+export const wrongFileText = (names: string[]) =>
+  `ไฟล์นี้ใช้กับกล่องนี้ไม่ได้ ต้องมีชีต “${SHEET}” (ไฟล์ที่ส่งออกจากที่นี่หรือแม่แบบเปล่า) “${SHEET_TGO}” หรือ “${FULL_SHEET}” (ไฟล์ฐานข้อมูลลูกค้าแบบเดิม)` +
+  (names.length ? ` ในไฟล์มีชีต ${names.join(', ')}` : '');
 
 /** A sheet's rows with their sheet row numbers; cells by column index. */
 async function sheetRows(file: XlsxInput, sheet: string): Promise<{ rowNo: number; cells: Cell[] }[]> {

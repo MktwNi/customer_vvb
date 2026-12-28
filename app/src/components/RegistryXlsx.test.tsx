@@ -4,12 +4,13 @@
  * at 50 (R14), the rows sent to review are counted with each reason (R19), and the company count reads "ไม่สร้างบริษัทใหม่".
  */
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '../state';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
+import type { TgoRec } from '../lib/tgoSync';
 import type { Dataset } from '../lib/types';
-import { ChangeReport, RegistryXlsx } from './RegistryXlsx';
+import { ChangeReport, RegistryXlsx, revertQuestion } from './RegistryXlsx';
 import { SHEET, readCertSheetFull, type CertLogEntry } from '../lib/registryXlsx';
 import { xlsxBytes, type XSheet } from '../lib/xlsx';
 
@@ -81,12 +82,13 @@ describe('the change report of a certificate-sheet save', () => {
 });
 
 describe('the Excel card on the Update page', () => {
-  const card = (base: Partial<Dataset> = {}) => {
+  const card = (base: Partial<Dataset> = {}, over: (e: GccEngine) => void = () => {}) => {
     const e = new GccEngine();
     e.store = memoryStore();
     e.base = { asOf: '2026-10-06', rows: [], certs: [], source: 'file', ...base } as unknown as Dataset;
     e.B = { companies: [], certs: [] } as unknown as GccEngine['B'];
     e.loading = false;
+    over(e);
     return renderToStaticMarkup(<AppProvider engine={e}><RegistryXlsx /></AppProvider>);
   };
   const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/\s+/g, ' ');
@@ -111,5 +113,36 @@ describe('the Excel card on the Update page', () => {
     const t = text(card({ source: 'upload', fileName: 'ใบรับรองที่แก้.xlsx' }));
     expect(t).toContain('เครื่องนี้ใช้ข้อมูลจากไฟล์ ใบรับรองที่แก้.xlsx');
     expect(t).toContain('กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ');
+  });
+  /** A save of this browser that queued one certificate, now `st`. */
+  const saved = (st: TgoRec['st']) => (e: GccEngine) => {
+    e.tgo = { x1: { st } as TgoRec };
+    e.certImports = [{ at: '2026-12-28T03:00:00.000Z', fileName: 'a.xlsx', rids: ['x1'], coIds: [] }];
+  };
+  it('has the way back while a certificate of a save still waits, and not once every one is decided', () => {
+    expect(text(card({}, saved('p')))).toContain('กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ');
+    expect(text(card({}, saved('a')))).not.toContain('กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ');
+  });
+  it('shows the way back only to who can go all the way: with certificates waiting that takes the right to the customers too', () => {
+    const without = (cap: string, more?: (e: GccEngine) => void) => text(card({ source: 'upload', fileName: 'ก.xlsx' }, (e) => {
+      more?.(e);
+      vi.spyOn(e, 'can').mockImplementation((c) => c !== cap);
+    }));
+    expect(without('set.data')).toContain('เครื่องนี้ใช้ข้อมูลจากไฟล์ ก.xlsx');
+    expect(without('set.data')).not.toContain('กลับไปใช้');
+    expect(without('edit.cust', saved('p'))).not.toContain('กลับไปใช้');
+    expect(without('edit.cust')).toContain('กลับไปใช้');
+  });
+  it('asks before it goes back: what goes, from whose list, and what stays', () => {
+    const q = revertQuestion({ own: true, waiting: 1234, team: true });
+    expect(q).toMatch(/^กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ\?/);
+    expect(q).toContain('ใบรับรองที่แก้ด้วยไฟล์ Excel');
+    expect(q).toContain('1,234 ใบ');
+    expect(q).toContain('ของทั้งทีม');
+    expect(q).toContain('ใบที่รับหรือไม่รับไปแล้วยังอยู่');
+    // only what is so is said
+    expect(revertQuestion({ own: false, waiting: 2, team: true })).not.toContain('แก้ด้วยไฟล์ Excel');
+    expect(revertQuestion({ own: false, waiting: 2, team: false })).not.toContain('ทีม');
+    expect(revertQuestion({ own: true, waiting: 0, team: true })).not.toContain('รอตรวจ');
   });
 });

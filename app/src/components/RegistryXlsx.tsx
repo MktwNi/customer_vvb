@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { downloadBlob, fmtN, isoTh, todayISO } from '../lib/format';
+import { cardJobs } from '../lib/inTurn';
 import { Notice } from './ui';
 import { UpdSection } from './UpdSection';
 import { xlsxBlob } from '../lib/xlsx';
-import { ACTION_TH, SHEET, SHEET_TGO, countLog, exportSheets, readCertSheetFull, templateSheets, workbookKind, type CertLine, type CertLogEntry, type EmailAction } from '../lib/registryXlsx';
+import { ACTION_TH, countLog, exportSheets, readCertSheetFull, templateSheets, workbookKind, wrongFileText, type CertLine, type CertLogEntry, type EmailAction } from '../lib/registryXlsx';
 
 const EMAIL_TH: Record<EmailAction, string> = {
   none: '',
@@ -82,6 +83,17 @@ export function ChangeReport({ log, warnings }: { log: CertLogEntry[]; warnings:
   );
 }
 
+/** The question before going back to the site's own files (window.confirm): what goes, from whose list, and what stays. `own`: this
+ *  browser uses an imported set; `waiting`: how many certificates its sheet saves queued still wait. */
+export function revertQuestion({ own, waiting, team }: { own: boolean; waiting: number; team: boolean }): string {
+  return [
+    'กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ?',
+    '',
+    own && 'ข้อมูลในเครื่องนี้ รวมใบรับรองที่แก้ด้วยไฟล์ Excel จะกลับไปเป็นตามเว็บ',
+    waiting > 0 && `ใบที่ยังรอตรวจ ${fmtN(waiting)} ใบ ที่เครื่องนี้นำเข้าจากไฟล์ Excel จะถูกลบออกจากรายการรอตรวจ${team ? 'ของทั้งทีม' : ''} ส่วนใบที่รับหรือไม่รับไปแล้วยังอยู่`,
+  ].filter((x) => x !== false).join('\n');
+}
+
 /**
  * Editing or adding many certificates by sheet: the export of what the app holds, edited in Excel, or the blank template
  * (ใบรับรอง CFO), read by header name. The sheet is read and planned here; nothing is saved until the confirm button. The old
@@ -94,11 +106,17 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
   const [pick, setPick] = useState<{ name: string; sheet: string; lines: CertLine[]; unknown: string[] } | null>(null);
   const [err, setErr] = useState('');
   const [result, setResult] = useState<{ name: string; msg: string; log: CertLogEntry[]; warnings: string[] } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const fileIn = useRef<HTMLInputElement>(null);
+  // reading a file, saving it and going back run one at a time, in the order they reach this card: none starts on what the one
+  // before it has not finished, and what is shown is the last one's
+  const [run] = useState(() => cardJobs({ busy: setBusy, start: () => setErr(''), failed: setErr }));
   const u = e.up;
+  // (the engine names its own steps of reading an old full workbook)
+  const doing = (u.status === 'busy' && u.msg) || busy;
   // a file whose data this browser uses in place of the site's own (a save that changed certificates, or an old full workbook)
   const own = e.base.source === 'upload';
+  const waiting = e.revertWaiting().length;
   const plan = pick ? e.certPlan(pick.lines, pick.unknown) : null;
   const canSet = e.can('set.data');
   // a save writes queue rows for the team too, so it also needs the queue's right (edit.cust)
@@ -106,49 +124,46 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
   // what a save writes: the queue rows, the changed rows, the review records and the e-mails it fills
   const toSave = plan ? plan.news.length + plan.changed.length + plan.reviews.length + plan.emails.filter((x) => x.action === 'filled').length : 0;
 
-  async function onPick(f: File) {
-    setErr('');
-    setResult(null);
-    setPick(null);
-    try {
+  const open = (f: File) =>
+    run('กำลังอ่านไฟล์…', async () => {
+      // the card shows one file: what is left of the one before it (its preview, its result) goes first
+      setPick(null);
+      setResult(null);
+      if (e.up.status) e.cancelUpload();
       const k = await workbookKind(f);
       if (k.kind === 'tgo' && onTgoFile) return onTgoFile(f);
-      if (k.kind === 'none' || k.kind === 'tgo') {
-        setErr(`ไม่พบชีต ${SHEET} หรือ ${SHEET_TGO} ในไฟล์นี้ (พบชีต ${k.names.join(', ') || 'ไม่มี'})`);
-        return;
-      }
-      if (k.kind === 'full') {
-        if (e.up.status === 'preview') e.cancelUpload();
-        await e.onFile(f);
-        return;
-      }
-      if (e.up.status === 'preview') e.cancelUpload();
+      if (k.kind === 'none' || k.kind === 'tgo') throw new Error(wrongFileText(k.names));
+      if (k.kind === 'full') return e.onFile(f);
       const read = await readCertSheetFull(f, k.sheet);
       setPick({ name: f.name, sheet: k.sheet, lines: read.lines, unknown: read.unknown });
-    } catch (x) {
-      setErr((x as Error)?.message || String(x));
-    }
-  }
+    });
   useEffect(() => {
     if (!given) return;
     document.getElementById('cert-sheet')?.focus();
-    void onPick(given.f);
+    void open(given.f);
   }, [given]);
-  async function save() {
-    if (!pick) return;
-    setBusy(true);
-    const saved = await e.applyCertRowsReport(pick.lines, pick.name, pick.unknown);
-    setBusy(false);
-    setPick(null);
-    // the result is the engine's own log list of this save, not a count made here
-    setResult({ name: pick.name, msg: saved.msg, log: saved.log, warnings: pick.unknown });
+  const save = (p: NonNullable<typeof pick>) =>
+    run('กำลังบันทึก…', async () => {
+      const saved = await e.applyCertRowsReport(p.lines, p.name, p.unknown);
+      if (!saved.ok) return setErr(saved.msg); // (not saved: the file stays, to try again)
+      setPick(null);
+      // the result is the engine's own log list of this save, not a count made here
+      setResult({ name: p.name, msg: saved.msg, log: saved.log, warnings: p.unknown });
+    }, 'บันทึกไม่สำเร็จ ');
+  const applyFull = () => run('กำลังบันทึก…', () => e.applyUpload(), 'บันทึกไม่สำเร็จ ');
+  function back() {
+    if (!window.confirm(revertQuestion({ own, waiting, team: !!e.teamCfg }))) return;
+    void run('กำลังกลับไปใช้ข้อมูลของเว็บ…', async () => {
+      setResult(null);
+      if (e.up.status) e.cancelUpload();
+      await e.revertUpload();
+    }, 'กลับไปใช้ข้อมูลของเว็บไม่สำเร็จ ');
   }
   const download = async (name: string, sheets: ReturnType<typeof templateSheets>) => downloadBlob(await xlsxBlob(sheets), name);
   const exportNow = () => {
     const today = todayISO();
     void download(`ใบรับรอง_CFO_ส่งออก_${today}.xlsx`, exportSheets(e.certExportRows(), today));
   };
-  const resultKind = (m: string) => (m.startsWith('บันทึกแล้ว') ? 'ok' : m.startsWith('ไม่มีการเปลี่ยนแปลง') ? 'info' : 'error');
 
   return (
     <UpdSection
@@ -166,15 +181,14 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
     >
       <div className="upd-acts">
         <button type="button" onClick={exportNow} className="btn">ส่งออกข้อมูลปัจจุบัน</button>
-        <button type="button" className="btn" onClick={() => fileIn.current?.click()}>นำเข้าไฟล์ที่แก้แล้ว</button>
-        <input ref={fileIn} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void onPick(f); }} />
+        <button type="button" className="btn" disabled={!!doing} onClick={() => fileIn.current?.click()}>นำเข้าไฟล์ที่แก้แล้ว</button>
+        <input ref={fileIn} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void open(f); }} />
         <button type="button" onClick={() => void download('แม่แบบใบรับรอง_CFO.xlsx', templateSheets())} className="lnk">ดาวน์โหลดแม่แบบเปล่า</button>
       </div>
       <span className="upd-status">ใบใหม่ไปรอตรวจก่อน ทั้งทีมเห็น ส่วนการแก้ใบที่มีอยู่แล้วเก็บไว้ในเบราว์เซอร์เครื่องนี้ คนอื่นในทีมไม่เห็น</span>
 
-      {busy && <span className="t-link" style={{ fontSize: 14 }} role="status">กำลังบันทึก…</span>}
+      {doing && <span className="t-link" style={{ fontSize: 14 }} role="status">{doing}</span>}
       {err && <Notice kind="error" role="alert">{err}</Notice>}
-      {u.status === 'busy' && <span className="t-link" style={{ fontSize: 14 }} role="status">{u.msg}</span>}
       {u.status === 'error' && <Notice kind="error" role="alert">{u.msg}</Notice>}
       {u.status === 'done' && <Notice kind="ok" role="status">{u.msg}</Notice>}
 
@@ -188,8 +202,8 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
           </div>
           {!canSet && <span className="t-meta">บัญชีนี้นำเข้าข้อมูลไม่ได้ ดูตัวอย่างได้เท่านั้น</span>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button onClick={() => e.applyUpload()} disabled={!canSet} className="btn pri sm">ใช้ข้อมูลชุดนี้</button>
-            <button onClick={() => e.cancelUpload()} className="quiet">ยกเลิก</button>
+            <button type="button" onClick={() => void applyFull()} disabled={!canSet || !!doing} className="btn pri sm">ใช้ข้อมูลชุดนี้</button>
+            <button type="button" onClick={() => e.cancelUpload()} disabled={!!doing} className="quiet">ยกเลิก</button>
           </div>
         </div>
       )}
@@ -200,30 +214,30 @@ export function RegistryXlsx({ given, onTgoFile }: { given?: { f: File } | null;
           <ChangeReport log={plan.log} warnings={plan.warnings} />
           {!canSave && <span className="t-meta">บัญชีนี้นำเข้าข้อมูลไม่ได้ ดูตัวอย่างได้เท่านั้น</span>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button onClick={() => void save()} disabled={!canSave || !toSave || busy} className="btn pri sm">บันทึกเข้าระบบ</button>
-            <button onClick={() => setPick(null)} className="quiet">ยกเลิก</button>
+            <button type="button" onClick={() => void save(pick)} disabled={!canSave || !toSave || !!doing} className="btn pri sm">บันทึกเข้าระบบ</button>
+            <button type="button" onClick={() => setPick(null)} disabled={!!doing} className="quiet">ยกเลิก</button>
           </div>
         </div>
       )}
 
       {result && (
         <div style={{ borderTop: '1px solid var(--divider)', paddingTop: 12, display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <Notice kind={resultKind(result.msg)} role={resultKind(result.msg) === 'error' ? 'alert' : 'status'}>{result.msg}</Notice>
+          <Notice kind={result.msg.startsWith('บันทึกแล้ว') ? 'ok' : 'info'} role="status">{result.msg}</Notice>
           {result.log.length > 0 && (
             <>
               <span className="t-name">{`${result.name} · ผลการบันทึก`}</span>
               <ChangeReport log={result.log} warnings={result.warnings} />
             </>
           )}
-          <button onClick={() => setResult(null)} className="quiet" style={{ alignSelf: 'flex-start' }}>ซ่อนผลการบันทึก</button>
+          <button type="button" onClick={() => setResult(null)} className="quiet" style={{ alignSelf: 'flex-start' }}>ซ่อนผลการบันทึก</button>
         </div>
       )}
 
-      {/* a save of new certificates only leaves the base as it was, but its waiting rows are still undone here */}
-      {(own || (e.certImports.length > 0 && canSet)) && (
+      {/* a save of new certificates only leaves the base as it was, but the ones still waiting are undone here too */}
+      {(own || (waiting > 0 && e.canRevert())) && (
         <span className="note">
           {own && <span>{`เครื่องนี้ใช้ข้อมูลจากไฟล์ ${e.base.fileName || 'ที่นำเข้า'}`}</span>}
-          {canSet && <button type="button" onClick={() => e.revertUpload()} className="lnk">กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ</button>}
+          {e.canRevert() && <button type="button" onClick={back} disabled={!!doing} className="lnk">กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ</button>}
         </span>
       )}
     </UpdSection>

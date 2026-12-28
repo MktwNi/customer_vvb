@@ -90,7 +90,7 @@ describe('the saved result is the engine log list (R14, R19)', () => {
   it('a viewer cannot save: the result says so and carries no list', async () => {
     const e = engine();
     vi.spyOn(e, 'can').mockReturnValue(false);
-    expect(await e.applyCertRowsReport([line(fields({ cert: 'SYN-V-1' }), 2)], 'v.xlsx')).toEqual({ msg: 'บัญชีของคุณไม่มีสิทธิ์นำเข้าข้อมูล', log: [] });
+    expect(await e.applyCertRowsReport([line(fields({ cert: 'SYN-V-1' }), 2)], 'v.xlsx')).toEqual({ ok: false, msg: 'บัญชีของคุณไม่มีสิทธิ์นำเข้าข้อมูล', log: [] });
     expect(e.certImports).toEqual([]);
   });
 });

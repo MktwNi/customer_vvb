@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CAP } from './caps';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
@@ -129,6 +130,21 @@ describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by 
     const a = HELP_FAQ.find((f) => f.id === 'local-data')!.a;
     expect(a).toContain('“รายชื่อ อบก. จากไฟล์ประจำวัน”');
     expect(a).toContain('“แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel”');
+  });
+  it('says who may save by the names the rights have on ผู้ใช้และสิทธิ์, as the cards check them', () => {
+    const roles = (id: string) => HELP_TOPICS.find((x) => x.id === id)!.roles;
+    const data = `“${CAP['set.data'].label}”`, cust = `“${CAP['edit.cust'].label}”`;
+    expect(roles('upload-excel')).toContain(data);
+    expect(roles('cert-sheet')).toContain(data);
+    for (const id of ['cert-sheet', 'tgo-file', 'tgo-queue']) expect(roles(id), id).toContain(cust);
+  });
+  it('says that going back to the site\'s own files asks first, and takes the waiting certificates off everyone\'s list', () => {
+    for (const id of ['upload-excel', 'cert-sheet']) {
+      const t = words(id);
+      expect(t, id).toContain('“กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ”');
+      expect(t, id).toContain('ระบบถามก่อน');
+      expect(t, id).toMatch(/ใบที่ยังรอตรวจ[^·]*ของทั้งทีม/);
+    }
   });
   it('is found by the words people have for it, the old ones too', () => {
     expect(searchHelp('ดึงใบรับรอง').topics[0].id).toBe('tgo-file');

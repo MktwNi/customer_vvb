@@ -8,3 +8,22 @@ export function inTurn() {
     return r;
   };
 }
+
+/** A card's jobs (reading a file, saving it) in turn. `busy` is told what is being done, at once and until it ends ('' then);
+ *  `start` runs as each job's turn comes; `failed` gets the words of one that threw, after `why`. */
+export function cardJobs(on: { busy: (label: string) => void; start: () => void; failed: (msg: string) => void }) {
+  const turn = inTurn();
+  return (label: string, job: () => Promise<void>, why = ''): Promise<void> => {
+    on.busy(label);
+    return turn(async () => {
+      on.start();
+      on.busy(label);
+      try {
+        await job();
+      } catch (x) {
+        on.failed(why + ((x as Error)?.message || String(x)));
+      }
+      on.busy('');
+    });
+  };
+}

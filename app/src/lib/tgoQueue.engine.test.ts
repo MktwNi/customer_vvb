@@ -82,7 +82,7 @@ describe('the review queue', () => {
   it('approving brings the certificates and their details into the registry', () => {
     const e = engine();
     const before = e.B.certs.length;
-    queuePulled(e, [SAME_CO, NEW_CO]);
+    queuePulled(e, [SAME_CO, NEW_CO], '2026-10-20T03:00:00.000Z');
     expect(e.approveTgo(['99001', '99002'])).toBe(2);
     expect(e.tgoRows('p')).toHaveLength(0);
     expect(e.B.certs.length).toBe(before + 2);
@@ -100,8 +100,8 @@ describe('the review queue', () => {
     expect(e.B.D.prov[co.prov]).toBe('กรุงเทพมหานคร');
     expect(co.addr).toBe(NEW_CO.addr);
     expect(co.name).toBe(NEW_CO.org);
-    // a record of the old web pull has no note of its own: it still says where it came from
-    expect(b.note).toContain('Google Sheet');
+    // a record of the old web pull has no note of its own: it says where it came from and the day it did, not the day it was accepted
+    expect(b.note).toBe('ดึงจากเว็บ อบก. 20 ต.ค. 2569');
   });
 
   it('two new certificates of one new organisation, approved together, make ONE company', () => {

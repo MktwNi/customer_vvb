@@ -12,9 +12,9 @@ export const listItem = (o: Partial<TgoItem>): TgoItem => ({
   apBE: '01/02/2569', exBE: '31/01/2570', ap: '2026-02-01', ex: '2027-01-31', s1: null, s2: null, s3: null, fy: 'FY27', ...o,
 });
 
-/** Puts them in the queue as the web pull did, whoever's browser `e` is: each is written as a new record. */
-export function queuePulled(e: GccEngine, items: TgoItem[]) {
-  const by = e.me(), at = new Date().toISOString();
+/** Puts them in the queue as the web pull did (`at`: when), whoever's browser `e` is: each is written as a new record. */
+export function queuePulled(e: GccEngine, items: TgoItem[], at = new Date().toISOString()) {
+  const by = e.me();
   const write = e as unknown as { setTgo(rid: string, rec: TgoRec, opt: { nx: boolean }): void };
   e.batchOps(() => items.forEach((it) => write.setTgo(ridOf(it), { ...it, st: 'p', gid: null, by, at, note: '' }, { nx: true })));
   e.persist('tgoRecs', e.tgo);

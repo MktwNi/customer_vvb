@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { dtTh, fmtN, isoTh } from '../lib/format';
-import { inTurn } from '../lib/inTurn';
+import { cardJobs } from '../lib/inTurn';
 import { SHEET_FILE, workbookKind } from '../lib/registryXlsx';
-import { nothingText, readTgoFile, type FilePlan, type FileRow, type TgoFile } from '../lib/tgoFile';
+import { fileDay, nothingText, readTgoFile, type FilePlan, type FileRow, type TgoFile } from '../lib/tgoFile';
 import { certName, type TgoFileRec } from '../lib/tgoSync';
 import { Notice } from './ui';
 import { UpdSection } from './UpdSection';
@@ -124,23 +124,11 @@ export function TgoFileCard({ given, onSheetFile }: { given?: { f: File } | null
   const plan = useMemo(() => (pick ? e.tgoFilePlan(pick.file.rows) : null), [e, pick, v]);
   const news = !!plan && plan.accept.length + plan.wait.length + plan.contacts.length > 0;
   const wait = pick ? e.tgoFileWait() : '';
+  const day = pick && fileDay(pick.file.pulled);
 
-  // reading and saving go one at a time, in the order asked for: a file picked meanwhile (here, or at the page's other Excel
-  // block) waits its turn, and what is shown is the last one asked for
-  const [turn] = useState(inTurn);
-  function run(label: string, job: () => Promise<void>, failed = '') {
-    setBusy(label);
-    void turn(async () => {
-      setMsg(null);
-      setBusy(label);
-      try {
-        await job();
-      } catch (x) {
-        setMsg({ ok: false, t: failed + ((x as Error)?.message || String(x)) });
-      }
-      setBusy('');
-    });
-  }
+  // reading and saving go one at a time, in the order they reach this card (a file picked at the page's other card comes when
+  // that one has seen whose it is), and what is shown is the last one's
+  const [run] = useState(() => cardJobs({ busy: setBusy, start: () => setMsg(null), failed: (t) => setMsg({ ok: false, t }) }));
   const open = (f: File) =>
     run('กำลังอ่านไฟล์…', async () => {
       setPick(null);
@@ -160,7 +148,7 @@ export function TgoFileCard({ given, onSheetFile }: { given?: { f: File } | null
   useEffect(() => {
     if (!given) return;
     document.getElementById('tgo-file')?.focus();
-    open(given.f);
+    void open(given.f);
   }, [given]);
 
   return (
@@ -172,27 +160,28 @@ export function TgoFileCard({ given, onSheetFile }: { given?: { f: File } | null
       action={
         <>
           <button type="button" className="btn pri" style={{ flex: 'none' }} disabled={!!busy} onClick={() => input.current?.click()}>เลือกไฟล์ประจำวัน</button>
-          <input ref={input} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) open(f); }} />
+          <input ref={input} type="file" accept=".xlsx" hidden onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) void open(f); }} />
         </>
       }
       more={
         <>
           <span>{`ใช้กับไฟล์รายชื่อองค์กร CFO (ไฟล์ .xlsx ที่มีชีต “${SHEET_FILE}”) เลือกไฟล์แล้วดูก่อนได้ ยังไม่มีอะไรเข้าระบบจนกว่าจะกดบันทึก เลือกไฟล์เดิมซ้ำก็ไม่เพิ่มซ้ำ`}</span>
           <span>ใบรับรองใหม่ของบริษัทที่มีในทะเบียนอยู่แล้วเข้าทะเบียนเลย ส่วนบริษัทที่ยังไม่มีในทะเบียน ชื่อที่ตรงกับหลายบริษัท และใบที่เลขที่หรือวันที่ไม่ครบ ไปรอที่กล่อง “รอตรวจก่อนเข้าระบบ”</span>
-          <span>เบอร์โทร อีเมล เว็บไซต์ LINE และ Facebook ใส่ในช่องที่ว่างหรือต่อท้ายของเดิม ไม่ทับสิ่งที่ทีมพิมพ์ไว้ และค่าที่ทีมลบออกแล้วจะไม่กลับมา เห็นเฉพาะคนที่เข้าสู่ระบบ</span>
+          <span>เบอร์โทรและอีเมลใส่ในช่องที่ว่างหรือต่อท้ายของเดิม เว็บไซต์ LINE และ Facebook ใส่เฉพาะช่องที่ว่าง ไม่ทับสิ่งที่ทีมพิมพ์ไว้ และค่าที่ทีมลบออกแล้วจะไม่กลับมา เห็นเฉพาะคนที่เข้าสู่ระบบ</span>
         </>
       }
     >
       {busy && <span className="t-link" style={{ fontSize: 14 }} role="status">{busy}</span>}
       {msg && <Notice kind={msg.ok ? 'ok' : 'error'} role={msg.ok ? 'status' : 'alert'}>{msg.t}</Notice>}
-      {pick && plan && (
+      {pick && plan && day && (
         <div className="upd-pick">
-          <span className="t-name">{`${pick.name} · ข้อมูลวันที่ ${isoTh(pick.file.pulled)} · ${fmtN(plan.read)} ใบ`}</span>
+          <span className="t-name">{`${pick.name} · ข้อมูลวันที่ ${isoTh(day.d)} · ${fmtN(plan.read)} ใบ`}</span>
+          {day.why && <span className="t-meta">{day.why}</span>}
           <TgoFilePreview plan={plan} />
           {pick.file.skipped > 0 && <span className="t-meta">{`ข้าม ${fmtN(pick.file.skipped)} แถวที่ไม่มีชื่อองค์กร`}</span>}
           {news && wait && <span className="t-meta">{wait}</span>}
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-            {news && <button type="button" onClick={() => save(pick.file)} disabled={!!wait || !!busy} className="btn pri sm">บันทึกเข้าระบบ</button>}
+            {news && <button type="button" onClick={() => void save(pick.file)} disabled={!!wait || !!busy} className="btn pri sm">บันทึกเข้าระบบ</button>}
             <button type="button" onClick={() => setPick(null)} disabled={!!busy} className="quiet">{news ? 'ยกเลิก' : 'ปิด'}</button>
           </div>
         </div>

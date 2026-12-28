@@ -15,14 +15,14 @@ import type {
   Built, Cert, Company, ContactEdit, ContactForm, Crm, CustomCo, Person, PersonRole, Dataset, FeedKey, LogEntry, MonitorCfg, RawCompany, Round, RoundRaw,
   SetSnap, StageKey, Task, TaskForm, TaskType,
 } from './types';
-import { allDetails, build, dataUrl, setPriv, fixName, getDetail, joinAm, loadBase, norm, parseXlsx, readXlsxRows, status, type ParsedUpload } from './core';
+import { allDetails, build, dataUrl, setPriv, fixName, getDetail, joinAm, loadBase, norm, parseXlsx, readXlsxRows, siteBase, status, type ParsedUpload } from './core';
 import { IMPORT_TAG, applyCertPlan, countLog, heldFrom, importNameKey, planCertRows, sameRecord, sheetNoteOf, type CertAction, type CertImportRec, type CertLine, type CertFields, type CertLogEntry, type CertPlan, type ExportRow } from './registryXlsx';
 import { decideReview, makeReview, type ReviewRec } from './sheetReview';
 import { editText, goneOf, takenOut, textEdit, valueKeys, type ContactValues } from './contact';
-import { nothingText, planText, planTgoFile, type ContactAdd, type FilePlan, type FileRow, type HeldContact, type TgoFile } from './tgoFile';
+import { fileDay, nothingText, planText, planTgoFile, type ContactAdd, type FilePlan, type FileRow, type HeldContact, type TgoFile } from './tgoFile';
 import { CONFIG, DAILY_USER, STG, TGT, tagsOf, CST } from './constants';
 import { OFFER_RESULT, OFFER_TEXT, OFFER_TYPE } from './offer';
-import { DAY, addDays, downloadBlob, dtTh, fmtN, gccCode, isoTh, nextWork, pad, thaiToday, todayISO, uid } from './format';
+import { DAY, addDays, downloadBlob, dtTh, fmtN, gccCode, isoTh, nextWork, pad, stampTh, todayISO, uid } from './format';
 import { kv, prefs, PREF, type KVStore } from './storage';
 import * as TGOSync from './tgoSync';
 import { MAIN_F, NOTE_CAP, PERSON_FIELDS, personSuggestions, reachAll, toPerson, type PersonForm } from './people';
@@ -952,8 +952,7 @@ export class GccEngine {
       if (this.team.status !== 'ok') return { ok: false, msg: 'เชื่อมต่อข้อมูลของทีมไม่ได้ จึงยังไม่ได้บันทึก ลองใหม่อีกครั้ง' };
       if (this.tgoFileWait()) return { ok: false, msg: this.tgoFileWait() };
     }
-    // a file that does not say its day, or says one still to come, is today's: no later file would count as newer than it
-    const at = new Date().toISOString(), by = this.me(), today = thaiToday(), d = file.pulled && file.pulled <= today ? file.pulled : today;
+    const at = new Date().toISOString(), by = this.me(), { d } = fileDay(file.pulled);
     const note = 'ดึงจากไฟล์ อบก. ' + isoTh(d);
     const plan = this.tgoFilePlan(file.rows);
     this.bulk(() => {
@@ -1060,8 +1059,8 @@ export class GccEngine {
           if (id == null) return;
           co = { id, fresh: null };
         } else co = this.companyFor(r, made, by, at);
-        // a row keeps the note it was saved with; one the web pull queued (until 28 Dec 2569) has none, and says where it came from
-        const note = r.note || ((r.addr != null ? 'ดึงจาก Google Sheet ที่อัปเดตจากเว็บ อบก. ' : 'ดึงจากเว็บไซต์ TGO อัตโนมัติ ') + isoTh(todayISO()));
+        // a row keeps the note it was saved with; one the web pull queued (until 28 Dec 2569) has none: it says where it came from, and when
+        const note = r.note || 'ดึงจากเว็บ อบก.' + (r.at ? ' ' + stampTh(r.at) : '');
         this.setTgo(rid, { ...r, st: 'a', gid: co.id, by, at, note });
         this.noteCo(fresh, co, rid);
         n++;
@@ -1199,10 +1198,27 @@ export class GccEngine {
     this.up = {};
     this.emit();
   }
+  /** The certificates this browser's sheet saves queued that still wait: a revert takes them off the queue, the team's too. */
+  revertWaiting(): string[] {
+    return [...new Set(this.certImports.flatMap((imp) => imp.rids ?? []))].filter((rid) => this.tgo[rid]?.st === 'p');
+  }
+  /** Whether a revert would be done and not refused: removing a waiting row is an edit of the queue (edit.cust, as a decision is). */
+  canRevert(): boolean {
+    return this.can('set.data') && (this.can('edit.cust') || !this.revertWaiting().length);
+  }
   async revertUpload() {
-    if (!this.can('set.data')) return this.deny();
-    // removing a waiting row is an edit of the queue (edit.cust, as a decision is): refused without it
-    if (!this.can('edit.cust') && this.certImports.some((imp) => (imp.rids ?? []).some((rid) => this.tgo[rid]?.st === 'p'))) return this.deny();
+    if (!this.canRevert()) return this.deny();
+    // the site's own set is read and this browser's let go before anything is taken back: when one of the two fails (offline,
+    // the browser's storage), all stays as it was
+    let site: Dataset;
+    try {
+      site = await siteBase();
+      await this.store.del('details');
+      await this.store.del('dataset');
+    } catch {
+      this.up = { status: 'error', msg: 'กลับไปใช้ข้อมูลของเว็บไม่สำเร็จ ยังไม่มีอะไรเปลี่ยน ลองใหม่อีกครั้ง' };
+      return this.emit();
+    }
     // a sheet save's companies go back (by id), and the queue rows it made that are still waiting are removed. Rows the
     // team has decided since (accepted or rejected) stay, and so does every row that came another way after the save. A company
     // an accepted row now goes to stays too.
@@ -1231,13 +1247,7 @@ export class GccEngine {
       this.persist('tgoRecs', this.tgo);
       this.persist('certImports', []);
     }
-    try {
-      await this.store.del('dataset');
-      await this.store.del('details');
-    } catch {
-      /* ignore */
-    }
-    this.base = await loadBase();
+    this.base = site;
     this.rebuild();
     // the removals go to the team now. The script refuses a removal of a row a teammate decided since: the row comes back as
     // the team has it (accepted or rejected) and stays, so the result counts only the rows the team took away
@@ -1390,13 +1400,12 @@ export class GccEngine {
   }
   /** The sheet's rows saved (the save needs set.data and edit.cust: a queue row is the team's), with the change report the
    *  save kept: the same list the record holds (CertImportRec.log), so the page shows what was saved, row by row (R14). */
-  async applyCertRowsReport(lines: CertLine[], fileName: string, unknown: string[] = []): Promise<{ msg: string; log: CertLogEntry[] }> {
+  async applyCertRowsReport(lines: CertLine[], fileName: string, unknown: string[] = []): Promise<{ ok: boolean; msg: string; log: CertLogEntry[] }> {
     if (!this.can('set.data') || !this.can('edit.cust')) {
       this.deny();
-      return { msg: 'บัญชีของคุณไม่มีสิทธิ์นำเข้าข้อมูล', log: [] };
+      return { ok: false, msg: 'บัญชีของคุณไม่มีสิทธิ์นำเข้าข้อมูล', log: [] };
     }
-    const saved = await this.saveCertPlan(this.certPlan(lines, unknown), fileName);
-    return { msg: saved.msg, log: saved.log };
+    return this.saveCertPlan(this.certPlan(lines, unknown), fileName);
   }
   /** The sheet's rows saved; returns the message only (applyCertRowsReport also returns the report). */
   async applyCertRows(lines: CertLine[], fileName: string, unknown: string[] = []): Promise<string> {

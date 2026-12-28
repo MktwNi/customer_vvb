@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { certFields, type CertFields, type CertLine } from './registryXlsx';
 import { gccCode } from './format';
+import type { GccEngine } from './engine';
 import type { TgoRec } from './tgoSync';
 import { counts, engine, newCert, row, stubBrowserGlobals, waitingCerts } from './registryXlsx.engine.helpers';
 import { listItem, queuePulled, saveDaily } from './tgoQueue.helpers';
@@ -196,6 +197,48 @@ describe('the certificate sheet against the queue and the registry', () => {
     vi.spyOn(e, 'can').mockImplementation((cap) => cap !== 'edit.cust');
     await e.revertUpload();
     expect(e.tgoRows('p')).toHaveLength(1);
+  });
+
+  it('what a revert takes off the queue is known before it is done: this browser\'s saves that still wait, not the decided ones nor another\'s', async () => {
+    const e = engine();
+    await e.applyCertRows([row(newCert({ cert: 'REV-A', org: 'บริษัท ก ทดสอบ จำกัด' })), row(newCert({ cert: 'REV-B', org: 'บริษัท ข ทดสอบ จำกัด' }), 3)], 'a.xlsx');
+    await e.applyCertRows([row(newCert({ cert: 'REV-C', org: 'บริษัท ABC จำกัด' }))], 'c.xlsx');
+    queuePulled(e, [listItem({ id: '99009', cert: 'OTHER-1', org: 'บริษัท ไม่มีในระบบ จำกัด' })]);
+    e.approveTgo([e.tgoRows('p').find((r) => r.rec.cert === 'REV-A')!.rid]);
+    expect(e.revertWaiting().map((rid) => e.tgo[rid].cert).sort()).toEqual(['REV-B', 'REV-C']);
+    await e.revertUpload();
+    expect(e.revertWaiting()).toEqual([]);
+    expect(waitingCerts(e)).toEqual(['OTHER-1']);
+  });
+
+  it('only who can take a revert to its end may start one: with certificates waiting that is the queue\'s right too', async () => {
+    const e = engine();
+    await e.applyCertRows([row(newCert())], 'rev.xlsx');
+    expect(e.canRevert()).toBe(true);
+    const can = vi.spyOn(e, 'can').mockImplementation((cap) => cap !== 'edit.cust');
+    expect(e.canRevert()).toBe(false);
+    e.tgo = {};
+    expect(e.canRevert()).toBe(true);
+    can.mockImplementation((cap) => cap !== 'set.data');
+    expect(e.canRevert()).toBe(false);
+  });
+
+  it.each([
+    ['the browser does not let the imported set go', (e: GccEngine) => void vi.spyOn(e.store, 'del').mockRejectedValue(new Error('blocked'))],
+    ['the site\'s own files cannot be read (offline)', () => vi.stubGlobal('fetch', async () => Promise.reject(new TypeError('Failed to fetch')))],
+  ])('a revert that cannot be finished changes nothing, and says so: %s', async (_why, breaks) => {
+    const e = engine();
+    const i = e.B.certs.findIndex((c) => c.s1 != null);
+    const first = certFields(e.B.certs[i], e.B.CD);
+    await e.applyCertRows([row({ ...first, s1: 0.5, s2: 0.4, s3: 0.1 }, 2), row(newCert(), 3)], 'rev.xlsx');
+    const base = e.base;
+    breaks(e);
+    await e.revertUpload();
+    expect(e.up).toMatchObject({ status: 'error', msg: expect.stringContaining('ยังไม่มีอะไรเปลี่ยน') });
+    expect(e.base).toBe(base);
+    expect(waitingCerts(e)).toEqual(['REV-1']);
+    expect(e.certImports).toHaveLength(1);
+    expect(await e.store.get('dataset')).not.toBeNull();
   });
 });
 
