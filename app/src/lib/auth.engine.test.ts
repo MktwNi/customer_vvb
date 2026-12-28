@@ -12,6 +12,7 @@ import { GccEngine } from './engine';
 import { memoryStore, prefs, PREF } from './storage';
 import type { Role, Session, SyncOp, TeamCfg } from './teamSync';
 import { closeReady, type DealDoc, type PlanInput, type SalesState } from './sales';
+import { BUILTIN_TPL } from './consult';
 import type { Dataset, RoundRaw } from './types';
 
 vi.setConfig({ testTimeout: 30000 });
@@ -581,6 +582,66 @@ describe('signing out', () => {
     expect(A2.net.sent).toContain('file:upload');
     expect((rows('ddoc/' + k).at(-1)?.v as DealDoc).fileId).toBeTruthy();
     expect((await L.e.docBlob(L.e.sales.docs[k])).size).toBeGreaterThan(0);
+  });
+});
+
+describe('signing out with ลบข้อมูลทีมที่เก็บไว้ในเครื่องนี้', () => {
+  it('leaves nothing of the team in the browser: the training runs with the attendees\' numbers, the projects, the registry\'s contacts, the review queues, the rounds', async () => {
+    const L = await lead();
+    const keys = new Set<string>(), { set, update } = L.store;
+    Object.assign(L.store, { set: (k: string, v: unknown) => (keys.add(k), set(k, v)), update: (k: string, fn: never) => (keys.add(k), update(k, fn)) });
+    const M = 'ของทีมนี้'; // in every record the team has below: where it is found in the browser
+    const held = async () => {
+      const out: string[] = [];
+      for (const k of keys) if ((JSON.stringify(await L.store.get(k)) || '').includes(M)) out.push(k);
+      return out.sort();
+    };
+    const run = L.e.addRun({ course: 'cfo-basic', start: '2026-10-06', days: 1, time: '09:00–16:00', mode: 'onsite', venue: 'ห้อง ก ' + M, seats: 40, normal: 4000, early: 0, earlyDays: 0, hours: 6 })!;
+    const o = L.e.saveOrder(run.id, { payer: 'บริษัท ก จำกัด', juristic: true, gcc: '', amount: 4000, pay: 'paid', src: '', consent: { course: true, news: false, sales: false }, people: [{ name: 'คุณก ข', en: '', role: '', table: 1, phone: '081-111-1111', email: 'kor@example.com' }] })!;
+    await L.e.attachCertFile(run.id, pdf('ใบประกาศ.pdf'), { pages: 1, map: { [o.people[0].id!]: 1 }, how: 'order' });
+    const p = L.e.addProject({ name: M, client: 'บริษัท ข จำกัด', gid: null, deal: '', owner: 'หมิว', tpl: 'cfo', start: '2026-10-12', budget: 120000 })!;
+    expect(L.e.setTask(p.id, p.phases[0].tasks[0].wbs, { owner: M })).toBe(true);
+    expect(L.e.saveTemplate({ ...structuredClone(BUILTIN_TPL[0]), title: M }).ok).toBeTruthy();
+    L.e.addDeal({ client: 'บริษัท ค จำกัด ' + M });
+    L.e.addPerson({ name: 'คุณค ' + M });
+    const cert = { cert: 'TGO CFO FY26-999', org: 'บริษัท ง จำกัด ' + M };
+    expect(sim.post({ action: 'push', cv: 5, tok: L.e.session!.tok, ops: [
+      { k: 'pdata/0', v: { v: 1, n: 0, of: 1, set: '2026-10-01', asOf: '2026-10-01', co: { 1: ['02-000-1234', M] }, ce: {}, fa: {} } },
+      { k: 'tgo/r1', v: { ...cert, st: 'p', id: '999' } },
+      { k: 'sheetrev/s1', v: { ...cert, st: 'p', id: 's1', f: {} } },
+      { k: 'tround/9-2580', v: { no: '9/2580', ann: '2037-06-30', doc: '2037-05-30', annNote: M } },
+    ] })).toMatchObject({ ok: true, denied: [], rejected: [] });
+    await settle(L);
+    expect(await held()).toEqual(['cprog', 'cproj', 'ctpl', 'ev', 'pdata', 'people', 'sales', 'sheetrev', 'tgoRecs', 'tround']);
+    expect(await L.store.get('evcert:' + run.id)).not.toBe(null);
+    await L.e.teamLogout({ wipe: true });
+    expect(await held()).toEqual([]);
+    expect(await L.store.get('evcert:' + run.id)).toBe(null);
+  });
+  it('done with an older version, which left some of it: that goes when the page is opened again', async () => {
+    const L = await lead();
+    const A = await member(L, 'aem', 'เอ', 'sales');
+    await A.e.teamLogout({ wipe: true });
+    const left = ['ev', 'pdata', 'tgoRecs', 'evcert:r1'];
+    for (const k of left) await A.store.set(k, { r1: 'x' });
+    const again = mk(A.browser, A.store);
+    await loaded(again, pageLoad(again));
+    expect(again.e.auth).toBe('login');
+    for (const k of left) expect(await A.store.get(k)).toBe(null);
+  });
+  it('signed out without it: what the browser keeps is there when the page is opened again', async () => {
+    const L = await lead();
+    L.e.addDeal({ client: 'บริษัท ทดสอบ จำกัด' });
+    await settle(L);
+    const A = await member(L, 'aem', 'เอ', 'sales');
+    await A.e.teamLogout({ wipe: true });
+    await A.e.teamLogin('aem', 'aem-pass-123', true);
+    await settle(A);
+    await A.e.teamLogout();
+    const again = mk(A.browser, A.store);
+    await loaded(again, pageLoad(again));
+    expect(again.e.auth).toBe('login');
+    expect(Object.keys((await A.store.get<SalesState>('sales'))!.deals)).toHaveLength(1);
   });
 });
 
@@ -1452,7 +1513,7 @@ function brokenIdb(): Store {
   const no = async () => {
     throw new DOMException('Connection to Indexed Database server lost', 'UnknownError');
   };
-  return { get: async () => null, set: no, del: no, update: no };
+  return { get: async () => null, set: no, del: no, delAll: no, update: no };
 }
 /** `inner`, except that `key` reads as nothing once (a failed read). */
 function unreadable(inner: Store, key: string): Store {

@@ -448,6 +448,9 @@ export class GccEngine {
         else this.unmoved = left; // stays the last link (saveTeamCfg): moved at the next load
       }
       if (this.auth === 'connect') this.teamRetry();
+      // signed out with the team's data deleted, and no one in since: what was left of it then (by an older version, or
+      // because the browser refused) goes now
+      if (this.wipeRaw && !s0 && team0?.mode === 'accounts' && team0.seeded && !team0.seq) await this.dropTeamStores();
       const signN = this.sessionN; // a sign-in finished during the load wins over what was read here
       const queue = team0 && team0.url ? (team0.mode === 'accounts' ? (acct ? pendKey(team0.url) + '#' + acct.u : '') : pendKey(team0.url)) : '';
       const [base, dec, contacts, crm, added, tgoCerts, setSnap, R, sources, pending, sales, custom, people, plinks, tgoRecs, certImports, sheetrev, cproj, cprog, ctpl, pdata, ev, tround, tgoFile] = await Promise.all([
@@ -8072,6 +8075,11 @@ export class GccEngine {
       if (typeof location !== 'undefined') location.reload();
     }
   }
+  /** The stores that hold nothing but the team's data, and the copies of certificates: deleted from this browser. */
+  private async dropTeamStores() {
+    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile', 'tgoRecs', 'sheetrev', 'tround', 'pdata', 'cproj', 'cprog', 'ctpl', 'ev']) await this.store.del(k).catch(() => {});
+    await this.dropCertCopies();
+  }
   /** Delete the team's data kept in this browser, keeping what exists on this browser only (companies
    *  from the TGO website sync and what was recorded about them) and, unless asked, unsent edits. */
   private async wipeTeamData(cfg: TeamCfg, dropUnsent: boolean, s: Session | null) {
@@ -8081,7 +8089,7 @@ export class GccEngine {
     const keep: Crm = { ...emptyCrm(), stages: pick(C.stages), owners: pick(C.owners), log: pick(C.log), watch: C.watch.filter(loc), tasks: C.tasks.filter((t) => loc(t.gid)) };
     await this.store.set('crm', keep).catch(() => {});
     await this.store.set('contacts', pick(this.contacts)).catch(() => {});
-    for (const k of ['dedup', 'sales', 'customCos', 'people', 'plinks', 'tgoFile']) await this.store.del(k).catch(() => {});
+    await this.dropTeamStores();
     // a file not uploaded yet is an unsent edit too: its only copy, uploaded at the next sign-in (that
     // account's, or this one's unless asked to drop what is unsent)
     const others = (await this.accts(cfg.url)).filter((a) => a.u !== s?.u);
