@@ -253,7 +253,9 @@ describe('the month check of money out, on the out side and on the card', () => 
     const lab = mine.find((x) => x.lineId === 'exp.' + fx.ids.lab)!;
     expect([lab.amt, lab.fp?.amt, lab.state]).toEqual([12000, 20000, 'ok']);
   });
-  it('the capability text covers money in and out', () => {
-    expect(CAPS.find((c) => c.id === 'pay.check')?.desc).toContain('เงินเข้าและเงินออก');
+  it('the capability text promises money in, and money out only with the check of quotations', () => {
+    const d = CAPS.find((c) => c.id === 'pay.check')!.desc;
+    expect(d).toContain('ตรวจแล้ว ที่เงินเข้าแต่ละรายการ');
+    expect(d).toContain('เงินออกต้องมีสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา” ด้วย');
   });
 });
