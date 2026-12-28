@@ -26,7 +26,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
   useEngineVersion();
   const ready = e.ready;
   const dataLine = useDataLine();
-  const title = sys === 'consult' && ui.tab === 'consult' ? csLabel(ui.csPage) : sys === 'event' && ui.tab === 'event' ? evLabel(evShown(ui.evPage)) : (TABS.find(([k]) => k === ui.tab) || TABS[0])[1];
+  const title = sys === 'consult' && ui.tab === 'consult' ? csLabel(ui.csPage, e) : sys === 'event' && ui.tab === 'event' ? evLabel(evShown(ui.evPage)) : (TABS.find(([k]) => k === ui.tab) || TABS[0])[1];
   const menu = !noMenu(sys);
   // the reference date only changes what these pages count (or a date other than today is in use)
   const dateHere = ready && sys === 'sales' && (['overview', 'search', 'track'].includes(ui.tab) || e.ref !== todayISO());

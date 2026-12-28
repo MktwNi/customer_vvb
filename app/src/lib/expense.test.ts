@@ -1,6 +1,6 @@
 /** Job expenses in the browser (lib/expense.ts and the sync records in lib/teamSync.ts), without the script. */
 import { describe, expect, it } from 'vitest';
-import { EXP_CAT_MAX, EXP_NOTE_MAX, expDocId, expensesOf, purgeExpenses, toExpense } from './expense';
+import { EXP_CAT_MAX, EXP_NOTE_MAX, expDocId, expensesOf, purgeExpenses, toExpense, withoutExpenses } from './expense';
 import { applyRow, keyOf, localRecords, noEffects, rebaseOp, type SharedState, type SyncRow } from './teamSync';
 import { emptySales, type SalesState } from './sales';
 import type { Crm } from './types';
@@ -112,6 +112,14 @@ describe('the sync records', () => {
     expect(rebaseOp({ ...theirs, v: null, del: true }, mine)).toEqual({ drop: true });
   });
 
+  it('withoutExpenses: pulled rows as an account that may not see expenses gets them: each of theirs a deletion in its place, with no author or time; the rest untouched', () => {
+    const row = (seq: number, k: string, v: unknown = { amt: 35000 }) => ({ seq, k, v, del: false, by: 'เอก', at: '2026-10-19T03:00:00.000Z' });
+    const ks = ['deal/d1', 'dexp/d1/e1', 'dlog/exp.h1', 'dlog/l1', 'dchk/d1/exp.e1', 'dchk/d1/PAY1', 'mclose/2026-10/out', 'mclose/2026-10'];
+    const rows = ks.map((k, i) => row(i + 1, k)), was = structuredClone(rows);
+    const gone = (seq: number, k: string) => ({ seq, k, v: null, del: true, by: '', at: '' });
+    expect(withoutExpenses(rows)).toEqual([rows[0], gone(2, ks[1]), gone(3, ks[2]), rows[3], gone(5, ks[4]), rows[5], gone(7, ks[6]), rows[7]]);
+    expect(rows).toEqual(was);
+  });
   it('purgeExpenses: everything about expenses goes (a role that may no longer see them), nothing else', () => {
     const s = emptySales();
     expect(purgeExpenses(s)).toBe(false);

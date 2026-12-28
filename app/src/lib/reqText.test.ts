@@ -1,8 +1,8 @@
 /** The words of permission requests and the Users page's helpers. */
 import { describe, expect, it } from 'vitest';
 import { histLine, reqWords, resultNotice, spanWords } from './reqText';
-import { BUILTIN, parseRoles } from './caps';
-import { effRole, extrasOf, membersOf, peopleLine, roleOf, userName } from '../tabs/users/shared';
+import { BUILTIN, CAPS, parseRoles } from './caps';
+import { effRole, extrasOf, givable, membersOf, peopleLine, roleOf, userName } from '../tabs/users/shared';
 import type { TeamDir, TeamUser } from './engine';
 
 const names: Record<string, string> = { head: 'หัวหน้าฝ่ายขาย', sales: 'พนักงานขาย', viewer: 'ดูอย่างเดียว' };
@@ -69,10 +69,17 @@ describe('the Users page helpers', () => {
     // never narrows an admin (as the script decides)
     expect(effRole({ grants: { mew: { r: { id: 'head', until: '2027-01-31' } } } }, dir.users[0], '2026-10-15')).toBe('admin');
     expect(extrasOf(dir, 'mk', '2026-10-15').map((x) => x.k)).toEqual(['view.comm']);
+    // an extra for job expenses alone, given before they came with ตรวจ/อนุมัติใบเสนอราคา: it gives nothing, and is not counted
+    expect(extrasOf({ grants: { mk: { c: [{ k: 'view.exp' }, { k: 'edit.exp', s: 'own' }, { k: 'qt.check' }] } } }, 'mk', '2026-12-28').map((x) => x.k)).toEqual(['qt.check']);
     expect(roleOf(dir.roles, 'head').n).toBe('หัวหน้าฝ่ายขาย');
     expect(roleOf(dir.roles, 'gone')).toMatchObject({ id: 'gone', n: 'gone', c: {} });
     expect(roleOf([], 'viewer').n).toBe(BUILTIN.viewer.n);
     expect(userName(dir, 'pla')).toBe('PLA');
     expect(userName(dir, 'zz')).toBe('zz');
+  });
+  it('what can be given to one person: what they lack; never managing users, nor what only comes with another', () => {
+    const ids = givable(CAPS, BUILTIN.sales.c).map((c) => c.id);
+    expect(ids).toEqual(expect.arrayContaining(['view.comm', 'qt.check', 'pay.check']));
+    for (const k of ['view.exp', 'edit.exp', 'set.users', 'view.money']) expect(ids).not.toContain(k);
   });
 });

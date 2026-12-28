@@ -19,6 +19,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
+import { BUILTIN } from './caps';
 import { GccEngine } from './engine';
 import { memoryStore, PREF } from './storage';
 import type { Role } from './teamSync';
@@ -693,6 +694,9 @@ describe('a file whose record no longer wants it by the time of its quiet try', 
 
   it('a bill taken off meanwhile is not sent either', async () => {
     const { L, M } = await team();
+    // (job expenses, and so their bills, are for those who check quotations)
+    const { id } = await L.e.roleSave({ n: 'หัวหน้าทีมขาย', d: '', c: { ...BUILTIN.sales.c, 'qt.check': 'all' } });
+    await L.e.adminUpdate('miw', { role: id });
     const d = L.e.addDeal({ client: 'บริษัท บิลระหว่างรอ จำกัด', resp: 'หมิว' });
     await settle(L, M);
     const x = M.e.addExpense(d.id, { c: 'ค่าเดินทาง', amt: 3500, d: '2026-10-05' })!;

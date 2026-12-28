@@ -643,7 +643,7 @@ function MoneyLock() {
   return (
     <section className="card cs-card cs-lock">
       <span className="cs-mark" aria-hidden="true"><Icon name="lock" /></span>
-      <h1 id="page-title">วางบิลและค่าใช้จ่าย</h1>
+      <h1 id="page-title">วางบิล</h1>
       <p>หน้านี้รวมยอดเงินของงานที่ปรึกษาทั้งหมด เปิดได้เฉพาะบัญชีที่มีสิทธิ์ดูยอดเงิน เช่น ผู้บริหารและบัญชี</p>
     </section>
   );

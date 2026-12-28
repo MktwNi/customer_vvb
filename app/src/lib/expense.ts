@@ -14,10 +14,13 @@
  *   (SalesState.xchk, apart from the income checks so they never read as cancelled income lines), and a
  *   month's expenses closed `mclose/<YYYY-MM>/out` = { by, at, n, amt } (SalesState.mcloseOut).
  * - Capabilities (lib/caps.ts): ดูค่าใช้จ่ายและกำไรของงาน (view.exp; the team script sends none of these rows
- *   to an account without it) and บันทึกค่าใช้จ่ายของงาน (edit.exp; own work = the deal's ผู้รับผิดชอบ).
- *   Accounting checks them with ตรวจยืนยันรับเงิน (pay.check), as it checks money received.
+ *   to an account without it) and บันทึกค่าใช้จ่ายของงาน (edit.exp; own work = the deal's ผู้รับผิดชอบ). Both come
+ *   with ตรวจ/อนุมัติใบเสนอราคา: the admins and whoever checks quotations have them, nobody else.
+ *   Accounting that has them checks expenses with ตรวจยืนยันรับเงิน (pay.check), as it checks money received.
  */
+import { isExpKey } from './caps';
 import type { SalesState } from './sales';
+import type { SyncRow } from './teamSync';
 
 /** The bill of an expense: the uploaded file as the team's Drive keeps it. */
 export interface ExpFile { id: string; name: string; mime: string; size: number }
@@ -66,6 +69,13 @@ export function expensesOf(s: Pick<SalesState, 'exp'>, dealId: string): DealExp[
     .map(([k, e]) => ({ ...e, id: k.slice(pre.length), deal: dealId }))
     .sort((a, b) => (a.d || '9999').localeCompare(b.d || '9999') || a.at.localeCompare(b.at) || a.id.localeCompare(b.id));
 }
+
+/**
+ * Pulled rows as an account that may not see job expenses gets them: each one about them a deletion in its place, with
+ * no author or time. The team script answers so itself; one deployed before the two capabilities came with the
+ * quotation check still sends them to พนักงานขาย, and they are not taken in.
+ */
+export const withoutExpenses = (rows: SyncRow[]): SyncRow[] => rows.map((r) => (isExpKey(r.k) ? { ...r, v: null, del: true, by: '', at: '' } : r));
 
 /** Everything about job expenses this browser holds (the account may no longer see them); whether there was any. */
 export function purgeExpenses(s: SalesState): boolean {

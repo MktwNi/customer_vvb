@@ -3,6 +3,7 @@ import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { TplEditor, blankDraft, draftOf, type Draft } from '../components/TplEditor';
 import { Segmented, Status, type StatusKind } from '../components/ui';
+import { csLabel } from '../components/Sidebar';
 import { wonWaiting } from '../components/ConsultNew';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
 import { dealMoney } from '../lib/sales';
@@ -126,7 +127,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
             <section className="card cs-card" aria-labelledby="csx-due-t">
               <div className="cs-sec">
                 <h2 id="csx-due-t">ถึงรอบรับเงิน</h2>
-                <button type="button" className="lnk" onClick={() => set({ csPage: 'bill' })}>วางบิลและค่าใช้จ่าย</button>
+                <button type="button" className="lnk" onClick={() => set({ csPage: 'bill' })}>{csLabel('bill', e)}</button>
               </div>
               {dueIn.slice(0, 5).map(({ p, l }) => (
                 <button type="button" className="csx-won csx-open" key={p.id + l.stage} onClick={() => set({ csPage: 'bill' })}>

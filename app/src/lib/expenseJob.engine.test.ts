@@ -1,8 +1,9 @@
 /**
  * Recording job expenses in the engine, end to end with the real team script in the simulator
  * (team-sync/Code.gs): add, change and delete an expense (its record and its history line), the own-work
- * rule of บันทึกค่าใช้จ่ายของงาน (a sales account on its own deals only, an admin on any), an account without
- * ดูค่าใช้จ่าย that never receives a thing, a bill kept here then uploaded under exp_<expId> (also by an account
+ * rule of บันทึกค่าใช้จ่ายของงาน (whoever checks quotations with it kept to their own deals, an admin on any), an
+ * account that does not check quotations and never receives a thing (also พนักงานขาย, on the deals it looks after), a
+ * bill kept here then uploaded under exp_<expId> (also by an account
  * without แนบเอกสาร), opened, replaced and taken off (the team's file to the Drive trash), and a deal deleted
  * with its expenses and their bills. The screens' sums are lib/expenseJob.test.ts.
  */
@@ -113,6 +114,11 @@ async function member(L: Tab, u: string, name: string, role: Role) {
   await settle(M);
   return M;
 }
+/** A salesperson who checks quotations too: sees every deal's expenses, records those of their own deals. */
+async function recorder(L: Tab, u = 'aek', name = 'เอก') {
+  const { id } = await L.e.roleSave({ n: 'หัวหน้าทีมขาย', d: '', c: { ...BUILTIN.sales.c, 'qt.check': 'all', 'edit.exp': 'own' } });
+  return member(L, u, name, id as Role);
+}
 /** The rows the sheet holds for a key, oldest first. */
 const rows = (k: string) => sim.post({ action: 'pull', since: 0, cv: 5, xp: 1, tok: tabs[0].e.session!.tok }).rows!.filter((r: { k: string }) => r.k === k);
 const pdf = (name: string, body = name) => Object.assign(new Blob(['%PDF-1.4 ' + body], { type: 'application/pdf' }), { name });
@@ -121,9 +127,9 @@ const LINE = { c: 'ค่าเดินทาง', amt: 3500, d: '2026-10-05' }
 const T = '2026-10-12';
 
 describe('recording job expenses (engine, Code.gs in the simulator)', () => {
-  it('a sales account records on its own deal: the record, its history line, the server\'s name and time; a teammate sees it', async () => {
+  it('whoever checks quotations records on their own deal: the record, its history line, the server\'s name and time; a teammate sees it', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ค่าใช้จ่าย จำกัด', resp: 'เอก', forecast: 100000 });
     const o = L.e.addDeal({ client: 'บริษัท ของคนอื่น จำกัด', resp: 'หมิว' });
     await settle(L, S);
@@ -155,7 +161,7 @@ describe('recording job expenses (engine, Code.gs in the simulator)', () => {
 
   it('a change sends only its fields (a teammate\'s other change is kept); paid and unpaid; delete; categories suggested', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท แก้ไข จำกัด', resp: 'เอก' });
     await settle(L, S);
     const x = S.e.addExpense(d.id, { ...LINE, n: 'รอบแรก' })!;
@@ -187,20 +193,28 @@ describe('recording job expenses (engine, Code.gs in the simulator)', () => {
     expect(Object.values(L.e.sales.log).filter((l) => l.deal === d.id && l.id.startsWith('exp.')).map((l) => l.action)).toEqual(expect.arrayContaining(['บันทึกค่าใช้จ่าย', 'แก้ค่าใช้จ่าย', 'ลบค่าใช้จ่าย']));
   });
 
-  it('an account without ดูค่าใช้จ่าย receives none of it and records nothing; one that took over a deal records on it after a sync', async () => {
+  it('an account that does not check quotations receives none of it and records nothing, a salesperson on their own deal too; one that took over a deal records on it after a sync', async () => {
     const L = await lead();
     const V = await member(L, 'pla', 'ปลา', 'viewer');
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const N = await member(L, 'nok', 'นก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ซ่อน จำกัด', resp: 'หมิว' });
+    const own = L.e.addDeal({ client: 'บริษัท ของนก จำกัด', resp: 'นก' });
     await settle(L);
-    L.e.addExpense(d.id, { c: 'ค่าที่ปรึกษาภายนอก', amt: 80000, d: '2026-10-01' });
-    sent.length = 0;
-    await settle(L, V, S);
-    expect([V.e.can('view.exp'), V.e.canExp(d)]).toEqual([false, false]);
-    expect(V.e.sales.exp || {}).toEqual({});
-    expect(Object.keys(V.e.sales.log).some((k) => k.startsWith('exp.'))).toBe(false);
-    expect(V.e.addExpense(d.id, LINE)).toBeNull();
-    expect(JSON.stringify(sent.filter((b) => b.action === 'pull' && b.tok === V.e.session!.tok))).not.toContain('ค่าที่ปรึกษาภายนอก');
+    for (const x of [d, own]) L.e.addExpense(x.id, { c: 'ค่าที่ปรึกษาภายนอก', amt: 80000, d: '2026-10-01' });
+    await settle(L, V, N, S);
+    for (const t of [V, N]) {
+      expect([t.e.can('view.exp'), t.e.can('edit.exp'), t.e.canExp(d), t.e.canExp(own)]).toEqual([false, false, false, false]);
+      expect(t.e.sales.deals[own.id]).toBeTruthy();
+      expect(t.e.sales.exp || {}).toEqual({});
+      expect(Object.keys(t.e.sales.log).some((k) => k.startsWith('exp.'))).toBe(false);
+      expect(t.e.addExpense(own.id, LINE)).toBeNull();
+      // what the script sends that account: the change numbers, not a word of the expense
+      const pulled = JSON.stringify(sim.post({ action: 'pull', since: 0, cv: 5, xp: 1, tok: t.e.session!.tok }).rows);
+      expect(pulled).toContain(`dexp/${own.id}/`);
+      expect(pulled).not.toContain('ค่าที่ปรึกษาภายนอก');
+      expect(pulled).not.toContain('80000');
+    }
     // the deal handed to เอก: his to record on once his browser has the change
     expect(S.e.canExp(d)).toBe(false);
     L.e.updateDeal(d.id, { resp: 'เอก' });
@@ -213,7 +227,7 @@ describe('recording job expenses (engine, Code.gs in the simulator)', () => {
 
   it('a bill: kept here (id ""), uploaded under exp_<expId> after a sync, opened by a teammate, replaced and taken off', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท บิล จำกัด', resp: 'เอก' });
     await settle(L, S);
     const x = S.e.addExpense(d.id, LINE)!;
@@ -254,8 +268,8 @@ describe('recording job expenses (engine, Code.gs in the simulator)', () => {
 
   it('an account that records expenses without แนบเอกสาร uploads and trashes its bills; without เปิดเอกสารแนบ it opens only its own copy', async () => {
     const L = await lead();
-    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'view.exp': 'all', 'edit.exp': 'all' };
-    const { id } = await L.e.roleSave({ n: 'ผู้บันทึกค่าใช้จ่าย', d: '', c });
+    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'qt.check': 'all' };
+    const { id } = await L.e.roleSave({ n: 'ผู้ตรวจใบเสนอราคา', d: '', c });
     const B = await member(L, 'bee', 'บี', id as Role);
     const d = L.e.addDeal({ client: 'บริษัท บัญชี จำกัด', resp: 'หมิว' });
     await settle(L, B);
@@ -281,7 +295,7 @@ describe('recording job expenses (engine, Code.gs in the simulator)', () => {
 
   it('a deal deleted: its expenses go everywhere, their bills to the trash; accounting\'s checks stay', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ลบทั้งดีล จำกัด', resp: 'เอก' });
     await settle(L, S);
     const x = S.e.addExpense(d.id, { ...LINE, paid: '2026-10-06' })!;
@@ -313,13 +327,11 @@ describe('recording job expenses (engine, Code.gs in the simulator)', () => {
   });
 });
 
-describe('a role without บันทึกค่าใช้จ่าย', () => {
-  it('sees the card read-only (view.exp without edit.exp): canExp is false, nothing it sends is an expense', async () => {
+describe('บันทึกค่าใช้จ่าย kept to one\'s own deals', () => {
+  it('another person\'s deal: the card is read-only (canExp is false), nothing it sends is an expense', async () => {
     const L = await lead();
-    const { 'edit.exp': _e, ...c } = BUILTIN.sales.c;
-    const { id } = await L.e.roleSave({ n: 'ดูอย่างเดียวแต่เห็นค่าใช้จ่าย', d: '', c: c as CapSet });
-    const S = await member(L, 'see', 'ซี', id as Role);
-    const d = L.e.addDeal({ client: 'บริษัท อ่านอย่างเดียว จำกัด', resp: 'ซี' });
+    const S = await recorder(L, 'see', 'ซี');
+    const d = L.e.addDeal({ client: 'บริษัท อ่านอย่างเดียว จำกัด', resp: 'หมิว' });
     L.e.addExpense(d.id, LINE);
     await settle(L, S);
     expect([S.e.can('view.exp'), S.e.canExp(d)]).toEqual([true, false]);
@@ -350,7 +362,7 @@ const later = (min: number) => vi.setSystemTime(new Date(Date.now() + min * 6000
 describe('review fixes (side A)', () => {
   it('the dialog saves only what the person changed: a teammate\'s amount that came in while it was open is kept', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ฟอร์มค้าง จำกัด', resp: 'เอก' });
     await settle(L, S);
     const x = S.e.addExpense(d.id, { ...LINE, n: 'รอบแรก' })!;
@@ -376,7 +388,7 @@ describe('review fixes (side A)', () => {
 
   it('even a form that did not follow (saved from the values it opened with) writes only the fields changed', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ฟอร์มเก่า จำกัด', resp: 'เอก' });
     await settle(L, S);
     const x = S.e.addExpense(d.id, LINE)!;
@@ -399,8 +411,8 @@ describe('review fixes (side A)', () => {
 
   it('a teammate\'s bill waiting on their computer is never this browser\'s unsent file (an account that sees but cannot upload)', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
-    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'view.cash': 'all', 'view.exp': 'all', 'pay.check': 'all', 'docs.open': 'all' };
+    const S = await recorder(L);
+    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'view.cash': 'all', 'qt.check': 'all', 'edit.exp': 'own', 'pay.check': 'all', 'docs.open': 'all' };
     const { id } = await L.e.roleSave({ n: 'บัญชี', d: '', c });
     const A = await member(L, 'acc', 'แอน', id as Role);
     const d = L.e.addDeal({ client: 'บริษัท รอบิล จำกัด', resp: 'เอก' });
@@ -422,7 +434,7 @@ describe('review fixes (side A)', () => {
 
   it('a job handed to someone else before its bill went up: not uploaded (no file left in Drive), kept here and said; it goes up once the job is back', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ส่งต่อ จำกัด', resp: 'เอก' });
     await settle(L, S);
     const unblock = blockUploads(S);
@@ -458,7 +470,7 @@ describe('review fixes (side A)', () => {
 
   it('handed over between the upload and its link: the link is refused, the copy forgets that file, and nothing is sent again', async () => {
     const L = await lead();
-    const S = await member(L, 'aek', 'เอก', 'sales');
+    const S = await recorder(L);
     const d = L.e.addDeal({ client: 'บริษัท ส่งต่อกลางทาง จำกัด', resp: 'เอก' });
     await settle(L, S);
     const unblock = blockUploads(S);
@@ -492,7 +504,7 @@ describe('review fixes (side A)', () => {
 
   it('losing เปิดเอกสารแนบ (keeping ดูค่าใช้จ่าย): a bill downloaded before no longer opens; the copies go', async () => {
     const L = await lead();
-    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'view.exp': 'all', 'docs.open': 'all' };
+    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'qt.check': 'all', 'docs.open': 'all' };
     const { id } = await L.e.roleSave({ n: 'ดูบิล', d: '', c });
     const B = await member(L, 'bee', 'บี', id as Role);
     const d = L.e.addDeal({ client: 'บริษัท เปิดบิล จำกัด', resp: 'หมิว' });
@@ -503,7 +515,7 @@ describe('review fixes (side A)', () => {
     const k = `${d.id}/${x.id}`;
     expect(await (await B.e.expBill({ ...B.e.sales.exp![k], id: x.id })).text()).toBe('%PDF-1.4 secret.pdf');
     expect(await B.store.get('expblob:' + x.id)).not.toBeNull();
-    await L.e.roleSave({ id, n: 'ดูบิล', d: '', c: { 'view.sales': 'all', 'view.money': 'all', 'view.exp': 'all' } } as never);
+    await L.e.roleSave({ id, n: 'ดูบิล', d: '', c: { 'view.sales': 'all', 'view.money': 'all', 'qt.check': 'all' } } as never);
     await settle(L, B, B);
     expect([B.e.can('docs.open'), B.e.can('view.exp')]).toEqual([false, true]);
     expect(await B.store.get('expblob:' + x.id)).toBeNull();
@@ -512,7 +524,7 @@ describe('review fixes (side A)', () => {
 
   it('a downloaded copy left behind (another tab) is not opened without เปิดเอกสารแนบ; one attached here still is', async () => {
     const L = await lead();
-    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'view.exp': 'all', 'docs.open': 'all', 'edit.exp': 'all' };
+    const c: CapSet = { 'view.sales': 'all', 'view.money': 'all', 'qt.check': 'all', 'docs.open': 'all' };
     const { id } = await L.e.roleSave({ n: 'บันทึกบิล', d: '', c });
     const B = await member(L, 'bee', 'บี', id as Role);
     const d = L.e.addDeal({ client: 'บริษัท สำเนาค้าง จำกัด', resp: 'หมิว' });

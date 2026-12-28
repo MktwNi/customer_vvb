@@ -4,6 +4,8 @@
  * Manage deployments must end with, so the update is checked against the link this site calls. UAT only, where
  * the systems are; for an admin only, as the systems grid's own rule (Systems.tsx OLD_SCRIPT).
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -15,19 +17,21 @@ import { memoryStore } from '../lib/storage';
 import { CAP_IDS, type CapSet } from '../lib/caps';
 import type { Session } from '../lib/teamSync';
 import { TeamSyncCard } from './TeamSync';
-import { scriptGuide } from './Systems';
+import { EXP_GUIDE, scriptGuide } from './Systems';
 
 const URL = 'https://script.google.com/macros/s/AKfycbwIS4lg5romIZU58D1fQMhvrhOJxUAaurY20fWiSt1cFwTc4d9leHyuviAO7ciF2xC6pg/exec';
 const all = (ids: string[]) => Object.fromEntries(ids.map((k) => [k, 'all'])) as CapSet;
 // a script from after Master Plan but before งานที่ปรึกษา and คอร์สอบรม (the owner's UAT script, Dec 2569)
 const old = all(CAP_IDS.filter((k) => !['cs.view', 'cs.edit', 'ev.view', 'ev.edit'].includes(k)));
 
-function card(role: 'admin' | 'sales', caps: CapSet) {
+/** `xq`: what the script's hello said about job expenses (true = only for whoever checks quotations); left out = not asked yet. */
+function card(role: 'admin' | 'sales', caps: CapSet, xq?: boolean) {
   const e = new GccEngine();
   e.store = memoryStore();
   e.loading = false;
   e.teamCfg = { url: URL, key: '', seq: 0, mode: 'accounts', u: 'u1' };
   e.session = { url: URL, u: 'u1', name: 'ทดสอบ', role, tok: 't', exp: Date.now() + 3600e3, rm: false, rid: role, caps } as Session;
+  if (xq !== undefined) e.caps = { v: 3, mode: 'accounts', url: URL, ...(xq ? { xq } : {}) };
   return renderToStaticMarkup(
     <AppProvider engine={e}>
       <TeamSyncCard />
@@ -54,7 +58,7 @@ describe('the team card: a script too old for some systems', () => {
     expect(t).toContain('จึงยังเปิด งานที่ปรึกษา, Master Plan และ คอร์สอบรม & Event ไม่ได้');
   });
   it('an admin whose script knows every system: one line that says so, the card stays folded', () => {
-    const html = card('admin', all(CAP_IDS));
+    const html = card('admin', all(CAP_IDS), true);
     expect(text(html)).toContain('สคริปต์ของทีม รู้จักทุกระบบแล้ว');
     expect(html).not.toContain('sc-lack');
     expect(html).not.toMatch(/<details id="team-sync"[^>]* open=""/);
@@ -63,5 +67,50 @@ describe('the team card: a script too old for some systems', () => {
     const html = card('sales', all(CAP_IDS.filter((k) => !['set.users', 'cs.view', 'cs.edit', 'ev.view', 'ev.edit'].includes(k))));
     expect(html).not.toContain('sc-lack');
     expect(text(html)).not.toContain('รู้จักทุกระบบ');
+  });
+});
+
+/**
+ * Job expenses are for the admins and whoever checks quotations (owner, 28 Dec 2569). This site shows them to nobody else,
+ * but a script from before that still sends them to the browsers of others: its admin is told on the same card.
+ */
+describe('the team card: a script that may still send job expenses to others', () => {
+  const HEAD = 'จึงอาจยังส่งค่าใช้จ่ายของงานไปที่เครื่องของคนที่ไม่มีสิทธิ์';
+
+  it('an admin reads it with the steps to update and the guide; the card opens', () => {
+    const html = card('admin', all(CAP_IDS), false);
+    const t = text(html);
+    expect(t).toContain(HEAD);
+    expect(t).toContain('หน้าเว็บไม่แสดงให้เห็นแล้ว');
+    expect(html).toContain('<code>7ciF2xC6pg/exec</code>');
+    expect(html).toContain(`href="${EXP_GUIDE}"`);
+    expect(html).toMatch(/<details id="team-sync"[^>]* open=""/);
+    expect(t).not.toContain('รู้จักทุกระบบแล้ว');
+    expect(t).not.toContain('จึงยังเปิด');
+  });
+  it('a script too old for some systems as well: both are said once, over one set of steps', () => {
+    const t = text(card('admin', old, false));
+    expect(t).toContain('จึงยังเปิด งานที่ปรึกษา และ คอร์สอบรม & Event ไม่ได้');
+    expect(t).toContain('ส่งค่าใช้จ่ายของงานไปที่เครื่องของคนที่ไม่มีสิทธิ์');
+    expect(t.split('สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า').length - 1).toBe(1);
+    expect(t.split('Manage deployments').length - 1).toBe(1);
+  });
+  it('the script updated: nothing about it, and it knows everything', () => {
+    const html = card('admin', all(CAP_IDS), true);
+    expect(html).not.toContain('sc-lack');
+    expect(text(html)).toContain('สคริปต์ของทีม รู้จักทุกระบบแล้ว');
+  });
+  it('not asked yet, or it gave no answer: nothing is said about the script, neither old nor up to date', () => {
+    const html = card('admin', all(CAP_IDS));
+    expect(html).not.toContain('sc-lack');
+    expect(text(html)).not.toContain('รู้จักทุกระบบแล้ว');
+  });
+  it('another account is not told', () => {
+    expect(text(card('sales', all(CAP_IDS.filter((k) => k !== 'set.users')), false))).not.toContain('ค่าใช้จ่ายของงาน');
+  });
+  it('the guide has the section the link goes to', () => {
+    const md = readFileSync(join(__dirname, '..', '..', '..', 'team-sync', 'README.md'), 'utf8');
+    const ids = [...md.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '').replace(/ /g, '-'));
+    expect(ids).toContain(decodeURIComponent(EXP_GUIDE.split('#')[1]));
   });
 });

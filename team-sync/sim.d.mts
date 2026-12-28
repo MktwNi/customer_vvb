@@ -94,8 +94,8 @@ export interface GasSim {
 }
 export interface GasStats { propRead: number; propWrite: number; cacheGet: number }
 export interface GasSheet { rows: string[][]; getLastRow(): number; getMaxRows(): number; getMaxColumns(): number }
-/** A capability of Code.gs CAPS_: group, Thai label, real (redacted in pull), scope (may be 'own'), needs, built-in defaults [admin, sales, viewer]. */
-export interface GasCap { id: string; g: 'v' | 'e' | 'a'; th: string; real?: number; scope?: number; needs?: string; d: (0 | 1 | 'own')[] }
+/** A capability of Code.gs CAPS_: group, Thai label, real (redacted in pull), scope (may be 'own'), needs, auto (comes with the one it needs), built-in defaults [admin, sales, viewer]. */
+export interface GasCap { id: string; g: 'v' | 'e' | 'a'; th: string; real?: number; scope?: number; needs?: string; auto?: number; d: (0 | 1 | 'own')[] }
 /** A row of Code.gs KEY_CAP: what writing (w) / deleting (d) a key prefix needs, and the own-work rule (ow / od). */
 export interface GasKeyRule { p: string; w: string | string[]; d: string | string[]; ow?: 'deal' | 'resp' | 'by'; od?: 'deal' | 'resp' | 'by' }
 export interface GasMail { to: string; subject: string; htmlBody?: string; body?: string; name?: string; replyTo?: string; [k: string]: unknown }
