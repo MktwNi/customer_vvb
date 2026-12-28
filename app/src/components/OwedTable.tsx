@@ -45,7 +45,7 @@ export function OwedTable({ S, rows: every, today }: { S: SalesState; rows: Owed
   // (six columns need room: a tablet held upright has the cards too)
   const narrow = useMedia('(max-width: 1000px)');
   const [all, setAll] = useState(false);
-  // (nothing owed in any month: nothing to pick, and the one picked before means nothing)
+  // (nothing owed in any month: nothing to pick; the month picked before is kept, and counts again once something is)
   const month = every.length ? ui.slOwedM : '', pickMonth = (m: string) => set({ slOwedM: m });
   const card = useRef<HTMLElement>(null);
   // (the button that leads back goes with the empty month: the picker takes the focus)

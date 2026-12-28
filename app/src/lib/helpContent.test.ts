@@ -63,6 +63,10 @@ describe('help search', () => {
     // "เดี่ยวต้องมีการตั้งแผนชำระ ดังนั้นเพิ่ม filter เลือกเดือนให้หน่อย" (owner, 29 Dec 2569)
     for (const q of ['เดือนที่ครบกำหนด', 'ค้างรับเดือนไหน', 'ค้างรับรายเดือน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
     expect(ids(searchHelp('เดือนที่ครบกำหนด').faq)).toEqual(['who-owes']);
+    // a month picked cuts ค้างรับ alone; and a pick left on is why a job is not in the table
+    const step = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps.find((x) => x.startsWith('ดูค้างรับทีละเดือน'))!;
+    expect(step).toContain('ยอดทั้งหมดกับรับแล้วยังเป็นของทั้งงาน');
+    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูว่าปุ่มเดือนเป็น “ทุกเดือน”');
   });
 
   it('finds the profile picture and the greeting by the words people use for them', () => {

@@ -119,12 +119,12 @@ export const dueWord = (m: string) => (m === UNSET ? 'ยังไม่กำ�
 /** What "เดือนที่ครบกำหนด" offers: every month with money to come, how much and of how many jobs; the one picked stays among
  *  them after its money has come in. With no due date anywhere, when the months will be there. */
 export function dueOpts(rows: OwedRow[], picked: string): SelOpt[] {
-  const K = owedSum(rows), ms = dueMonths(rows);
+  const K = owedSum(rows), ms = dueMonths(rows), dated = ms.some((x) => x.m !== UNSET);
   if (picked && !ms.some((x) => x.m === picked)) ms.push({ m: picked, amt: 0, jobs: 0 });
   const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(amt) || '0'} บาท` });
   return [
     opt('', 'ทุกเดือน', K.owed, K.jobs),
     ...ms.sort((a, b) => byMonth(a.m, b.m)).map((x) => opt(x.m, dueWord(x.m), x.amt, x.jobs)),
-    ...(ms.some((x) => x.m !== UNSET) ? [] : [{ v: 'none', label: 'ยังไม่มีเดือนให้เลือก', sub: 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', disabled: true }]),
+    ...(dated ? [] : [{ v: 'none', label: 'ยังไม่มีเดือนให้เลือก', sub: 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', disabled: true }]),
   ];
 }

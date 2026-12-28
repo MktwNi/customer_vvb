@@ -153,6 +153,18 @@ describe('the money of one month (owner, 29 Dec 2569: "เดี่ยวต้�
     for (const k of ['owed', 'late', 'undated'] as const) expect(parts.reduce((a, x) => a + x.sum[k], 0), k).toBe(owedSum(rows)[k]);
     expect(parts.flatMap((x) => dueIn(rows, x.m).flatMap((r) => r.lines.map((l) => l.id))).sort()).toEqual(rows.flatMap((r) => r.lines.map((l) => l.id)).sort());
   });
+  it('a month holds what Cashflow itself has due in it, to the satang', () => {
+    const S = tracker({
+      a: { p: { forecast: 0.3 }, pays: { PAY1: P(0.1, '2027-02-05'), PAY2: P(0.2, '2027-02-28') } },
+      b: { p: { forecast: 60000.25 }, pays: { PAY1: P(33333.33, '2027-02-01'), PAY2: P(26666.92, '') } },
+      c: { p: { forecast: 1000.75, year: '2570' }, pays: { PAY1: P(1000.75, '2028-02-29') } },
+    });
+    // added up by hand from Cashflow's lines of every year, in satang
+    const want = new Map<string, number>();
+    for (const l of cashLines(S, all(S), T)) if (l.kind === 'owed') want.set(l.date.slice(0, 7) || UNSET, (want.get(l.date.slice(0, 7) || UNSET) || 0) + Math.round(l.amt * 100));
+    expect(dueMonths(rowsOf(S)).map((x) => [x.m, x.amt])).toEqual([...want].map(([m, n]) => [m, n / 100]).sort((x, y) => (x[0] === UNSET ? 1 : y[0] === UNSET ? -1 : String(x[0]).localeCompare(String(y[0])))));
+    expect(dueMonths(rowsOf(S))).toEqual([{ m: '2027-02', amt: 33333.63, jobs: 2 }, { m: '2028-02', amt: 1000.75, jobs: 1 }, { m: UNSET, amt: 26666.92, jobs: 1 }]);
+  });
   it('the choices: every month in words with its money and jobs, all of them first', () => {
     expect(dueOpts(rowsOf(s()), '')).toEqual([
       { v: '', label: 'ทุกเดือน', sub: '4 งาน', n: '152,000 บาท' },
@@ -163,18 +175,25 @@ describe('the money of one month (owner, 29 Dec 2569: "เดี่ยวต้�
     ]);
     expect([dueWord('2027-02'), dueWord(UNSET)]).toEqual(['กุมภาพันธ์ 2570', 'ยังไม่กำหนดวันรับ']);
   });
+  /** The same jobs after February's three installments have been paid. */
+  const paid = () => {
+    const S = s();
+    for (const l of Object.values(S.pays)) if (l.due.startsWith('2027-02')) Object.assign(l, { rcv: '2026-12-28' });
+    return S;
+  };
   it('the month picked stays among them, in its place, after its money has come in', () => {
-    const at = (m: string) => dueOpts(rowsOf(s()), m).map((o) => [o.v, o.n]);
-    expect(at('2027-02')).toEqual(at(''));
-    expect(at('2027-03')).toEqual([['', '152,000 บาท'], ['2026-12', '20,000 บาท'], ['2027-01', '50,000 บาท'], ['2027-02', '75,000 บาท'], ['2027-03', '0 บาท'], [UNSET, '7,000 บาท']]);
+    const at = (S: SalesState, m: string) => dueOpts(rowsOf(S), m).map((o) => [o.v, o.n]);
+    expect(at(s(), '2027-02')).toEqual(at(s(), ''));
+    expect(at(paid(), '')).toEqual([['', '77,000 บาท'], ['2026-12', '20,000 บาท'], ['2027-01', '50,000 บาท'], [UNSET, '7,000 บาท']]);
+    expect(at(paid(), '2027-02')).toEqual([['', '77,000 บาท'], ['2026-12', '20,000 บาท'], ['2027-01', '50,000 บาท'], ['2027-02', '0 บาท'], [UNSET, '7,000 บาท']]);
+    expect(dueOpts(rowsOf(paid()), '2027-02')[3]).toEqual({ v: '2027-02', label: 'กุมภาพันธ์ 2570', sub: 'ไม่มียอดค้างรับ', n: '0 บาท' });
     expect(dueOpts(rowsOf(tracker({ d: HALF })), UNSET).map((o) => [o.v, o.sub])).toEqual([['', '1 งาน'], ['2027-01', '1 งาน'], [UNSET, 'ไม่มียอดค้างรับ']]);
   });
-  it('with no due date anywhere it says when the months will come', () => {
-    expect(dueOpts(rowsOf(tracker({ c: { p: { forecast: 7000 } } })), '').map((o) => [o.label, o.sub, !!o.disabled])).toEqual([
-      ['ทุกเดือน', '1 งาน', false],
-      ['ยังไม่กำหนดวันรับ', '1 งาน', false],
-      ['ยังไม่มีเดือนให้เลือก', 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', true],
-    ]);
+  it('with no due date anywhere it says when the months will come, also while a month paid since is still picked', () => {
+    const hint = ['ยังไม่มีเดือนให้เลือก', 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', true];
+    const at = (m: string) => dueOpts(rowsOf(tracker({ c: { p: { forecast: 7000 } } })), m).map((o) => [o.label, o.sub, !!o.disabled]);
+    expect(at('')).toEqual([['ทุกเดือน', '1 งาน', false], ['ยังไม่กำหนดวันรับ', '1 งาน', false], hint]);
+    expect(at('2027-02')).toEqual([['ทุกเดือน', '1 งาน', false], ['กุมภาพันธ์ 2570', 'ไม่มียอดค้างรับ', false], ['ยังไม่กำหนดวันรับ', '1 งาน', false], hint]);
   });
 });
 
