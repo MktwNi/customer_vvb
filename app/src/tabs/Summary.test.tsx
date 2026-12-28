@@ -86,6 +86,10 @@ const html = (el: El) => renderToStaticMarkup(el).replace(/<!-- -->/g, '');
 const chanTable = (page: string) => page.match(/<table class="ex-chan">.*?<\/table>/s)?.[0] ?? '';
 const chanRows = (page: string) => [...chanTable(page).matchAll(/<tr[^>]*>(.*?)<\/tr>/gs)]
   .map(([, row]) => [...row.matchAll(/<t[hd][^>]*>(.*?)<\/t[hd]>/gs)].map(([, cell]) => cell.replace(/<[^>]+>/g, '')).filter(Boolean));
+/** The chart by day, week or month: its markup, and its columns as text: the figure, then the words under it. */
+const rhythm = (page: string) => page.match(/<div class="ex-weeks">.*?<\/section>/s)?.[0] ?? '';
+const rhythmCols = (page: string) => [...rhythm(page).matchAll(/<div class="ex-wk-c[^>]*>(.*?)<\/div>/gs)]
+  .map(([, col]) => [...col.matchAll(/<span class="(?:num|t-meta)">(.*?)<\/span>(?=<span|$)/gs)].map(([, x]) => x.replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' ').replace(/\u2060/g, '')));
 
 /** Every element of a rendered tree (the props too: the header's segmented control sits in one). */
 function walk(node: unknown, visit: (el: El) => void) {
@@ -191,6 +195,51 @@ describe('the page with synthetic data for the week', () => {
     expect(page).toContain('ติดต่อได้</td>');
     expect(page).toContain('>—</td>');
     expect(page).toContain('LINE/อื่นๆ');
+  });
+});
+
+describe('the chart by day, week or month: one soft line (owner, Dec 2569: "ผมไม่ค่อยชอบกราฟเลยมันดูแข็งๆ", of four solid bars)', () => {
+  const e = populated();
+  const of = (k: ExecPeriodKind) => rhythm(html(<SummaryPage {...props(execSummary(e, k, TODAY), { kind: k })} />));
+  const cols = (k: ExecPeriodKind) => rhythmCols(html(<SummaryPage {...props(execSummary(e, k, TODAY), { kind: k })} />));
+
+  it('every stretch has its figure and its dates; the one that is not over says so in words; one to come has no figure', () => {
+    expect(cols('week')).toEqual([['1', 'จ 12'], ['4', 'อ 13'], ['1', 'วันนี้'], ['', 'พฤ 15'], ['', 'ศ 16'], ['', 'ส 17'], ['', 'อา 18']]);
+    expect(cols('month')).toEqual([['0', '1–4 ต.ค.'], ['1', '5–11 ต.ค.'], ['6', 'สัปดาห์นี้ ยังไม่จบ'], ['', '19–25 ต.ค.'], ['', '26–31 ต.ค.']]);
+    expect(cols('quarter')).toEqual([['7', 'เดือนนี้ ยังไม่จบ'], ['', 'พ.ย.'], ['', 'ธ.ค.']]);
+  });
+
+  it('dates too long for a phone\'s column break before the month, not inside the days ("14–" on a line alone)', () => {
+    expect(of('month')).toContain('>5–\u206011 ต.ค.<');
+  });
+
+  it('the line is whole up to the last stretch that is over and dotted to the one that is not', () => {
+    const d = (page: string, c: string) => page.match(new RegExp(`<path class="${c}" d="([^"]+)"`))?.[1] ?? '';
+    const month = of('month');
+    expect(d(month, 'ex-ln')).toMatch(/^M50,100 .* 150,83\.33$/); // 0, then 1 of 6
+    expect(d(month, 'ex-ln dots')).toMatch(/^M150,83\.33.* 250,0$/); // on to this week's 6
+    expect(of('quarter')).not.toContain('<path'); // the quarter's first month: a point, nothing to join it to
+  });
+
+  it('a point stands at its figure, the current one marked; a stretch to come has a mark on the floor', () => {
+    const marks = [...of('month').matchAll(/<div class="ex-wk-c([^"]*)".*?<i(?: style="top:([^"]*)")?>/gs)].map((m) => [m[1].trim(), m[2] ?? '']);
+    expect(marks).toEqual([['', '100%'], ['', '83.33%'], ['now', '0%'], ['future', ''], ['future', '']]); // from the top, as the line's
+  });
+
+  it('a level line is painted too: its shade is measured on the drawing, not on the line (which has no height)', () => {
+    const shades = of('month').match(/<linearGradient[^>]*>/g) ?? [];
+    expect(shades.length).toBeGreaterThan(0);
+    expect(shades.every((g) => g.includes('gradientUnits="userSpaceOnUse"'))).toBe(true);
+  });
+
+  it('a screen reader gets the figures and their dates, and nothing of the drawing', () => {
+    const page = of('month');
+    expect(page).toMatch(/<svg[^>]*aria-hidden="true"/);
+    expect(page.match(/<span class="ex-wk-b" aria-hidden="true">/g)).toHaveLength(5);
+  });
+
+  it('the help says what the dotted part is', () => {
+    expect(HELP_TOPICS.find((x) => x.id === 'exec-summary')!.steps.join(' ')).toContain('เส้นประคือช่วงที่ยังไม่จบ');
   });
 });
 
