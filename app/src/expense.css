@@ -2,7 +2,7 @@
    the payment plan, the phone card's row, and the dialog that records one. The app's tokens and classes
    (.dp-card, .sl-drop, .sl-opt, .fck, .st, .chip, .btn, .lnk, .quiet, .dlg); money going out has one calm colour
    of its own (never red, amber or green: red is late) and always its words, เงินออก / ค่าใช้จ่าย. */
-/* the same money-out colour as Cashflow and the Dashboard (--cash-out, with this value where those are not
+/* the same money-out colour as Cashflow (--cash-out, with this value where those are not
    loaded); its text is a darker step of it, for 4.5:1 on white */
 :root{--out:#00706F;--out-bar:var(--cash-out,#009494);--out-left:var(--bar);--out-owe:#8CCFCF;--out-owe-2:#BFE4E4}
 

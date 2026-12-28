@@ -294,7 +294,7 @@ export const repeats = (s: SalesState, svc: readonly string[], others: readonly 
 // ------------------------------------------------------------------ counting companies
 
 /**
- * How many companies a list of rows holds (the Dashboard's ลูกค้า card): a joint quotation's header is not a
+ * How many companies a list of rows holds: a joint quotation's header is not a
  * customer; a company with two jobs counts once (`key`: its registry company, else its name; a row without a link
  * merges with a linked row of the same name, and `alias` gives a linked row's other names, as lib/sales.ts
  * workTally counts the companies we worked for). A row with a placeholder name ("ลูกค้าใหม่", "(ไม่มีชื่อ)") and

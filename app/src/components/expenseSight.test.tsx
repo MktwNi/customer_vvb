@@ -15,7 +15,7 @@ import { todayISO } from '../lib/format';
 import { beYear, emptySales, newDeal, type SalesState } from '../lib/sales';
 import { makeProject, recToProject } from '../lib/consult';
 import type { Session } from '../lib/teamSync';
-import { SalesDash } from '../tabs/SalesDash';
+import { BizView } from '../tabs/BizView';
 import { CashView } from '../tabs/SalesCash';
 import { Money } from '../tabs/Money';
 import { CsBill } from './ConsultMoney';
@@ -64,7 +64,7 @@ const rec = makeProject({ id: 'p1', name: 'CFO ของ Company A', client: 'Co
 const PAGES: Record<string, (e: GccEngine) => ReactElement> = {
   'การ์ด ค่าใช้จ่ายของงาน ในหน้างาน': (e) => <ExpCard d={e.sales.deals.d1} />,
   'แถว ค่าใช้จ่าย บนมือถือ': (e) => <ExpMini d={e.sales.deals.d1} onOpen={() => {}} />,
-  'Dashboard': (e) => <SalesDash S={e.sales} deals={Object.values(e.sales.deals)} today={TODAY} year={YEAR} />,
+  'สรุปผู้บริหาร': () => <BizView />,
   'Cashflow': (e) => <CashView S={e.sales} today={TODAY} year={YEAR} />,
   'การเงินรวม': () => <Money />,
   'วางบิล ของงานที่ปรึกษา': () => <CsBill recs={[rec]} projects={[recToProject(rec)]} today={TODAY} openP={() => {}} />,

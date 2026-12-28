@@ -105,8 +105,8 @@
 /* a job's services (lib/jobs.ts): the same chips, each service's own word; in a row's line under the name
    they are 18px tall so the line keeps its height */
 .svts.js .svt{gap:0}
-.sl-nm-s .svts.js,.sl-mc .svts.js,.cf-nm-l .svts.js,.jq-l1 .svts.js,.jm-l1 .svts.js,.dr-deal .svts.js,.pe-deal .svts.js,.sd-fi-t .svts.js{flex:none;gap:3px}
-.sl-nm-s .svts.js .svt,.cf-nm-l .svts.js .svt,.jq-l1 .svts.js .svt,.jm-l1 .svts.js .svt,.sd-fi-t .svts.js .svt,.dr-deal .svts.js .svt,.pe-deal .svts.js .svt,.sv-row .svts.js .svt,.dp-oth .svts.js .svt{height:18px;padding:0 6px}
+.sl-nm-s .svts.js,.sl-mc .svts.js,.cf-nm-l .svts.js,.jq-l1 .svts.js,.jm-l1 .svts.js,.dr-deal .svts.js,.pe-deal .svts.js{flex:none;gap:3px}
+.sl-nm-s .svts.js .svt,.cf-nm-l .svts.js .svt,.jq-l1 .svts.js .svt,.jm-l1 .svts.js .svt,.dr-deal .svts.js .svt,.pe-deal .svts.js .svt,.sv-row .svts.js .svt,.dp-oth .svts.js .svt{height:18px;padding:0 6px}
 /* the บริการ picker (SvcPick, components/SvcChips.tsx): a formal checklist in a bordered panel. Each service is a
    native checkbox (the state is the cue, colour is not), grouped under its type's plain heading; the add field
    sits under the list. The list scrolls on a phone; the add field never scrolls away. */
@@ -140,7 +140,6 @@
    field and the footer stay in view */
 @media (max-width:600px){.svc-ck-list{max-height:min(52vh,340px);overflow-y:auto;overflow-x:hidden}}
 @media (min-width:601px) and (max-height:860px){.svc-ck-list{max-height:min(34vh,260px);overflow-y:auto;overflow-x:hidden}}
-.sd-fi-t small .svts.js{margin-right:6px;vertical-align:1px;flex-wrap:nowrap}
 /* "อีก 2" after the chips shown (a line of one row: the rest are in the tooltip) */
 .svt-more{font-size:12px;color:var(--ink-2);white-space:nowrap;line-height:18px}
 .sl-cl-nm .svts.js .svt{height:18px;padding:0 6px}

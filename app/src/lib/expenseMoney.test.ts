@@ -507,7 +507,7 @@ describe('the files', () => {
 });
 
 describe('the help centre', () => {
-  it('finds money out: the Cashflow cards, the out side of the month check, the Dashboard card', () => {
+  it('finds money out: the Cashflow cards, the out side of the month check, สรุปผู้บริหาร\'s row', () => {
     expect(searchHelp('ตรวจเงินออก').topics[0].id).toBe('exp-month-check');
     expect(searchHelp('เงินออก').topics.map((t) => t.id)).toEqual(expect.arrayContaining(['exp-cashflow', 'exp-month-check', 'exp-dash']));
     expect(searchHelp('คงเหลือสุทธิ').topics[0].id).toBe('exp-cashflow');

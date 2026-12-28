@@ -119,7 +119,7 @@ export function BillsStuckNote() {
 
 /** The owner's line "เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)": every expense of the job,
  *  paid or not, off the money received. With a bill not paid yet, the split under it "จ่ายแล้ว 29,000 · ค้างจ่าย
- *  6,000" and what is left counting the paid ones only (as Cashflow and the Dashboard count it: received −
+ *  6,000" and what is left counting the paid ones only (as Cashflow and สรุปผู้บริหาร count it: received −
  *  paid). Then the Forecast line, and (with ดูค่าคอมมิชชั่น and units) what is left after the computed
  *  commission. `jr`: a joint quotation's header counts the whole quotation, a member company its part. */
 function Summary({ j, comm, jr }: { j: JobSum; comm: number | null; jr: 'plain' | 'header' | 'member' }) {

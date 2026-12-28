@@ -1,6 +1,6 @@
 /**
  * Job expenses in the money views ("เงินออก", the follow-up of lib/expense.ts): the Cashflow tab's money out,
- * the Dashboard's card "ค่าใช้จ่ายและคงเหลือ" and the accounting month check's out side. Pure (no DOM), so it
+ * สรุปผู้บริหาร's "ค่าใช้จ่ายและคงเหลือ" and the accounting month check's out side. Pure (no DOM), so it
  * is unit-tested; the screens only draw what this returns.
  *
  * - A paid expense counts in the period of its PAID date; an unpaid one is "ค้างจ่าย", shown by its bill

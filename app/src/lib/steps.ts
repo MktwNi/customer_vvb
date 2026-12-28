@@ -34,7 +34,7 @@ export const BASE_STEPS: readonly StepDef[] = [
   { id: FOLLOW_STEP, code: 'FOLLOW', th: 'ติดตามผล', kind: 'follow', aliases: [FOLLOW_STEP, 'FOLLOW2', 'FOLLOW1'] },
   { id: DEAL_STAGE, code: 'CLOSE', th: 'ผลการขาย (YES / NO)', kind: 'close', aliases: [DEAL_STAGE] },
 ];
-/** The payments' place among the steps (the team's steps, the Dashboard, the CSV): one slot, PAY. A deal has one
+/** The payments' place among the steps (the team's steps, สรุปผู้บริหาร, the CSV): one slot, PAY. A deal has one
  *  PAY step per installment of its plan, keyed PAY1 … PAYn (dealSteps). */
 export const PAY_SLOT: StepDef = { id: 'PAY', code: 'PAY', th: 'ชำระเงิน', kind: 'pay', aliases: [] };
 
@@ -71,7 +71,7 @@ export const isPayName = (cfg: { stages: string[] }, stage: string) => isPayKey(
 /**
  * The team's steps (no deal): the five in their order, PAY as one slot, and each stage of the team's stored list
  * that no step covers (an admin's, from an old tracker's import) after the step it followed there; one after the
- * payments stays after them. The Dashboard's pipeline, the CSV's columns and every deal's steps read this.
+ * payments stays after them. The sales steps of สรุปผู้บริหาร, the CSV's columns and every deal's steps read this.
  */
 export function teamSteps(cfg: { stages: string[] }): StepDef[] {
   const pays = new Set(listPays(cfg)), after = new Map<string, StepDef[]>(), seen = new Set<string>();
