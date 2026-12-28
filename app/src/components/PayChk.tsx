@@ -9,7 +9,7 @@ import { DialogActions, Modal } from './Dialog';
 
 /**
  * The month check in the deal panel (cash impl-note "Follow-up: month check", screens 14 and 14b): the
- * accounting chip on each received installment ("ตรวจแล้ว · ฝน 1 ต.ค."), "บัญชีตรวจแล้ว 1 จาก 1 งวดที่รับ"
+ * accounting chip on each received installment ("ตรวจแล้ว | ฝน 1 ต.ค."), "บัญชีตรวจแล้ว 1 จาก 1 งวดที่รับ"
  * on the plan, a returned line's note where its recorder works, and the question asked before a checked
  * line (or one of a closed month) is cancelled or changed, from wherever it is changed (askPay).
  */
@@ -19,13 +19,13 @@ export function useDealChecks(d: Deal): ChkRow[] {
   return dealChecks(e.sales, d, e.payChecks(), e.payChkCfg().since, todayISO());
 }
 
-/** "ตรวจแล้ว · ฝน 1 ต.ค." / "รอตรวจ" / "ส่งกลับแก้ไข" (the quotation check's chips); nothing before the first
+/** "ตรวจแล้ว | ฝน 1 ต.ค." / "รอตรวจ" / "ส่งกลับแก้ไข" (the quotation check's chips); nothing before the first
  *  month checked. */
 export function PayChip({ r, bare }: { r: ChkRow | undefined; /** the chip alone (the summary strip) */ bare?: boolean }) {
   const c = r && chipOf(r);
   if (!c) return null;
   return (
-    <span className="mc-chk" title={bare && c.meta ? `${c.word} · ${c.meta}` : undefined}>
+    <span className="mc-chk" title={bare && c.meta ? `${c.word} | ${c.meta}` : undefined}>
       <span className={c.cls}>{c.word}</span>
       {!bare && c.meta && <span className="mc-meta">{c.meta}</span>}
     </span>
@@ -66,7 +66,7 @@ export function PayNoPlan({ d }: { d: Deal }) {
       {rows.map((r) => (
         <div key={r.key}>
           <div className="mc-np-r">
-            <span>{r.kind === 'orphan' ? 'ยกเลิกหลังตรวจ' : 'รับ ' + dayTh(r.date)} · <b>{fmtMoney(r.amt)}</b> บาท{r.docs.length ? ' · ' + (r.docs[0].docNo || r.docs[0].name) : r.line?.src === 'typed' ? ' · พิมพ์เอง' : ''}</span>
+            <span>{r.kind === 'orphan' ? 'ยกเลิกหลังตรวจ' : 'รับ ' + dayTh(r.date)} | <b>{fmtMoney(r.amt)}</b> บาท{r.docs.length ? ' | ' + (r.docs[0].docNo || r.docs[0].name) : r.line?.src === 'typed' ? ' | พิมพ์เอง' : ''}</span>
             <PayChip r={r} />
           </div>
           <PayNote r={r} />
@@ -125,7 +125,7 @@ export function askPay(e: GccEngine, a: PayAsk) {
   }
   if (showAsk) showAsk({ a, hits });
   // no host mounted (never on the app's pages): still ask
-  else if (window.confirm(`${a.title}: ${hits.length} รายการที่บัญชีตรวจแล้วหรืออยู่ในเดือนที่ปิดแล้วจะต้องตรวจใหม่ · ${a.verb}?`)) a.run();
+  else if (window.confirm(`${a.title}: ${hits.length} รายการที่บัญชีตรวจแล้วหรืออยู่ในเดือนที่ปิดแล้วจะต้องตรวจใหม่ | ${a.verb}?`)) a.run();
 }
 /** askPay for a component. */
 export function usePayGuard(): { ask: (a: PayAsk) => void } {
@@ -149,14 +149,14 @@ function hitWords(a: PayAsk, h: GuardHit): ReactNode {
       : h.gone && !h.to
         ? 'แก้ได้ แต่ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด'
         : 'แก้ได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่';
-  const closeWords = h.close && <> · เดือน{month} ปิดแล้ว ({h.close.by || 'บัญชี'} {dmTh(localDay(h.close.at))}) {after}</>;
+  const closeWords = h.close && <> | เดือน{month} ปิดแล้ว ({h.close.by || 'บัญชี'} {dmTh(localDay(h.close.at))}) {after}</>;
   const orphan = rec ? <> {who} จะเห็นรายการเดิมว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือน{month} จนกว่าจะกดรับทราบ</> : '';
   if (h.added) return <>เงินนี้จะนับเป็นเงินเข้าเดือน{month}{closeWords}</>;
   if (a.kind === 'cancel')
     return <>ถ้ายกเลิก งวดนี้กลับเป็น “รอชำระ”{rec ? <> และ {who} จะเห็นรายการนี้ว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือน{month} จนกว่าจะกดรับทราบ</> : ''}{closeWords}</>;
   // only its line id changes (a plan set on a deal without one): the money counts on, under another line
   if (h.gone && h.to)
-    return <>ถ้า{a.verb} เงินนี้จะย้ายไปนับที่ {whereOf(h.to)}{Math.abs(h.to.amt - r.amt) >= 0.005 ? ` ยอด ${fmtMoney(h.to.amt)} บาท` : ''}{h.to.date !== r.date ? ` รับ ${dayTh(h.to.date)}` : ''} และรอตรวจใหม่{rec ? <> ·{orphan}</> : ''}{closeWords}</>;
+    return <>ถ้า{a.verb} เงินนี้จะย้ายไปนับที่ {whereOf(h.to)}{Math.abs(h.to.amt - r.amt) >= 0.005 ? ` ยอด ${fmtMoney(h.to.amt)} บาท` : ''}{h.to.date !== r.date ? ` รับ ${dayTh(h.to.date)}` : ''} และรอตรวจใหม่{rec ? <> |{orphan}</> : ''}{closeWords}</>;
   if (h.gone)
     return <>ถ้า{a.verb} เงินงวดนี้จะไม่นับเป็นเงินเข้าแล้ว{rec ? <> และ {who} จะเห็นรายการนี้ว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือน{month} จนกว่าจะกดรับทราบ</> : ''}{closeWords}</>;
   if (a.kind === 'delete')
@@ -188,8 +188,8 @@ export function PayGuardHost() {
           return (
             <div key={r.key + (h.added ? '+' : '')} className="mc-cf">
               <p>
-                {rec ? <>งวดนี้<b>{rec.s === 'ok' ? 'บัญชีตรวจแล้ว' : 'บัญชีส่งกลับแก้ไข'}</b> ({rec.by || 'บัญชี'} {dmTh(localDay(rec.at))}) · </> : null}
-                {fmtMoney(r.amt)} บาท · รับ {dayTh(r.date)}
+                {rec ? <>งวดนี้<b>{rec.s === 'ok' ? 'บัญชีตรวจแล้ว' : 'บัญชีส่งกลับแก้ไข'}</b> ({rec.by || 'บัญชี'} {dmTh(localDay(rec.at))}) | </> : null}
+                {fmtMoney(r.amt)} บาท | รับ {dayTh(r.date)}
               </p>
               <div className="mc-nbox">
                 <p>{hitWords(a, h)}</p>

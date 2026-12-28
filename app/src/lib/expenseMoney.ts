@@ -423,7 +423,7 @@ export function carriedOwed(rows: XRow[], ym: string): { n: number; amt: number;
   return { n, amt, years: [...by].sort(([a], [b]) => a.localeCompare(b)).map(([be, y]) => ({ be, ...y })) };
 }
 
-/** The out side's filter chips: ทั้งหมด · รอตรวจ · ตรวจแล้ว · ส่งกลับแก้ไข · ค้างจ่าย (payCheck chkMatch reads them;
+/** The out side's filter chips: ทั้งหมด | รอตรวจ | ตรวจแล้ว | ส่งกลับแก้ไข | ค้างจ่าย (payCheck chkMatch reads them;
  *  'owed' is an unpaid bill here). */
 export type XChkF = 'all' | 'wait' | 'ok' | 'back' | 'owed';
 export const X_CHK_F: { id: XChkF; label: string }[] = [
@@ -442,7 +442,7 @@ export const rowWhat = (r: Pick<XRow, 'x'>) => (r.x ? expWhat(r.x) : 'ราย�
 /** The bill in words: "บิล ใบเสร็จ.pdf" or "ไม่มีไฟล์". */
 export const billWord = (x: Pick<ExpLine, 'file'> | null | undefined) => (x?.file ? 'บิล ' + x.file.name : 'ไม่มีไฟล์');
 
-/** "วันที่จ่ายจาก 3 ต.ค. 2569 เป็น 5 ต.ค. 2569 · ยอดจาก 25,000 เป็น 26,750 บาท · เปลี่ยนไฟล์บิล". */
+/** "วันที่จ่ายจาก 3 ต.ค. 2569 เป็น 5 ต.ค. 2569 | ยอดจาก 25,000 เป็น 26,750 บาท | เปลี่ยนไฟล์บิล". */
 export function expChangeWords(r: Pick<XRow, 'diff'>): string {
   const d = r.diff;
   if (!d) return '';
@@ -451,7 +451,7 @@ export function expChangeWords(r: Pick<XRow, 'diff'>): string {
     d.d ? `วันที่จ่ายจาก ${isoTh(d.d[0])} เป็น ${isoTh(d.d[1])}` : '',
     d.amt ? `ยอดจาก ${fmtMoney(d.amt[0])} เป็น ${fmtMoney(d.amt[1])} บาท` : '',
     bill,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
 }
 const dayOf = (iso: string) => dmTh(localDay(iso || '')) || '—';
 /** The note under a row of the out side: what to fix (sent back), what changed after the check, or that it
@@ -462,18 +462,18 @@ export function expNoteOf(r: XRow): { head: string; body: string; to: string } |
   const who = rec.by || 'บัญชี', when = dayOf(rec.at), amt = rec.amt != null ? ` ที่ยอด ${fmtMoney(rec.amt)} บาท` : '';
   const did = `${who} ${rec.s === 'back' ? 'ส่งกลับแก้ไขไว้' : 'ตรวจไว้'}เมื่อ ${when}${amt}`;
   if (r.kind === 'orphan') {
-    const why = r.x ? ` · ตอนนี้ยังไม่ได้จ่าย${r.x.by ? ` (${r.x.by} แก้เมื่อ ${dayOf(r.x.at)})` : ''}` : r.deal ? ' · ลบรายการนี้แล้ว' : ' · งานนี้ถูกลบแล้ว';
-    return { head: 'ยกเลิกหลังตรวจ' + why, body: `${did} จ่าย ${isoTh(rec.d)} · ตอนนี้ไม่ได้นับเป็นเงินออกแล้ว`, to: '' };
+    const why = r.x ? ` | ตอนนี้ยังไม่ได้จ่าย${r.x.by ? ` (${r.x.by} แก้เมื่อ ${dayOf(r.x.at)})` : ''}` : r.deal ? ' | ลบรายการนี้แล้ว' : ' | งานนี้ถูกลบแล้ว';
+    return { head: 'ยกเลิกหลังตรวจ' + why, body: `${did} จ่าย ${isoTh(rec.d)} | ตอนนี้ไม่ได้นับเป็นเงินออกแล้ว`, to: '' };
   }
   if (r.state === 'back') {
     const to = r.by[0] || r.deal?.resp || '';
-    return { head: `สิ่งที่ต้องแก้ จาก ${who} · ${when}${to ? ' · ส่งถึง ' + to : ''}`, body: rec.note || '', to };
+    return { head: `สิ่งที่ต้องแก้ จาก ${who} | ${when}${to ? ' | ส่งถึง ' + to : ''}`, body: rec.note || '', to };
   }
   if (r.state === 'changed') {
     const x = r.x;
     return {
-      head: 'เปลี่ยนหลังตรวจ' + (x?.by ? ` · ${x.by} แก้เมื่อ ${dayOf(x.at)}` : ''),
-      body: [expChangeWords(r), did + (r.diff && !r.diff.amt ? ' ยอดไม่เปลี่ยน' : '')].filter(Boolean).join(' · '),
+      head: 'เปลี่ยนหลังตรวจ' + (x?.by ? ` | ${x.by} แก้เมื่อ ${dayOf(x.at)}` : ''),
+      body: [expChangeWords(r), did + (r.diff && !r.diff.amt ? ' ยอดไม่เปลี่ยน' : '')].filter(Boolean).join(' | '),
       to: '',
     };
   }
@@ -504,7 +504,7 @@ export function expGuard(before: XRow | null | undefined, next: PayFp | null, cl
     // a new or not yet paid expense paid in a closed month: that month has a line to check again
     if (!next?.d || next.d < since || !closes[next.d.slice(0, 7)]) return null;
     const ym = next.d.slice(0, 7);
-    return { head: `${fmtMoney(next.amt) || '0'} บาท · จ่าย ${isoTh(next.d)}`, body: `เงินนี้จะนับเป็นเงินออกเดือน${ymTh(ym)} · ${closed(ym)} บันทึกได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่` };
+    return { head: `${fmtMoney(next.amt) || '0'} บาท | จ่าย ${isoTh(next.d)}`, body: `เงินนี้จะนับเป็นเงินออกเดือน${ymTh(ym)} | ${closed(ym)} บันทึกได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่` };
   }
   const gone = !next || !next.d;
   if (!gone && sameFp({ amt: paid.fp!.amt, d: paid.fp!.d, f: paid.fp!.f }, next!)) return null;
@@ -513,13 +513,13 @@ export function expGuard(before: XRow | null | undefined, next: PayFp | null, cl
   const c0 = closed(paid.ym), c2 = ym2 && ym2 !== paid.ym ? closed(ym2) : '';
   if (!rec && !c0 && !c2) return null;
   const who = rec?.by || 'บัญชี';
-  const head = `${rec ? `ค่าใช้จ่ายนี้${rec.s === 'ok' ? 'บัญชีตรวจแล้ว' : 'บัญชีส่งกลับแก้ไข'} (${who} ${dayOf(rec.at)}) · ` : ''}${fmtMoney(paid.amt) || '0'} บาท · จ่าย ${isoTh(paid.date)}`;
+  const head = `${rec ? `ค่าใช้จ่ายนี้${rec.s === 'ok' ? 'บัญชีตรวจแล้ว' : 'บัญชีส่งกลับแก้ไข'} (${who} ${dayOf(rec.at)}) | ` : ''}${fmtMoney(paid.amt) || '0'} บาท | จ่าย ${isoTh(paid.date)}`;
   const orphan = rec ? ` และ ${who} จะเห็นรายการเดิมว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือน${ymTh(paid.ym)} จนกว่าจะกดรับทราบ` : '';
   const body = gone
-    ? `ถ้า${verb} ค่าใช้จ่ายนี้จะไม่นับเป็นเงินออกแล้ว${orphan}${c0 ? ` · ${c0} ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด` : ''}`
+    ? `ถ้า${verb} ค่าใช้จ่ายนี้จะไม่นับเป็นเงินออกแล้ว${orphan}${c0 ? ` | ${c0} ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด` : ''}`
     : `ถ้า${verb} ยอด วันที่จ่าย หรือบิล รายการนี้จะกลับเป็น “รอตรวจ”${rec ? ` และ ${who} จะเห็นว่าเปลี่ยนอะไร` : ''}` +
-      (c0 ? ` · ${c0} ${ym2 !== paid.ym ? `ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด และรายการนี้จะไปรอตรวจในเดือน${ymTh(ym2)}` : 'เดือนนั้นจะมีรายการที่ต้องตรวจใหม่'}` : '') +
-      (c2 ? ` · ${c2} เดือนนั้นจะมีรายการที่ต้องตรวจใหม่` : '');
+      (c0 ? ` | ${c0} ${ym2 !== paid.ym ? `ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด และรายการนี้จะไปรอตรวจในเดือน${ymTh(ym2)}` : 'เดือนนั้นจะมีรายการที่ต้องตรวจใหม่'}` : '') +
+      (c2 ? ` | ${c2} เดือนนั้นจะมีรายการที่ต้องตรวจใหม่` : '');
   return { head, body };
 }
 /** What deleting a whole job (or cancelling a joint quotation with its expenses) does to accounting's check of
@@ -552,7 +552,7 @@ export function expBackBell(s: SalesState, checks: Record<string, PayCheck>, sin
     key: 'x:' + r.key,
     kind: 'xchk',
     title: r.deal?.client || '',
-    sub: [rowWhat(r), fmtMoney(r.amt) + ' บาท', `${r.rec?.by || 'บัญชี'} ส่งกลับให้แก้${r.rec?.note ? ': ' + (r.rec.note.length > 60 ? r.rec.note.slice(0, 59) + '…' : r.rec.note) : ''}`].join(' · '),
+    sub: [rowWhat(r), fmtMoney(r.amt) + ' บาท', `${r.rec?.by || 'บัญชี'} ส่งกลับให้แก้${r.rec?.note ? ': ' + (r.rec.note.length > 60 ? r.rec.note.slice(0, 59) + '…' : r.rec.note) : ''}`].join(' | '),
     right: { text: QT_WORD.back, chip: '' },
     count: true,
     go: { deal: r.dealId },
@@ -561,11 +561,11 @@ export function expBackBell(s: SalesState, checks: Record<string, PayCheck>, sin
 
 // ------------------------------------------------------------------ the Excel sheets of money out
 
-/** The money status of an out row: จ่ายแล้ว · ค้างจ่าย · ยกเลิกหลังตรวจ. */
+/** The money status of an out row: จ่ายแล้ว | ค้างจ่าย | ยกเลิกหลังตรวจ. */
 export const xMoneyWord = (r: Pick<XRow, 'kind'>) => (r.kind === 'got' ? 'จ่ายแล้ว' : r.kind === 'orphan' ? 'ยกเลิกหลังตรวจ' : 'ค้างจ่าย');
 /** The check in the file: as on screen; changed says so; an orphan is not counted. */
 export function xCheckWord(r: Pick<XRow, 'kind' | 'state'>): string {
-  if (r.kind === 'orphan') return `${QT_WORD[r.state as PaySt] || ''} · ยกเลิกหลังตรวจ ไม่นับในยอด`;
+  if (r.kind === 'orphan') return `${QT_WORD[r.state as PaySt] || ''} | ยกเลิกหลังตรวจ ไม่นับในยอด`;
   if (r.kind !== 'got') return '';
   if (r.state === 'none') return 'ก่อนเริ่มตรวจ';
   if (r.state === 'changed') return 'รอตรวจ (เปลี่ยนหลังตรวจ)';
@@ -587,7 +587,7 @@ export function expSheets(rows: XRow[], months: MonthRow[], owed: boolean, qtNo:
   const head = ['เดือน', 'ลูกค้า', 'เลขใบเสนอราคา', 'หมวดค่าใช้จ่าย', 'รายละเอียด', 'ยอด (บาท)', 'วันที่บิล', 'วันที่จ่าย', 'สถานะเงิน', 'บิล / ใบเสร็จ', 'บันทึกโดย', 'บัญชีตรวจ', 'ผู้ตรวจ', 'วันที่ตรวจ', 'ข้อความส่งกลับแก้ไข', 'บริการ'];
   const line = (r: XRow): XCell[] => {
     const x = r.x, held = r.kind === 'orphan' || r.state === 'ok' || r.state === 'back';
-    const client = r.deal ? r.deal.client + (x?.joint ? ` (${x.joint.role === 'header' ? `ใบเสนอราคาร่วม ${x.joint.members} บริษัท${x.joint.part ? ` · ส่วนของ ${x.joint.part} บริษัท` : ''}` : 'บริษัทในใบเสนอราคาร่วม'})` : '') : 'งานที่ถูกลบ';
+    const client = r.deal ? r.deal.client + (x?.joint ? ` (${x.joint.role === 'header' ? `ใบเสนอราคาร่วม ${x.joint.members} บริษัท${x.joint.part ? ` | ส่วนของ ${x.joint.part} บริษัท` : ''}` : 'บริษัทในใบเสนอราคาร่วม'})` : '') : 'งานที่ถูกลบ';
     return [
       ymTh(r.ym, true), client, r.deal ? qtNo(r.deal) : '', x ? x.c || NO_CAT : '', x?.n || '',
       r.amt, dateCell(x?.bill || ''), r.kind === 'orphan' ? dateCell(r.rec!.d) : dateCell(x?.paid || ''), xMoneyWord(r), r.kind === 'orphan' ? '' : billWord(x), r.by.join(', '),
@@ -596,7 +596,7 @@ export function expSheets(rows: XRow[], months: MonthRow[], owed: boolean, qtNo:
   };
   const inOf = (ym: string) => inMonths?.find((m) => m.ym === ym)?.sum.got;
   const sumHead = ['เดือน', 'จ่ายแล้ว (บาท)', 'ค้างจ่าย (บาท)', ...(inMonths ? ['เงินเข้าแล้ว (บาท)', 'คงเหลือสุทธิ (บาท)'] : []), 'รายการจ่ายแล้ว', 'บัญชีตรวจแล้ว (รายการ)', 'บัญชีตรวจแล้ว (บาท)', 'รอตรวจ (รายการ)', 'ส่งกลับแก้ไข (รายการ)', 'ยกเลิกหลังตรวจ (รายการ)', 'ปิดเดือนเงินออก', 'ปิดโดย', 'วันที่ปิด'];
-  const closeWord = (m: MonthRow) => (m.state === 'closed' ? 'ปิดแล้ว' + (m.drift?.flagged ? ' · มีรายการเปลี่ยนหลังปิด' : '') : 'ยังไม่ปิด');
+  const closeWord = (m: MonthRow) => (m.state === 'closed' ? 'ปิดแล้ว' + (m.drift?.flagged ? ' | มีรายการเปลี่ยนหลังปิด' : '') : 'ยังไม่ปิด');
   const sumLine = (label: string, c: ChkSum, got: number | undefined, m: MonthRow | null): XCell[] => [
     label, c.got, c.owed, ...(inMonths ? [got ?? 0, r2((got ?? 0) - c.got)] : []), c.gotN, c.ok, c.okAmt, c.wait + c.changed, c.back, c.orphans,
     m ? closeWord(m) : '', m?.close?.by || '', m?.close ? dateCell(localDay(m.close.at)) : null,
@@ -607,7 +607,7 @@ export function expSheets(rows: XRow[], months: MonthRow[], owed: boolean, qtNo:
     const got = inMonths ? r2(months.reduce((a, m) => a + (inOf(m.ym) || 0), 0)) : undefined;
     sums.push(sumLine('รวมปี ' + (+months[0].ym.slice(0, 4) + 543), all, got, null));
   }
-  if (filter) sums.push([], ['ตัวกรอง', `เฉพาะ ${filter} · คอลัมน์ปิดเดือนเป็นของทั้งเดือน`]);
+  if (filter) sums.push([], ['ตัวกรอง', `เฉพาะ ${filter} | คอลัมน์ปิดเดือนเป็นของทั้งเดือน`]);
   return [
     { name: 'เงินออก', head, rows: ls.map(line), widths: [11, 34, 16, 20, 30, 14, 12, 12, 14, 24, 14, 30, 10, 12, 40, 16] },
     { name: 'สรุปเงินออก', head: sumHead, rows: sums, widths: [16, 14, 14, ...(inMonths ? [16, 16] : []), 14, 18, 18, 14, 16, 18, 22, 10, 12] },
@@ -637,7 +637,7 @@ const undatedOut = (X: Pick<ExpYear, 'undated'>) => {
 };
 /** A joint quotation's expense in the CSV's client cell. */
 const expClient = (x: ExpLine) =>
-  x.deal.client + (x.joint ? (x.joint.role === 'header' ? ` (ใบเสนอราคาร่วม ${x.joint.members} บริษัท${x.joint.part ? ` · ส่วนของ ${x.joint.part} บริษัท` : ''})` : ' (บริษัทในใบเสนอราคาร่วม)') : '');
+  x.deal.client + (x.joint ? (x.joint.role === 'header' ? ` (ใบเสนอราคาร่วม ${x.joint.members} บริษัท${x.joint.part ? ` | ส่วนของ ${x.joint.part} บริษัท` : ''})` : ' (บริษัทในใบเสนอราคาร่วม)') : '');
 /**
  * The money-out rows of the Cashflow file of a year (Excel opens it). `lines`: one row per expense, paid on
  * the paid date, unpaid on the bill date, the bills with no date last (`undated`). `month` / `quarter`: the

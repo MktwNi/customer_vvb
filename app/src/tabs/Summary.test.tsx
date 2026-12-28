@@ -147,7 +147,7 @@ describe('the page with synthetic data for the week', () => {
     expect(page).toContain('สูงกว่าช่วงก่อน 500% (จาก 1 ครั้ง)');
     expect(page).toContain('>3<small>บริษัท</small>');
     expect(page).toContain('>2<small>รายการ</small>');
-    expect(page).toContain('เกินกำหนด 1</span> · วันนี้ 1');
+    expect(page).toContain('เกินกำหนด 1</span> | วันนี้ 1');
   });
 
   it('the channels in the app\'s order, each one\'s count and share in a column of its own that says what it is', () => {
@@ -185,10 +185,10 @@ describe('the page with synthetic data for the week', () => {
 
   it('the won total: one job, its forecast in money, and the funnel by its own labels', () => {
     expect(page).toContain('มูลค่า Forecast 250,000 บาท');
-    expect(page).toContain('ได้งานในช่วงที่เลือก 1 งาน · ทำงานให้ 1 บริษัท');
-    expect(page).toContain('ปิดงานในช่วงที่เลือกทั้งหมด 2 งาน · ไม่ได้งาน 1 บริษัท'); // the lost figure counts companies, as the ปิดงาน line does
+    expect(page).toContain('ได้งานในช่วงที่เลือก 1 งาน | ทำงานให้ 1 บริษัท');
+    expect(page).toContain('ปิดงานในช่วงที่เลือกทั้งหมด 2 งาน | ไม่ได้งาน 1 บริษัท'); // the lost figure counts companies, as the ปิดงาน line does
     for (const label of ['ติดต่อประสานงาน', 'ส่งใบเสนอราคา', 'ติดตามผล', 'ได้งาน']) expect(page).toContain(label);
-    expect(page).toContain('ทั้งปี 2569 · ไม่ตามช่วงเวลา');
+    expect(page).toContain('ทั้งปี 2569 | ไม่ตามช่วงเวลา');
   });
 
   it('the recent contacts name the company, its channel and its result (— when none)', () => {

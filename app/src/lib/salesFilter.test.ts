@@ -63,7 +63,7 @@ describe('the date filter, basis by basis', () => {
     // a call planned for tomorrow is not a contact yet
     expect(dateMatch(S, p, R('2026-10-13'), 'contact', T)).toBeNull();
     expect(dateMatch(S, b, R('2026-10-04'), 'contact', T)).toMatchObject({ d: '2026-10-04', what: 'CONTACT' }); // CALL1 read into CONTACT
-    expect(dateMatch(S, c, R('2026-10-01', '2026-10-05'), 'contact', T)).toMatchObject({ d: '2026-10-05', what: 'นัดพบ · QUOTATION' });
+    expect(dateMatch(S, c, R('2026-10-01', '2026-10-05'), 'contact', T)).toMatchObject({ d: '2026-10-05', what: 'นัดพบ | QUOTATION' });
     expect(dateMatch(S, a, R('2026-10-03', '2026-10-09'), 'contact', T)?.what).toBe('วันที่ติดต่อ');
     expect(dateMatch(S, a, R('2026-09-01', '2026-10-02'), 'contact', T)).toBeNull();
   });
@@ -87,7 +87,7 @@ describe('the date filter, basis by basis', () => {
     const S = state([x, y, z], { ...wonSteps('x'), ...wonSteps('y'), ...wonSteps('z'), 'y/PAY1': '2026-10-11', 'z/PAY1': '2026-10-13' });
     S.pays['x/PAY1'] = L({ amt: 50000, due: '2026-10-01', rcv: '2026-10-05', got: 50000 });
     S.pays['x/PAY2'] = L({ amt: 50000, due: '2026-11-01' });
-    expect(dateMatch(S, x, R('2026-10-01', '2026-10-31'), 'paid', T)).toMatchObject({ d: '2026-10-05', what: 'PAY1 · 50,000', amt: 50000, tone: 'ok' });
+    expect(dateMatch(S, x, R('2026-10-01', '2026-10-31'), 'paid', T)).toMatchObject({ d: '2026-10-05', what: 'PAY1 | 50,000', amt: 50000, tone: 'ok' });
     expect(dateMatch(S, y, R('2026-10-11'), 'paid', T)).toMatchObject({ what: 'PAY' }); // a single installment: PAY
     expect(dateMatch(S, z, R('2026-10-01', '2026-10-31'), 'paid', T)).toBeNull(); // dated tomorrow: planned, not paid
   });
@@ -100,9 +100,9 @@ describe('the date filter, basis by basis', () => {
     S.pays['l/PAY1'] = L({ amt: 10000, due: '2026-10-10' });
     const oct = R('2026-10-01', '2026-10-31');
     const m = dateMatch(S, x, oct, 'due', T)!;
-    expect(m).toMatchObject({ d: '2026-10-05', what: 'PAY2 · 40,000', owed: true, tone: 'bad' });
+    expect(m).toMatchObject({ d: '2026-10-05', what: 'PAY2 | 40,000', owed: true, tone: 'bad' });
     expect(basisDates(S, x, 'due', T).find((b) => b.d === '2026-10-02')).toMatchObject({ tone: 'ok', owed: false });
-    expect(dateMatch(S, x, R('2026-10-02'), 'due', T)).toMatchObject({ what: 'PAY1 · 30,000', tone: 'ok' });
+    expect(dateMatch(S, x, R('2026-10-02'), 'due', T)).toMatchObject({ what: 'PAY1 | 30,000', tone: 'ok' });
     expect(dateMatch(S, lost, oct, 'due', T)).toBeNull();
     expect(owedIn(S, [x, lost], oct, T)).toBe(90000);
     expect(owedIn(S, [x], R('2026-10-15', '2026-10-31'), T)).toBe(50000);

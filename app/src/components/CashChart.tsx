@@ -31,8 +31,8 @@ const OUT_PARTS: { k: keyof OutSum; cls: string; label: string }[] = [
 ];
 const outTotal = (o: OutSum | undefined) => (o ? o.paid + o.unpaid : 0);
 
-/** What a slot is called: "ตุลาคม 2569" / "ไตรมาส 4 · ต.ค.–ธ.ค. 2569". */
-export const slotName = (mode: 'm' | 'q', i: number, year: string) => (mode === 'm' ? `${MONTHS_TH[i]} ${year}` : `ไตรมาส ${i + 1} · ${Q_TH[i]} ${year}`);
+/** What a slot is called: "ตุลาคม 2569" / "ไตรมาส 4 | ต.ค.–ธ.ค. 2569". */
+export const slotName = (mode: 'm' | 'q', i: number, year: string) => (mode === 'm' ? `${MONTHS_TH[i]} ${year}` : `ไตรมาส ${i + 1} | ${Q_TH[i]} ${year}`);
 const H = 178, BASE = 206; // px of the axis top, and of the base line from the top of the plot
 
 /**
@@ -45,8 +45,8 @@ export function CashChart({ data, mode, year, now, pick, onPick, phone, out }: {
   const [tip, setTip] = useState<number | null>(null);
   if (out && out.some((o) => outTotal(o) > 0)) return <InOutChart data={data} out={out} mode={mode} year={year} now={now} pick={pick} onPick={onPick} phone={phone} />;
   const max = Math.max(0, ...data.map(cashTotal));
-  const words = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' · ');
-  const label = (c: CashSum, i: number) => `${slotName(mode, i, year)}: ${cashTotal(c) ? `รวม ${fmtMoney(cashTotal(c))} บาท · ${words(c)}` : 'ไม่มีเงินเข้า'}`;
+  const words = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' | ');
+  const label = (c: CashSum, i: number) => `${slotName(mode, i, year)}: ${cashTotal(c) ? `รวม ${fmtMoney(cashTotal(c))} บาท | ${words(c)}` : 'ไม่มีเงินเข้า'}`;
   const toggle = (i: number) => onPick(pick === i ? null : i);
   if (phone)
     return (
@@ -105,7 +105,7 @@ export function CashChart({ data, mode, year, now, pick, onPick, phone, out }: {
                   <span className="cf-tip-t">{slotName(mode, i, year)}</span>
                   {PARTS.map((p) => c[p.k] ? <span key={p.k} className="cf-tip-r"><i className={'cf-sw ' + p.k} />{p.label}<b>{fmtMoney(c[p.k])}</b></span> : null)}
                   <span className="cf-tip-r sum">รวม<b>{fmtMoney(t)}</b></span>
-                  <small>{c.n} รายการ · กดเพื่อดูเฉพาะช่วงนี้</small>
+                  <small>{c.n} รายการ | กดเพื่อดูเฉพาะช่วงนี้</small>
                 </div>
               )}
             </div>
@@ -140,10 +140,10 @@ const OUT_MAX = 110, OUT_LAB = 24; // px the money out may take under the base l
 function InOutChart({ data, out, mode, year, now, pick, onPick, phone }: { data: CashSum[]; out: OutSum[]; mode: 'm' | 'q'; year: string; now: number; pick: number | null; onPick: (i: number | null) => void; phone: boolean }) {
   const [tip, setTip] = useState<number | null>(null);
   const maxIn = Math.max(0, ...data.map(cashTotal)), maxOut = Math.max(0, ...out.map(outTotal));
-  const inWords = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' · ');
-  const outWords = (o: OutSum) => OUT_PARTS.filter((p) => o[p.k]).map((p) => `${p.label} ${fmtMoney(o[p.k])}`).join(' · ');
+  const inWords = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' | ');
+  const outWords = (o: OutSum) => OUT_PARTS.filter((p) => o[p.k]).map((p) => `${p.label} ${fmtMoney(o[p.k])}`).join(' | ');
   const label = (c: CashSum, o: OutSum, i: number) =>
-    `${slotName(mode, i, year)}: ${cashTotal(c) ? `เงินเข้า ${fmtMoney(cashTotal(c))} บาท · ${inWords(c)}` : 'ไม่มีเงินเข้า'} · ${outTotal(o) ? `เงินออก ${fmtMoney(outTotal(o))} บาท · ${outWords(o)}` : 'ไม่มีเงินออก'}`;
+    `${slotName(mode, i, year)}: ${cashTotal(c) ? `เงินเข้า ${fmtMoney(cashTotal(c))} บาท | ${inWords(c)}` : 'ไม่มีเงินเข้า'} | ${outTotal(o) ? `เงินออก ${fmtMoney(outTotal(o))} บาท | ${outWords(o)}` : 'ไม่มีเงินออก'}`;
   const toggle = (i: number) => onPick(pick === i ? null : i);
   const name = mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน ปี ' : 'เงินเข้าและเงินออกรายไตรมาส ปี ';
   if (phone) {
@@ -239,7 +239,7 @@ function InOutChart({ data, out, mode, year, now, pick, onPick, phone }: { data:
                   <span className="cf-tip-r sum">เงินเข้ารวม<b>{fmtMoney(t)}</b></span>
                   {OUT_PARTS.map((p) => o[p.k] ? <span key={p.k} className="cf-tip-r"><i className={'cf-sw ' + p.cls} />{p.label}<b>{fmtMoney(o[p.k])}</b></span> : null)}
                   {c.got > 0 || o.paid > 0 ? <span className="cf-tip-r sum">คงเหลือสุทธิ<b>{fmtMoney(net.net) || '0'}</b></span> : null}
-                  <small>คงเหลือ = รับแล้ว − จ่ายแล้ว · ค้างจ่ายยังไม่หัก · กดเพื่อดูเฉพาะช่วงนี้</small>
+                  <small>คงเหลือ = รับแล้ว − จ่ายแล้ว | ค้างจ่ายยังไม่หัก | กดเพื่อดูเฉพาะช่วงนี้</small>
                 </div>
               )}
             </div>

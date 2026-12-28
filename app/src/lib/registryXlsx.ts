@@ -13,6 +13,7 @@ import { CCOLS, fixName } from './core';
 import { gccCode } from './format';
 import type { XCell, XSheet } from './xlsx';
 import { normOrg, provName } from './tgoSync';
+import { SAVED_SEP } from './sep';
 import { reviewIdOf } from './sheetReview';
 
 export const SHEET = 'ใบรับรอง CFO';
@@ -111,7 +112,7 @@ export const IMPORT_TAG = 'นำเข้าจากไฟล์ ';
 export const sheetNoteOf = (note: string): string => {
   const t = String(note || '').trim();
   const i = t.lastIndexOf(IMPORT_TAG);
-  if (i >= 0) return t.slice(0, i).replace(/ \u00b7 $/, '').trim(); // (a saved note joins its parts with a dot)
+  if (i >= 0) return t.slice(0, i).replace(new RegExp(SAVED_SEP + '$'), '').trim();
   return /^ดึงจาก/.test(t) ? '' : t;
 };
 const txtOf = (s: string) => s.replace(/\s+/g, ' ').trim();

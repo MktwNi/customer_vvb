@@ -91,7 +91,7 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
   const { from: s0, to: s1 } = planSpan(plan);
   const days = Math.max(1, (Date.parse(s1) - Date.parse(s0)) / 864e5 + 1);
   const at = (iso: string) => `${((Date.parse(iso) - Date.parse(s0)) / 864e5 / days) * 100}%`;
-  const name = client.trim() ? `${shortName(client.trim())} · ${t.code}` : '';
+  const name = client.trim() ? `${shortName(client.trim())} | ${t.code}` : '';
   const make = () => {
     const rec = e.addProject({ name, client, gid, deal: from, owner, tpl, start, budget: Number(budget) || 0, team: crew });
     if (rec) onMade(rec.id);
@@ -124,7 +124,7 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
               <label key={x.id} className={'cn-card' + (tpl === x.id ? ' on' : '')}>
                 <input type="radio" name="cn-tpl" checked={tpl === x.id} onChange={() => setTpl(x.id)} />
                 <b>{x.code}</b>
-                <span>{fmtN(x.phases)} ช่วง · {fmtN(x.tasks)} งาน</span>
+                <span>{fmtN(x.phases)} ช่วง | {fmtN(x.tasks)} งาน</span>
                 <small>{x.flow}</small>
               </label>
             ))}

@@ -7,7 +7,6 @@ import { useSalesActs } from '../components/SalesToast';
 import { CST } from '../lib/constants';
 import { fmtN, isoTh, todayISO } from '../lib/format';
 import { beYear, dealSteps, jobServices, withActIndex, type Deal } from '../lib/sales';
-import { nextStepView } from '../lib/salesUi';
 import { MiniTrack } from '../components/StageTrack';
 import { JobSvc } from '../components/SvcChips';
 import { LOCAL_ONLY, NOT_IN_TRACKER, apptLine, apptWhen, followContact, followContactWords, followCounts, followFilter, followIdsOf, followMeta, followQOf, followRows, followSelKey, type FollowRow } from '../lib/follow';
@@ -170,7 +169,7 @@ export function FollowList() {
       <div className="fw-head" id="track-watch">
       <PageHead
         title="บริษัทที่ติดตาม"
-        sub={`${rows.length ? fmtN(rows.length) + ' บริษัท · ' : ''}${team ? 'รายชื่อเดียวกันทั้งทีม' + (localN ? ` ยกเว้น ${fmtN(localN)} บริษัทที่${LOCAL_ONLY}` : '') : 'บันทึกในเครื่องนี้'}`}
+        sub={`${rows.length ? fmtN(rows.length) + ' บริษัท | ' : ''}${team ? 'รายชื่อเดียวกันทั้งทีม' + (localN ? ` ยกเว้น ${fmtN(localN)} บริษัทที่${LOCAL_ONLY}` : '') : 'บันทึกในเครื่องนี้'}`}
         right={rows.length > 0 && pageActs ? (
           <div className="fw-pacts">
             {canSend && notIn.length > 0 && (
@@ -238,7 +237,7 @@ export function FollowList() {
             </div>
             <div className="fw-th thead" style={{ gridTemplateColumns: cols }} aria-hidden="true">
               <span className="fw-hd-who">{canPick && <span className="fw-hd-pk" />}<span>บริษัท</span></span>
-              <span>CFO · GI</span>
+              <span>CFO | GI</span>
               {seeSales && <span>Sales Tracker ปี {year}</span>}
               <span>นัดถัดไป</span>
               <span>ผู้รับผิดชอบ</span>
@@ -259,7 +258,7 @@ export function FollowList() {
                       </span>
                     </button>
                   </span>
-                  <Cell label="CFO · GI">
+                  <Cell label="CFO | GI">
                     {cfoStatus(r.cfoSt)}
                     <CertLine r={r} />
                   </Cell>
@@ -271,7 +270,7 @@ export function FollowList() {
                         <span className="fw-st">
                           <span>
                             <JobSvc svc={jobServices(e.sales, r.deal)} none={r.jobs > 1} /> {r.status}
-                            {r.jobs > 1 && <span className="t-sec">{` · อีก ${fmtN(r.jobs - 1)} งาน`}</span>}
+                            {r.jobs > 1 && <span className="t-sec">{` | อีก ${fmtN(r.jobs - 1)} งาน`}</span>}
                           </span>
                           <FollowTrack d={r.deal} />
                         </span>
@@ -330,9 +329,9 @@ function Cell({ label, children }: { label: string; children: ReactNode }) {
 /** The CFO's days or date, then the GI level in force (amber while it is about to end). */
 function CertLine({ r }: { r: FollowRow }) {
   const c = r.c;
-  const cfo = c.cfoSt === 'soon' ? `เหลือ ${fmtN(c.days)} วัน · ${isoTh(c.cfoEx)}` : c.cfoSt === 'expired' ? `หมด ${isoTh(c.cfoEx)}` : c.cfoSt === 'active' ? `ถึง ${isoTh(c.cfoEx)}` : '';
+  const cfo = c.cfoSt === 'soon' ? `เหลือ ${fmtN(c.days)} วัน | ${isoTh(c.cfoEx)}` : c.cfoSt === 'expired' ? `หมด ${isoTh(c.cfoEx)}` : c.cfoSt === 'active' ? `ถึง ${isoTh(c.cfoEx)}` : '';
   const gi = c.giLive
-    ? `GI ระดับ ${c.giLive}${r.giSoon && r.giDays != null ? ` · เหลือ ${fmtN(r.giDays)} วัน` : c.giUntil ? ` · ถึง ${isoTh(c.giUntil)}` : ''}`
+    ? `GI ระดับ ${c.giLive}${r.giSoon && r.giDays != null ? ` | เหลือ ${fmtN(r.giDays)} วัน` : c.giUntil ? ` | ถึง ${isoTh(c.giUntil)}` : ''}`
     : c.giMax ? `GI เคยได้ระดับ ${c.giMax}` : '';
   return (
     <>
@@ -342,12 +341,12 @@ function CertLine({ r }: { r: FollowRow }) {
   );
 }
 
-/** "โทร · 14 ต.ค. 2569 10:00", the day and time kept on one line. */
+/** "โทร | 14 ต.ค. 2569 10:00", the day and time kept on one line. */
 function Appt({ t }: { t: Task }) {
-  const [type, ...rest] = apptLine(t).split(' · ');
+  const [type, ...rest] = apptLine(t).split(' | ');
   return (
     <span>
-      {type} · <span className="fw-nw">{rest.join(' · ')}</span>
+      {type} <span className="fw-nw">{rest.join(' | ')}</span>
     </span>
   );
 }
@@ -359,13 +358,12 @@ function When({ date, today }: { date: string; today: string }) {
 
 /**
  * How far the job has gone, under its status words (owner, Nov 2569: option B of the ติดตาม status line): the
- * Sales Tracker table's thin step line and "2/5" (components/StageTrack MiniTrack), red when the next step is late.
+ * Sales Tracker table's line and "2/5" (components/StageTrack MiniTrack).
  */
 function FollowTrack({ d }: { d: Deal }) {
   const { engine: e } = useApp();
   const today = todayISO();
   const t = dealSteps(e.sales, d, today);
-  const late = nextStepView(e.sales, d, today, t).tone === 'late';
-  return <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} late={late} />;
+  return <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />;
 }
 

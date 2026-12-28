@@ -206,11 +206,11 @@ describe('one job\'s money', () => {
     expect(jobIncome(s, s.deals.p1, T)).toEqual({ inc: 50000, fc: 100000 });
     s.exp = { 'p1/e1': X({ amt: 30000, paid: '2026-10-07' }), 'p1/e2': X({ amt: 5000 }), 'n1/e3': X({ amt: 999 }) };
     const j = jobSum(s, s.deals.p1, T);
-    // "เงินเข้า 50,000 · จ่ายแล้ว 30,000 · คงเหลือ 20,000 (40%)", "ค้างจ่ายอีก 5,000 · ถ้าจ่ายครบ คงเหลือ 15,000 (30%)"
+    // "เงินเข้า 50,000 | จ่ายแล้ว 30,000 | คงเหลือ 20,000 (40%)", "ค้างจ่ายอีก 5,000 | ถ้าจ่ายครบ คงเหลือ 15,000 (30%)"
     expect(j).toMatchObject({ inc: 50000, fc: 100000, left: 20000, pct: 40, after: 15000, afterPct: 30, fcLeft: 65000, fcPct: 65, members: [], head: null });
     expect(j.t).toEqual({ out: 35000, paid: 30000, unpaid: 5000, n: 2, nUnpaid: 1 });
     expect(j.own).toEqual(j.t);
-    // all paid: the owner's line as it is, "เงินเข้า 50,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 15,000 (30%)"
+    // all paid: the owner's line as it is, "เงินเข้า 50,000 | ค่าใช้จ่าย 35,000 | คงเหลือ 15,000 (30%)"
     s.exp['p1/e2'] = X({ amt: 5000, paid: '2026-10-08' });
     expect(jobSum(s, s.deals.p1, T)).toMatchObject({ left: 15000, pct: 30, after: 15000, afterPct: 30 });
     // not won: nothing received yet (nothing paid either), the Forecast line still says what would be left

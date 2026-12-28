@@ -19,7 +19,7 @@ import { jobWord } from './DealSvc';
 /** The บริการ picker's line under it: one job carries what one quotation offers. */
 const SVC_HINT = 'เลือกได้หลายบริการ ถ้าเสนอในใบเสนอราคาเดียวกัน ถ้าแยกใบ ส่งทีละบริการ';
 const SVC_HINT_ADD = 'เลือกได้หลายบริการ ถ้าเสนอในใบเสนอราคาเดียวกัน';
-const SVC_HINT_NONE = 'ยังไม่ได้เลือก บริษัทที่มีงานปีนี้แล้วจะไม่ถูกติ๊กไว้ เพราะยังแยกไม่ได้ว่าเป็นงานใหม่หรือไม่ · เลือกบริการภายหลังได้ที่หน้ารายละเอียดของงาน';
+const SVC_HINT_NONE = 'ยังไม่ได้เลือก บริษัทที่มีงานปีนี้แล้วจะไม่ถูกติ๊กไว้ เพราะยังแยกไม่ได้ว่าเป็นงานใหม่หรือไม่ | เลือกบริการภายหลังได้ที่หน้ารายละเอียดของงาน';
 /** The years the dialogs offer: this one, next year, and the one shown. */
 const yearOpts = (year: string) => [...new Set([beYear(), String(+beYear() + 1), year])].sort().map((y) => ({ v: y, label: y }));
 
@@ -125,7 +125,7 @@ export function AddCustomer() {
       takeContact(d.id);
       if (old) {
         const has = jobServices(e.sales, old), miss = svc.filter((x) => !svcCommon([x], has).length);
-        say(`เปิดงาน${has.length ? ' ' + svcText(has) + ' ' : ''}เดิมของบริษัทนี้ปี ${year} ไม่ได้เพิ่มงานใหม่${miss.length ? ` · ${svcText(miss)} ยังไม่อยู่ในงานนี้ เพิ่มได้ที่ “แก้บริการ”` : ''}`, { ms: 8000 });
+        say(`เปิดงาน${has.length ? ' ' + svcText(has) + ' ' : ''}เดิมของบริษัทนี้ปี ${year} ไม่ได้เพิ่มงานใหม่${miss.length ? ` | ${svcText(miss)} ยังไม่อยู่ในงานนี้ เพิ่มได้ที่ “แก้บริการ”` : ''}`, { ms: 8000 });
       }
       set({ addCust: null, deal: d.id, slYear: year });
     } else if (a.link) set({ addCust: null });
@@ -194,18 +194,18 @@ export function AddCustomer() {
                     <div key={c.id} className="ac-sim">
                       <span className="ac-sim-n">
                         <span>
-                          {c.name} <span className="t-meta">· {c.code}{c.jur ? ' · ' + c.jur : ''} · {D.prov[c.prov] || 'ไม่ระบุจังหวัด'}</span>
+                          {c.name} <span className="t-meta">| {c.code}{c.jur ? ' | ' + c.jur : ''} | {D.prov[c.prov] || 'ไม่ระบุจังหวัด'}</span>
                         </span>
                         {jobs.length > 0 && (
                           <span className="sv-sub">
                             มีงานปี {year}:{' '}
                             {list.slice(0, 2).map((d, i) => (
                               <span key={d.id} className="sv-job">
-                                {i > 0 && ' · '}
+                                {i > 0 && ' | '}
                                 <JobSvc svc={jobServices(e.sales, d)} /> {jobWord(e.sales, d)}
                               </span>
                             ))}
-                            {list.length > 2 && ` · อีก ${fmtN(list.length - 2)} งาน`}
+                            {list.length > 2 && ` | อีก ${fmtN(list.length - 2)} งาน`}
                           </span>
                         )}
                         {line && <span className="sv-sub t-sec">{line}</span>}
@@ -381,7 +381,7 @@ export function SendToTracker() {
           <span className="sv-sub">{`มีงานปี ${year} แล้ว ${fmtN(r.jobs.length)} งาน`}</span>
           {list.slice(0, 3).map((d) => (
             <span key={d.id} className="sv-sub sv-job1">
-              <JobSvc svc={jobServices(S, d)} /> {jobWord(S, d)} ·{' '}
+              <JobSvc svc={jobServices(S, d)} /> {jobWord(S, d)} |{' '}
               <button type="button" className="lnk" onClick={() => openJob(d.id)}>เปิดงานนี้</button>
             </span>
           ))}
@@ -395,11 +395,11 @@ export function SendToTracker() {
         มีงานปี {year}:{' '}
         {list.slice(0, 2).map((d, i) => (
           <span key={d.id} className="sv-job">
-            {i > 0 && ' · '}
+            {i > 0 && ' | '}
             <JobSvc svc={jobServices(S, d)} /> {jobWord(S, d)}
           </span>
         ))}
-        {list.length > 2 && ` · อีก ${fmtN(list.length - 2)} งาน`}
+        {list.length > 2 && ` | อีก ${fmtN(list.length - 2)} งาน`}
       </span>
     );
   };
@@ -410,10 +410,10 @@ export function SendToTracker() {
     bare ? `งานเดิมของ ${fmtN(bare)} บริษัทยังไม่ระบุบริการ ติ๊กไว้เป็นงานใหม่ ตรวจก่อนส่ง` : '',
     // the first TRACKER_MAX of the followed companies (บริษัทที่ติดตาม's ส่งเข้า Sales Tracker ทั้งหมด)
     ui.sendMore > 0 ? followedMoreWord(ui.sendMore) : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
   return (
     <Modal title="ส่งเข้า Sales Tracker" onClose={close} width={560}>
-      {ro ? <Notice kind="info">{RO_NOTE}</Notice> : <span className="t-sec">ชื่อบริษัท เบอร์ อีเมล และผู้รับผิดชอบจะถูกกรอกให้อัตโนมัติ · {from ? `ผู้ติดต่อของดีลคือ ${from.name}` : <>บริษัทที่มีผู้ติดต่อในรายชื่อคนเดียว จะใช้คนนั้นเป็นผู้ติดต่อ<span className="dc-nw">ของดีล</span></>}</span>}
+      {ro ? <Notice kind="info">{RO_NOTE}</Notice> : <span className="t-sec">ชื่อบริษัท เบอร์ อีเมล และผู้รับผิดชอบจะถูกกรอกให้อัตโนมัติ | {from ? `ผู้ติดต่อของดีลคือ ${from.name}` : <>บริษัทที่มีผู้ติดต่อในรายชื่อคนเดียว จะใช้คนนั้นเป็นผู้ติดต่อ<span className="dc-nw">ของดีล</span></>}</span>}
       {/* many at once: how many rows the team's table gets, before sending */}
       {!ro && (over ? <Notice kind="warn">{trackerCapWord(toAdd, team)}</Notice> : toAdd > BIG && <Notice kind="warn">{trackerWarn(toAdd, year, team)}</Notice>)}
       <ReadOnly ro={ro} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>

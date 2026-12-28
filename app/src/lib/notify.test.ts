@@ -109,8 +109,8 @@ describe('what the script and the team say', () => {
       em: 'mew@example.com', ok: true, on: { qt: false, res: true, dg: true, pre: false }, t: '08:00', sc: 'mine',
     });
     expect(parseMyNotify({ t: '07:45' }, true)).toMatchObject({ t: '07:30', sc: 'team', ok: false });
-    expect(wantsLine(parseMyNotify({ on: { qt: 1, res: 0, dg: 1 }, sc: 'team' })!, true)).toBe('รอตรวจ · สรุปทั้งทีม');
-    expect(wantsLine(parseMyNotify({ on: { qt: 1, res: 1, dg: 1 }, sc: 'mine' })!, false)).toBe('ผลตรวจ · สรุป');
+    expect(wantsLine(parseMyNotify({ on: { qt: 1, res: 0, dg: 1 }, sc: 'team' })!, true)).toBe('รอตรวจ | สรุปทั้งทีม');
+    expect(wantsLine(parseMyNotify({ on: { qt: 1, res: 1, dg: 1 }, sc: 'mine' })!, false)).toBe('ผลตรวจ | สรุป');
     expect(wantsLine(parseMyNotify({ on: { qt: 0, res: 0, dg: 0, pre: 0 } })!, true)).toBe('ปิดอีเมลทั้งหมด');
   });
 
@@ -188,23 +188,23 @@ describe('the bell', () => {
     expect(r.count).toBe(7);
     const [chk, own, pay, appt] = r.groups;
     // their own (q4) waits for another checker: shown, not counted (nothing heard about it in this browser)
-    expect(own.rows).toMatchObject([{ key: 'w:q4', sub: 'QT-q4 · รอผู้ตรวจ', right: { text: 'รอตรวจ', chip: '' }, count: false, go: { deal: 'dE', doc: 'q4' } }]);
+    expect(own.rows).toMatchObject([{ key: 'w:q4', sub: 'QT-q4 | รอผู้ตรวจ', right: { text: 'รอตรวจ', chip: '' }, count: false, go: { deal: 'dE', doc: 'q4' } }]);
     expect(chk.rows.map((x) => x.go)).toEqual([{ deal: 'dA', doc: 'q1' }, { deal: 'dB', doc: 'q2' }]);
-    expect(chk.rows[0]).toMatchObject({ title: 'บริษัท ดูราฟลอร์ จำกัด', sub: 'QT-q1 · 101,650 บาท · เอก แนบ' });
+    expect(chk.rows[0]).toMatchObject({ title: 'บริษัท ดูราฟลอร์ จำกัด', sub: 'QT-q1 | 101,650 บาท | เอก แนบ' });
     expect(chk.rows[0].right.text).toMatch(/^วันนี้ \d\d:\d\d$/);
     expect(chk.rows[1].right).toEqual({ text: dmTh('2026-10-10') });
     expect(pay.rows.map((x) => [x.title, x.right])).toEqual([
       ['บริษัท ไทยออยล์ เอนเนอร์ยี่ จำกัด', { text: 'เลยกำหนด 4 วัน', chip: 'bad' }],
       ['บริษัท เบทาโกร ฟู้ด จำกัด', { text: 'ถึงกำหนด 3 วัน', chip: 'warn' }],
     ]);
-    expect(pay.rows[0].sub).toBe(`PAY · 80,250 บาท · ครบกำหนด ${dmTh('2026-10-08')} · เอก`); // a plan of one installment: PAY
+    expect(pay.rows[0].sub).toBe(`PAY | 80,250 บาท | ครบกำหนด ${dmTh('2026-10-08')} | เอก`); // a plan of one installment: PAY
     expect(appt.rows.map((x) => [x.title, x.right, x.go.day])).toEqual([
       ['ฝาจีบ', { text: 'เกินกำหนด 4 วัน', chip: 'bad' }, '2026-10-08'],
       ['บริษัท ซากิโนมิยะ ประเทศไทย จำกัด', { text: 'เกินกำหนด 3 วัน', chip: 'bad' }, '2026-10-09'],
       ['บริษัท ซากิโนมิยะ ประเทศไทย จำกัด', { text: 'วันนี้' }, TODAY],
     ]);
-    expect(appt.rows[1].sub).toBe(`โทร · โทรตามใบเสนอราคา · ${dmTh('2026-10-09')} 14:00`);
-    expect(appt.rows[2].sub).toBe('อีเมล · ส่งเอกสารจัดซื้อ');
+    expect(appt.rows[1].sub).toBe(`โทร | โทรตามใบเสนอราคา | ${dmTh('2026-10-09')} 14:00`);
+    expect(appt.rows[2].sub).toBe('อีเมล | ส่งเอกสารจัดซื้อ');
   });
 
   it('the uploader may check their own when the team allows it; a wider window shows more instalments', () => {
@@ -221,11 +221,11 @@ describe('the bell', () => {
     expect(r.groups.map((g) => [g.kind, g.title, g.n])).toEqual([['mine', 'ใบเสนอราคาของฉัน', 1], ['pay', 'งวดเงิน', 1]]);
     const mine = r.groups[0].rows;
     expect(mine.map((x) => [x.go.doc, x.right, x.count])).toEqual([['q1', { text: 'ส่งกลับแก้ไข', chip: '' }, true], ['q3', { text: 'ตรวจแล้ว', chip: 'info' }, false]]);
-    expect(mine[0].sub.startsWith('QT-q1 · หมิว ส่งกลับให้แก้: เลขที่ QT-2569-021')).toBe(true);
+    expect(mine[0].sub.startsWith('QT-q1 | หมิว ส่งกลับให้แก้: เลขที่ QT-2569-021')).toBe(true);
     expect(mine[0].sub.endsWith('…')).toBe(true);
-    expect(mine[1].sub).toBe(`QT-q3 · มินท์ ตรวจแล้ว ${dmTh('2026-10-08')}`);
+    expect(mine[1].sub).toBe(`QT-q3 | มินท์ ตรวจแล้ว ${dmTh('2026-10-08')}`);
     // the instalment of their own deal, without the name (it is theirs)
-    expect(r.groups[1].rows[0].sub).toBe(`PAY · 80,250 บาท · ครบกำหนด ${dmTh('2026-10-08')}`);
+    expect(r.groups[1].rows[0].sub).toBe(`PAY | 80,250 บาท | ครบกำหนด ${dmTh('2026-10-08')}`);
     expect(r.count).toBe(2);
     // a check older than 7 days is no longer shown
     expect(bellItems({ ...base, me: 'เอก', caps: SALES, scope: 'mine', today: '2026-10-20' }).groups[0].rows.map((x) => x.go.doc)).toEqual(['q1']);
@@ -236,7 +236,7 @@ describe('the bell', () => {
     const r = bellItems({ ...base, me: 'มกร', caps: SALES, scope: 'mine' });
     expect(r.groups.map((g) => g.kind)).toEqual(['mine', 'pay', 'appt']);
     // q2, sent back and corrected since: waiting again
-    expect(r.groups[0].rows.map((x) => [x.key, x.sub, x.count])).toEqual([['w:q2', 'QT-2569-020 · แก้แล้ว รอตรวจอีกครั้ง', false]]);
+    expect(r.groups[0].rows.map((x) => [x.key, x.sub, x.count])).toEqual([['w:q2', 'QT-2569-020 | แก้แล้ว รอตรวจอีกครั้ง', false]]);
     expect(r.groups[2].rows.map((x) => x.title)).toEqual(['ฝาจีบ']);
     const empty = bellItems({ ...base, me: 'ใครสักคน', caps: SALES, scope: 'mine' });
     expect(empty).toEqual({ groups: [], count: 0 });
@@ -288,17 +288,17 @@ describe('who heard of a quotation I attached or edited', () => {
   it('qtSentView: who got it; what waits; why nobody did, and whether this account can fix it', () => {
     const sales = { admin: false }, admin = { admin: true, checker: true };
     expect(qtSentView(out({ to: ['มกร'] }), sales)).toEqual({ state: 'sent', text: 'ส่งให้ผู้ตรวจแล้ว: มกร', short: 'ส่งให้ มกร แล้ว', fix: '', count: false });
-    expect(qtSentView(out({ to: ['มกร', 'หมิว', 'ฝน'], later: ['นก', 'น้ำ'] }), sales).text).toBe('ส่งให้ผู้ตรวจแล้ว: มกร, หมิว, ฝน · นก, น้ำ จะได้ภายใน 10 นาที');
+    expect(qtSentView(out({ to: ['มกร', 'หมิว', 'ฝน'], later: ['นก', 'น้ำ'] }), sales).text).toBe('ส่งให้ผู้ตรวจแล้ว: มกร, หมิว, ฝน | นก, น้ำ จะได้ภายใน 10 นาที');
     expect(qtSentView(out({ later: ['มกร'], why: 'file' }), sales)).toMatchObject({ state: 'later', short: 'รออัปโหลดไฟล์' });
-    expect(qtSentView(out({ later: ['มกร'], why: 'quota' }), sales).text).toBe('วันนี้ส่งอีเมลครบโควตาแล้ว จะส่งให้ มกร เมื่อโควตากลับมา · ผู้ตรวจเห็นในกระดิ่งแล้ว');
+    expect(qtSentView(out({ later: ['มกร'], why: 'quota' }), sales).text).toBe('วันนี้ส่งอีเมลครบโควตาแล้ว จะส่งให้ มกร เมื่อโควตากลับมา | ผู้ตรวจเห็นในกระดิ่งแล้ว');
     expect(qtSentView(out({ later: ['มกร'], why: 'timer', local: true }), sales)).toMatchObject({ state: 'later', text: 'จะส่งอีเมลให้ผู้ตรวจภายใน 10 นาที: มกร', short: 'ส่งภายใน 10 นาที' });
     expect(qtSentView(out({ later: ['มกร'], why: 'err' }), sales).text).toBe('จะส่งอีเมลให้ผู้ตรวจภายใน 10 นาที: มกร');
     // the day's quota ran out within the push: the rest wait for it, not for the next 10 minutes
-    expect(qtSentView(out({ to: ['หัวหน้า'], later: ['มินท์', 'ฝน'], why: 'quota' }), sales).text).toBe('ส่งให้ผู้ตรวจแล้ว: หัวหน้า · มินท์, ฝน รอโควตาอีเมลของวันนี้ ส่งเองเมื่อโควตากลับมา');
+    expect(qtSentView(out({ to: ['หัวหน้า'], later: ['มินท์', 'ฝน'], why: 'quota' }), sales).text).toBe('ส่งให้ผู้ตรวจแล้ว: หัวหน้า | มินท์, ฝน รอโควตาอีเมลของวันนี้ ส่งเองเมื่อโควตากลับมา');
     // the release before immediate mail (its push says nothing): no promise of who, or of a mail at all
     for (const o of [out({ why: 'tick', local: true }), out({ why: 'timer', local: true })]) {
       expect(qtSentView(o, sales)).toEqual({ state: 'later', text: 'สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)', short: 'ส่งตามรอบ 10 นาที', fix: '', count: false });
-      expect(qtSentView(o, admin)).toMatchObject({ text: expect.stringMatching(/· อัปเดตสคริปต์เพื่อส่งทันทีและดูว่าส่งถึงใคร$/), fix: 'setup', count: false });
+      expect(qtSentView(o, admin)).toMatchObject({ text: expect.stringMatching(/\| อัปเดตสคริปต์เพื่อส่งทันทีและดูว่าส่งถึงใคร$/), fix: 'setup', count: false });
     }
     // the owner's case: an admin who is the only checker attached it
     expect(qtSentView(out({ why: 'nochk' }), admin)).toEqual({
@@ -308,15 +308,15 @@ describe('who heard of a quotation I attached or edited', () => {
     // an admin who only edited it (someone else attached it) is not told he attached it
     expect(qtSentView(out({ why: 'nochk', what: 'edit' }), admin).text).toBe('รอผู้ตรวจคนอื่น: ยังไม่มีบัญชีอื่นที่ตรวจใบเสนอราคาได้ ใบที่คุณแก้จึงไม่ได้ส่งให้ใคร');
     // the team lets whoever attached or changed it check their own: nobody to set up, nothing counted
-    const selfOk = { state: 'none', text: 'ไม่มีผู้ตรวจคนอื่นได้อีเมล · คุณตรวจใบนี้เองได้', short: 'ตรวจเองได้', fix: '', count: false };
+    const selfOk = { state: 'none', text: 'ไม่มีผู้ตรวจคนอื่นได้อีเมล | คุณตรวจใบนี้เองได้', short: 'ตรวจเองได้', fix: '', count: false };
     expect(qtSentView(out({ why: 'self' }), admin)).toEqual(selfOk);
     expect(qtSentView(out({ why: 'self' }), { ...admin, self: true })).toEqual(selfOk);
     expect(qtSentView(out({ why: 'nochk' }), { ...admin, self: true })).toEqual(selfOk); // told before the switch was turned on
     expect(qtSentView(out({ why: 'self' }), { ...admin, self: false })).toMatchObject({ short: 'รอผู้ตรวจคนอื่น', fix: 'checker', count: true }); // turned off since
-    expect(qtSentView(out({ why: 'self' }), { admin: false, checker: false, self: true }).text).toBe('ไม่มีผู้ตรวจคนอื่นได้อีเมล · ผู้แนบตรวจใบนี้เองได้');
+    expect(qtSentView(out({ why: 'self' }), { admin: false, checker: false, self: true }).text).toBe('ไม่มีผู้ตรวจคนอื่นได้อีเมล | ผู้แนบตรวจใบนี้เองได้');
     expect(qtSentView(out({ why: 'nochk' }), { admin: false, checker: false, self: true }).short).toBe('ยังไม่มีผู้ตรวจ');
     const nomail = out({ why: 'nomail', bell: ['มกร', 'หมิว'], skip: [{ n: 'มกร', r: 'unverified' }, { n: 'หมิว', r: 'noem' }] });
-    expect(qtSentView(nomail, sales)).toMatchObject({ state: 'none', text: 'มกร, หมิว เห็นในกระดิ่งแล้ว แต่ยังไม่ได้อีเมล: มกร ยังไม่ยืนยันอีเมล · หมิว ยังไม่ใส่อีเมล', fix: '', count: false });
+    expect(qtSentView(nomail, sales)).toMatchObject({ state: 'none', text: 'มกร, หมิว เห็นในกระดิ่งแล้ว แต่ยังไม่ได้อีเมล: มกร ยังไม่ยืนยันอีเมล | หมิว ยังไม่ใส่อีเมล', fix: '', count: false });
     expect(qtSentView(nomail, admin)).toMatchObject({ fix: 'email', count: true });
     expect(qtSentView(out({ why: 'off', local: true }), admin)).toMatchObject({ short: 'ยังไม่เปิดการแจ้งเตือน', fix: 'setup', count: true, text: expect.stringContaining('setupNotify') });
     expect(qtSentView(out({ why: 'script', local: true }), sales)).toMatchObject({ short: 'สคริปต์ยังไม่อัปเดต', fix: '', count: false });
@@ -347,7 +347,7 @@ describe('who heard of a quotation I attached or edited', () => {
     expect(waitShort(out({ why: 'nochk' }), doc, { ...admin, self: true })).toBe('ตรวจเองได้');
     expect(waitShort(null, doc, sales)).toBe('รอผู้ตรวจ ตั้งแต่ ' + dmTh('2026-10-12'));
     expect(waitShort(null, doc, sales, true)).toBe('แก้หลังตรวจ รอตรวจอีกครั้ง');
-    expect(waitShort(out({ to: ['มกร'] }), doc, sales, true)).toBe('แก้หลังตรวจ · ส่งให้ มกร แล้ว');
+    expect(waitShort(out({ to: ['มกร'] }), doc, sales, true)).toBe('แก้หลังตรวจ | ส่งให้ มกร แล้ว');
   });
 
   it('qtLocalOutcome: for the release before immediate mail, an admin reads who its timer mails from the team\'s accounts', () => {
@@ -400,7 +400,7 @@ describe('who heard of a quotation I attached or edited', () => {
     const mine = r.groups.find((g) => g.kind === 'mine')!;
     expect(mine).toMatchObject({ title: 'ใบเสนอราคาของฉัน', n: 1 });
     expect(mine.rows).toEqual([{
-      key: 'w:q1', kind: 'mine', title: 'บริษัท ดูราฟลอร์ จำกัด', sub: 'QT-2569-021 · รอผู้ตรวจคนอื่น: ยังไม่มีบัญชีอื่นที่ตรวจใบเสนอราคาได้ ใบที่คุณแนบเองจึงไม่ได้ส่งให้ใคร',
+      key: 'w:q1', kind: 'mine', title: 'บริษัท ดูราฟลอร์ จำกัด', sub: 'QT-2569-021 | รอผู้ตรวจคนอื่น: ยังไม่มีบัญชีอื่นที่ตรวจใบเสนอราคาได้ ใบที่คุณแนบเองจึงไม่ได้ส่งให้ใคร',
       right: { text: 'รอตรวจ', chip: '' }, count: true, go: { deal: 'd1', doc: 'q1' }, wrap: true, act: { label: 'ตั้งผู้ตรวจ', to: 'notify' },
     }]);
     // เอก's quotation waits in มกร's รอตรวจ as before
@@ -416,11 +416,11 @@ describe('who heard of a quotation I attached or edited', () => {
     const { base, ek } = bell();
     const sales = { ...base, me: 'เอก', caps: SALES, scope: 'mine' as const };
     const r = bellItems({ ...sales, sent: { q2: out({ id: 'q2', fp: qtFpKey(ek), to: ['มกร'] }) } });
-    expect(r.groups[0].rows).toMatchObject([{ key: 'w:q2', sub: 'QT-2569-022 · ส่งให้ผู้ตรวจแล้ว: มกร', count: false, wrap: true }]);
+    expect(r.groups[0].rows).toMatchObject([{ key: 'w:q2', sub: 'QT-2569-022 | ส่งให้ผู้ตรวจแล้ว: มกร', count: false, wrap: true }]);
     expect(r.groups[0].rows[0].act).toBeUndefined();
     expect(r.count).toBe(0);
     const old = bellItems({ ...sales, sent: { q2: out({ id: 'q2', fp: qtFpKey({ ...ek, amount: 1 }), to: ['มกร'] }) } });
-    expect(old.groups[0].rows).toMatchObject([{ sub: 'QT-2569-022 · รอผู้ตรวจ', wrap: false }]);
+    expect(old.groups[0].rows).toMatchObject([{ sub: 'QT-2569-022 | รอผู้ตรวจ', wrap: false }]);
     // checked: no longer waiting
     const done = bellItems({ ...sales, checks: { q2: rec(ek, 'ok', 'มกร') }, sent: { q2: out({ id: 'q2', fp: qtFpKey(ek), to: ['มกร'] }) } });
     expect(done.groups[0].rows.map((x) => [x.key, x.right.text])).toEqual([['m:q2', 'ตรวจแล้ว']]);
@@ -430,7 +430,7 @@ describe('who heard of a quotation I attached or edited', () => {
     const { base, ek } = bell();
     const sales = { ...base, me: 'เอก', caps: SALES, scope: 'mine' as const, live: { on: true, since: SINCE } };
     const r = bellItems({ ...sales, sent: { q2: out({ id: 'q2', fp: qtFpKey(ek), why: 'tick', local: true }) } });
-    expect(r.groups[0].rows).toMatchObject([{ key: 'w:q2', count: false, right: { text: 'รอตรวจ' }, sub: 'QT-2569-022 · สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)' }]);
+    expect(r.groups[0].rows).toMatchObject([{ key: 'w:q2', count: false, right: { text: 'รอตรวจ' }, sub: 'QT-2569-022 | สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)' }]);
     expect(r.count).toBe(0);
     // an admin whose browser could not read the accounts: the link says how to update the script
     const { own } = bell();
@@ -472,7 +472,7 @@ describe('why mail does not arrive', () => {
     expect(mailIssues({ live, st: st(), people: [ek], self: false }).map((i) => i.k)).toEqual(['nochk']);
     // some checkers can't get mail
     const two = mailIssues({ live, st: st(), people: [boss, person('mint', 'มินท์', ADMIN, { ok: false }), person('fon', 'ฝน', ADMIN, { nf: nf({ on: { qt: false, res: true, dg: true, pre: false } }) }), person('kai', 'ไก่', { ...ADMIN, 'notify.mail': undefined })], self: false });
-    expect(two).toMatchObject([{ k: 'noem', tone: 'warn', text: 'ผู้ตรวจบางคนไม่ได้อีเมล: มินท์ ยังไม่ยืนยันอีเมล · ฝน ปิดอีเมลรอตรวจไว้ · ไก่ บทบาทไม่รับอีเมล' }]);
+    expect(two).toMatchObject([{ k: 'noem', tone: 'warn', text: 'ผู้ตรวจบางคนไม่ได้อีเมล: มินท์ ยังไม่ยืนยันอีเมล | ฝน ปิดอีเมลรอตรวจไว้ | ไก่ บทบาทไม่รับอีเมล' }]);
     // the timer gone: quotations still go at once with this script, nothing else does
     expect(mailIssues({ live, st: st({ on: false }), people: [boss, person('mint', 'มินท์', ADMIN)], self: false })).toMatchObject([{ k: 'trigger', tone: 'bad', fix: expect.stringMatching(/^อีเมลใบเสนอราคาใหม่ยังส่งทันที/) }]);
     expect(mailIssues({ live: { on: true, since: SINCE }, st: st({ on: false, now: null }), people: [boss, person('mint', 'มินท์', ADMIN)], self: false })[0].fix).toMatch(/^ตอนนี้ไม่มีอีเมลออกเลย/);
@@ -513,7 +513,7 @@ describe('why mail does not arrive', () => {
     expect(recent.now).toBe(true);
     const q = recentQts(recent.recent, (u) => ({ mint: 'มินท์', fon: 'ฝน' })[u] || '');
     expect(q.map((x) => [x.doc, recentLine(x)])).toEqual([
-      ['q3', 'ส่งให้ มินท์ · รอส่ง ฝน'],
+      ['q3', 'ส่งให้ มินท์ | รอส่ง ฝน'],
       ['q2', 'ไม่ได้ส่ง: ไม่มีผู้ตรวจคนอื่น (คนแนบตรวจเองไม่ได้)'],
       ['q1', 'ส่งให้ มินท์'],
       ['q0', 'ไม่ได้ส่ง: ผู้ตรวจยังรับอีเมลไม่ได้ (เห็นในกระดิ่ง)'],
@@ -522,7 +522,7 @@ describe('why mail does not arrive', () => {
     expect(recentQts(recent.recent, () => '', 2).map((x) => x.doc)).toEqual(['q3', 'q2']);
     // which quotation: one this device has not pulled yet is on its way, not deleted
     const at = { at: '2026-10-12T03:05:00Z' };
-    expect(recentName(at, { docNo: 'QT-1' }, 'บริษัท เอ จำกัด', '2026-10-12T03:00:00Z')).toBe('QT-1 · บริษัท เอ จำกัด');
+    expect(recentName(at, { docNo: 'QT-1' }, 'บริษัท เอ จำกัด', '2026-10-12T03:00:00Z')).toBe('QT-1 | บริษัท เอ จำกัด');
     expect(recentName(at, { docNo: '' }, undefined, '')).toBe('ใบเสนอราคา');
     expect(recentName(at, null, undefined, '2026-10-12T03:00:00Z')).toBe('ใบเสนอราคาใหม่ กำลังซิงก์');
     expect(recentName(at, null, undefined, '')).toBe('ใบเสนอราคาใหม่ กำลังซิงก์');
@@ -608,7 +608,7 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
     ]);
     expect(g.n).toBe(2);
     expect(r.count).toBe(2);
-    expect(g.rows[0].sub).toBe(`งานปี 2569 · ติดต่อใหม่ ${dmTh('2026-10-02')} · หมิว`);
+    expect(g.rows[0].sub).toBe(`งานปี 2569 | ติดต่อใหม่ ${dmTh('2026-10-02')} | หมิว`);
   });
   it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
     expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);

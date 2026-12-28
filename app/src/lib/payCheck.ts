@@ -7,7 +7,7 @@
  * - One record per received line, `dchk/<dealId>/<lineId>` = {s:'ok'|'back', by, at, amt, d, f, note?}:
  *   `lineId` is the plan's PAY stage, `doc.<docId>` for an Actual document of a deal without a plan, or
  *   `typed` for a typed Actual. `amt`, `d`, `f` are the line as it was checked (received amount, received
- *   date, the sorted ids of its Actual documents): a line that differs now is "รอตรวจ · เปลี่ยนหลังตรวจ",
+ *   date, the sorted ids of its Actual documents): a line that differs now is "รอตรวจ | เปลี่ยนหลังตรวจ",
  *   derived, nothing is written; a record no received line holds any more is an orphan, "ยกเลิกหลังตรวจ",
  *   until accounting acknowledges it (รับทราบ deletes it).
  * - A month close, `mclose/<YYYY-MM>` = {by, at, n, amt}; the first month checked, `scfg/paychk.cfg` {since}.
@@ -162,7 +162,7 @@ export function recordersOf(s: SalesState, l: CashLine, logs: Map<string, DealLo
 
 // ------------------------------------------------------------------ the rows of the month card
 
-/** `got` a received line · `late` owed and past its due date · `owed` owed, not late yet (รอรับ) ·
+/** `got` a received line | `late` owed and past its due date | `owed` owed, not late yet (รอรับ) |
  *  `orphan` a check whose line is gone ("ยกเลิกหลังตรวจ"). */
 export type RowKind = 'got' | 'late' | 'owed' | 'orphan';
 /** A received line's check: `none` before the first month checked (no status, not counted), `wait` not
@@ -334,14 +334,14 @@ export function carriedLate(rows: ChkRow[], ym: string) {
   const ls = rows.filter((r) => r.kind === 'late' && r.ym < ym);
   return { n: ls.length, amt: ls.reduce((a, r) => a + r.amt, 0), years: perYear(ls.map((r) => ({ ym: r.ym, n: 1 }))) };
 }
-/** Lines waiting for a check in other months, other years' too: how many, by month ("ส.ค. 1 · ก.ย. 1";
+/** Lines waiting for a check in other months, other years' too: how many, by month ("ส.ค. 1 | ก.ย. 1";
  *  a month of another year carries its year, "ธ.ค. 2569 1"), and by year. */
 export function waitingElsewhere(rows: ChkRow[], ym: string) {
   const by = new Map<string, number>();
   rows.forEach((r) => isWaiting(r) && r.ym !== ym && by.set(r.ym, (by.get(r.ym) || 0) + 1));
   const months = [...by].sort(([a], [b]) => a.localeCompare(b)).map(([m, n]) => ({ ym: m, n }));
   const word = (m: string) => (m.slice(0, 4) === ym.slice(0, 4) ? ymTh(m, true).split(' ')[0] : ymTh(m, true));
-  return { n: months.reduce((a, x) => a + x.n, 0), months, years: perYear(months), words: months.length === 1 ? word(months[0].ym) : months.map((x) => `${word(x.ym)} ${x.n}`).join(' · ') };
+  return { n: months.reduce((a, x) => a + x.n, 0), months, years: perYear(months), words: months.length === 1 ? word(months[0].ym) : months.map((x) => `${word(x.ym)} ${x.n}`).join(' | ') };
 }
 
 // ------------------------------------------------------------------ closing a month, the year table
@@ -381,12 +381,12 @@ export function closeDrift(c: ChkSum, close: MonthClose, moved = 0): CloseDrift 
   // explain a checked sum that no longer equals the close
   return { redo, orphans: c.orphans, moved: same ? 0 : moved, same, flagged: redo > 0 || c.orphans > 0 || !same };
 }
-/** The drift in a few words (the year table, the file): "แก้หลังปิด 1 · ย้ายออกหลังปิด 1", or
+/** The drift in a few words (the year table, the file): "แก้หลังปิด 1 | ย้ายออกหลังปิด 1", or
  *  "ยอดเปลี่ยนจากตอนปิด" when only the sum differs ('' nothing changed). */
 export function driftWords(x: CloseDrift | null | undefined): string {
   if (!x?.flagged) return '';
   const w = [x.redo ? `แก้หลังปิด ${x.redo}` : '', x.moved ? `ย้ายออกหลังปิด ${x.moved}` : '', x.orphans ? `ยกเลิกหลังตรวจ ${x.orphans}` : ''].filter(Boolean);
-  return w.length ? w.join(' · ') : 'ยอดเปลี่ยนจากตอนปิด';
+  return w.length ? w.join(' | ') : 'ยอดเปลี่ยนจากตอนปิด';
 }
 /** A closed month that changed may be closed again with what it holds now once every line in it is
  *  checked again (engine.closeMonth writes the new record over the old one). */
@@ -478,7 +478,7 @@ export const canReturn = (r: ChkRow, me: string) => isWaiting(r) && !!me.trim() 
 /** "เลิกทำ": one's own check, within 10 minutes. */
 export const canUndo = (rec: PayCheck | null | undefined, me: string, now: number) => !!rec && sameName(rec.by, me) && now - Date.parse(rec.at) < PAY_UNDO_MS;
 
-/** The filter chips: ทั้งหมด · รอตรวจ · ตรวจแล้ว · ส่งกลับแก้ไข · รอรับ · เลยกำหนด. */
+/** The filter chips: ทั้งหมด | รอตรวจ | ตรวจแล้ว | ส่งกลับแก้ไข | รอรับ | เลยกำหนด. */
 export type ChkF = 'all' | 'wait' | 'ok' | 'back' | 'owed' | 'late';
 export const CHK_F: { id: ChkF; label: string }[] = [
   { id: 'all', label: 'ทั้งหมด' },
@@ -523,7 +523,7 @@ export function basisWord(r: ChkRow): string {
   if (r.docs.length) return BASIS_WORD[r.docs[0].basis] || 'รวม VAT';
   return 'บันทึกเอง';
 }
-/** The line in a few words for history rows and dialogs: "PAY1", "ใบเสร็จ RC-1", "รับที่ PAY2 · พิมพ์เอง". */
+/** The line in a few words for history rows and dialogs: "PAY1", "ใบเสร็จ RC-1", "รับที่ PAY2 | พิมพ์เอง". */
 export function lineLabel(r: Pick<ChkRow, 'line' | 'lineId'>, s?: SalesState): string {
   if (r.line) return r.line.src === 'plan' ? r.line.code || r.line.stage : instSub(r.line);
   if (r.lineId.startsWith('doc.')) {
@@ -549,7 +549,7 @@ export function changedBy(s: SalesState, r: ChkRow, logs = logsByDeal(s)): DealL
   const at = r.rec.at;
   return (logs.get(r.dealId) || []).find((x) => (x.at || '') > at && (CHANGE_RE.test(x.action) || typedRow(x))) || null;
 }
-/** "วันที่รับจาก 14 ส.ค. 2569 เป็น 15 ส.ค. 2569 · ยอดจาก 120,000 เป็น 125,000 · แนบใบเสร็จ RC-1". */
+/** "วันที่รับจาก 14 ส.ค. 2569 เป็น 15 ส.ค. 2569 | ยอดจาก 120,000 เป็น 125,000 | แนบใบเสร็จ RC-1". */
 export function changeWords(s: SalesState, r: ChkRow): string {
   const d = r.diff;
   if (!d) return '';
@@ -562,7 +562,7 @@ export function changeWords(s: SalesState, r: ChkRow): string {
     d.amt ? `ยอดจาก ${fmtMoney(d.amt[0])} เป็น ${fmtMoney(d.amt[1])} บาท` : '',
     d.add.length ? 'แนบ' + d.add.map(name).join(', ') : '',
     d.rm.length ? 'เอาหลักฐานออก ' + d.rm.length + ' ไฟล์' : '',
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
 }
 /** The note under a line: what to fix (sent back), what changed after the check, or that the money was
  *  cancelled after it. `to`: whom a returned line was sent to. null when there is nothing to say. */
@@ -573,20 +573,20 @@ export function noteOf(s: SalesState, r: ChkRow, logs = logsByDeal(s)): { head: 
   if (r.kind === 'orphan') {
     const ch = changedBy(s, r, logs);
     return {
-      head: 'ยกเลิกหลังตรวจ' + (ch ? ` · ${ch.by || 'ไม่ระบุ'} ${ch.action} เมื่อ ${dayOf(ch.at)}` : r.deal ? '' : ' · งานนี้ถูกลบแล้ว'),
-      body: `${who} ${rec.s === 'back' ? 'ส่งกลับแก้ไขไว้' : 'ตรวจไว้'}เมื่อ ${when}${amt} รับ ${isoTh(rec.d)} · ${r.to ? movedWords(r.to, rec) : 'ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว'}`,
+      head: 'ยกเลิกหลังตรวจ' + (ch ? ` | ${ch.by || 'ไม่ระบุ'} ${ch.action} เมื่อ ${dayOf(ch.at)}` : r.deal ? '' : ' | งานนี้ถูกลบแล้ว'),
+      body: `${who} ${rec.s === 'back' ? 'ส่งกลับแก้ไขไว้' : 'ตรวจไว้'}เมื่อ ${when}${amt} รับ ${isoTh(rec.d)} | ${r.to ? movedWords(r.to, rec) : 'ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว'}`,
       to: '',
     };
   }
   if (r.state === 'back') {
     const to = r.by[0] || r.deal?.resp || '';
-    return { head: `สิ่งที่ต้องแก้ จาก ${who} · ${when}${to ? ' · ส่งถึง ' + to : ''}`, body: rec.note || '', to };
+    return { head: `สิ่งที่ต้องแก้ จาก ${who} | ${when}${to ? ' | ส่งถึง ' + to : ''}`, body: rec.note || '', to };
   }
   if (r.state === 'changed') {
     const ch = changedBy(s, r, logs);
     return {
-      head: 'เปลี่ยนหลังตรวจ' + (ch ? ` · ${ch.by || 'ไม่ระบุ'} แก้เมื่อ ${dayOf(ch.at)} (${ch.action})` : ''),
-      body: [changeWords(s, r), `${who} ${rec.s === 'back' ? 'ส่งกลับแก้ไขไว้' : 'ตรวจไว้'}เมื่อ ${when}${amt}${r.diff && !r.diff.amt ? ' ยอดไม่เปลี่ยน' : ''}`].filter(Boolean).join(' · '),
+      head: 'เปลี่ยนหลังตรวจ' + (ch ? ` | ${ch.by || 'ไม่ระบุ'} แก้เมื่อ ${dayOf(ch.at)} (${ch.action})` : ''),
+      body: [changeWords(s, r), `${who} ${rec.s === 'back' ? 'ส่งกลับแก้ไขไว้' : 'ตรวจไว้'}เมื่อ ${when}${amt}${r.diff && !r.diff.amt ? ' ยอดไม่เปลี่ยน' : ''}`].filter(Boolean).join(' | '),
       to: '',
     };
   }
@@ -596,13 +596,13 @@ export function noteOf(s: SalesState, r: ChkRow, logs = logsByDeal(s)): { head: 
 const dayOf = (iso: string) => dmTh(localDay(iso || '')) || '—';
 /** Where a line counts, in a word or two: "PAY1", "ใบเสร็จ RC-1", "Actual ที่พิมพ์ไว้". */
 export const whereOf = (r: Pick<ChkRow, 'line' | 'lineId'>) => (r.line?.src === 'typed' ? 'Actual ที่พิมพ์ไว้' : r.line?.src === 'doc' && r.line.doc ? docWord(r.line.doc) : lineLabel(r));
-/** The money of a check whose line id changed, where it counts now: "ตอนนี้นับเป็นเงินเข้าที่ PAY1 แทน ·
+/** The money of a check whose line id changed, where it counts now: "ตอนนี้นับเป็นเงินเข้าที่ PAY1 แทน |
  *  รอตรวจใหม่" (with its amount or date when they differ from the check's). */
 export function movedWords(to: ChkRow, was: Pick<PayCheck, 'amt' | 'd'>): string {
   const amt = was.amt != null && Math.abs(to.amt - was.amt) >= 0.005 ? ` ยอด ${fmtMoney(to.amt)} บาท` : '';
   const d = to.date !== was.d ? ` รับ ${isoTh(to.date)}` : '';
   const st = to.state === 'ok' ? 'ตรวจแล้ว' : to.state === 'back' ? 'ส่งกลับแก้ไข' : to.state === 'none' ? '' : 'รอตรวจใหม่';
-  return `ตอนนี้นับเป็นเงินเข้าที่ ${whereOf(to)}${amt}${d} แทน${st ? ' · ' + st : ''}`;
+  return `ตอนนี้นับเป็นเงินเข้าที่ ${whereOf(to)}${amt}${d} แทน${st ? ' | ' + st : ''}`;
 }
 
 // ------------------------------------------------------------------ the deal panel
@@ -613,10 +613,10 @@ export function dealChecks(s: SalesState, d: Deal, checks: Record<string, PayChe
   const mine = Object.fromEntries(Object.entries(checks).filter(([k]) => k.startsWith(d.id + '/')));
   return chkRows(s, cashLines(s, [d], today), mine, since).filter((r) => r.kind === 'got' || r.kind === 'orphan');
 }
-/** " · บัญชีตรวจแล้ว 1 จาก 1 งวดที่รับ" for the plan's summary line ('' while nothing received is checkable). */
+/** " | บัญชีตรวจแล้ว 1 จาก 1 งวดที่รับ" for the plan's summary line ('' while nothing received is checkable). */
 export function planCheckWords(rows: ChkRow[]): string {
   const got = rows.filter((r) => r.kind === 'got' && r.state !== 'none');
-  return got.length ? ` · บัญชีตรวจแล้ว ${got.filter((r) => r.state === 'ok').length.toLocaleString('en-US')} จาก ${got.length.toLocaleString('en-US')} งวดที่รับ` : '';
+  return got.length ? ` | บัญชีตรวจแล้ว ${got.filter((r) => r.state === 'ok').length.toLocaleString('en-US')} จาก ${got.length.toLocaleString('en-US')} งวดที่รับ` : '';
 }
 /** The line a document counts under: its stage on a deal with a plan, else the document's own. */
 export const docLineId = (s: SalesState, doc: Pick<DealDoc, 'id' | 'deal' | 'stage'>) => (hasPlan(s, doc.deal) ? doc.stage : 'doc.' + doc.id);
@@ -764,7 +764,7 @@ export function payBackBell(rows: ChkRow[]): BellRow[] {
     key: 'b:' + r.key,
     kind: 'pchk',
     title: r.deal?.client || '',
-    sub: [lineLabel(r), fmtMoney(r.amt) + ' บาท', `${r.rec?.by || 'บัญชี'} ส่งกลับให้แก้${r.rec?.note ? ': ' + (r.rec.note.length > 60 ? r.rec.note.slice(0, 59) + '…' : r.rec.note) : ''}`].join(' · '),
+    sub: [lineLabel(r), fmtMoney(r.amt) + ' บาท', `${r.rec?.by || 'บัญชี'} ส่งกลับให้แก้${r.rec?.note ? ': ' + (r.rec.note.length > 60 ? r.rec.note.slice(0, 59) + '…' : r.rec.note) : ''}`].join(' | '),
     right: { text: QT_WORD.back, chip: '' },
     count: true,
     go: { deal: r.dealId },
@@ -773,11 +773,11 @@ export function payBackBell(rows: ChkRow[]): BellRow[] {
 
 // ------------------------------------------------------------------ the Excel file
 
-/** The money status of a line in the file: รับแล้ว · เลยกำหนด · รอรับ · ยกเลิกหลังตรวจ. */
+/** The money status of a line in the file: รับแล้ว | เลยกำหนด | รอรับ | ยกเลิกหลังตรวจ. */
 export const moneyWord = (r: ChkRow) => (r.kind === 'got' ? 'รับแล้ว' : r.kind === 'late' ? 'เลยกำหนด' : r.kind === 'orphan' ? 'ยกเลิกหลังตรวจ' : 'รอรับ');
 /** The check in the file: as on screen; changed says so; a line cancelled after its check is not counted. */
 export function checkWord(r: ChkRow): string {
-  if (r.kind === 'orphan') return `${QT_WORD[r.state as PaySt] || ''} · ยกเลิกหลังตรวจ ไม่นับในยอด`;
+  if (r.kind === 'orphan') return `${QT_WORD[r.state as PaySt] || ''} | ยกเลิกหลังตรวจ ไม่นับในยอด`;
   if (r.kind !== 'got') return '';
   if (r.state === 'none') return 'ก่อนเริ่มตรวจ';
   if (r.state === 'changed') return 'รอตรวจ (เปลี่ยนหลังตรวจ)';
@@ -791,7 +791,7 @@ export const sheetLines = (rows: ChkRow[], owed: boolean) => [
   ...rows.filter((r) => r.kind === 'orphan'),
 ];
 /** The closed month in the file's ปิดเดือน column: "ปิดแล้ว", and what changed after it. */
-const closeWord = (m: Pick<MonthRow, 'state' | 'drift'>) => (m.state === 'closed' ? 'ปิดแล้ว' + (m.drift?.flagged ? ' · ' + driftWords(m.drift) : '') : 'ยังไม่ปิด');
+const closeWord = (m: Pick<MonthRow, 'state' | 'drift'>) => (m.state === 'closed' ? 'ปิดแล้ว' + (m.drift?.flagged ? ' | ' + driftWords(m.drift) : '') : 'ยังไม่ปิด');
 /**
  * The file "ตรวจรับเงิน_2569-10.xlsx": sheet รายการ, one row per line (sheetLines: received ones, with `owed`
  * the money still to come and late, then the lines cancelled after their check, as checked and marked not
@@ -810,7 +810,7 @@ export function chkSheets(s: SalesState, rows: ChkRow[], months: MonthRow[], owe
     return [
       ymTh(r.ym, true), r.deal ? r.deal.client : 'งานที่ถูกลบ', r.deal ? dealMoney(s, r.deal).fcDoc?.docNo || '' : '', `${inst.text} (${inst.sub})`,
       r.amt, 'ยอดตอนตรวจ', dateCell(rec.d), null, moneyWord(r), '', '', '',
-      checkWord(r) + (r.to ? ' · ' + movedWords(r.to, rec) : ''), rec.by, dateCell(localDay(rec.at)), rec.s === 'back' ? rec.note || '' : '', svc(r.deal),
+      checkWord(r) + (r.to ? ' | ' + movedWords(r.to, rec) : ''), rec.by, dateCell(localDay(rec.at)), rec.s === 'back' ? rec.note || '' : '', svc(r.deal),
     ];
   };
   const line = (r: ChkRow): XCell[] => {
@@ -836,7 +836,7 @@ export function chkSheets(s: SalesState, rows: ChkRow[], months: MonthRow[], owe
     sums.push(sumLine('รวมปี ' + (+months[0].ym.slice(0, 4) + 543), all, null));
   }
   // the close columns are the whole month's; the figures are the filter's
-  if (filter) sums.push([], ['ตัวกรอง', `เฉพาะ ${filter} · คอลัมน์ปิดเดือนเป็นของทั้งเดือน`]);
+  if (filter) sums.push([], ['ตัวกรอง', `เฉพาะ ${filter} | คอลัมน์ปิดเดือนเป็นของทั้งเดือน`]);
   return [
     { name: 'รายการ', head, rows: ls.map(line), widths: [11, 34, 16, 14, 14, 16, 12, 12, 14, 10, 24, 14, 30, 10, 12, 40, 16] },
     { name: 'สรุป', head: sumHead, rows: sums, widths: [16, 14, 14, 14, 14, 12, 18, 18, 14, 16, 18, 26, 10, 12] },

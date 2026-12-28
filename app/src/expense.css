@@ -24,7 +24,7 @@
 /* the dialog: a teammate changed the record while it was open */
 .xp-moved{margin:0}
 
-/* the summary: "เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)", a slim bar, the calmer lines under it */
+/* the summary: "เงินเข้า 100,000 | ค่าใช้จ่าย 35,000 | คงเหลือ 65,000 (65%)", a slim bar, the calmer lines under it */
 .xp-sum{display:flex;flex-direction:column;gap:6px}
 .xp-line{margin:0;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6;font-variant-numeric:tabular-nums}
 .xp-line b{font-weight:500;color:var(--ink)}

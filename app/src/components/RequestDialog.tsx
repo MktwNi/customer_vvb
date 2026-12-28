@@ -133,7 +133,7 @@ export function RequestDialog({ onClose }: { onClose: () => void }) {
           </div>
         ) : (
           <div>
-            <p className="rl-lbl">เลือกสิทธิ์ที่ขอเพิ่ม{picked.length ? ` · เลือกแล้ว ${picked.length} รายการ` : ''}</p>
+            <p className="rl-lbl">เลือกสิทธิ์ที่ขอเพิ่ม{picked.length ? ` | เลือกแล้ว ${picked.length} รายการ` : ''}</p>
             <div className="rl-capl">
               {GROUPS.map((g) => {
                 const items = e.capsShown().filter((c) => c.g === g.id && !c.auto && (!have[c.id] || wider(c.id)) && c.id !== LOCKED_CAP);
@@ -181,7 +181,7 @@ export function RequestDialog({ onClose }: { onClose: () => void }) {
         </div>
         {err && <Notice kind="error" role="alert">{err}</Notice>}
         <div className={'rl-dlg-f' + (k === 'caps' ? ' rl-stick' : '')}>
-          <span className="rl-sub">{k === 'caps' && picked.length ? `เลือกแล้ว ${picked.length} รายการ · ` : ''}ผู้ดูแลระบบจะเห็นคำขอในหน้า ผู้ใช้และสิทธิ์ และได้อีเมลแจ้ง ถ้าเปิดรับไว้</span>
+          <span className="rl-sub">{k === 'caps' && picked.length ? `เลือกแล้ว ${picked.length} รายการ | ` : ''}ผู้ดูแลระบบจะเห็นคำขอในหน้า ผู้ใช้และสิทธิ์ และได้อีเมลแจ้ง ถ้าเปิดรับไว้</span>
           <button type="button" className="quiet" onClick={onClose} disabled={busy}>ยกเลิก</button>
           <button type="submit" className="btn pri" disabled={busy}>
             {busy && <span className="auth-spin" aria-hidden="true" />}

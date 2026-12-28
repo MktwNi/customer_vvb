@@ -181,7 +181,7 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
                     <button type="button" className="lnk" disabled={!!busy} onClick={resend}>ส่งรหัสใหม่</button>
                   </div>
                 ) : null}
-                <span className="ns-meta">เปลี่ยนอีเมลแล้ว ระบบจะส่งรหัส 6 หลักไปที่อีเมลใหม่ ใส่รหัสนั้นที่นี่ก่อนจึงเริ่มส่ง · ไม่ส่งอีเมลถึงลูกค้าเด็ดขาด</span>
+                <span className="ns-meta">เปลี่ยนอีเมลแล้ว ระบบจะส่งรหัส 6 หลักไปที่อีเมลใหม่ ใส่รหัสนั้นที่นี่ก่อนจึงเริ่มส่ง | ไม่ส่งอีเมลถึงลูกค้าเด็ดขาด</span>
               </>
             ) : (
               <span className="ns-meta">บทบาทนี้ไม่รับอีเมล กระดิ่งในเว็บยังแจ้งเตือนตามปกติ</span>
@@ -192,13 +192,13 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
           <div className="ns-sec">
             <span className="ns-h">ส่งอะไรให้ฉันทางอีเมล</span>
             <div className="ns-rows">
-              {checker && <Row on={on.qt} dis={dis} title="ใบเสนอราคาใหม่รอตรวจ" sub={`${qtNow ? 'ส่งทันที' : 'ส่งภายใน 10 นาที'} เมื่อมีคนแนบหรือแก้ใบเสนอราคา · เฉพาะผู้ตรวจ · ใบที่คุณแนบหรือแก้เองไม่ส่งถึงคุณ`} onChange={set1('qt')} />}
+              {checker && <Row on={on.qt} dis={dis} title="ใบเสนอราคาใหม่รอตรวจ" sub={`${qtNow ? 'ส่งทันที' : 'ส่งภายใน 10 นาที'} เมื่อมีคนแนบหรือแก้ใบเสนอราคา | เฉพาะผู้ตรวจ | ใบที่คุณแนบหรือแก้เองไม่ส่งถึงคุณ`} onChange={set1('qt')} />}
               <Row on={on.res} dis={dis} title="ผลตรวจใบเสนอราคาที่ฉันแนบ" sub="ตรวจแล้ว หรือ ส่งกลับแก้ไข" onChange={set1('res')} />
               <Row
                 on={on.dg}
                 dis={dis}
                 title="สรุปวันนี้: งวดเงินและนัดหมาย"
-                sub="อีเมลเดียวต่อวัน วันจันทร์–ศุกร์ · วันไหนไม่มีเรื่องจะไม่ส่ง"
+                sub="อีเมลเดียวต่อวัน วันจันทร์–ศุกร์ | วันไหนไม่มีเรื่องจะไม่ส่ง"
                 onChange={set1('dg')}
                 ctl={<Select label="เวลาส่งสรุป" variant="tool" search={false} value={t} disabled={dis || !on.dg} onChange={(v) => (touch(), setT(v))} options={DIGEST_TIMES.map((x) => ({ v: x, label: x }))} />}
               />
@@ -209,7 +209,7 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
         <div className="ns-sec">
           <span className="ns-h" id={tid + 's'}>งวดเงินและนัดหมายของใคร</span>
           <Segmented label="งวดเงินและนัดหมายของใคร" value={sc} options={SCOPES} onChange={(v) => (touch(), setSc(v))} />
-          <span className="ns-meta">ใช้กับ{old ? '' : 'อีเมลสรุปและ'}กระดิ่งในเว็บ · งานที่ฉันรับผิดชอบ คือบริษัทที่ช่องผู้รับผิดชอบเป็นชื่อฉัน</span>
+          <span className="ns-meta">ใช้กับ{old ? '' : 'อีเมลสรุปและ'}กระดิ่งในเว็บ | งานที่ฉันรับผิดชอบ คือบริษัทที่ช่องผู้รับผิดชอบเป็นชื่อฉัน</span>
         </div>
         {msg && <Notice kind="ok" role="status">{msg}</Notice>}
         {err && <Notice kind="error" role="alert">{err}</Notice>}

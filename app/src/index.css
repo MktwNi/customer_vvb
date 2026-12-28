@@ -92,7 +92,7 @@ a{color:var(--link);text-decoration:none}@media (hover:hover){a:hover{text-decor
 /* one white card */
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);min-width:0}
 .card-t{margin:0;font-size:var(--fs-card);font-weight:500;line-height:1.4;color:var(--ink)}
-/* KPI cards (§7.1): label · figure · hairline · footer with one coloured sub-figure; the first card of
+/* KPI cards (§7.1): label | figure | hairline | footer with one coloured sub-figure; the first card of
    a row is the hero (brand fill). A card that filters is a <button class="kpi hv">. */
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-4)}
 .kpis.k3{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -143,8 +143,8 @@ button.kpi{cursor:pointer}
 @media (forced-colors:active){.utabs>button{border-bottom-color:Canvas}.utabs>button:is([aria-selected=true],[aria-pressed=true]){border-bottom-color:Highlight}}
 /* status, one set for the whole system (owner, Dec 2569, ป้ายสถานะแบบ B, from IBM Carbon's status rules): six kinds,
    each a shape + a colour + its word, never a colour alone; plain information is plain text, not a status.
-     ยังไม่เริ่ม todo (neutral) ○ · กำลังทำ doing (info) ● · รอ / ใกล้ถึงกำหนด wait (warn) ◐
-     ต้องรีบทำ urgent (bad) ▲ · สำเร็จ done (ok) ✓ · จบแล้ว closed ■
+     ยังไม่เริ่ม todo (neutral) ○ | กำลังทำ doing (info) ● | รอ / ใกล้ถึงกำหนด wait (warn) ◐
+     ต้องรีบทำ urgent (bad) ▲ | สำเร็จ done (ok) ✓ | จบแล้ว closed ■
    (the older names stay as the same kinds). `em`: a state that needs action now, the word a little heavier. */
 .st{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-sec);font-weight:400;color:var(--ink-2);white-space:nowrap;line-height:1.4}
 .st::before{content:'';width:10px;height:10px;flex:none;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Ccircle cx='5' cy='5' r='3.9' fill='none' stroke='%236B7280' stroke-width='1.6'/%3E%3C/svg%3E")}
@@ -237,7 +237,7 @@ button.kpi{cursor:pointer}
 @media (hover:hover){.dr-row .dr-acts{opacity:0;transition:opacity .12s}.dr-row:hover .dr-acts,.dr-row:focus-within .dr-acts{opacity:1}}
 .dr-acts{display:flex;gap:10px;align-items:center;flex:none}
 .dr-body{padding:18px 28px 40px;display:flex;flex-direction:column;gap:14px}
-/* CFO · GI · โรงงานใหม่: three white tiles; the round's three dates in hairline boxes */
+/* CFO | GI | โรงงานใหม่: three white tiles; the round's three dates in hairline boxes */
 .dr-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .dr-kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);padding:14px 16px;display:flex;flex-direction:column;gap:2px;min-width:0}
 .dr-kpi-l{font-size:var(--fs-sec);color:var(--ink-2)}
@@ -354,7 +354,7 @@ button.kpi{cursor:pointer}
   .tq-l .ckb::after{content:"";position:absolute;inset:-11px}
   .tq-c1{grid-template-columns:minmax(0,1fr) auto}
   .tq-c1>.tq-m{grid-area:2/1/auto/-1}
-  .tq-l .tq-ga>.tgo-act{padding:0 6px} /* (a thumb's width apart: neither can be taken back) */
+  .tq-l .tq-ga>.tgo-act{min-width:44px;padding:0 6px;text-align:center} /* (a thumb's width apart: neither can be taken back) */
   .tq-l :is([data-q],button){scroll-margin-top:calc(var(--sticky-top) + 112px)}
 }
 /* the daily TGO file's preview: what goes in, by kind, and its lists (folded, each in a box that scrolls) */
@@ -438,6 +438,10 @@ button.kpi{cursor:pointer}
 .ex-chan tbody .ex-n{font-weight:500}
 .ex-chan tbody .ex-pc{color:var(--ink-2)}
 .ex-chan .zero :is(th,td){font-weight:400;color:var(--muted)}
+/* how far a thing has come (components/ProgressLine): one line in the module's own colour, short and light at the start,
+   longer and deeper toward the end; never cut into steps, never red or amber (owner, 28 Dec 2569) */
+.pg{display:block;height:6px;min-width:0;border-radius:var(--r-pill);background:var(--hv2);overflow:hidden}
+.pg i{display:block;height:100%;width:calc(var(--p)*100%);min-width:6px;border-radius:inherit;opacity:calc(.3 + .7*var(--p));background:linear-gradient(90deg,rgb(255 255 255/.28),rgb(255 255 255/0)),linear-gradient(90deg,var(--brand),var(--brand-deep))}
 .ex-bar{display:block;height:10px;border-radius:var(--r-pill);background:var(--bar-track);overflow:hidden}
 .ex-bar i{display:block;height:100%;border-radius:var(--r-pill);background:var(--bar)}
 /* the two cards' bars: thin, light to deep as the line of the chart below (the page's other view keeps its own) */
@@ -490,7 +494,7 @@ button.kpi{cursor:pointer}
    a second row of cards (who sells, where customers come from, what to follow up), the money by quarter as a strip of the
    same kind, and rows that open. The parts of the cards of a row sit on the rows of one grid (subgrid), so they line up
    across and every card is as tall. The states share one blue from light to dark (.s1 เสนอขาย, .s2 กำลังทำ, .s3 เสร็จแล้ว;
-   ไม่ได้งาน is the bare track); a figure of none is grey (.z); a late job's bar is --bar-warn */
+   ไม่ได้งาน is the bare track); a figure of none is grey (.z); what is late is said in words, its line stays blue (.pg) */
 .bz{display:flex;flex-direction:column;gap:24px;min-width:0;container:bz/inline-size}
 .bz-kpis{grid-template-rows:repeat(3,auto)}
 .bz-kpis>.kpi{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:6px}
@@ -585,7 +589,6 @@ button.kpi{cursor:pointer}
 .bz-stack i{display:block;height:100%}
 .bz-stack .s1{background:#C9D7F8}.bz-stack .s2{background:#6E93E8}.bz-stack .s3{background:var(--link)}
 .bz-thin{height:6px}
-.ex-bar.late i{background:var(--bar-warn)}
 .bz-name{font-weight:500;color:var(--ink);min-width:0;overflow-wrap:anywhere}
 .bz-bad,.bz-ai-h .bz-bad{color:var(--bad)}
 .bz-lnk{font-size:var(--fs-sec)}
@@ -718,7 +721,8 @@ button.kpi{cursor:pointer}
   --tint:#F0F4FD;     /* hover; chosen tile / day */
   --tint-2:#E8EFFD;   /* the row just worked on; chosen option chips */
   --brand-soft:var(--tint-2);   /* old name */
-  --band:#EEF0F5;     /* หมวด band; segmented-control track; bar track */
+  --band:#EEF0F5;     /* segmented-control track; bar track; a quiet grey box (never a group's head) */
+  --group:#DFE8FC;    /* a group's head in a list: one flat band across the whole list (Sales Tracker, Cashflow) */
   --tint-line:#B9C8F5;/* border of a hovered tile / applied filter tag */
   --line:#E6EBF5;     /* card border, header underline */
   --divider:#EEF1F8;  /* row hairlines, KPI footer rule */
@@ -748,7 +752,7 @@ button.kpi{cursor:pointer}
 
   /* ---- space, radius, control height */
   --sp-1:4px; --sp-2:8px; --sp-3:12px; --sp-4:16px; --sp-5:20px; --sp-6:24px; --sp-8:32px;
-  --r-card:20px; --r-inner:14px; --r-field:12px; --r-band:10px; --r-panel:28px; --r-pill:999px;
+  --r-card:20px; --r-inner:14px; --r-field:12px; --r-panel:28px; --r-pill:999px;
   --ctl:40px; --ctl-tool:36px; --ctl-seg:34px; --ctl-sm:32px;
 
   /* ---- shadows: exactly three */
@@ -1300,22 +1304,25 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-th2{white-space:nowrap}
 .sl-th-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sl-allbtn{font-size:var(--fs-meta)}
-/* the หมวด band (design §7.3): it beats a company row four ways: 16 vs 14, 600 vs 500, a grey band with
-   a 4px brand edge vs white, and 18px of space above. Its totals sit under Forecast / Actual. Sticky
-   under the headings. */
+/* the หมวด band (design §7.3): it beats a company row three ways: 16 vs 14, 600 vs 500, and 18px of space
+   above. Its totals sit under Forecast / Actual. Sticky under the headings. */
 .sl-sgap>td{height:18px;padding:0!important;border:0!important;background:transparent!important}
 .sl-group:first-of-type .sl-sgap>td{height:10px}
-/* the หมวด band, compact: a 40px white bar with a hairline under it and a thin brand edge, so the rows under it read first */
-.sl-sec>*{position:sticky;top:calc(var(--sticky-top) + var(--sl-head-h,52px));z-index:5;height:40px;background:var(--card);background-clip:padding-box;border-bottom:1px solid var(--line)}
-.sl-sec>:first-child{border-radius:0;box-shadow:inset 3px 0 0 var(--brand)}
-.sl-sec>:last-child{border-radius:0}
-.sl-sec .sl-caret{width:22px;height:22px;margin-left:6px}
-.sl-sec .sl-s-n,.sl-msec-bar .sl-s-n{color:var(--muted)}
+/* the หมวด band: one flat band of colour across the whole list, its name in the deep blue, its fold and name over the
+   rows' own, so the groups are told apart at a glance. No frame, no rounding, no coloured edge (owner, Dec 2569: of a
+   grey box with a blue edge "มันดูเป็น ai เกินไป", then of a plain white line "ใช้เป็นสีกั้นได้มั้ยครับ แบบนี้ดูยาก").
+   The two shadows carry the colour over the card's own 10px to its edges. */
+.sl-sec>*{position:sticky;top:calc(var(--sticky-top) + var(--sl-head-h,52px));z-index:5;height:42px;background:var(--group)}
+.sl-sec>:first-child{box-shadow:-10px 0 0 var(--group)}
+.sl-sec>:last-child{box-shadow:10px 0 0 var(--group)}
+/* (folded and last: the band stays clear of the card's round corners) */
+.sl-table:has(>.sl-group.closed:last-child){margin-bottom:10px}
+.sl-sec .sl-caret{width:22px;height:22px;margin:0 calc(var(--w-chev)/2 - 13px) 0 calc(var(--w-chev)/2 - 19px)}
 .sl-s-in{display:flex;align-items:center;gap:10px;min-width:0}
 .sl-caret{cursor:pointer;flex:none;width:28px;height:28px;margin-left:8px;border-radius:50%;border:0;color:var(--ink-2);display:grid;place-items:center;padding:0}
 .sl-caret svg{transition:transform .15s}
 .sl-group.closed .sl-caret svg,.sl-mgroup.closed .sl-caret svg{transform:rotate(-90deg)}
-.sl-sec-name{font-size:var(--fs-card);font-weight:600;color:var(--ink);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sl-sec-name{font-size:var(--fs-card);font-weight:600;color:var(--brand-deep);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sl-s-n,.sl-s-od,.sl-s-rd{flex:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
 .sl-s-od{color:var(--bad)}.sl-s-rd{color:var(--ok)}
 .sl-s-sum{font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap}
@@ -1339,6 +1346,8 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-row:hover>*,.sl-row:has(:focus-visible)>*{background:var(--tint)}
 /* controls on a tinted row tint one step deeper, so they still show */
 :is(.sl-row,.sl-kid,.sl-sec,.us-table tbody td,.pe-row)>*{--hv:var(--hv2)}
+/* …and on a หมวด's band, itself as deep as that, one more */
+.sl-sec>*,.sl-msec-bar{--hv2:#C9D8F9;--hv:var(--hv2)}
 /* the row whose panel was opened last: tint-2, no edge, text unchanged ("เปิดล่าสุด" says it in words);
    it is still a control, so the pointer deepens it (--hv2, as the People list's current row) */
 .sl-row.cur>*{background:var(--tint-2)}
@@ -1389,7 +1398,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-cl-nm{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .sl-cl-nm>.sl-nm-b{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sl-cl-nm>.svts.js{flex-wrap:nowrap;max-width:100%}
-.sl-tg::after{content:' ·';color:var(--muted)}
+.sl-tg::after{content:' |';color:var(--muted)}
 @media (pointer:coarse){.sl-nm-b{min-height:24px}.sl-kedit,.sl-closeb,.sl-mlist :is(.lnk,.quiet),.sl-tools :is(.lnk,.quiet){display:inline-flex;align-items:center;min-height:28px}}
 /* ผู้รับผิดชอบ: the name; read-only as text */
 .sl-owner{position:relative;display:inline-flex;align-items:center;max-width:calc(100% + 6px);padding:4px 6px;margin-left:-6px;border-radius:8px;font-size:var(--fs-body);color:var(--ink);cursor:pointer;transition:background-color .12s,box-shadow .12s}
@@ -1400,13 +1409,13 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-owner-sel.none .sel-v{color:var(--muted)}
 .sl-owner-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sl-owner-name.none{color:var(--muted)}
-/* ขั้นตอน · ถัดไป: "ถัดไป CALL2 โทรครั้งที่ 2" over the circles and their n/N */
+/* ขั้นตอน | ถัดไป: "ถัดไป CALL2 โทรครั้งที่ 2" over the circles and their n/N */
 .sl-stw{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;min-width:0}
 /* the next step and the count share the first line; the step line runs under both */
 .sl-stw .sl-trk{display:contents}
 .sl-stw .sl-nx{grid-column:1;grid-row:1}
 .sl-stw .sl-trk-n{grid-column:2;grid-row:1;justify-self:end}
-.sl-stw .sl-mt{grid-column:1/-1;grid-row:2;max-width:none}
+.sl-stw .pg{grid-column:1/-1;grid-row:2;max-width:none}
 /* the next step: its code on a tint chip (red when late, amber when due), then its name; no pill, no border */
 .sl-nx{cursor:pointer;display:inline-flex;align-items:center;gap:8px;max-width:100%;height:auto;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:var(--fs-body);line-height:1.4;white-space:nowrap;min-width:0}
 .sl-nx b{font-size:var(--fs-meta);font-weight:500;letter-spacing:.02em;color:var(--link);background:var(--tint);border-radius:6px;padding:2px 7px;flex:none}
@@ -1419,14 +1428,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-nx.txt.ok{color:var(--ok)}
 .sl-trk{display:flex;align-items:center;gap:10px;width:100%}
 .sl-trk-n{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;flex:none}
-/* the steps as a thin line (no circles): reached = brand, the next step = a tint (red when late), the rest = the rail */
-.sl-mt{display:flex;flex:1;max-width:220px;min-width:0}
-.sl-rail{display:flex;flex:1;gap:3px;height:4px}
-/* .sl-tick, not .sl-seg: .sl-seg is the quick views' segmented control above the table */
-.sl-tick{flex:1;min-width:6px;height:4px;border-radius:999px;background:var(--rail)}
-.sl-tick.on{background:var(--brand)}
-.sl-tick.nx{background:var(--tint-line)}
-.sl-mt.late .sl-tick.nx{background:var(--bad)}
+.sl-trk .pg{flex:1;max-width:220px}
 .sl-bd{--s:var(--bs,12px);position:relative;z-index:1;flex:none;display:inline-block;width:var(--s);height:var(--s);border-radius:50%;background:#fff;border:1.5px solid var(--mark-future);box-sizing:border-box}
 .sl-bd.d{background:var(--mark-done);border-color:var(--mark-done)}
 .sl-bd.y{background:var(--mark-yes);border-color:var(--mark-yes)}
@@ -1587,8 +1589,6 @@ button.sl-amt{cursor:pointer}
 .sl-payp{display:flex;flex-direction:column;align-items:stretch;gap:4px;width:100%;padding:0 8px}
 .sl-payp>span:first-child{font-size:var(--fs-meta);color:var(--muted);display:flex;justify-content:space-between;gap:6px;white-space:nowrap}
 .sl-payp>span:first-child b{font-weight:400;color:var(--ok)}
-.sl-pb{height:6px;border-radius:var(--r-pill);background:var(--bar-track);overflow:hidden;display:flex}
-.sl-pb i{display:block;height:100%;border-radius:var(--r-pill);background:var(--mark-yes)}
 .sl-lockn{font-size:var(--fs-meta);color:var(--muted);line-height:1.35}
 .sl-table .sl-kend-a{text-align:left}
 /* the plan's installments in child rows */
@@ -1614,9 +1614,11 @@ button.sl-amt{cursor:pointer}
 .sl-mlist{display:flex;flex-direction:column;gap:22px}
 .sl-mtools{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sec);color:var(--ink-2)}
 .sl-mgroup{display:flex;flex-direction:column;gap:10px}
-.sl-msec{position:sticky;top:var(--sticky-top);z-index:6;margin:0 calc(-1 * var(--main-px));padding:8px var(--main-px) 6px;background:var(--frame)}
-.sl-msec-bar{display:flex;align-items:center;gap:8px;min-height:40px;padding:6px 14px 6px 0;border-radius:0;background:var(--card);border-bottom:1px solid var(--line);box-shadow:inset 3px 0 0 var(--brand);min-width:0}
-.sl-msec-bar .sl-caret{margin-left:8px}
+.sl-msec{position:sticky;top:var(--sticky-top);z-index:6;margin:0 calc(-1 * var(--main-px))}
+/* the หมวด's head over its cards: the table's flat band, from one side of the screen to the other; the name and the
+   sum on one line, the fold's mark and the sum on the cards' inner edges */
+.sl-msec-bar{display:flex;align-items:baseline;gap:8px;min-height:42px;padding:10px calc(var(--main-px) + 17px) 8px var(--main-px);background:var(--group);min-width:0}
+.sl-msec-bar .sl-caret{align-self:flex-start;margin:-3px 0 -3px 8px}
 .sl-s-tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .sl-msec .sl-sec-name{flex:none;white-space:normal}
 .sl-s-tot{margin-left:auto;flex:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
@@ -1632,7 +1634,7 @@ button.sl-amt{cursor:pointer}
 .sl-mc-t .sl-nm-b{white-space:normal;line-height:1.4}
 .sl-mc-t .sl-nm-s{white-space:normal;flex-wrap:wrap;row-gap:2px}
 .sl-mc-st{flex:none;padding-top:2px}
-.sl-mc .sl-mt{max-width:none}
+.sl-mc .pg{max-width:none}
 .sl-mc-money{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .sl-mc-m{background:var(--frame);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;line-height:1.45;min-width:0}
 .sl-mc.cur .sl-mc-m{background:#fff}
@@ -1920,7 +1922,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-pc-s.r{flex-basis:auto;order:2;margin-left:auto;color:var(--muted)}
 .sl-pc-empty{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:56px;padding:10px 14px;border:1px dashed var(--field);border-radius:var(--r-inner);font-size:var(--fs-body);color:var(--ink-2);flex-wrap:wrap}
 .sl-pc-p{display:flex;flex-direction:column;gap:6px;font-size:var(--fs-sec);color:var(--ink-2)}
-.sl-pc-p .sl-pb{height:8px}
+.sl-pc-p .pg{height:8px}
 .sl-pc-p b{color:var(--ink)}
 .sl-pc-note,.sl-pc-x{margin:0;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.55}
 .sl-pc-x{background:var(--frame);border-radius:12px;padding:8px 12px}
@@ -2026,9 +2028,11 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 
 /* motion, high contrast, print */
 @media (prefers-reduced-motion:reduce){.sl-chev svg,.sl-caret svg,.sl-row>*,.sl-mc-tog svg,.sl-addbtn,.sl-owner,.sl-yn button,.sl-toast button,.sl-drop{transition:none}}
-@media (forced-colors:active){.sl-bd,.sl-chev,.sl-flagb,.sl-pb i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}.sl-sec>:first-child{border-left:4px solid CanvasText}}
+@media (forced-colors:active){.sl-sec>*,.sl-msec-bar,.cf-band>*,.cf-mband{border-bottom:1px solid CanvasText}.sl-bd,.sl-chev,.sl-flagb,.pg i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}}
 @media print{
   .sl-table thead th,.sl-sec>*,.sl-msec{position:static!important}
+  /* (a printer leaves backgrounds out: a line under the group's name in their place) */
+  .sl-sec>*,.sl-msec-bar,.cf-band>*,.cf-mband{border-bottom:1px solid var(--field)}
   .sl-card,.sl-mc,.dp-card{box-shadow:none}
   .sl-row.cur>*{background:#fff!important}
   .sl-tools,.sl-more,.sl-chev,.sl-addbtn,.sl-kedit,.sl-legend,.sl-foot,.sl-live{display:none!important}
@@ -2037,7 +2041,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .fb .fchip{border:0;background:none;height:auto;animation:none}
   .fb .fchip.on{min-height:0}
   .fb .fchip.on :is(.fchip-b,.fchip-t){padding:0}
-  .fb .fchip.on~.fchip.on::before{content:'·';margin-right:8px;color:var(--muted)}
+  .fb .fchip.on~.fchip.on::before{content:'|';margin-right:8px;color:var(--muted)}
   .sl-group.closed .sl-sec-name::after{content:' (ย่ออยู่)';font-weight:400}
   tr.sl-sec{break-after:avoid;page-break-after:avoid}
 }
@@ -2124,10 +2128,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .pe-deal-w{display:flex;flex-direction:column;gap:6px;min-width:0}
 .pe-deal-use{align-self:flex-start;font-size:var(--fs-sec);display:flex;gap:6px 14px;flex-wrap:wrap}
 /* the steps of a deal in one bar: done or not (two colours) */
-.pe-mini{display:flex;align-items:center;gap:0}
-.pe-mini i{flex:1;height:6px;border-radius:999px;margin-right:3px;background:var(--rail)}
-.pe-mini i:is(.s-done,.s-yes,.s-no,.s-wait){background:var(--mark-done)}
-.pe-mini i.s-off{opacity:.35}
 .pe-cobox{cursor:pointer;display:flex;gap:12px;align-items:center;border:1px solid var(--line);border-radius:var(--r-inner);background:#fff;padding:10px 12px;font:inherit;color:var(--ink);font-size:var(--fs-body);transition:background-color .12s,border-color .12s}
 @media (hover:hover){.pe-cobox:hover{border-color:var(--tint-line);background:var(--tint)}}
 .pe-other{cursor:pointer;display:flex;gap:10px;align-items:center;border:0;border-radius:12px;background:transparent;padding:6px 8px;font:inherit;font-size:var(--fs-body);color:var(--ink);transition:background-color .12s,border-color .12s}
@@ -2142,7 +2142,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .pe-who{grid-area:who}.pe-co{grid-area:co;padding-left:46px;font-size:var(--fs-sec);color:var(--ink-2)}
   .pe-row .pe-cell{display:none}}
 @media (prefers-reduced-motion:reduce){.pe-row{transition:none}}
-@media (forced-colors:active){.pe-row[aria-current=true]{outline:2px dashed Highlight;outline-offset:-2px}.pe-mini i{forced-color-adjust:none}}
+@media (forced-colors:active){.pe-row[aria-current=true]{outline:2px dashed Highlight;outline-offset:-2px}}
 @media print{.pe-row[aria-current=true]{background:none!important}}
 
 /* ------------------------------------------------------------------ team accounts (components/Login.tsx) */
@@ -2624,8 +2624,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .oa-doc-t .lnk{font-size:13px;margin-left:6px}
 .oa-doc>.lnk{font-size:13px;flex:none;align-self:flex-start;margin-top:2px}
 .oa-read{display:flex;flex-direction:column;gap:8px;font-size:14px;color:var(--ink-2)}
-.oa-bar{display:block;height:6px;background:var(--bar-track);border-radius:var(--r-pill);overflow:hidden}
-.oa-bar>i{display:block;height:100%;background:var(--bar);transition:width .2s}
+.oa-read .pg i{transition:width .2s,opacity .2s}
 .oa-amt{display:flex;flex-direction:column;gap:2px;padding:2px 2px 0}
 .oa-amt-l{font-size:13px;color:var(--ink-2)}
 .oa-amt-v{font-size:40px;font-weight:500;line-height:1.25;font-variant-numeric:tabular-nums;color:var(--ink);letter-spacing:-.01em}
@@ -2759,7 +2758,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-svc.none{color:var(--muted)}
 .sl-table .sl-cdw>:is(.sl-ago,.sl-od,.sl-inrange){display:none}
 .sl-table .sl-mn>small{display:none}
-/* ขั้นตอน · ถัดไป, redrawn (owner, Dec 2569: "Redesign ได้เลย"): the next step in words on the row's line, in
+/* ขั้นตอน | ถัดไป, redrawn (owner, Dec 2569: "Redesign ได้เลย"): the next step in words on the row's line, in
    line with the name and the dates; the step line under it, the whole width of the column, so every row's line
    is as long and starts where the others do, and the words have the column to themselves, whole. No pill: the
    code in its colour, late in red and due in amber, words and line alike */
@@ -2771,16 +2770,16 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-table .sl-stw .sl-nx.due :is(b,em){color:var(--warn)}
 .sl-table .sl-stw .sl-nx.txt{display:block;overflow:hidden;text-overflow:ellipsis}
 .sl-table .sl-stw .sl-trk{display:block;position:absolute;left:0;right:0;top:calc(100% + 3px)}
-.sl-table .sl-stw .sl-mt{width:100%;max-width:none;opacity:.7}
-.sl-table .sl-stw .sl-rail{gap:2px;height:3px}
-.sl-table .sl-stw .sl-tick{height:3px;min-width:3px}
+.sl-table .sl-stw .pg{max-width:none;height:5px}
 @container sl-box (max-width:820px){.sl-table .sl-stw .sl-nx em{display:inline}}
 /* (its hover and focus as a text control's: a ring around the words, not a box flush to them) */
 .sl-table .sl-stw button.sl-nx{border-radius:4px}
 @media (hover:hover){.sl-table .sl-stw button.sl-nx:hover{box-shadow:0 0 0 4px var(--hv)}}
 .sl-table .sl-stw button.sl-nx:focus-visible{box-shadow:0 0 0 4px var(--hv)}
-.sl-table .sl-stw2{flex-direction:row;align-items:center;flex-wrap:nowrap;gap:8px;white-space:nowrap;overflow:hidden}
+/* (what does not fit beside the word, "ขาด 1" or ปิดงาน, goes under it whole: the row has the height for two lines) */
+.sl-table .sl-stw2{flex-direction:row;align-items:center;flex-wrap:wrap;gap:0 8px;white-space:nowrap;overflow:hidden}
 .sl-table .sl-stw2>.wd-badge{margin-left:0}
+.sl-table .sl-stw2>.wd-badge+.sl-closeb{margin-left:0}
 /* the registry's results, one line too: what was under a name or a value is in its title */
 .sxr.one .sxr-name{flex-direction:row;overflow:hidden}
 .sxr.one .co-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:nowrap;min-width:0}
@@ -2788,7 +2787,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sxr.one .sxr-col{flex-direction:row;align-items:baseline;gap:6px;white-space:nowrap;overflow:hidden;max-width:100%}
 .sxr.one .sxr-col>*{min-width:0;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
 .sxr.one .sxr-col>.st,.sxr.one .sxr-col>:first-child{flex:none;max-width:100%}
-.sxr.one .sxr-col>.t-sec::before,.sxr.one .sxr-col>.t-meta::before{content:'· '}
+.sxr.one .sxr-col>.t-sec::before,.sxr.one .sxr-col>.t-meta::before{content:'| '}
 
 /* เพิ่มงาน / เพิ่มลูกค้า (ฟอร์มแบบ A, owner, Dec 2569): titled parts, one primary at the left, kept in view at the foot */
 .ac-form{display:flex;flex-direction:column;gap:16px}

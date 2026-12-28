@@ -309,11 +309,11 @@ function Connect() {
 const POINTS: ReactNode[] = [
   'ข้อมูลทีมเก็บใน Google Sheet ของบริษัท',
   'บันทึกชื่อผู้ทำทุกการเปลี่ยนแปลง',
-  <>สิทธิ์แยกตามบทบาท: <span className="nw">ผู้ดูแลระบบ</span> · <span className="nw">พนักงานขาย</span> · <span className="nw">ดูอย่างเดียว</span></>,
+  <>สิทธิ์แยกตามบทบาท: <span className="nw">ผู้ดูแลระบบ</span> | <span className="nw">พนักงานขาย</span> | <span className="nw">ดูอย่างเดียว</span></>,
 ];
 function BrandPanel({ url }: { url: string }) {
   return (
-    <section className="auth-brand" aria-label="Global Carbon Corporation · ฐานข้อมูลลูกค้า GCC">
+    <section className="auth-brand" aria-label="Global Carbon Corporation | ฐานข้อมูลลูกค้า GCC">
       {/* stays in view beside a long form */}
       <div className="auth-brand-in">
         <div className="auth-logo">
@@ -667,7 +667,7 @@ function SetupForm({ askLead }: { askLead: boolean }) {
             <select id="setup-name" className="auth-input auth-select" value={sel} onChange={(ev) => setSel(ev.target.value)} aria-describedby="setup-name-h">
               {!sel && <option value="">เลือกชื่อของคุณ</option>}
               {names.map((n) => (
-                <option key={n} value={n}>{n}{cos.get(n) ? ` · ${fmtN(cos.get(n)!)} บริษัท` : ''}</option>
+                <option key={n} value={n}>{n}{cos.get(n) ? ` | ${fmtN(cos.get(n)!)} บริษัท` : ''}</option>
               ))}
               <option value={OTHER}>ชื่ออื่น…</option>
             </select>
@@ -749,7 +749,7 @@ function ChangeForm({ onHelp }: { onHelp: () => void }) {
     <>
       <header className="auth-head">
         <h1 className="auth-h">ตั้งรหัสผ่านของคุณ</h1>
-        <p className="auth-sub">{name} · รหัสผ่านชั่วคราวใช้ได้ครั้งเดียว ตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน</p>
+        <p className="auth-sub">{name} | รหัสผ่านชั่วคราวใช้ได้ครั้งเดียว ตั้งรหัสผ่านใหม่ก่อนเริ่มใช้งาน</p>
       </header>
       <form className="auth-form" onSubmit={submit} noValidate aria-busy={busy || undefined}>
         <input type="text" name="username" autoComplete="username" value={u} readOnly hidden />

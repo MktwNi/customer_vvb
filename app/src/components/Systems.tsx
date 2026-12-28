@@ -50,7 +50,7 @@ const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตส�
 export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
 /** The section for a script that may still send job expenses to others than the admins and whoever checks quotations. */
 export const EXP_GUIDE = `${CONFIG.teamGuideUrl}#อัปเดตสคริปต์-ค่าใช้จ่ายของงาน`;
-export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ · ดูวิธีอัปเดต';
+export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ | ดูวิธีอัปเดต';
 /**
  * The systems the team script is too old for, as an admin sees them (the same rule as OLD_SCRIPT): [] for any other
  * account, whose locked systems are only theirs not to see. หน้าอัปเดตข้อมูล says which, with the sheet's code to check
@@ -103,7 +103,7 @@ export function AppGrid({ cur }: { cur: SysId }) {
                 <>
                   <span className="sys-ic" style={{ background: st === 'soon' || st === 'locked' ? '#A7B1C2' : s.color }}><Icon name={st === 'locked' ? 'lock' : s.icon} /></span>
                   <b>{s.name}</b>
-                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ · ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
+                  <small>{here ? 'กำลังใช้อยู่' : st === 'soon' ? 'กำลังพัฒนา' : st === 'locked' ? (admin ? OLD_SCRIPT : canAsk ? 'ยังไม่มีสิทธิ์ | ขอสิทธิ์' : 'ยังไม่มีสิทธิ์') : st === 'link' ? 'เปิดแท็บใหม่' : s.sub}</small>
                 </>
               );
               if (st === 'locked' && admin)

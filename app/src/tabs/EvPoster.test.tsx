@@ -14,7 +14,7 @@ const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
 describe('the door poster', () => {
   it('says what, when and where, and what to do in 3 steps', () => {
     const t = text(html(false));
-    for (const s of ['Global Carbon Corporation', 'คอร์สอบรม', 'เช็กอินเข้าอบรม · วันที่ 2', 'CFO พื้นฐาน รุ่น 5', '16 ม.ค. 2570 · โรงแรมตัวอย่าง ห้อง A',
+    for (const s of ['Global Carbon Corporation', 'คอร์สอบรม', 'เช็กอินเข้าอบรม | วันที่ 2', 'CFO พื้นฐาน รุ่น 5', '16 ม.ค. 2570 | โรงแรมตัวอย่าง ห้อง A',
       'สแกนเพื่อเช็กอิน', 'สแกน QR', 'กรอกเบอร์หรืออีเมล', 'รับเอกสาร', 'QR นี้ใช้ได้เฉพาะ 16 ม.ค. 2570 เวลา 07:00–17:30 น.'])
       expect(t).toContain(s);
     expect(t).not.toContain('รอบบ่าย');

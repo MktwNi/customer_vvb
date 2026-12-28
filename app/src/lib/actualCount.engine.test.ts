@@ -261,7 +261,7 @@ describe('a deal that already counts the receipt twice (the owner\'s: 61,730.77 
     const v = acFig(e.sales, deal(e, id));
     expect(v).toMatchObject({ kind: 'warn', word: 'นับซ้ำ' });
     // (named as the steps name them: no plan, PAY1 is the single PAY step and PAY2 the rest of the payment)
-    expect(v.title).toContain('INV2026090004 นับยอดซ้ำ 2 ครั้ง (PAY 61,730.77 · PAY ส่วนที่เหลือ 60,000 บาท)');
+    expect(v.title).toContain('INV2026090004 นับยอดซ้ำ 2 ครั้ง (PAY 61,730.77 | PAY ส่วนที่เหลือ 60,000 บาท)');
   });
 
   for (const stage of ['PAY1', 'PAY2']) {

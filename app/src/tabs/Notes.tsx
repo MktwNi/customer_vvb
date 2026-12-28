@@ -36,7 +36,7 @@ export function Notes() {
   const past = e.R.filter((x) => x.annT < T);
   const round = (x: (typeof e.R)[number]) => {
     const left = Math.round((x.docT - T) / 864e5);
-    const st = x.docT >= T ? `เปิดรับเอกสาร · เหลือ ${fmtN(left)} วัน` : x.annT >= T ? 'ปิดรับเอกสาร · รอประกาศผล' : 'ประกาศผลแล้ว';
+    const st = x.docT >= T ? `เปิดรับเอกสาร | เหลือ ${fmtN(left)} วัน` : x.annT >= T ? 'ปิดรับเอกสาร | รอประกาศผล' : 'ประกาศผลแล้ว';
     const n = by[x.no] || 0;
     return (
       <div key={x.no} className={'nt-rnd' + (nextOpen && nextOpen.no === x.no ? ' next' : '')} style={{ gridTemplateColumns: cols }}>

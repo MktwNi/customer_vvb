@@ -68,7 +68,7 @@ describe('Master Plan, every service on one page', () => {
   });
   it('the team\'s own project: its late work under เลยกำหนด, its row in the lane', () => {
     const html = render(withProject());
-    expect(html).toContain('งานที่ปรึกษา · โครงการทดสอบ · ช่วงที่');
+    expect(html).toContain('งานที่ปรึกษา | โครงการทดสอบ | ช่วงที่');
     expect(html).toContain('เลยกำหนด');
     expect(html).toContain('>โครงการทดสอบ</button>');
     expect(html).not.toContain('ข้อมูลตัวอย่าง');
@@ -97,7 +97,7 @@ describe('Master Plan, every service on one page', () => {
     expect(html.match(/class="mpv-lane"/g)).toHaveLength(4);
     expect(html).toContain('--svc:#2563EB');
     expect(html).toContain('รายงานที่กำลังทำ');
-    expect(html).toContain('งานรายงาน ESG · รายงานทดสอบ · ช่วงที่ 1');
+    expect(html).toContain('งานรายงาน ESG | รายงานทดสอบ | ช่วงที่ 1');
     expect(html).toContain('<option value="ทีม ESG">');
   });
   it('the CFO form that had moved in is gone from this site', () => {

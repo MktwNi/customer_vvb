@@ -219,8 +219,8 @@ export function MapTab() {
               {tipName && (
                 <>
                   <b style={{ fontSize: 14, fontWeight: 500 }}>{tipName}</b><br />
-                  บริษัท {fmtN(tipA ? tipA.n : 0)} · CFO ในอายุ {fmtN(tipA ? tipA.act : 0)}<br />
-                  ใกล้หมดอายุ {fmtN(tipA ? tipA.soon : 0)} · ยังไม่มี CFO {fmtN(tipA ? tipA.opp : 0)}
+                  บริษัท {fmtN(tipA ? tipA.n : 0)} | CFO ในอายุ {fmtN(tipA ? tipA.act : 0)}<br />
+                  ใกล้หมดอายุ {fmtN(tipA ? tipA.soon : 0)} | ยังไม่มี CFO {fmtN(tipA ? tipA.opp : 0)}
                 </>
               )}
             </div>
@@ -229,7 +229,7 @@ export function MapTab() {
         </div>
 
         <div className="card" style={{ padding: '20px 22px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h3 className="card-t">อันดับจังหวัด · {mLabel}</h3>
+          <h3 className="card-t">อันดับจังหวัด | {mLabel}</h3>
           <div className="map-rank">
             {rank.map(([k, n], i) => (
               <button key={k} onClick={() => setSel(k)} aria-pressed={k === sel} className="hv" style={{ cursor: 'pointer', display: 'grid', gridTemplateColumns: '28px minmax(0,1fr) auto', gap: 8, alignItems: 'center', padding: '9px 10px', borderRadius: 10, border: 0, borderBottom: '1px solid var(--divider)', ...(k === sel ? { '--bg': 'var(--tint)', '--hv': 'var(--tint-2)' } : {}), fontSize: 14, color: 'var(--ink)', textAlign: 'left' }}>
@@ -261,7 +261,7 @@ const Panel = memo(function Panel({ list, name, refISO, D, onClear, onOpen, onTa
     <div className="card" style={{ padding: 22, display: 'flex', flexDirection: 'column', gap: 18, minWidth: 0 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-          <span className="t-meta" style={{ fontSize: 13 }}>{name ? 'จังหวัด' : 'ภาพรวม'} · สถานะ ณ {isoTh(refISO)}</span>
+          <span className="t-meta" style={{ fontSize: 13 }}>{name ? 'จังหวัด' : 'ภาพรวม'} | สถานะ ณ {isoTh(refISO)}</span>
           <span style={{ fontSize: 24, fontWeight: 500, lineHeight: 1.3 }}>{name || 'ทั้งประเทศ'}</span>
         </div>
         {name && <button onClick={onClear} className="lnk" style={{ flex: 'none' }}>ดูทั้งประเทศ</button>}
@@ -295,7 +295,7 @@ const Panel = memo(function Panel({ list, name, refISO, D, onClear, onOpen, onTa
               {orgs.map((r) => (
                 <button key={r.id} className="map-org hv" onClick={() => onOpen(r.id)} title={r.name} style={{ display: 'flex', flexDirection: 'column', padding: '10px 8px', margin: '0 -8px', border: 0, borderBottom: '1px solid var(--divider)', cursor: 'pointer', textAlign: 'left', font: 'inherit', color: 'inherit', width: 'calc(100% + 16px)', minWidth: 0 }}>
                   <span className="on co-name dense" style={ell}>{r.name}</span>
-                  <span className="t-meta">{r.tgt === 0 && r.days != null ? `เหลือ ${fmtN(r.days)} วัน · หมดอายุ ${isoTh(r.cfoEx)}` : `หมดอายุ ${isoTh(r.cfoEx)}`}</span>
+                  <span className="t-meta">{r.tgt === 0 && r.days != null ? `เหลือ ${fmtN(r.days)} วัน | หมดอายุ ${isoTh(r.cfoEx)}` : `หมดอายุ ${isoTh(r.cfoEx)}`}</span>
                 </button>
               ))}
               {!orgs.length && <span className="empty">ไม่มี</span>}

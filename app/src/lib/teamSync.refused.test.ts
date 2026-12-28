@@ -22,10 +22,10 @@ const json = (f: string) => JSON.parse(readFileSync(join(DATA, f), 'utf8'));
 
 describe('the words for refused changes', () => {
   it('names the long ones (three, then how many more) and counts the others', () => {
-    expect(refusedWords(['งาน ก'], 0)).toBe('ไม่ได้แชร์ งาน ก เพราะยาวเกินกว่าที่ชีตของทีมเก็บได้ · ตอนนี้มีอยู่ในเครื่องนี้เท่านั้น ถ้ามีคนในทีมแก้รายการนี้ ข้อมูลของทีมจะมาแทน ให้ย่อให้สั้นลงแล้วบันทึกใหม่');
+    expect(refusedWords(['งาน ก'], 0)).toBe('ไม่ได้แชร์ งาน ก เพราะยาวเกินกว่าที่ชีตของทีมเก็บได้ | ตอนนี้มีอยู่ในเครื่องนี้เท่านั้น ถ้ามีคนในทีมแก้รายการนี้ ข้อมูลของทีมจะมาแทน ให้ย่อให้สั้นลงแล้วบันทึกใหม่');
     expect(refusedWords(['ก', 'ข', 'ค', 'ง', 'จ'], 0)).toContain('ไม่ได้แชร์ ก, ข, ค และอีก 2 รายการ เพราะ');
     expect(refusedWords([], 2)).toBe('ชีตของทีมไม่รับอีก 2 รายการ จึงไม่ได้แชร์');
-    expect(refusedWords(['ก'], 1)).toMatch(/^ไม่ได้แชร์ ก .* · ชีตของทีมไม่รับอีก 1 รายการ จึงไม่ได้แชร์$/);
+    expect(refusedWords(['ก'], 1)).toMatch(/^ไม่ได้แชร์ ก .* \| ชีตของทีมไม่รับอีก 1 รายการ จึงไม่ได้แชร์$/);
     expect(refusedWords([], 0)).toBe('');
   });
   it('too long: a key over 500 characters or a value over the sheet cell; a deletion carries no value', () => {

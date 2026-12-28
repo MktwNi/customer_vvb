@@ -495,7 +495,7 @@ describe('notifyTick: new quotations to the checkers', () => {
     expect(tick(t.s)).toMatchObject({ ok: 1, sent: 2, deferred: 0 });
     expect(sentTo(t.s).sort()).toEqual(['lead@example.com', 'mint@example.com']);
     const m = lastMailTo(t.s, 'mint@example.com')!;
-    expect(m).toMatchObject({ subject: 'ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021 · 101,650 บาท', name: 'GCC Sales Tracker', replyTo: 'ek@example.com' });
+    expect(m).toMatchObject({ subject: 'ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021 | 101,650 บาท', name: 'GCC Sales Tracker', replyTo: 'ek@example.com' });
     expect(m.htmlBody).toContain('ตรวจและอนุมัติ');
     expect(m.htmlBody).toContain('เอก แนบเมื่อ 12 ต.ค. 2569 06:02');
     expect(m.htmlBody).toContain('ส่งให้ หัวหน้า ด้วย คนใดคนหนึ่งตรวจก็พอ');
@@ -506,7 +506,7 @@ describe('notifyTick: new quotations to the checkers', () => {
     // once only; mint's check reaches เอก 10 minutes after it was made
     at(15 * MIN);
     tick(t.s);
-    expect(t.s.mail.sent.map((m) => m.subject).slice(2)).toEqual(['ใบเสนอราคาตรวจแล้ว: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021']);
+    expect(t.s.mail.sent.map((m) => m.subject).slice(2)).toEqual(['ใบเสนอราคาตรวจแล้ว: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021']);
     expect(JSON.stringify(t.s.mail.sent)).not.toContain('customer@example.com');
     // each mail is claimed in the log before it goes out (a push may be sending the same one), then logged sent
     expect(logOf(t.s).filter((r) => r.kind === 'qt').map((r) => [r.u, r.result])).toEqual([['lead', 'claim'], ['mint', 'claim'], ['lead', 'sent'], ['mint', 'sent']]);
@@ -526,15 +526,15 @@ describe('notifyTick: new quotations to the checkers', () => {
     push(t.s, t.ek, [qt('d1', 'q1', { amount: 95000, cAt: iso(20 * MIN) })]);
     tick(t.s);
     // an edit says so, and what changed
-    expect(t.s.mail.sent.slice(3).map((m) => m.subject)).toEqual(Array(3).fill('ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021 · 95,000 บาท'));
+    expect(t.s.mail.sent.slice(3).map((m) => m.subject)).toEqual(Array(3).fill('ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021 | 95,000 บาท'));
     expect(t.s.mail.sent[3].htmlBody).toContain('แก้ยอด จาก 101,650 เป็น 95,000 บาท');
     expect(t.s.mail.sent[3].body).toContain('เอก แก้เมื่อ 12 ต.ค. 2569 06:20');
     at(30 * MIN);
     push(t.s, t.ek, [qt('d1', 'q1', { target: 'none', at: iso(0) }), qt('d1', 'q1v2', { docNo: 'QT-2569-021/1', at: iso(30 * MIN), cAt: iso(30 * MIN) })]);
     tick(t.s);
     // a revision names the version it replaces
-    expect(t.s.mail.sent.slice(6).map((m) => m.subject)).toEqual(Array(3).fill('ใบเสนอราคาฉบับแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021/1 · 101,650 บาท'));
-    expect(t.s.mail.sent[6].body).toContain('แทนฉบับเดิม QT-2569-021 · 101,650 บาท');
+    expect(t.s.mail.sent.slice(6).map((m) => m.subject)).toEqual(Array(3).fill('ใบเสนอราคาฉบับแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021/1 | 101,650 บาท'));
+    expect(t.s.mail.sent[6].body).toContain('แทนฉบับเดิม QT-2569-021 | 101,650 บาท');
   });
 
   it('waits for the file to reach Drive, up to 30 minutes', () => {
@@ -625,7 +625,7 @@ describe('notifyTick: new quotations to the checkers', () => {
     call(t.s, t.mint, 'qt_check', { k: 'ddoc/d1/q2', st: 'undo' });
     at(13 * MIN);
     tick(t.s);
-    expect(t.s.mail.sent.map((m) => [m.to, m.subject, m.replyTo])).toEqual([['ek@example.com', 'ใบเสนอราคาถูกส่งกลับแก้ไข: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021', 'fon@example.com']]);
+    expect(t.s.mail.sent.map((m) => [m.to, m.subject, m.replyTo])).toEqual([['ek@example.com', 'ใบเสนอราคาถูกส่งกลับแก้ไข: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021', 'fon@example.com']]);
     expect(t.s.mail.sent[0].htmlBody).toContain('VAT ผิด');
     expect(t.s.mail.sent[0].htmlBody).toContain(SITE + '#go=deal&amp;id=d1');
     at(30 * MIN);
@@ -648,7 +648,7 @@ describe('notifyTick: a result to an attacher who may no longer see money', () =
     at(12 * MIN);
     tick(t.s);
     const m = lastMailTo(t.s, 'ek@example.com')!;
-    expect(m.subject).toBe('ใบเสนอราคาถูกส่งกลับแก้ไข: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021');
+    expect(m.subject).toBe('ใบเสนอราคาถูกส่งกลับแก้ไข: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021');
     expect(String(m.htmlBody) + String(m.body)).not.toMatch(/101,?650|95,?000/);
     expect(m.htmlBody).toContain('ยอดควรเป็น …');
     expect(m.body).toContain('ข้อความ: ยอดควรเป็น …');
@@ -665,7 +665,7 @@ describe('notifyTick: a result to an attacher who may no longer see money', () =
     at(12 * MIN);
     tick(t.s);
     const m = lastMailTo(t.s, 'ek@example.com')!;
-    expect(m.htmlBody).toContain('QT-2569-021 · 101,650 บาท');
+    expect(m.htmlBody).toContain('QT-2569-021 | 101,650 บาท');
     expect(m.htmlBody).toContain('ยอดควรเป็น 95,000 บาท');
   });
 });
@@ -755,7 +755,7 @@ describe('a push mails a new quotation\'s checkers at once (the timer is the saf
     expect(sentTo(t.s)).toEqual(['lead@example.com', 'mint@example.com', 'fon@example.com']);
     expect(t.s.mail.calls.every((c) => !c.locked)).toBe(true);
     const m = lastMailTo(t.s, 'mint@example.com')!;
-    expect(m).toMatchObject({ subject: 'ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021 · 101,650 บาท', replyTo: 'ek@example.com' });
+    expect(m).toMatchObject({ subject: 'ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021 | 101,650 บาท', replyTo: 'ek@example.com' });
     expect(m.htmlBody).toContain('เอก แนบเมื่อ 12 ต.ค. 2569 06:02');
     // the signed link works as the timer's does
     expect(call(t.s, t.mint, 'qt_check', { k: 'ddoc/d1/q1', st: 'ok', fp: fp(), s: linkOf(m)!.s })).toMatchObject({ chk: { via: 'mail' } });
@@ -765,7 +765,7 @@ describe('a push mails a new quotation\'s checkers at once (the timer is the saf
     at(15 * MIN);
     tick(t.s);
     // only the check's result to เอก followed; never a customer
-    expect(subjects(t.s, 3)).toEqual(['ใบเสนอราคาตรวจแล้ว: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021']);
+    expect(subjects(t.s, 3)).toEqual(['ใบเสนอราคาตรวจแล้ว: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021']);
     expect(JSON.stringify(t.s.mail.sent)).not.toContain('customer@example.com');
   });
 
@@ -791,7 +791,7 @@ describe('a push mails a new quotation\'s checkers at once (the timer is the saf
     at(MIN);
     const r2 = push(s, ek, [deal('d2', { resp: 'เอก' }), qt('d2', 'q2', { docNo: 'QT-2569-022' })]);
     expect(qtOf(r2)).toMatchObject([{ id: 'q2', to: ['มกร'], why: '' }]);
-    expect(s.mail.sent.map((m) => [m.to, m.subject])).toEqual([['owner2@example.com', 'ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-022 · 101,650 บาท']]);
+    expect(s.mail.sent.map((m) => [m.to, m.subject])).toEqual([['owner2@example.com', 'ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-022 | 101,650 บาท']]);
   });
 
   it('checkers who cannot get mail are named with why: no address, not verified, mails turned off, a role without e-mail', () => {
@@ -827,22 +827,22 @@ describe('a push mails a new quotation\'s checkers at once (the timer is the saf
     at(20 * MIN);
     const r2 = push(t.s, t.mint, [qt('d1', 'q1', { at: iso(0), cAt: iso(20 * MIN), amount: 95000, docNo: 'QT-2569-021A' })]);
     expect(qtOf(r2)).toMatchObject([{ what: 'edit', to: ['หัวหน้า', 'ฝน'], bell: ['หัวหน้า', 'ฝน'] }]);
-    expect(subjects(t.s, 3)).toEqual(Array(2).fill('ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021A · 95,000 บาท'));
-    expect(t.s.mail.sent[3].body).toContain('แก้ยอด จาก 101,650 เป็น 95,000 บาท · เลขที่ จาก QT-2569-021 เป็น QT-2569-021A');
-    expect(t.s.mail.sent[3].body).toContain('มินท์ แก้เมื่อ 12 ต.ค. 2569 06:20 · แนบโดย เอก');
+    expect(subjects(t.s, 3)).toEqual(Array(2).fill('ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021A | 95,000 บาท'));
+    expect(t.s.mail.sent[3].body).toContain('แก้ยอด จาก 101,650 เป็น 95,000 บาท | เลขที่ จาก QT-2569-021 เป็น QT-2569-021A');
+    expect(t.s.mail.sent[3].body).toContain('มินท์ แก้เมื่อ 12 ต.ค. 2569 06:20 | แนบโดย เอก');
     // another file for the same quotation: a new record with its values, the old one deleted in the same push
     at(30 * MIN);
     const v = { at: iso(0), cAt: iso(20 * MIN), amount: 95000, docNo: 'QT-2569-021A' };
     const r3 = push(t.s, t.ek, [qt('d1', 'q1b', { ...v, name: 'QT-2569-021A-signed.pdf', size: 41000 }), { k: 'ddoc/d1/q1', del: true }]);
     expect(qtOf(r3)).toMatchObject([{ id: 'q1b', what: 'edit', to: ['หัวหน้า', 'มินท์', 'ฝน'] }]);
-    expect(t.s.mail.sent.slice(5).map((m) => m.subject)).toEqual(Array(3).fill('ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021A · 95,000 บาท'));
+    expect(t.s.mail.sent.slice(5).map((m) => m.subject)).toEqual(Array(3).fill('ใบเสนอราคาแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021A | 95,000 บาท'));
     expect(t.s.mail.sent[5].body).toContain('แก้ไฟล์ใหม่ QT-2569-021A-signed.pdf');
     // a revision names the version it replaces
     at(40 * MIN);
     const r4 = push(t.s, t.ek, [qt('d1', 'q1b', { ...v, name: 'QT-2569-021A-signed.pdf', size: 41000, target: 'none' }), qt('d1', 'q2', { docNo: 'QT-2569-021/2', amount: 98000, at: iso(40 * MIN), cAt: iso(40 * MIN) })]);
     expect(qtOf(r4)).toMatchObject([{ id: 'q2', what: 'rev', to: ['หัวหน้า', 'มินท์', 'ฝน'] }]);
-    expect(t.s.mail.sent[8].subject).toBe('ใบเสนอราคาฉบับแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021/2 · 98,000 บาท');
-    expect(t.s.mail.sent[8].body).toContain('แทนฉบับเดิม QT-2569-021A · 95,000 บาท');
+    expect(t.s.mail.sent[8].subject).toBe('ใบเสนอราคาฉบับแก้ไขรอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021/2 | 98,000 บาท');
+    expect(t.s.mail.sent[8].body).toContain('แทนฉบับเดิม QT-2569-021A | 95,000 บาท');
     // the timer sends none of these again
     at(50 * MIN);
     expect(tick(t.s)).toMatchObject({ sent: 0 });
@@ -1066,7 +1066,7 @@ describe('a push mails a new quotation\'s checkers at once (the timer is the saf
     at(5 * MIN);
     const r = push(t.s, t.ek, [qt('d1', 'q1')]);
     expect(qtOf(r)).toMatchObject([{ what: 'new', to: ['หัวหน้า', 'มินท์', 'ฝน'] }]);
-    expect(subjects(t.s)).toEqual(Array(3).fill('ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021 · 101,650 บาท'));
+    expect(subjects(t.s)).toEqual(Array(3).fill('ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021 | 101,650 บาท'));
     expect(t.s.mail.sent[0].body).not.toContain('แก้');
     // the timer words it the same way
     const u = crew();
@@ -1077,7 +1077,7 @@ describe('a push mails a new quotation\'s checkers at once (the timer is the saf
     push(u.s, u.ek, [qt('d1', 'q1')]);
     at(10 * MIN);
     tick(u.s);
-    expect(subjects(u.s)).toEqual(Array(3).fill('ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด · QT-2569-021 · 101,650 บาท'));
+    expect(subjects(u.s)).toEqual(Array(3).fill('ใบเสนอราคาใหม่รอตรวจ: บริษัท ดูราฟลอร์ จำกัด | QT-2569-021 | 101,650 บาท'));
   });
 
   it('with "the attacher may check their own" on: nobody else to mail is "self", not "nochk"; whoever changed it is never mailed about it', () => {
@@ -1240,22 +1240,22 @@ describe('notifyTick: the weekday digest "สรุปวันนี้"', () =
     at(95 * MIN);
     tick(t.s);
     const m = digest(t, 'lead')!;
-    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: รอตรวจ 1 · งวดเงิน 4 · นัดหมาย 3');
+    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: รอตรวจ 1 | งวดเงิน 4 | นัดหมาย 3');
     const h = m.htmlBody!;
-    expect(h).toContain('สรุปวันนี้ · จันทร์ 12 ต.ค. 2569');
-    expect(h).toContain('สวัสดีตอนเช้า หัวหน้า · งานของทั้งทีม');
-    expect(h).toContain('QT-2569-021 · เอก แนบ 12 ต.ค.');
+    expect(h).toContain('สรุปวันนี้ | จันทร์ 12 ต.ค. 2569');
+    expect(h).toContain('สวัสดีตอนเช้า หัวหน้า | งานของทั้งทีม');
+    expect(h).toContain('QT-2569-021 | เอก แนบ 12 ต.ค.');
     expect(h).toContain('รวม 146,250 บาท'); // 80,250 + 5,000 + 12,000 + 49,000
-    expect(h).toContain('PAY1 · ครบกำหนด 8 ต.ค. · เอก');
+    expect(h).toContain('PAY1 | ครบกำหนด 8 ต.ค. | เอก');
     expect(h).toContain('เลยกำหนด 4 วัน');
     expect(h).toContain('บริษัท ปิดงานแล้ว จำกัด'); // still owing after the job was closed
     expect(h).toContain('ครบกำหนดวันนี้');
-    expect(h).toContain('PAY2 · ครบกำหนด พฤ. 15 ต.ค. · เอก');
+    expect(h).toContain('PAY2 | ครบกำหนด พฤ. 15 ต.ค. | เอก');
     expect(h).toContain('ถึงกำหนด 3 วัน');
     expect(h).not.toContain('ไม่ได้งาน');
-    expect(h).toContain('โทร · ตามผลบอร์ด · เอก');
+    expect(h).toContain('โทร | ตามผลบอร์ด | เอก');
     // (an older stage's planned follow-up, named as the web app's steps name it: FOLLOW1 → FOLLOW)
-    expect(h).toContain('FOLLOW ติดตามผล · หัวหน้า');
+    expect(h).toContain('FOLLOW ติดตามผล | หัวหน้า');
     expect(h).not.toContain('FOLLOW1');
     expect(h).not.toContain('QUOTATION'); // the stage written today is done
     expect(h).toContain('เกินกำหนด 3 วัน');
@@ -1296,17 +1296,17 @@ describe('notifyTick: the weekday digest "สรุปวันนี้"', () =
     at(95 * MIN);
     tick(t.s);
     const m = digest(t, 'lead')!;
-    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: งวดเงิน 1 · นัดหมาย 5');
+    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: งวดเงิน 1 | นัดหมาย 5');
     const h = m.htmlBody!;
     for (const c of ['เก่าหนึ่ง', 'ใหม่สอง', 'ใหม่สาม', 'เก่าสี่', 'สองที่']) expect(h).toContain('บริษัท ' + c + ' จำกัด');
     expect(h).not.toContain('ทำแล้ว จำกัด');
-    expect(h).toContain('FOLLOW ติดตามผล · เอก');
-    expect(h).toContain('CONTACT ติดต่อประสานงาน · เอก');
+    expect(h).toContain('FOLLOW ติดตามผล | เอก');
+    expect(h).toContain('CONTACT ติดต่อประสานงาน | เอก');
     expect(h).not.toMatch(/CALL2|FOLLOW1|WHATEVER/);
     expect(h.split('บริษัท สองที่ จำกัด').length - 1).toBe(1);
-    expect(h).toContain('PAY · ครบกำหนด พ. 14 ต.ค. · เอก');
-    expect(m.body).toContain('- บริษัท ใหม่สอง จำกัด · FOLLOW · 13 ต.ค.');
-    expect(m.body).toContain('- บริษัท งวดเดียว จำกัด · PAY · ครบกำหนด 14 ต.ค.');
+    expect(h).toContain('PAY | ครบกำหนด พ. 14 ต.ค. | เอก');
+    expect(m.body).toContain('- บริษัท ใหม่สอง จำกัด | FOLLOW | 13 ต.ค.');
+    expect(m.body).toContain('- บริษัท งวดเดียว จำกัด | PAY | ครบกำหนด 14 ต.ค.');
   });
 
   it('own work only for sales (scope mine), no quotation section without qt.check; the team scope on request', () => {
@@ -1314,10 +1314,10 @@ describe('notifyTick: the weekday digest "สรุปวันนี้"', () =
     at(95 * MIN);
     tick(t.s);
     const m = digest(t, 'ek')!;
-    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: งวดเงิน 3 · นัดหมาย 2');
+    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: งวดเงิน 3 | นัดหมาย 2');
     expect(m.htmlBody).not.toContain('เบทาโกร');
     expect(m.htmlBody).not.toContain('ใบเสนอราคารอตรวจ');
-    expect(m.htmlBody).toContain('สวัสดีตอนเช้า เอก · งานที่ฉันรับผิดชอบ');
+    expect(m.htmlBody).toContain('สวัสดีตอนเช้า เอก | งานที่ฉันรับผิดชอบ');
     // fon checks quotations, scope mine: only the quotations section matters to her
     expect(digest(t, 'fon')!.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: รอตรวจ 1');
     call(t.s, t.ek, 'notify_me', { sc: 'team' });

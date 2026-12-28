@@ -76,7 +76,7 @@ export function Money() {
           <p>
             {tab === 'cash'
               ? 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน'
-              : 'เงินของทุกงานในที่เดียว นับงานละครั้ง: งานที่ปรึกษาที่มาจาก Sales Tracker ใช้งวดเงินชุดเดียวกัน · เงินเข้าและค้างรับนับตามวันที่ในปี · หน่วยเป็นบาท'}
+              : 'เงินของทุกงานในที่เดียว นับงานละครั้ง: งานที่ปรึกษาที่มาจาก Sales Tracker ใช้งวดเงินชุดเดียวกัน | เงินเข้าและค้างรับนับตามวันที่ในปี | หน่วยเป็นบาท'}
           </p>
         </div>
         <div className="mn-h-r">
@@ -139,7 +139,7 @@ export function Money() {
           <div className="cs-sec">
             <div>
               <h2 id="mn-q-t">เงินเข้ารายไตรมาส</h2>
-              <p className="cs-note">สีเข้มคือรับแล้ว สีอ่อนคือค้างรับตามวันครบกำหนดของงวด · ชี้ที่แท่งเพื่อดูตัวเลข</p>
+              <p className="cs-note">สีเข้มคือรับแล้ว สีอ่อนคือค้างรับตามวันครบกำหนดของงวด | ชี้ที่แท่งเพื่อดูตัวเลข</p>
             </div>
             <button type="button" className="lnk" onClick={() => setTable(!table)} aria-pressed={table}>{table ? 'ดูเป็นกราฟ' : 'ดูเป็นตาราง'}</button>
           </div>
@@ -170,12 +170,12 @@ export function Money() {
                         {tot > 0 && <span className="mn-tot" style={{ bottom: `calc(${(mx / top) * 100}% + 6px)` }}>{compact(tot)}</span>}
                         {KINDS.map((k) => {
                           const q = K[k.k].quarters[qi];
-                          const words = `${k.name} ไตรมาส ${qi + 1}: รับแล้ว ${m(q.got)} บาท${q.owed ? ` · ค้างรับ ${m(q.owed)} บาท` : ''}`;
+                          const words = `${k.name} ไตรมาส ${qi + 1}: รับแล้ว ${m(q.got)} บาท${q.owed ? ` | ค้างรับ ${m(q.owed)} บาท` : ''}`;
                           return (
                             <span className="mn-col" key={k.k} tabIndex={0} role="img" aria-label={words}>
                               {q.owed > 0 && <i className="owed" style={{ height: `${(q.owed / top) * 100}%`, background: k.color }} />}
                               {q.got > 0 && <i className="got" style={{ height: `${(q.got / top) * 100}%`, background: k.color }} />}
-                              <span className="mn-tip" role="presentation"><b>{k.name} · ไตรมาส {qi + 1}</b>รับแล้ว {m(q.got)}{q.owed > 0 && <><br />ค้างรับ {m(q.owed)}</>}</span>
+                              <span className="mn-tip" role="presentation"><b>{k.name} | ไตรมาส {qi + 1}</b>รับแล้ว {m(q.got)}{q.owed > 0 && <><br />ค้างรับ {m(q.owed)}</>}</span>
                             </span>
                           );
                         })}
@@ -211,7 +211,7 @@ export function Money() {
                       <i style={{ background: k.color }} aria-hidden="true" />
                       <span className="csx-tt">
                         <b>{k.name}</b>
-                        <small>{fmtN(s.jobs)} งาน · รับแล้ว {m(s.got)}{owedOf(s) ? ` · ค้างรับ ${m(owedOf(s))}` : ''}</small>
+                        <small>{fmtN(s.jobs)} งาน | รับแล้ว {m(s.got)}{owedOf(s) ? ` | ค้างรับ ${m(owedOf(s))}` : ''}</small>
                       </span>
                     </button>
                     <b className="csx-num">{m(s.value)}</b>
@@ -221,7 +221,7 @@ export function Money() {
                     <div className="mn-ks" id={`mn-ks-${k.k}`} role="list" aria-label={`บริการใน${k.name}`}>
                       {s.svc.length ? s.svc.map((r) => (
                         <div className="mn-ks-r" role="listitem" key={r.name}>
-                          <span className="csx-tt"><span className="mn-ks-n">{r.name}</span><small>{fmtN(r.jobs)} งาน{r.got ? ` · รับแล้ว ${m(r.got)}` : ''}</small></span>
+                          <span className="csx-tt"><span className="mn-ks-n">{r.name}</span><small>{fmtN(r.jobs)} งาน{r.got ? ` | รับแล้ว ${m(r.got)}` : ''}</small></span>
                           <span className="csx-num">{m(r.value)}</span>
                         </div>
                       )) : <p className="cs-note">ยังไม่มีงานในปี {be}</p>}
@@ -237,7 +237,7 @@ export function Money() {
       <section className="card cs-card" aria-labelledby="mn-f-t">
         <div className="cs-sec">
           <h2 id="mn-f-t">เงินที่ต้องตาม</h2>
-          <span className="cs-note">ค้างรับจากทุกงาน เลยกำหนดนานที่สุดก่อน{openDeal ? ' · กดเพื่อเปิดงานและบันทึกรับเงิน' : ''}</span>
+          <span className="cs-note">ค้างรับจากทุกงาน เลยกำหนดนานที่สุดก่อน{openDeal ? ' | กดเพื่อเปิดงานและบันทึกรับเงิน' : ''}</span>
         </div>
         {follow.length ? follow.map((x) => {
           const [kind, word] = STATUS[x.status];
@@ -246,7 +246,7 @@ export function Money() {
             <>
               <span className="mn-due">{x.due ? dmTh(x.due) : 'ไม่มีวัน'}<small>{x.due ? String(+x.due.slice(0, 4) + 543) : ''}</small></span>
               <i className="mn-bar" style={{ background: k.color }} aria-hidden="true" />
-              <span className="csx-tt"><b>{x.deal.client}</b><small>{k.name} · {x.code || 'ค้างรับ'} · งานปี {x.deal.year}</small></span>
+              <span className="csx-tt"><b>{x.deal.client}</b><small>{k.name} | {x.code || 'ค้างรับ'} | งานปี {x.deal.year}</small></span>
               <b className="csx-num">{m(x.amt)}</b>
               <span className="mn-st"><Status kind={kind} chip>{x.status === 'late' ? `เลยกำหนด ${fmtN(x.lateDays)} วัน` : word}</Status></span>
             </>

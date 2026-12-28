@@ -44,7 +44,7 @@ function world(o: { yes?: boolean; plan?: boolean; paid1?: boolean; shares?: Par
   });
   add('p1', { client: 'ไทยพลาสติกรีไซเคิล', resp: 'หมิว', forecast: 100000, order: 20 });
   s.docs['h/qt-h'] = qt('h', 1284000);
-  s.steps['h/QUOTATION'] = { d: '2026-10-06', n: 'ใบเสนอราคา QT-2569-052 · 1,284,000 บาท' };
+  s.steps['h/QUOTATION'] = { d: '2026-10-06', n: 'ใบเสนอราคา QT-2569-052 | 1,284,000 บาท' };
   s.jqt = { h: { title: 'CFP ' + PAYER + ' (มจพ)', at: '2026-10-06T03:00:00.000Z', by: 'หมิว' } };
   s.jqm = {};
   ['b1', 'b2', 'b3', 'b4'].forEach((id, i) => (s.jqm![`h/${id}`] = M(o.shares?.[i] || {}, `2026-10-06T03:00:0${i}.000Z`)));
@@ -328,13 +328,13 @@ describe('a member follows up on its own row and is paid through the joint quota
     expect(closeReady(s, s.deals.b4, T)).toBe(false);
     expect(overdueDays(s, s.deals.b4, '2026-12-31')).toBeNull();
     expect(statusView(s, s.deals.b4, T)).toMatchObject({ word: 'ไม่ได้งาน', sub: 'ปิดพร้อมใบเสนอราคาร่วม', ready: false });
-    expect(closingView(s, s.deals.b4, T)).toMatchObject({ state: 'joint', ready: false, lead: 'ไม่ได้งาน (ถอนตัว) · ชำระผ่านใบเสนอราคาร่วม' });
+    expect(closingView(s, s.deals.b4, T)).toMatchObject({ state: 'joint', ready: false, lead: 'ไม่ได้งาน (ถอนตัว) | ชำระผ่านใบเสนอราคาร่วม' });
     expect(overdueDays(s, s.deals.h, '2026-12-31')).toBeNull();
     expect(overdueDays(s, s.deals.b1, '2026-12-31')).not.toBeNull();
     // the payer says NO: the whole quotation (every company, whatever its own result) is ready to close
     s.steps['h/CLOSED DEAL'] = { d: '2026-10-08', n: 'NO' };
     expect(['h', 'b1', 'b4'].map((id) => closeReady(s, s.deals[id], T))).toEqual([true, true, true]);
-    expect(closingView(s, s.deals.b1, T)).toMatchObject({ state: 'joint', ready: true, lead: 'ยังไม่มีผลของบริษัทนี้ · ผู้จ่ายตอบว่าไม่ได้งาน' });
+    expect(closingView(s, s.deals.b1, T)).toMatchObject({ state: 'joint', ready: true, lead: 'ยังไม่มีผลของบริษัทนี้ | ผู้จ่ายตอบว่าไม่ได้งาน' });
   });
 });
 
@@ -441,9 +441,9 @@ describe('the search, the picker, the words', () => {
     expect(pickParts([{ share: 500000, pct: null }, { share: null, pct: null }], 1284000)).toEqual({ amt: [500000, 784000], pct: [39, 61] });
     expect(pickParts([{ share: null, pct: 30 }, { share: null, pct: null }, { share: null, pct: null }], 1000)).toEqual({ amt: [300, 350, 350], pct: [30, 35, 35] });
     const E = { share: null, pct: null };
-    expect(sharesCheck([E, E, E, E], 1284000)).toEqual({ text: 'รวม 1,284,000 · เท่ากับยอดใบเสนอราคา', warn: false });
-    expect(sharesCheck([{ share: 321000, pct: null }, { share: 321000, pct: null }], 1284000)).toEqual({ text: 'ส่วนแบ่งที่ใส่รวม 642,000 · น้อยกว่ายอดใบเสนอราคา 642,000 · ระบบปรับตามสัดส่วน', warn: true });
-    expect(sharesCheck([{ share: 1000000, pct: null }, { share: 500000, pct: null }], 1284000)).toEqual({ text: 'ส่วนแบ่งที่ใส่รวม 1,500,000 · มากกว่ายอดใบเสนอราคา 216,000 · ระบบปรับตามสัดส่วน', warn: true });
+    expect(sharesCheck([E, E, E, E], 1284000)).toEqual({ text: 'รวม 1,284,000 | เท่ากับยอดใบเสนอราคา', warn: false });
+    expect(sharesCheck([{ share: 321000, pct: null }, { share: 321000, pct: null }], 1284000)).toEqual({ text: 'ส่วนแบ่งที่ใส่รวม 642,000 | น้อยกว่ายอดใบเสนอราคา 642,000 | ระบบปรับตามสัดส่วน', warn: true });
+    expect(sharesCheck([{ share: 1000000, pct: null }, { share: 500000, pct: null }], 1284000)).toEqual({ text: 'ส่วนแบ่งที่ใส่รวม 1,500,000 | มากกว่ายอดใบเสนอราคา 216,000 | ระบบปรับตามสัดส่วน', warn: true });
     // empty parts take what is left: never a warning while the typed ones fit
     expect(sharesCheck([{ share: 500000, pct: null }, { share: null, pct: 25 }, E], 1284000).warn).toBe(false);
   });
@@ -456,7 +456,7 @@ describe('the search, the picker, the words', () => {
     expect(pp.amt).toEqual(memberShares(s, g).map((x) => x.amt));
     expect(pp.amt).toEqual(jointSplit(s, g, 1284000));
     expect(pp.amt!.reduce((a, x) => a + x, 0)).toBe(1284000);
-    expect(sharesCheck(picks, 1284000)).toEqual({ text: 'รวม 1,284,000 · เท่ากับยอดใบเสนอราคา', warn: false });
+    expect(sharesCheck(picks, 1284000)).toEqual({ text: 'รวม 1,284,000 | เท่ากับยอดใบเสนอราคา', warn: false });
     // a company that withdrew gets none, as in the panel
     s.steps['b4/CLOSED DEAL'] = { d: '2026-08-02', n: 'NO' };
     const out = g.members.map((x) => x.deal.id === 'b4');
@@ -464,7 +464,7 @@ describe('the search, the picker, the words', () => {
     // no total yet: no baht, the % only, and no "รวม 2"
     const E = { share: null, pct: null };
     expect(pickParts([E, E], null)).toEqual({ amt: null, pct: [50, 50] });
-    expect(sharesCheck([E, E], null)).toEqual({ text: 'ยังไม่มียอดรวม · แบ่งตามสัดส่วน', warn: false });
+    expect(sharesCheck([E, E], null)).toEqual({ text: 'ยังไม่มียอดรวม | แบ่งตามสัดส่วน', warn: false });
     expect(sharesCheck([{ share: null, pct: 60 }, { share: null, pct: 60 }], null).warn).toBe(true);
   });
   it('names: the band, the short title, the payer, a member\'s line; the note it writes and recognises', () => {
@@ -472,10 +472,10 @@ describe('the search, the picker, the words', () => {
     expect(jointShort(g)).toBe('CFP มจพ');
     expect(payerShort(g)).toBe('มจพ');
     // the band: the payer on top, the quotation under it (no "ผู้จ่าย": the payer is the line above)
-    expect(jointHead(s, g)).toEqual({ name: PAYER, qt: 'ใบเสนอราคาร่วม QT-2569-052', label: 'CFP มจพ', sub: 'ใบเสนอราคาร่วม QT-2569-052 · CFP มจพ · 4 บริษัท · หมิว' });
-    expect(jointLine(s, g)).toBe(`${PAYER} · ใบเสนอราคาร่วม QT-2569-052`);
-    expect(memberLine(s, s.deals.b2, true)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-052 (มจพ) · ร่วมกับอีก 3 บริษัท · ส่วนแบ่ง 321,000 (25%)');
-    expect(memberLine(s, s.deals.b2, false)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-052 (มจพ) · ร่วมกับอีก 3 บริษัท');
+    expect(jointHead(s, g)).toEqual({ name: PAYER, qt: 'ใบเสนอราคาร่วม QT-2569-052', label: 'CFP มจพ', sub: 'ใบเสนอราคาร่วม QT-2569-052 | CFP มจพ | 4 บริษัท | หมิว' });
+    expect(jointLine(s, g)).toBe(`${PAYER} | ใบเสนอราคาร่วม QT-2569-052`);
+    expect(memberLine(s, s.deals.b2, true)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-052 (มจพ) | ร่วมกับอีก 3 บริษัท | ส่วนแบ่ง 321,000 (25%)');
+    expect(memberLine(s, s.deals.b2, false)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-052 (มจพ) | ร่วมกับอีก 3 บริษัท');
     expect(shareOf(s, s.deals.b2)).toMatchObject({ amt: 321000, pct: 25 });
     expect(shareOf(s, s.deals.p1)).toBeNull();
     expect([isJointNote('ใบเสนอราคาร่วม QT-2569-052'), isJointNote('ใบเสนอราคาร่วม'), isJointNote('ส่งใบเสนอราคาร่วมทางอีเมลแล้ว')]).toEqual([true, true, false]);
@@ -513,11 +513,11 @@ describe('closing: every company with its result, the money once', () => {
     const c = closeSummary(s, g, T);
     expect(c.rows.map((x) => [x.deal.id, x.result, x.share])).toEqual([['b1', 'YES', 428000], ['b2', 'YES', 428000], ['b3', 'YES', 428000], ['b4', 'NO', null]]);
     expect(c.total).toBe(1284000);
-    expect(c.pay).toBe('รับจาก มจพ 1 จาก 2 งวด · ค้าง 642,000 บาท');
+    expect(c.pay).toBe('รับจาก มจพ 1 จาก 2 งวด | ค้าง 642,000 บาท');
     expect(c.open).toBe(4);
-    expect(resultsWord(s, g)).toBe('ได้ 3 · ไม่ได้ 1');
+    expect(resultsWord(s, g)).toBe('ได้ 3 | ไม่ได้ 1');
     s.pays['h/PAY2'].rcv = '2026-10-11';
-    expect(closeSummary(s, g, T).pay).toBe('รับจาก มจพ ครบ 2 จาก 2 งวด · 1,284,000 บาท');
+    expect(closeSummary(s, g, T).pay).toBe('รับจาก มจพ ครบ 2 จาก 2 งวด | 1,284,000 บาท');
   });
   it('a group partly closed says so in both tabs', () => {
     const s = world(), g = jointOf(s, { id: 'h' })!;
@@ -590,12 +590,12 @@ describe('review 2: the Cashflow tab counts a joint quotation as สรุปผ
     expect(one.map((l) => l.joint)).toEqual([{ members: 4, title: s.jqt!.h.title, part: 1, keep: ['b2'] }, { members: 4, title: s.jqt!.h.title, part: 1, keep: ['b2'] }]);
     // (the payer is the line's name, as the band's; the quotation, its companies and the part under it)
     expect(payerName(one[0], (x) => x)).toBe(PAYER);
-    expect(jointLineWords(one[0], 'QT-2569-052')).toBe('ใบเสนอราคาร่วม QT-2569-052 · 4 บริษัท · ส่วนของ 1 บริษัท');
+    expect(jointLineWords(one[0], 'QT-2569-052')).toBe('ใบเสนอราคาร่วม QT-2569-052 | 4 บริษัท | ส่วนของ 1 บริษัท');
     const csv = cashRows(s, '2569', cashYear(one, '2569'), 'lines', true);
-    expect(csv.rows[0][2]).toBe(`${PAYER} (ใบเสนอราคาร่วม 4 บริษัท · ส่วนของ 1 บริษัท)`);
+    expect(csv.rows[0][2]).toBe(`${PAYER} (ใบเสนอราคาร่วม 4 บริษัท | ส่วนของ 1 บริษัท)`);
     const whole = viewCashLines(s, tab(s, {}), T).find((l) => l.deal.id === 'h')!;
     expect(payerName(whole, (x) => x)).toBe(PAYER);
-    expect(jointLineWords(whole)).toBe('ใบเสนอราคาร่วม · 4 บริษัท');
+    expect(jointLineWords(whole)).toBe('ใบเสนอราคาร่วม | 4 บริษัท');
     expect(jointLineWords(cashLines(s, [s.deals.p1], T)[0] || { ...whole, joint: undefined })).toBe('');
   });
 });
@@ -657,31 +657,31 @@ describe('the payer on top, the quotation under it (owner, Oct 2569)', () => {
     const { s, g } = eleven();
     const h = jointHead(s, g);
     expect(h.name).toBe(KMUTNB);
-    expect(h.sub).toBe('ใบเสนอราคาร่วม QT2026060019 · CFP สำนักงานใหญ่ · 11 บริษัท · หมิว');
+    expect(h.sub).toBe('ใบเสนอราคาร่วม QT2026060019 | CFP สำนักงานใหญ่ | 11 บริษัท | หมิว');
     // no "ผู้จ่าย …" under it: the payer is the line above
     expect(h.sub).not.toContain('ผู้จ่าย');
     expect(h.sub).not.toContain('มหาวิทยาลัย');
     // one line (a message, a control's label, the CSV): the payer first
-    expect(jointLine(s, g)).toBe(`${KMUTNB} · ใบเสนอราคาร่วม QT2026060019`);
-    expect(jointLine(s, g, true)).toBe(`${KMUTNB} · ใบเสนอราคาร่วม QT2026060019`);
+    expect(jointLine(s, g)).toBe(`${KMUTNB} | ใบเสนอราคาร่วม QT2026060019`);
+    expect(jointLine(s, g, true)).toBe(`${KMUTNB} | ใบเสนอราคาร่วม QT2026060019`);
   });
   it('the quotation\'s own name only when it says more than the payer; no number yet, no owner: left out', () => {
     // no title: the payer's name is not said twice
     const none = eleven({ title: '' });
-    expect(jointHead(none.s, none.g).sub).toBe('ใบเสนอราคาร่วม QT2026060019 · 11 บริษัท · หมิว');
+    expect(jointHead(none.s, none.g).sub).toBe('ใบเสนอราคาร่วม QT2026060019 | 11 บริษัท | หมิว');
     // a title that is only the payer's name (its short name too)
     const same = eleven({ title: KMUTNB });
     expect(jointLabel(same.g)).toBe('');
     const co = eleven({ title: 'สยามฟู้ดส์ แปรรูป' });
     co.s.deals.h.client = 'บริษัท สยามฟู้ดส์ แปรรูป จำกัด';
     expect(jointLabel(jointOf(co.s, { id: 'h' })!)).toBe('');
-    expect(jointLine(co.s, jointOf(co.s, { id: 'h' })!, true)).toBe('สยามฟู้ดส์ แปรรูป · ใบเสนอราคาร่วม QT2026060019');
+    expect(jointLine(co.s, jointOf(co.s, { id: 'h' })!, true)).toBe('สยามฟู้ดส์ แปรรูป | ใบเสนอราคาร่วม QT2026060019');
     // the team's own words stay
     expect(jointLabel(eleven({ title: 'CFP รอบ 2' }).g)).toBe('CFP รอบ 2');
     // made without its file and no number typed: "ใบเสนอราคาร่วม" alone; no owner: none said
     const bare = eleven({ no: '', resp: '' });
-    expect(jointHead(bare.s, bare.g)).toMatchObject({ qt: 'ใบเสนอราคาร่วม', sub: 'ใบเสนอราคาร่วม · CFP สำนักงานใหญ่ · 11 บริษัท' });
-    expect(jointLine(bare.s, bare.g)).toBe(`${KMUTNB} · ใบเสนอราคาร่วม`);
+    expect(jointHead(bare.s, bare.g)).toMatchObject({ qt: 'ใบเสนอราคาร่วม', sub: 'ใบเสนอราคาร่วม | CFP สำนักงานใหญ่ | 11 บริษัท' });
+    expect(jointLine(bare.s, bare.g)).toBe(`${KMUTNB} | ใบเสนอราคาร่วม`);
   });
   it('found as before: by the payer and by the quotation\'s number, the band with all its companies', () => {
     const { s } = eleven();
@@ -697,7 +697,7 @@ describe('the payer on top, the quotation under it (owner, Oct 2569)', () => {
     const { s, g } = eleven();
     expect(payerShort(g)).toBe(PAYER);
     expect(closeSummary(s, g, T).pay).toBe(`ยังไม่มีผลจาก ${PAYER}`);
-    expect(memberLine(s, s.deals.m1, false)).toBe(`อยู่ในใบเสนอราคาร่วม QT2026060019 (${PAYER}) · ร่วมกับอีก 10 บริษัท`);
+    expect(memberLine(s, s.deals.m1, false)).toBe(`อยู่ในใบเสนอราคาร่วม QT2026060019 (${PAYER}) | ร่วมกับอีก 10 บริษัท`);
     // the band's label keeps the team's words as the owner's screenshot reads them
     expect(jointHead(s, g).label).toBe('CFP สำนักงานใหญ่');
     // an abbreviation in brackets is still the one a sentence uses; a branch number is not one
@@ -722,7 +722,7 @@ describe('the payer on top, the quotation under it (owner, Oct 2569)', () => {
     expect(jointLineParts(inn, no)).toEqual(['ใบเสนอราคาร่วม QT2026060019', '11 บริษัท']);
     // under a ผู้รับผิดชอบ filter, the part is its own piece (never cut away from the rest)
     expect(jointLineParts({ joint: { ...inn.joint!, part: 2 } }, no)).toEqual(['ใบเสนอราคาร่วม QT2026060019', '11 บริษัท', 'ส่วนของ 2 บริษัท']);
-    expect(jointLineWords({ joint: { ...inn.joint!, part: 2 } }, no)).toBe('ใบเสนอราคาร่วม QT2026060019 · 11 บริษัท · ส่วนของ 2 บริษัท');
+    expect(jointLineWords({ joint: { ...inn.joint!, part: 2 } }, no)).toBe('ใบเสนอราคาร่วม QT2026060019 | 11 บริษัท | ส่วนของ 2 บริษัท');
     // money out: the quotation's expense reads as its money in does, a company's says which quotation
     const out = expLines(s);
     const hx = out.find((x) => x.id === 'h/x1')!, mx = out.find((x) => x.id === 'm1/x2')!;
@@ -744,9 +744,9 @@ describe('review 2: the words', () => {
     s.steps['b1/QUOTATION'] = { d: '2026-10-06', n: 'ส่งทางอีเมลถึงคุณสมชาย' };
     const g = jointOf(s, { id: 'h' })!;
     expect(jointNo(s, g)).toBe('QT-2569-099');
-    expect(jointHead(s, g).sub).toBe('ใบเสนอราคาร่วม QT-2569-099 · CFP มจพ · 4 บริษัท · หมิว');
-    expect(memberLine(s, s.deals.b2, false)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-099 (มจพ) · ร่วมกับอีก 3 บริษัท');
-    expect([noteNo('ใบเสนอราคาร่วม QT-2569-099'), noteNo('ใบเสนอราคาร่วม'), noteNo('ใบเสนอราคา QT-1 · 100 บาท')]).toEqual(['QT-2569-099', '', '']);
+    expect(jointHead(s, g).sub).toBe('ใบเสนอราคาร่วม QT-2569-099 | CFP มจพ | 4 บริษัท | หมิว');
+    expect(memberLine(s, s.deals.b2, false)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-099 (มจพ) | ร่วมกับอีก 3 บริษัท');
+    expect([noteNo('ใบเสนอราคาร่วม QT-2569-099'), noteNo('ใบเสนอราคาร่วม'), noteNo('ใบเสนอราคา QT-1 | 100 บาท')]).toEqual(['QT-2569-099', '', '']);
     // found by its number: the header and its companies, the money once
     const F = normSalesFilter({ year: '2569', q: 'QT-2569-099' });
     expect(filterDeals(s, F, T).map((d) => d.id).sort()).toEqual(['b1', 'b2', 'b3', 'b4', 'h']);
@@ -754,15 +754,15 @@ describe('review 2: the words', () => {
     s.docs['h/qt-h'] = qt('h', 900000, { docNo: 'QT-2569-100' });
     expect(jointNo(s, jointOf(s, { id: 'h' })!)).toBe('QT-2569-100');
   });
-  it('the dialog\'s line of a company: what joining does, then its หมวด and person ("ใช้แถวเดิม · Event Exhibition · คุณบี")', () => {
+  it('the dialog\'s line of a company: what joining does, then its หมวด and person ("ใช้แถวเดิม | Event Exhibition | คุณบี")', () => {
     const s = world();
     s.deals.x = newDeal({ id: 'x', client: 'ไทยเบฟ รีไซเคิล', year: '2569', section: 'Partner', resp: 'มกร' }, 'หมิว');
-    expect(pickLine(s, { deal: 'b2' }, 'อื่นๆ', 'หมิว')).toBe('ใช้แถวเดิม · Event Exhibition · คุณบี');
+    expect(pickLine(s, { deal: 'b2' }, 'อื่นๆ', 'หมิว')).toBe('ใช้แถวเดิม | Event Exhibition | คุณบี');
     // a row with a job of its own: a new row in the joint quotation's หมวด, the person of that row
-    expect(pickLine(s, { deal: 'x', like: 'x' }, 'Event Exhibition', 'หมิว')).toBe('เพิ่มแถวใหม่ · Event Exhibition · มกร');
+    expect(pickLine(s, { deal: 'x', like: 'x' }, 'Event Exhibition', 'หมิว')).toBe('เพิ่มแถวใหม่ | Event Exhibition | มกร');
     // a registry company or a name typed: who the new row gets
-    expect(pickLine(s, {}, 'Event Exhibition', 'หมิว')).toBe('เพิ่มแถวใหม่ · Event Exhibition · หมิว');
-    expect(pickLine(s, {}, '', 'หมิว')).toBe('เพิ่มแถวใหม่ · ไม่ระบุหมวด · หมิว');
+    expect(pickLine(s, {}, 'Event Exhibition', 'หมิว')).toBe('เพิ่มแถวใหม่ | Event Exhibition | หมิว');
+    expect(pickLine(s, {}, '', 'หมิว')).toBe('เพิ่มแถวใหม่ | ไม่ระบุหมวด | หมิว');
   });
   it('a person\'s page: a member\'s part, never its own typed Forecast; a plain deal its figures; nothing without ดูยอดเงิน', () => {
     const s = world({ yes: true, plan: true, paid1: true });

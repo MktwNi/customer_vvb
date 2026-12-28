@@ -62,7 +62,7 @@ const log = (s: SalesState, deal: string, action: string, by: string, at: string
 
 describe('the month card against the Cashflow bars', () => {
   const s = demo(), Y = cashYear(lines(s), '2569'), rows = rowsOf(s);
-  it('October: 305,000 in · 156,000 to come · 80,250 late; the sum is the ต.ค. bar (541,250)', () => {
+  it('October: 305,000 in | 156,000 to come | 80,250 late; the sum is the ต.ค. bar (541,250)', () => {
     const c = sumRows(month(rows, '2026-10'));
     expect([c.got, c.owed, c.late]).toEqual([305000, 156000, 80250]);
     expect(sumTotal(c)).toBe(541250);
@@ -117,7 +117,7 @@ describe('the state of a received line', () => {
     const r = byKey(rows, 'c1/PAY1');
     expect(r.state).toBe('changed');
     expect(r.diff).toMatchObject({ amt: [120000, 118000], add: ['rc9'], rm: [] });
-    expect(changeWords(s, r)).toBe('ยอดจาก 120,000 เป็น 118,000 บาท · แนบใบเสร็จ RC-2569-031');
+    expect(changeWords(s, r)).toBe('ยอดจาก 120,000 เป็น 118,000 บาท | แนบใบเสร็จ RC-2569-031');
     expect(evidenceWord(r)).toBe('ใบเสร็จ RC-2569-031');
     expect(basisWord(r)).toBe('หลังหัก ณ ที่จ่าย');
     expect(chipOf(r)).toEqual({ word: 'รอตรวจ', cls: 'chip', meta: 'เปลี่ยนหลังตรวจ' });
@@ -175,15 +175,15 @@ describe('orphans: a check whose line is gone', () => {
     // the receipt cancelled: who and when, from the history
     log(s, 'w2', 'ยกเลิกการรับ PAY1', 'คุณเอ', '2026-10-12T05:00:00.000Z');
     const n = sp(noteOf(s, byKey(rowsOf(s), 'w2/PAY1'))!);
-    expect(n.head).toBe('ยกเลิกหลังตรวจ · คุณเอ ยกเลิกการรับ PAY1 เมื่อ 12 ต.ค.');
-    expect(n.body).toBe('ฝน ตรวจไว้เมื่อ 12 ต.ค. ที่ยอด 80,250 บาท รับ 8 ต.ค. 2569 · ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว');
+    expect(n.head).toBe('ยกเลิกหลังตรวจ | คุณเอ ยกเลิกการรับ PAY1 เมื่อ 12 ต.ค.');
+    expect(n.body).toBe('ฝน ตรวจไว้เมื่อ 12 ต.ค. ที่ยอด 80,250 บาท รับ 8 ต.ค. 2569 | ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว');
   });
   it('a deleted deal leaves its checks as orphans; a renamed stage too', () => {
     const s = demo();
     s.pchk = { 'gone/PAY1': rec({ amt: 5000, d: '2026-09-01' }), 'w1/PAY9': rec({ amt: 107000, d: '2026-09-19' }) };
     const rows = rowsOf(s);
     expect(byKey(rows, 'gone/PAY1')).toMatchObject({ kind: 'orphan', deal: null, ym: '2026-09' });
-    expect(noteOf(s, byKey(rows, 'gone/PAY1'))!.head).toBe('ยกเลิกหลังตรวจ · งานนี้ถูกลบแล้ว');
+    expect(noteOf(s, byKey(rows, 'gone/PAY1'))!.head).toBe('ยกเลิกหลังตรวจ | งานนี้ถูกลบแล้ว');
     expect(byKey(rows, 'w1/PAY9')).toMatchObject({ kind: 'orphan', lineId: 'PAY9' });
     expect(instOf(byKey(rows, 'w1/PAY9'))).toEqual({ text: 'PAY9', sub: 'งวดที่ยกเลิก' });
   });
@@ -206,7 +206,7 @@ describe('late money carried, other months waiting', () => {
     const w = waitingElsewhere(rows, '2026-10');
     expect(w.months).toEqual([{ ym: '2026-04', n: 1 }, { ym: '2026-06', n: 1 }, { ym: '2026-08', n: 1 }, { ym: '2026-09', n: 1 }]);
     expect(w.years).toEqual([{ be: '2569', n: 4 }]);
-    expect(w.words).toBe('เม.ย. 1 · มิ.ย. 1 · ส.ค. 1 · ก.ย. 1');
+    expect(w.words).toBe('เม.ย. 1 | มิ.ย. 1 | ส.ค. 1 | ก.ย. 1');
     expect(waitingElsewhere(rows.filter((r) => r.ym !== '2026-04' && r.ym !== '2026-06' && r.ym !== '2026-09'), '2026-10').words).toBe('ส.ค.');
   });
 });
@@ -267,7 +267,7 @@ describe('closing a month', () => {
 describe('who may check (the self-check)', () => {
   it('the recorder of a hand receipt is the author of its "รับชำระ" history row, not the plan line\'s last writer', () => {
     const s = demo();
-    log(s, 'c1', 'รับชำระ PAY1', 'ปลา', '2026-06-30T08:00:00.000Z', '120,000 บาท · โอน');
+    log(s, 'c1', 'รับชำระ PAY1', 'ปลา', '2026-06-30T08:00:00.000Z', '120,000 บาท | โอน');
     s.pays['c1/PAY1'].by = 'หมิว'; // a later plan edit by someone else
     const rows = rowsOf(s);
     const r = byKey(rows, 'c1/PAY1');
@@ -286,7 +286,7 @@ describe('who may check (the self-check)', () => {
     // c1 cut to a plan of one, received by ปลา; the line itself last written by หมิว
     delete s.pays['c1/PAY2'];
     s.pays['c1/PAY1'] = { ...s.pays['c1/PAY1'], amt: 240000, got: 240000, by: 'หมิว' };
-    log(s, 'c1', 'รับชำระ PAY', 'ปลา', '2026-06-30T08:00:00.000Z', '240,000 บาท · โอน');
+    log(s, 'c1', 'รับชำระ PAY', 'ปลา', '2026-06-30T08:00:00.000Z', '240,000 บาท | โอน');
     expect(byKey(rowsOf(s), 'c1/PAY1').by).toEqual(['ปลา']);
     const t = demo();
     delete t.pays['c1/PAY2'];
@@ -337,12 +337,12 @@ describe('the filter and the words', () => {
     const back = byKey(oct, 'c2/typed');
     log(s, 'c2', 'แก้ไข', 'คุณเอ', '2026-10-05T03:00:00.000Z', 'Actual');
     const n = sp(noteOf(s, byKey(month(rowsOf(s), '2026-10'), 'c2/typed'))!);
-    expect(n).toEqual({ head: 'สิ่งที่ต้องแก้ จาก ฝน · 12 ต.ค. · ส่งถึง คุณเอ', body: 'ยอดไม่ตรง', to: 'คุณเอ' });
+    expect(n).toEqual({ head: 'สิ่งที่ต้องแก้ จาก ฝน | 12 ต.ค. | ส่งถึง คุณเอ', body: 'ยอดไม่ตรง', to: 'คุณเอ' });
     // (no plan: PAY1 and PAY2 are the payment and the rest of it)
     expect(instOf(back)).toEqual({ text: 'ไม่มีแผน', sub: 'รับที่ PAY ส่วนที่เหลือ' });
     expect(basisWord(back)).toBe('พิมพ์เอง');
     expect(evidenceWord(back)).toBe('ไม่มีไฟล์');
-    expect(lineLabel(back)).toBe('รับที่ PAY ส่วนที่เหลือ · พิมพ์เอง');
+    expect(lineLabel(back)).toBe('รับที่ PAY ส่วนที่เหลือ | พิมพ์เอง');
     expect(basisWord(byKey(oct, oct.find((r) => r.kind === 'late')!.key))).toBe('ตามแผน');
     expect(docWord({ kind: 'invoice', docNo: 'INV-1' })).toBe('ใบแจ้งหนี้ INV-1');
     expect(ymTh('2026-10')).toBe('ตุลาคม 2569');
@@ -355,13 +355,13 @@ describe('the filter and the words', () => {
     s.pchk = { 'c1/PAY2': rec({ amt: 120000, d: '2026-08-14', at: '2026-09-02T03:00:00.000Z' }) };
     s.docs['c1/rc47'] = doc({ id: 'rc47', deal: 'c1', amount: 120000, stage: 'PAY2', docNo: 'RC-2569-047', docDate: '2026-08-15', by: 'ปลา' });
     s.steps['c1/PAY2'] = { d: '2026-08-15', n: 'รับ' };
-    log(s, 'c1', 'แนบใบเสร็จ / ใบกำกับภาษี', 'ปลา', '2026-10-10T03:00:00.000Z', 'rc.pdf · 120,000 บาท');
+    log(s, 'c1', 'แนบใบเสร็จ / ใบกำกับภาษี', 'ปลา', '2026-10-10T03:00:00.000Z', 'rc.pdf | 120,000 บาท');
     log(s, 'c1', 'ตรวจรับเงิน PAY1', 'ฝน', '2026-10-11T03:00:00.000Z');
     const r = byKey(rowsOf(s), 'c1/PAY2');
     expect(r.state).toBe('changed');
     const n = sp(noteOf(s, r)!);
-    expect(n.head).toBe('เปลี่ยนหลังตรวจ · ปลา แก้เมื่อ 10 ต.ค. (แนบใบเสร็จ / ใบกำกับภาษี)');
-    expect(n.body).toBe('วันที่รับจาก 14 ส.ค. 2569 เป็น 15 ส.ค. 2569 · แนบใบเสร็จ RC-2569-047 · ฝน ตรวจไว้เมื่อ 2 ก.ย. ที่ยอด 120,000 บาท ยอดไม่เปลี่ยน');
+    expect(n.head).toBe('เปลี่ยนหลังตรวจ | ปลา แก้เมื่อ 10 ต.ค. (แนบใบเสร็จ / ใบกำกับภาษี)');
+    expect(n.body).toBe('วันที่รับจาก 14 ส.ค. 2569 เป็น 15 ส.ค. 2569 | แนบใบเสร็จ RC-2569-047 | ฝน ตรวจไว้เมื่อ 2 ก.ย. ที่ยอด 120,000 บาท ยอดไม่เปลี่ยน');
   });
 });
 
@@ -460,7 +460,7 @@ describe('the deal panel', () => {
       ['c1/PAY3', 'orphan', expect.anything()],
       ['c1/PAY2', 'got', 'wait'],
     ]);
-    expect(planCheckWords(rows)).toBe(' · บัญชีตรวจแล้ว 1 จาก 2 งวดที่รับ');
+    expect(planCheckWords(rows)).toBe(' | บัญชีตรวจแล้ว 1 จาก 2 งวดที่รับ');
     // before the first month checked: nothing to say
     expect(planCheckWords(dealChecks(s, s.deals.c1, {}, '2027-01-01', T))).toBe('');
     expect(planCheckWords(dealChecks(s, s.deals.w3, {}, PAYCHK_CFG0.since, T))).toBe('');
@@ -509,7 +509,7 @@ describe('across the turn of the year (review: January said nothing was carried 
     expect(w).toMatchObject({ n: 1, months: [{ ym: '2026-12', n: 1 }], years: [{ be: '2569', n: 1 }], words: 'ธ.ค. 2569' });
     expect(waitingElsewhere(rows, '2027-01').n).toBe(0);
     // a month of the same year keeps its short word; months of both years are listed with counts
-    expect(waitingElsewhere(wide, '2027-02').words).toBe('ธ.ค. 2569 1 · ม.ค. 1');
+    expect(waitingElsewhere(wide, '2027-02').words).toBe('ธ.ค. 2569 1 | ม.ค. 1');
   });
   it('the page\'s filter holds across years (a deal of 2569 with December money, seen from 2570)', () => {
     const s = decWorld();
@@ -569,7 +569,7 @@ describe('closing a month with the page filtered (review: the close used the fil
     const { rows, team } = cashCheckRows(rowsOf(s), 2026, pageKeep(s, normSalesFilter({ year: '2569', resp: 'หมิว' }), T));
     const months = yearCheck(rows, 2026, {}, T, team).months.filter((m) => m.ym === '2026-09');
     const sum = chkSheets(s, month(rows, '2026-09'), months, true, 'ผู้รับผิดชอบ หมิว')[1];
-    expect(sum.rows.at(-1)).toEqual(['ตัวกรอง', 'เฉพาะ ผู้รับผิดชอบ หมิว · คอลัมน์ปิดเดือนเป็นของทั้งเดือน']);
+    expect(sum.rows.at(-1)).toEqual(['ตัวกรอง', 'เฉพาะ ผู้รับผิดชอบ หมิว | คอลัมน์ปิดเดือนเป็นของทั้งเดือน']);
     expect(chkSheets(s, month(rows, '2026-09'), months, true)[1].rows).toHaveLength(1);
   });
 });
@@ -658,7 +658,7 @@ describe('the bell: money sent back to whoever recorded it', () => {
     expect(returnedTo(s, s.pchk, since, 'ปลา', T)).toEqual([]);
     expect(returnedTo(s, s.pchk, since, '', T)).toEqual([]);
     const rows = payBackBell(returnedTo(s, s.pchk, since, 'มกร', T));
-    expect(rows).toEqual([{ key: 'b:c2/typed', kind: 'pchk', title: 'พฤกษา โฮลดิ้ง', sub: 'รับที่ PAY ส่วนที่เหลือ · พิมพ์เอง · 180,000 บาท · ฝน ส่งกลับให้แก้: ยอดไม่ตรงกับบัญชีธนาคาร', right: { text: 'ส่งกลับแก้ไข', chip: '' }, count: true, go: { deal: 'c2' } }]);
+    expect(rows).toEqual([{ key: 'b:c2/typed', kind: 'pchk', title: 'พฤกษา โฮลดิ้ง', sub: 'รับที่ PAY ส่วนที่เหลือ | พิมพ์เอง | 180,000 บาท | ฝน ส่งกลับให้แก้: ยอดไม่ตรงกับบัญชีธนาคาร', right: { text: 'ส่งกลับแก้ไข', chip: '' }, count: true, go: { deal: 'c2' } }]);
     const base = { S: s, tasks: [], owners: {}, coName: () => '', me: 'มกร', live: null, checks: {}, cfg: NOTIFY_CFG0, scope: 'mine' as const, today: T, back: rows };
     const b = bellItems({ ...base, caps: { 'view.sales': 'all', 'view.money': 'all' } });
     expect(b.groups.map((g) => [g.kind, g.title, g.n])).toEqual([['pchk', 'รับเงินที่บัญชีส่งกลับ', 1]]);
@@ -709,7 +709,7 @@ describe('a closed month that loses a line (review 2: a line moved out of it lef
     const reclosed = { '2026-09': closeRecord(sep.team, 'ฝน', '2026-10-12T05:00:00.000Z') };
     expect(sepOf(s, reclosed).drift).toEqual({ redo: 0, orphans: 0, moved: 0, same: true, flagged: false });
     // the file's close column says so
-    expect(chkSheets(s, month(rowsOf(s), '2026-09'), [sep], true)[1].rows[0].slice(10, 12)).toEqual([0, 'ปิดแล้ว · ย้ายออกหลังปิด 1']);
+    expect(chkSheets(s, month(rowsOf(s), '2026-09'), [sep], true)[1].rows[0].slice(10, 12)).toEqual([0, 'ปิดแล้ว | ย้ายออกหลังปิด 1']);
     // checked again in October: September's checked sum still isn't the close's
     const r = byKey(rowsOf(s), 'a/PAY1');
     s.pchk!['a/PAY1'] = rec({ amt: r.fp!.amt, d: r.fp!.d, f: r.fp!.f });
@@ -808,7 +808,7 @@ describe('every edit of received money asks (review 2: "ใช้ยอดจา
 });
 
 describe('an orphan whose money only changed line id (review 2: it said the money no longer counted)', () => {
-  it('a plan set on the deal: "ตอนนี้นับเป็นเงินเข้าที่ PAY1 แทน · รอตรวจใหม่", September unchanged', () => {
+  it('a plan set on the deal: "ตอนนี้นับเป็นเงินเข้าที่ PAY1 แทน | รอตรวจใหม่", September unchanged', () => {
     const s = world({ a: { d: { client: 'บริษัท เอ', forecast: 214000 }, steps: { ...YES('2026-09-01'), PAY1: ['2026-09-20', ''] } } });
     s.docs['a/rc1'] = doc({ id: 'rc1', deal: 'a', docNo: 'RC-1', amount: 107000, stage: 'PAY1', docDate: '2026-09-20', at: '2026-09-20T00:00:00.000Z' });
     const r = byKey(rowsOf(s), 'a/doc.rc1');
@@ -819,7 +819,7 @@ describe('an orphan whose money only changed line id (review 2: it said the mone
     const rows = rowsOf(s), o = byKey(rows, 'a/doc.rc1');
     expect(o.kind).toBe('orphan');
     expect(o.to?.key).toBe('a/PAY1');
-    expect(sp(noteOf(s, o))!.body).toBe('ฝน ตรวจไว้เมื่อ 1 ต.ค. ที่ยอด 107,000 บาท รับ 20 ก.ย. 2569 · ตอนนี้นับเป็นเงินเข้าที่ PAY1 แทน · รอตรวจใหม่');
+    expect(sp(noteOf(s, o))!.body).toBe('ฝน ตรวจไว้เมื่อ 1 ต.ค. ที่ยอด 107,000 บาท รับ 20 ก.ย. 2569 | ตอนนี้นับเป็นเงินเข้าที่ PAY1 แทน | รอตรวจใหม่');
     expect(sumRows(month(rows, '2026-09')).got).toBe(got0);
   });
   it('a typed Actual replaced by a document; the last document deleted so the typed Actual counts again', () => {
@@ -828,7 +828,7 @@ describe('an orphan whose money only changed line id (review 2: it said the mone
     s.docs['demo3/rc3'] = doc({ id: 'rc3', deal: 'demo3', docNo: 'RC-3', amount: 126000, stage: 'PAY1', docDate: '2026-10-06' });
     const o = byKey(rowsOf(s), 'demo3/typed');
     expect(o.to?.key).toBe('demo3/doc.rc3');
-    expect(sp(noteOf(s, o))!.body).toBe('ฝน ตรวจไว้เมื่อ 12 ต.ค. ที่ยอด 125,000 บาท รับ 6 ต.ค. 2569 · ตอนนี้นับเป็นเงินเข้าที่ ใบเสร็จ RC-3 ยอด 126,000 บาท แทน · รอตรวจใหม่');
+    expect(sp(noteOf(s, o))!.body).toBe('ฝน ตรวจไว้เมื่อ 12 ต.ค. ที่ยอด 125,000 บาท รับ 6 ต.ค. 2569 | ตอนนี้นับเป็นเงินเข้าที่ ใบเสร็จ RC-3 ยอด 126,000 บาท แทน | รอตรวจใหม่');
     // c2 (no plan, typed 180,000): its receipt was checked, then deleted
     const t = demo();
     t.docs['c2/rc9'] = doc({ id: 'rc9', deal: 'c2', docNo: 'RC-9', amount: 180000, stage: 'PAY2', docDate: '2026-10-05' });
@@ -874,7 +874,7 @@ describe('the Excel file keeps lines cancelled after their check (review 2: it l
     const { s, rows, months } = oct();
     const [items, sum] = chkSheets(s, rows, months, true);
     expect(items.rows).toHaveLength(6);
-    expect(items.rows.at(-1)).toEqual(['ต.ค. 2569', 'ไทยออยล์ เอนเนอร์ยี่', '', 'PAY1 (งวดที่ยกเลิก)', 80250, 'ยอดตอนตรวจ', { date: '2026-10-08' }, null, 'ยกเลิกหลังตรวจ', '', '', '', 'ตรวจแล้ว · ยกเลิกหลังตรวจ ไม่นับในยอด', 'ฝน', { date: '2026-10-12' }, '', '']);
+    expect(items.rows.at(-1)).toEqual(['ต.ค. 2569', 'ไทยออยล์ เอนเนอร์ยี่', '', 'PAY1 (งวดที่ยกเลิก)', 80250, 'ยอดตอนตรวจ', { date: '2026-10-08' }, null, 'ยกเลิกหลังตรวจ', '', '', '', 'ตรวจแล้ว | ยกเลิกหลังตรวจ ไม่นับในยอด', 'ฝน', { date: '2026-10-12' }, '', '']);
     expect(chkSheets(s, rows, months, false)[0].rows.map((r) => r[8])).toEqual(['รับแล้ว', 'รับแล้ว', 'ยกเลิกหลังตรวจ']);
     expect(sum.head[10]).toBe('ยกเลิกหลังตรวจ (รายการ)');
     expect(sum.rows[0].slice(1, 11)).toEqual([305000, 156000, 80250, 541250, 2, 1, 125000, 0, 1, 1]); // the money as on screen: the orphan is not in it
@@ -886,7 +886,7 @@ describe('the Excel file keeps lines cancelled after their check (review 2: it l
     s.docs['demo3/rc3'] = doc({ id: 'rc3', deal: 'demo3', docNo: 'RC-3', amount: 125000, stage: 'PAY1', docDate: '2026-10-06' });
     const rows = month(rowsOf(s), '2026-10');
     const months = yearCheck(rowsOf(s), 2026, {}, T).months.filter((m) => m.ym === '2026-10');
-    expect(chkSheets(s, rows, months, false)[0].rows.at(-1)![12]).toBe('ตรวจแล้ว · ยกเลิกหลังตรวจ ไม่นับในยอด · ตอนนี้นับเป็นเงินเข้าที่ ใบเสร็จ RC-3 แทน · รอตรวจใหม่');
+    expect(chkSheets(s, rows, months, false)[0].rows.at(-1)![12]).toBe('ตรวจแล้ว | ยกเลิกหลังตรวจ ไม่นับในยอด | ตอนนี้นับเป็นเงินเข้าที่ ใบเสร็จ RC-3 แทน | รอตรวจใหม่');
   });
   it('the dialog\'s preview: 8 short columns (screen 17), the first lines of the sheet', () => {
     const { s, rows } = oct();
@@ -955,7 +955,7 @@ describe('a joint quotation (spec §F test 7)', () => {
     const Y = cashYear(viewCashLines(s, F, T), '2569');
     for (let i = 0; i < 12; i++) expect(barOf(sumRows(month(rows, ymOf(2026, i)))), 'month ' + i).toEqual(Y.months[i]);
     const months = yearCheck(rows, 2026, {}, T).months.filter((m) => m.ym === '2026-09');
-    expect(chkSheets(s, month(rows, '2026-09'), months, false)[0].rows[0][1]).toBe('แสนสิริ กรีน พร็อพเพอร์ตี้ (ใบเสนอราคาร่วม 3 บริษัท · ส่วนของ 2 บริษัท)');
+    expect(chkSheets(s, month(rows, '2026-09'), months, false)[0].rows[0][1]).toBe('แสนสิริ กรีน พร็อพเพอร์ตี้ (ใบเสนอราคาร่วม 3 บริษัท | ส่วนของ 2 บริษัท)');
     // the payer's own person (หมิว follows w1, no company of it): none of it, as on the chart
     const H = normSalesFilter({ year: '2569', resp: 'หมิว', money: 'cash' });
     expect(cashCheckRows(rowsOf(s), 2026, pageKeep(s, H, T)).rows.filter((r) => r.dealId === 'w1')).toEqual([]);

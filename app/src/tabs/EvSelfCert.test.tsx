@@ -30,7 +30,7 @@ describe('the attendee\'s certificate page', () => {
   });
   it('step 2, made by the system: the certificate itself, its number, and บันทึกเป็น PDF with how', () => {
     const html = got({ certs: [cert('p1', 'นางสมหญิง ใจดี', 'CFO7-001')], doc });
-    for (const s of ['พบใบประกาศของคุณ', 'นางสมหญิง ใจดี', 'เลขที่ CFO7-001 · รวม 12 ชั่วโมง', 'ประกาศนียบัตร', 'CFO พื้นฐาน', 'นายธนกร ใจกว้าง', 'บันทึกเป็น PDF', 'บันทึกเป็น PDF” แล้วกดบันทึก', 'ค้นหาด้วยเบอร์หรืออีเมลอื่น']) expect(html, s).toContain(s);
+    for (const s of ['พบใบประกาศของคุณ', 'นางสมหญิง ใจดี', 'เลขที่ CFO7-001 | รวม 12 ชั่วโมง', 'ประกาศนียบัตร', 'CFO พื้นฐาน', 'นายธนกร ใจกว้าง', 'บันทึกเป็น PDF', 'บันทึกเป็น PDF” แล้วกดบันทึก', 'ค้นหาด้วยเบอร์หรืออีเมลอื่น']) expect(html, s).toContain(s);
     expect(html).not.toContain('ดาวน์โหลด PDF');
   });
   it('a coordinator who registered several people with one e-mail: each certificate', () => {

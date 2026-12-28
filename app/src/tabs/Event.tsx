@@ -27,6 +27,7 @@ import { attendRows, certCsv, passes, sessionsOf } from '../lib/evCert';
 import { CONFIG } from '../lib/constants';
 import { AssetForm, MatsEdit, NewRun, OrderForm, RunForm } from './EventEdit';
 import { ImportPanel } from './EvImport';
+import { ProgressLine } from '../components/ProgressLine';
 
 /**
  * คอร์สอบรม & Event, a system of its own (lib/systems.ts; owner, Dec 2569: the training courses GCC runs, "มีคน
@@ -189,8 +190,8 @@ const Mode = ({ m }: { m: EvMode }) => <span className={MODE_CHIP[m]}>{MODE_TH[m
 function Seats({ r }: { r: Run }) {
   return (
     <span className="ev-mt">
-      <span className="ev-meter" aria-hidden="true"><i style={{ width: `${Math.min(100, pct(r.reg, r.seats))}%` }} /></span>
-      <span>{fmtN(r.reg)}/{fmtN(r.seats)} · ชำระ {fmtN(r.paid)}</span>
+      <ProgressLine p={r.reg / r.seats} />
+      <span>{fmtN(r.reg)}/{fmtN(r.seats)} | ชำระ {fmtN(r.paid)}</span>
     </span>
   );
 }
@@ -214,13 +215,13 @@ function Funnel({ rows }: { rows: [string, number][] }) {
   const [[l0, v0], [l1, v1], ...rest] = rows;
   return (
     <div className="ev-stack">
-      <p className="ev-note">{l0} <b className="ev-nm">{fmtN(v0)}</b> ครั้ง · {l1} {fmtN(v1)} คน ({((v1 / Math.max(1, v0)) * 100).toFixed(1)}%)</p>
+      <p className="ev-note">{l0} <b className="ev-nm">{fmtN(v0)}</b> ครั้ง | {l1} {fmtN(v1)} คน ({((v1 / Math.max(1, v0)) * 100).toFixed(1)}%)</p>
       <div className="ev-bars">
         {[[l1, v1] as [string, number], ...rest].map(([l, v]) => (
           <div className="ev-bar" key={l}>
             <span>{l}</span>
             <span className="ev-tr" aria-hidden="true"><i style={{ width: `${Math.max(2, (v / Math.max(1, v1)) * 100)}%` }} /></span>
-            <span className="ev-v">{fmtN(v)} · {pct(v, v1)}%</span>
+            <span className="ev-v">{fmtN(v)} | {pct(v, v1)}%</span>
           </div>
         ))}
       </div>
@@ -266,14 +267,14 @@ function EvDash({ today, runs, plans, real, onAdd, openRun, goPage }: Ctx) {
     <>
       <Head
         title="ภาพรวมคอร์สอบรม"
-        sub={`${isoTh(today)} · รุ่นที่เปิดรับสมัครและกำลังจะจัด และงานที่ต้องทำก่อนวันอบรม`}
+        sub={`${isoTh(today)} | รุ่นที่เปิดรับสมัครและกำลังจะจัด และงานที่ต้องทำก่อนวันอบรม`}
         right={onAdd && <button type="button" className="btn pri" onClick={onAdd}>สร้างรุ่นใหม่</button>}
       />
       <div className={'kpis' + (real ? ' k3' : '')}>
-        <Kpi hero label="ผู้สมัคร รุ่นที่เปิดอยู่" value={fmtN(reg)} unit="คน" foot={<>ชำระแล้ว <b>{fmtN(paid)}</b> · <span className="warn">ค้างจ่าย {fmtN(reg - paid)}</span></>} />
+        <Kpi hero label="ผู้สมัคร รุ่นที่เปิดอยู่" value={fmtN(reg)} unit="คน" foot={<>ชำระแล้ว <b>{fmtN(paid)}</b> | <span className="warn">ค้างจ่าย {fmtN(reg - paid)}</span></>} />
         <Kpi label="รายได้ที่รับแล้ว" value={fmtN(got)} unit="บาท" foot={<>รอรับ <b>{fmtN(due)}</b> บาท</>} />
-        <Kpi label="ที่นั่งว่าง" value={fmtN(left)} unit="ที่" foot={<>จาก {fmtN(open.length)} รุ่น{eb && <> · <span className="bad">Early bird ปิดอีก {daysBetween(today, eb)} วัน</span></>}</>} />
-        {!real && <Kpi label="Lead จากคอร์ส ปีนี้" value={fmtN(SAMPLE_LEADS.length)} unit="บริษัท" foot={<>ปิดดีลแล้ว <b>{fmtN(won)}</b> · <button type="button" className="lnk" onClick={() => goPage('leads')}>ดูทั้งหมด</button></>} />}
+        <Kpi label="ที่นั่งว่าง" value={fmtN(left)} unit="ที่" foot={<>จาก {fmtN(open.length)} รุ่น{eb && <> | <span className="bad">Early bird ปิดอีก {daysBetween(today, eb)} วัน</span></>}</>} />
+        {!real && <Kpi label="Lead จากคอร์ส ปีนี้" value={fmtN(SAMPLE_LEADS.length)} unit="บริษัท" foot={<>ปิดดีลแล้ว <b>{fmtN(won)}</b> | <button type="button" className="lnk" onClick={() => goPage('leads')}>ดูทั้งหมด</button></>} />}
       </div>
       <div className="ev-g2">
         <Card title="รุ่นที่กำลังจะถึง" id="ev-coming" link={<button type="button" className="lnk" onClick={() => goPage('batches')}>ดูทุกรุ่น</button>}>
@@ -284,7 +285,7 @@ function EvDash({ today, runs, plans, real, onAdd, openRun, goPage }: Ctx) {
                   <DateBlock iso={r.start} />
                   <span className="ev-grow">
                     <b className="ev-nm">{r.name}</b>
-                    <small className="ev-t2">{spanTh(r.start, r.end)} · {r.venue} · {whenWords(r, today)}</small>
+                    <small className="ev-t2">{spanTh(r.start, r.end)} | {r.venue} | {whenWords(r, today)}</small>
                   </span>
                   <Mode m={r.mode} />
                   <Seats r={r} />
@@ -312,7 +313,7 @@ function EvDash({ today, runs, plans, real, onAdd, openRun, goPage }: Ctx) {
           <Card title="จากคนเห็นโฆษณา ถึงดีลที่ปรึกษา" id="ev-funnel" sub="รุ่นที่จบแล้วในปีนี้">
             <Funnel rows={SAMPLE_FUNNEL} />
           </Card>
-          <Card title="ผู้สมัครมาจากไหน" id="ev-src" sub="รุ่นที่เปิดอยู่ · จากลิงก์และโค้ดส่วนลดแยกช่องทาง">
+          <Card title="ผู้สมัครมาจากไหน" id="ev-src" sub="รุ่นที่เปิดอยู่ | จากลิงก์และโค้ดส่วนลดแยกช่องทาง">
             <Bars rows={SAMPLE_SOURCES} unit=" คน" />
           </Card>
         </div>
@@ -395,7 +396,7 @@ export function RunPage(props: Ctx & { r: Run; tab: EvTab; setTab: (t: EvTab) =>
       <Head
         crumb={<><button type="button" className="lnk" onClick={() => openRun(null)}>รุ่นอบรม</button> / {r.code}</>}
         title={r.name}
-        sub={<>{spanTh(r.start, r.end)} · {r.time} · {r.venue} · {whenWords(r, today)}{rec && <> · <Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></>}</>}
+        sub={<>{spanTh(r.start, r.end)} | {r.time} | {r.venue} | {whenWords(r, today)}{rec && <> <Status kind={RUN_KIND[r.status]}>{RUN_TH[r.status]}</Status></>}</>}
         right={
           rec ? (
             <>
@@ -480,7 +481,7 @@ function RunOverview({ r, rec, os, plan, today, setTab, goCheckin }: { r: Run; r
   const noEn = os.flatMap((o) => o.people).filter((p) => !p.en).length;
   // only what needs chasing: a zero row is noise, and none at all says so plainly
   const follow = ([
-    [noEn, 'wait', 'ยังไม่กรอกชื่อภาษาอังกฤษ', `${fmtN(noEn)} คน · ใช้ในใบประกาศ`],
+    [noEn, 'wait', 'ยังไม่กรอกชื่อภาษาอังกฤษ', `${fmtN(noEn)} คน | ใช้ในใบประกาศ`],
     [c.wait, 'wait', 'Waitlist รอที่นั่ง', `${fmtN(c.wait)} คน`],
   ] as const).filter(([n]) => n > 0).map(([, k, a, b]) => [k, a, b] as const);
   const v = projectView(plan, today);
@@ -488,9 +489,9 @@ function RunOverview({ r, rec, os, plan, today, setTab, goCheckin }: { r: Run; r
   return (
     <div className="ev-stack">
       <div className={'kpis' + (rec ? ' k3' : '')}>
-        <Kpi hero label="ผู้สมัคร" value={fmtN(r.reg)} unit={`/ ${fmtN(r.seats)} ที่`} foot={<>ชำระแล้ว <b>{fmtN(r.paid)}</b> · <span className="warn">ค้างจ่าย {fmtN(r.reg - r.paid)}</span></>} />
+        <Kpi hero label="ผู้สมัคร" value={fmtN(r.reg)} unit={`/ ${fmtN(r.seats)} ที่`} foot={<>ชำระแล้ว <b>{fmtN(r.paid)}</b> | <span className="warn">ค้างจ่าย {fmtN(r.reg - r.paid)}</span></>} />
         <Kpi label="รายได้ที่รับแล้ว" value={fmtN(r.revenue)} unit="บาท" foot={<>รอรับ <b>{fmtN(r.due)}</b> บาท</>} />
-        {!rec && <Kpi label="ต้นทุนถึงวันนี้" value={fmtN(cost)} unit="บาท" foot={<>จุดคุ้มทุน <b>{fmtN(even)} คน</b> · {r.paid >= even ? <span className="ok">ผ่านแล้ว</span> : <span className="warn">ยังขาด {fmtN(even - r.paid)} คน</span>}</>} />}
+        {!rec && <Kpi label="ต้นทุนถึงวันนี้" value={fmtN(cost)} unit="บาท" foot={<>จุดคุ้มทุน <b>{fmtN(even)} คน</b> | {r.paid >= even ? <span className="ok">ผ่านแล้ว</span> : <span className="warn">ยังขาด {fmtN(even - r.paid)} คน</span>}</>} />}
         <Kpi label="คาดว่ามาจริง" value={`~${fmtN(Math.round(r.reg * 0.83))}`} unit="คน" foot="ใช้อัตราไม่มา 17% ของคอร์สเสียเงิน" />
       </div>
       <div className="ev-g2">
@@ -499,7 +500,7 @@ function RunOverview({ r, rec, os, plan, today, setTab, goCheckin }: { r: Run; r
           <div className="ev-list ev-agenda">
             {days.map((d) => (
               <div key={d} className="ev-day">
-                <span className="chip pick">วันที่ {d} · {dmTh(addDays(r.start, d - 1))}</span>
+                <span className="chip pick">วันที่ {d} | {dmTh(addDays(r.start, d - 1))}</span>
                 {r.agenda.filter((a) => a.day === d).map((a) => (
                   <div className="ev-li" key={a.time + a.title}>
                     <span className="ev-tm">{a.time}</span>
@@ -530,7 +531,7 @@ function RunOverview({ r, rec, os, plan, today, setTab, goCheckin }: { r: Run; r
             <div className="ev-list">
               {v.phases.map((ph) => (
                 <div className="ev-li" key={ph.no}>
-                  <span className="ev-grow"><b className="ev-nm">{ph.no}. {ph.name}</b><small className="ev-t2">{tWords(ph.from, r.start, r.end)} ถึง {tWords(ph.to, r.start, r.end)} · {dmTh(ph.from)} ถึง {dmTh(ph.to)}</small></span>
+                  <span className="ev-grow"><b className="ev-nm">{ph.no}. {ph.name}</b><small className="ev-t2">{tWords(ph.from, r.start, r.end)} ถึง {tWords(ph.to, r.start, r.end)} | {dmTh(ph.from)} ถึง {dmTh(ph.to)}</small></span>
                   <Status kind={ph.state === 'done' ? 'done' : ph.state === 'now' ? 'doing' : 'todo'}>{ph.state === 'done' ? 'เสร็จ' : ph.state === 'now' ? `${pct(ph.pct, 1)}%` : 'ยังไม่เริ่ม'}</Status>
                 </div>
               ))}
@@ -659,8 +660,8 @@ function Registrations({ r, os, rec, canEdit }: { r: Run; os: Order[]; rec?: Run
       </div>
       <p className="ev-note">
         {rec
-          ? `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อ${edit ? 'ดูและแก้' : 'ดู'}ผู้เรียน การชำระเงิน และความยินยอม · Waitlist และยกเลิก ไม่นับเป็นผู้สมัคร และเช็กอินด้วย QR ไม่ได้`
-          : `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อดูผู้เรียน การชำระเงิน และความยินยอม PDPA · ตัวอย่างนี้แสดงผู้สมัครบางส่วน ${fmtN(c.all)} จาก ${fmtN(r.reg)} คนของ ${r.name}`}
+          ? `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อ${edit ? 'ดูและแก้' : 'ดู'}ผู้เรียน การชำระเงิน และความยินยอม | Waitlist และยกเลิก ไม่นับเป็นผู้สมัคร และเช็กอินด้วย QR ไม่ได้`
+          : `หนึ่งแถวคือหนึ่งผู้จ่ายเงิน (บริษัทหรือบุคคล) กดแถวเพื่อดูผู้เรียน การชำระเงิน และความยินยอม PDPA | ตัวอย่างนี้แสดงผู้สมัครบางส่วน ${fmtN(c.all)} จาก ${fmtN(r.reg)} คนของ ${r.name}`}
       </p>
       {panel}
       {importer}
@@ -690,7 +691,7 @@ function OrderPanel({ o, real, onClose }: { o: Order; real?: boolean; onClose: (
         <div className="ev-dr-h">
           <div className="ev-grow">
             <b className="ev-dr-t">{o.payer}</b>
-            <small className="ev-t2">{real ? (o.juristic ? 'นิติบุคคล' : 'บุคคลธรรมดา') : o.gcc || 'ยังไม่ผูกกับฐานลูกค้า'} · {fmtN(o.people.length)} คน · {fmtN(o.amount)} บาท</small>
+            <small className="ev-t2">{real ? (o.juristic ? 'นิติบุคคล' : 'บุคคลธรรมดา') : o.gcc || 'ยังไม่ผูกกับฐานลูกค้า'} | {fmtN(o.people.length)} คน | {fmtN(o.amount)} บาท</small>
           </div>
           <button type="button" className="dlg-x" onClick={onClose} aria-label="ปิด"><Icon name="close" size={18} /></button>
         </div>
@@ -703,7 +704,7 @@ function OrderPanel({ o, real, onClose }: { o: Order; real?: boolean; onClose: (
                   <span className="ev-ava" aria-hidden="true">{p.name.replace('คุณ', '').trim().slice(0, 1)}</span>
                   <span className="ev-grow">
                     <b className="ev-nm">{withPre(p.pre, p.name)}</b>
-                    <small className="ev-t2">{[p.role, real && phoneTh(p.phone), real && p.email].filter(Boolean).join(' · ')}{p.role || real ? ' · ' : ''}ใบประกาศ: {p.en || <span className="ev-warn">ยังไม่กรอกชื่อภาษาอังกฤษ</span>}{p.online ? ' · เรียนออนไลน์' : ''}</small>
+                    <small className="ev-t2">{[p.role, real && phoneTh(p.phone), real && p.email].filter(Boolean).join(' | ')}{p.role || real ? ' | ' : ''}ใบประกาศ: {p.en || <span className="ev-warn">ยังไม่กรอกชื่อภาษาอังกฤษ</span>}{p.online ? ' | เรียนออนไลน์' : ''}</small>
                   </span>
                   <span className="chip">{p.table ? `โต๊ะ ${p.table}` : 'ยังไม่จัดที่นั่ง'}</span>
                 </div>
@@ -770,7 +771,7 @@ function Attendance({ r, os, today, goPage }: { r: Run; os: Order[]; today: stri
         </div>
       </div>
       <div className="kpis">
-        <Kpi hero label={`มาแล้ว · ${s === 'all' ? ss[0] : ss[+s]}`} value={fmtN(at(s === 'all' ? 0 : +s))} unit={`/ ${fmtN(rows.length)}`} foot={<>ยังไม่มา <b>{fmtN(rows.length - at(s === 'all' ? 0 : +s))}</b></>} />
+        <Kpi hero label={`มาแล้ว | ${s === 'all' ? ss[0] : ss[+s]}`} value={fmtN(at(s === 'all' ? 0 : +s))} unit={`/ ${fmtN(rows.length)}`} foot={<>ยังไม่มา <b>{fmtN(rows.length - at(s === 'all' ? 0 : +s))}</b></>} />
         <Kpi label={`ผ่านเกณฑ์ ${r.certPct}%`} value={fmtN(pass)} unit="คน" foot={<>ไม่ถึงเกณฑ์ <b>{fmtN(rows.length - pass)}</b> คน</>} />
         <Kpi label="Walk-in" value="1" unit="คน" foot="ชำระหน้างาน" />
         <Kpi label="เรียนออนไลน์" value={fmtN(rows.filter((x) => x.p.online).length)} unit="คน" foot="นับชั่วโมงจากรายงาน Zoom" />
@@ -824,7 +825,7 @@ function RealAttendance({ r, os, today, goCheckin }: { r: Run; os: Order[]; toda
         </div>
       </div>
       <div className="kpis k3">
-        <Kpi hero label={`มาแล้ว · ${ss[si].label}`} value={fmtN(at(si))} unit={`/ ${fmtN(rows.length)}`} foot={<>ยังไม่มา <b>{fmtN(rows.length - at(si))}</b></>} />
+        <Kpi hero label={`มาแล้ว | ${ss[si].label}`} value={fmtN(at(si))} unit={`/ ${fmtN(rows.length)}`} foot={<>ยังไม่มา <b>{fmtN(rows.length - at(si))}</b></>} />
         <Kpi label="Walk-in" value={fmtN(walks.length)} unit="คน" foot="ลงทะเบียนหน้างาน" />
         <Kpi label={`ผ่านเกณฑ์ ${r.certPct}%`} value={over ? fmtN(pass) : '—'} unit={over ? 'คน' : undefined} foot={over ? <>ไม่ถึงเกณฑ์ <b>{fmtN(rows.length - pass)}</b> คน</> : 'นับเมื่อจบอบรม'} />
       </div>
@@ -873,7 +874,7 @@ function SeatPlan({ r, os, real }: { r: Run; os: Order[]; real?: boolean }) {
       {real && <p className="ev-note">จัดโต๊ะของแต่ละคนได้ในฟอร์มผู้สมัคร (ตำแหน่ง ชื่อภาษาอังกฤษ และที่นั่ง)</p>}
       <div className="ev-g2 wide">
         <Card>
-          <div className="ev-stage">หน้าห้อง · วิทยากร · จอโปรเจกเตอร์ · {r.venue}</div>
+          <div className="ev-stage">หน้าห้อง | วิทยากร | จอโปรเจกเตอร์ | {r.venue}</div>
           <div className="ev-room">
             {tables.map((t, i) => (
               <div className="ev-table" key={i}>
@@ -882,7 +883,7 @@ function SeatPlan({ r, os, real }: { r: Run; os: Order[]; real?: boolean }) {
                   {Array.from({ length: 6 }, (_, k) => {
                     const p = t[k];
                     return p ? (
-                      <span key={k} className="ev-seat" style={{ background: color.get(p.o.id) }} title={`${p.name} · ${short(p.o)}`}>{bareName(p.name.replace('คุณตัวอย่าง ', '')).slice(0, 4)}</span>
+                      <span key={k} className="ev-seat" style={{ background: color.get(p.o.id) }} title={`${p.name} | ${short(p.o)}`}>{bareName(p.name.replace('คุณตัวอย่าง ', '')).slice(0, 4)}</span>
                     ) : (
                       <span key={k} className="ev-seat e">ว่าง</span>
                     );
@@ -920,13 +921,13 @@ function SeatPlan({ r, os, real }: { r: Run; os: Order[]; real?: boolean }) {
 
 export function Docs({ r, today }: { r: Run; today: string }) {
   const at = (d: number, after = false) => stepDates({ day: d, days: 1, after }, r.start, r.end).start;
-  const when = (d: number, time: string, after = false) => `${tWords(at(d, after), r.start, r.end)} · ${dmTh(at(d, after))} ${time}`;
+  const when = (d: number, time: string, after = false) => `${tWords(at(d, after), r.start, r.end)} | ${dmTh(at(d, after))} ${time}`;
   const onsite = r.mode !== 'online', online = r.mode !== 'onsite';
   const copies = Math.ceil(r.reg * 1.1) + 2;
   const rows: [string, string, string, string, string, StatusKind, string][] = [
-    ['คู่มือเตรียมตัว และแบบสอบถามก่อนเรียน', 'Pre-reading · PDF', when(-7, '09:00'), onsite ? 'อีเมล' : '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
+    ['คู่มือเตรียมตัว และแบบสอบถามก่อนเรียน', 'Pre-reading | PDF', when(-7, '09:00'), onsite ? 'อีเมล' : '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
     ['ลิงก์ห้อง Zoom และวิธีเข้า', 'Logistics', when(-1, '16:00'), '—', online ? 'อีเมลและ LINE' : '—', 'wait', 'ตั้งเวลาไว้'],
-    ['สไลด์บรรยาย ชุดพิมพ์', 'Handout · 84 หน้า', 'วันอบรม · วางบนโต๊ะ', onsite ? `พิมพ์ ${fmtN(copies)} ชุด` : '—', 'PDF ในหน้าผู้เรียน', 'doing', `ส่งโรงพิมพ์ ${dmTh(at(-4))}`],
+    ['สไลด์บรรยาย ชุดพิมพ์', 'Handout | 84 หน้า', 'วันอบรม | วางบนโต๊ะ', onsite ? `พิมพ์ ${fmtN(copies)} ชุด` : '—', 'PDF ในหน้าผู้เรียน', 'doing', `ส่งโรงพิมพ์ ${dmTh(at(-4))}`],
     ['Workbook Excel คำนวณ CFO', 'Workshop', 'วันอบรม', 'ลิงก์หลังเช็กอิน', 'ลิงก์ดาวน์โหลด', 'done', 'พร้อม'],
     ['ตาราง Emission Factor', 'อ้างอิง', 'หลังอบรม', 'ปลดล็อกเมื่อส่งแบบประเมิน', 'ปลดล็อกเมื่อส่งแบบประเมิน', 'todo', 'รอวันอบรม'],
     ['ใบประกาศ (e-Certificate)', 'QR ตรวจสอบได้', when(2, '', true), 'อีเมล', 'อีเมล', 'todo', 'รอผลเข้าเรียน'],
@@ -962,7 +963,7 @@ export function Docs({ r, today }: { r: Run; today: string }) {
           </Card>
           <Card title="วางเอกสารวันอบรม" id="ev-place" sub="เช็กตามผังที่นั่ง">
             <div className="ev-cks">
-              {Array.from({ length: 8 }, (_, i) => <Check key={i} on={done}>{`โต๊ะ ${i + 1} · สไลด์และป้ายชื่อ`}</Check>)}
+              {Array.from({ length: 8 }, (_, i) => <Check key={i} on={done}>{`โต๊ะ ${i + 1} | สไลด์และป้ายชื่อ`}</Check>)}
             </div>
           </Card>
         </div>
@@ -1038,7 +1039,7 @@ function AfterRun({ r, today }: { r: Run; today: string }) {
     <div className="ev-stack">
       {before && <p className="ev-sample-in"><b>ตัวอย่างจากรุ่น 4</b> แท็บนี้ใช้ได้หลังวันอบรม ภาพนี้แสดงผลของรุ่นที่จบแล้วให้เห็นหน้าตา</p>}
       <div className="kpis">
-        <Kpi hero label="ตอบแบบประเมิน" value="52" unit="/ 58" foot={<>คะแนนเฉลี่ย <b>4.6</b> / 5 · NPS <b>+48</b></>} />
+        <Kpi hero label="ตอบแบบประเมิน" value="52" unit="/ 58" foot={<>คะแนนเฉลี่ย <b>4.6</b> / 5 | NPS <b>+48</b></>} />
         <Kpi label="ได้ใบประกาศ" value="55" unit="คน" foot={<span className="warn">ไม่ถึงเกณฑ์ 3 คน</span>} />
         <Kpi label="สนใจที่ปรึกษาหรือทวนสอบ" value="9" unit="บริษัท" foot={<>ส่งต่อแล้ว <b>6</b></>} />
         <Kpi label="ยินยอมให้ใช้คำรับรอง" value="14" unit="คน" foot="ใช้ในโพสต์ Recap" />
@@ -1130,7 +1131,7 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
               {rec.cf && (
                 <p className="evm-file">
                   <Status kind="done">แนบแล้ว</Status>
-                  <span>{rec.cf.name} · {fmtN(Object.keys(rec.cf.map).length)} ใบ จาก {fmtN(rec.cf.pages)} หน้า · {stampTh(rec.cf.at)}</span>
+                  <span>{rec.cf.name} | {fmtN(Object.keys(rec.cf.map).length)} ใบ จาก {fmtN(rec.cf.pages)} หน้า | {stampTh(rec.cf.at)}</span>
                 </p>
               )}
               <div className="ev-acts">
@@ -1172,10 +1173,10 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
                 <tr key={x.k}>
                   <td>
                     <b className="ev-nm">{withPre(x.cert.pre, x.cert.name)}</b>
-                    <small className="ev-t2">{[x.cert.en, x.walk && 'Walk-in', x.fixed && 'แก้ชื่อตอนเช็กอิน'].filter(Boolean).join(' · ')}</small>
+                    <small className="ev-t2">{[x.cert.en, x.walk && 'Walk-in', x.fixed && 'แก้ชื่อตอนเช็กอิน'].filter(Boolean).join(' | ')}</small>
                   </td>
                   <td>{x.co || '—'}</td>
-                  <td>{fmtN(x.n)}/{fmtN(x.of)} ช่วง · {x.hours} ชม.</td>
+                  <td>{fmtN(x.n)}/{fmtN(x.of)} ช่วง | {x.hours} ชม.</td>
                   <td className={x.cert.email ? undefined : 'ev-ph-no'}>{x.cert.email || '—'}</td>
                   <td>
                     {over ? <Status kind={passes(r, x, today) ? 'done' : 'urgent'}>{passes(r, x, today) ? 'ได้' : `ไม่ถึง ${r.certPct}%`}</Status> : <Status kind="todo">รอจบอบรม</Status>}
@@ -1190,7 +1191,7 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
         </table>
         {!shown.length && <p className="ev-empty ev-pad">ไม่มีผู้เรียนในกลุ่มนี้</p>}
       </div>
-      <p className="ev-note">ชื่อและอีเมลบนใบประกาศใช้ตามที่ผู้เรียนยืนยันตอนสแกน QR หน้าห้อง ถ้าไม่ได้แก้ใช้ตามใบสมัคร · แก้ชื่อในใบสมัครได้ที่แท็บ ผู้สมัคร</p>
+      <p className="ev-note">ชื่อและอีเมลบนใบประกาศใช้ตามที่ผู้เรียนยืนยันตอนสแกน QR หน้าห้อง ถ้าไม่ได้แก้ใช้ตามใบสมัคร | แก้ชื่อในใบสมัครได้ที่แท็บ ผู้สมัคร</p>
       {print && rec && <CertScreen r={r} rec={rec} rows={over ? ok : rows} over={over} onClose={() => setPrint(false)} />}
       {attach && rec && <CertAttach rec={rec} rows={ok} onList={csv} onClose={() => setAttach(false)} />}
       {view && rec?.cf && <CertView rec={rec} row={view} onClose={() => setView(null)} />}
@@ -1204,7 +1205,7 @@ function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; t
   const hold = plan.status === 'hold';
   const tick = real && canEdit;
   const list = (
-      <Card title="Checklist ของรุ่น" id="ev-check" sub={`จากแม่แบบแผนงานรุ่น วันครบกำหนดคิดจากวันอบรม เปลี่ยนวันอบรมแล้ววันของทุกงานเลื่อนตาม${tick ? ' · ติ๊กช่องเมื่องานเสร็จ' : ''}`} flush>
+      <Card title="Checklist ของรุ่น" id="ev-check" sub={`จากแม่แบบแผนงานรุ่น วันครบกำหนดคิดจากวันอบรม เปลี่ยนวันอบรมแล้ววันของทุกงานเลื่อนตาม${tick ? ' | ติ๊กช่องเมื่องานเสร็จ' : ''}`} flush>
         <div className="ev-tw">
           <table className="ev-tbl">
             <thead><tr><th>งาน</th><th>ครบกำหนด</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead>
@@ -1216,7 +1217,7 @@ function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; t
                   return (
                     <tr key={t.wbs}>
                       <td><span className="ev-wbs">{t.wbs}</span> {t.name}{t.deliver && <small className="ev-t2">ส่งมอบให้ผู้เรียน</small>}</td>
-                      <td>{tWords(t.end, r.start, r.end)} · {dmTh(t.end)}<small className="ev-t2">{st === 'done' ? '' : dueWords(t.end, today)}</small></td>
+                      <td>{tWords(t.end, r.start, r.end)}<i className="ev-bar"> | </i>{dmTh(t.end)}<small className="ev-t2">{st === 'done' ? '' : dueWords(t.end, today)}</small></td>
                       <td>{t.owner}</td>
                       <td>
                         {tick ? (
@@ -1246,7 +1247,7 @@ function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; t
           {r.budget.map((b) => (
             <div className="ev-mt wide" key={b.item}>
               <span className="ev-mt-h"><span>{b.item}</span><span>{fmtN(b.actual)} / {fmtN(b.plan)}</span></span>
-              <span className="ev-meter wide" aria-hidden="true"><i style={{ width: `${Math.min(100, pct(b.actual, b.plan))}%` }} /></span>
+              <ProgressLine p={b.actual / b.plan} />
             </div>
           ))}
         </div>
@@ -1298,7 +1299,7 @@ function RunSettings({ r }: { r: Run }) {
         </Card>
         <Card title="วิทยากร" id="ev-spk">
           <div className="ev-list">
-            {[['วิทยากร 1', 'ผู้ทวนสอบ CFO · หัวข้อมาตรฐานและขอบเขต'], ['วิทยากร 2', 'ที่ปรึกษา · Workshop คำนวณ']].map(([a, b]) => (
+            {[['วิทยากร 1', 'ผู้ทวนสอบ CFO | หัวข้อมาตรฐานและขอบเขต'], ['วิทยากร 2', 'ที่ปรึกษา | Workshop คำนวณ']].map(([a, b]) => (
               <div className="ev-li" key={a}><span className="ev-ava" aria-hidden="true">ว</span><span className="ev-grow"><b className="ev-nm">{a}</b><small className="ev-t2">{b}</small></span></div>
             ))}
           </div>
@@ -1408,8 +1409,8 @@ function CheckIn({ runs, orders, today, openRun }: Ctx) {
     <>
       <Head
         title="เช็กอินวันงาน"
-        sub={`${r.name} · วันที่ ${day} ${dmTh(date)} · ${r.venue}`}
-        right={days.length > 1 ? <Segmented label="วันอบรม" value={String(day)} onChange={(v) => (setDay(+v), setCopied(false))} options={days.map((d, i) => ({ v: String(i + 1), label: `วันที่ ${i + 1} · ${dmTh(d)}` }))} /> : undefined}
+        sub={`${r.name} | วันที่ ${day} ${dmTh(date)} | ${r.venue}`}
+        right={days.length > 1 ? <Segmented label="วันอบรม" value={String(day)} onChange={(v) => (setDay(+v), setCopied(false))} options={days.map((d, i) => ({ v: String(i + 1), label: `วันที่ ${i + 1} | ${dmTh(d)}` }))} /> : undefined}
       />
       <p className="ev-note">
         ตัวอย่าง: กด ลองเป็นผู้เรียน เพื่อเปิดหน้าที่ผู้เรียนเห็นในแท็บใหม่ ลองใส่เบอร์ {phoneTh(ppl[0]?.phone)} ทำตาม 3 ขั้น แล้วกลับมาดูยอดที่หน้านี้ สแกนด้วยมือถือจริงก็เปิดหน้าได้
@@ -1417,7 +1418,7 @@ function CheckIn({ runs, orders, today, openRun }: Ctx) {
       </p>
       <div className="ev-g2 even">
         <div className="ev-stack">
-          <Card title={`QR เช็กอิน · วันที่ ${day}`} sub={`ใช้ได้ ${dmTh(date)} ${OPEN_AT}–${CLOSE_AT} น. เท่านั้น`}>
+          <Card title={`QR เช็กอิน | วันที่ ${day}`} sub={`ใช้ได้ ${dmTh(date)} ${OPEN_AT}–${CLOSE_AT} น. เท่านั้น`}>
             <div className="ev-qr">
               <QrCode text={link} size={188} label={`QR เช็กอิน ${r.name} วันที่ ${day}`} className="ev-qr-img" />
               <div className="ev-qr-how">
@@ -1436,11 +1437,11 @@ function CheckIn({ runs, orders, today, openRun }: Ctx) {
             </div>
             <div className="ev-ci-docs">
               <Icon name="notes" size={18} />
-              <span>เอกสารหลังเช็กอิน <b>{fmtN(mats)}</b> รายการเปิดได้ทันที{later ? <> · <b>{fmtN(later)}</b> รายการส่งทางอีเมลหลังอบรม</> : null}</span>
+              <span>เอกสารหลังเช็กอิน <b>{fmtN(mats)}</b> รายการเปิดได้ทันที{later ? <> | <b>{fmtN(later)}</b> รายการส่งทางอีเมลหลังอบรม</> : null}</span>
               <button type="button" className="lnk" onClick={() => openRun(r.id, 'doc')}>ดูรายการเอกสาร</button>
             </div>
           </Card>
-          <Card title="ยังไม่มา" sub={`${fmtN(ppl.length - ppl.filter((p) => came.has(p.name)).length)} คน · เช็กอินให้คนที่ไม่สะดวกใช้มือถือ`}>
+          <Card title="ยังไม่มา" sub={`${fmtN(ppl.length - ppl.filter((p) => came.has(p.name)).length)} คน | เช็กอินให้คนที่ไม่สะดวกใช้มือถือ`}>
             <label className="ev-q">
               <Icon name="search" size={18} />
               <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อ บริษัท หรือเบอร์" aria-label="ค้นหาผู้เรียนที่ยังไม่มา" />
@@ -1449,7 +1450,7 @@ function CheckIn({ runs, orders, today, openRun }: Ctx) {
               <div className="ev-list ev-left">
                 {left.slice(0, 8).map((p) => (
                   <div className="ev-li" key={p.name}>
-                    <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}{p.table ? ` · โต๊ะ ${p.table}` : ''}</small></span>
+                    <span className="ev-grow">{p.name}<small className="ev-t2">{p.o.payer}{p.table ? ` | โต๊ะ ${p.table}` : ''}</small></span>
                     <button type="button" className="btn xs" onClick={() => byStaff(p)}>เช็กอินให้</button>
                   </div>
                 ))}
@@ -1491,10 +1492,10 @@ function CheckIn({ runs, orders, today, openRun }: Ctx) {
                     <div className="ev-li" key={x.name + x.part}>
                       <span className="ev-grow">
                         {withPre(x.pre, x.fix?.name || bareName(x.name))}
-                        <small className="ev-t2">{x.walkIn ? `Walk-in · ${x.walkIn.co || 'ไม่ระบุบริษัท'}` : p?.o.payer}{p?.table ? ` · โต๊ะ ${p.table}` : ''} · {x.by === 'self' ? 'สแกนเอง' : 'ทีมเช็กอินให้'}</small>
+                        <small className="ev-t2">{x.walkIn ? `Walk-in | ${x.walkIn.co || 'ไม่ระบุบริษัท'}` : p?.o.payer}{p?.table ? ` | โต๊ะ ${p.table}` : ''} | {x.by === 'self' ? 'สแกนเอง' : 'ทีมเช็กอินให้'}</small>
                         {x.fix && <small className="ev-t2 ev-fix">แก้ข้อมูลใบประกาศ: {[x.fix.name && `ชื่อ (เดิม ${bareName(x.name)})`, x.fix.email && 'อีเมล'].filter(Boolean).join(' และ ')}</small>}
                       </span>
-                      <Status kind={due ? 'wait' : 'done'}>{twoParts(r) ? (x.part ? 'บ่าย ' : 'เช้า ') : ''}{x.at}{due ? ' · ค้างจ่าย' : ''}</Status>
+                      <Status kind={due ? 'wait' : 'done'}>{twoParts(r) ? (x.part ? 'บ่าย ' : 'เช้า ') : ''}{x.at}{due ? ' | ค้างจ่าย' : ''}</Status>
                     </div>
                   );
                 })}
@@ -1618,22 +1619,22 @@ function RunCheckIn({ r, runs, orders, today, openRun, canEdit, setRid }: Ctx & 
     <>
       <Head
         title="เช็กอินวันงาน"
-        sub={`${r.name} · วันที่ ${day} ${dmTh(date)} · ${r.venue}`}
+        sub={`${r.name} | วันที่ ${day} ${dmTh(date)} | ${r.venue}`}
         right={
           <>
             {runs.length > 1 && (
               <select className="fld ev-pick" value={r.id} onChange={(ev) => setRid(ev.target.value)} aria-label="รุ่น">
-                {runs.map((x) => <option key={x.id} value={x.id}>{x.name} · {spanTh(x.start, x.end)}</option>)}
+                {runs.map((x) => <option key={x.id} value={x.id}>{x.name} | {spanTh(x.start, x.end)}</option>)}
               </select>
             )}
-            {days.length > 1 && <Segmented label="วันอบรม" value={String(day)} onChange={(v) => (setDay(+v), setCopied(false))} options={days.map((d, i) => ({ v: String(i + 1), label: `วันที่ ${i + 1} · ${dmTh(d)}` }))} />}
+            {days.length > 1 && <Segmented label="วันอบรม" value={String(day)} onChange={(v) => (setDay(+v), setCopied(false))} options={days.map((d, i) => ({ v: String(i + 1), label: `วันที่ ${i + 1} | ${dmTh(d)}` }))} />}
           </>
         }
       />
       {warn && <p className="ev-note bad" role="alert">{warn}</p>}
       <div className="ev-g2 even">
         <div className="ev-stack">
-          <Card title={`QR เช็กอิน · วันที่ ${day}`} sub={rec.rehearse ? 'โหมดซ้อมเปิดอยู่: QR ใช้ได้ทุกเวลา ปิดก่อนวันอบรมที่ตั้งค่ารุ่น' : `ใช้ได้ ${dmTh(date)} ${OPEN_AT}–${CLOSE_AT} น. เท่านั้น`}>
+          <Card title={`QR เช็กอิน | วันที่ ${day}`} sub={rec.rehearse ? 'โหมดซ้อมเปิดอยู่: QR ใช้ได้ทุกเวลา ปิดก่อนวันอบรมที่ตั้งค่ารุ่น' : `ใช้ได้ ${dmTh(date)} ${OPEN_AT}–${CLOSE_AT} น. เท่านั้น`}>
             <div className="ev-qr">
               {link ? <QrCode text={link} size={188} label={`QR เช็กอิน ${r.name} วันที่ ${day}`} className="ev-qr-img" /> : <span className="ev-qr-img ev-qr-wait">กำลังสร้าง QR</span>}
               <div className="ev-qr-how">
@@ -1652,11 +1653,11 @@ function RunCheckIn({ r, runs, orders, today, openRun, canEdit, setRid }: Ctx & 
             </div>
             <div className="ev-ci-docs">
               <Icon name="notes" size={18} />
-              <span>{mats.length ? <>เอกสารหลังเช็กอิน <b>{fmtN(now)}</b> รายการเปิดได้ทันที{later ? <> · <b>{fmtN(later)}</b> รายการส่งทางอีเมลหลังอบรม</> : null}</> : 'ยังไม่มีเอกสารประกอบการบรรยาย ผู้เรียนเช็กอินได้ แต่ยังไม่เห็นเอกสาร'}</span>
+              <span>{mats.length ? <>เอกสารหลังเช็กอิน <b>{fmtN(now)}</b> รายการเปิดได้ทันที{later ? <> | <b>{fmtN(later)}</b> รายการส่งทางอีเมลหลังอบรม</> : null}</> : 'ยังไม่มีเอกสารประกอบการบรรยาย ผู้เรียนเช็กอินได้ แต่ยังไม่เห็นเอกสาร'}</span>
               <button type="button" className="lnk" onClick={() => openRun(r.id, 'doc')}>{mats.length ? 'ดูรายการเอกสาร' : 'ใส่เอกสาร'}</button>
             </div>
           </Card>
-          <Card title="ยังไม่มา" sub={`${fmtN(ppl.length - cameReg.length)} คน · ${byHand ? 'เช็กอินให้คนที่ไม่สะดวกใช้มือถือ' : canEdit ? 'เช็กอินให้ได้ในวันอบรม' : 'บัญชีนี้ดูได้อย่างเดียว'}`}>
+          <Card title="ยังไม่มา" sub={`${fmtN(ppl.length - cameReg.length)} คน | ${byHand ? 'เช็กอินให้คนที่ไม่สะดวกใช้มือถือ' : canEdit ? 'เช็กอินให้ได้ในวันอบรม' : 'บัญชีนี้ดูได้อย่างเดียว'}`}>
             {ppl.length ? (
               <>
                 {(cameReg.length < ppl.length || !!t) && (
@@ -1669,7 +1670,7 @@ function RunCheckIn({ r, runs, orders, today, openRun, canEdit, setRid }: Ctx & 
                   <div className="ev-list ev-left">
                     {left.slice(0, 8).map((p) => (
                       <div className="ev-li" key={p.id || p.name}>
-                        <span className="ev-grow">{withPre(p.pre, p.name)}<small className="ev-t2">{p.o.payer}{p.table ? ` · โต๊ะ ${p.table}` : ''}{p.o.pay !== 'paid' ? ' · ค้างจ่าย' : ''}</small></span>
+                        <span className="ev-grow">{withPre(p.pre, p.name)}<small className="ev-t2">{p.o.payer}{p.table ? ` | โต๊ะ ${p.table}` : ''}{p.o.pay !== 'paid' ? ' | ค้างจ่าย' : ''}</small></span>
                         {byHand && <button type="button" className="btn xs" onClick={() => byStaff(p)}>เช็กอินให้</button>}
                       </div>
                     ))}
@@ -1706,10 +1707,10 @@ function RunCheckIn({ r, runs, orders, today, openRun, canEdit, setRid }: Ctx & 
                     <div className="ev-li" key={x.key}>
                       <span className="ev-grow">
                         {withPre(x.pre || p?.pre, x.fix?.name || bareName(x.name))}
-                        <small className="ev-t2">{x.walk ? `Walk-in · ${x.walk.co || 'ไม่ระบุบริษัท'}` : p?.o.payer || 'ไม่อยู่ในรายชื่อแล้ว'}{p?.table ? ` · โต๊ะ ${p.table}` : ''} · {x.by === 'self' ? 'สแกนเอง' : `ทีมเช็กอินให้${x.who ? ` (${x.who})` : ''}`}</small>
+                        <small className="ev-t2">{x.walk ? `Walk-in | ${x.walk.co || 'ไม่ระบุบริษัท'}` : p?.o.payer || 'ไม่อยู่ในรายชื่อแล้ว'}{p?.table ? ` | โต๊ะ ${p.table}` : ''} | {x.by === 'self' ? 'สแกนเอง' : `ทีมเช็กอินให้${x.who ? ` (${x.who})` : ''}`}</small>
                         {x.fix && <small className="ev-t2 ev-fix">แก้ข้อมูลใบประกาศ: {[x.fix.name && `ชื่อ (เดิม ${bareName(x.name)})`, x.fix.email && 'อีเมล'].filter(Boolean).join(' และ ')}</small>}
                       </span>
-                      <Status kind={due ? 'wait' : 'done'}>{two ? (x.part ? 'บ่าย ' : 'เช้า ') : ''}{x.at}{due ? ' · ค้างจ่าย' : ''}</Status>
+                      <Status kind={due ? 'wait' : 'done'}>{two ? (x.part ? 'บ่าย ' : 'เช้า ') : ''}{x.at}{due ? ' | ค้างจ่าย' : ''}</Status>
                       {canEdit && <button type="button" className="lnk ev-undo" onClick={() => undo(x)} aria-label={`ยกเลิกการเช็กอินของ ${x.fix?.name || bareName(x.name)}`}>ยกเลิก</button>}
                     </div>
                   );
@@ -1807,12 +1808,12 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
     <>
       <Head
         title="แผนโปรโมต"
-        sub={`${r.name} · อบรม ${isoTh(r.start)} · วันของชิ้นงานนับจากวันอบรม เลื่อนวันอบรมแล้วเลื่อนตามเอง`}
+        sub={`${r.name} | อบรม ${isoTh(r.start)} | วันของชิ้นงานนับจากวันอบรม เลื่อนวันอบรมแล้วเลื่อนตามเอง`}
         right={
           <>
             {setRid && (
               <select className="fld ev-pick" value={r.id} onChange={(ev) => setRid(ev.target.value)} aria-label="รุ่น">
-                {runs.map((x) => <option key={x.id} value={x.id}>{x.name} · {spanTh(x.start, x.end)}</option>)}
+                {runs.map((x) => <option key={x.id} value={x.id}>{x.name} | {spanTh(x.start, x.end)}</option>)}
               </select>
             )}
             {onAdd && assets.length > 0 && <button type="button" className="btn pri" onClick={onAdd}><Icon name="plus" size={16} />เพิ่มชิ้นงาน</button>}
@@ -1837,13 +1838,13 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
                     <b role="rowheader">{l}</b>
                     <span className="ev-g-track" role="cell">
                       {spans.map((p) => (
-                        <span key={'s' + p.from} className={'ev-g-it ' + p.state} style={{ left: `${at(p.from)}%`, width: `${at(p.to + 1) - at(p.from)}%` }} title={`${p.label} · ${dmTh(addDays(r.start, p.from))} ถึง ${dmTh(addDays(r.start, p.to))}`}>{p.label}</span>
+                        <span key={'s' + p.from} className={'ev-g-it ' + p.state} style={{ left: `${at(p.from)}%`, width: `${at(p.to + 1) - at(p.from)}%` }} title={`${p.label} | ${dmTh(addDays(r.start, p.from))} ถึง ${dmTh(addDays(r.start, p.to))}`}>{p.label}</span>
                       ))}
                       {lanePoints(xs.filter((p) => p.from === p.to), to).map((g) => {
                         const words = g.at.map((p) => p.label).filter(Boolean);
                         const label = words.length ? words[0] + (words.length > 1 ? ` +${words.length - 1}` : '') : '';
                         return (
-                          <span key={g.d} className="ev-g-pt-w" style={{ left: `${at(g.d)}%`, maxWidth: `${at(g.d + g.room) - at(g.d)}%` }} title={`${tDay(g.d)} · ${dmTh(addDays(r.start, g.d))}\n${words.join('\n') || 'โพสต์'}`}>
+                          <span key={g.d} className="ev-g-pt-w" style={{ left: `${at(g.d)}%`, maxWidth: `${at(g.d + g.room) - at(g.d)}%` }} title={`${tDay(g.d)} | ${dmTh(addDays(r.start, g.d))}\n${words.join('\n') || 'โพสต์'}`}>
                             <i className={'ev-g-pt ' + g.state} />
                             {label && g.room >= 4 && <em>{label}</em>}
                           </span>
@@ -1891,7 +1892,7 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
           </div>
         </Card>
       ) : (
-        <Card title="ชิ้นงาน" id="ev-assets" sub={`${fmtN(assets.length)} ชิ้น · เรียงตามวันโพสต์`} flush>
+        <Card title="ชิ้นงาน" id="ev-assets" sub={`${fmtN(assets.length)} ชิ้น | เรียงตามวันโพสต์`} flush>
           <div className="ev-a-bar">
             <Segmented
               label="ขั้นของชิ้นงาน"
@@ -1914,7 +1915,7 @@ function PromoView({ r, today, assets, items, setRid, runs, onAdd, onEdit, onMov
                     <tr key={a.id} className="ev-click" onClick={() => setOpenId(a.id)}>
                       <td className="ev-a-d">
                         <span>{dmTh(addDays(r.start, a.d))}</span>
-                        <small className="ev-t2">{tDay(a.d)}{late > 0 && <> · <span className="ev-a-late">เลยมา {fmtN(late)} วัน</span></>}</small>
+                        <small className="ev-t2">{tDay(a.d)}{late > 0 && <> | <span className="ev-a-late">เลยมา {fmtN(late)} วัน</span></>}</small>
                       </td>
                       <td>
                         <button type="button" className="lnk ev-nm" onClick={(ev) => (ev.stopPropagation(), setOpenId(a.id))}>{a.title}</button>
@@ -1988,7 +1989,7 @@ export function AssetPanel({ a, r, late, real, onClose, onMove, onEdit }: { a: A
         <div className="ev-dr-h">
           <div className="ev-grow">
             <b className="ev-dr-t">{a.title}</b>
-            <small className="ev-t2">{[a.kind, a.ch].filter(Boolean).join(' · ')}</small>
+            <small className="ev-t2">{[a.kind, a.ch].filter(Boolean).join(' | ')}</small>
           </div>
           {onEdit && <button type="button" className="btn sm" onClick={onEdit}>แก้ไขชิ้นงาน</button>}
           <button type="button" className="dlg-x" onClick={onClose} aria-label="ปิด"><Icon name="close" size={18} /></button>
@@ -2056,10 +2057,10 @@ function Ads({ runs }: Ctx) {
   };
   return (
     <>
-      <Head title="แคมเปญและลิงก์สมัคร" sub={`${r.name} · ผลของแต่ละช่องทาง นับจากลิงก์ UTM และโค้ดส่วนลดที่ผู้สมัครใช้`} />
+      <Head title="แคมเปญและลิงก์สมัคร" sub={`${r.name} | ผลของแต่ละช่องทาง นับจากลิงก์ UTM และโค้ดส่วนลดที่ผู้สมัครใช้`} />
       <div className="kpis">
         <Kpi hero label="ค่าโฆษณาที่ใช้แล้ว" value={fmtN(spent)} unit="บาท" foot={<>งบรวม <b>{fmtN(SAMPLE_CAMPAIGNS.reduce((n, c) => n + c.budget, 0))}</b> บาท</>} />
-        <Kpi label="คลิกเข้าหน้าสมัคร" value={fmtN(clicks)} unit="ครั้ง" foot={<>สมัคร <b>{fmtN(regs)}</b> คน · {pct(regs, clicks)}%</>} />
+        <Kpi label="คลิกเข้าหน้าสมัคร" value={fmtN(clicks)} unit="ครั้ง" foot={<>สมัคร <b>{fmtN(regs)}</b> คน | {pct(regs, clicks)}%</>} />
         <Kpi label="ชำระเงินแล้ว" value={fmtN(paid)} unit="คน" foot={<>จากผู้สมัครผ่านแคมเปญ {fmtN(regs)} คน</>} />
         <Kpi label="ค่าโฆษณาต่อที่นั่งที่ขายได้" value={fmtN(Math.round(spent / Math.max(1, paid)))} unit="บาท" foot={<>ราคาปกติ <b>{fmtN(r.price.normal)}</b> บาทต่อคน</>} />
       </div>
@@ -2111,7 +2112,7 @@ function People({ orders, runs, openRun }: Ctx) {
   const done = runs.filter((r) => r.status === 'done');
   return (
     <>
-      <Head title="ผู้เรียนทั้งหมด" sub={`ทุกคนที่สมัครทุกรุ่น ผูกกับบริษัทในฐานลูกค้า · รุ่นที่จบแล้ว ${fmtN(done.length)} รุ่น ${fmtN(done.reduce((n, r) => n + r.reg, 0))} คน`} />
+      <Head title="ผู้เรียนทั้งหมด" sub={`ทุกคนที่สมัครทุกรุ่น ผูกกับบริษัทในฐานลูกค้า | รุ่นที่จบแล้ว ${fmtN(done.length)} รุ่น ${fmtN(done.reduce((n, r) => n + r.reg, 0))} คน`} />
       <label className="ev-q wide">
         <Icon name="search" size={18} />
         <input value={q} onChange={(ev) => setQ(ev.target.value)} placeholder="ค้นหาชื่อ ตำแหน่ง หรือบริษัท" aria-label="ค้นหาผู้เรียน" />
@@ -2182,17 +2183,17 @@ function Courses({ goPage }: Ctx) {
       <Head title="หลักสูตรและแม่แบบ" sub="หลักสูตรที่เปิดสอน และแม่แบบแผนงานที่ทุกรุ่นใช้ วันของแต่ละงานคิดจากวันอบรมของรุ่น" />
       <div className="ev-g3">
         {SAMPLE_COURSES.map((c) => (
-          <Card key={c.id} title={c.title} id={'ev-c-' + c.id} sub={`${c.days} วัน · ${c.hours} ชั่วโมง`}>
+          <Card key={c.id} title={c.title} id={'ev-c-' + c.id} sub={`${c.days} วัน | ${c.hours} ชั่วโมง`}>
             <dl className="ev-kv">
               <dt>รูปแบบ</dt><dd>{c.modes.map((m) => MODE_TH[m]).join(' และ ')}</dd>
               <dt>ราคาปกติ</dt><dd>{fmtN(c.price)} บาทต่อคน</dd>
-              <dt>จัดไปแล้ว</dt><dd>{fmtN(c.runs)} รุ่น · {fmtN(c.people)} คน</dd>
+              <dt>จัดไปแล้ว</dt><dd>{fmtN(c.runs)} รุ่น | {fmtN(c.people)} คน</dd>
             </dl>
             <div className="ev-acts"><button type="button" className="btn sm" onClick={() => goPage('batches')}>ดูรุ่นของหลักสูตรนี้</button></div>
           </Card>
         ))}
       </div>
-      <Card title="แม่แบบแผนงานรุ่น" id="ev-tpl" sub="ใช้กับทุกรุ่น · T-60 คือ 60 วันก่อนวันอบรม · แผนนี้ขึ้นใน Master Plan ของทุกรุ่น" flush>
+      <Card title="แม่แบบแผนงานรุ่น" id="ev-tpl" sub="ใช้กับทุกรุ่น | T-60 คือ 60 วันก่อนวันอบรม | แผนนี้ขึ้นใน Master Plan ของทุกรุ่น" flush>
         <div className="ev-tw">
           <table className="ev-tbl">
             <thead><tr><th>งาน</th><th>เริ่ม</th><th>ใช้เวลา</th><th>ผู้รับผิดชอบ</th></tr></thead>

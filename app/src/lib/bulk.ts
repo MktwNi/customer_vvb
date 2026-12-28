@@ -201,7 +201,7 @@ export const trackerNote = (added: number, skipped: number, year: string, svc: s
   return added ? `ส่งเข้า Sales Tracker ${fmtN(added)} ราย${skipped ? ` (ข้าม ${fmtN(skipped)} บริษัทที่${job})` : ''}` : `ไม่ได้ส่ง ทุกบริษัทที่เลือก${job}`;
 };
 export function ownerNote(name: string, r: { changed: number; same: number; kept: number }) {
-  const extra = [r.same ? `เป็นอยู่แล้ว ${fmtN(r.same)}` : '', r.kept ? `ไม่เปลี่ยนคนเดิม ${fmtN(r.kept)}` : ''].filter(Boolean).join(' · ');
+  const extra = [r.same ? `เป็นอยู่แล้ว ${fmtN(r.same)}` : '', r.kept ? `ไม่เปลี่ยนคนเดิม ${fmtN(r.kept)}` : ''].filter(Boolean).join(' | ');
   const head = !r.changed ? (name ? `${name} เป็นผู้รับผิดชอบอยู่แล้ว` : 'บริษัทที่เลือกยังไม่มีผู้รับผิดชอบอยู่แล้ว') : name ? `ตั้ง ${name} เป็นผู้รับผิดชอบ ${fmtN(r.changed)} บริษัท` : `ล้างผู้รับผิดชอบ ${fmtN(r.changed)} บริษัท`;
   return head + (r.changed && extra ? ` (${extra})` : '');
 }
@@ -224,7 +224,7 @@ export function confirmWords(act: 'follow' | 'unfollow', n: number, skip: number
 }
 /** The Sales Tracker dialog's warning for many rows: "จะเพิ่ม 250 แถวในตารางปี 2569". */
 /** After a send to the Sales Tracker: the companies it took off the follow list (they are in การบริการ now). */
-export const movedWord = (n: number) => (n ? ` · เลิกติดตาม ${fmtN(n)} บริษัทที่ส่งเข้าแล้ว` : '');
+export const movedWord = (n: number) => (n ? ` | เลิกติดตาม ${fmtN(n)} บริษัทที่ส่งเข้าแล้ว` : '');
 export const trackerWarn =(n: number, year: string, team: boolean) => `จะเพิ่ม ${fmtN(n)} แถวในตารางปี ${year}${team ? ' ของทั้งทีม' : ''} ตรวจหมวด ปี และบริการให้ถูกก่อนส่ง`;
 /** More rows than one send may add (TRACKER_MAX): what to do instead. */
 export const trackerCapWord = (n: number, team: boolean) =>
@@ -262,9 +262,9 @@ export const followedMoreWord = (more: number) =>
  *  companies are still not in it (counted after the send, so one unticked in the dialog counts too) and where
  *  the next batch is (เพิ่มลูกค้า → ส่งบริษัทที่ติดตามอยู่). Nothing when none is left. */
 export const followedLeftWord = (left: number, year: string) =>
-  left > 0 ? ` · อีก ${fmtN(left)} บริษัทที่ติดตามยังไม่อยู่ในตารางปี ${year} กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป` : '';
+  left > 0 ? ` | อีก ${fmtN(left)} บริษัทที่ติดตามยังไม่อยู่ในตารางปี ${year} กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป` : '';
 /** The ผู้รับผิดชอบ dialog's line under its title. */
-export const ownerSub = (n: number, team: boolean) => `ให้ ${fmtN(n)} บริษัทที่เลือก · ${team ? 'ทั้งทีมเห็นชื่อนี้ในหน้าบริษัท' : 'ชื่อนี้ขึ้นในหน้าบริษัท'} และใช้กรองได้`;
+export const ownerSub = (n: number, team: boolean) => `ให้ ${fmtN(n)} บริษัทที่เลือก | ${team ? 'ทั้งทีมเห็นชื่อนี้ในหน้าบริษัท' : 'ชื่อนี้ขึ้นในหน้าบริษัท'} และใช้กรองได้`;
 /** The appointment dialog's warning for many: "จะสร้าง 2,228 นัดในแผนติดต่อของทีม". */
 export const planWarn = (n: number, team: boolean) => `จะสร้าง ${fmtN(n)} นัดในแผนติดต่อ${team ? 'ของทีม ทุกคนในทีมเห็นนัดเหล่านี้' : ''}`;
 /** Whether appointments made together keep a เวลา: at most TIMED_MAX on a day (`perDay` 0 = all on one). */
@@ -274,7 +274,7 @@ export const noTimeWord = (team: boolean) =>
   `ใส่เวลาได้เมื่อนัดไม่เกินวันละ ${TIMED_MAX} ราย` + (team ? ' เพราะนัดที่มีเวลาส่งอีเมลเตือนก่อน 1 ชั่วโมงทีละนัด ให้ทุกคนที่เปิดการเตือนไว้' : '');
 /** Companies from the TGO website sync have ids of this browser only: their ติดตาม, ผู้รับผิดชอบ and นัด stay
  *  here (lib/teamSync.ts isLocalOnly), which the result says when a team is connected. */
-export const localWord = (n: number) => (n ? ` · ${fmtN(n)} บริษัทจากเว็บไซต์ TGO อยู่ในเครื่องนี้เท่านั้น` : '');
+export const localWord = (n: number) => (n ? ` | ${fmtN(n)} บริษัทจากเว็บไซต์ TGO อยู่ในเครื่องนี้เท่านั้น` : '');
 /** A tracker row as typed in the table (not who saved it when): a row whose sign differs from the one a
  *  send made has been changed by someone since, and เลิกทำ leaves it. */
 export const dealSig = (d: Deal) =>

@@ -105,6 +105,62 @@ function cssSizeDrift(rel: string, css: string) {
 }
 const FW = tokensOf(FILES);
 
+/**
+ * A coloured edge down one side of a box or a row (owner, Dec 2569, on the grey rounded band with a blue left
+ * edge that headed every group of a list: "ไม่เอากรอบแบบนี้ที่มีสีน้ำเงินอะไรแบบนี้มันดูเป็น ai เกินไป"): none. A group's
+ * head is a flat band of colour with its words and its sum on the list's own columns. An edge is drawn three ways, each read
+ * here: an inset shadow with only a sideways offset, a side border of 2px or more, a full-height ::before stripe.
+ * Kept: grey rails and dividers, and these, where the line is the content itself.
+ */
+const EDGE_KEPT: Record<string, string> = {
+  '.ev-g-line': 'the line of today across the plan of a training run',
+  '.pl-ev::before': "the customer's own colour (lib/custColor), on the calendar",
+  '.pl-task.cc::before': "the customer's own colour (lib/custColor), on a day's task",
+};
+const RAIL = /var\(--(line|divider|rail|field)\)/;
+const absPx = (v: string) => Math.abs(parseFloat(v));
+/** The layers of a box-shadow: split at the commas outside brackets. */
+const layers = (v: string) => v.split(/,(?![^(]*\))/).map((x) => x.trim());
+const insetEdge = (v: string) =>
+  layers(v).some((l) => {
+    if (!/(^|\s)inset(\s|$)/.test(l)) return false;
+    const [x = '0', y = '0', blur = '0'] = l.replace(/\([^)]*\)/g, '').match(/(?<![\w#.-])-?\d*\.?\d+(?:px)?(?![\w%])/g) ?? [];
+    return absPx(x) >= 2 && absPx(y) === 0 && absPx(blur) === 0;
+  });
+function sideEdges(rel: string, css: string) {
+  const code = noComments(css);
+  return cssRules(code).flatMap(({ sel, body, at }) => {
+    if (sel.split(',').every((x) => EDGE_KEPT[x.trim()])) return [];
+    const hits = [...body.matchAll(/(?<![\w-])(box-shadow|border-(?:left|right|inline-start|inline-end)(?:-width)?)\s*:([^;]*)/g)]
+      .filter((m) => (m[1] === 'box-shadow' ? insetEdge(m[2]) : !RAIL.test(m[2]) && (m[2].match(/\d*\.?\d+px/g) ?? []).some((w) => absPx(w) >= 2)))
+      .map((m) => at + m.index!);
+    const w = body.match(/(?<![\w-])width\s*:\s*([\d.]+)px/);
+    if (/::(before|after)$/.test(sel) && w && absPx(w[1]) >= 2 && absPx(w[1]) <= 8 && /(left|right):0/.test(body) && /top:0/.test(body) && /bottom:0/.test(body) && !RAIL.test(body)) hits.push(at + w.index!);
+    return hits.map((i) => `${rel}:${lineAt(code, i)} ${sel}`);
+  });
+}
+/** The same drawn inline in a component. */
+const codeSideEdges = (rel: string, src: string) =>
+  noComments(src).split('\n').flatMap((l, i) =>
+    /border(?:Left|Right|InlineStart|InlineEnd)(?:Width)?\s*:\s*['"`]?\s*[2-9]/.test(l) || [...l.matchAll(/boxShadow\s*:\s*(['"`])(.*?)\1/g)].some((m) => insetEdge(m[2])) ? [`${rel}:${i + 1}`] : []);
+
+/**
+ * Between the items of a line stands a bar, " | ", never the middle dot (owner, 28 Dec 2569: "ไม่เอาเป็น . แบบนี้ใช้ |
+ * แบบนี้ในการกั้น … ขอแบบนี้ทั้งเวปเลย"). Read in all of the web's own source, comments and lib/ too, however the dot is
+ * written; not in tests, whose saved texts keep it (lib/sep.ts: what the team's sheet already holds is not rewritten,
+ * it is shown through shown()).
+ */
+const everySrc = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? everySrc(p) : /\.(tsx?|css)$/.test(f) && !/\.test\.tsx?$/.test(f) ? [p] : []; });
+const DOT = /\u00b7|\\u00b7|\\u\{b7\}|\\xb7|\\0{0,4}b7(?![0-9a-f])|&middot;|&#(?:183|xb7);/gi;
+/** Where the dot is the thing itself: what is saved already is told by it. */
+const DOT_KEPT: Record<string, string> = {
+  'lib/sep.ts': 'the dot of the saved texts, turned into a bar when shown',
+};
+const dotsIn = (rel: string, src: string) => src.split('\n').flatMap((l, i) => (l.match(DOT) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : []));
+
+/** What drew progress as a row of dashes: none of it comes back (owner, 28 Dec 2569: "ไม่เอาแบบนี้แล้ว … ที่เป็นขีด ๆ"). */
+const DASHES = /(?<![\w-])(sl-tick|sl-rail|sl-mt|sl-pb|cs-dots|pe-mini|oa-bar|mc-pb|ev-meter)(?![\w-])/;
+
 describe('design system guard', () => {
   for (const { rel, src } of FILES) {
     if (PENDING[rel]) continue;
@@ -173,6 +229,52 @@ describe('design system guard', () => {
       (rel.endsWith('.css') ? cssWeightDrift(rel, s, FW) : codeWeightDrift(rel, s, FW)).filter((x) => / weight 600$/.test(x)));
     expect(w600).toEqual([]);
     expect(FW['--fw-band']).toBe(600);
+  });
+  it('no coloured edge down the side of a box or a row (owner, Dec 2569: "มันดูเป็น ai เกินไป")', () => {
+    expect(FILES.flatMap(({ rel, src }) => (rel.endsWith('.css') ? sideEdges(rel, src) : codeSideEdges(rel, src)))).toEqual([]);
+    // the reader sees each way of drawing one, also beside another shadow and inside an @media
+    const css = (s: string) => sideEdges('a.css', s);
+    expect(css('.a{box-shadow:inset 4px 0 0 var(--brand)}')).toEqual(['a.css:1 .a']);
+    expect(css('.a{box-shadow:0 1px 2px rgba(16,40,120,.04), inset 3px 0 0 var(--tint-line)}')).toEqual(['a.css:1 .a']);
+    expect(css('.a{box-shadow:var(--brand) 3px 0 0 0 inset}')).toEqual(['a.css:1 .a']);
+    expect(css('@media (max-width:760px){\n.a{border-left:4px solid var(--brand)}}')).toEqual(['a.css:2 .a']);
+    expect(css(".a::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand)}")).toEqual(['a.css:1 .a::before']);
+    expect(codeSideEdges('x.tsx', "<div style={{ borderLeft: '3px solid #1F5BD8' }}>")).toEqual(['x.tsx:1']);
+    expect(codeSideEdges('x.tsx', "<div style={{ boxShadow: 'inset 3px 0 0 #1F5BD8' }}>")).toEqual(['x.tsx:1']);
+    // a ring, a drop, a hairline and a grey rail are none
+    expect(css('.a{box-shadow:inset 0 0 0 2px var(--brand),0 8px 24px -18px rgba(16,40,120,.2)}.b{border-left:1px solid var(--divider)}.c{border-left:2px solid var(--line)}')).toEqual([]);
+    // what is kept is still there
+    const sels = new Set(FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src)).map((r) => r.sel)));
+    expect(Object.keys(EDGE_KEPT).filter((k) => !sels.has(k))).toEqual([]);
+  });
+  it('a bar between the items of a line, never the middle dot (owner, 28 Dec 2569)', () => {
+    const all = everySrc(SRC).map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'), src: readFileSync(p, 'utf8') }));
+    expect(all.filter((f) => !DOT_KEPT[f.rel]).flatMap((f) => dotsIn(f.rel, f.src))).toEqual([]);
+    // the reader sees the dot however it is written
+    for (const x of ["'a \u00b7 b'", "' \\u00b7 '", "'\\xB7'", "content:'\\00B7'", 'a &middot; b', 'a &#183; b']) expect(dotsIn('x', x), x).toHaveLength(1);
+    expect(dotsIn('x', "'a | b' 0xb70 #1fb7a0 \\u00b2")).toEqual([]);
+    // the list names files that are there and still need it
+    for (const k of Object.keys(DOT_KEPT)) expect(all.some((f) => f.rel === k), k).toBe(true);
+    for (const k of Object.keys(DOT_KEPT)) expect(dotsIn(k, all.find((f) => f.rel === k)!.src).length, k).toBeGreaterThan(0);
+    // a status has a mark of its own (a dot, a tick): no bar before it, which would hang at the end of a line on a phone
+    expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (/\|\s*<(?:Status|StatusMark)\b/.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
+  });
+  it('progress is one line in one colour, light to deep, never a row of dashes (owner, 28 Dec 2569)', () => {
+    expect(FILES.flatMap(({ rel, src }) => noComments(src).split('\n').flatMap((l, i) => (DASHES.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'index.css')!.src)), fill = rules.find((r) => r.sel === '.pg i')!.body;
+    // as long as what is done, and deeper with it; the module's own blue at both ends, no amber and no red
+    expect(fill).toMatch(/width:calc\(var\(--p\)\*100%\)/);
+    expect(fill).toMatch(/opacity:calc\(\.\d+ \+ \.\d+\*var\(--p\)\)/);
+    expect([...new Set([...fill.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].sort()).toEqual(['--brand', '--brand-deep', '--p']);
+  });
+  it('a group of a list is told apart by one flat band of colour: no frame, no rounding (owner, 28 Dec 2569: "ใช้เป็นสีกั้น")', () => {
+    const rules = FILES.filter((f) => /^(index|cashflow)\.css$/.test(f.rel)).flatMap((f) => cssRules(noComments(f.src)));
+    for (const sel of ['.sl-sec>*', '.sl-msec-bar', '.cf-list tr.cf-band>*', '.cf-mband']) {
+      const own = rules.filter((r) => r.sel === sel);
+      expect(own.some((r) => /background:var\(--group\)/.test(r.body)), sel).toBe(true);
+      expect(own.filter((r) => /border-radius|border-(left|right)|border:\s*\d/.test(r.body)), sel).toEqual([]);
+    }
+    expect(rules.find((r) => r.sel === '.sl-sec-name')!.body).toMatch(/color:var\(--brand-deep\)/);
   });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));

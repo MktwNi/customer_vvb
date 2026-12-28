@@ -27,7 +27,7 @@ const CONTACT = ['call', 'email', 'meet', 'follow'];
 export const coShort = (name: string) => (name || '').replace(/^(บริษัท|บจก\.?|ห้างหุ้นส่วนจำกัด|หจก\.?)\s*/, '').replace(/\s*(จำกัด\s*\(มหาชน\)|จำกัด|\(มหาชน\))\s*$/, '').trim() || name;
 const coName = (x: Co) => x.c?.name || x.company || 'ไม่ระบุบริษัท';
 
-/** A person's deals and contacts at one company (their companies' rows: "ดีล n · ติดต่อ n ครั้ง"). */
+/** A person's deals and contacts at one company (their companies' rows: "ดีล n | ติดต่อ n ครั้ง"). */
 export function coCounts(e: Engine, p: Person, gid: number | null) {
   if (gid == null) return { deals: 0, contacts: 0 };
   const g = e.canonical(gid);
@@ -37,10 +37,10 @@ export function coCounts(e: Engine, p: Person, gid: number | null) {
   const acts = e.personActs(p.id).filter((a) => at(e.sales.deals[a.deal]?.gid)).length;
   return { deals, contacts: logs + acts };
 }
-/** "ที่ปรึกษาโครงการ · บริษัทหลัก" / "ดีล 1 · ติดต่อ 2 ครั้ง". */
+/** "ที่ปรึกษาโครงการ | บริษัทหลัก" / "ดีล 1 | ติดต่อ 2 ครั้ง". */
 function countLine(n: { deals: number; contacts: number }) {
-  if (!n.deals && !n.contacts) return 'ยังไม่มีดีลกับคนนี้ · ยังไม่เคยติดต่อ';
-  return [n.deals ? `ดีล ${fmtN(n.deals)}` : 'ยังไม่มีดีล', n.contacts ? `ติดต่อ ${fmtN(n.contacts)} ครั้ง` : 'ยังไม่เคยติดต่อ'].join(' · ');
+  if (!n.deals && !n.contacts) return 'ยังไม่มีดีลกับคนนี้ | ยังไม่เคยติดต่อ';
+  return [n.deals ? `ดีล ${fmtN(n.deals)}` : 'ยังไม่มีดีล', n.contacts ? `ติดต่อ ${fmtN(n.contacts)} ครั้ง` : 'ยังไม่เคยติดต่อ'].join(' | ');
 }
 
 // ------------------------------------------------------------------ บริษัทที่ติดต่อด้วย
@@ -108,7 +108,7 @@ export function CompaniesCard({ p }: { p: Person }) {
               <PersonAvatar p={o} size={28} />
               <span style={{ minWidth: 0, textAlign: 'left' }}>
                 <span style={{ display: 'block' }}>{o.name}</span>
-                <span className="pe-sub">{[o.pos, act.length > 1 ? coShort(at) : ''].filter(Boolean).join(' · ') || '—'}</span>
+                <span className="pe-sub">{[o.pos, act.length > 1 ? coShort(at) : ''].filter(Boolean).join(' | ') || '—'}</span>
               </span>
             </button>
           ))}
@@ -127,7 +127,7 @@ function CoRow({ p, x, fk, onEdit }: { p: Person; x: Co; fk: string; onEdit?: ()
   const { engine: e, open } = useApp();
   const name = coName(x);
   const n = coCounts(e, p, x.gid);
-  const sub = [x.pos, x.role ? ROLE_TH[x.role] : '', x.main ? 'บริษัทหลัก' : ''].filter(Boolean).join(' · ');
+  const sub = [x.pos, x.role ? ROLE_TH[x.role] : '', x.main ? 'บริษัทหลัก' : ''].filter(Boolean).join(' | ');
   return (
     <div className={'pc-row' + (x.st === 'left' ? ' left' : '')}>
       <CoAvatar name={name} web={x.c?.web} set={x.c?.set} size={32} />
@@ -140,7 +140,7 @@ function CoRow({ p, x, fk, onEdit }: { p: Person; x: Co; fk: string; onEdit?: ()
         {x.st === 'left' && <span className="st closed" style={{ alignSelf: 'flex-start' }}>ไม่อยู่แล้ว</span>}
         {sub && <span className="t-sec">{sub}</span>}
         {!x.c && <span className="t-meta">พิมพ์ชื่อเอง ไม่ได้เชื่อมกับทะเบียน</span>}
-        {x.c && <span className="t-meta">{countLine(n)}{x.st === 'left' && x.upAt ? ` · ไม่อยู่แล้วตั้งแต่ ${isoTh(localDay(x.upAt))}` : ''}</span>}
+        {x.c && <span className="t-meta">{countLine(n)}{x.st === 'left' && x.upAt ? ` | ไม่อยู่แล้วตั้งแต่ ${isoTh(localDay(x.upAt))}` : ''}</span>}
       </span>
       {onEdit && <button type="button" className="lnk pc-edit" data-fk={fk} onClick={onEdit} aria-label={'แก้ไขบริษัท ' + name}>แก้ไข</button>}
     </div>
@@ -180,7 +180,7 @@ function CoEdit({ p, x, mainTyped, onDone }: { p: Person; x: Co; mainTyped: bool
           <CoAvatar name={coName(x)} web={x.c?.web} set={x.c?.set} size={32} />
           <span className="pc-t">
             <span className="co-name dense">{coName(x)}</span>
-            <span className="t-meta">{[x.c ? countLine(coCounts(e, p, x.gid)) : '', x.main ? 'บริษัทหลัก' : x.by ? `เพิ่มโดย ${x.by}${x.at ? ' ' + isoTh(localDay(x.at)) : ''}` : ''].filter(Boolean).join(' · ')}</span>
+            <span className="t-meta">{[x.c ? countLine(coCounts(e, p, x.gid)) : '', x.main ? 'บริษัทหลัก' : x.by ? `เพิ่มโดย ${x.by}${x.at ? ' ' + isoTh(localDay(x.at)) : ''}` : ''].filter(Boolean).join(' | ')}</span>
           </span>
         </span>
         {x.main && !changing && <button type="button" className="pe-act" onClick={() => setChanging(true)}>เปลี่ยน</button>}
@@ -189,7 +189,7 @@ function CoEdit({ p, x, mainTyped, onDone }: { p: Person; x: Co; mainTyped: bool
         <>
         {x.gid != null && (
           <span className="t-meta">
-            เลือกบริษัทอื่นของคนนี้: สองบริษัทสลับกัน · เลือกบริษัทใหม่: {coShort(coName(x))}{' '}
+            เลือกบริษัทอื่นของคนนี้: สองบริษัทสลับกัน | เลือกบริษัทใหม่: {coShort(coName(x))}{' '}
             {used ? 'ยังอยู่ในรายการแบบ “ไม่อยู่แล้ว” เพราะมีดีลหรือประวัติกับคนนี้ที่นั่น' : 'ออกจากรายการ เพราะยังไม่มีดีลหรือประวัติที่นั่น'}
           </span>
         )}
@@ -278,11 +278,11 @@ function AddCo({ p, cos, onDone }: { p: Person; cos: Co[]; onDone: (g?: number |
               <CoAvatar name={c.name} web={c.web} set={c.set} size={26} />
               <span style={{ minWidth: 0, textAlign: 'left' }}>
                 <span style={{ display: 'block' }}>{c.name}</span>
-                <span className="pe-sub">{was(c) ? `เคยอยู่ · ไม่อยู่แล้ว${was(c)!.upAt ? 'ตั้งแต่ ' + isoTh(localDay(was(c)!.upAt)) : ''} · เลือกเพื่อกลับมาติดต่อได้` : [c.code, c.jur].filter(Boolean).join(' · ')}</span>
+                <span className="pe-sub">{was(c) ? `เคยอยู่ | ไม่อยู่แล้ว${was(c)!.upAt ? 'ตั้งแต่ ' + isoTh(localDay(was(c)!.upAt)) : ''} | เลือกเพื่อกลับมาติดต่อได้` : [c.code, c.jur].filter(Boolean).join(' | ')}</span>
               </span>
             </button>
           ))}
-          {norm(q).length >= 2 && !found.length && !noMain && <span className="pe-sub">ไม่พบบริษัทนี้ในทะเบียน · เพิ่มลูกค้าใหม่ก่อน แล้วค่อยเพิ่มที่นี่</span>}
+          {norm(q).length >= 2 && !found.length && !noMain && <span className="pe-sub">ไม่พบบริษัทนี้ในทะเบียน | เพิ่มลูกค้าใหม่ก่อน แล้วค่อยเพิ่มที่นี่</span>}
           {/* (no company at all yet: their main one may be a name typed, as on the add dialog) */}
           {noMain && q.trim().length >= 2 && (
             <button type="button" className="pe-act" style={{ alignSelf: 'flex-start' }} onClick={() => (e.updatePerson(p.id, { gid: null, company: q.trim().slice(0, 200) }, { gid: p.gid, company: p.company }), onDone(null))}>
@@ -366,7 +366,7 @@ export function nowAt(e: Engine, p: Person): (Co & { more: number }) | undefined
 export function whoLine(e: Engine, p: Person) {
   const cos = e.personCos(p).filter((x) => x.st === 'active');
   const main = cos.find((x) => x.main) || cos[0];
-  return [main?.pos || p.pos, main ? (main.c?.name || main.company) + (cos.length > 1 ? ` และอีก ${fmtN(cos.length - 1)} บริษัท` : '') : ''].filter(Boolean).join(' · ');
+  return [main?.pos || p.pos, main ? (main.c?.name || main.company) + (cos.length > 1 ? ` และอีก ${fmtN(cos.length - 1)} บริษัท` : '') : ''].filter(Boolean).join(' | ');
 }
 /**
  * The add dialog's check, under โทรศัพท์ / อีเมล: someone recorded already at another company is this contact
@@ -395,17 +395,17 @@ export function ExistsPrompt({ found, coName: co, typedCo = '', dealCo = '', pic
   };
   return (
     <div ref={ref} className="pc-exists" role="status">
-      <span className="pc-exists-h">{one ? `คนนี้มีอยู่แล้วในรายชื่อผู้ติดต่อ · ${foundWhy(one.by)}` : `อาจเป็นคนที่มีอยู่แล้ว ${fmtN(found.length)} คน · เลือกคนที่ใช่ หรือสร้างคนใหม่`}</span>
+      <span className="pc-exists-h">{one ? `คนนี้มีอยู่แล้วในรายชื่อผู้ติดต่อ | ${foundWhy(one.by)}` : `อาจเป็นคนที่มีอยู่แล้ว ${fmtN(found.length)} คน | เลือกคนที่ใช่ หรือสร้างคนใหม่`}</span>
       {found.map(({ p, by }) => (
         <div key={p.id} className="pc-exists-p">
           <PersonAvatar p={p} size={36} />
           <span className="pc-t">
             <span style={{ fontWeight: 500 }}>{p.name}</span>
             {whoLine(e, p) && <span className="t-sec">{whoLine(e, p)}</span>}
-            <span className="t-meta">{[splitList(p.phone)[0], splitList(p.email)[0], one ? '' : foundWhy(by)].filter(Boolean).join(' · ')}</span>
+            <span className="t-meta">{[splitList(p.phone)[0], splitList(p.email)[0], one ? '' : foundWhy(by)].filter(Boolean).join(' | ')}</span>
             {pick && !one && apart(p.id) && (
               <span className="t-sec">
-                จะเพิ่ม “{co}” ให้คนนี้เท่านั้น · ดีลยังไม่ได้เชื่อมกับ “{pick.client}” {linkHow(p.id)}
+                จะเพิ่ม “{co}” ให้คนนี้เท่านั้น | ดีลยังไม่ได้เชื่อมกับ “{pick.client}” {linkHow(p.id)}
               </span>
             )}
           </span>
@@ -418,14 +418,14 @@ export function ExistsPrompt({ found, coName: co, typedCo = '', dealCo = '', pic
       {one && (
         <span className="t-sec">
           {co && pick && apart(one.p.id)
-            ? `เพิ่ม “${co}” ให้ “${one.p.name}” และผูกกับดีลนี้ · ดีลยังไม่ได้เชื่อมกับ “${pick.client}” ${linkHow(one.p.id)} · `
+            ? `เพิ่ม “${co}” ให้ “${one.p.name}” และผูกกับดีลนี้ | ดีลยังไม่ได้เชื่อมกับ “${pick.client}” ${linkHow(one.p.id)} | `
             : co
-              ? `เพิ่ม ${co} ให้คนเดิม ไม่ต้องสร้างรายชื่อซ้ำ · ตำแหน่งที่พิมพ์ไว้เป็นตำแหน่งที่บริษัทนี้ · `
-              : 'ใช้คนเดิม ไม่ต้องสร้างรายชื่อซ้ำ · '}
+              ? `เพิ่ม ${co} ให้คนเดิม ไม่ต้องสร้างรายชื่อซ้ำ | ตำแหน่งที่พิมพ์ไว้เป็นตำแหน่งที่บริษัทนี้ | `
+              : 'ใช้คนเดิม ไม่ต้องสร้างรายชื่อซ้ำ | '}
           {/* (the deal's company, typed by name: added to them and the deal, made into one in the registry when it is not) */}
-          {!co && dealCo ? `เพิ่ม “${dealCo}” ให้คนเดิม และเป็นบริษัทของดีลนี้ (ถ้ายังไม่อยู่ในทะเบียนจะเพิ่มให้ก่อน) · ` : ''}
+          {!co && dealCo ? `เพิ่ม “${dealCo}” ให้คนเดิม และเป็นบริษัทของดีลนี้ (ถ้ายังไม่อยู่ในทะเบียนจะเพิ่มให้ก่อน) | ` : ''}
           {/* (a company typed by name on the dialog alone can't be one more company of theirs: where it goes, said) */}
-          {!co && !dealCo && typedCo ? `“${typedCo}” ไม่ได้อยู่ในทะเบียน จะบันทึกไว้ในโน้ตของคนเดิม (เป็นบริษัทหลักถ้ายังไม่มี) · ` : ''}
+          {!co && !dealCo && typedCo ? `“${typedCo}” ไม่ได้อยู่ในทะเบียน จะบันทึกไว้ในโน้ตของคนเดิม (เป็นบริษัทหลักถ้ายังไม่มี) | ` : ''}
           เบอร์และอีเมลใหม่ (ถ้ามี) เพิ่มให้คนเดิม
         </span>
       )}
@@ -458,8 +458,8 @@ export function DupLine() {
           {pairs.map((x) => (
             <div key={x.key} className="pe-sugg-row">
               <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <span style={{ fontWeight: 500 }}>{x.a.name} · {x.b.name}</span>
-                <span className="t-sec">{[whoLine(e, x.a) || 'ไม่ระบุบริษัท', whoLine(e, x.b) || 'ไม่ระบุบริษัท'].join(' / ')} · {foundWhy(x.by)}</span>
+                <span style={{ fontWeight: 500 }}>{x.a.name} | {x.b.name}</span>
+                <span className="t-sec">{[whoLine(e, x.a) || 'ไม่ระบุบริษัท', whoLine(e, x.b) || 'ไม่ระบุบริษัท'].join(' / ')} | {foundWhy(x.by)}</span>
               </span>
               <span style={{ display: 'flex', gap: 6, flex: 'none', alignItems: 'center' }}>
                 <button onClick={() => setMerge(x)} className="btn xs" aria-label={`ดูและรวม ${x.a.name} กับ ${x.b.name}`}>ดูและรวม</button>
@@ -488,13 +488,13 @@ export function MergePick({ p, onClose }: { p: Person; onClose: () => void }) {
       <div className="pc-dlg">
         <span className="t-sec">เลือกรายชื่อที่เป็นคนเดียวกับ {p.name} ดีล ประวัติการติดต่อ นัด และโน้ตของทั้งสองรายชื่อจะอยู่ที่คนเดียวกัน</span>
         <input value={q} onChange={(ev) => setQ(ev.target.value)} autoFocus className="fld" placeholder="พิมพ์ชื่อ เบอร์ หรืออีเมลเพื่อค้น" aria-label="ค้นผู้ติดต่อ" />
-        {!list.length && <span className="pe-sub">{k.length < 2 ? 'ไม่พบรายชื่อที่น่าจะซ้ำ · พิมพ์เพื่อค้นจากรายชื่อทั้งหมด' : `ไม่พบ “${q.trim()}”`}</span>}
+        {!list.length && <span className="pe-sub">{k.length < 2 ? 'ไม่พบรายชื่อที่น่าจะซ้ำ | พิมพ์เพื่อค้นจากรายชื่อทั้งหมด' : `ไม่พบ “${q.trim()}”`}</span>}
         {list.map(({ p: x, by }) => (
           <button type="button" key={x.id} className="pe-other" onClick={() => setB({ p: x, by })}>
             <PersonAvatar p={x} size={32} />
             <span style={{ minWidth: 0, textAlign: 'left', flex: 1 }}>
               <span style={{ display: 'block' }}>{x.name}</span>
-              <span className="pe-sub">{[whoLine(e, x), by.length ? foundWhy(by) : ''].filter(Boolean).join(' · ') || '—'}</span>
+              <span className="pe-sub">{[whoLine(e, x), by.length ? foundWhy(by) : ''].filter(Boolean).join(' | ') || '—'}</span>
             </span>
             <span className="btn xs" aria-hidden="true">เลือก</span>
           </button>
@@ -517,10 +517,10 @@ function MergeCard({ e, p, keep, onPick, onKey }: { e: Engine; p: Person; keep: 
         <PersonAvatar p={p} size={32} />
         <span style={{ fontWeight: 500 }}>{p.name}</span>
       </span>
-      <span className="t-sec">{cos.map((x) => coShort(x.c?.name || x.company) + (x.main && cos.length > 1 ? ' (หลัก)' : '') + (x.st === 'left' ? ' (ไม่อยู่แล้ว)' : '')).join(' · ') || 'ไม่ระบุบริษัท'}</span>
-      <span className="t-sec">{[p.phone, p.email, p.line ? 'LINE ' + p.line : ''].filter(Boolean).join(' · ') || 'ไม่มีเบอร์และอีเมล'}</span>
-      <span className="t-sec">ดีล {fmtN(e.personDeals(p.id).length)} · ติดต่อ {fmtN(nContacts)} ครั้ง · นัด {fmtN(nTasks)}</span>
-      <span className="t-meta">บันทึกโดย {p.by || '—'}{p.at ? ' · ' + isoTh(localDay(p.at)) : ''}</span>
+      <span className="t-sec">{cos.map((x) => coShort(x.c?.name || x.company) + (x.main && cos.length > 1 ? ' (หลัก)' : '') + (x.st === 'left' ? ' (ไม่อยู่แล้ว)' : '')).join(' | ') || 'ไม่ระบุบริษัท'}</span>
+      <span className="t-sec">{[p.phone, p.email, p.line ? 'LINE ' + p.line : ''].filter(Boolean).join(' | ') || 'ไม่มีเบอร์และอีเมล'}</span>
+      <span className="t-sec">ดีล {fmtN(e.personDeals(p.id).length)} | ติดต่อ {fmtN(nContacts)} ครั้ง | นัด {fmtN(nTasks)}</span>
+      <span className="t-meta">บันทึกโดย {p.by || '—'}{p.at ? ' | ' + isoTh(localDay(p.at)) : ''}</span>
     </button>
   );
 }
@@ -547,7 +547,7 @@ export function MergeDialog({ a, b, why, onClose }: { a: Person; b: Person; why:
     ...kc.map((x) => coShort(x.c?.name || x.company) + (x.main ? ' (หลัก)' : '') + (x.st === 'left' ? ' (ไม่อยู่แล้ว)' : '')),
     ...(plan.patch.company && !kc.some((x) => x.main) ? [coShort(e.company(plan.patch.gid ?? -1)?.name || plan.patch.company) + ' (หลัก)'] : []),
     ...plan.cos.filter((x) => !x.fill).map((x) => coShort(e.company(x.gid)?.name || '') + (x.st === 'left' ? ' (ไม่อยู่แล้ว)' : '')),
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
   const deals = new Set([...e.personDeals(keep.id), ...e.personDeals(gone.id)].map((d) => d.id)).size;
   const contacts = [keep, gone].reduce((n, p) => n + e.personLogs(p).filter((x) => CONTACT.includes(x.l.type)).length + e.personActs(p.id).length, 0);
   const tasks = e.crm.tasks.filter((t) => t.pid && [...e.idsOf(keep.id), ...e.idsOf(gone.id)].includes(t.pid)).length;
@@ -563,7 +563,7 @@ export function MergeDialog({ a, b, why, onClose }: { a: Person; b: Person; why:
     ['อีเมล', after.email || '—'],
     ...(after.line ? ([['LINE ID', after.line]] as [string, string][]) : []),
     ['ผู้ดูแล', after.owner || '—'],
-    ['ดีล ประวัติ นัด', `ดีล ${fmtN(deals)} · ติดต่อ ${fmtN(contacts)} ครั้ง · นัด ${fmtN(tasks)}`],
+    ['ดีล ประวัติ นัด', `ดีล ${fmtN(deals)} | ติดต่อ ${fmtN(contacts)} ครั้ง | นัด ${fmtN(tasks)}`],
   ];
   return (
     <Modal title="รวมรายชื่อที่ซ้ำ" onClose={onClose} width={760}>
@@ -588,7 +588,7 @@ export function MergeDialog({ a, b, why, onClose }: { a: Person; b: Person; why:
             ))}
           </dl>
           {plan.typedCo && <span className="t-meta">บริษัท “{plan.typedCo}” พิมพ์ชื่อเองไว้ ไม่ได้เชื่อมกับทะเบียน จะบันทึกไว้ในโน้ตแทน</span>}
-          <span className="t-meta">บันทึกไว้ในโน้ตของคนนี้ว่าใครรวมเมื่อไร · รวมแล้วแยกกลับไม่ได้</span>
+          <span className="t-meta">บันทึกไว้ในโน้ตของคนนี้ว่าใครรวมเมื่อไร | รวมแล้วแยกกลับไม่ได้</span>
         </div>
         <span className="pc-edit-a">
           <span style={{ flex: 1 }} />

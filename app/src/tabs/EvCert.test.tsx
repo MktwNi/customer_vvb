@@ -127,6 +127,6 @@ describe('the certificates made outside, attached as one PDF', () => {
     const { e, id } = run();
     await e.attachCertFile(id, Object.assign(new Blob(['%PDF-1.4']), { name: 'canva.pdf' }), { pages: 2, map: { x: 2 }, how: 'order' });
     const html = renderToStaticMarkup(<AppProvider engine={e}><CertView rec={e.ev[id] as RunRec} row={{ k: 'x', name: 'นาย สมชาย ใจดี' }} onClose={() => {}} /></AppProvider>);
-    for (const s of ['นาย สมชาย ใจดี', 'ใบประกาศจากไฟล์ที่แนบ · หน้า 2 จาก 2', 'กำลังเปิดไฟล์…', 'ดาวน์โหลดใบนี้ (PDF)', 'ดาวน์โหลดทั้งไฟล์', 'จับคู่ตามลำดับรายชื่อ']) expect(html, s).toContain(s);
+    for (const s of ['นาย สมชาย ใจดี', 'ใบประกาศจากไฟล์ที่แนบ | หน้า 2 จาก 2', 'กำลังเปิดไฟล์…', 'ดาวน์โหลดใบนี้ (PDF)', 'ดาวน์โหลดทั้งไฟล์', 'จับคู่ตามลำดับรายชื่อ']) expect(html, s).toContain(s);
   });
 });

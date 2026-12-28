@@ -47,7 +47,7 @@ export function MyPerms({ onClose }: { onClose: () => void }) {
         {tmpRole && (
           <div className="rl-extra">
             <span>บทบาทชั่วคราว: {e.roleName()}{tmpRole.until ? ` ถึง ${isoTh(tmpRole.until)}` : ''}</span>
-            <small>{[tmpRole.by && `อนุมัติโดย ${tmpRole.by}`, tmpRole.at && `เมื่อ ${stampTh(tmpRole.at)}`].filter(Boolean).join(' ')} · หมดอายุแล้วจะกลับเป็นบทบาทเดิมเอง</small>
+            <small>{[tmpRole.by && `อนุมัติโดย ${tmpRole.by}`, tmpRole.at && `เมื่อ ${stampTh(tmpRole.at)}`].filter(Boolean).join(' ')} | หมดอายุแล้วจะกลับเป็นบทบาทเดิมเอง</small>
           </div>
         )}
         {grants.map((g) => (
@@ -55,7 +55,7 @@ export function MyPerms({ onClose }: { onClose: () => void }) {
             <span>สิทธิ์เพิ่ม{g.until ? 'ชั่วคราว' : ''}: {CAPS.find((c) => c.id === g.k)?.label}{g.until ? ` ถึง ${isoTh(g.until)}` : ''}</span>
             <small>
               {[g.by && `อนุมัติโดย ${g.by}`, g.at && `เมื่อ ${stampTh(g.at)}`].filter(Boolean).join(' ')}
-              {g.until ? ` · หมดอายุแล้วจะกลับเป็นสิทธิ์ของ ${e.roleName()} เอง` : ''}
+              {g.until ? ` | หมดอายุแล้วจะกลับเป็นสิทธิ์ของ ${e.roleName()} เอง` : ''}
             </small>
           </div>
         ))}

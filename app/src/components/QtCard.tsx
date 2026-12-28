@@ -32,9 +32,9 @@ export function deleteQt(e: GccEngine, d: Deal, v: QtView, say: (t: string) => v
   if (!h) return false;
   const what = qtDelText(v, d);
   const no = h.doc.docNo ? ' ' + h.doc.docNo : '';
-  if (!window.confirm(`ลบใบเสนอราคา${no} ฉบับที่ ${h.n} (${h.doc.name})?\n${what}${h.doc.fileId ? ' · ไฟล์ย้ายไปถังขยะของ Drive ทีม' : ''}`)) return false;
+  if (!window.confirm(`ลบใบเสนอราคา${no} ฉบับที่ ${h.n} (${h.doc.name})?\n${what}${h.doc.fileId ? ' | ไฟล์ย้ายไปถังขยะของ Drive ทีม' : ''}`)) return false;
   e.deleteDoc(d.id, h.doc.id);
-  say(`ลบใบเสนอราคา${no} ฉบับที่ ${h.n} แล้ว · ${what}`);
+  say(`ลบใบเสนอราคา${no} ฉบับที่ ${h.n} แล้ว | ${what}`);
   return true;
 }
 
@@ -89,12 +89,12 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
       e.updateDoc(d.id, f.id, { target: 'none' });
       // (an older Forecast document may be newer than this version: this one is confirmed again)
       if (dealMoney(e.sales, e.sales.deals[d.id]).fcDoc?.id !== doc.id) e.updateDoc(d.id, doc.id, { target: 'forecast' }, { log: false, confirm: true });
-      acts.say(`Forecast ${fmtMoney(dealMoney(e.sales, e.sales.deals[d.id]).forecast) || '—'} บาท จากใบเสนอราคาฉบับที่ ${h.n} · ${KIND_TH[f.kind].split(' / ')[0]} ${f.docNo || f.name} ไม่นับยอดแล้ว`);
+      acts.say(`Forecast ${fmtMoney(dealMoney(e.sales, e.sales.deals[d.id]).forecast) || '—'} บาท จากใบเสนอราคาฉบับที่ ${h.n} | ${KIND_TH[f.kind].split(' / ')[0]} ${f.docNo || f.name} ไม่นับยอดแล้ว`);
     } });
-  const vName = (x: QtVersion) => qtVerLabel(x).split(' · ')[0];
+  const vName = (x: QtVersion) => qtVerLabel(x).split(' | ')[0];
   const notActual = (x: QtVersion) =>
-    guard.ask({ d, after: previewOf.doc(e.sales, d.id, x.doc.id, { target: 'none' }), kind: 'edit', title: `ไม่นับ${vName(x)} ใน Actual`, verb: 'ไม่นับยอด', run: () => (e.updateDoc(d.id, x.doc.id, { target: 'none' }), acts.say(`${vName(x)} ไม่นับใน Actual แล้ว · Actual ${fmtMoney(dealMoney(e.sales, e.sales.deals[d.id]).actual) || '—'}`)) });
-  const meta = [doc.docDate ? 'ลงวันที่ ' + isoTh(doc.docDate) : '', 'แนบโดย ' + (doc.by || 'ไม่ระบุ'), doc.name, doc.fileId ? 'Drive ของทีม' : 'อยู่ในเครื่องที่แนบ รออัปโหลด'].filter(Boolean).join(' · ');
+    guard.ask({ d, after: previewOf.doc(e.sales, d.id, x.doc.id, { target: 'none' }), kind: 'edit', title: `ไม่นับ${vName(x)} ใน Actual`, verb: 'ไม่นับยอด', run: () => (e.updateDoc(d.id, x.doc.id, { target: 'none' }), acts.say(`${vName(x)} ไม่นับใน Actual แล้ว | Actual ${fmtMoney(dealMoney(e.sales, e.sales.deals[d.id]).actual) || '—'}`)) });
+  const meta = [doc.docDate ? 'ลงวันที่ ' + isoTh(doc.docDate) : '', 'แนบโดย ' + (doc.by || 'ไม่ระบุ'), doc.name, doc.fileId ? 'Drive ของทีม' : 'อยู่ในเครื่องที่แนบ รออัปโหลด'].filter(Boolean).join(' | ');
   const olds = v.versions.length > 1 ? [...v.versions].reverse() : [];
   // the check (package notify): its status, and "ตรวจใบนี้" for a checker while it waits
   const cv = e.qtCheckFor(doc);
@@ -107,7 +107,7 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
           <span className="sl-docc-t">
             <span className="qt-tl">
               <span>{KIND_TH.quotation}{doc.docNo ? ' ' + doc.docNo : ''}</span>
-              <span className="qt-v">· ฉบับที่ {h.n}</span>
+              <span className="qt-v">| ฉบับที่ {h.n}</span>
             </span>
             <small>{meta}</small>
             {cv && <QtCheckLine doc={doc} v={cv} onCheck={check} sent={e.qtSentFor(doc)} ctx={e.qtSentCtx()} />}
@@ -124,13 +124,13 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
       {money && warn && (
         <p className="sl-docc-w">
           {warn}
-          {!ro && <> · <button type="button" className="lnk" onClick={useDoc}>ใช้ยอดจากเอกสาร {fmtMoney(mm ? mm.doc : doc.amount)}</button></>}
+          {!ro && <> | <button type="button" className="lnk" onClick={useDoc}>ใช้ยอดจากเอกสาร {fmtMoney(mm ? mm.doc : doc.amount)}</button></>}
         </p>
       )}
       {money && fcElse && (
         <p className="sl-docc-w">
           {fcElseText(e, d, fcElse)}
-          {targetWrong(fcElse) ? ' · แก้ที่การ์ดของใบนั้น' : !ro && doc.amount != null && <> · <button type="button" className="lnk" onClick={() => useThis(fcElse)}>ใช้ฉบับที่ {h.n} เป็น Forecast</button></>}
+          {targetWrong(fcElse) ? ' | แก้ที่การ์ดของใบนั้น' : !ro && doc.amount != null && <> | <button type="button" className="lnk" onClick={() => useThis(fcElse)}>ใช้ฉบับที่ {h.n} เป็น Forecast</button></>}
         </p>
       )}
       {ro ? (
@@ -300,12 +300,12 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
     // a figure picked from the file keeps its basis; one typed over it is the user's own
     const b: DealDoc['basis'] = a === doc.amount && basis === 'manual' ? doc.basis : basis;
     e.updateDoc(d.id, doc.id, { amount: a, basis: b, docNo: docNo.trim().slice(0, 60), docDate, kind });
-    onDone(`แก้ไขข้อมูลใบเสนอราคา${docNo.trim() ? ' ' + docNo.trim() : ''} ฉบับที่ ${n} แล้ว${a != null ? ' · ' + fmtMoney(a) + ' บาท' : ''}`);
+    onDone(`แก้ไขข้อมูลใบเสนอราคา${docNo.trim() ? ' ' + docNo.trim() : ''} ฉบับที่ ${n} แล้ว${a != null ? ' | ' + fmtMoney(a) + ' บาท' : ''}`);
   };
   return (
     <form ref={box} className="qt-form" onSubmit={save} onKeyDown={(ev) => ev.key === 'Escape' && (ev.stopPropagation(), onDone())} aria-label={`แก้ไขข้อมูล ฉบับที่ ${n}`}>
       <div className="qt-form-h">
-        <b>แก้ไขข้อมูล · ฉบับที่ {n}</b>
+        <b>แก้ไขข้อมูล | ฉบับที่ {n}</b>
         <button type="button" className="lnk" onClick={reread} disabled={!!reading}>อ่านค่าจากไฟล์อีกครั้ง</button>
       </div>
       <div className="qt-grid">
@@ -326,7 +326,7 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
       {reading && <span className="qt-form-n" role="status">{reading}</span>}
       {opts.length > 0 ? (
         <div className="qt-basis" role="radiogroup" aria-label="ใช้ยอดไหน">
-          <span className="qt-basis-h">ใช้ยอดไหน · ค่าที่อ่านได้จากไฟล์</span>
+          <span className="qt-basis-h">ใช้ยอดไหน | ค่าที่อ่านได้จากไฟล์</span>
           {opts.map(([b, label, val]) => (
             <label key={b} className="hv-tx">
               <input type="radio" name={'qtb-' + doc.id} checked={parsed === val && (basis === b || (basis === 'manual' && opts.find((o) => o[2] === parsed)?.[0] === b))} onChange={() => (setBasis(b), setAmount(fmtMoney(val)))} />
@@ -337,7 +337,7 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
         </div>
       ) : (
         <p className="qt-form-n">
-          ยอดนี้เป็น{BASIS_WORD[doc.basis]} · กด “อ่านค่าจากไฟล์อีกครั้ง” เพื่อเลือกยอดรวม VAT ก่อน VAT หรือหลังหัก ณ ที่จ่าย
+          ยอดนี้เป็น{BASIS_WORD[doc.basis]} | กด “อ่านค่าจากไฟล์อีกครั้ง” เพื่อเลือกยอดรวม VAT ก่อน VAT หรือหลังหัก ณ ที่จ่าย
         </p>
       )}
       {err && <span className="t-bad qt-form-n" role="alert">{err}</span>}
@@ -382,7 +382,7 @@ export function QtSwap({ d, doc, n, file, onClose, onSaved }: { d: Deal; doc: De
   };
   useEffect(() => {
     const bad = file.size > DOC_MAX_BYTES ? 'ไฟล์ใหญ่เกิน 10 MB' : !docMime(file) ? 'รองรับเฉพาะ PDF หรือรูปภาพ (PNG, JPG, WEBP, HEIC)' : '';
-    if (bad) return void (setErr(`${bad} · ${file.name}`), setProg(''));
+    if (bad) return void (setErr(`${bad} | ${file.name}`), setProg(''));
     const ctl = new AbortController();
     abort.current = ctl;
     (async () => {
@@ -399,7 +399,7 @@ export function QtSwap({ d, doc, n, file, onClose, onSaved }: { d: Deal; doc: De
       setFacts(fx);
       setProg('');
       const c = swapCheck(doc, fx);
-      if (c.tone === 'ok') void swap(fx, `เปลี่ยนไฟล์ของใบเสนอราคา${doc.docNo ? ' ' + doc.docNo : ''} ฉบับที่ ${n} แล้ว · ยอด เลขที่ และวันที่ตรงกับเดิม`);
+      if (c.tone === 'ok') void swap(fx, `เปลี่ยนไฟล์ของใบเสนอราคา${doc.docNo ? ' ' + doc.docNo : ''} ฉบับที่ ${n} แล้ว | ยอด เลขที่ และวันที่ตรงกับเดิม`);
       else if (c.tone === 'warn') setAsRev(true);
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -407,17 +407,17 @@ export function QtSwap({ d, doc, n, file, onClose, onSaved }: { d: Deal; doc: De
   const kb = (b: number) => (b / 1024).toFixed(0) + ' KB';
   const unread = !prog && !err && swapCheck(doc, facts).tone === 'none';
   return (
-    <Modal title={`เปลี่ยนไฟล์ · ${doc.docNo || 'ใบเสนอราคา'} ฉบับที่ ${n}`} onClose={onClose} width={520}>
+    <Modal title={`เปลี่ยนไฟล์ | ${doc.docNo || 'ใบเสนอราคา'} ฉบับที่ ${n}`} onClose={onClose} width={520}>
       <span className="sl-dlg-sub">{d.client}</span>
       <div className="qt-swap">
         <div className="qt-swap-r">
           <span className="qt-swap-l">ไฟล์ใหม่</span>
-          <span className="qt-swap-v">{file.name} · {kb(file.size)}</span>
+          <span className="qt-swap-v">{file.name} | {kb(file.size)}</span>
         </div>
         {prog && <span className="qt-form-n" role="status">{prog}</span>}
         {err && <Notice kind="error" role="alert">{err}</Notice>}
         {unread && <p className="qt-form-n">อ่านยอดจากไฟล์ใหม่ไม่ได้ ตรวจด้วยตาว่าเป็นใบเดียวกับฉบับที่ {n} (ยอด เลขที่ และวันที่เหมือนเดิม)</p>}
-        {unread && <div className="qt-next">หลังเปลี่ยน: {doc.fileId ? 'ไฟล์เดิมย้ายไปถังขยะของ Drive ทีม (เจ้าของสคริปต์กู้คืนได้ใน 30 วัน)' : 'ไฟล์เดิมยังไม่ได้อัปโหลด จะลบออกจากเครื่องนี้'} · ยอด เลขที่ และวันที่ของฉบับที่ {n} เหมือนเดิม</div>}
+        {unread && <div className="qt-next">หลังเปลี่ยน: {doc.fileId ? 'ไฟล์เดิมย้ายไปถังขยะของ Drive ทีม (เจ้าของสคริปต์กู้คืนได้ใน 30 วัน)' : 'ไฟล์เดิมยังไม่ได้อัปโหลด จะลบออกจากเครื่องนี้'} | ยอด เลขที่ และวันที่ของฉบับที่ {n} เหมือนเดิม</div>}
       </div>
       {saving && <span role="status" className={saving.startsWith('บันทึกไม่') ? 't-bad qt-form-n' : 'qt-form-n'}>{saving}</span>}
       <div className="dlg-act">
@@ -454,8 +454,8 @@ export function QtPhone({ d, v, onRevise, onChange }: { d: Deal; v: QtView; onRe
       <div className="qt-mc">
         <DocThumb doc={doc} tick={tick} onOpen={() => open(doc)} />
         <span className="qt-mc-t">
-          <span>{doc.docNo || KIND_TH.quotation} · ฉบับที่ {h.n}</span>
-          <span className="qt-mc-m"><b>{doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : 'ไม่ระบุยอด'}</b>{doc.docDate ? ' · ' + isoTh(doc.docDate) : ''}</span>
+          <span>{doc.docNo || KIND_TH.quotation} | ฉบับที่ {h.n}</span>
+          <span className="qt-mc-m"><b>{doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : 'ไม่ระบุยอด'}</b>{doc.docDate ? ' | ' + isoTh(doc.docDate) : ''}</span>
           <span className={'qt-mc-g' + (h.state === 'cur' ? ' ok' : '')}>
             {cv && <QtCheckLine doc={doc} v={cv} bare />}
             {goes}

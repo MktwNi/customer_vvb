@@ -44,7 +44,7 @@ function Reach({ phone, email }: { phone: string; email: string }) {
     </span>
   );
 }
-const roleLine = (p: Person) => [p.pos, p.role ? ROLE_TH[p.role] : '', (p as Partial<PersonAt>).ncos! > 1 ? `ผู้ติดต่อของ ${(p as PersonAt).ncos} บริษัท` : ''].filter(Boolean).join(' · ');
+const roleLine = (p: Person) => [p.pos, p.role ? ROLE_TH[p.role] : '', (p as Partial<PersonAt>).ncos! > 1 ? `ผู้ติดต่อของ ${(p as PersonAt).ncos} บริษัท` : ''].filter(Boolean).join(' | ');
 
 export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
   const { engine: e, set } = useApp();
@@ -163,12 +163,12 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
                     {roleLine(v) && <span className="dc-s">{roleLine(v)}</span>}
                     {notHere && (
                       <span className="dc-s">
-                        {can ? 'ผู้ติดต่อคนนี้ยังไม่อยู่ในบริษัทนี้ · เชื่อมให้ได้เลย' : away ? `อยู่ที่ ${e.personCompany(p)?.name || p.company || 'บริษัทอื่น'} ไม่ใช่บริษัทของดีลนี้` : 'ผู้ติดต่อคนนี้ยังไม่อยู่ในบริษัทนี้'}
+                        {can ? 'ผู้ติดต่อคนนี้ยังไม่อยู่ในบริษัทนี้ | เชื่อมให้ได้เลย' : away ? `อยู่ที่ ${e.personCompany(p)?.name || p.company || 'บริษัทอื่น'} ไม่ใช่บริษัทของดีลนี้` : 'ผู้ติดต่อคนนี้ยังไม่อยู่ในบริษัทนี้'}
                       </span>
                     )}
                     <Reach phone={p.phone} email={p.email} />
                     {!p.phone && !p.email && <span className="dc-s">{more.length ? 'ยังไม่มีเบอร์และอีเมลในหน้าผู้ติดต่อ' : 'ยังไม่มีเบอร์และอีเมล'}</span>}
-                    {more.length > 0 && <span className="dc-s">พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span> {more.join(' · ')}</span>}
+                    {more.length > 0 && <span className="dc-s">พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span> {more.join(' | ')}</span>}
                   </span>
                   <button type="button" className="btn xs dc-open" data-fk={'open-' + p.id} onClick={() => openPerson(p.id)} aria-label={'เปิดหน้าผู้ติดต่อ ' + p.name}>เปิดหน้าผู้ติดต่อ</button>
                 </div>
@@ -206,7 +206,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
         </div>
         {old && (
           <span className="dc-note">
-            ผู้ติดต่อที่พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span>เดิม: {[typed, ...old.phones, ...old.emails].join(' · ')}
+            ผู้ติดต่อที่พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span>เดิม: {[typed, ...old.phones, ...old.emails].join(' | ')}
             {can && (
               <>
                 {' '}
@@ -243,14 +243,14 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
         ? `ตรงกับ ${one.name} ในรายชื่อผู้ติดต่อ${one.pos ? ` (${one.pos})` : ''}`
         : `ตรงกับ ${m.list.length} คนในรายชื่อผู้ติดต่อ เลือกคนที่ใช่`
       : elsewhere
-        ? `คนนี้มีอยู่แล้ว: ${elsewhere.p.name}${whoLine(e, elsewhere.p) ? ` (${whoLine(e, elsewhere.p)})` : ''} · ${foundWhy(elsewhere.by)}`
-        : ['ยังไม่อยู่ในรายชื่อผู้ติดต่อ', m.list.length ? `${reach}ตรงกับ ${one ? one.name : m.list.length + ' คน'}` : ''].filter(Boolean).join(' · ');
+        ? `คนนี้มีอยู่แล้ว: ${elsewhere.p.name}${whoLine(e, elsewhere.p) ? ` (${whoLine(e, elsewhere.p)})` : ''} | ${foundWhy(elsewhere.by)}`
+        : ['ยังไม่อยู่ในรายชื่อผู้ติดต่อ', m.list.length ? `${reach}ตรงกับ ${one ? one.name : m.list.length + ' คน'}` : ''].filter(Boolean).join(' | ');
     return wrap(
       <div className="dc-box ask">
         <div className="dc-typed">
           <span className="dc-n">{typed}</span>
           <Reach phone={ex.phones.join(' | ')} email={ex.emails.join(' | ')} />
-          <span className="dc-note">พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span> · {note}</span>
+          <span className="dc-note">พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span> | {note}</span>
         </div>
         {can && byName && m.list.length > 1 && (
           <div className="dc-list">
@@ -283,7 +283,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
 
   // ---- no contact yet: the company's people, one tap
   const ex = typedExtras(d, null, c);
-  const typedLine = ex.phones.length + ex.emails.length > 0 && <span className="dc-note">พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span>: {[...ex.phones, ...ex.emails].join(' · ')}</span>;
+  const typedLine = ex.phones.length + ex.emails.length > 0 && <span className="dc-note">พิมพ์ไว้ใน<span className="dc-nw">ดีลนี้</span>: {[...ex.phones, ...ex.emails].join(' | ')}</span>;
   const list = contactChoices(pool);
   if (!can)
     return wrap(
@@ -296,7 +296,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
     const p = list[0];
     return wrap(
       <div className="dc-box ask">
-        <span className="dc-note">ยังไม่ได้เลือกผู้ติดต่อของ<span className="dc-nw">ดีลนี้</span> · บริษัทนี้มี 1 คนในรายชื่อผู้ติดต่อ</span>
+        <span className="dc-note">ยังไม่ได้เลือกผู้ติดต่อของ<span className="dc-nw">ดีลนี้</span> | บริษัทนี้มี 1 คนในรายชื่อผู้ติดต่อ</span>
         <div className="dc-p">
           <PersonAvatar p={p} size={40} />
           <span className="dc-t">
@@ -316,7 +316,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
   if (list.length > 1)
     return wrap(
       <div className="dc-box ask">
-        <span className="dc-note">ยังไม่ได้เลือกผู้ติดต่อของ<span className="dc-nw">ดีลนี้</span> · เลือกจากรายชื่อของบริษัทนี้ ({list.length} คน)</span>
+        <span className="dc-note">ยังไม่ได้เลือกผู้ติดต่อของ<span className="dc-nw">ดีลนี้</span> | เลือกจากรายชื่อของบริษัทนี้ ({list.length} คน)</span>
         <ShortList list={list} onPick={(pid) => link(pid)} />
         <div className="dc-a">
           <button type="button" className="lnk" onClick={() => addNew()}>เพิ่มผู้ติดต่อใหม่</button>
@@ -326,7 +326,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
     );
   return wrap(
     <div className="dc-box ask">
-      <span className="dc-note">{c ? 'ยังไม่มีผู้ติดต่อของบริษัทนี้ในรายชื่อ' : 'ยังไม่มีผู้ติดต่อ'} · เพิ่มครั้งเดียว ใช้ได้ทั้งใน<span className="dc-nw">ดีลนี้</span>และหน้าผู้ติดต่อ</span>
+      <span className="dc-note">{c ? 'ยังไม่มีผู้ติดต่อของบริษัทนี้ในรายชื่อ' : 'ยังไม่มีผู้ติดต่อ'} | เพิ่มครั้งเดียว ใช้ได้ทั้งใน<span className="dc-nw">ดีลนี้</span>และหน้าผู้ติดต่อ</span>
       <div className="dc-a">
         <button type="button" className="btn xs pri" onClick={() => addNew()}>เพิ่มผู้ติดต่อ</button>
         {e.livePeople().length > 0 && <button type="button" className="lnk" data-fk="search" onClick={() => open('set', 'search')}>ค้นจากรายชื่อผู้ติดต่อทั้งหมด</button>}
@@ -336,7 +336,7 @@ export function DealContact({ d, ro }: { d: Deal; ro: boolean }) {
   );
 }
 
-/** One person to choose: name, position · role (or their company, from outside this one), "เลือก". `left`: the status
+/** One person to choose: name, position | role (or their company, from outside this one), "เลือก". `left`: the status
  *  word ("ไม่อยู่บริษัทนี้แล้ว" for one of the company's, "ไม่อยู่แล้ว" for someone from outside who left every company). */
 function Opt({ p, sub, left, onPick }: { p: Person; sub?: string; left?: string; onPick: () => void }) {
   return (

@@ -260,7 +260,7 @@ describe('the review list, the e-mail and the report of a sheet save (owner v2)'
     await e.applyCertRows([row(newCert({ cert: 'RV-2', org: 'บริษัท ไม่มีในระบบ จำกัด' }))], 'rv.xlsx');
     const [rec] = e.reviewRecs();
     const co = e.B.companies.find((c) => c.name === newCert().org)!;
-    expect(await e.acceptReview(rec.id, co.id)).toMatch(/^รับแล้ว | บันทึกแล้ว: เข้ารอตรวจ 1 ใบ/);
+    expect(await e.acceptReview(rec.id, co.id)).toMatch(/^รับแล้ว \| บันทึกแล้ว: เข้ารอตรวจ 1 ใบ/);
     expect(e.reviewRecs()[0]).toMatchObject({ st: 'a', co: co.id });
     expect(e.tgoRows('p')).toEqual([expect.objectContaining({ rec: expect.objectContaining({ cert: 'RV-2', gid: co.id }) })]);
     expect(e.B.companies.filter((c) => c.name === co.name)).toHaveLength(1);

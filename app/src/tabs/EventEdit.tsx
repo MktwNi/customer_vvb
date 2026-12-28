@@ -71,7 +71,7 @@ function Chips<V extends string>({ name, value, options, onChange, label }: { na
   );
 }
 /** What is missing before a form can be saved, as one line. */
-export const Missing = ({ list }: { list: string[] }) => (list.length ? <p className="ev-need" role="status">ยังขาด: {list.join(' · ')}</p> : null);
+export const Missing = ({ list }: { list: string[] }) => (list.length ? <p className="ev-need" role="status">ยังขาด: {list.join(' | ')}</p> : null);
 
 // ---------------------------------------------------------------- สร้างรุ่นใหม่
 
@@ -140,8 +140,8 @@ export function NewRun({ onClose, onMade }: { onClose: () => void; onMade: (id: 
               <label key={x.id} className={'cn-card' + (cid === x.id ? ' on' : '')}>
                 <input type="radio" name="evn-c" checked={cid === x.id} onChange={() => pick(x.id)} />
                 <b>{x.title}</b>
-                <span>{fmtN(x.days)} วัน · {fmtN(x.hours)} ชั่วโมง</span>
-                <small>{x.modes.map((m) => MODE_TH[m]).join(' / ')} · {fmtN(x.price)} บาท</small>
+                <span>{fmtN(x.days)} วัน | {fmtN(x.hours)} ชั่วโมง</span>
+                <small>{x.modes.map((m) => MODE_TH[m]).join(' / ')} | {fmtN(x.price)} บาท</small>
               </label>
             ))}
           </div>
@@ -201,9 +201,9 @@ export function NewRun({ onClose, onMade }: { onClose: () => void; onMade: (id: 
             <b>{name}</b>
             <span><Status kind="todo">ร่าง</Status></span>
           </div>
-          <small>{isoTh(start) === isoTh(end) ? isoTh(start) : `${isoTh(start)} ถึง ${isoTh(end)}`} · {time || 'ยังไม่ใส่เวลา'} · {MODE_TH[mode]} · {venue.trim() || 'ยังไม่ใส่สถานที่'} · {fmtN(Number(seats) || 0)} ที่นั่ง · {fmtN(hours)} ชั่วโมง</small>
-          <small>ราคา {fmtN(Number(normal) || 0)} บาท{eb ? ` · Early bird ${fmtN(Number(early))} บาท ถึง ${dmTh(eb)}` : ''}</small>
-          <small>Checklist {fmtN(steps.length)} งาน เริ่ม {isoTh(from)} (60 วันก่อนอบรม){past ? ` · ${fmtN(past)} งานเลยวันครบกำหนดแล้ว จะขึ้นว่าเลยกำหนดจนกว่าจะติ๊กเสร็จที่แท็บ Checklist` : ''}</small>
+          <small>{isoTh(start) === isoTh(end) ? isoTh(start) : `${isoTh(start)} ถึง ${isoTh(end)}`} | {time || 'ยังไม่ใส่เวลา'} | {MODE_TH[mode]} | {venue.trim() || 'ยังไม่ใส่สถานที่'} | {fmtN(Number(seats) || 0)} ที่นั่ง | {fmtN(hours)} ชั่วโมง</small>
+          <small>ราคา {fmtN(Number(normal) || 0)} บาท{eb ? ` | Early bird ${fmtN(Number(early))} บาท ถึง ${dmTh(eb)}` : ''}</small>
+          <small>Checklist {fmtN(steps.length)} งาน เริ่ม {isoTh(from)} (60 วันก่อนอบรม){past ? ` | ${fmtN(past)} งานเลยวันครบกำหนดแล้ว จะขึ้นว่าเลยกำหนดจนกว่าจะติ๊กเสร็จที่แท็บ Checklist` : ''}</small>
         </div>
         <Missing list={miss} />
         {err && <p className="ev-need" role="alert">{err}</p>}
@@ -416,7 +416,7 @@ export function MatsEdit({ rec, tryLink }: { rec: RunRec; tryLink?: string }) {
     <section className="card ev-card flush" aria-labelledby="ev-mats">
       <div className="ev-sec">
         <h2 id="ev-mats">เอกสารประกอบการบรรยาย</h2>
-        <span className="ev-sec-sub">ผู้เรียนเห็นรายการนี้ทันทีที่สแกน QR หน้าห้องและเช็กอิน{mats.length ? ` · เปิดได้ทันที ${fmtN(now)} รายการ` : ''}</span>
+        <span className="ev-sec-sub">ผู้เรียนเห็นรายการนี้ทันทีที่สแกน QR หน้าห้องและเช็กอิน{mats.length ? ` | เปิดได้ทันที ${fmtN(now)} รายการ` : ''}</span>
         <span className="ev-sec-link ev-acts">
           {tryLink && <a className="btn xs" href={tryLink} target="_blank" rel="noopener noreferrer"><Icon name="link" size={16} />ดูหน้าที่ผู้เรียนเห็น</a>}
           {canEdit && !ed && mats.length < MATS_MAX && <button type="button" className="btn xs" onClick={add}><Icon name="plus" size={16} />เพิ่มเอกสาร</button>}
@@ -640,7 +640,7 @@ export function OrderForm({ run, price, hybrid, o, others, onClose }: { run: str
                   )}
                 </div>
               </details>
-              {perRow[i].length > 0 && <p className="ev-need">ยังขาด: {perRow[i].join(' · ')}</p>}
+              {perRow[i].length > 0 && <p className="ev-need">ยังขาด: {perRow[i].join(' | ')}</p>}
             </div>
           ))}
           <datalist id="evo-pre">{[...PREFIXES, 'ดร.'].map((x) => <option key={x} value={x} />)}</datalist>
@@ -740,7 +740,7 @@ export function AssetForm({ run, start, a, onClose }: { run: string; start: stri
           <div className="cn-f">
             <span className="cn-l">วันโพสต์</span>
             <DateField value={day} onChange={(v) => v && setDay(v)} label="วันโพสต์" />
-            <small className="ev-t2">{tDay(d)}{d < 0 ? ` · ก่อนวันอบรม ${fmtN(-d)} วัน` : d > 0 ? ` · หลังวันอบรม ${fmtN(d)} วัน` : ''}</small>
+            <small className="ev-t2">{tDay(d)}{d < 0 ? ` | ก่อนวันอบรม ${fmtN(-d)} วัน` : d > 0 ? ` | หลังวันอบรม ${fmtN(d)} วัน` : ''}</small>
           </div>
         </Sec>
         <Sec n={3} id="eva-s" title="ถึงขั้นไหนแล้ว">

@@ -526,7 +526,7 @@ function prepareRollback() {
     // never installed (the trigger permission was not granted)
   }
   Logger.log('พร้อมย้อนกลับ: ' + (moved.length ? 'ย้ายบทบาท ' + moved.length + ' บัญชี: ' + moved.map((x) => x.n + ' (' + x.u + ') เป็น' + roleName_({}, x.to)).join(', ') : 'ไม่มีบัญชีที่ต้องย้าย') +
-    (triggers ? ' · หยุดการแจ้งเตือนทางอีเมลแล้ว' : '') + ' — วางโค้ดเวอร์ชันก่อนได้เลย ยอดเงินจะไม่ถูกซ่อนจากบัญชีใดอีก');
+    (triggers ? ' | หยุดการแจ้งเตือนทางอีเมลแล้ว' : '') + ' — วางโค้ดเวอร์ชันก่อนได้เลย ยอดเงินจะไม่ถูกซ่อนจากบัญชีใดอีก');
   return moved;
 }
 
@@ -4425,9 +4425,9 @@ function qtMail_(c, q, x, att) {
   const edit = q.what === 'edit' && !!q.prev, rev = q.what === 'rev' && !!q.prev;
   const kick = edit ? 'ใบเสนอราคาแก้ไขรอตรวจ' : rev ? 'ใบเสนอราคาฉบับแก้ไขรอตรวจ' : 'ใบเสนอราคาใหม่รอตรวจ';
   const changed = edit ? qtChanges_(q.prev, doc) : [];
-  const what = edit ? (changed.length ? 'แก้' + changed.join(' · ') : '') : rev ? 'แทนฉบับเดิม ' + (q.prev.docNo || q.prev.name) + (q.prev.amount != null ? ' · ' + baht_(q.prev.amount) + ' บาท' : '') : '';
+  const what = edit ? (changed.length ? 'แก้' + changed.join(' | ') : '') : rev ? 'แทนฉบับเดิม ' + (q.prev.docNo || q.prev.name) + (q.prev.amount != null ? ' | ' + baht_(q.prev.amount) + ' บาท' : '') : '';
   const editor = edit && q.by ? q.by : doc.by;
-  const who = edit ? editor + ' แก้เมื่อ ' + thAt_(q.at || doc.cAt || doc.at) + (sameName_(editor, doc.by) ? '' : ' · แนบโดย ' + doc.by) : doc.by + ' แนบเมื่อ ' + thAt_(doc.cAt || doc.at);
+  const who = edit ? editor + ' แก้เมื่อ ' + thAt_(q.at || doc.cAt || doc.at) + (sameName_(editor, doc.by) ? '' : ' | แนบโดย ' + doc.by) : doc.by + ' แนบเมื่อ ' + thAt_(doc.cAt || doc.at);
   const href = go_(cfg, 'go=qt&doc=' + encodeURIComponent(doc.id) + '&s=' + linkS_(c.A.sec, x.u, doc.id, q.fph, c.ck.now));
   const others = q.all.filter((y) => y.u !== x.u).map((y) => y.n);
   const kept = doc.kept && doc.detected != null && Math.abs(doc.amount - doc.detected) >= 0.005;
@@ -4440,16 +4440,16 @@ function qtMail_(c, q, x, att) {
     mValue_('ยอด' + (BASIS_TH[doc.basis] ? ' (' + BASIS_TH[doc.basis] + ')' : ''), amt, 'นับเป็น Forecast ของงานนี้', MC.ink2, true) +
     '</table>';
   const body =
-    mHead_(kick, client, [esc_(no + ' · ' + amt) + (BASIS_TH[doc.basis] ? ' <span style="font-size:13px;color:' + MC.ink2 + '">' + esc_(BASIS_TH[doc.basis]) + '</span>' : '')].concat(what ? [esc_(what)] : [], [esc_(who)])) +
+    mHead_(kick, client, [esc_(no + ' | ' + amt) + (BASIS_TH[doc.basis] ? ' <span style="font-size:13px;color:' + MC.ink2 + '">' + esc_(BASIS_TH[doc.basis]) + '</span>' : '')].concat(what ? [esc_(what)] : [], [esc_(who)])) +
     mBtnRow_('ตรวจและอนุมัติ', href) +
     mPara_(href ? 'ปุ่มนี้เปิดเว็บ (ต้องเข้าสู่ระบบ) ให้ดูไฟล์คู่กับตัวเลข แล้วกด “ข้อมูลถูกต้อง อนุมัติ” หรือ “ส่งกลับแก้ไข”' : 'เปิดเว็บ Sales Tracker แล้วกด “ตรวจใบนี้” ที่ใบเสนอราคาของงานนี้') +
     mPanel_('ค่าที่บันทึกไว้กับไฟล์ ' + doc.name, values);
-  const foot = esc_('ส่งถึง ' + x.n + ' เพราะบัญชีนี้มีสิทธิ์ตรวจใบเสนอราคา' + (others.length ? ' · ส่งให้ ' + others.join(', ') + ' ด้วย คนใดคนหนึ่งตรวจก็พอ' : '')) + '<br>' +
-    (att && att.nf.ok ? esc_('ตอบกลับอีเมลนี้จะถึง ' + att.n) + ' · ' : '') + mSettings_(cfg);
+  const foot = esc_('ส่งถึง ' + x.n + ' เพราะบัญชีนี้มีสิทธิ์ตรวจใบเสนอราคา' + (others.length ? ' | ส่งให้ ' + others.join(', ') + ' ด้วย คนใดคนหนึ่งตรวจก็พอ' : '')) + '<br>' +
+    (att && att.nf.ok ? esc_('ตอบกลับอีเมลนี้จะถึง ' + att.n) + ' | ' : '') + mSettings_(cfg);
   const pre = (edit ? editor + ' แก้ ' : doc.by + ' แนบ ') + no + ' ของ ' + client + ' ' + amt + ' รอตรวจ';
-  const html = mShell_(cfg, pre, 'Sales Tracker · ใบเสนอราคารอตรวจ', body, foot);
-  const text = [kick, client, no + ' · ' + amt].concat(what ? [what] : [], [who, '', href ? 'ตรวจและอนุมัติ: ' + href : 'ตรวจได้ในเว็บ Sales Tracker', '(ต้องเข้าสู่ระบบ ลิงก์นี้ไม่อนุมัติอะไรเอง)']).join('\n');
-  return msg_(cfg, x.nf.em, kick + ': ' + client + ' · ' + no + ' · ' + amt, html, text, att && att.nf.ok ? att.nf.em : '');
+  const html = mShell_(cfg, pre, 'Sales Tracker | ใบเสนอราคารอตรวจ', body, foot);
+  const text = [kick, client, no + ' | ' + amt].concat(what ? [what] : [], [who, '', href ? 'ตรวจและอนุมัติ: ' + href : 'ตรวจได้ในเว็บ Sales Tracker', '(ต้องเข้าสู่ระบบ ลิงก์นี้ไม่อนุมัติอะไรเอง)']).join('\n');
+  return msg_(cfg, x.nf.em, kick + ': ' + client + ' | ' + no + ' | ' + amt, html, text, att && att.nf.ok ? att.nf.em : '');
 }
 
 /** The check's result to whoever attached the quotation. */
@@ -4463,15 +4463,15 @@ function resultMail_(c, v, d, x) {
   const money = !!x.caps['view.money'];
   const note = v.note ? (money ? String(v.note) : unmoney_(String(v.note))) : '';
   const body =
-    mHead_(ok ? 'ใบเสนอราคาตรวจแล้ว' : 'ใบเสนอราคาถูกส่งกลับแก้ไข', client, [esc_(no + (money && doc.amount != null ? ' · ' + baht_(doc.amount) + ' บาท' : '')), esc_(v.by + (ok ? ' ตรวจแล้วเมื่อ ' : ' ส่งกลับเมื่อ ') + thAt_(v.at))]) +
+    mHead_(ok ? 'ใบเสนอราคาตรวจแล้ว' : 'ใบเสนอราคาถูกส่งกลับแก้ไข', client, [esc_(no + (money && doc.amount != null ? ' | ' + baht_(doc.amount) + ' บาท' : '')), esc_(v.by + (ok ? ' ตรวจแล้วเมื่อ ' : ' ส่งกลับเมื่อ ') + thAt_(v.at))]) +
     (note ? mPanel_('ข้อความจาก ' + v.by, '<div style="font-size:14px;line-height:22px;color:' + MC.ink + '">' + esc_(note) + '</div>') : '') +
     (ok ? '' : mPara_(esc_('แก้แล้วแนบฉบับแก้ไขที่ใบเสนอราคาของงานนี้ ใบใหม่จะส่งให้ผู้ตรวจอีกครั้ง'))) +
     mBtnRow_('เปิดงานนี้', href) +
     '<tr><td style="padding:0 0 22px"></td></tr>';
-  const foot = esc_('ส่งถึง ' + x.n + ' เพราะเป็นคนแนบใบเสนอราคานี้') + (checker && checker.nf.ok ? esc_(' · ตอบกลับอีเมลนี้จะถึง ' + checker.n) : '') + '<br>' + mSettings_(cfg);
-  const subj = (ok ? 'ใบเสนอราคาตรวจแล้ว: ' : 'ใบเสนอราคาถูกส่งกลับแก้ไข: ') + client + ' · ' + no;
-  const html = mShell_(cfg, subj, 'Sales Tracker · ผลตรวจใบเสนอราคา', body, foot);
-  const text = [subj, v.by + ' · ' + thAt_(v.at), note ? 'ข้อความ: ' + note : '', href ? 'เปิดงานนี้: ' + href : ''].filter(Boolean).join('\n');
+  const foot = esc_('ส่งถึง ' + x.n + ' เพราะเป็นคนแนบใบเสนอราคานี้') + (checker && checker.nf.ok ? esc_(' | ตอบกลับอีเมลนี้จะถึง ' + checker.n) : '') + '<br>' + mSettings_(cfg);
+  const subj = (ok ? 'ใบเสนอราคาตรวจแล้ว: ' : 'ใบเสนอราคาถูกส่งกลับแก้ไข: ') + client + ' | ' + no;
+  const html = mShell_(cfg, subj, 'Sales Tracker | ผลตรวจใบเสนอราคา', body, foot);
+  const text = [subj, v.by + ' | ' + thAt_(v.at), note ? 'ข้อความ: ' + note : '', href ? 'เปิดงานนี้: ' + href : ''].filter(Boolean).join('\n');
   return msg_(cfg, x.nf.em, subj, html, text, checker && checker.nf.ok ? checker.nf.em : '');
 }
 
@@ -4482,14 +4482,14 @@ function reqMail_(c, r) {
   const until = rec.until ? 'ถึง ' + thDay_(rec.until, { y: 1 }) : 'ไม่มีวันสิ้นสุด';
   const href = go_(cfg, 'go=reqs');
   const body =
-    mHead_('คำขอสิทธิ์รออนุมัติ', r.n, [esc_(what), esc_(until + ' · ส่งเมื่อ ' + thAt_(rec.at))]) +
+    mHead_('คำขอสิทธิ์รออนุมัติ', r.n, [esc_(what), esc_(until + ' | ส่งเมื่อ ' + thAt_(rec.at))]) +
     mPanel_('เหตุผล', '<div style="font-size:14px;line-height:22px;color:' + MC.ink + '">' + esc_(rec.note) + '</div>') +
     mBtnRow_('ดูคำขอ', href) +
     '<tr><td style="padding:0 0 22px"></td></tr>';
-  const foot = esc_('ส่งถึง ' + r.a.n + ' เพราะบัญชีนี้จัดการผู้ใช้และสิทธิ์ได้ · อนุมัติได้ที่ ผู้ใช้และสิทธิ์ › คำขอสิทธิ์') + '<br>' + mSettings_(cfg);
+  const foot = esc_('ส่งถึง ' + r.a.n + ' เพราะบัญชีนี้จัดการผู้ใช้และสิทธิ์ได้ | อนุมัติได้ที่ ผู้ใช้และสิทธิ์ › คำขอสิทธิ์') + '<br>' + mSettings_(cfg);
   const subj = 'คำขอสิทธิ์จาก ' + r.n + ': ' + what;
   const text = [subj, until, 'เหตุผล: ' + rec.note, href ? 'ดูคำขอ: ' + href : 'ดูได้ที่ ผู้ใช้และสิทธิ์ › คำขอสิทธิ์ ในเว็บ'].join('\n');
-  return msg_(cfg, r.a.nf.em, subj, mShell_(cfg, r.n + ' ' + what, 'Sales Tracker · คำขอสิทธิ์', body, foot), text, '');
+  return msg_(cfg, r.a.nf.em, subj, mShell_(cfg, r.n + ' ' + what, 'Sales Tracker | คำขอสิทธิ์', body, foot), text, '');
 }
 
 /** "สรุปวันนี้" (screen 02): the counts, then each section with its groups. */
@@ -4500,14 +4500,14 @@ function digestMail_(c, x, D) {
   const text = [];
   const tile = (label, num, subHtml) => ({ label: label, num: num, sub: subHtml });
   // under each count only the groups that have something, so a tile stays two short lines
-  const subOf = (parts) => parts.filter((x) => x[1] > 0).map((x) => (x[2] ? '<span style="color:' + x[2] + '">' : '') + esc_(x[0] + ' ' + x[1]) + (x[2] ? '</span>' : '')).join(' · ') || esc_('ไม่มี');
+  const subOf = (parts) => parts.filter((x) => x[1] > 0).map((x) => (x[2] ? '<span style="color:' + x[2] + '">' : '') + esc_(x[0] + ' ' + x[1]) + (x[2] ? '</span>' : '')).join(' | ') || esc_('ไม่มี');
   if (D.qt) tiles.push(tile('รอตรวจ', D.qt.length, esc_(D.qt.length ? 'เก่าสุด ' + thDay_(D.qt[0].day) : 'ไม่มี')));
   if (D.pay) tiles.push(tile('งวดเงิน', n.pay, subOf([['เลยกำหนด', D.pay.late.length, MC.bad], ['วันนี้', D.pay.today.length], ['ภายใน ' + cfg.pre + ' วัน', D.pay.soon.length]])));
   if (D.appt) tiles.push(tile('นัดหมาย', n.appt, subOf([['วันนี้', D.appt.today.length], ['พรุ่งนี้', D.appt.tomorrow.length], ['เลยมาแล้ว', D.appt.late.length]])));
   const w = Math.floor((100 - 2 * (tiles.length - 1)) / (tiles.length || 1));
   let body =
-    '<tr><td style="padding:26px 28px 4px;font-family:' + MFONT + '"><div style="font-size:24px;font-weight:500;line-height:34px;color:' + MC.ink + '">' + esc_('สรุปวันนี้ · ' + thDay_(today, { wd: 'full', y: 1 })) + '</div>' +
-    '<div style="font-size:14px;line-height:22px;color:' + MC.ink2 + '">' + esc_('สวัสดีตอนเช้า ' + x.n + ' · ' + scope) + '</div></td></tr>' +
+    '<tr><td style="padding:26px 28px 4px;font-family:' + MFONT + '"><div style="font-size:24px;font-weight:500;line-height:34px;color:' + MC.ink + '">' + esc_('สรุปวันนี้ | ' + thDay_(today, { wd: 'full', y: 1 })) + '</div>' +
+    '<div style="font-size:14px;line-height:22px;color:' + MC.ink2 + '">' + esc_('สวัสดีตอนเช้า ' + x.n + ' | ' + scope) + '</div></td></tr>' +
     // the tiles are cells of one row (spacer cells between), so they stay the same height when a line wraps
     '<tr><td style="padding:16px 28px 0"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate"><tr>' +
     tiles.map((t, i) =>
@@ -4522,42 +4522,42 @@ function digestMail_(c, x, D) {
     body += D.qt.length
       ? list(D.qt, (q) => {
           const href = go_(cfg, 'go=qt&doc=' + encodeURIComponent(q.doc.id) + '&s=' + linkS_(c.A.sec, x.u, q.doc.id, q.fph, ck.now));
-          return mRow_(q.deal.client, href, (q.doc.docNo || q.doc.name) + ' · ' + q.doc.by + ' แนบ ' + thDay_(q.day), baht_(q.doc.amount) + ' บาท', href ? mA_('ตรวจ', href, 'font-size:13px;line-height:20px;color:' + MC.link) : '');
+          return mRow_(q.deal.client, href, (q.doc.docNo || q.doc.name) + ' | ' + q.doc.by + ' แนบ ' + thDay_(q.day), baht_(q.doc.amount) + ' บาท', href ? mA_('ตรวจ', href, 'font-size:13px;line-height:20px;color:' + MC.link) : '');
         })
       : mNone_('ไม่มี');
     text.push('ใบเสนอราคารอตรวจ ' + D.qt.length + ' ใบ');
-    D.qt.slice(0, LIST_MAX).forEach((q) => text.push('- ' + q.deal.client + ' · ' + (q.doc.docNo || q.doc.name) + ' · ' + baht_(q.doc.amount) + ' บาท'));
+    D.qt.slice(0, LIST_MAX).forEach((q) => text.push('- ' + q.deal.client + ' | ' + (q.doc.docNo || q.doc.name) + ' | ' + baht_(q.doc.amount) + ' บาท'));
   }
   if (D.pay) {
     const P = D.pay;
     const jointN = (d) => Object.keys(c.S.jqm).filter((k) => k.indexOf(d.id + '/') === 0).length;
     const payRow = (e, chip) => {
       const d = e.deal, l = e.line, jn = jointRole_(c.S, d) === 'header' ? jointN(d) : 0;
-      return mRow_(d.client + (jn ? ' · ใบเสนอราคาร่วม ' + jn + ' บริษัท' : ''), go_(cfg, 'go=deal&id=' + encodeURIComponent(d.id)), payCode_(c.S, d, l.stage) + ' · ครบกำหนด ' + thDay_(l.due, l.due > today ? { wd: 'short' } : null) + (d.resp ? ' · ' + d.resp : ''), baht_(l.left) + ' บาท', chip(l));
+      return mRow_(d.client + (jn ? ' | ใบเสนอราคาร่วม ' + jn + ' บริษัท' : ''), go_(cfg, 'go=deal&id=' + encodeURIComponent(d.id)), payCode_(c.S, d, l.stage) + ' | ครบกำหนด ' + thDay_(l.due, l.due > today ? { wd: 'short' } : null) + (d.resp ? ' | ' + d.resp : ''), baht_(l.left) + ' บาท', chip(l));
     };
     body += mSec_('งวดเงิน', 'รวม ' + baht_(P.total) + ' บาท');
     body += mSub_('เลยกำหนด') + (P.late.length ? list(P.late, (e) => payRow(e, (l) => mChip_('เลยกำหนด ' + l.lateDays + ' วัน', MC.bad, MC.badBg))) : mNone_('ไม่มี'));
     body += mSub_('ครบกำหนดวันนี้') + (P.today.length ? list(P.today, (e) => payRow(e, () => mChip_('ครบกำหนดวันนี้', MC.warn, MC.warnBg))) : mNone_('ไม่มี'));
     body += mSub_('ภายใน ' + cfg.pre + ' วัน') + (P.soon.length ? list(P.soon, (e) => payRow(e, (l) => mChip_('ถึงกำหนด ' + daysBetween_(today, l.due) + ' วัน', MC.warn, MC.warnBg))) : mNone_('ไม่มี'));
     text.push('งวดเงิน ' + n.pay + ' รายการ รวม ' + baht_(P.total) + ' บาท');
-    P.late.concat(P.today, P.soon).slice(0, LIST_MAX).forEach((e) => text.push('- ' + e.deal.client + ' · ' + payCode_(c.S, e.deal, e.line.stage) + ' · ครบกำหนด ' + thDay_(e.line.due) + ' · ' + baht_(e.line.left) + ' บาท'));
+    P.late.concat(P.today, P.soon).slice(0, LIST_MAX).forEach((e) => text.push('- ' + e.deal.client + ' | ' + payCode_(c.S, e.deal, e.line.stage) + ' | ครบกำหนด ' + thDay_(e.line.due) + ' | ' + baht_(e.line.left) + ' บาท'));
   }
   if (D.appt) {
     const A = D.appt;
     const apptRow = (e, late) => {
-      if (e.s) return mRow_(e.s.deal.client, go_(cfg, 'go=deal&id=' + encodeURIComponent(e.s.deal.id)), [stepName_(c.S, e.s.deal, e.s.stage).filter(Boolean).join(' '), e.s.deal.resp].filter(Boolean).join(' · '), 'ไม่ระบุเวลา', '');
+      if (e.s) return mRow_(e.s.deal.client, go_(cfg, 'go=deal&id=' + encodeURIComponent(e.s.deal.id)), [stepName_(c.S, e.s.deal, e.s.stage).filter(Boolean).join(' '), e.s.deal.resp].filter(Boolean).join(' | '), 'ไม่ระบุเวลา', '');
       const t = e.t;
-      return mRow_(t.title || 'นัดหมาย', go_(cfg, 'go=plan&d=' + t.date), [TASK_TH[t.type] || 'นัดหมาย', t.note, t.resp].filter(Boolean).join(' · '), late ? thDay_(t.date) + (t.time ? ' ' + t.time : '') : t.time || 'ไม่ระบุเวลา', late ? mChip_('เกินกำหนด ' + daysBetween_(t.date, today) + ' วัน', MC.bad, MC.badBg) : '');
+      return mRow_(t.title || 'นัดหมาย', go_(cfg, 'go=plan&d=' + t.date), [TASK_TH[t.type] || 'นัดหมาย', t.note, t.resp].filter(Boolean).join(' | '), late ? thDay_(t.date) + (t.time ? ' ' + t.time : '') : t.time || 'ไม่ระบุเวลา', late ? mChip_('เกินกำหนด ' + daysBetween_(t.date, today) + ' วัน', MC.bad, MC.badBg) : '');
     };
     body += mSec_('นัดหมาย', '');
-    body += mSub_('วันนี้ · ' + thDay_(today, { wd: 'short' })) + (A.today.length ? list(A.today, (e) => apptRow(e, false)) : mNone_('ไม่มีนัด'));
-    if (cfg.appt === 'today+1') body += mSub_('พรุ่งนี้ · ' + thDay_(ck.tomorrow, { wd: 'short' })) + (A.tomorrow.length ? list(A.tomorrow, (e) => apptRow(e, false)) : mNone_('ไม่มีนัด'));
+    body += mSub_('วันนี้ | ' + thDay_(today, { wd: 'short' })) + (A.today.length ? list(A.today, (e) => apptRow(e, false)) : mNone_('ไม่มีนัด'));
+    if (cfg.appt === 'today+1') body += mSub_('พรุ่งนี้ | ' + thDay_(ck.tomorrow, { wd: 'short' })) + (A.tomorrow.length ? list(A.tomorrow, (e) => apptRow(e, false)) : mNone_('ไม่มีนัด'));
     body += mSub_('เลยมาแล้ว ยังไม่ได้ทำ') + (A.late.length ? list(A.late, (e) => apptRow(e, true)) : mNone_('ไม่มี'));
     text.push('นัดหมาย ' + n.appt + ' รายการ');
-    A.today.concat(A.tomorrow, A.late).slice(0, LIST_MAX).forEach((e) => text.push('- ' + (e.s ? e.s.deal.client + ' · ' + stepName_(c.S, e.s.deal, e.s.stage)[0] + ' · ' + thDay_(e.s.d) : (e.t.title || 'นัดหมาย') + ' · ' + thDay_(e.t.date) + (e.t.time ? ' ' + e.t.time : ''))));
+    A.today.concat(A.tomorrow, A.late).slice(0, LIST_MAX).forEach((e) => text.push('- ' + (e.s ? e.s.deal.client + ' | ' + stepName_(c.S, e.s.deal, e.s.stage)[0] + ' | ' + thDay_(e.s.d) : (e.t.title || 'นัดหมาย') + ' | ' + thDay_(e.t.date) + (e.t.time ? ' ' + e.t.time : ''))));
   }
   body += mBtnRow_('เปิดเว็บ Sales Tracker', go_(cfg, '')).replace('padding:16px 28px 2px', 'padding:22px 28px 26px') || '<tr><td style="padding:0 0 22px"></td></tr>';
-  const foot = esc_('ส่งถึง ' + x.n + ' ทุกวันจันทร์–ศุกร์ ' + x.nf.t + ' · ' + scope + ' · วันไหนไม่มีเรื่องจะไม่ส่ง') + '<br>' + (cfg.site ? esc_('กดชื่อบริษัทเพื่อเปิดในเว็บ') + ' · ' : '') + mSettings_(cfg);
+  const foot = esc_('ส่งถึง ' + x.n + ' ทุกวันจันทร์–ศุกร์ ' + x.nf.t + ' | ' + scope + ' | วันไหนไม่มีเรื่องจะไม่ส่ง') + '<br>' + (cfg.site ? esc_('กดชื่อบริษัทเพื่อเปิดในเว็บ') + ' | ' : '') + mSettings_(cfg);
   const parts = [];
   if (n.qt) parts.push('รอตรวจ ' + n.qt);
   if (n.pay) parts.push('งวดเงิน ' + n.pay);
@@ -4566,8 +4566,8 @@ function digestMail_(c, x, D) {
   if (n.qt) pre.push('รอตรวจ ' + n.qt);
   if (D.pay && D.pay.late.length) pre.push('งวดเงินเลยกำหนด ' + D.pay.late.length);
   if (D.appt && D.appt.today.length) pre.push('นัดวันนี้ ' + D.appt.today.length);
-  const subj = 'สรุปวันนี้ ' + thDay_(today, { wd: 'short' }) + ': ' + parts.join(' · ');
-  const html = mShell_(cfg, (pre.length ? pre : parts).join(' · '), 'Sales Tracker · สรุปวันนี้', body, foot);
+  const subj = 'สรุปวันนี้ ' + thDay_(today, { wd: 'short' }) + ': ' + parts.join(' | ');
+  const html = mShell_(cfg, (pre.length ? pre : parts).join(' | '), 'Sales Tracker | สรุปวันนี้', body, foot);
   return msg_(cfg, x.nf.em, subj, html, [subj, ''].concat(text, ['', go_(cfg, '') ? 'เปิดเว็บ: ' + go_(cfg, '') : '']).join('\n'), '');
 }
 
@@ -4575,11 +4575,11 @@ function digestMail_(c, x, D) {
 function preMail_(c, x, t) {
   const cfg = c.cfg;
   const href = go_(cfg, 'go=plan&d=' + t.date);
-  const what = [TASK_TH[t.type] || 'นัดหมาย', t.note].filter(Boolean).join(' · ');
-  const body = mHead_('อีกประมาณ 1 ชั่วโมง', t.title || 'นัดหมาย', [esc_(t.time + ' น. · ' + what), esc_(t.resp ? 'ผู้รับผิดชอบ ' + t.resp : '')]) + mBtnRow_('เปิดแผนติดต่อ', href) + '<tr><td style="padding:0 0 22px"></td></tr>';
+  const what = [TASK_TH[t.type] || 'นัดหมาย', t.note].filter(Boolean).join(' | ');
+  const body = mHead_('อีกประมาณ 1 ชั่วโมง', t.title || 'นัดหมาย', [esc_(t.time + ' น. | ' + what), esc_(t.resp ? 'ผู้รับผิดชอบ ' + t.resp : '')]) + mBtnRow_('เปิดแผนติดต่อ', href) + '<tr><td style="padding:0 0 22px"></td></tr>';
   const foot = esc_('ส่งถึง ' + x.n + ' เพราะเปิด "เตือนอีกครั้งก่อนนัด 1 ชั่วโมง" ไว้') + '<br>' + mSettings_(cfg);
   const subj = 'อีกประมาณ 1 ชั่วโมง: ' + (t.title || 'นัดหมาย') + ' ' + t.time + ' น.';
-  return msg_(cfg, x.nf.em, subj, mShell_(cfg, subj, 'Sales Tracker · นัดหมาย', body, foot), [subj, what, href ? 'เปิดแผนติดต่อ: ' + href : ''].filter(Boolean).join('\n'), '');
+  return msg_(cfg, x.nf.em, subj, mShell_(cfg, subj, 'Sales Tracker | นัดหมาย', body, foot), [subj, what, href ? 'เปิดแผนติดต่อ: ' + href : ''].filter(Boolean).join('\n'), '');
 }
 
 /** The 6-digit code for a new address. */
@@ -4591,7 +4591,7 @@ function codeMail_(cfg, name, to, code) {
     mPara_(esc_('ถ้าไม่ได้ขอรหัสนี้ ไม่ต้องทำอะไร อีเมลนี้จะไม่ได้รับการแจ้งเตือน')) +
     '<tr><td style="padding:0 0 22px"></td></tr>';
   const subj = 'รหัสยืนยันอีเมล: ' + code;
-  return msg_(cfg, to, subj, mShell_(cfg, subj, 'Sales Tracker · ยืนยันอีเมล', body, esc_('ส่งถึงอีเมลที่เพิ่งใส่ไว้กับบัญชีของ ' + name)), [subj, 'ใส่รหัสนี้ใน "การแจ้งเตือนของฉัน" ภายใน 15 นาที', 'ถ้าไม่ได้ขอรหัสนี้ ไม่ต้องทำอะไร'].join('\n'), '');
+  return msg_(cfg, to, subj, mShell_(cfg, subj, 'Sales Tracker | ยืนยันอีเมล', body, esc_('ส่งถึงอีเมลที่เพิ่งใส่ไว้กับบัญชีของ ' + name)), [subj, 'ใส่รหัสนี้ใน "การแจ้งเตือนของฉัน" ภายใน 15 นาที', 'ถ้าไม่ได้ขอรหัสนี้ ไม่ต้องทำอะไร'].join('\n'), '');
 }
 
 function testMail_(cfg, name, to) {
@@ -4600,7 +4600,7 @@ function testMail_(cfg, name, to) {
     mPara_(esc_('ถ้าอีเมลนี้อยู่ในสแปมหรือโปรโมชัน ให้กด “ไม่ใช่สแปม” หรือย้ายไปกล่องจดหมายหลัก ฉบับต่อไปจะเข้ากล่องหลัก')) +
     mBtnRow_('เปิดเว็บ Sales Tracker', go_(cfg, '')) +
     '<tr><td style="padding:0 0 22px"></td></tr>';
-  return msg_(cfg, to, 'อีเมลทดสอบจาก Sales Tracker', mShell_(cfg, 'อีเมลทดสอบจาก Sales Tracker', 'Sales Tracker · ทดสอบ', body, mSettings_(cfg)), 'อีเมลทดสอบจาก Sales Tracker: ส่งถึง ' + name + ' ได้แล้ว', '');
+  return msg_(cfg, to, 'อีเมลทดสอบจาก Sales Tracker', mShell_(cfg, 'อีเมลทดสอบจาก Sales Tracker', 'Sales Tracker | ทดสอบ', body, mSettings_(cfg)), 'อีเมลทดสอบจาก Sales Tracker: ส่งถึง ' + name + ' ได้แล้ว', '');
 }
 
 // ------------------------------------------------------------------ attached documents (Google Drive)

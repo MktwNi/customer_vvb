@@ -21,9 +21,9 @@ export function dayItems(d: string, tasks: Task[], R: Round[], who: (t: Task) =>
   const rc = kept
     .filter((x) => x.date === d)
     .sort((a, b) => a.name.localeCompare(b.name, 'th') || a.id.localeCompare(b.id))
-    .map((x) => ({ k: 'rc-' + x.id, tm: 'ติดต่อใหม่', t: x.name, sub: `งานปี ${x.year} · ปิดแต่เก็บไว้ติดตาม`, tgo: false, deal: x.id }));
+    .map((x) => ({ k: 'rc-' + x.id, tm: 'ติดต่อใหม่', t: x.name, sub: `งานปี ${x.year} | ปิดแต่เก็บไว้ติดตาม`, tgo: false, deal: x.id }));
   const apps = tasks.filter((t) => t.date === d).sort((a, b) => (a.time || '99').localeCompare(b.time || '99'));
-  return [...tgo, ...rc, ...apps.map((t) => ({ k: t.id, tm: t.time || 'ทั้งวัน', t: who(t), sub: kind(t) + (t.done ? ' · ทำแล้ว' : ''), tgo: false }))];
+  return [...tgo, ...rc, ...apps.map((t) => ({ k: t.id, tm: t.time || 'ทั้งวัน', t: who(t), sub: kind(t) + (t.done ? ' | ทำแล้ว' : ''), tgo: false }))];
 }
 
 /** The days with a TGO round date (the calendar's second dot). */

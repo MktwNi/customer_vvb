@@ -26,7 +26,7 @@ export function taskInfo(e: ReturnType<typeof useApp>['engine'], t: Task) {
   const over = !t.done && t.date < today;
   return {
     title: c ? c.name : t.title,
-    meta: [ty[1], t.time, isoTh(t.date), t.pid && e.people[t.pid] ? 'กับ ' + e.people[t.pid].name : '', over ? 'เกินกำหนด' : ''].filter(Boolean).join(' · '),
+    meta: [ty[1], t.time, isoTh(t.date), t.pid && e.people[t.pid] ? 'กับ ' + e.people[t.pid].name : '', over ? 'เกินกำหนด' : ''].filter(Boolean).join(' | '),
     color: ty[2],
     tel: c && c.phone ? telHref(c.phone) : '',
     company: c,
@@ -209,7 +209,7 @@ export function Plan() {
     set({ calDay: d, calM: d.slice(0, 7) });
     setDayOn(true);
   };
-  /** "กรีนวัลเลย์ ฟู้ดส์" with its deal's service types, "รับชำระ PAY2 · 53,500 บาท" ("PAY" for a single installment) under it: opens the deal (the
+  /** "กรีนวัลเลย์ ฟู้ดส์" with its deal's service types, "รับชำระ PAY2 | 53,500 บาท" ("PAY" for a single installment) under it: opens the deal (the
    *  receipt is recorded there). It keeps its status look in both colour modes. In งานที่กำลังจะถึง (`when`) the
    *  name is 14px, as the appointments there: a short list under the day's 16px cards. */
   const payItem = (x: PayK, when?: boolean) => (
@@ -217,7 +217,7 @@ export function Plan() {
       {/* the customer's name is the title (as on an appointment); what is due under it */}
       <span className="pl-pay-t">
         <span className="pl-nm-row"><span className={'co-name' + (when ? ' dense' : '')}>{shortName(x.deal.client)}</span>{sees && <SvcChips ct={x.ct} />}</span>
-        <span className="t-sec">รับชำระ {x.line.code} · {fmtMoney(x.line.left || x.line.amt)} บาท</span>
+        <span className="t-sec">รับชำระ {x.line.code} | {fmtMoney(x.line.left || x.line.amt)} บาท</span>
       </span>
       <small>{x.line.lateDays ? `เลยกำหนด ${fmtN(x.line.lateDays)} วัน` : when ? isoTh(x.line.due) : x.line.due === today ? 'ครบกำหนดวันนี้' : `อีก ${fmtN(daysBetween(today, x.line.due))} วัน`}</small>
     </button>
@@ -228,7 +228,7 @@ export function Plan() {
   const taskChip = (x: TaskK) => {
     const ty = TT.find((k) => k[0] === x.t.type) || TT[0];
     return (
-      <span key={x.t.id} className={'pl-ev' + (x.t.done ? ' done' : '')} style={markVars(x.ck, x.types)} title={[x.full, mode === 'type' ? typeWords(x.types) : '', ty[1], x.t.time, x.t.done ? 'ทำแล้ว' : ''].filter(Boolean).join(' · ')}>
+      <span key={x.t.id} className={'pl-ev' + (x.t.done ? ' done' : '')} style={markVars(x.ck, x.types)} title={[x.full, mode === 'type' ? typeWords(x.types) : '', ty[1], x.t.time, x.t.done ? 'ทำแล้ว' : ''].filter(Boolean).join(' | ')}>
         {x.t.time && <span className="pl-ev-t">{x.t.time}</span>}
         <span className="pl-ev-n">{chipName(x.full)}</span>
       </span>
@@ -237,7 +237,7 @@ export function Plan() {
   /** A day's installment in its cell: outlined in its status colour (late: red) with the word รับเงิน, never
    *  in a customer or a type colour, so it does not read as an appointment. */
   const payChip = (x: PayK) => (
-    <span key={x.deal.id + x.line.stage} className={'pl-ev pay' + (x.line.lateDays ? ' late' : '')} title={`รับชำระ ${x.line.code} · ${shortName(x.deal.client)}${mode === 'type' ? ' · ' + typeWords(x.types) : ''} · ${fmtMoney(x.line.left || x.line.amt)} บาท${x.line.lateDays ? ` · เลยกำหนด ${fmtN(x.line.lateDays)} วัน` : ''}`}>
+    <span key={x.deal.id + x.line.stage} className={'pl-ev pay' + (x.line.lateDays ? ' late' : '')} title={`รับชำระ ${x.line.code} | ${shortName(x.deal.client)}${mode === 'type' ? ' | ' + typeWords(x.types) : ''} | ${fmtMoney(x.line.left || x.line.amt)} บาท${x.line.lateDays ? ` | เลยกำหนด ${fmtN(x.line.lateDays)} วัน` : ''}`}>
       <span className="pl-ev-k">รับเงิน</span>
       <span className="pl-ev-n">{chipName(x.deal.client)}</span>
     </span>
@@ -256,12 +256,12 @@ export function Plan() {
 
   return (
     <>
-      <PageHead title="แผนติดต่อ" sub={`นัดติดต่อบริษัทที่ติดตาม${sees ? 'และงานที่ยังเปิดใน Sales Tracker' : ''} · ${e.teamCfg ? 'แชร์กับทีม' : 'บันทึกในเครื่องนี้'} · สีแยกตาม${mode === 'type' ? 'ประเภทบริการ' : 'ลูกค้า'}`} />
+      <PageHead title="แผนติดต่อ" sub={`นัดติดต่อบริษัทที่ติดตาม${sees ? 'และงานที่ยังเปิดใน Sales Tracker' : ''} | ${e.teamCfg ? 'แชร์กับทีม' : 'บันทึกในเครื่องนี้'} | สีแยกตาม${mode === 'type' ? 'ประเภทบริการ' : 'ลูกค้า'}`} />
       <section className="pl-sum card" aria-label="สรุปงานที่นัดไว้">
         <div className="pl-sum-total">
           <span>งานค้างทั้งหมด</span>
           <b>{fmtN(open_.length)}</b>
-          <small>{open_.length ? `นัดไว้ ${fmtN(new Set(open_.map((t) => e.canonical(t.gid))).size)} บริษัท` : pickHere ? 'ยังไม่มีนัด · เลือกบริษัทด้านล่างแล้วกด นัด' : 'ยังไม่มีนัด'}</small>
+          <small>{open_.length ? `นัดไว้ ${fmtN(new Set(open_.map((t) => e.canonical(t.gid))).size)} บริษัท` : pickHere ? 'ยังไม่มีนัด | เลือกบริษัทด้านล่างแล้วกด นัด' : 'ยังไม่มีนัด'}</small>
         </div>
         <div className="pl-segs">
           {segs.map(([label, n, cls]) => (
@@ -330,13 +330,13 @@ export function Plan() {
             {mode === 'type' ? (
               <span className="pl-lg-h">
                 ประเภทบริการในเดือนนี้
-                <small>{tLegend.length ? `${fmtN(tLegendN)} นัด · กดชื่อประเภทเพื่อดูเฉพาะประเภทนั้น` : pickHere ? 'ยังไม่มีนัดในเดือนนี้ · เลือกบริษัทที่รายชื่อด้านล่างแล้วกด นัด' : 'ยังไม่มีนัดในเดือนนี้'}</small>
+                <small>{tLegend.length ? `${fmtN(tLegendN)} นัด | กดชื่อประเภทเพื่อดูเฉพาะประเภทนั้น` : pickHere ? 'ยังไม่มีนัดในเดือนนี้ | เลือกบริษัทที่รายชื่อด้านล่างแล้วกด นัด' : 'ยังไม่มีนัดในเดือนนี้'}</small>
                 {onlyT && <button className="lnk" onClick={() => set({ plOnlyT: '' })}>แสดงทุกประเภท</button>}
               </span>
             ) : (
               <span className="pl-lg-h">
                 ลูกค้าในเดือนนี้
-                <small>{legend.length ? `${fmtN(legend.length)} บริษัท · กดชื่อเพื่อดูเฉพาะรายนั้น` : pickHere ? 'ยังไม่มีนัดในเดือนนี้ · เลือกบริษัทที่รายชื่อด้านล่างแล้วกด นัด' : 'ยังไม่มีนัดในเดือนนี้'}</small>
+                <small>{legend.length ? `${fmtN(legend.length)} บริษัท | กดชื่อเพื่อดูเฉพาะรายนั้น` : pickHere ? 'ยังไม่มีนัดในเดือนนี้ | เลือกบริษัทที่รายชื่อด้านล่างแล้วกด นัด' : 'ยังไม่มีนัดในเดือนนี้'}</small>
                 {only && <button className="lnk" onClick={() => set({ plCust: '' })}>แสดงทุกบริษัท</button>}
               </span>
             )}
@@ -345,7 +345,7 @@ export function Plan() {
                 {mode === 'type' ? (
                   <div className="pl-lg-list">
                     {tLegend.map((it) => (
-                      <button key={it.id} className="pl-lg" aria-pressed={it.id === onlyT} style={typeVars(it.id)} onClick={() => set({ plOnlyT: it.id === onlyT ? '' : it.id })} title={`${svcType(it.id).n} · ${fmtN(it.n)} นัด · ${fmtN(it.cos)} บริษัทในเดือนนี้`}>
+                      <button key={it.id} className="pl-lg" aria-pressed={it.id === onlyT} style={typeVars(it.id)} onClick={() => set({ plOnlyT: it.id === onlyT ? '' : it.id })} title={`${svcType(it.id).n} | ${fmtN(it.n)} นัด | ${fmtN(it.cos)} บริษัทในเดือนนี้`}>
                         <i aria-hidden="true" />
                         {svcType(it.id).n}
                         <small>{fmtN(it.n)}</small>
@@ -355,7 +355,7 @@ export function Plan() {
                 ) : (
                   <div className="pl-lg-list">
                     {legend.map((it) => (
-                      <button key={it.ck} className="pl-lg" aria-pressed={it.ck === only} style={ccVars(it.ck)} onClick={() => set({ plCust: it.ck === only ? '' : it.ck })} title={`${it.name} · ${fmtN(it.n)} นัดในเดือนนี้`}>
+                      <button key={it.ck} className="pl-lg" aria-pressed={it.ck === only} style={ccVars(it.ck)} onClick={() => set({ plCust: it.ck === only ? '' : it.ck })} title={`${it.name} | ${fmtN(it.n)} นัดในเดือนนี้`}>
                         <i aria-hidden="true" />
                         {it.name}
                         <small>{fmtN(it.n)}</small>
@@ -366,7 +366,7 @@ export function Plan() {
                 {money && (
                   <span className="pl-lg-key">
                     <span className="pl-ev pay"><span className="pl-ev-k">รับเงิน</span></span>
-                    งวดที่ต้องรับเงิน · กรอบแดงหนาคือเลยกำหนด
+                    งวดที่ต้องรับเงิน | กรอบแดงหนาคือเลยกำหนด
                   </span>
                 )}
               </>
@@ -398,8 +398,8 @@ export function Plan() {
           <div className="pl-day-head">
             <span className="pl-day-dn">{+selISO.slice(8)}</span>
             <span className="pl-day-t">
-              <b>{(selISO === today ? 'วันนี้ · ' : '') + ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'][dow(selISO)] + ' ' + isoTh(selISO)}</b>
-              <span>{fmtN(dayT.length)} งาน{dayP.length ? ` · รับเงิน ${fmtN(dayP.length)} งวด` : ''}</span>
+              <b>{(selISO === today ? 'วันนี้ | ' : '') + ['วันอาทิตย์', 'วันจันทร์', 'วันอังคาร', 'วันพุธ', 'วันพฤหัสบดี', 'วันศุกร์', 'วันเสาร์'][dow(selISO)] + ' ' + isoTh(selISO)}</b>
+              <span>{fmtN(dayT.length)} งาน{dayP.length ? ` | รับเงิน ${fmtN(dayP.length)} งวด` : ''}</span>
             </span>
           </div>
           {only && (
@@ -416,7 +416,7 @@ export function Plan() {
               <button className="lnk" onClick={() => set({ plOnlyT: '' })}>แสดงทุกประเภท</button>
             </div>
           )}
-          {!dayT.length && !dayP.length && <span className="pl-empty">{pickHere ? 'ไม่มีงานในวันนี้ · เลือกวันอื่น หรือกด นัด ที่รายชื่อด้านล่าง' : 'ไม่มีงานในวันนี้ · เลือกวันอื่น'}</span>}
+          {!dayT.length && !dayP.length && <span className="pl-empty">{pickHere ? 'ไม่มีงานในวันนี้ | เลือกวันอื่น หรือกด นัด ที่รายชื่อด้านล่าง' : 'ไม่มีงานในวันนี้ | เลือกวันอื่น'}</span>}
           {dayP.map((x) => payItem(x))}
           {dayT.map(({ t, ck, ct, types }) => {
             const ti = taskInfo(e, t);
@@ -444,7 +444,7 @@ export function Plan() {
           })}
           </>) : (<>
           <div className="pl-day-head pl-up-head">
-            <span className="pl-day-t"><b>นัดที่กำลังจะถึง</b><span>{upRows.length ? `${fmtN(upRows.length)} รายการ · หน้า ${fmtN(upNow + 1)} จาก ${fmtN(upPages)}` : 'ยังไม่มีงานที่กำลังจะถึง'}</span></span>
+            <span className="pl-day-t"><b>นัดที่กำลังจะถึง</b><span>{upRows.length ? `${fmtN(upRows.length)} รายการ | หน้า ${fmtN(upNow + 1)} จาก ${fmtN(upPages)}` : 'ยังไม่มีงานที่กำลังจะถึง'}</span></span>
             {upPages > 1 && (
               <div className="pl-nav">
                 <button className="btn xs" aria-label="หน้าก่อน" disabled={upNow === 0} onClick={() => setUpPage(upNow - 1)}>ก่อนหน้า</button>
@@ -487,7 +487,7 @@ export function Plan() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <h3 className="card-t">รายชื่อที่ต้องติดต่อ</h3>
             {/* nothing to count over an empty list (its own words say why) */}
-            {tg.length > 0 && <span className="t-sec">{`${fmtN(tg.length)} บริษัท · ยังไม่มีแผน ${fmtN(unpl.length)}${unlinked ? ` · ยังไม่ได้เชื่อมบริษัท ${fmtN(unlinked)}` : ''}`}</span>}
+            {tg.length > 0 && <span className="t-sec">{`${fmtN(tg.length)} บริษัท | ยังไม่มีแผน ${fmtN(unpl.length)}${unlinked ? ` | ยังไม่ได้เชื่อมบริษัท ${fmtN(unlinked)}` : ''}`}</span>}
           </div>
           <div className="pl-tools">
             <Select variant="tool" prefix="รายการ" label="รายการ" value={src} onChange={(x) => set({ plFeed: x, picked: {}, plLim: 60 })} options={srcOpts} search={false} width={320} />
@@ -542,14 +542,14 @@ export function Plan() {
             const off = offers.get(r.key);
             // what is late, in words (the order already puts it first; the deal panel's words for a job)
             const warn = ot && ot.date < today ? 'นัดเกินกำหนด' : r.idle != null ? `ไม่ได้ติดต่อ ${fmtN(r.idle)} วัน` : '';
-            const meta = [c ? D.prov[c.prov] : j && j.deal.section ? 'หมวด ' + j.deal.section : '', r.owner].filter(Boolean).join(' · ');
+            const meta = [c ? D.prov[c.prov] : j && j.deal.section ? 'หมวด ' + j.deal.section : '', r.owner].filter(Boolean).join(' | ');
             const openDeal = () => j && set({ deal: j.deal.id });
             return (
               <Fragment key={r.key}>
               {i === 0 && offerShown > 0 && (
                 <div className="pl-band offer">
                   <h3>เสนอบริการ</h3>
-                  <span>{`${fmtN(offerN)} บริษัท · ส่งข้อเสนอทางอีเมลแล้ว รอติดต่อกลับ`}</span>
+                  <span>{`${fmtN(offerN)} บริษัท | ส่งข้อเสนอทางอีเมลแล้ว รอติดต่อกลับ`}</span>
                   {!ro && offerIds.length > 0 && (
                     <button onClick={pickOffers} className="lnk" style={{ fontSize: 13 }}>
                       {offerAllOn ? 'ยกเลิกเลือกทั้งหมดในหัวข้อนี้' : `เลือกทั้งหมดในหัวข้อนี้ ${fmtN(offerIds.length)} ราย`}
@@ -587,7 +587,7 @@ export function Plan() {
                     {/* where it comes from: followed, and/or its tracker job's next step (opens the job) */}
                     <span className="pl-src">
                       {r.watch && <span className="chip">ติดตาม</span>}
-                      {off && <span className="pl-off">{`อีเมล · ส่งเมื่อ ${dmTh(localDay(off.at))}`}</span>}
+                      {off && <span className="pl-off">{`อีเมล | ส่งเมื่อ ${dmTh(localDay(off.at))}`}</span>}
                       {j && <button type="button" className="chip pl-tag hv" onClick={openDeal} title="เปิดงานใน Sales Tracker">{jobTag(r.jobs, (d) => jobServices(e.sales, d))}</button>}
                       {/* a won job that still lacks a document (lib/wonDocs.ts): "ขาด N" until it has them all */}
                       {(() => {
@@ -609,7 +609,7 @@ export function Plan() {
                 )}
                 <span style={{ display: 'flex', justifyContent: 'flex-end' }}>
                   {!c ? (
-                    <button onClick={openDeal} className="lnk" title={e.can('edit.deal') ? 'เปิดงานใน Sales Tracker แล้วเชื่อมกับบริษัทในทะเบียนที่ “ข้อมูลติดต่อ · SOURCE / บริการ” จึงจะนัดได้' : 'เปิดงานใน Sales Tracker'}>เปิดงาน</button>
+                    <button onClick={openDeal} className="lnk" title={e.can('edit.deal') ? 'เปิดงานใน Sales Tracker แล้วเชื่อมกับบริษัทในทะเบียนที่ “ข้อมูลติดต่อ | SOURCE / บริการ” จึงจะนัดได้' : 'เปิดงานใน Sales Tracker'}>เปิดงาน</button>
                   ) : ro ? null : ot ? (
                     <button onClick={() => openSched({ taskId: ot.id, ids: [c.id] })} className="lnk" style={{ fontSize: 13 }}>นัดแล้ว {isoTh(ot.date)}</button>
                   ) : (
@@ -622,7 +622,7 @@ export function Plan() {
           })}
           {!tg.length && srcRows.length > 0 && (
             <span className="empty" style={{ padding: '16px 0' }}>
-              ไม่มีรายชื่อที่ตรงกับตัวกรอง · <button className="lnk" onClick={() => set({ plStage: '', plOwner: '', plTypes: [], picked: {} })}>ล้างตัวกรอง</button>
+              ไม่มีรายชื่อที่ตรงกับตัวกรอง | <button className="lnk" onClick={() => set({ plStage: '', plOwner: '', plTypes: [], picked: {} })}>ล้างตัวกรอง</button>
             </span>
           )}
           {!srcRows.length && (
@@ -630,10 +630,10 @@ export function Plan() {
               <b>ยังไม่มีรายชื่อที่ต้องติดต่อ</b>
               <span>
                 {src === 'watch'
-                  ? 'ยังไม่ได้ติดตามบริษัทไหน · กด ติดตาม ในหน้าบริษัท หรือเลือกบริษัทในหน้าค้นหา'
+                  ? 'ยังไม่ได้ติดตามบริษัทไหน | กด ติดตาม ในหน้าบริษัท หรือเลือกบริษัทในหน้าค้นหา'
                   : src === 'sales'
                     ? `ยังไม่มีงานที่ยังเปิดอยู่ใน Sales Tracker ปี ${year}`
-                    : `รายชื่อมาจากบริษัทที่ทีมติดตาม${sees ? ` และงานที่ยังเปิดอยู่ใน Sales Tracker ปี ${year}` : ''} · เลือกบริษัทในหน้าค้นหา แล้วกด ติดตาม${sees ? ' หรือ ส่งเข้า Sales Tracker' : ''}`}
+                    : `รายชื่อมาจากบริษัทที่ทีมติดตาม${sees ? ` และงานที่ยังเปิดอยู่ใน Sales Tracker ปี ${year}` : ''} | เลือกบริษัทในหน้าค้นหา แล้วกด ติดตาม${sees ? ' หรือ ส่งเข้า Sales Tracker' : ''}`}
               </span>
               <span className="pl-none-a">
                 <button className="lnk" onClick={() => go('search')}>หาบริษัทจากหน้าค้นหา</button>

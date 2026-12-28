@@ -55,7 +55,7 @@ function Seller({ o, canMoney, whole }: { o: BizOverview; canMoney: boolean; who
           {rest.slice(0, shown).map((p) => (
             <div key={p.name}><b>{p.name === NONE ? 'ยังไม่ระบุ' : p.name}</b><b className="num">{sum(p)}{canMoney ? '' : ' งาน'}</b><span>{jobs(p)}</span></div>
           ))}
-          {rest.length > shown && <span>และอีก {fmtN(next.length - shown)} คน{nobody.map((p) => ` · ยังไม่ระบุชื่อ ${fmtN(p.n)}\u00a0งาน`)}</span>}
+          {rest.length > shown && <span>และอีก {fmtN(next.length - shown)} คน{nobody.map((p) => ` | ยังไม่ระบุชื่อ ${fmtN(p.n)}\u00a0งาน`)}</span>}
         </div>
       )}
     </section>
@@ -105,7 +105,7 @@ function Results({ X, lost, canMoney, face, onOpen }: { X: BizSales; lost: numbe
   const decided = X.won + X.no, noResult = lost - X.no;
   const parts = [['won', 'ปิดได้', X.won], ['no', 'ไม่ได้งาน', lost], ['wait', 'รอผล', X.jobs - X.won - lost]] as const;
   // (the list's own head says that an amount is the money received; a Forecast says so itself)
-  const sub = (w: BizWin) => [w.at && dmTh(w.at), w.svc, canMoney && w.amt ? `${w.fc ? 'Forecast\u00a0' : ''}${baht(w.amt)}` : w.who].filter(Boolean).join(' · ');
+  const sub = (w: BizWin) => [w.at && dmTh(w.at), w.svc, canMoney && w.amt ? `${w.fc ? 'Forecast\u00a0' : ''}${baht(w.amt)}` : w.who].filter(Boolean).join(' | ');
   return (
     <section className="card bz-box bz-res" aria-labelledby="bz-b-res">
       <h3 id="bz-b-res">ผลการขาย</h3>

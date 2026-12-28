@@ -63,7 +63,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
     return (
       <button key={x.id} type="button" className="rl-ri" data-role={x.id} aria-current={sel === x.id} onClick={() => pick(x.id)}>
         <b>{x.n}</b>
-        <span>{n} คน{x.id === 'admin' ? ' · ล็อกไว้ ทำได้ทุกอย่าง' : ''}</span>
+        <span>{n} คน{x.id === 'admin' ? ' | ล็อกไว้ ทำได้ทุกอย่าง' : ''}</span>
       </button>
     );
   };
@@ -71,7 +71,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
     <>
       {!dir.v4 && (
         <p className="rl-old">
-          ตอนนี้แสดงบทบาทตั้งต้นตามที่ใช้อยู่ · สร้างหรือแก้บทบาทได้หลังผู้ดูแลระบบอัปเดตสคริปต์ของทีม (Code.gs) แล้ว Deploy เวอร์ชันใหม่ (ดูคู่มือ หัวข้อบทบาทและสิทธิ์)
+          ตอนนี้แสดงบทบาทตั้งต้นตามที่ใช้อยู่ | สร้างหรือแก้บทบาทได้หลังผู้ดูแลระบบอัปเดตสคริปต์ของทีม (Code.gs) แล้ว Deploy เวอร์ชันใหม่ (ดูคู่มือ หัวข้อบทบาทและสิทธิ์)
         </p>
       )}
       <div className="rl-roles">
@@ -98,7 +98,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
             <div className="rl-ed-h">
               <div>
                 <h3 id="rl-ed-h">{r.n}</h3>
-                <p>{r.builtin ? 'บทบาทตั้งต้น' : 'บทบาทที่สร้างเอง'}{r.id === 'admin' ? ' · ล็อกไว้ ทำได้ทุกอย่างเสมอ' : ''} · {peopleLine(dir, r.id)}</p>
+                <p>{r.builtin ? 'บทบาทตั้งต้น' : 'บทบาทที่สร้างเอง'}{r.id === 'admin' ? ' | ล็อกไว้ ทำได้ทุกอย่างเสมอ' : ''} | {peopleLine(dir, r.id)}</p>
               </div>
               {dir.v4 && (
                 <div className="rl-ed-acts">
@@ -113,7 +113,7 @@ export function Roles({ dir, reload, lost }: { dir: TeamDir; reload: () => Promi
             {dirty && (
               <div className="rl-save">
                 <span className="rl-save-t" role="status">
-                  <SaveWords from={r.c} to={edit.c} /> · มีผลกับ{membersOf(dir, r.id).length ? ' ' + membersOf(dir, r.id).map((u) => u.name).join(', ') : 'ผู้ใช้บทบาทนี้'} ภายใน 1 นาทีหลังบันทึก
+                  <SaveWords from={r.c} to={edit.c} /> | มีผลกับ{membersOf(dir, r.id).length ? ' ' + membersOf(dir, r.id).map((u) => u.name).join(', ') : 'ผู้ใช้บทบาทนี้'} ภายใน 1 นาทีหลังบันทึก
                 </span>
                 <button type="button" className="quiet" disabled={busy} onClick={() => setDraft(null)}>ยกเลิก</button>
                 <button type="button" className="btn pri" disabled={busy} onClick={save}>
@@ -160,7 +160,7 @@ function SaveWords({ from, to }: { from: CapSet; to: CapSet }) {
       แก้แล้ว {n} รายการ:{' '}
       {[on.length ? `เปิด ${on.join(', ')}` : '', off.length ? `ปิด ${off.join(', ')}` : '', sc.length ? sc.join(', ') : ''].filter(Boolean).map((t, i) => (
         <span key={i}>
-          {i > 0 && ' · '}
+          {i > 0 && ' | '}
           <b>{t}</b>
         </span>
       ))}
@@ -241,7 +241,7 @@ function Matrix({ dir }: { dir: TeamDir }) {
       <div className="rl-ed-h">
         <div>
           <h3 id="rl-mx-h">เทียบทุกบทบาท</h3>
-          <p>กดชื่อบทบาททางซ้ายเพื่อแก้ไข · ผู้ดูแลระบบทำได้ทุกอย่างเสมอ</p>
+          <p>กดชื่อบทบาททางซ้ายเพื่อแก้ไข | ผู้ดูแลระบบทำได้ทุกอย่างเสมอ</p>
         </div>
       </div>
       {/* a wide table (many roles) scrolls inside the card: reachable by keyboard too */}

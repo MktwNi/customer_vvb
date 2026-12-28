@@ -329,7 +329,7 @@ describe('paid stages and ready to close', () => {
 
   it('the generic status line counts installments of a won deal with a plan', () => {
     const { s, d } = mk({ steps: YES, docs: [{ stage: 'PAY1', amount: 1 }], pays: { PAY1: { amt: 1 }, PAY2: { amt: 1 } } });
-    expect(trackerStatus(s, d, TODAY)).toBe('ได้งาน · รับแล้ว 1/2 งวด');
+    expect(trackerStatus(s, d, TODAY)).toBe('ได้งาน | รับแล้ว 1/2 งวด');
     delete s.pays['x/PAY1'];
     delete s.pays['x/PAY2'];
     expect(trackerStatus(s, d, TODAY)).toBe('ได้งาน');

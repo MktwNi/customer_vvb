@@ -312,7 +312,7 @@ describe('ดูคอร์สอบรม given or taken away while the app is
 describe('ดูงานที่ปรึกษา (cs.view), hidden by the script the same way', () => {
   it('given: the projects arrive while the app is open; taken away, they go', async () => {
     const { L } = await lead();
-    const p = L.e.addProject({ name: 'บริษัท ข · CFO', client: 'บริษัท ข จำกัด', gid: null, deal: '', owner: 'หมิว', tpl: 'cfo', start: '2026-12-14', budget: 120000 })!;
+    const p = L.e.addProject({ name: 'บริษัท ข | CFO', client: 'บริษัท ข จำกัด', gid: null, deal: '', owner: 'หมิว', tpl: 'cfo', start: '2026-12-14', budget: 120000 })!;
     await settle(L);
     const S = await member(L, 'aek');
     expect(S.e.projects()).toEqual([]);

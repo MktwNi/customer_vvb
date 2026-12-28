@@ -534,7 +534,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
           <div className="fval-line">
             {sel.length ? (
               <>
-                เลือกแล้ว {fmtN(sel.length)} ·{' '}
+                เลือกแล้ว {fmtN(sel.length)} |{' '}
                 <button
                   type="button"
                   className="quiet"

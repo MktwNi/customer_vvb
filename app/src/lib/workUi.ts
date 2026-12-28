@@ -21,13 +21,13 @@ export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?
 export const workCardRows = (s: SalesState, F: SalesFilter, today: string): Deal[] =>
   filterDeals(s, { ...F, quick: '', pay: undefined, date: F.date ? { ...F.date, basis: 'closed' } : null }, today);
 /** Its small line: what it counts, in the period picked (`q` a quarter picked, else `ranged` any range). */
-export const workCardSub = (q: number, ranged: boolean) => `ได้งานและ${q ? `ปิดในไตรมาส ${q}` : ranged ? 'ปิดในช่วงนี้' : 'ปิดงานแล้ว'} · ไม่นับซ้ำ`;
+export const workCardSub = (q: number, ranged: boolean) => `ได้งานและ${q ? `ปิดในไตรมาส ${q}` : ranged ? 'ปิดในช่วงนี้' : 'ปิดงานแล้ว'} | ไม่นับซ้ำ`;
 
-/** A line in pieces: [words, the figure (bold), unit], read joined with " · ". */
+/** A line in pieces: [words, the figure (bold), unit], read joined with " | ". */
 export type LinePart = [string, string, string];
-export const lineText = (parts: LinePart[]) => parts.map((p) => p.join('')).join(' · ');
+export const lineText = (parts: LinePart[]) => parts.map((p) => p.join('')).join(' | ');
 /**
- * The ปิดงาน tab's line: "ปิดแล้ว 6 งาน · ทำงานให้ 13 บริษัท · Forecast 1,725,000 · Actual 1,515,000" (a joint
+ * The ปิดงาน tab's line: "ปิดแล้ว 6 งาน | ทำงานให้ 13 บริษัท | Forecast 1,725,000 | Actual 1,515,000" (a joint
  * quotation one job, its companies each a company worked for; `money` the list's moneySum, null without
  * ดูยอดเงิน).
  */
@@ -52,13 +52,13 @@ export function closedMeta(t: Pick<WorkTally, 'joint' | 'lost' | 'noResult'>, fi
     'เปิดกลับได้',
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(' | ');
 }
 /** The ปิดงาน export's menu line (its two count columns sum to these). */
-export const closedExportSub = (t: Pick<WorkTally, 'jobs' | 'worked'>) => `${fmtN(t.jobs)} งาน · ทำงานให้ ${fmtN(t.worked)} บริษัท · ตามตัวกรองของแท็บนี้`;
+export const closedExportSub = (t: Pick<WorkTally, 'jobs' | 'worked'>) => `${fmtN(t.jobs)} งาน | ทำงานให้ ${fmtN(t.worked)} บริษัท | ตามตัวกรองของแท็บนี้`;
 
 /**
- * The closing dialog's count, under its companies: "ปิดแล้วนับเป็น 1 งาน · ทำงานให้ N บริษัท" (`worked`: the
+ * The closing dialog's count, under its companies: "ปิดแล้วนับเป็น 1 งาน | ทำงานให้ N บริษัท" (`worked`: the
  * companies of the quotation once closed, lib/joint closedJoint), then what closing records: the payer's result
  * (`fill`) for the `filled` companies without one, or, while the payer has none, that the `waiting` companies
  * count once it is recorded (the payer's result saved after the closing reaches them, engine.setStep).
@@ -66,7 +66,7 @@ export const closedExportSub = (t: Pick<WorkTally, 'jobs' | 'worked'>) => `${fmt
 export function jointCloseCount(o: { worked: number; fill: 'YES' | 'NO' | ''; filled: number; waiting: number; payer: string }): { count: string; more: string[] } {
   const word = o.fill === 'YES' ? 'ได้งาน' : 'ไม่ได้งาน';
   return {
-    count: `ปิดแล้วนับเป็น 1 งาน · ทำงานให้ ${fmtN(o.worked)} บริษัท`,
+    count: `ปิดแล้วนับเป็น 1 งาน | ทำงานให้ ${fmtN(o.worked)} บริษัท`,
     more: [
       o.fill && o.filled ? `บริษัทที่ยังไม่มีผลจะบันทึกเป็น “${word}” ตามผลของ ${o.payer}` : '',
       !o.fill && o.waiting ? `บริษัทที่ยังไม่มีผลจะนับเป็นบริษัทที่ทำงานให้เมื่อบันทึกผลของ ${o.payer}` : '',

@@ -16,7 +16,7 @@ import { SECTIONS, tabsOf, useOpenSection } from './Sections';
 import { crossFade } from './motion';
 
 /** What the logo says to a screen reader where it leads to หน้าแรก (the top bar's logo and name, the drawer's head). */
-export const HOME_LABEL = 'Global Carbon Corporation · ไปหน้าแรก';
+export const HOME_LABEL = 'Global Carbon Corporation | ไปหน้าแรก';
 /** What each system says under the company's name (the top bar's logo, the phone drawer's head): the module that is open
  *  (owner, Dec 8 2569: "ปรับให้เป็นไปตาม Module นั้น ๆ"; the customer system is ระบบการจัดการลูกค้า). การเงินรวม opens from
  *  หน้าแรก's frame but is its own module. */
@@ -24,7 +24,7 @@ const SYS_NAME: Record<SysKey, string> = { portal: 'ระบบงาน GCC', 
 export const sysName = (sys: SysKey, tab: Tab) => (tab === 'money' ? 'การเงินรวม' : SYS_NAME[sys]);
 /** The browser tab's name: the module open, then the company (owner, Dec 8 2569: "ชื่อแถบยังเป็นฐานข้อมูลลูกค้าอยู่");
  *  before signing in, the company's systems (index.html says the same while the app loads). UAT says so first. */
-export const docTitle = (sys: SysKey, tab: Tab, signIn = false) => (UAT ? 'UAT · ' : '') + (signIn ? SYS_NAME.portal : sysName(sys, tab)) + ' · Global Carbon Corporation';
+export const docTitle = (sys: SysKey, tab: Tab, signIn = false) => (UAT ? 'UAT | ' : '') + (signIn ? SYS_NAME.portal : sysName(sys, tab)) + ' | Global Carbon Corporation';
 
 /** `cap`: shown only to an account holding it (lib/caps.ts); `accounts`: only in a team that signs in
  *  with accounts. The registry's pages (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) are public data: always there. */
@@ -140,7 +140,7 @@ export function useDataLine() {
   const { engine: e } = useApp();
   if (!e.ready) return 'กำลังโหลด…';
   const src = e.base.source === 'upload' ? `ไฟล์ที่อัปโหลด ${e.base.fileName || ''}` : 'ไฟล์ข้อมูลต้นฉบับของเว็บ';
-  return `ข้อมูล ณ ${isoTh(e.base.asOf)} · ${src} · ${fmtN(e.B.companies.length)} บริษัท · ${fmtN(e.B.certs.length)} ใบรับรอง CFO`;
+  return `ข้อมูล ณ ${isoTh(e.base.asOf)} | ${src} | ${fmtN(e.B.companies.length)} บริษัท | ${fmtN(e.B.certs.length)} ใบรับรอง CFO`;
 }
 
 /**

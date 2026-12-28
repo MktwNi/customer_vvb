@@ -138,7 +138,7 @@ export function Track() {
       {/* the CFO overview in one block: its filter line stays under the top only while the overview is in view */}
       <section className="tr-ov" aria-label="ใบรับรอง CFO ที่ต้องติดตาม">
       <div className="tr-ovh">
-        <SectionHead title="ใบรับรอง CFO ที่ต้องติดตาม" sub={`${fmtN(ob.count)} ใบรับรอง · สถานะ ณ ${isoTh(e.ref)}`} />
+        <SectionHead title="ใบรับรอง CFO ที่ต้องติดตาม" sub={`${fmtN(ob.count)} ใบรับรอง | สถานะ ณ ${isoTh(e.ref)}`} />
       </div>
       <div className="tr-bar">
         {chips.map((c) => (
@@ -154,7 +154,7 @@ export function Track() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>หมดอายุใน 12 เดือนข้างหน้า</h2>
-            <span className="t-meta" style={{ fontSize: 13 }} title="คลิกที่เดือนเพื่อกรองภาพรวมใบรับรอง">{`${isoTh(e.ref)} ถึง ${isoTh(ob.endISO)} · สีเหลือง = ภายใน ${W} วัน`}</span>
+            <span className="t-meta" style={{ fontSize: 13 }} title="คลิกที่เดือนเพื่อกรองภาพรวมใบรับรอง">{`${isoTh(e.ref)} ถึง ${isoTh(ob.endISO)} | สีเหลือง = ภายใน ${W} วัน`}</span>
           </div>
           <div style={{ display: 'flex', gap: 28 }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'flex-end' }}>
@@ -188,7 +188,7 @@ export function Track() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {ob.nextUp.map((ct) => (
-              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span style={{ color: 'var(--warn)', fontSize: 14, ...tabular }}>{ct.days} วัน</span>} sub={`${ct.cert || '—'} · ${ct.provName}`} right={isoTh(ct.ex)} />
+              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span style={{ color: 'var(--warn)', fontSize: 14, ...tabular }}>{ct.days} วัน</span>} sub={`${ct.cert || '—'} | ${ct.provName}`} right={isoTh(ct.ex)} />
             ))}
             {!ob.soonN && <span className="empty" style={{ padding: '6px 0' }}>ไม่มีรายการที่จะหมดอายุภายใน {W} วัน</span>}
           </div>
@@ -200,9 +200,9 @@ export function Track() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
             {ob.recent.map((ct) => (
-              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span className="t-ok" style={{ fontSize: 13 }}>ใหม่</span>} sub={`${ct.cert || '—'} · ${ct.indName}`} right={isoTh(ct.ap)} />
+              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span className="t-ok" style={{ fontSize: 13 }}>ใหม่</span>} sub={`${ct.cert || '—'} | ${ct.indName}`} right={isoTh(ct.ap)} />
             ))}
-            {!ob.recentN && <span className="empty" style={{ padding: '6px 0' }}>ไม่มีใบที่อนุมัติใน 30 วันล่าสุด{ob.lastApText ? ` · ${ob.lastApText}` : ''}</span>}
+            {!ob.recentN && <span className="empty" style={{ padding: '6px 0' }}>ไม่มีใบที่อนุมัติใน 30 วันล่าสุด{ob.lastApText ? ` | ${ob.lastApText}` : ''}</span>}
           </div>
         </div>
       </section>
@@ -279,7 +279,7 @@ export function Track() {
       {/* secondary: lists worked out from public data, quieter than the companies followed */}
       <div className="tr-regh">
         <h2>เฝ้าดูจากทะเบียน (ข้อมูลสาธารณะ)</h2>
-        <span className="t-meta" style={{ fontSize: 13 }}>{`บริษัทที่เข้าเงื่อนไขในข้อมูล อบก. GI กรอ. และ SET · ใกล้หมดอายุ = ${W} วัน · นับหลังตัดข้อมูลซ้ำ`}</span>
+        <span className="t-meta" style={{ fontSize: 13 }}>{`บริษัทที่เข้าเงื่อนไขในข้อมูล อบก. GI กรอ. และ SET | ใกล้หมดอายุ = ${W} วัน | นับหลังตัดข้อมูลซ้ำ`}</span>
       </div>
       <RegWatch feeds={feeds} W={W} D={D} pickHint={pickHint} />
 
@@ -287,14 +287,14 @@ export function Track() {
       <details className="card tr-mon">
         <summary className="hv">
           <span className="card-t">เหตุการณ์จากการตรวจสถานะอัตโนมัติ</span>
-          <span className="t-meta" style={{ fontSize: 13 }}>{mon.last ? `${fmtN((mon.events || []).length)} รายการ · ตรวจล่าสุด ${dtTh(mon.last)}` : 'ยังไม่เคยตรวจ'}</span>
+          <span className="t-meta" style={{ fontSize: 13 }}>{mon.last ? `${fmtN((mon.events || []).length)} รายการ | ตรวจล่าสุด ${dtTh(mon.last)}` : 'ยังไม่เคยตรวจ'}</span>
         </summary>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: '0 22px 20px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
             <span className="t-sec">{e.monMsg || 'ตรวจเองทุก 10 นาทีที่เปิดเว็บค้างไว้ และเมื่อขึ้นวันใหม่'}</span>
             <button onClick={() => e.checkMonitor(true)} className="btn sm">ตรวจเดี๋ยวนี้</button>
           </div>
-          {!(mon.events || []).length && <span className="empty">ยังไม่มีเหตุการณ์ · จะบันทึกเมื่อสถานะบริษัทเปลี่ยน</span>}
+          {!(mon.events || []).length && <span className="empty">ยังไม่มีเหตุการณ์ | จะบันทึกเมื่อสถานะบริษัทเปลี่ยน</span>}
           <div style={{ display: 'flex', flexDirection: 'column', maxHeight: 360, overflow: 'auto' }}>
             {(mon.events || []).slice(0, 60).map((x, i) => {
               const c = e.company(x.id);
@@ -302,7 +302,7 @@ export function Track() {
               return (
                 <button key={i} onClick={() => c && open(c.id)} className="hv" style={{ cursor: 'pointer', textAlign: 'left', border: 0, borderTop: '1px solid var(--divider)', padding: '9px 8px', display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
                   <span className="co-name dense">{c ? c.name : String(x.id)}</span>
-                  <span className="t-meta">{`${tag} · ${c && c.cfoEx ? 'CFO หมดอายุ ' + isoTh(c.cfoEx) + ' · ' : ''}บันทึก ${dtTh(x.at)}`}</span>
+                  <span className="t-meta">{`${tag} | ${c && c.cfoEx ? 'CFO หมดอายุ ' + isoTh(c.cfoEx) + ' | ' : ''}บันทึก ${dtTh(x.at)}`}</span>
                 </button>
               );
             })}
@@ -389,7 +389,7 @@ function RegWatch({ feeds, W, D, pickHint }: { feeds: Feed[]; W: number; D: Dict
               {months.length > 0 && (
                 <div className="no-scrollbar" style={{ display: 'flex', gap: 6, overflowX: 'auto' }}>
                   {months.map(([ym, n]) => (
-                    <button key={ym} onClick={() => setF({ ym, feed: '', tgt: '', view: 'co', sort: 'invest' })} className="btn xs" style={{ flex: 'none' }}>{ymTh(ym)} · {fmtN(n)}</button>
+                    <button key={ym} onClick={() => setF({ ym, feed: '', tgt: '', view: 'co', sort: 'invest' })} className="btn xs" style={{ flex: 'none' }}>{ymTh(ym)} | {fmtN(n)}</button>
                   ))}
                 </div>
               )}

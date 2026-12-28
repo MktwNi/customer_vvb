@@ -185,8 +185,8 @@ export function unplanned<C extends PlanCo>(rows: readonly PlanRow<C>[]): C[] {
   return rows.flatMap((r) => (r.c && !hasPlan(r) ? [r.c] : []));
 }
 
-/** A job's tag: "Sales Tracker · ถัดไป FOLLOW ติดตามผล" (the tracker table's next-step words: "นัด 20
- *  ต.ค." for a planned step, the installment's state at a PAY stage); "Sales Tracker 2 งาน · …" when the
+/** A job's tag: "Sales Tracker | ถัดไป FOLLOW ติดตามผล" (the tracker table's next-step words: "นัด 20
+ *  ต.ค." for a planned step, the installment's state at a PAY stage); "Sales Tracker 2 งาน | …" when the
  *  company has more than one (the most urgent one is named). A number stays on the line of the word before
  *  it and of "วัน" after it (no-break spaces), so a narrow tag never ends a line on "ครั้งที่". */
 export function jobTag(jobs: readonly (Pick<PlanJob, 'next'> & { deal?: Pick<Deal, 'service'> })[], svcOf?: (d: Deal) => readonly string[]): string {
@@ -195,6 +195,6 @@ export function jobTag(jobs: readonly (Pick<PlanJob, 'next'> & { deal?: Pick<Dea
   // several jobs (a company's CFO and CFP of the year): the one named says its services ("CFP ถัดไป FOLLOW")
   const sv = jobs.length > 1 && jobs[0].deal ? svcText(svcOf ? svcOf(jobs[0].deal as Deal) : jobs[0].deal.service) : '';
   const what = ((sv ? sv + ' ' : '') + (n.stage ? `ถัดไป ${n.code || n.stage}${n.hint ? ' ' + n.hint : ''}` : n.hint)).replace(/ (?=\d)/g, NBSP).replace(/(\d) (?=วัน)/g, '$1' + NBSP);
-  return `Sales Tracker${jobs.length > 1 ? ` ${jobs.length} งาน` : ''}${what.trim() ? ' · ' + what : ''}`;
+  return `Sales Tracker${jobs.length > 1 ? ` ${jobs.length} งาน` : ''}${what.trim() ? ' | ' + what : ''}`;
 }
 const NBSP = '\u00a0';

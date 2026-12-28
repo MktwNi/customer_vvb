@@ -52,7 +52,7 @@ describe('dates', () => {
     expect(recontactDue('', TODAY)).toBe(false);
     expect(dueWords('2026-10-22', TODAY)).toBe('ถึงกำหนดแล้ว');
     expect(dueWords('2026-11-01', TODAY)).toBe('');
-    expect(keptLine('2027-10-22')).toBe('เก็บไว้ติดตาม · ติดต่อใหม่ 22 ต.ค. 2570');
+    expect(keptLine('2027-10-22')).toBe('เก็บไว้ติดตาม | ติดต่อใหม่ 22 ต.ค. 2570');
     expect(KEEP_LABEL).toBe('ปิดแต่เก็บไว้ติดตาม');
     expect(CYCLE_LABEL).toBe('เปิดรอบใหม่');
   });

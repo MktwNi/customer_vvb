@@ -17,7 +17,7 @@ const noop = () => undefined;
 describe('self check-in, on the attendee\'s phone', () => {
   it('step 1 of 3: the run, the day, the session, and one field (the phone number or e-mail they registered with)', () => {
     const html = render(passHash(r5, 1));
-    for (const s of ['GCC · คอร์สอบรม', r5.name, 'วันที่ 1', r5.venue, 'รอบเช้า', 'ขั้นที่ 1 จาก 3', 'ค้นหาชื่อ', 'ตรวจข้อมูล', 'รับเอกสาร', 'aria-current="step"',
+    for (const s of ['GCC | คอร์สอบรม', r5.name, 'วันที่ 1', r5.venue, 'รอบเช้า', 'ขั้นที่ 1 จาก 3', 'ค้นหาชื่อ', 'ตรวจข้อมูล', 'รับเอกสาร', 'aria-current="step"',
       'เช็กอินเข้าอบรม', 'เบอร์มือถือที่ใช้ลงทะเบียน', 'type="tel"', 'อีเมล', 'ถัดไป', 'ยังไม่ได้ลงทะเบียน', 'ลงทะเบียนหน้างาน'])
       expect(html, s).toContain(s);
     expect(html).toContain('080-000-0001'); // the sample number to try
@@ -67,7 +67,7 @@ describe('self check-in, on the attendee\'s phone', () => {
       mats: [{ t: 'สไลด์บรรยาย ฉบับ PDF', kind: 'slide', url: 'https://example.com/slides.pdf' }], later: [{ t: 'แบบประเมินหลังอบรม', kind: 'form' }],
     };
     const html = renderToStaticMarkup(<Done d={d} two time="09:00–16:00" />);
-    for (const s of ['เช็กอินแล้ว', 'นางสาว ตัวอย่าง หนึ่ง', 'รอบเช้า · เวลา 08:42 น.', 'โต๊ะ 3', 'ใบประกาศส่งไปที่', 's•••@example.com', 'เอกสารประกอบการบรรยาย',
+    for (const s of ['เช็กอินแล้ว', 'นางสาว ตัวอย่าง หนึ่ง', 'รอบเช้า | เวลา 08:42 น.', 'โต๊ะ 3', 'ใบประกาศส่งไปที่', 's•••@example.com', 'เอกสารประกอบการบรรยาย',
       'href="https://example.com/slides.pdf"', 'target="_blank"', 'rel="noopener noreferrer"', 'สไลด์', 'เปิด', 'ส่งทางอีเมลหลังจบอบรม', 'แบบประเมินหลังอบรม', 'สแกน QR เดิมอีกครั้งเพื่อเช็กอินรอบบ่าย'])
       expect(html, s).toContain(s);
     expect(html.match(/<a /g)).toHaveLength(1); // the later ones have no link

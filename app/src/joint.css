@@ -1,18 +1,13 @@
 /* Joint quotations (ใบเสนอราคาร่วม, package quotes item 7): the table's band and member rows (.jq-*), the
    create / members dialog (.jc-*), the panel (.jp-*), the closing dialog (.jx-*), the ปิดงาน list (.jq-c*),
    the phone card (.jm-*) and a member's own panel (.jq-mb). App tokens only; weights 400/500, sizes on the
-   scale. A light grey-blue band with a 3px tint edge says "these rows belong together"; nothing is coloured
-   for its own sake. */
+   scale. The payer's line leads and its companies stand a step in under it: that, and their grey shares, say
+   "these rows belong together" (no tinted box, no coloured edge: owner, Dec 2569, "มันดูเป็น ai เกินไป"). */
 
-/* ---------- the band in the tracker table (a row of 10 cells, like a deal's) ---------- */
-.jq-gap>td{height:10px;padding:0!important;border:0!important;background:transparent!important}
-.jq-band>*{height:60px;background:#F7F9FE;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.jq-band>:first-child{border-radius:var(--r-band) 0 0 0;box-shadow:inset 3px 0 0 var(--tint-line);border-left:1px solid var(--line)}
-.jq-band>:last-child{border-radius:0 var(--r-band) 0 0;border-right:1px solid var(--line)}
-.jq-band.folded>:first-child{border-radius:var(--r-band) 0 0 var(--r-band)}
-.jq-band.folded>:last-child{border-radius:0 var(--r-band) var(--r-band) 0}
-.jq-band .k-chev{text-align:center}
-.jq-band .sl-caret{margin-left:0}
+/* ---------- the payer's line in the tracker table (a row of 10 cells, like a deal's) ---------- */
+.jq-band>*{height:60px;border-top:1px solid var(--divider)}
+.sl-sec+.jq-band>*,.sl-gap+.jq-band>*{border-top-color:transparent}
+.jq-band .sl-caret{margin:0 auto}
 .jq-band.folded .sl-caret svg{transform:rotate(-90deg)}
 .jq-in{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0}
 /* the payer on top: .co-name dense gives it a company's type (no font shorthand here), cut short as a row's
@@ -28,43 +23,34 @@
 .jq-st small{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .jq-kdate{display:flex;flex-direction:column;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.45;white-space:nowrap}
 .jq-kdate small{font-size:var(--fs-meta);color:var(--muted)}
-/* the members under it: their own rows, with the band's edge down the left */
-.sl-row.jq-m>.k-chev{box-shadow:inset 3px 0 0 var(--tint-line)}
-.sl-row.jq-m>*{border-top-color:var(--divider)}
-.sl-row.jq-m.last>*{border-bottom:1px solid var(--line)}
-.sl-row.jq-m.last>:first-child{border-radius:0 0 0 var(--r-band)}
+/* its companies under it: their own rows, the names a step in (an open one stands in its own frame, its name over
+   its steps as any deal's) */
+.sl-row.jq-m:not(.og)>.k-name{padding-left:28px}
 .jq-sh b.share{font-weight:400;color:var(--muted)}
 .jq-sh small{color:var(--muted)}
 
-/* ---------- ปิดงาน: the band and its closed companies ---------- */
-.sl-ltable tr.jq-cband>*{background:#F7F9FE;border-top:1px solid var(--line);height:60px}
-.sl-ltable tr.jq-cband>:first-child{box-shadow:inset 3px 0 0 var(--tint-line);border-radius:var(--r-band) 0 0 0}
-.sl-ltable tr.jq-cband>:last-child{border-radius:0 var(--r-band) 0 0}
-.sl-ltable tr.jq-cm>:first-child{box-shadow:inset 3px 0 0 var(--tint-line);padding-left:20px}
-.sl-ltable tr.jq-cm.last>*{border-bottom:1px solid var(--line)}
-.sl-ltable tr.jq-cm.last>:first-child{border-radius:0 0 0 var(--r-band)}
+/* ---------- ปิดงาน: the payer's line and its closed companies, a step in ---------- */
+.sl-ltable tr.jq-cband>*{height:60px}
+.sl-ltable tr.jq-cm>:first-child{padding-left:28px}
 .sl-ltable tr.jq-cm .sl-mn b.share{font-weight:400;color:var(--muted)}
 .jq-res{font-size:var(--fs-sec);color:var(--ink-2)}
 /* (the payer's name wraps here as the list's company names do) */
 .sl-ltable tr.jq-cband .jq-nm{white-space:normal}
-/* on a phone (mockups m6 / m6b; index.css lays the rows out in two lines): the band is a head of two lines
-   (its name across, then its results and the Forecast), its tint and edge on the row; its companies keep the
-   edge down the left. The desktop's per-cell tint, edge and corners are undone. In a list below 860px, as
-   index.css. */
+/* on a phone (mockups m6 / m6b; index.css lays the rows out in two lines): the payer's line is a head of two lines
+   (its name across, then its results and the Forecast), its companies a step in under it. In a list below 860px,
+   as index.css. */
 @container sl-list (max-width:860px){
-  .sl-ltable tbody tr.jq-cband{grid-template-areas:"n n" "r f";row-gap:8px;margin-top:6px;padding:12px 2px 12px 14px;background:#F7F9FE;border-top:1px solid var(--line);border-radius:var(--r-band) var(--r-band) 0 0;box-shadow:inset 3px 0 0 var(--tint-line)}
-  .sl-ltable tbody tr.jq-cband>*,.sl-ltable tbody tr.jq-cband>:first-child,.sl-ltable tbody tr.jq-cband>:last-child{height:auto;background:none;border:0;border-radius:0;box-shadow:none}
+  .sl-ltable tbody tr.jq-cband{grid-template-areas:"n n" "r f";row-gap:8px}
+  .sl-ltable tbody tr.jq-cband>*{height:auto}
   .sl-ltable tbody tr.jq-cband>td:nth-child(2){grid-area:r;align-self:center}
   .sl-ltable tbody tr.jq-cband>td:nth-child(3){grid-area:f}
   .sl-ltable tbody tr.jq-cband :is(.jq-nm,.jq-sub){white-space:normal}
-  .sl-ltable tbody tr.jq-cm{padding-left:20px;box-shadow:inset 3px 0 0 var(--tint-line)}
-  .sl-ltable tbody tr.jq-cm>:first-child{box-shadow:none;padding-left:0}
-  .sl-ltable tbody tr.jq-cm.last{margin-bottom:6px;border-bottom:1px solid var(--line);border-radius:0 0 0 var(--r-band)}
-  .sl-ltable tbody tr.jq-cm.last>*,.sl-ltable tbody tr.jq-cm.last>:first-child{border:0;border-radius:0}
+  .sl-ltable tbody tr.jq-cm{padding-left:22px}
+  .sl-ltable tbody tr.jq-cm>:first-child{padding-left:0}
 }
 
 /* ---------- a member's own panel: where it belongs ---------- */
-.jq-mb{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:8px 12px;border-radius:var(--r-inner);background:#F7F9FE;box-shadow:inset 3px 0 0 var(--tint-line);font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
+.jq-mb{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
 .jq-mb .lnk{font-size:var(--fs-sec)}
 /* a member's document that counts nowhere (kept under เอกสารอื่น, with "ย้ายไปใบเสนอราคาร่วม") */
 .sl-docc-n{margin:0;padding:0 14px 10px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
@@ -178,7 +164,7 @@
 @media (max-width:520px){.jx-r{grid-template-columns:minmax(0,1fr) 96px 88px}.jx-by{padding-left:14px}}
 
 /* ---------- a phone: one card per joint quotation ---------- */
-.jm{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card), inset 3px 0 0 var(--tint-line);padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.jm{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .jm-h{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 /* the payer (.co-name dense: a company's type), whole as a phone card's name is; the quotation under it */
 .jm-nm{cursor:pointer;border:0;padding:0;background:none;line-height:1.4;text-align:left;max-width:100%;overflow-wrap:anywhere}

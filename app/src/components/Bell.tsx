@@ -76,7 +76,7 @@ export function Bell() {
   };
   const n = r.count;
   const sc = scope === 'team' ? 'งานของทั้งทีม' : 'งานที่ฉันรับผิดชอบ';
-  const foot = [mailLine(e), narrow ? '' : sc].filter(Boolean).join(' · ') || sc;
+  const foot = [mailLine(e), narrow ? '' : sc].filter(Boolean).join(' | ') || sc;
   return (
     <div className="nf">
       <button

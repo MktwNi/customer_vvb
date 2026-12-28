@@ -167,9 +167,9 @@ describe("a company's types, from the Services of its tracker jobs", () => {
     deal(s2, 'now', { gid: 20, service: [] });
     const ct = typesOf(map(s2), ck(20));
     expect(ct).toMatchObject({ types: ['con', 'tvr'], from: 'other', year: '2568' });
-    expect(chipTitle('tvr', ct)).toBe('ประเภทบริการ T-VER · จาก Services T-VER ของงานปี 2568');
-    expect(chipTitle('cfo', typesOf(map(s), ck(10)))).toBe('ประเภทบริการ CFO · คาร์บอนฟุตพริ้นท์องค์กร');
-    expect(chipTitle('none')).toBe('ประเภทบริการ · ยังไม่ระบุประเภท · ยังไม่มีงานใน Sales Tracker หรืองานยังไม่ได้เลือก Services');
+    expect(chipTitle('tvr', ct)).toBe('ประเภทบริการ T-VER | จาก Services T-VER ของงานปี 2568');
+    expect(chipTitle('cfo', typesOf(map(s), ck(10)))).toBe('ประเภทบริการ CFO | คาร์บอนฟุตพริ้นท์องค์กร');
+    expect(chipTitle('none')).toBe('ประเภทบริการ | ยังไม่ระบุประเภท | ยังไม่มีงานใน Sales Tracker หรืองานยังไม่ได้เลือก Services');
   });
   it('a client not linked to the register has the types of its jobs, by its name', () => {
     const s = emptySales();
