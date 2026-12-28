@@ -125,7 +125,7 @@ describe('team mode: the daily file', () => {
     const V = await member(L, 'vee', 'วี', 'viewer');
     expect(await V.e.applyTgoFile(FILE)).toMatchObject({ ok: false, msg: 'บัญชีนี้นำเข้าข้อมูลไม่ได้ ดูตัวอย่างได้เท่านั้น' });
     expect(V.e.teamPendingN).toBe(0);
-    expect(await A.e.applyTgoFile(FILE)).toMatchObject({ ok: true, msg: 'บันทึกแล้ว ใบรับรองใหม่เข้าระบบ 2 ใบ · รอตรวจ 1 ใบ · เพิ่มข้อมูลติดต่อ 1 บริษัท' });
+    expect(await A.e.applyTgoFile(FILE)).toMatchObject({ ok: true, msg: 'บันทึกแล้ว ใบรับรองใหม่เข้าระบบ 2 ใบ | รอตรวจ 1 ใบ | เพิ่มข้อมูลติดต่อ 1 บริษัท' });
     expect(A.e.teamPendingN).toBe(0);
     await settle(L, V);
     for (const t of [L, V]) {

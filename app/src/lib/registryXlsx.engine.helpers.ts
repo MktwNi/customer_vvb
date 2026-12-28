@@ -7,7 +7,7 @@ import { basename, join } from 'node:path';
 import { vi } from 'vitest';
 import { GccEngine } from './engine';
 import type { CertFields, CertLine } from './registryXlsx';
-import { FEED_URL, type FeedRow, type TgoRec } from './tgoSync';
+import type { TgoRec } from './tgoSync';
 import { memoryStore } from './storage';
 import type { Dataset, RoundRaw } from './types';
 
@@ -39,7 +39,7 @@ export function engine() {
  *  An import creates no company (R15), so a row of an unknown company goes to the review list instead. */
 const SYN_COS = [
   'บริษัท ทดสอบซ้ำ จำกัด', 'บริษัท พีเอ ทดสอบ จำกัด', 'บริษัท บี ทดสอบ จำกัด', 'บริษัท ทดสอบแข่ง จำกัด', 'บริษัท ซี ทดสอบ จำกัด',
-  'บริษัท ฟ ทดสอบ จำกัด', 'บริษัท ป้อนทีหลัง จำกัด', 'บริษัท ทดสอบย้อนกลับ จำกัด', 'บริษัท ทดสอบช่องว่าง จำกัด',
+  'บริษัท ฟ ทดสอบ จำกัด', 'บริษัท ทดสอบย้อนกลับ จำกัด', 'บริษัท ทดสอบช่องว่าง จำกัด',
   'บริษัท ก ทดสอบ จำกัด', 'บริษัท ข ทดสอบ จำกัด', 'บริษัท ABC จำกัด', 'บริษัท ย้ายไป จำกัด',
 ];
 function addCos(e: GccEngine) {
@@ -77,17 +77,6 @@ export const row = (f: CertFields, rowNo = 2): CertLine => ({ rowNo, f, errors: 
 export const counts = (e: GccEngine) => ({ certs: e.B.certs.length, cos: e.B.companies.length, tgo: e.tgoCerts.length, added: e.added.length, waiting: e.tgoRows('p').length });
 export const waitingCerts = (e: GccEngine) => e.tgoRows('p').map((r) => r.rec.cert).sort();
 
-/** The feed answers with these rows; every other address is a data file, as the beforeEach stub gives it. */
-export function feedServes(rows: FeedRow[]) {
-  vi.stubGlobal('fetch', async (u: string) => {
-    if (String(u).startsWith(FEED_URL)) return new Response(JSON.stringify({ ok: true, rows, webTotal: rows.length }));
-    return new Response(JSON.stringify(json(basename(String(u)))));
-  });
-}
-export const feedRow = (o: Partial<FeedRow>): FeedRow => ({
-  id: '', cert: '', act: 'การผลิต', org: '', branch: '', prov: 'ชลบุรี', addr: '', tambon: '', amphoe: '', changwat: '', zip: '', ind: '', size: '',
-  apBE: '01/02/2569', exBE: '31/01/2570', ap: '', ex: '', s1: null, s2: null, s3: null, fy: 'FY27', note: '', flags: '', ...o,
-});
 /** A certificate the team accepted from the queue: the record an approval leaves, with the company it went to. */
 export function accept(e: GccEngine, id: string, cert: string, s1: number) {
   const co = e.B.companies[0];

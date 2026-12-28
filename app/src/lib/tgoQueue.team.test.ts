@@ -1,9 +1,8 @@
 /**
  * The review queue shared by a team, through the real team script in the simulator (team-sync/Code.gs).
- * One sales account pulls the feed: the rows wait in the queue for everyone. A second browser sees them without
- * pulling; a viewer reads them but cannot change them (the engine and the script both refuse). The sales account
- * approves and rejects: the approved companies and certificates appear in every browser, a rejected row stays out
- * and is not pulled again.
+ * One account saves the daily TGO file: its new organisations wait in the queue for everyone. A viewer reads them but
+ * cannot change them (the engine and the script both refuse). The sales account approves and rejects: the approved
+ * companies and certificates appear in every browser, a rejected row stays out and a later file does not bring it back.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,13 +10,13 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
+import { listItem, queuePulled, saveDaily } from './tgoQueue.helpers';
 import { importNameKey, type CertFields } from './registryXlsx';
 import type { Role } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
 
 vi.setConfig({ testTimeout: 60000 });
 const URL = 'https://script.google.com/macros/s/a/exec';
-const FEED = 'https://script.google.com/macros/s/TEST/exec';
 const DATA = join(__dirname, '..', '..', '..', 'project', 'data');
 const json = (f: string) => JSON.parse(readFileSync(DATA + '/' + f, 'utf8'));
 const LS = new Map<string, Map<string, string>>();
@@ -31,8 +30,6 @@ vi.stubGlobal('localStorage', {
 const T0 = new Date('2026-10-26T03:00:00Z');
 const TODAY = '2026-10-26';
 let base: Dataset, R: RoundRaw[], sim: GasSim;
-let feedRows: unknown[] = [];
-let feedHits = 0;
 beforeAll(() => {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   vi.setSystemTime(T0);
@@ -41,10 +38,8 @@ beforeAll(() => {
   const ids = new Set(rows.map((r: unknown[]) => r[0]));
   base = { asOf: g.asOf, dicts: g.dicts, rows, cdicts: c.dicts, certs: c.rows.filter((r: unknown[]) => ids.has(r[0])), source: 'file' };
   R = json('rounds.json');
-  vi.stubGlobal('fetch', vi.fn(async () => {
-    feedHits++;
-    return new Response(JSON.stringify({ ok: true, rows: feedRows, webTotal: feedRows.length }));
-  }));
+  // a revert reads the web's own data files again; nothing else is asked for
+  vi.stubGlobal('fetch', async (u: string) => new Response(JSON.stringify(json(String(u).split('/').pop()!))));
 });
 afterAll(() => {
   vi.useRealTimers();
@@ -116,33 +111,27 @@ const onlyCo = (e: GccEngine) => {
 const F9 = { cert: 'SR-9', org: 'บริษัท รีวิว จำกัด', branch: '', act: '', addr: '', zip: '', prov: '', ind: '', size: '', ap: '2025-01-01', ex: '2027-01-01', fy: '', s1: 0.6, s2: null, s3: null, note: '', webId: '' };
 
 const ORG = 'บริษัท คิวทดสอบ จำกัด (สำนักงานใหญ่)';
-const feedRow = (o: Record<string, unknown>) => ({
-  id: '', cert: '', act: 'ผลิตอาหาร', org: ORG, branch: 'สำนักงานใหญ่', prov: 'กรุงเทพฯ', addr: '5 ซอย 1 บางกะปิ กรุงเทพฯ 10240', changwat: 'กรุงเทพฯ', zip: '10240',
-  ind: 'อาหาร', size: 'SME', apBE: '21/10/2569', exBE: '20/10/2570', ap: '', ex: '', fy: 'FY27', s1: '10%', s2: '20%', s3: '70%', note: '', flags: '', ...o,
-});
-const Q1 = feedRow({ id: '77001', cert: 'TGO CFO FY27-771' });
-const Q2 = feedRow({ id: '77,002', cert: 'TGO CFO FY27-772' }); // the same company, an id with a comma
-const Q3 = feedRow({ id: '77003', cert: 'TGO CFO FY27-773', org: 'บริษัท คิวอีกแห่ง จำกัด', addr: '9 ถนนพระราม 4 กรุงเทพฯ 10500' });
-const Q4 = feedRow({ id: '77004', cert: 'TGO CFO FY27-774', org: 'บริษัท คิวถูกปฏิเสธ จำกัด', addr: '3 ถนนรัชดา กรุงเทพฯ 10310' });
+const Q = {
+  act: 'ผลิตอาหาร', org: ORG, branch: 'สำนักงานใหญ่', prov: 'กรุงเทพฯ', addr: '5 ซอย 1 บางกะปิ กรุงเทพฯ 10240', changwat: 'กรุงเทพฯ', zip: '10240', ind: 'อาหาร', size: 'SME',
+  apBE: '21/10/2569', exBE: '20/10/2570', ap: '2026-10-21', ex: '2027-10-20', s1: 0.1, s2: 0.2, s3: 0.7,
+};
+const Q1 = listItem({ ...Q, id: '77001', cert: 'TGO CFO FY27-771' });
+const Q2 = listItem({ ...Q, id: '77002', cert: 'TGO CFO FY27-772' }); // the same company
+const Q3 = listItem({ ...Q, id: '77003', cert: 'TGO CFO FY27-773', org: 'บริษัท คิวอีกแห่ง จำกัด', addr: '9 ถนนพระราม 4 กรุงเทพฯ 10500' });
+const Q4 = listItem({ ...Q, id: '77004', cert: 'TGO CFO FY27-774', org: 'บริษัท คิวถูกปฏิเสธ จำกัด', addr: '3 ถนนรัชดา กรุงเทพฯ 10310' });
 
 describe('team mode: the review queue is one shared list', () => {
-  it('a teammate sees the pulled rows without pulling; a viewer reads but cannot approve; the approver makes the registry rows for everyone', async () => {
+  it('a file one account saves waits for everyone; a viewer reads but cannot save or approve; the approver makes the registry rows for everyone', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
     const V = await member(L, 'vee', 'วี', 'viewer');
-    for (const t of [L, A, V]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q1, Q2, Q3, Q4];
-    await L.e.runSync(false);
-    expect(L.e.sy.status).toBe('ready');
+    expect((await saveDaily(L.e, [Q1, Q2, Q3, Q4])).ok).toBe(true);
     expect(rids(L.e.tgoRows('p'))).toEqual(['77001', '77002', '77003', '77004']);
     await settle(L, A, V);
-    expect(feedHits).toBe(1); // A and V did not fetch the feed
     for (const t of [A, V]) expect(rids(t.e.tgoRows('p'))).toEqual(['77001', '77002', '77003', '77004']);
 
-    // a viewer cannot pull, approve or reject: the engine refuses before anything is sent
-    await V.e.runSync(false);
-    expect(V.e.sy.status).toBe('error');
-    expect(feedHits).toBe(1);
+    // a viewer cannot save a file, approve or reject: the engine refuses before anything is sent
+    expect((await saveDaily(V.e, [Q1])).ok).toBe(false);
     expect(V.e.approveTgo(['77001'])).toBe(0);
     expect(V.e.rejectTgo(['77004'])).toBe(0);
     expect(rids(V.e.tgoRows('p'))).toHaveLength(4);
@@ -166,8 +155,8 @@ describe('team mode: the review queue is one shared list', () => {
       expect(t.e.B.companies.some((c) => c.name === 'บริษัท คิวถูกปฏิเสธ จำกัด')).toBe(false);
     }
 
-    // a later pull by anyone does not bring back a rejected row
-    await L.e.runSync(false);
+    // a later file does not bring back a rejected row
+    await saveDaily(L.e, [Q1, Q2, Q3, Q4]);
     expect(rids(L.e.tgoRows('p'))).toEqual(['77003']);
     expect(rids(L.e.tgoRows('r'))).toEqual(['77004']);
     expect(V.e.rejectTgo(['77003'])).toBe(0);
@@ -178,17 +167,15 @@ describe('team mode: the review queue is one shared list', () => {
 const teamRows = (): unknown[][] => sim.sheet()?.rows ?? [];
 const LONG_ORG = 'บริษัท ทดสอบชื่อองค์กรที่ยาวมากๆ ยาวมากๆ ยาวมากๆ ยาวมากๆ จำกัด (มหาชน)';
 describe('team mode: a browser that has not synced cannot undo a teammate\'s decision', () => {
-  it('a pull by a browser behind the team keeps a rejection and an acceptance made since', async () => {
+  it('new rows from a browser behind the team keep a rejection and an acceptance made since', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q1, Q4];
-    await L.e.runSync(false);
+    queuePulled(L.e, [Q1, Q4]);
     expect(L.e.approveTgo(['77001'])).toBe(1);
     expect(L.e.rejectTgo(['77004'])).toBe(1);
     await settle(L); // the team holds a and r; A has not synced since before them
-    // A pulls the same feed: both certificates look new to it, but they are the team's decided rows
-    await A.e.runSync(false);
+    // A writes the same two: both look new to it, but they are the team's decided rows
+    queuePulled(A.e, [Q1, Q4]);
     await settle(A, L);
     for (const t of [L, A]) {
       expect(rids(t.e.tgoRows('a'))).toEqual(['77001']);
@@ -202,15 +189,12 @@ describe('team mode: a browser that has not synced cannot undo a teammate\'s dec
   it('filling in details on a stale waiting row does not put an accepted certificate back to waiting', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [{ ...Q1, addr: '', ind: '', size: '', zip: '', changwat: '' }];
-    await L.e.runSync(false);
+    queuePulled(L.e, [{ ...Q1, addr: '', ind: '', size: '', zip: '', changwat: '' }]);
     await settle(L, A); // A has the row without its details
     expect(rids(A.e.tgoRows('p'))).toEqual(['77001']);
     expect(L.e.approveTgo(['77001'])).toBe(1);
     await settle(L); // the team accepted it; A still shows it waiting
-    feedRows = [Q1]; // the feed now has the details: A fills them in on its stale copy
-    await A.e.runSync(false);
+    A.e.fillDetails([Q1]); // a file has the details: A fills them in on its stale copy
     await settle(A, L);
     for (const t of [L, A]) {
       expect(rids(t.e.tgoRows('a'))).toEqual(['77001']);
@@ -222,9 +206,7 @@ describe('team mode: a browser that has not synced cannot undo a teammate\'s dec
   it('a stale approval of a certificate the team rejected neither accepts it nor leaves a company', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q4];
-    await L.e.runSync(false);
+    queuePulled(L.e, [Q4]);
     await settle(L, A); // both browsers hold the waiting row
     expect(L.e.rejectTgo(['77004'])).toBe(1);
     await settle(L); // the team rejected it; A has not synced yet
@@ -241,14 +223,10 @@ describe('team mode: a browser that has not synced cannot undo a teammate\'s dec
   it('a certificate with no TGO id and a long organisation name reaches the team under a short key', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [feedRow({ id: '', cert: 'TGO CFO FY27-790', org: LONG_ORG, addr: '1 ถนนสีลม กรุงเทพฯ 10500' })];
     expect(encodeURIComponent(LONG_ORG.replace(/\s+/g, '').toUpperCase()).length).toBeGreaterThan(500);
-    const hits = feedHits;
-    await L.e.runSync(false);
+    queuePulled(L.e, [listItem({ ...Q, cert: 'TGO CFO FY27-790', org: LONG_ORG, addr: '1 ถนนสีลม กรุงเทพฯ 10500' })]);
     await settle(L, A);
-    expect(rids(A.e.tgoRows('p'))).toHaveLength(1); // A never fetched the feed: the row came from the team
-    expect(feedHits - hits).toBe(1);
+    expect(rids(A.e.tgoRows('p'))).toHaveLength(1);
     const keys = teamRows().map((r: unknown[]) => String(r[1])).filter((k: string) => k.indexOf('tgo/') === 0);
     expect(keys).toHaveLength(1);
     expect((keys[0] ?? '').length).toBeLessThan(40);
@@ -263,9 +241,7 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
   it('the script refuses a deletion of an accepted row from a browser that still sees it as waiting, and returns the row', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q1];
-    await L.e.runSync(false);
+    queuePulled(L.e, [Q1]);
     await settle(L, A); // A holds the row as waiting
     expect(L.e.approveTgo(['77001'])).toBe(1);
     await settle(L); // the team accepted it; A has not synced since
@@ -282,7 +258,6 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
   it('a revert of a sheet save keeps a row the team accepted since, and the result says so', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
     // the lead saves a sheet with a new certificate (typed web id 77101): it waits in the queue for the team
     const f: CertFields = {
       cert: 'TGO CFO FY27-781', org: onlyCo(L.e).name, branch: 'สำนักงานใหญ่', act: 'ผลิตอาหาร', addr: '1 ถนนทดสอบ กรุงเทพฯ 10110', zip: '10110',
@@ -294,13 +269,7 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
     expect(A.e.approveTgo(['77101'])).toBe(1);
     await settle(A); // the team accepted it; L has not synced since its save
     // L reverts its save: its copy still says waiting, so the script is asked to remove a row the team has accepted
-    const feedStub = globalThis.fetch;
-    vi.stubGlobal('fetch', vi.fn(async (u: string) => new Response(JSON.stringify(json(String(u).split('/').pop()!)))));
-    try {
-      await L.e.revertUpload();
-    } finally {
-      vi.stubGlobal('fetch', feedStub);
-    }
+    await L.e.revertUpload();
     expect(L.e.tgoRows('p')).toEqual([]);
     expect(rids(L.e.tgoRows('a'))).toEqual(['77101']);
     expect(L.e.B.certs.some((c) => c.cert === f.cert)).toBe(true);
@@ -317,7 +286,6 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
     const L2 = mk('L2');
     expect(await L2.e.teamOpen(URL)).toBe('accounts');
     await L2.e.teamLogin('lead', 'lead-pass-123', true);
-    for (const t of [L, L2]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
     await settle(L, L2);
     const f: CertFields = {
       cert: 'TGO CFO FY27-782', org: onlyCo(L.e).name, branch: 'สำนักงานใหญ่', act: 'ผลิตอาหาร', addr: '2 ถนนทดสอบ กรุงเทพฯ 10110', zip: '10110',
@@ -333,13 +301,7 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
     expect(rids(L2.e.tgoRows('p'))).toEqual(['77102']);
     expect(rids(L.e.tgoRows('p'))).toEqual(['77102']);
     // L2 reverts its save: the waiting row goes off this browser and the script stores the removal (it is not refused)
-    const feedStub = globalThis.fetch;
-    vi.stubGlobal('fetch', vi.fn(async (u: string) => new Response(JSON.stringify(json(String(u).split('/').pop()!)))));
-    try {
-      await L2.e.revertUpload();
-    } finally {
-      vi.stubGlobal('fetch', feedStub);
-    }
+    await L2.e.revertUpload();
     expect(L2.e.tgoRows('p')).toEqual([]);
     expect(L2.e.up.msg).toContain('ลบใบที่รอตรวจจากการบันทึกชีต 1 ใบ');
     expect(L2.e.up.msg).not.toContain('ลบจากทีมไม่ได้');
@@ -354,9 +316,7 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
   it('a stale second approval of a row the team accepted is refused, and the first decider\'s by, at and note stay', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q1];
-    await L.e.runSync(false);
+    queuePulled(L.e, [Q1]);
     await settle(L, A); // A holds the row as waiting
     expect(L.e.approveTgo(['77001'])).toBe(1);
     await settle(L); // the team accepted it: the lead's decision is the stored one
@@ -378,9 +338,7 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
   it('a resend of the same decision, unchanged, is still stored (a retry after a lost reply changes nothing)', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q1];
-    await L.e.runSync(false);
+    queuePulled(L.e, [Q1]);
     await settle(L, A);
     expect(L.e.approveTgo(['77001'])).toBe(1);
     await settle(L);
@@ -393,9 +351,7 @@ describe('team mode: a removal cannot take away a row the team decided', () => {
   it('a deletion that also carries a value is still a deletion: the script refuses it for an accepted row', async () => {
     const L = await lead();
     const A = await member(L, 'aek', 'เอก', 'sales');
-    for (const t of [L, A]) t.e.saveSync({ feed: FEED, freq: 'off', autoApply: false });
-    feedRows = [Q1];
-    await L.e.runSync(false);
+    queuePulled(L.e, [Q1]);
     await settle(L, A);
     expect(L.e.approveTgo(['77001'])).toBe(1);
     await settle(L);

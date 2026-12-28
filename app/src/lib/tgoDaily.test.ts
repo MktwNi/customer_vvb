@@ -133,7 +133,7 @@ describe('the daily run', () => {
 
   it('saves the file in its account\'s name, writes nothing else, and signs out', async () => {
     expect(await run()).toEqual({
-      ok: true, saved: true, msg: 'บันทึกแล้ว ใบรับรองใหม่เข้าระบบ 2 ใบ · รอตรวจ 1 ใบ · เพิ่มข้อมูลติดต่อ 2 บริษัท',
+      ok: true, saved: true, msg: 'บันทึกแล้ว ใบรับรองใหม่เข้าระบบ 2 ใบ | รอตรวจ 1 ใบ | เพิ่มข้อมูลติดต่อ 2 บริษัท',
       file: { pulled: '2026-12-25', rows: 23, skipped: 0 },
       plan: { known: 20, accept: { n: 2, names: [ONE, TWO] }, wait: { n: 1, names: [NEW] }, contacts: { n: 2, phone: 2, email: 1, web: 0, line: 1, fb: 0 }, doubt: { n: 0, names: [] } },
     });
@@ -149,7 +149,7 @@ describe('the daily run', () => {
 
   it('a dry run says what the file would bring and writes nothing', async () => {
     const r = await run({ dry: true });
-    expect(r).toMatchObject({ ok: true, saved: false, msg: 'ลองดูอย่างเดียว ยังไม่ได้บันทึก: ใบรับรองใหม่เข้าระบบ 2 ใบ · รอตรวจ 1 ใบ · เพิ่มข้อมูลติดต่อ 2 บริษัท', plan: { accept: { n: 2 }, wait: { n: 1 } } });
+    expect(r).toMatchObject({ ok: true, saved: false, msg: 'ลองดูอย่างเดียว ยังไม่ได้บันทึก: ใบรับรองใหม่เข้าระบบ 2 ใบ | รอตรวจ 1 ใบ | เพิ่มข้อมูลติดต่อ 2 บริษัท', plan: { accept: { n: 2 }, wait: { n: 1 } } });
     expect(wrote()).toEqual([]);
     expect(asked.at(-1)!.action).toBe('logout');
   });

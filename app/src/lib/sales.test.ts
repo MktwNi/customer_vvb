@@ -296,8 +296,8 @@ describe('Sales Tracker between two browsers (real Code.gs, real dataset)', () =
   it('imports the old tracker backup, links known companies, and re-importing never overwrites the team\'s edits', async () => {
     const [c] = cos().slice(5);
     // a name two different registry companies share is not linked to either
-    const dup = [...A.byNorm.keys()].find((k) => A.B.companies.filter((x) => norm(x.name) === k && x.ids.length === 1).length > 1);
-    const twin = dup && A.B.companies.find((x) => norm(x.name) === dup)!;
+    const seen = new Set<string>();
+    const twin = A.B.companies.filter((x) => x.ids.length === 1 && norm(x.name).length >= 3).find((x) => seen.has(norm(x.name)) || !seen.add(norm(x.name)));
     expect(twin).toBeTruthy(); // the real registry has such names
     const rows = [
       { type: 'section', name: 'งานเก่า' },

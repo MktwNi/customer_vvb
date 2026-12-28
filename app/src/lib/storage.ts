@@ -133,7 +133,6 @@ export const PREF = {
   ui: ns('gcc-ui'),
   me: ns('gcc-me'),
   monitor: ns('gcc-monitor'),
-  sync: ns('gcc-tgo-sync'),
   team: ns('gcc-team-sync'),
   /** Web-app link of the last connected team sheet (its unsent changes move to the next link). */
   teamLast: ns('gcc-team-last'),

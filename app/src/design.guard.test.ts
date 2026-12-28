@@ -155,10 +155,7 @@ const DOT = /\u00b7|\\u00b7|\\u\{b7\}|\\xb7|\\0{0,4}b7(?![0-9a-f])|&middot;|&#(?
 /** Where the dot is the thing itself: what is saved already is told by it. */
 const DOT_KEPT: Record<string, string> = {
   'lib/sep.ts': 'the dot of the saved texts, turned into a bar when shown',
-  'lib/registryXlsx.ts': 'reads the names in files the app wrote before the bar',
 };
-/** The files of the page อัปเดตข้อมูล, which PR 144 is rewriting (the bar comes with it): whoever merges second empties this. */
-const DOT_PENDING = ['tabs/Update.tsx', 'components/TgoFileCard.tsx', 'components/RegistryXlsx.tsx', 'components/TeamSync.tsx', 'lib/registryXlsx.ts', 'lib/tgoFile.ts'];
 const dotsIn = (rel: string, src: string) => src.split('\n').flatMap((l, i) => (l.match(DOT) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : []));
 
 /** What drew progress as a row of dashes: none of it comes back (owner, 28 Dec 2569: "ไม่เอาแบบนี้แล้ว … ที่เป็นขีด ๆ"). */
@@ -252,12 +249,12 @@ describe('design system guard', () => {
   });
   it('a bar between the items of a line, never the middle dot (owner, 28 Dec 2569)', () => {
     const all = everySrc(SRC).map((p) => ({ rel: relative(SRC, p).replace(/\\/g, '/'), src: readFileSync(p, 'utf8') }));
-    expect(all.filter((f) => !DOT_KEPT[f.rel] && !DOT_PENDING.includes(f.rel)).flatMap((f) => dotsIn(f.rel, f.src))).toEqual([]);
+    expect(all.filter((f) => !DOT_KEPT[f.rel]).flatMap((f) => dotsIn(f.rel, f.src))).toEqual([]);
     // the reader sees the dot however it is written
     for (const x of ["'a \u00b7 b'", "' \\u00b7 '", "'\\xB7'", "content:'\\00B7'", 'a &middot; b', 'a &#183; b']) expect(dotsIn('x', x), x).toHaveLength(1);
     expect(dotsIn('x', "'a | b' 0xb70 #1fb7a0 \\u00b2")).toEqual([]);
-    // both lists name files that are there, and the kept ones still need it
-    for (const k of [...Object.keys(DOT_KEPT), ...DOT_PENDING]) expect(all.some((f) => f.rel === k), k).toBe(true);
+    // the list names files that are there and still need it
+    for (const k of Object.keys(DOT_KEPT)) expect(all.some((f) => f.rel === k), k).toBe(true);
     for (const k of Object.keys(DOT_KEPT)) expect(dotsIn(k, all.find((f) => f.rel === k)!.src).length, k).toBeGreaterThan(0);
     // a status has a mark of its own (a dot, a tick): no bar before it, which would hang at the end of a line on a phone
     expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (/\|\s*<(?:Status|StatusMark)\b/.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);

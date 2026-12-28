@@ -66,7 +66,7 @@ describe('the saved result is the engine log list (R14, R19)', () => {
     ];
     const saved = await e.applyCertRowsReport(rows, 'report.xlsx', ['คอลัมน์แปลก']);
     expect(saved.msg).toMatch(/^บันทึกแล้ว: เข้ารอตรวจ 1 ใบ/);
-    expect(saved.msg).toContain('รอตรวจสอบ 1 ใบ');
+    expect(saved.msg).toContain('รอตรวจสอบจากไฟล์ชีต 1 ใบ');
     expect(saved.msg).toContain('ไม่มีการสร้างบริษัทใหม่');
     expect(saved.log.map((r) => [r.row, r.action])).toEqual([[2, 'queued'], [3, 'review']]);
     expect(saved.log[1]).toMatchObject({ reason: 'ไม่พบบริษัทในระบบ', cert: 'SYN-X-1' });
@@ -82,7 +82,7 @@ describe('the saved result is the engine log list (R14, R19)', () => {
     const rows = [line(fields({ cert: 'SYN-Q-2' }), 2, { gcc: gccCode(CO_ID) })];
     await e.applyCertRowsReport(rows, 'report.xlsx');
     const again = await e.applyCertRowsReport(rows, 'report.xlsx');
-    expect(again.msg).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(again.msg).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(again.log.map((r) => r.action)).toEqual(['already queued']);
     expect(e.certImports).toHaveLength(1);
   });
@@ -90,7 +90,7 @@ describe('the saved result is the engine log list (R14, R19)', () => {
   it('a viewer cannot save: the result says so and carries no list', async () => {
     const e = engine();
     vi.spyOn(e, 'can').mockReturnValue(false);
-    expect(await e.applyCertRowsReport([line(fields({ cert: 'SYN-V-1' }), 2)], 'v.xlsx')).toEqual({ msg: 'บัญชีของคุณไม่มีสิทธิ์นำเข้าข้อมูล', log: [] });
+    expect(await e.applyCertRowsReport([line(fields({ cert: 'SYN-V-1' }), 2)], 'v.xlsx')).toEqual({ ok: false, msg: 'บัญชีของคุณไม่มีสิทธิ์นำเข้าข้อมูล', log: [] });
     expect(e.certImports).toEqual([]);
   });
 });

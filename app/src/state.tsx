@@ -107,6 +107,8 @@ export interface UIState {
   reqInit: { k: 'role' | 'caps' } | null;
   /** ผู้ใช้และสิทธิ์: the section open (บัญชีผู้ใช้, บทบาทและสิทธิ์, คำขอสิทธิ์, การแจ้งเตือน). */
   usersSec: 'acc' | 'roles' | 'req' | 'notify';
+  /** อัปเดตข้อมูล: the part of the page to land on, opened (a link about it was pressed); '' once it has (tabs/Update.tsx). */
+  updAt: '' | 'team-sync' | 'team-names';
   /** The "session expired" sign-in was put aside (the team chip brings it back). */
   hideRelogin: boolean;
   /** The bell's list is open (top bar). */
@@ -160,7 +162,7 @@ const initial = (): UIState => {
     mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
     slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
-    person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', hideRelogin: false,
+    person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', updAt: '', hideRelogin: false,
     bell: false, qtCheck: null, qtSig: '', jqDlg: null, cycleDlg: null,
   };
 };

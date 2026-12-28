@@ -198,6 +198,8 @@ a.hm-tile,a.hm-tile:hover{text-decoration:none}
   .bbar-dot{position:absolute;top:-4px;right:6px;min-width:18px;height:18px;padding:0 5px;box-sizing:border-box;border-radius:var(--r-pill);background:var(--bad);color:#fff;font-size:var(--fs-meta);line-height:18px;text-align:center}
   .bbar-it:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
   .shell.has-bar .main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  /* what the keyboard goes to comes into view above the bar, not under it */
+  html:has(.shell.has-bar){scroll-padding-bottom:calc(72px + env(safe-area-inset-bottom))}
   .shell.has-bar .sl-live{bottom:calc(72px + env(safe-area-inset-bottom))}
   .shell.has-bar .uat-badge{bottom:calc(72px + env(safe-area-inset-bottom))}
 }

@@ -13,6 +13,7 @@ import { CCOLS, fixName } from './core';
 import { gccCode } from './format';
 import type { XCell, XSheet } from './xlsx';
 import { normOrg, provName } from './tgoSync';
+import { SAVED_SEP } from './sep';
 import { reviewIdOf } from './sheetReview';
 
 export const SHEET = 'ใบรับรอง CFO';
@@ -111,7 +112,7 @@ export const IMPORT_TAG = 'นำเข้าจากไฟล์ ';
 export const sheetNoteOf = (note: string): string => {
   const t = String(note || '').trim();
   const i = t.lastIndexOf(IMPORT_TAG);
-  if (i >= 0) return t.slice(0, i).replace(/ · $/, '').trim();
+  if (i >= 0) return t.slice(0, i).replace(new RegExp(SAVED_SEP + '$'), '').trim();
   return /^ดึงจาก/.test(t) ? '' : t;
 };
 const txtOf = (s: string) => s.replace(/\s+/g, ' ').trim();
@@ -125,7 +126,7 @@ const isKnownHead = (h: string) => {
 };
 
 /** Why a sheet row is not applied as an ordinary import row (the change report's messages). */
-export const TGO_EDIT_REFUSED = 'ใบนี้อยู่ในรายการ TGO แล้ว แก้จากไฟล์นี้ไม่ได้ ไม่บันทึกแถวนี้ · ใบที่ยังรอตรวจให้รับหรือไม่รับในรายการรอตรวจ TGO ก่อน ใบที่รับเข้าทะเบียนแล้วให้แจ้งผู้ดูแลทะเบียนเพื่อแก้ใบนั้น';
+export const TGO_EDIT_REFUSED = 'ใบนี้มาทางรายการรอตรวจก่อนเข้าระบบ แก้จากไฟล์นี้ไม่ได้ ไม่บันทึกแถวนี้ | ใบที่ยังรอตรวจให้รับหรือไม่รับที่กล่อง “รอตรวจก่อนเข้าระบบ” ก่อน ใบที่รับเข้าทะเบียนแล้วให้แจ้งผู้ดูแลทะเบียนเพื่อแก้ใบนั้น';
 /** The template's example row (R11): skipped on a save. */
 const EXAMPLE_CERT = 'CFO-EXAMPLE-0001';
 /** The status of the e-mail search that makes a row's e-mail count (R8). */
@@ -234,6 +235,10 @@ export async function workbookKind(file: XlsxInput): Promise<{ kind: 'template' 
   if (names.includes(SHEET_FILE)) return { kind: 'tgo', sheet: SHEET_FILE, names };
   return { kind: 'none', sheet: '', names };
 }
+/** What the Excel card says of a workbook with none of the sheets it reads: what would do and where it comes from, and what this one has. */
+export const wrongFileText = (names: string[]) =>
+  `ไฟล์นี้ใช้กับกล่องนี้ไม่ได้ ต้องมีชีต “${SHEET}” (ไฟล์ที่ส่งออกจากที่นี่หรือแม่แบบเปล่า) “${SHEET_TGO}” หรือ “${FULL_SHEET}” (ไฟล์ฐานข้อมูลลูกค้าแบบเดิม)` +
+  (names.length ? ` ในไฟล์มีชีต ${names.join(', ')}` : '');
 
 /** A sheet's rows with their sheet row numbers; cells by column index. */
 async function sheetRows(file: XlsxInput, sheet: string): Promise<{ rowNo: number; cells: Cell[] }[]> {
@@ -444,7 +449,7 @@ const DESC_WORDS: [string, string][] = [
   ['ประเภทที่ 1–3', 'สัดส่วนของ CFO แยกตามประเภทที่ อบก. กำหนด'],
   ['ปีงบประมาณ (FY)', 'ปีงบประมาณที่ใบรับรองอ้างถึง เช่น FY67'],
   ['บริษัทที่ไม่พบในระบบ', 'ชื่อหรือรหัส GCC ไม่ตรงกับบริษัทในระบบ ใบนี้ไปอยู่ในรายการรอตรวจสอบจากไฟล์ชีต ระบบไม่สร้างบริษัทใหม่'],
-  ['รอตรวจ', 'ใบรับรองใหม่ที่บันทึกจากชีตนี้ รอการรับในรายการรอตรวจ TGO ยังไม่เข้าทะเบียนจนกว่าจะรับ'],
+  ['รอตรวจ', 'ใบรับรองใหม่ที่บันทึกจากชีตนี้ รอการรับในรายการรอตรวจก่อนเข้าระบบ ยังไม่เข้าทะเบียนจนกว่าจะรับ'],
 ];
 /** The description sheet: each column, whether it is required, its format and what it means, then the words the app uses. */
 function descSheet(): XSheet {
@@ -513,13 +518,13 @@ export const ACTION_TH: Record<CertAction, string> = {
   attached: 'ตรงกับใบที่รับจาก TGO แล้ว',
   updated: 'อัปเดตใบรับรอง',
   unchanged: 'ไม่เปลี่ยนแปลง',
-  queued: 'เข้ารอตรวจ TGO',
-  'already queued': 'อยู่ในรายการ TGO แล้ว',
+  queued: 'รอตรวจก่อนเข้าระบบ',
+  'already queued': 'อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว',
   rejected: 'ข้ามแถว',
-  refused: 'ต้องแก้ที่รายการ TGO',
+  refused: 'แก้จากไฟล์นี้ไม่ได้',
   error: 'ข้อผิดพลาด',
-  review: 'รอตรวจสอบ',
-  'already in review': 'อยู่ในรายการรอตรวจสอบแล้ว',
+  review: 'รอตรวจสอบจากไฟล์ชีต',
+  'already in review': 'อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว',
   'declined before': 'ถูกปฏิเสธไว้แล้ว',
 };
 /** An e-mail decision for a row's company (R8, v3): filled (the sheet brings an address the company does not hold: the company's
@@ -717,11 +722,11 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
     // an accept (ctx.force) decides its own record, which is waiting: that record is not a duplicate of the row
     const known = ctx.force == null ? ctx.review(id) : undefined;
     const dup = reviewIds.has(id) ? 'already in review' : known === 'p' ? 'already in review' : known === 'r' ? 'declined before' : undefined;
-    if (dup === 'already in review') return note(L, rowLog(L, dup, 'อยู่ในรายการรอตรวจสอบแล้ว ไม่เพิ่มซ้ำ', co));
+    if (dup === 'already in review') return note(L, rowLog(L, dup, 'อยู่ในรายการรอตรวจสอบจากไฟล์ชีตแล้ว ไม่เพิ่มซ้ำ', co));
     if (dup === 'declined before') return note(L, rowLog(L, dup, 'ถูกปฏิเสธไว้แล้ว ไม่เพิ่มซ้ำ', co));
     reviewIds.set(id, L.rowNo);
     plan.reviews.push({ rowNo: L.rowNo, reason, line: L });
-    note(L, { ...rowLog(L, 'review', `${reason} · ส่งไปรายการรอตรวจสอบจากไฟล์ชีต`, co), reason });
+    note(L, { ...rowLog(L, 'review', `${reason} | ส่งไปรายการรอตรวจสอบจากไฟล์ชีต`, co), reason });
   };
   const errorRow = (L: CertLine, reason: string) => {
     plan.errors.push({ rowNo: L.rowNo, reason });
@@ -737,14 +742,14 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
       continue;
     }
     if (L.errors.length) {
-      errorRow(L, L.errors.join(' · '));
+      errorRow(L, L.errors.join(' | '));
       continue;
     }
     // a row missing a required cell is an error row (R2), unless the held certificate is blank in that cell too; the other blank cells keep the held values
     const h = find(f);
     const missing = missingOf(f, h?.f);
     if (missing.length) {
-      errorRow(L, missing.join(' · '));
+      errorRow(L, missing.join(' | '));
       continue;
     }
     if (h) {
@@ -769,7 +774,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
       const fields = changedFields(f, h.f);
       if (!fields.length) {
         plan.same++;
-        note(L, rowLog(L, h.origin === 'tgo' ? 'attached' : 'unchanged', h.origin === 'tgo' ? 'ตรงกับใบที่รับจากรายการ TGO แล้ว ไม่เปลี่ยน' : 'ตรงกับทะเบียนแล้ว ไม่มีการเปลี่ยนแปลง', hco));
+        note(L, rowLog(L, h.origin === 'tgo' ? 'attached' : 'unchanged', h.origin === 'tgo' ? 'ตรงกับใบที่รับเข้าทะเบียนแล้ว ไม่เปลี่ยน' : 'ตรงกับทะเบียนแล้ว ไม่มีการเปลี่ยนแปลง', hco));
         continue;
       }
       const changes = diffFields(f, h.f);
@@ -792,7 +797,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
       } else if (changedFields(f, q.f).length) {
         note(L, rowLog(L, 'refused', TGO_EDIT_REFUSED, co, diffFields(f, q.f)));
       } else {
-        note(L, rowLog(L, 'already queued', 'อยู่ในรายการ TGO แล้ว ไม่เพิ่มซ้ำ', co));
+        note(L, rowLog(L, 'already queued', 'อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ', co));
       }
       continue;
     }
@@ -810,7 +815,7 @@ export function planCertRows(lines: CertLine[], ctx: PlanCtx, warnings: string[]
     }
     // a new certificate with no branch cell takes the branch named in the company's bracketed suffix (R4)
     plan.news.push({ rowNo: L.rowNo, f: { ...f, branch: f.branch || branchOfName(f.org) }, gid: r.co });
-    note(L, rowLog(L, 'queued', 'เข้ารอตรวจ TGO (เข้าทะเบียนเมื่อผู้ตรวจรับแล้ว)', r.co));
+    note(L, rowLog(L, 'queued', 'ส่งไปรายการรอตรวจก่อนเข้าระบบ (เข้าทะเบียนเมื่อผู้ตรวจรับแล้ว)', r.co));
   }
 
   // one e-mail decision per company, from all its rows at once (R8, v3): the sheet's new addresses are added to the company's own

@@ -52,14 +52,14 @@ describe('the team sync cloud', () => {
     const h = render('error', { n: 3 });
     expect(cls(h)).toBe('tb-round tb-sync is-bad');
     expect(h).toMatch(/<span class="tb-sync-n" aria-hidden="true">3<\/span>/);
-    expect(label(h)).toBe('ข้อมูลทีม: ซิงก์ไม่สำเร็จ · 3 รายการยังไม่ถึงทีม');
+    expect(label(h)).toBe('ข้อมูลทีม: ซิงก์ไม่สำเร็จ | 3 รายการยังไม่ถึงทีม');
     expect(cls(render('error'))).toBe('tb-round tb-sync is-bad');
     expect(render('error')).toMatch(/<span class="tb-sync-n" aria-hidden="true"><\/span>/);
   });
   it('offline: a grey cloud with a slash; the count only when something waits', () => {
     expect(cls(render('offline'))).toBe('tb-round tb-sync is-off');
     expect(render('offline')).not.toContain('tb-sync-n');
-    expect(label(render('offline', { n: 2 }))).toBe('ข้อมูลทีม: ออฟไลน์ · 2 รายการยังไม่ถึงทีม');
+    expect(label(render('offline', { n: 2 }))).toBe('ข้อมูลทีม: ออฟไลน์ | 2 รายการยังไม่ถึงทีม');
   });
   it('a session that ended: red cloud named ต้องเข้าสู่ระบบ', () => {
     const h = render('ok', { auth: 'expired' });

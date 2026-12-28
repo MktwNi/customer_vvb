@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { build } from './core';
-import { ACTION_TH, applyCertPlan, branchOfName, certKey, countLog, diffFields, exportSheets, gccIdOf, heldFrom, importNameKey, keepHeld, mergeCoEmail, planCertRows, readCertSheet, readCertSheetFull, readDateBE, readPct, sheetNoteOf, splitEmails, SHEET, SHEET_DESC, SHEET_FILE, SHEET_HEADS, SHEET_TGO, templateSheets, workbookKind, type CertFields, type CertLine, type HeldCert, type PlanCtx } from './registryXlsx';
+import { ACTION_TH, applyCertPlan, branchOfName, certKey, countLog, diffFields, exportSheets, gccIdOf, heldFrom, importNameKey, keepHeld, mergeCoEmail, planCertRows, readCertSheet, readCertSheetFull, readDateBE, readPct, sheetNoteOf, splitEmails, SHEET, SHEET_DESC, SHEET_FILE, SHEET_HEADS, SHEET_TGO, templateSheets, workbookKind, wrongFileText, type CertFields, type CertLine, type HeldCert, type PlanCtx } from './registryXlsx';
 import { xlsxBytes, type XCell, type XSheet } from './xlsx';
 import { parseXlsx } from './core';
 import * as TGOSync from './tgoSync';
@@ -84,7 +84,7 @@ describe('export and round trip', () => {
     const held = [{ origin: 'base' as const, idx: 0, gid: 1, f: F({ ex: '', cert: '', webId: '' }) }];
     const same = await readCertSheet(await xlsxBytes(exportOf([F({ ex: '', cert: '', webId: '' })], TODAY)), SHEET);
     expect(same[0].errors).toEqual([]);
-    expect(planWith(same, held, companies)).toMatchObject({ news: [], changed: [], same: 0, errors: [{ rowNo: 2, reason: 'ต้องกรอก เลขที่ใบรับรอง · ต้องกรอก วันที่หมดอายุ (พ.ศ.)' }] });
+    expect(planWith(same, held, companies)).toMatchObject({ news: [], changed: [], same: 0, errors: [{ rowNo: 2, reason: 'ต้องกรอก เลขที่ใบรับรอง | ต้องกรอก วันที่หมดอายุ (พ.ศ.)' }] });
     // the held certificate is named by its web id and is blank in those cells too: nothing to keep, so the row matches it (R2, R12)
     const named = [{ origin: 'base' as const, idx: 0, gid: 1, f: F({ ex: '', cert: '', webId: '32040' }) }];
     const exported = await readCertSheet(await xlsxBytes(exportOf([F({ ex: '', cert: '', webId: '32040' })], TODAY)), SHEET);
@@ -211,6 +211,10 @@ describe('reading values', () => {
   it('a workbook of the daily TGO file is told apart, whatever other sheets it has', async () => {
     const bytes = await xlsxBytes([{ name: SHEET_FILE, head: ['เลขที่ใบรับรอง'], rows: [] }, { name: 'สรุปรายวัน', head: ['วันที่'], rows: [] }]);
     expect(await workbookKind(bytes)).toEqual({ kind: 'tgo', sheet: SHEET_FILE, names: [SHEET_FILE, 'สรุปรายวัน'] });
+  });
+  it('a workbook with none of the sheets says which would do, where to get one, and what it has', () => {
+    const t = wrongFileText(['Sheet1', 'สรุป']);
+    for (const w of [SHEET, SHEET_TGO, 'ทะเบียนบริษัท', 'แม่แบบเปล่า', 'Sheet1, สรุป']) expect(t).toContain(w);
   });
   it('reads by header name: column order does not matter, the old names apBE/exBE and the TGO tab work', async () => {
     const head = ['exBE', 'ชื่อองค์กร', 'เลขที่ใบรับรอง', 'apBE'];

@@ -3,7 +3,7 @@
  * certificate TGO's site lists, and for the organisations looked up so far their phone numbers, e-mails, web site, LINE and
  * Facebook, each with where it was found.
  *
- * The certificates are read as the feed's rows are (tgoSync.ts), so one certificate is one record whichever way it came in.
+ * The certificates are read as every TGO list is (tgoSync.ts), so one certificate is one record whichever way it came in.
  * What a file does is planned here (planTgoFile) and saved by the engine (applyTgoFile):
  *  - a new certificate of the one registry company with its organisation's name goes straight into the registry; any other
  *    (a new organisation, a name two companies have, a row without a number or a date) waits in the review queue for a person;
@@ -16,9 +16,9 @@
 import { contactKeys, emailKey, httpUrl, lineHref, phoneKey, phoneText, socialHref, type ContactField, type ContactValues } from './contact';
 import { joinAm } from './core';
 import { isDay } from './dateRange';
-import { fmtN } from './format';
+import { fmtN, isoTh, thaiToday } from './format';
 import { SHEET_FILE, branchOfName, importNameKey, sheetGrid, type XlsxInput } from './registryXlsx';
-import { certNo, dateOf, idOf, listKey, provName, type TgoItem } from './tgoSync';
+import { certFaults, dateOf, idOf, listKey, provName, type TgoItem } from './tgoSync';
 
 /** A value and where the file says it was found ("เว็บบริษัท", "เว็บหางาน", …; '' when it does not say). */
 export interface Src { v: string; src: string }
@@ -102,6 +102,13 @@ function contactOf(C: (k: Col) => string): FileContact | null {
     web: httpUrl(C('web')), line: lineHref(C('line')) && C('line'), fb: socialHref(C('fb')),
   };
   return ct.phones.length || ct.emails.length || ct.web || ct.line || ct.fb ? ct : null;
+}
+
+/** The day a file's data counts as: its own, or today when it says none or one still to come (no later file would count as
+ *  newer than it); `why` then says so to the person saving it. */
+export function fileDay(pulled: string, today = thaiToday()): { d: string; why: string } {
+  if (pulled && pulled <= today) return { d: pulled, why: '' };
+  return { d: today, why: (pulled ? `วันที่ในไฟล์ (${isoTh(pulled)}) ยังมาไม่ถึง` : 'ไฟล์ไม่ได้บอกวันที่ดึงข้อมูล') + ' จึงนับเป็นข้อมูลของวันนี้' };
 }
 
 /* ---------- adding to what a company has ---------- */
@@ -190,7 +197,7 @@ export const planText = (p: FilePlan) =>
     p.accept.length && `ใบรับรองใหม่เข้าระบบ ${fmtN(p.accept.length)} ใบ`,
     p.wait.length && `รอตรวจ ${fmtN(p.wait.length)} ใบ`,
     p.contacts.length && `เพิ่มข้อมูลติดต่อ ${fmtN(p.contacts.length)} บริษัท`,
-  ].filter(Boolean).join(' · ');
+  ].filter(Boolean).join(' | ');
 
 /** What to say of a file that brings nothing: that the system has everything only when no number was left out of it. */
 export const nothingText = (p: Pick<FilePlan, 'doubt'>) => 'ไม่มีอะไรใหม่ในไฟล์นี้' + (p.doubt.length ? '' : ' ข้อมูลในระบบครบแล้ว');
@@ -206,8 +213,7 @@ export function planTgoFile(rows: FileRow[], ctx: FileCtx): FilePlan {
     const k = listKey(it);
     if (ctx.known(it)) plan.known++;
     else if (!seen.has(k)) {
-      const whole = certNo(it.cert) && it.ap && it.ap < it.ex;
-      if (whole && named.length === 1) plan.accept.push({ row, co: named[0] });
+      if (!certFaults(it).length && named.length === 1) plan.accept.push({ row, co: named[0] });
       else plan.wait.push(row);
     }
     seen.add(k);

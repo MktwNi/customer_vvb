@@ -277,7 +277,7 @@ function OwnerDialog({ ids, onClose }: { ids: number[]; onClose: () => void }) {
       ) : (
         <Notice kind="info">
           {accounts ? 'ยังไม่มีรายชื่อทีม ผู้ดูแลระบบเพิ่มได้เมื่อสร้างบัญชีให้ทีม' : 'ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล'}
-          {!accounts && <button type="button" className="lnk" style={{ fontSize: 13 }} onClick={() => (onClose(), go('update'))}>ไปที่อัปเดตข้อมูล</button>}
+          {!accounts && <button type="button" className="lnk" style={{ fontSize: 13 }} onClick={() => (onClose(), go('update', { updAt: 'team-names' }))}>ไปที่อัปเดตข้อมูล</button>}
         </Notice>
       )}
       {/* some are someone else's: change those too, or only fill the empty ones */}

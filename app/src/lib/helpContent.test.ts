@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CAP } from './caps';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
@@ -107,5 +108,48 @@ describe('help content', () => {
       ...QUICK_STARTS.flatMap((s) => [s.title, s.who, ...s.steps.map((x) => x.text)]),
     ];
     expect(all.filter((s) => GLYPH.test(s) || /(^|\s)\+ [฀-๿]/.test(s))).toEqual([]);
+  });
+});
+
+describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by file; the pull from the web is gone)', () => {
+  const words = (id: string) => {
+    const x = HELP_TOPICS.find((t) => t.id === id);
+    return x ? [x.title, x.summary, ...x.steps, ...x.tips].join(' ') : '';
+  };
+  it('sends nobody to the pull, nor to a button or a box by its old name', () => {
+    const all = [...HELP_TOPICS.map((x) => words(x.id)), ...HELP_FAQ.map((f) => f.q + ' ' + f.a)].join(' ');
+    for (const gone of ['ดึงใบรับรอง', 'ดึงข้อมูลล่าสุดตอนนี้', 'รอบอัปเดตอัตโนมัติ', 'ลิงก์ข้อมูล', 'นำเข้าใบรับรอง CFO จากไฟล์ Excel', '“เลือกไฟล์ .xlsx”', 'ครั้งละ 40', 'กดดึงในเครื่อง', 'ป้าย “ทีม”', 'รายการ TGO'])
+      expect(all.includes(gone), gone).toBe(false);
+  });
+  it('has an article for each way in and one for what waits, in the page\'s own names', () => {
+    for (const w of ['“รายชื่อ อบก. จากไฟล์ประจำวัน”', '“เลือกไฟล์ประจำวัน”']) expect(words('tgo-file')).toContain(w);
+    for (const w of ['“แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel”', '“ส่งออกข้อมูลปัจจุบัน”', '“นำเข้าไฟล์ที่แก้แล้ว”', '“ดาวน์โหลดแม่แบบเปล่า”']) expect(words('cert-sheet')).toContain(w);
+    for (const w of ['“รอตรวจก่อนเข้าระบบ”', '“รอตรวจสอบจากไฟล์ชีต”', 'ย้อนกลับไม่ได้']) expect(words('tgo-queue')).toContain(w); // (its groups and buttons: components/TgoQueue.test.tsx)
+  });
+  it('says what the rest of the team sees of a file, in the FAQ', () => {
+    const a = HELP_FAQ.find((f) => f.id === 'local-data')!.a;
+    expect(a).toContain('“รายชื่อ อบก. จากไฟล์ประจำวัน”');
+    expect(a).toContain('“แก้หรือเพิ่มใบรับรอง CFO ด้วยไฟล์ Excel”');
+  });
+  it('says who may save by the names the rights have on ผู้ใช้และสิทธิ์, as the cards check them', () => {
+    const roles = (id: string) => HELP_TOPICS.find((x) => x.id === id)!.roles;
+    const data = `“${CAP['set.data'].label}”`, cust = `“${CAP['edit.cust'].label}”`;
+    expect(roles('upload-excel')).toContain(data);
+    expect(roles('cert-sheet')).toContain(data);
+    for (const id of ['cert-sheet', 'tgo-file', 'tgo-queue']) expect(roles(id), id).toContain(cust);
+  });
+  it('says that going back to the site\'s own files asks first, and takes the waiting certificates off everyone\'s list', () => {
+    for (const id of ['upload-excel', 'cert-sheet']) {
+      const t = words(id);
+      expect(t, id).toContain('“กลับไปใช้ไฟล์ข้อมูลต้นฉบับของเว็บ”');
+      expect(t, id).toContain('ระบบถามก่อน');
+      expect(t, id).toMatch(/ใบที่ยังรอตรวจ[^·]*ของทั้งทีม/);
+    }
+  });
+  it('is found by the words people have for it, the old ones too', () => {
+    expect(searchHelp('ดึงใบรับรอง').topics[0].id).toBe('tgo-file');
+    expect(searchHelp('ไฟล์ประจำวัน').topics[0].id).toBe('tgo-file');
+    expect(searchHelp('แก้ใบรับรอง').topics[0].id).toBe('cert-sheet');
+    expect(searchHelp('รอตรวจ').topics[0].id).toBe('tgo-queue');
   });
 });

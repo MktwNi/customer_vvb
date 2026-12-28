@@ -1,14 +1,15 @@
 /**
- * The certificate sheet in the engine. A new TGO certificate in a save waits in the review queue (tgoRecs, 'p'), as a
- * feed pull's does, and enters the registry only when a reviewer accepts it. A save changes nothing else in the registry
- * except the dataset's own rows (saved and reverted as before). A revert takes back the queue rows this save made that
- * still wait, and keeps the rows the team decided since and every row a pull brought in. The old full workbook needs the
- * set.data cap like the sheet does.
+ * The certificate sheet in the engine. A new TGO certificate in a save waits in the review queue (tgoRecs, 'p') and enters
+ * the registry only when a reviewer accepts it. A save changes nothing else in the registry except the dataset's own rows
+ * (saved and reverted as before). A revert takes back the queue rows this save made that still wait, and keeps the rows the
+ * team decided since and every row a daily file brought in. The old full workbook needs the set.data cap like the sheet
+ * does.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { certFields, type CertLine } from './registryXlsx';
 import type { TgoRec } from './tgoSync';
-import { accept, counts, engine, feedRow, feedServes, newCert, row, stubBrowserGlobals, tick, waitingCerts } from './registryXlsx.engine.helpers';
+import { accept, counts, engine, newCert, row, stubBrowserGlobals, tick, waitingCerts } from './registryXlsx.engine.helpers';
+import { listItem, queuePulled, saveDaily } from './tgoQueue.helpers';
 
 vi.setConfig({ testTimeout: 30000 });
 beforeEach(stubBrowserGlobals);
@@ -50,14 +51,13 @@ describe('the certificate sheet: save, then revert', () => {
     expect(certFields(e.B.certs.find((c) => c.cert === 'FEED-1')!, e.B.CD).s1).toBe(0.2);
   });
 
-  it('a pull that comes after the save stays through the revert', async () => {
+  it('what a daily file brings after the save stays through the revert', async () => {
     const e = engine();
     await e.applyCertRows([row(newCert())], 'rev.xlsx');
-    feedServes([feedRow({ id: '99002', cert: 'FEED-LATER', org: 'บริษัท ป้อนทีหลัง จำกัด', addr: '1 ถนนทดสอบ', zip: '10110', changwat: 'ชลบุรี', ind: 'อาหาร', size: 'SME', s1: 0.5, s2: 0.5, s3: 0 })]);
-    await e.runSync(false);
-    expect(waitingCerts(e)).toEqual(['FEED-LATER', 'REV-1']);
+    await saveDaily(e, [listItem({ id: '99002', cert: 'FILE-LATER-1', org: 'บริษัท ไม่มีในระบบ จำกัด', addr: '1 ถนนทดสอบ', zip: '10110', changwat: 'ชลบุรี', ind: 'อาหาร', size: 'SME', s1: 0.5, s2: 0.5, s3: 0 })]);
+    expect(waitingCerts(e)).toEqual(['FILE-LATER-1', 'REV-1']);
     await e.revertUpload();
-    expect(waitingCerts(e)).toEqual(['FEED-LATER']);
+    expect(waitingCerts(e)).toEqual(['FILE-LATER-1']);
   });
 });
 
@@ -110,28 +110,27 @@ describe('a sheet certificate waits in the TGO review queue', () => {
     expect(e.rejectTgo([rid])).toBe(1);
     expect(e.B.certs.some((c) => c.cert === 'REV-1')).toBe(false);
     expect(e.B.companies.filter((c) => c.name === newCert().org)).toHaveLength(1);
-    expect(await e.applyCertRows([row(newCert())], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(newCert())], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(e.tgoRows('p')).toHaveLength(0);
     expect(e.tgoRows('r').map((r) => r.rec.cert)).toEqual(['REV-1']);
   });
 
-  it('a feed row and a sheet row for the same certificate give one row, whichever came first', async () => {
-    // the feed first: the sheet row (same TGO id, or same number and organisation) adds nothing
+  it('a row of TGO\'s list and a sheet row for the same certificate give one row, whichever came first', async () => {
+    // TGO's list first: the sheet row (same TGO id, or same number and organisation) adds nothing
     const e = engine();
-    feedServes([feedRow({ id: '99010', cert: 'REV-2', org: 'บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME', s1: 1, s2: 0, s3: 0 })]);
-    await e.runSync(false);
+    queuePulled(e, [listItem({ id: '99010', cert: 'REV-2', org: 'บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME', s1: 1, s2: 0, s3: 0 })]);
     expect(waitingCerts(e)).toEqual(['REV-2']);
-    // the sheet carries the pulled row's values: a row that changes a queued certificate is refused, not counted as waiting
+    // the sheet carries the waiting row's values: a row that changes a queued certificate is refused, not counted as waiting
     const sameInSheet = newCert({ cert: 'REV-2', org: 'บริษัท ทดสอบซ้ำ จำกัด', webId: '99010', branch: '', addr: '1 ถนนทดสอบ', prov: 'ชลบุรี', ind: 'การผลิต', size: 'SME', ap: '2026-02-01', ex: '2027-01-31', s1: 1, s2: 0, s3: 0, fy: 'FY27' });
     expect(e.certPlan([row(sameInSheet)]).waiting.map((w) => w.st)).toEqual(['p']);
-    expect(await e.applyCertRows([row(sameInSheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการ TGO แล้วไม่เพิ่มซ้ำ)');
+    expect(await e.applyCertRows([row(sameInSheet)], 'rev.xlsx')).toBe('ไม่มีการเปลี่ยนแปลงให้บันทึก (ใบที่อยู่ในรายการรอตรวจก่อนเข้าระบบแล้ว ไม่เพิ่มซ้ำ)');
     expect(waitingCerts(e)).toEqual(['REV-2']);
-    // the sheet first: a pull of the same certificate (no TGO id in the sheet) adds nothing
+    // the sheet first: a daily file with the same certificate (no TGO id in the sheet) adds nothing
     const f = engine();
     await f.applyCertRows([row(newCert({ cert: 'REV-3', org: 'บริษัท ทดสอบซ้ำ จำกัด' }))], 'rev.xlsx');
-    feedServes([feedRow({ id: '99011', cert: 'REV-3', org: 'บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
-    await f.runSync(false);
+    await saveDaily(f, [listItem({ id: '99011', cert: 'REV-3', org: 'บริษัท ทดสอบซ้ำ จำกัด', addr: '1 ถนนทดสอบ', ind: 'การผลิต', size: 'SME' })]);
     expect(waitingCerts(f)).toEqual(['REV-3']);
+    expect(f.tgoRows('a')).toEqual([]);
   });
 
   it('a second save of the same sheet row adds nothing', async () => {

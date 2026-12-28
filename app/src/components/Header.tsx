@@ -77,7 +77,7 @@ export function TopBar({ navOpen, docked, onMenu, onToggle, sys = 'sales', burge
         {dateHere && <RefDate />}
         {ready && SYSTEMS_ON && !(sys === 'portal' && ui.tab === 'home') && <AppGrid cur={sys === 'consult' ? 'consult' : sys === 'event' ? 'event' : sys === 'mp' ? 'mp' : ui.tab === 'money' ? 'money' : 'sales'} />}
         {/* the team's sync cloud sits beside the bell (owner, Dec 2569: "ย้ายไปข้างๆกระดิ่ง") */}
-        {ready && <TeamChip onClick={() => go('update')} />}
+        {ready && <TeamChip onClick={() => go('update', { updAt: 'team-sync' })} />}
         {ready && <Bell />}
         {ready && (e.role() ? <AccountMenu /> : <MeButton />)}
       </div>
@@ -156,7 +156,7 @@ function MeButton() {
   // the letter of the name itself, not of a leading "คุณ" (but keep names such as "คุณากร")
   const initial = me ? nameLetter(me) : '';
   return (
-    <button className="tb-me" onClick={() => go('update')} title={me ? `ฉันคือ ${me} | เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล` : 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูล'} aria-label={me ? `ฉันคือ ${me} (เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล)` : 'ใส่ชื่อของคุณ (แท็บอัปเดตข้อมูล)'}>
+    <button className="tb-me" onClick={() => go('update', { updAt: 'team-names' })} title={me ? `ฉันคือ ${me} | เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล` : 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูล'} aria-label={me ? `ฉันคือ ${me} (เปลี่ยนชื่อที่แท็บอัปเดตข้อมูล)` : 'ใส่ชื่อของคุณ (แท็บอัปเดตข้อมูล)'}>
       <span className="tb-me-name">{me || 'ใส่ชื่อของคุณ'}</span>
       <span className="tb-ava" aria-hidden="true">{initial || <Icon name="user" />}</span>
     </button>
@@ -253,7 +253,7 @@ function AccountMenu() {
                   ผู้ใช้และสิทธิ์
               </button>
             )}
-            <button role="menuitem" className="acct-item" onClick={() => pick(() => go('update'))}>
+            <button role="menuitem" className="acct-item" onClick={() => pick(() => go('update', { updAt: 'team-sync' }))}>
               การเชื่อมต่อทีม
             </button>
             <span className="acct-sep" role="separator" />

@@ -339,7 +339,7 @@ export const keyOf = {
   dlogExp: (id: string) => `dlog/exp.${id}`,
   dchkExp: (id: string, expId: string) => `dchk/${id}/exp.${expId}`,
   mcloseOut: (ym: string) => `mclose/${ym}/out`,
-  /** a pulled TGO certificate in the review queue (lib/tgoSync.ts TgoRec), by its queue id (ridOf) */
+  /** a TGO certificate in the review queue (lib/tgoSync.ts TgoRec), by its queue id (ridOf) */
   tgo: (rid: string) => `tgo/${rid}`,
   /** a row of a certificate sheet the import could not apply, waiting for a decision or decided (lib/sheetReview.ts) */
   sheetrev: (id: string) => `sheetrev/${id}`,
