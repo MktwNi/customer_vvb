@@ -138,6 +138,13 @@ describe('a run, step by step to its day', () => {
     expect(html).toContain('ทำแล้ว 4 จาก 6 ขั้น');
     expect(html).toMatch(/<li class="now" aria-current="step">.*?ซ้อมเช็กอินด้วยมือถือ/);
   });
+  it('Checklist: the day of the plan and its date, the bar between them left out where a phone sets them on two lines', () => {
+    const { e, r } = team();
+    const html = runPage(e, r.id, 'task');
+    expect(html).toMatch(/<td>T-60<i class="ev-bar"> \| <\/i>\d{1,2}\s[^<]+<small/);
+    // the run's status after its place and day: its own mark, no bar before it
+    expect(html).toMatch(/อีก \d+ วัน <span class="st /);
+  });
   it('ผู้สมัคร: empty, the way to add the first; then one row a payer, downloadable', () => {
     const { e, r } = team();
     let html = runPage(e, r.id, 'reg');
@@ -206,7 +213,7 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     const { e, r } = team();
     order(e, r.id);
     const html = runPage(e, r.id, 'post');
-    for (const s of ['หน้านี้บอกว่าใครได้ใบประกาศ', 'นับเมื่อจบอบรม', 'นาย สมชาย ใจดี', 'สมหญิง ใจงาม', 'Somying', 'รอจบอบรม', '0/4 ช่วง · 0 ชม.', 'ช่วงละ 3 ชม.']) expect(html, s).toContain(s);
+    for (const s of ['หน้านี้บอกว่าใครได้ใบประกาศ', 'นับเมื่อจบอบรม', 'นาย สมชาย ใจดี', 'สมหญิง ใจงาม', 'Somying', 'รอจบอบรม', '0/4 ช่วง | 0 ชม.', 'ช่วงละ 3 ชม.']) expect(html, s).toContain(s);
     expect(html).not.toContain('ตัวอย่างจากรุ่น'); // not the sample
     // the two ways to make them: the signers can be set ahead; the list and the file wait for the run's end
     for (const s of ['ทำใบประกาศ', 'ก. พิมพ์จากระบบ', 'ตั้งผู้ลงนามและดูตัวอย่าง', 'ข. ทำเองแล้วแนบไฟล์', 'ดาวน์โหลดรายชื่อและแนบไฟล์ได้หลังจบอบรม']) expect(html, s).toContain(s);
@@ -220,7 +227,7 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     const p = evData(e.ev, TODAY).orders[0].people;
     for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, p[0].id!, p[0].name, '09:00');
     const html = runPage(e, r.id, 'post');
-    for (const s of ['ได้ใบประกาศ', 'ไม่ถึงเกณฑ์', 'นาย สมชาย ใจดี', '4/4 ช่วง · 12 ชม.']) expect(html, s).toContain(s);
+    for (const s of ['ได้ใบประกาศ', 'ไม่ถึงเกณฑ์', 'นาย สมชาย ใจดี', '4/4 ช่วง | 12 ชม.']) expect(html, s).toContain(s);
     expect(html).toMatch(/ได้ใบประกาศ.*?1.*?\/ 2 คน/);
     // ก. print from the system; ข. the list to make them outside, and the PDF to attach
     expect(html).toMatch(/<button type="button" class="btn sm">.*?พิมพ์ใบประกาศ<\/button>/);
@@ -236,7 +243,7 @@ describe('หลังอบรม of a team\'s run: who gets the certificate', 
     for (const [d, pt] of [[1, 0], [1, 1], [2, 0], [2, 1]] as const) e.staffCheckIn(r.id, d, pt, p[0].id!, p[0].name, '09:00');
     await e.attachCertFile(r.id, Object.assign(new Blob(['%PDF-1.4']), { name: 'ใบประกาศจาก Canva.pdf' }), { pages: 1, map: { [p[0].id!]: 1 }, how: 'name' });
     const html = runPage(e, r.id, 'post');
-    for (const s of ['แนบแล้ว', 'ใบประกาศจาก Canva.pdf · 1 ใบ จาก 1 หน้า', 'แนบไฟล์ใหม่', 'เอาไฟล์ออก', 'เปิดใบประกาศ']) expect(html, s).toContain(s);
+    for (const s of ['แนบแล้ว', 'ใบประกาศจาก Canva.pdf | 1 ใบ จาก 1 หน้า', 'แนบไฟล์ใหม่', 'เอาไฟล์ออก', 'เปิดใบประกาศ']) expect(html, s).toContain(s);
     // an account that may only look: no attaching, the reason said
     const v = only(e, ['ev.view']);
     const ro = runPage(v, r.id, 'post', false);
@@ -278,7 +285,7 @@ describe('หลังอบรม: the attendees download their own certificate
     put(r.id, { ...rec, cg: { on: true, src: 'sys', doc: { course: 'CFO พื้นฐาน', batch: 'รุ่นที่ 1', when: '', where: '', issued: '', signers: [] }, at: new Date().toISOString(), by: 'หัวหน้า' } });
     put(giveKey(r.id, p[0].id!), { h: ['abcdefghijklmnop'], name: 'นายสมชาย ใจดี', en: '', hours: 'รวม 12 ชั่วโมง', no: 'X-001' });
     let html = runPage(e, r.id, 'post');
-    for (const s of ['เปิดอยู่', 'ใบที่ระบบทำ · 1 ใบ · เปิดเมื่อ', '0</b> จาก 1 คน เปิดดูใบประกาศแล้ว', 'คัดลอกข้อความส่งผู้เรียน', 'คัดลอกลิงก์', 'ปิดลิงก์', 'กำลังสร้าง QR']) expect(html, s).toContain(s);
+    for (const s of ['เปิดอยู่', 'ใบที่ระบบทำ | 1 ใบ | เปิดเมื่อ', '0</b> จาก 1 คน เปิดดูใบประกาศแล้ว', 'คัดลอกข้อความส่งผู้เรียน', 'คัดลอกลิงก์', 'ปิดลิงก์', 'กำลังสร้าง QR']) expect(html, s).toContain(s);
     expect(html).not.toContain('ผู้เรียนเปิดดูแล้ว');
     put(seenKey(r.id, p[0].id!), { at: `${TODAY} 10:15` });
     html = runPage(e, r.id, 'post');
@@ -473,12 +480,12 @@ describe('แผนโปรโมต of a team\'s run: its pieces from Brief to
     const html = (x: typeof a | null) => renderToStaticMarkup(<AppProvider engine={e}><AssetForm run={r.id} start={r.start} a={x} onClose={() => {}} /></AppProvider>);
     const add = html(null);
     for (const t of ['ชิ้นงาน', 'ลงที่ไหน วันไหน', 'ถึงขั้นไหนแล้ว', 'ไฟล์และ Brief (ไม่บังคับ)']) expect(add).toContain(t);
-    expect(add).toContain('T-14 · ก่อนวันอบรม 14 วัน');
+    expect(add).toContain('T-14 | ก่อนวันอบรม 14 วัน');
     expect(add).toContain('ยังขาด: ชื่อชิ้นงาน');
     expect(add).not.toContain('ลบชิ้นงานนี้');
     const edit = html(a);
     expect(edit).toContain('แก้ไขชิ้นงาน');
-    expect(edit).toContain('T-45 · ก่อนวันอบรม 45 วัน');
+    expect(edit).toContain('T-45 | ก่อนวันอบรม 45 วัน');
     expect(edit).toContain('ลบชิ้นงานนี้');
   });
 });

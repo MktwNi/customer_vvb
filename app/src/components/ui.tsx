@@ -89,12 +89,12 @@ export function Segmented<V extends string>({ value, options, onChange, label, i
   );
 }
 
-/** The sources a company was found in, as plain grey text: "TGO · GI · SET" (metadata is never a coloured pill). */
+/** The sources a company was found in, as plain grey text: "TGO | GI | SET" (metadata is never a coloured pill). */
 export function SrcTags({ mask }: { mask: number; size?: 'sm' | 'md' | 'lg' }) {
   const t = tagsOf(mask).map((x) => x.t);
-  return t.length ? <span className="t-muted">{t.join(' · ')}</span> : null;
+  return t.length ? <span className="t-muted">{t.join(' | ')}</span> : null;
 }
-/** The sources as words, for a " · "-joined line. */
+/** The sources as words, for a " | "-joined line. */
 export const srcWords = (mask: number) => SRCC.filter((_, i) => mask & (1 << i)).map(([t]) => t);
 
 /** A short piece of metadata: plain text, muted (the colours are ignored, kept for old callers). */

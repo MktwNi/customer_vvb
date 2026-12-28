@@ -93,7 +93,7 @@ export function decideReview(
   if (co == null) return { msg: 'เลือกบริษัทที่มีในระบบก่อนรับ' };
   if (opt.attachable && !opt.attachable(co)) return { msg: 'บริษัทนี้ไม่มีในระบบ หรือเก็บไว้ในเครื่องนี้เท่านั้น รับเข้าไม่ได้' };
   const missing = missingFields(rec.f);
-  if (missing.length) return { msg: missing.join(' · ') };
+  if (missing.length) return { msg: missing.join(' | ') };
   return { rec: { ...rec, st: 'a', co, dBy: opt.by, dAt: opt.at } };
 }
 

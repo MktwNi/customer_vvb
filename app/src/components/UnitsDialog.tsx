@@ -6,12 +6,12 @@ import { Modal } from './Dialog';
 import { Select } from './Select';
 import { Icon } from './icons';
 
-/** What a unit's latest rate says: "5%", "3% · VVB 5%", "ไม่คิดค่าคอมมิชชั่น". */
+/** What a unit's latest rate says: "5%", "3% | VVB 5%", "ไม่คิดค่าคอมมิชชั่น". */
 export function rateWords(e?: UnitRate | null): string {
   if (!e) return 'ไม่คิดค่าคอมมิชชั่น';
   const svc = Object.entries(e.svc || {}).map(([k, r]) => `${k} ${r}%`);
   if (e.r == null && !svc.length) return 'ไม่คิดค่าคอมมิชชั่น';
-  return [e.r != null ? `${e.r}%` : 'ไม่คิด', ...svc].join(' · ');
+  return [e.r != null ? `${e.r}%` : 'ไม่คิด', ...svc].join(' | ');
 }
 /** A rate as typed ('' = none); NaN when not a rate. */
 const rateIn = (s: string) => (s.trim() === '' ? null : Number(s.trim().replace(',', '.')));
@@ -104,7 +104,7 @@ export function UnitsDialog({ onClose }: { onClose: () => void }) {
               <span aria-hidden="true">%</span>
             </span>
             <small>
-              {mode === 'first' ? 'อัตรานี้ใช้กับเงินที่รับมาแล้วทั้งหมดด้วย' : mode === 'choose' ? (ask ? 'เลือกด้านล่างว่าใช้กับเงินช่วงไหน' : 'ตอนนี้ไม่คิดค่าคอมมิชชั่น') : savedToday ? 'แก้อัตราที่บันทึกวันนี้' : 'อัตราใหม่ใช้กับเงินที่รับตั้งแต่วันที่บันทึก เงินที่รับก่อนหน้าใช้อัตราเดิม'} · เว้นว่างถ้าไม่คิดค่าคอมมิชชั่น
+              {mode === 'first' ? 'อัตรานี้ใช้กับเงินที่รับมาแล้วทั้งหมดด้วย' : mode === 'choose' ? (ask ? 'เลือกด้านล่างว่าใช้กับเงินช่วงไหน' : 'ตอนนี้ไม่คิดค่าคอมมิชชั่น') : savedToday ? 'แก้อัตราที่บันทึกวันนี้' : 'อัตราใหม่ใช้กับเงินที่รับตั้งแต่วันที่บันทึก เงินที่รับก่อนหน้าใช้อัตราเดิม'} | เว้นว่างถ้าไม่คิดค่าคอมมิชชั่น
             </small>
           </label>
         </div>
@@ -123,7 +123,7 @@ export function UnitsDialog({ onClose }: { onClose: () => void }) {
         )}
         {hist.length > 1 && (
           <span className="ut-hist">
-            ประวัติอัตรา: {hist.map((x, i) => `${rateWords(x)} ${x.from ? 'ตั้งแต่ ' + isoTh(x.from) : 'ตั้งแต่เริ่ม'}${i === hist.length - 1 ? ' (ตอนนี้)' : ''}`).join(' · ')}
+            ประวัติอัตรา: {hist.map((x, i) => `${rateWords(x)} ${x.from ? 'ตั้งแต่ ' + isoTh(x.from) : 'ตั้งแต่เริ่ม'}${i === hist.length - 1 ? ' (ตอนนี้)' : ''}`).join(' | ')}
           </span>
         )}
         <div className="ut-f">
@@ -212,7 +212,7 @@ export function UnitsDialog({ onClose }: { onClose: () => void }) {
               ) : (
                 <div key={u.id} className="ut-r" role="row">
                   <span role="cell" className="un"><i className={'ud u' + u.c} aria-hidden="true" /><b className="un-n">{u.n}</b></span>
-                  <span role="cell" className={'ut-m' + (membersOf(ctx, u.id).length ? '' : ' z')}>{membersOf(ctx, u.id).join(' · ') || 'ยังไม่มีคน'}</span>
+                  <span role="cell" className={'ut-m' + (membersOf(ctx, u.id).length ? '' : ' z')}>{membersOf(ctx, u.id).join(' | ') || 'ยังไม่มีคน'}</span>
                   <span role="cell" className={'r' + (rateWords(u.rates[u.rates.length - 1]) === 'ไม่คิดค่าคอมมิชชั่น' ? ' z' : '')}>{rateWords(u.rates[u.rates.length - 1])}</span>
                   <span role="cell" style={{ justifySelf: 'end' }}>
                     <button type="button" className="lnk ut-e" onClick={() => begin(u)} aria-label={`แก้ไข ${u.n}`}>แก้ไข</button>
@@ -228,8 +228,8 @@ export function UnitsDialog({ onClose }: { onClose: () => void }) {
           {live.length > 0 && free.length > 0 && (
             <span className="ut-none">
               {free.some((n) => unitOfName(ctx, n))
-                ? `ยังไม่อยู่หน่วยงานใด หรืออยู่หน่วยงานที่เลิกใช้ (${free.length} คน) งานที่คนเหล่านี้รับผิดชอบนับเป็น “ยังไม่ระบุหน่วยงาน” (คนในหน่วยงานที่เลิกใช้: เงินที่รับตั้งแต่วันที่เลิกใช้) · เลือกหน่วยงาน:`
-                : `ยังไม่อยู่หน่วยงานใด (${free.length} คน) งานที่คนเหล่านี้รับผิดชอบนับเป็น “ยังไม่ระบุหน่วยงาน” · เลือกหน่วยงาน:`}
+                ? `ยังไม่อยู่หน่วยงานใด หรืออยู่หน่วยงานที่เลิกใช้ (${free.length} คน) งานที่คนเหล่านี้รับผิดชอบนับเป็น “ยังไม่ระบุหน่วยงาน” (คนในหน่วยงานที่เลิกใช้: เงินที่รับตั้งแต่วันที่เลิกใช้) | เลือกหน่วยงาน:`
+                : `ยังไม่อยู่หน่วยงานใด (${free.length} คน) งานที่คนเหล่านี้รับผิดชอบนับเป็น “ยังไม่ระบุหน่วยงาน” | เลือกหน่วยงาน:`}
               {free.slice(0, 8).map((n) => {
                 const was = unitOfName(ctx, n);
                 return (
@@ -249,7 +249,7 @@ export function UnitsDialog({ onClose }: { onClose: () => void }) {
                 <span key={u.id} className="ut-off-i">
                   <span className="ut-off-n">{u.n}</span>
                   {since ? ` ตั้งแต่ ${isoTh(since)}` : ''}
-                  {ms.length > 0 && <span> · คนที่ยังอยู่ {ms.join(' · ')}</span>}{' '}
+                  {ms.length > 0 && <span> | คนที่ยังอยู่ {ms.join(' | ')}</span>}{' '}
                   <button type="button" className="lnk" onClick={() => e.retireUnit(u.id, false)} aria-label={`ใช้ ${u.n} อีกครั้ง`} title="เงินที่รับระหว่างที่เลิกใช้ยังนับเป็น “ยังไม่ระบุหน่วยงาน”">ใช้อีกครั้ง</button>
                 </span>
               );

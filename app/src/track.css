@@ -16,8 +16,8 @@
 .fw-top-t{display:flex;flex-direction:column;gap:2px;min-width:0}
 .fw-sum{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;font-size:var(--fs-body);color:var(--ink);line-height:1.5}
 .fw-sum>span{white-space:nowrap}
-/* the dot after each part, so a wrapped line never starts with one */
-.fw-sum>span:not(:last-child)::after{content:'\00B7';margin:0 8px;color:var(--muted)}
+/* the bar after each part, so a wrapped line never starts with one */
+.fw-sum>span:not(:last-child)::after{content:'|';margin:0 8px;color:var(--muted)}
 .fw-q{height:var(--ctl-tool);width:min(300px,100%);background-color:var(--card)}
 .fw-th,.fw-r{display:grid;gap:14px;align-items:center;padding:0 24px}
 .fw-th{padding-top:9px;padding-bottom:9px;border-top:1px solid var(--line)}

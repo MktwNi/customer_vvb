@@ -19,9 +19,9 @@ export function DoorPoster({ name, venue, day, date, link, twoParts }: { name: s
           <b className="brand-word">Global Carbon Corporation</b>
           <span className="evp-pill">คอร์สอบรม</span>
         </header>
-        <span className="evp-k">เช็กอินเข้าอบรม · วันที่ {day}</span>
+        <span className="evp-k">เช็กอินเข้าอบรม | วันที่ {day}</span>
         <h2 className="evp-h">{name}</h2>
-        <p className="evp-d">{isoTh(date)} · {venue}</p>
+        <p className="evp-d">{isoTh(date)} | {venue}</p>
         <TreeQr link={link} label={`QR เช็กอิน ${name} วันที่ ${day}`} />
         <b className="evp-scan">สแกนเพื่อเช็กอิน</b>
         <ol className="evp-steps">

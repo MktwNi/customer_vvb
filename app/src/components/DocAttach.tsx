@@ -10,6 +10,7 @@ import { Modal } from './Dialog';
 import { DOC_ACCEPT, DOC_MAX_BYTES, docMime } from '../lib/teamFiles';
 import { DateField } from './ui';
 import { useSalesActs } from './SalesToast';
+import { ProgressLine } from './ProgressLine';
 
 /** Browsers show PDF and common images in a tab; anything else (HEIC from an iPhone) is downloaded. */
 export const SHOWABLE = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/;
@@ -109,7 +110,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
     setMoved(false);
     shown.current = '';
     const why = f.size > DOC_MAX_BYTES ? 'ไฟล์ใหญ่เกิน 10 MB' : !docMime(f) ? 'รองรับเฉพาะ PDF หรือรูปภาพ (PNG, JPG, WEBP, HEIC)' : '';
-    setBad(why ? `${why} · ${f.name}` : '');
+    setBad(why ? `${why} | ${f.name}` : '');
     if (why) return setProg(null);
     // the preview gets the checked type, never what the file claims (an .html renamed .pdf must not open as a page here)
     setUrl(URL.createObjectURL(new Blob([f], { type: docMime(f) })));
@@ -241,7 +242,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
   const isImg = docMime(file).startsWith('image/') && !/hei[cf]/.test(docMime(file)); // browsers can't show HEIC
   const pic = isImg ? url : thumb;
   const open = plan.save?.amount ?? plan.amount;
-  const docMeta = [plan.docWord, plan.docNo ? 'เลขที่ ' + plan.docNo : '', plan.docDate ? isoTh(plan.docDate) : ''].filter(Boolean).join(' · ');
+  const docMeta = [plan.docWord, plan.docNo ? 'เลขที่ ' + plan.docNo : '', plan.docDate ? isoTh(plan.docDate) : ''].filter(Boolean).join(' | ');
   const viewOld = (id: string) => {
     const x = e.sales.docs[`${d.id}/${id}`];
     if (x) void openDocFile(e, x);
@@ -284,7 +285,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
         {reading && (
           <div className="oa-read" role="status" aria-live="polite">
             <span>{prog!.msg}</span>
-            <span className="oa-bar"><i style={{ width: `${prog!.pct ?? 30}%` }} /></span>
+            <ProgressLine p={(prog!.pct ?? 30) / 100} />
           </div>
         )}
         {bad && (
@@ -303,11 +304,11 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
                 <p>
                   <span className="oa-tag">{plan.notice.tag}</span>
                   {plan.notice.lead && <b><Nw t={plan.notice.lead} /></b>}
-                  {plan.notice.lead ? ' · ' : ''}
+                  {plan.notice.lead ? ' | ' : ''}
                   <Nw t={plan.notice.text} />
                   {plan.notice.alts.filter((a) => !a.choice?.merge || canPlan).map((a) => (
                     <span key={a.label}>
-                      {' · '}
+                      {' | '}
                       {a.pre ? a.pre + ' ' : ''}
                       <button
                         type="button"
@@ -332,7 +333,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
                 {pic && <img src={pic} alt="ตัวอย่างเอกสาร" />}
                 <div className="oa-scan-f">
                   <label>
-                    {readNote ? readNote + ' · ' : ''}อ่านยอดจากรูปนี้ไม่ได้ ยอดเงินในเอกสารเท่าไร?
+                    {readNote ? readNote + ' | ' : ''}อ่านยอดจากรูปนี้ไม่ได้ ยอดเงินในเอกสารเท่าไร?
                     <input
                       className="fld oa-big"
                       inputMode="decimal"
@@ -373,7 +374,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
                     {plan.figs.map((x, i) => (
                       <span key={x}>
                         <span className="nw">{x}</span>
-                        {i < plan.figs.length - 1 ? ' · ' : ''}
+                        {i < plan.figs.length - 1 ? ' | ' : ''}
                       </span>
                     ))}
                   </span>
@@ -397,7 +398,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
                       <input type="radio" name="oa-fig" checked={on} onChange={() => pick({ figure: x.key })} />
                       <span>
                         {x.label}
-                        {x.proposed && <em>{x.key === 'netPay' ? `ระบบเลือก · ${plan.mode === 'quote' ? 'เงินที่จะเข้าบัญชีจริง' : 'เงินที่เข้าบัญชีจริง'}` : 'ระบบเลือก'}</em>}
+                        {x.proposed && <em>{x.key === 'netPay' ? `ระบบเลือก | ${plan.mode === 'quote' ? 'เงินที่จะเข้าบัญชีจริง' : 'เงินที่เข้าบัญชีจริง'}` : 'ระบบเลือก'}</em>}
                       </span>
                       <b>{fmtMoney(x.value)}</b>
                     </label>

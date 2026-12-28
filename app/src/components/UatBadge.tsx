@@ -7,7 +7,7 @@ import { BUILD } from '../lib/uat';
 export function UatBadge() {
   return (
     <div className="uat-badge" role="note">
-      เว็บทดสอบ (UAT){BUILD ? ` · รุ่น ${BUILD}` : ''} · ข้อมูลที่บันทึกที่นี่แยกจากเว็บจริง
+      เว็บทดสอบ (UAT){BUILD ? ` | รุ่น ${BUILD}` : ''} | ข้อมูลที่บันทึกที่นี่แยกจากเว็บจริง
     </div>
   );
 }

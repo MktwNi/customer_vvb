@@ -116,7 +116,7 @@ describe('from one browser to another', () => {
     await A.teamSync();
     await B.teamSync();
     expect(B.ctpl.tver1).toMatchObject({ code: 'T-VER', title: 'T-VER ขึ้นทะเบียนโครงการ' });
-    const p = B.addProject({ name: 'บริษัท ค · T-VER', client: 'บริษัท ค จำกัด', gid: null, deal: '', owner: 'ฝน', tpl: 'tver1', start: '2027-01-04', budget: 0 });
+    const p = B.addProject({ name: 'บริษัท ค | T-VER', client: 'บริษัท ค จำกัด', gid: null, deal: '', owner: 'ฝน', tpl: 'tver1', start: '2027-01-04', budget: 0 });
     expect(p!.phases.flatMap((ph) => ph.tasks).map((t) => t.name)).toEqual(['สำรวจพื้นที่โครงการ', 'จัดทำ PDD', 'ยื่น อบก.']);
     await B.teamSync();
     await A.teamSync();

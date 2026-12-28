@@ -51,16 +51,16 @@ export function Overview() {
 
   return (
     <>
-      <PageHead title="ภาพรวมลูกค้าทั้งหมด (GCC)" sub={`นับระดับบริษัท รวมทุกแหล่ง · สถานะ ณ ${isoTh(e.ref)}`} />
+      <PageHead title="ภาพรวมลูกค้าทั้งหมด (GCC)" sub={`นับระดับบริษัท รวมทุกแหล่ง | สถานะ ณ ${isoTh(e.ref)}`} />
       {/* one KPI row: the whole register (the lead figure), then where it was found */}
       <section className="kpis k5" aria-label="จำนวนบริษัท">
         <Kpi
           hero
           big
-          label="บริษัททั้งหมด · ตัดข้อมูลซ้ำแล้ว"
+          label="บริษัททั้งหมด | ตัดข้อมูลซ้ำแล้ว"
           value={fmtN(e.B.companies.length)}
-          foot={<>CFO ในอายุ <b>{fmtN(ov.act)}</b> · มีเบอร์โทร <b>{fmtN(ov.ph)}</b></>}
-          title={`รวม TGO · GI · กรอ. · SET เข้าเป็นบริษัทเดียว ${fmtN(ov.merged)} ราย · รอตรวจข้อมูลซ้ำ ${fmtN(ov.pending)} กลุ่ม`}
+          foot={<>CFO ในอายุ <b>{fmtN(ov.act)}</b> | มีเบอร์โทร <b>{fmtN(ov.ph)}</b></>}
+          title={`รวม TGO | GI | กรอ. | SET เข้าเป็นบริษัทเดียว ${fmtN(ov.merged)} ราย | รอตรวจข้อมูลซ้ำ ${fmtN(ov.pending)} กลุ่ม`}
         />
         {ov.src.map((n, i) => (
           <Kpi key={i} label={SRCC[i][0]} value={fmtN(n)} foot={SRC_SUB[i]} onClick={() => setF({ src: String(i), tgt: '', view: 'co' })} />

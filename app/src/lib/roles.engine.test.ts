@@ -294,7 +294,7 @@ describe('against the team script with configurable roles (Code.gs v4)', () => {
     await settle(S);
     expect(pulls()).toContain(0);
     expect(S.e.can('view.money')).toBe(false);
-    expect(S.e.teamNote).toBe('สิทธิ์ของคุณเปลี่ยนแล้ว · ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี');
+    expect(S.e.teamNote).toBe('สิทธิ์ของคุณเปลี่ยนแล้ว | ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี');
     expect(await S.store.get(blob)).toBeFalsy();
     // the script sent the deal without its amount
     expect(S.e.sales.deals[d.id].forecast).toBeNull();
@@ -397,7 +397,7 @@ describe('against the team script with configurable roles (Code.gs v4)', () => {
     await L.e.grantSave('aek', [{ k: 'del.rec', s: 'all' }]);
     await settle(S);
     expect(S.e.can('del.rec')).toBe(true);
-    expect(S.e.teamNote).toBe('สิทธิ์ของคุณเปลี่ยนแล้ว · ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี');
+    expect(S.e.teamNote).toBe('สิทธิ์ของคุณเปลี่ยนแล้ว | ดูได้ที่ สิทธิ์ของฉัน ในเมนูบัญชี');
     await expect(L.e.grantSave('aek', [{ k: 'edit.deal', s: 'all' }])).rejects.toThrow('บัญชีนี้มีสิทธิ์นี้จากบทบาทอยู่แล้ว');
     await expect(L.e.grantSave('lead', [{ k: 'del.rec', s: 'all' }])).rejects.toMatchObject({ code: 'not_self' });
     await L.e.grantDel('aek', 'del.rec');

@@ -95,7 +95,7 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
     <>
       <PageHead
         title="สรุปผู้บริหาร"
-        sub={`${rangeTh({ from: P.from, to: P.to })} · เทียบกับช่วงเดียวกันของ${before}`}
+        sub={`${rangeTh({ from: P.from, to: P.to })} | เทียบกับช่วงเดียวกันของ${before}`}
         right={pageSwitch ?? periods}
       />
       {pageSwitch && <div className="ex-period">{periods}</div>}
@@ -114,7 +114,7 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
           label="ต้องติดตามต่อ"
           value={fmtN(late + due)}
           unit="รายการ"
-          foot={<><span className={late ? 'bad' : undefined}>เกินกำหนด {fmtN(late)}</span> · วันนี้ {fmtN(due)}</>}
+          foot={<><span className={late ? 'bad' : undefined}>เกินกำหนด {fmtN(late)}</span> | วันนี้ {fmtN(due)}</>}
         />
       </section>
 
@@ -147,7 +147,7 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
         </section>
 
         <section className="card ex-card" aria-labelledby="ex-fn-h">
-          <SectionHead as="h3" id="ex-fn-h" title="งานเดินหน้าไปถึงไหน" sub={`ทั้งปี ${year} · ไม่ตามช่วงเวลา`} />
+          <SectionHead as="h3" id="ex-fn-h" title="งานเดินหน้าไปถึงไหน" sub={`ทั้งปี ${year} | ไม่ตามช่วงเวลา`} />
           <div className="ex-stages">
             {s.funnel.map((f) => (
               <div className="ex-stage" key={f.key}>
@@ -158,15 +158,15 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
             ))}
           </div>
           <div className="ex-won">
-            <span className="t-sec">ได้งานในช่วงที่เลือก {fmtN(won.jobs)} งาน · ทำงานให้ {fmtN(won.worked)} บริษัท</span>
+            <span className="t-sec">ได้งานในช่วงที่เลือก {fmtN(won.jobs)} งาน | ทำงานให้ {fmtN(won.worked)} บริษัท</span>
             {canMoney && (
               <span className="ex-money num">
                 <span className="t-meta">Forecast</span> <b>{money(won.fc)}</b>
-                <span className="t-meta"> · Actual</span> <b>{money(won.ac)}</b>
+                <span className="t-meta"> | Actual</span> <b>{money(won.ac)}</b>
               </span>
             )}
           </div>
-          <p className="t-meta">ปิดงานในช่วงที่เลือกทั้งหมด {fmtN(won.closedJobs)} งาน · ไม่ได้งาน {fmtN(won.lost)} บริษัท</p>
+          <p className="t-meta">ปิดงานในช่วงที่เลือกทั้งหมด {fmtN(won.closedJobs)} งาน | ไม่ได้งาน {fmtN(won.lost)} บริษัท</p>
         </section>
       </div>
 
@@ -226,7 +226,7 @@ export function SummaryPage({ s, kind, year, today, canMoney, onKind, onOpen, on
         </section>
       </div>
 
-      <p className="ex-foot">คำนวณจากบันทึกการติดต่อและงานในระบบ · ข้อมูล ณ สิ้นสุดวันนี้ ({isoTh(today)})</p>
+      <p className="ex-foot">คำนวณจากบันทึกการติดต่อและงานในระบบ | ข้อมูล ณ สิ้นสุดวันนี้ ({isoTh(today)})</p>
     </>
   );
 }

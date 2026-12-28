@@ -19,8 +19,9 @@
 .mc-prog-t{font-size:var(--fs-body);color:var(--ink);line-height:1.5}
 .mc-prog-t b{font-weight:500}
 .mc-nw{white-space:nowrap}
-.mc-pb{grid-column:1;height:8px;border-radius:999px;background:#fff;overflow:hidden;display:flex;box-shadow:inset 0 0 0 1px var(--tint-line)}
-.mc-pb i{display:block;height:100%;background:var(--bar);border-radius:999px}
+/* (the bar between the count and the money: on a phone they are two lines, and no line ends in a bar) */
+.mc-bar{font-style:normal;white-space:pre-wrap}
+.mc-prog .pg{grid-column:1;height:8px}
 .mc-prog-r{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:var(--fs-sec);color:var(--ink-2);text-align:right}
 .mc-prog-r .lnk{font-size:var(--fs-sec);text-align:right}
 .mc-prog-n{grid-column:1 / -1;font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
@@ -35,11 +36,10 @@
 .cf-list.mc-list td.mc-dt,.cf-list.mc-list th.mc-dt{padding-left:22px}
 .cf-list.mc-list td.mc-dt .cf-cell>span:first-child{white-space:nowrap}
 .cf-list.mc-list.ro col.c-cb{width:14px}
-.cf-list.mc-list.ro tr.cf-row>td:first-child,.cf-list.mc-list.ro thead th:first-child,.cf-list.mc-list.ro tr.mc-note>td:first-child{padding:0}
+.cf-list.mc-list.ro tr:is(.cf-row,.cf-band)>td:first-child,.cf-list.mc-list.ro thead th:first-child,.cf-list.mc-list.ro tr.mc-note>td:first-child{padding:0}
 /* a row opens nothing by itself (its name does): ticking and checking happen in it */
 .cf-list.mc-list tr.cf-row{cursor:default}
 .cf-list.mc-list tr.cf-row>*{height:64px;padding-top:8px;padding-bottom:8px}
-.mc-list .cf-band>:first-child{padding-left:18px}
 .mc-list td.mc-cbc,.mc-list th.mc-cbc{padding:0 0 0 12px}
 .mc-list tr.mc-sel>*{background:var(--tint-2)}
 @media (hover:hover){.cf-list.mc-list tr.mc-sel:hover>*{background:var(--tint-2)}}
@@ -84,10 +84,8 @@
 .mc-mo{cursor:pointer;border:0;padding:0 4px;margin-left:-4px;font:inherit;font-weight:500;color:var(--ink);text-align:left}
 .mc-mo small{margin-left:8px;font-size:var(--fs-meta);font-weight:400;color:var(--muted)}
 .mc-yt .bad{color:var(--bad)}
-.mc-yt tfoot td{height:56px;padding:0 10px;background:var(--band);font-weight:500;font-variant-numeric:tabular-nums}
-.mc-yt tfoot td:first-child{border-radius:var(--r-band) 0 0 var(--r-band);padding-left:18px;box-shadow:inset 4px 0 0 var(--brand)}
-.mc-yt tfoot td:last-child{border-radius:0 var(--r-band) var(--r-band) 0}
-.mc-yt tfoot tr.cf-gap td{height:12px;background:none;box-shadow:none}
+/* the year's total: the last line of the table, under a firmer rule, on the months' own columns (no box) */
+.mc-yt tfoot td{height:56px;padding:0 10px;border-top:1px solid var(--field);font-weight:500;font-variant-numeric:tabular-nums}
 .mc-yt tfoot .mc-meta{font-weight:400}
 
 /* the year on a phone: one row per month */
@@ -95,7 +93,8 @@
 .mc-yl-r{display:flex;flex-direction:column;gap:6px;padding:10px 4px;border-bottom:1px solid var(--divider)}
 .mc-yl-r.cur{background:var(--tint-2);border-radius:10px;padding:10px 8px;margin:0 -4px}
 .mc-yl-r.empty .mc-yl-1{color:var(--muted)}
-.mc-yl-r.tot{border-bottom:0;margin-top:10px;padding:12px 14px;background:var(--band);border-radius:var(--r-band);box-shadow:inset 4px 0 0 var(--brand)}
+.mc-yl-r.tot{border-top:1px solid var(--field);border-bottom:0;margin-top:-1px;padding:14px 4px 4px}
+.mc-yl-r.tot .mc-yl-1{font-weight:500}
 .mc-yl-b{cursor:pointer;display:flex;flex-direction:column;gap:2px;border:0;padding:0;background:none;font:inherit;color:inherit;text-align:left;width:100%}
 .mc-yl-b:disabled{cursor:default}
 .mc-yl-1{display:flex;justify-content:space-between;gap:10px;font-size:var(--fs-body);color:var(--ink);font-variant-numeric:tabular-nums}
@@ -144,12 +143,13 @@
 .mc-ph .mc-fig-v small{font-size:var(--fs-sec)}
 .mc-ph .mc-fig-f{grid-column:1 / -1}
 .mc-ph .mc-prog{grid-template-columns:1fr;padding:12px 14px;margin-top:6px}
+.mc-ph .mc-prog-t .mc-bar{display:none}
+.mc-ph .mc-prog-t .mc-nw{display:block}
 .mc-ph .mc-prog-r{grid-column:1;grid-row:auto;align-items:flex-start;text-align:left}
 .mc-ph .mc-prog-r .lnk{text-align:left}
-.mc-ph .cf-mband{margin-top:14px}
 .mc-phl{display:flex;flex-direction:column}
 .mc-mi{display:flex;flex-direction:column;gap:4px;padding:12px 4px;border-bottom:1px solid var(--divider)}
-.mc-mi:last-child{border-bottom:0}
+.mc-mi:last-child,.mc-mi:has(+.cf-mband){border-bottom:0}
 .mc-mi .mc-st{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .mc-mi .mc-nbox{margin-top:4px}
 .mc-ph-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}

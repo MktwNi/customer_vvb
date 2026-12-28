@@ -298,9 +298,9 @@ describe('one row per company and year; the CSV; money once in Cashflow', () => 
     expect(at('ใบเสนอราคาร่วม')).toBeGreaterThan(0);
     expect(csv[0].endsWith('"แผนชำระ","ติดต่อใหม่"')).toBe(true);
     // (the payer first, then the quotation: the screens' order)
-    expect(cell(csv[1], 'ใบเสนอราคาร่วม')).toBe(`${PAYER} · ใบเสนอราคาร่วม QT-2569-052 · CFP มจพ · ผู้จ่าย · 2 บริษัท`);
+    expect(cell(csv[1], 'ใบเสนอราคาร่วม')).toBe(`${PAYER} | ใบเสนอราคาร่วม QT-2569-052 | CFP มจพ | ผู้จ่าย | 2 บริษัท`);
     expect(cell(csv[1], 'FORECAST (บาท)')).toBe('1284000');
-    expect(cell(csv[2], 'ใบเสนอราคาร่วม')).toBe(`${PAYER} · ใบเสนอราคาร่วม QT-2569-052 · CFP มจพ · บริษัทร่วม · ส่วนแบ่ง 642,000`);
+    expect(cell(csv[2], 'ใบเสนอราคาร่วม')).toBe(`${PAYER} | ใบเสนอราคาร่วม QT-2569-052 | CFP มจพ | บริษัทร่วม | ส่วนแบ่ง 642,000`);
     expect(cell(csv[2], 'FORECAST (บาท)')).toBe('');
     // Cashflow: the payer's installment, once, with the member count
     const lines = cashLines(S, Object.values(S.deals), TODAY);
@@ -571,7 +571,7 @@ describe('review 2: a joint quotation made without its file', () => {
     expect(stepOf(S, hid, 'QUOTATION')).toEqual({ d: '2026-10-08', n: jointNote('QT-2569-099') });
     g.members.forEach((x) => expect(stepOf(S, x.deal.id, 'QUOTATION')).toEqual({ d: '2026-10-08', n: jointNote('QT-2569-099') }));
     expect(jointNo(S, g)).toBe('QT-2569-099');
-    expect(memberLine(S, ms[1], true)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-099 (มจพ) · ร่วมกับอีก 2 บริษัท · ส่วนแบ่ง 300,000 (33%)');
+    expect(memberLine(S, ms[1], true)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-099 (มจพ) | ร่วมกับอีก 2 บริษัท | ส่วนแบ่ง 300,000 (33%)');
     expect(dealMoney(S, h)).toMatchObject({ forecast: 900000, fcConfirmed: false });
     expect(statusView(S, h, TODAY).word).toBe('กำลังติดตาม');
     // its number finds the header and every company: the KPI counts the money once, not 0

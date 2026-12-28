@@ -951,7 +951,7 @@ describe('going back to the script before capabilities (prepareRollback, README 
     expect(Object.fromEntries(Object.entries(usersOf(s)).map(([u, x]) => [u, x.r]))).toEqual({ lead: 'admin', pla: 'viewer', mint: 'sales', somchai: 'sales', nid: 'viewer', kai: 'viewer', boss2: 'admin' });
     expect(s.triggers).toEqual([]);
     expect(s.props.NOTIFY_ON).toBe('0');
-    expect(s.logs.at(-1)).toMatch(/^พร้อมย้อนกลับ: ย้ายบทบาท 3 บัญชี: ปลา \(pla\) เป็นดูอย่างเดียว, มินท์ \(mint\) เป็นพนักงานขาย, ไก่ \(kai\) เป็นดูอย่างเดียว · หยุดการแจ้งเตือนทางอีเมลแล้ว/);
+    expect(s.logs.at(-1)).toMatch(/^พร้อมย้อนกลับ: ย้ายบทบาท 3 บัญชี: ปลา \(pla\) เป็นดูอย่างเดียว, มินท์ \(mint\) เป็นพนักงานขาย, ไก่ \(kai\) เป็นดูอย่างเดียว \| หยุดการแจ้งเตือนทางอีเมลแล้ว/);
     expect(audit(s).filter((a) => a.note === 'ย้อนกลับเวอร์ชันสคริปต์').map((a) => [a.u, a.action, a.detail])).toEqual([
       ['pla', 'user_role', { from: ro, to: 'viewer' }],
       ['mint', 'user_role', { from: head, to: 'sales' }],

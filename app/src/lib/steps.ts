@@ -3,7 +3,7 @@
  * nothing from sales.ts at run time (sales.ts builds every deal's steps on top of it: dealSteps).
  *
  * Five steps for everyone, in this order:
- *   CONTACT ติดต่อประสานงาน · QUOTATION ส่งใบเสนอราคา · FOLLOW ติดตามผล · CLOSE ผลการขาย (YES / NO) · PAY ชำระเงิน
+ *   CONTACT ติดต่อประสานงาน | QUOTATION ส่งใบเสนอราคา | FOLLOW ติดตามผล | CLOSE ผลการขาย (YES / NO) | PAY ชำระเงิน
  * CLOSE is stored as 'CLOSED DEAL' (the won date, the result and the team script's digests read that key). PAY
  * is one step per installment of the deal's payment plan (PAY1 … PAYn, "ชำระงวดที่ n"; a plan of one, or no plan:
  * a single "PAY"). Every call, e-mail or meeting beyond a step is a contact record (dact/) shown inside it.

@@ -213,7 +213,7 @@ export function Users() {
       },
     });
 
-  const sub = users ? `${fmtN(list.length)} บัญชี · ${fmtN(roles.length)} บทบาท · ${reqN ? `คำขอรออนุมัติ ${fmtN(reqN)}` : 'ไม่มีคำขอรออนุมัติ'}` : undefined;
+  const sub = users ? `${fmtN(list.length)} บัญชี | ${fmtN(roles.length)} บทบาท | ${reqN ? `คำขอรออนุมัติ ${fmtN(reqN)}` : 'ไม่มีคำขอรออนุมัติ'}` : undefined;
   const tabs: [Sec, string, number | null][] = [
     ['acc', 'บัญชีผู้ใช้', users ? list.length : null],
     ['roles', 'บทบาทและสิทธิ์', roles.length],
@@ -228,7 +228,7 @@ export function Users() {
     if (q)
       return (
         <span className="rl-sub">
-          {reqWords(q, (id) => roleOf(roles, id).n)} · <button type="button" className="lnk" onClick={() => goSec('req')}>รออนุมัติ</button>
+          {reqWords(q, (id) => roleOf(roles, id).n)} | <button type="button" className="lnk" onClick={() => goSec('req')}>รออนุมัติ</button>
         </span>
       );
     const x = dir ? extrasOf(dir, u.u, today) : [];
@@ -396,7 +396,7 @@ export function Users() {
               {missing.map((x, i) => (
                 <li key={x.name} className="us-chip">
                   <span className="us-chip-ava" aria-hidden="true">{nameLetter(x.name)}</span>
-                  <span className="us-chip-t">{x.name} · {fmtN(x.cos)} บริษัท</span>
+                  <span className="us-chip-t">{x.name} | {fmtN(x.cos)} บริษัท</span>
                   <button id={'us-mk-' + i} className="us-btn sm" onClick={() => setAdd({ name: x.name, from: '#us-mk-' + i })} disabled={offline} aria-label={`สร้างบัญชี ${x.name}`}>
                     สร้างบัญชี
                   </button>

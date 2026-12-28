@@ -364,7 +364,7 @@ describe('commission on money received', () => {
   it('money of people in no unit is ยังไม่ระบุหน่วยงาน (last row, no commission)', () => {
     const s = demo();
     const ctx = unitCtx(s), c = contribIn(ctx, lines(s), Q3);
-    // อมตะ (ปลา, no unit) 120,000 · แสนสิริ (หมิว) 107,000
+    // อมตะ (ปลา, no unit) 120,000 | แสนสิริ (หมิว) 107,000
     expect(c.by['']).toMatchObject({ got: 120000, comm: 0 });
     const rows = commRows(ctx, c, Q3.to);
     expect(rows.at(-1)).toMatchObject({ u: '', unit: null, got: 120000, none: true });
@@ -561,7 +561,7 @@ describe('a joint quotation\'s header (the parts hook)', () => {
     }));
     s.shares!.m1 = SH([['sale', 33.3], ['cons', 33.3], ['ver', 33.4]]);
     s.shares!.m3 = SH([['ver', 70], ['plat', 30]]);
-    // share 400,000 · pct 30% of the rest · two empty: equally (as the joint-QT build will register it)
+    // share 400,000 | pct 30% of the rest | two empty: equally (as the joint-QT build will register it)
     setPartsHook((st, d) => (d.id === 'kmu' ? [{ deal: st.deals.m1, w: 400000 }, { deal: st.deals.m2, w: 168900 }, { deal: st.deals.m3, w: 197050 }, { deal: st.deals.m4, w: 197050 }] : null));
     const ctx = unitCtx(s);
     expect(apportioned(ctx, s.deals.kmu)).toBe(true);

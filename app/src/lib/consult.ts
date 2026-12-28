@@ -17,6 +17,7 @@
  */
 import { addDays, daysBetween } from './format';
 import { weekStart } from './dateRange';
+import { shown } from './sep';
 
 /** Who does a task: GCC's team, the client, the verifier, or TGO (อบก.). The plan can be shown for one side only. */
 export type OwnerGroup = 'gcc' | 'client' | 'ext' | 'tgo';
@@ -168,7 +169,7 @@ export function templateRecs(): TplRec[] {
 }
 export const tplRec = (id: TemplateId): TplRec | undefined => TEAM_TPL[id] || BUILTIN_TPL.find((b) => b.id === id);
 const summary = (t: TplRec): Template => ({
-  id: t.id, code: t.code, title: t.title, phases: t.phases.length, tasks: t.phases.reduce((n, p) => n + p.tasks.length, 0), flow: t.phases.map((p) => p.short).join(' · '),
+  id: t.id, code: t.code, title: t.title, phases: t.phases.length, tasks: t.phases.reduce((n, p) => n + p.tasks.length, 0), flow: t.phases.map((p) => p.short).join(' | '),
 });
 /** The built-in templates as listed (the samples and the tests); templateList() has the team's too. */
 export const TEMPLATES: Template[] = BUILTIN_TPL.map(summary);
@@ -257,12 +258,12 @@ export function sampleProjects(today: string): Project[] {
   const d = daysBetween(ANCHOR, today);
   const at = (iso: string) => daysBetween(ANCHOR, iso) + d; // a shift that puts that sample day on the same day before today
   return [
-    { id: 'e', name: 'บริษัท ตัวอย่าง E · CFO', client: 'บริษัท ตัวอย่าง E จำกัด', owner: 'cb', status: 'going', tpl: 'cfo', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(CFO, d, 3, 0.6), money: { budget: 95000, billed: 47500, paid: 0, exp: 0 } },
-    { id: 'f', name: 'บริษัท ตัวอย่าง F · CFO', client: 'บริษัท ตัวอย่าง F จำกัด', owner: 'cc', status: 'going', tpl: 'cfo', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(CFO, at('2026-09-25'), 5, 0.1, 'cc'), money: { budget: 60000, billed: 0, paid: 0, exp: 0 } },
-    { id: 'g', name: 'บริษัท ตัวอย่าง G · CFO ปีที่ 2', client: 'บริษัท ตัวอย่าง G จำกัด', owner: 'cc', status: 'going', tpl: 'cfo', priority: 'สูง', level: 'ระดับ 2', phases: plan(CFO, at('2026-06-06'), 13, 0.5, 'cc'), money: { budget: 55000, billed: 55000, paid: 38500, exp: 3100 } },
-    { id: 'h', name: 'บริษัท ตัวอย่าง H · CFO', client: 'บริษัท ตัวอย่าง H จำกัด', owner: 'cb', status: 'done', tpl: 'cfo', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(CFO, at('2026-02-20'), 25), money: { budget: 80000, billed: 80000, paid: 80000, exp: 0 } },
-    { id: 'j', name: 'บริษัท ตัวอย่าง J · CFO', client: 'บริษัท ตัวอย่าง J จำกัด', owner: 'cc', status: 'hold', tpl: 'cfo', priority: 'ต่ำ', level: 'ระดับ 1', holdNote: 'พักไว้ตามที่ลูกค้าขอ', phases: plan(CFO, at('2026-11-02'), 2, 0, 'cc'), money: { budget: 160000, billed: 0, paid: 0, exp: 0 } },
-    { id: 'k', name: 'งานอีเวนท์ ตัวอย่าง · CF-Event', client: 'หน่วยงาน ตัวอย่าง K', owner: 'cd', status: 'open', tpl: 'event', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(EVENT, d, 0), money: { budget: 0, billed: 0, paid: 0, exp: 0 } },
+    { id: 'e', name: 'บริษัท ตัวอย่าง E | CFO', client: 'บริษัท ตัวอย่าง E จำกัด', owner: 'cb', status: 'going', tpl: 'cfo', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(CFO, d, 3, 0.6), money: { budget: 95000, billed: 47500, paid: 0, exp: 0 } },
+    { id: 'f', name: 'บริษัท ตัวอย่าง F | CFO', client: 'บริษัท ตัวอย่าง F จำกัด', owner: 'cc', status: 'going', tpl: 'cfo', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(CFO, at('2026-09-25'), 5, 0.1, 'cc'), money: { budget: 60000, billed: 0, paid: 0, exp: 0 } },
+    { id: 'g', name: 'บริษัท ตัวอย่าง G | CFO ปีที่ 2', client: 'บริษัท ตัวอย่าง G จำกัด', owner: 'cc', status: 'going', tpl: 'cfo', priority: 'สูง', level: 'ระดับ 2', phases: plan(CFO, at('2026-06-06'), 13, 0.5, 'cc'), money: { budget: 55000, billed: 55000, paid: 38500, exp: 3100 } },
+    { id: 'h', name: 'บริษัท ตัวอย่าง H | CFO', client: 'บริษัท ตัวอย่าง H จำกัด', owner: 'cb', status: 'done', tpl: 'cfo', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(CFO, at('2026-02-20'), 25), money: { budget: 80000, billed: 80000, paid: 80000, exp: 0 } },
+    { id: 'j', name: 'บริษัท ตัวอย่าง J | CFO', client: 'บริษัท ตัวอย่าง J จำกัด', owner: 'cc', status: 'hold', tpl: 'cfo', priority: 'ต่ำ', level: 'ระดับ 1', holdNote: 'พักไว้ตามที่ลูกค้าขอ', phases: plan(CFO, at('2026-11-02'), 2, 0, 'cc'), money: { budget: 160000, billed: 0, paid: 0, exp: 0 } },
+    { id: 'k', name: 'งานอีเวนท์ ตัวอย่าง | CF-Event', client: 'หน่วยงาน ตัวอย่าง K', owner: 'cd', status: 'open', tpl: 'event', priority: 'ปานกลาง', level: 'ระดับ 1', phases: plan(EVENT, d, 0), money: { budget: 0, billed: 0, paid: 0, exp: 0 } },
   ];
 }
 
@@ -525,7 +526,7 @@ export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}, to
     if (ts.length && ts.every((t) => t.pr >= 1)) status = 'done';
     else if (ts.some((t) => t.pr > 0)) status = 'going';
   }
-  return { id: r.id, name: r.name, client: r.client, owner: r.owner, status, tpl: r.tpl, priority: r.priority || '', level: r.level || '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
+  return { id: r.id, name: shown(r.name), client: r.client, owner: r.owner, status, tpl: r.tpl, priority: r.priority || '', level: r.level || '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
 }
 
 // ---- the system's pages (tabs/ConsultPages.tsx)

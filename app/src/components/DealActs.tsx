@@ -5,6 +5,7 @@ import { ACT_TH, ACT_TYPES, NOTE_MAX, actStage, dealSteps, stepLabel, stepWords,
 import { OLD_TH, stepIdOf } from '../lib/steps';
 import type { GccEngine } from '../lib/engine';
 import { actPeople } from '../lib/people';
+import { shown } from '../lib/sep';
 import { DateChip } from './DateChip';
 import { Select } from './Select';
 
@@ -144,7 +145,7 @@ export const actCode = (S: SalesState, a: Pick<DealAct, 'deal' | 'stage'>, today
 export function ActItem({ a, stage, short }: { a: DealAct; stage?: boolean; short?: boolean }) {
   const { engine: e } = useApp();
   const who = a.pid ? e.people[a.pid]?.name : '';
-  const meta = [short ? dmTh(a.d) : isoTh(a.d), stage && actCode(e.sales, a), who && 'กับ ' + who, a.by].filter(Boolean).join(' · ');
+  const meta = [short ? dmTh(a.d) : isoTh(a.d), stage && actCode(e.sales, a), who && 'กับ ' + who, a.by].filter(Boolean).join(' | ');
   return (
     <li className="sl-act">
       <span className="sl-act-h">
@@ -154,7 +155,7 @@ export function ActItem({ a, stage, short }: { a: DealAct; stage?: boolean; shor
           <button type="button" className="quiet sl-act-x" data-del-act={a.deal + '/' + a.id} onClick={(ev) => delActFocus(e, a, ev.currentTarget)} aria-label={`ลบการติดต่อ ${ACT_TH[a.type]} ${isoTh(a.d)}`}>ลบ</button>
         )}
       </span>
-      {a.note && <span className="sl-act-n">{a.note}</span>}
+      {a.note && <span className="sl-act-n">{shown(a.note)}</span>}
     </li>
   );
 }
@@ -178,7 +179,7 @@ export function ActList({ acts, max, stage, short, label, children }: { acts: De
  *  FOLLOW2 a follow-up (ติดตาม). */
 export const oldWord = (stage: string) => (/^CALL/i.test(stage) ? 'โทร' : /^FOLLOW/i.test(stage) ? 'ติดตาม' : 'บันทึก');
 
-/** An older stage's record inside the step that reads it ("โทร · 25 ก.ย. 2569 · บันทึกเดิม CALL2"): the note as it
+/** An older stage's record inside the step that reads it ("โทร | 25 ก.ย. 2569 | บันทึกเดิม CALL2"): the note as it
  *  was; "แก้ไข" (`onEdit`) edits it where it is stored, as a browser still on the older build would. */
 export function OldItem({ x, short, onEdit }: { x: StepEntry; short?: boolean; onEdit?: (stage: string) => void }) {
   const n = x.step?.n || '';
@@ -186,7 +187,7 @@ export function OldItem({ x, short, onEdit }: { x: StepEntry; short?: boolean; o
     <li className="sl-act sl-act-old">
       <span className="sl-act-h">
         <b>{oldWord(x.stage)}</b>
-        <span title={OLD_TH[x.stage] ? `${x.stage} ${OLD_TH[x.stage]}` : x.stage}>{[x.d ? (short ? dmTh(x.d) : isoTh(x.d)) : 'ไม่ระบุวันที่', 'บันทึกเดิม ' + x.stage].join(' · ')}</span>
+        <span title={OLD_TH[x.stage] ? `${x.stage} ${OLD_TH[x.stage]}` : x.stage}>{[x.d ? (short ? dmTh(x.d) : isoTh(x.d)) : 'ไม่ระบุวันที่', 'บันทึกเดิม ' + x.stage].join(' | ')}</span>
         {onEdit && (
           <button type="button" className="quiet sl-act-x" data-old-at={x.stage} onClick={() => onEdit(x.stage)} aria-label={`แก้ไขบันทึกเดิม ${x.stage}${x.d ? ' ' + isoTh(x.d) : ''}`}>แก้ไข</button>
         )}

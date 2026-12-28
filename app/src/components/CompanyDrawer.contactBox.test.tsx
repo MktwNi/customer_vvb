@@ -64,12 +64,12 @@ describe('the contacts of a company page', () => {
   });
   it('contacts only a file added to are not "edited by hand"; the registry\'s source stays', () => {
     const { text } = box({ phone: '0-2000-3333 | 02-000-1234', file: FILE });
-    expect(text).toContain('แหล่งข้อมูลติดต่อ: SET · เพิ่มจากไฟล์ อบก. 25 ธ.ค. 2569');
+    expect(text).toContain('แหล่งข้อมูลติดต่อ: SET | เพิ่มจากไฟล์ อบก. 25 ธ.ค. 2569');
     expect(text).not.toContain('แก้ไขด้วยตนเอง');
   });
   it('contacts a person edited say so, with the note, and the file after it', () => {
     const { text } = box({ phone: '02-000-1234', note: 'คุณบี', at: '2026-12-27T08:00:00Z', file: FILE });
-    expect(text).toContain('แก้ไขด้วยตนเอง 27 ธ.ค. 2569 · คุณบี · เพิ่มจากไฟล์ อบก. 25 ธ.ค. 2569');
+    expect(text).toContain('แก้ไขด้วยตนเอง 27 ธ.ค. 2569 | คุณบี | เพิ่มจากไฟล์ อบก. 25 ธ.ค. 2569');
   });
   it('the day of an edit is the day here, not in London', () => {
     const at = new Date(2026, 11, 27, 0, 30).toISOString(); // half past midnight on the 27th, local time

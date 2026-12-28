@@ -113,7 +113,7 @@ describe('a followed company: the list row, the drawer header and the drawer tab
 
   it('a company with two calls and one open appointment: 3 in the row and on the tab, the header shows the last call day', () => {
     const row = rowOf(html, A.name);
-    expect(row).toContain(`ติดต่อแล้ว · ล่าสุด ${nb('10 ต.ค. 2569')} · ${nb('3 ครั้ง')}`);
+    expect(row).toContain(`ติดต่อแล้ว | ล่าสุด ${nb('10 ต.ค. 2569')} | ${nb('3 ครั้ง')}`);
     const d = drawerOf(e, A.id);
     expect(d.header).toContain('ติดต่อล่าสุด <b>10 ต.ค. 2569</b>');
     expect(d.badge).toBe('3');
@@ -122,7 +122,7 @@ describe('a followed company: the list row, the drawer header and the drawer tab
 
   it('a contact at 19:30 UTC shows the Thai day (26 ต.ค.) in the row and in the drawer header', () => {
     const row = rowOf(html, B.name);
-    expect(row).toContain(`ติดต่อแล้ว · ล่าสุด ${nb('26 ต.ค. 2569')}`);
+    expect(row).toContain(`ติดต่อแล้ว | ล่าสุด ${nb('26 ต.ค. 2569')}`);
     const d = drawerOf(e, B.id);
     expect(d.header).toContain('ติดต่อล่าสุด <b>26 ต.ค. 2569</b>');
     expect(d.badge).toBe('1');

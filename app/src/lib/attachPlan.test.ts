@@ -88,11 +88,11 @@ describe('the amount: what the customer pays, the same rule for a quotation and 
   it('1. a quotation with withholding tax at QUOTATION: 60,000, why, the figures line, one button, nothing to ask', async () => {
     const e = mk(), id = await job(e, { qt: null, won: false });
     const p = plan(e, id, { at: 'quote' }, QT(), {}, pdf('QT2026080001.pdf'));
-    expect(p).toMatchObject({ mode: 'quote', kind: 'quotation', amount: 60000, basis: 'netPay', notice: null, title: 'ใบเสนอราคา · ขั้น QUOTATION', amountLabel: 'ยอดที่ลูกค้าจะจ่าย · เป็น Forecast' });
-    expect(p.reason).toBe('ยอดชำระหลังหัก ณ ที่จ่าย 3% · เงินที่จะเข้าบัญชีจริง');
-    expect('ในเอกสาร: ' + p.figs.join(' · ')).toBe('ในเอกสาร: รวม VAT 61,730.77 · หัก ณ ที่จ่าย 3% 1,730.77 · ยอดชำระ 60,000');
+    expect(p).toMatchObject({ mode: 'quote', kind: 'quotation', amount: 60000, basis: 'netPay', notice: null, title: 'ใบเสนอราคา | ขั้น QUOTATION', amountLabel: 'ยอดที่ลูกค้าจะจ่าย | เป็น Forecast' });
+    expect(p.reason).toBe('ยอดชำระหลังหัก ณ ที่จ่าย 3% | เงินที่จะเข้าบัญชีจริง');
+    expect('ในเอกสาร: ' + p.figs.join(' | ')).toBe('ในเอกสาร: รวม VAT 61,730.77 | หัก ณ ที่จ่าย 3% 1,730.77 | ยอดชำระ 60,000');
     expect(p.primary).toBe('บันทึก Forecast 60,000 บาท');
-    expect(p.after).toBe('Forecast เป็น 60,000 บาท · ขั้น QUOTATION ทำแล้ว 20 ส.ค. 2569');
+    expect(p.after).toBe('Forecast เป็น 60,000 บาท | ขั้น QUOTATION ทำแล้ว 20 ส.ค. 2569');
     expect(p.save).toMatchObject({ kind: 'quotation', amount: 60000, target: 'forecast', basis: 'netPay', detected: 60000, stage: 'QUOTATION', kept: false });
     expect(p.save!.revise).toBeUndefined();
   });
@@ -100,8 +100,8 @@ describe('the amount: what the customer pays, the same rule for a quotation and 
   it('2. a quotation without a withholding line keeps the total incl. VAT; a typed Forecast is replaced, and says so', async () => {
     const e = mk(), id = await job(e, { qt: null, won: false, forecast: 65000 });
     const p = plan(e, id, { at: 'quote' }, facts({ kind: 'quotation', subtotal: 100000, vat: 7000, total: 107000, docNo: 'QT-9', docDate: '2026-08-20' }));
-    expect(p).toMatchObject({ amount: 107000, basis: 'total', reason: 'ยอดรวมทั้งสิ้น รวม VAT 7% · เอกสารนี้ไม่มีหัก ณ ที่จ่าย' });
-    expect(p.after).toBe('Forecast จาก 65,000 (พิมพ์ไว้) เป็น 107,000 บาท · ขั้น QUOTATION ทำแล้ว 20 ส.ค. 2569');
+    expect(p).toMatchObject({ amount: 107000, basis: 'total', reason: 'ยอดรวมทั้งสิ้น รวม VAT 7% | เอกสารนี้ไม่มีหัก ณ ที่จ่าย' });
+    expect(p.after).toBe('Forecast จาก 65,000 (พิมพ์ไว้) เป็น 107,000 บาท | ขั้น QUOTATION ทำแล้ว 20 ส.ค. 2569');
     expect(p.figs).toEqual(['ก่อน VAT 100,000', 'VAT 7,000', 'รวม 107,000']);
   });
 
@@ -109,19 +109,19 @@ describe('the amount: what the customer pays, the same rule for a quotation and 
     const e = mk(), id = await job(e, { plan: 1 });
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     const w = words(stepName(e.sales, deal(e, id), 'PAY1'));
-    expect(p).toMatchObject({ mode: 'pay', kind: 'receipt', amount: 60000, basis: 'netPay', copies: true, notice: null, count: 'add', title: `ใบเสร็จ · ขั้น ${w}`, amountLabel: 'เงินที่ได้รับ · นับเข้า Actual' });
-    expect(p.reason).toBe('ยอดชำระหลังหัก ณ ที่จ่าย 3% · เงินที่เข้าบัญชีจริง');
-    expect(p.after).toBe('รับครบตามแผน 60,000 บาท · Actual 60,000 จาก Forecast 60,000 · งานนี้พร้อมปิดงาน');
+    expect(p).toMatchObject({ mode: 'pay', kind: 'receipt', amount: 60000, basis: 'netPay', copies: true, notice: null, count: 'add', title: `ใบเสร็จ | ขั้น ${w}`, amountLabel: 'เงินที่ได้รับ | นับเข้า Actual' });
+    expect(p.reason).toBe('ยอดชำระหลังหัก ณ ที่จ่าย 3% | เงินที่เข้าบัญชีจริง');
+    expect(p.after).toBe('รับครบตามแผน 60,000 บาท | Actual 60,000 จาก Forecast 60,000 | งานนี้พร้อมปิดงาน');
     expect(p.primary).toBe('บันทึกรับเงิน 60,000 บาท');
-    expect(p.sub).toBe(`${deal(e, id).client} · แผน 60,000 บาท ครบกำหนด 24 ก.ย. 2569`);
+    expect(p.sub).toBe(`${deal(e, id).client} | แผน 60,000 บาท ครบกำหนด 24 ก.ย. 2569`);
   });
 
   it('4. three installments: the title names the installment, the line says what is left', async () => {
     const e = mk(), id = await job(e, { plan: 3 });
     e.markPaid(id, 'PAY1', { date: '2026-09-25', amount: null });
     const p = plan(e, id, { at: 'pay', stage: 'PAY2' }, facts({ docNo: 'RC-2', total: 20000, docDate: '2026-10-10' }), {}, pdf('RC-2.pdf'));
-    expect(p.title).toBe(`ใบเสร็จ · ขั้น ${words(stepName(e.sales, deal(e, id), 'PAY2'))}`);
-    expect(p.after).toBe('ขั้น PAY2 ครบตามแผน 20,000 บาท · เหลืออีก 1 งวด 20,000 บาท');
+    expect(p.title).toBe(`ใบเสร็จ | ขั้น ${words(stepName(e.sales, deal(e, id), 'PAY2'))}`);
+    expect(p.after).toBe('ขั้น PAY2 ครบตามแผน 20,000 บาท | เหลืออีก 1 งวด 20,000 บาท');
   });
 
   it('5. 60,000 against a plan of 61,730.77: short by exactly withholding tax, so received in full (unless "ยังค้าง")', async () => {
@@ -146,9 +146,9 @@ describe('a second document at an installment that counts money already: one sen
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(p.count).toBe('replace');
     expect(p.notice).toMatchObject({ tone: 'info', tag: 'นับแทน' });
-    expect(p.notice!.text).toBe('ใบเสร็จนี้นับแทนใบแจ้งหนี้ BL2026080006 ที่นับไว้ 61,730.77 บาท · ใบแจ้งหนี้เก็บไว้เป็นหลักฐาน ไม่นับซ้ำ');
+    expect(p.notice!.text).toBe('ใบเสร็จนี้นับแทนใบแจ้งหนี้ BL2026080006 ที่นับไว้ 61,730.77 บาท | ใบแจ้งหนี้เก็บไว้เป็นหลักฐาน ไม่นับซ้ำ');
     expect(p.notice!.alts).toEqual([{ pre: 'เป็นเงินอีกก้อน?', label: 'นับเพิ่ม', choice: { count: 'add' } }]);
-    expect(p.after).toBe('Actual จาก 61,730.77 เป็น 60,000 บาท · รับครบตามแผน · งานนี้พร้อมปิดงาน');
+    expect(p.after).toBe('Actual จาก 61,730.77 เป็น 60,000 บาท | รับครบตามแผน | งานนี้พร้อมปิดงาน');
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(actual(e, id)).toBe(60000);
     expect(docsOf(e.sales, id).filter((x) => x.kind !== 'quotation').map((x) => `${x.kind}:${x.target}`)).toEqual(['invoice:none', 'receipt:actual']);
@@ -170,7 +170,7 @@ describe('a second document at an installment that counts money already: one sen
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, facts({ docNo: 'RC-2', total: 30000, docDate: '2026-10-01' }), {}, pdf('RC-2.pdf'));
     expect(p.count).toBe('add');
     expect(p.notice).toMatchObject({ tag: 'ส่วนที่เหลือ' });
-    expect(p.notice!.text).toBe('ใบนี้คือเงินส่วนที่เหลือของขั้น PAY · รวมกับใบเดิม RC-1 30,000 เป็น 60,000 บาท ครบตามแผน');
+    expect(p.notice!.text).toBe('ใบนี้คือเงินส่วนที่เหลือของขั้น PAY | รวมกับใบเดิม RC-1 30,000 เป็น 60,000 บาท ครบตามแผน');
     expect(p.notice!.alts[0]).toMatchObject({ label: 'ใบนี้แทนใบเดิม', choice: { count: 'replace' } });
     const q = plan(e, id, { at: 'pay', stage: 'PAY1' }, facts({ docNo: 'RC-2', total: 40000, docDate: '2026-10-01' }), {}, pdf('RC-2.pdf'));
     expect(q.count).toBe('replace');
@@ -186,7 +186,7 @@ describe('a second document at an installment that counts money already: one sen
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, f2, { count: 'add' }, file);
     expect(p).toMatchObject({ count: 'add', overTag: 'มากกว่าแผน' });
     // (the excess and the plan each named: never one number for both)
-    expect(p.after).toBe('Actual จะเป็น 120,000 บาท เกินแผนอยู่ 60,000 บาท (แผน 60,000 บาท) · ตรวจว่าใช่เงินที่เข้าบัญชีจริง');
+    expect(p.after).toBe('Actual จะเป็น 120,000 บาท เกินแผนอยู่ 60,000 บาท (แผน 60,000 บาท) | ตรวจว่าใช่เงินที่เข้าบัญชีจริง');
   });
 
   it('13. money recorded by hand at this installment: a receipt of that amount is that money (N6), also of a part; another amount that makes up the plan is the rest', async () => {
@@ -194,7 +194,7 @@ describe('a second document at an installment that counts money already: one sen
     e.markPaid(id, 'PAY1', { date: '2026-09-28', amount: 60000 });
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(p.count).toBe('replace');
-    expect(p.notice).toMatchObject({ tag: 'ใบเสร็จของเงินก้อนนี้', text: 'ขั้น PAY บันทึกรับเงินเองไว้ 60,000 บาท (28 ก.ย. 2569) · ใบนี้คือใบเสร็จของเงินก้อนนั้น ไม่นับซ้ำ' });
+    expect(p.notice).toMatchObject({ tag: 'ใบเสร็จของเงินก้อนนี้', text: 'ขั้น PAY บันทึกรับเงินเองไว้ 60,000 บาท (28 ก.ย. 2569) | ใบนี้คือใบเสร็จของเงินก้อนนั้น ไม่นับซ้ำ' });
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(actual(e, id)).toBe(60000);
 
@@ -234,7 +234,7 @@ describe('a second document at an installment that counts money already: one sen
     const p = plan(e, id, { at: 'pay' }, RCT());
     expect(p.count).toBe('move');
     expect(p.notice).toMatchObject({ tag: 'ย้ายไป PAY1' });
-    expect(p.notice!.text).toBe('เงินก้อนนี้บันทึกไว้ที่ขั้น PAY1 แล้ว (27 ก.ย. 2569) · แนบใบเสร็จนี้ที่ PAY1 แทน ไม่นับซ้ำ');
+    expect(p.notice!.text).toBe('เงินก้อนนี้บันทึกไว้ที่ขั้น PAY1 แล้ว (27 ก.ย. 2569) | แนบใบเสร็จนี้ที่ PAY1 แทน ไม่นับซ้ำ');
     expect(p.primary).toBe('บันทึกรับเงินที่ PAY1 60,000 บาท');
     await save(e, id, { at: 'pay' }, RCT());
     expect(actual(e, id)).toBe(60000);
@@ -247,11 +247,11 @@ describe('the same document again: "ใบซ้ำ", never counted twice', () =
     const e = mk(), id = await job(e, { qt: 61730.77, qtBasis: 'total', plan: 1 });
     await e.attachDoc(id, RFILE, { kind: 'receipt', amount: 60000, target: 'actual', basis: 'netPay', detected: 60000, docNo: 'INV2026090004', docDate: '2026-09-28', stage: 'PAY1' });
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
-    expect(p).toMatchObject({ noSave: true, count: 'nosave', save: null, amountLabel: 'เงินที่ได้รับ · นับครั้งเดียว', primary: 'ตกลง ไม่นับซ้ำ', quiet: 'ไม่แนบ', full: true, fullStage: 'PAY1' });
+    expect(p).toMatchObject({ noSave: true, count: 'nosave', save: null, amountLabel: 'เงินที่ได้รับ | นับครั้งเดียว', primary: 'ตกลง ไม่นับซ้ำ', quiet: 'ไม่แนบ', full: true, fullStage: 'PAY1' });
     expect(p.notice).toMatchObject({ tone: 'warn', tag: 'ใบซ้ำ' });
-    expect(p.notice!.text).toBe('ใบเสร็จ INV2026090004 นับไปแล้วที่ขั้น PAY 60,000 บาท (แนบ 20 ต.ค. 2569) · ระบบจะไม่นับซ้ำ');
-    expect(p.after).toBe('Actual ยังเป็น 60,000 บาท · ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% · งานนี้พร้อมปิดงาน');
-    expect(p.reason).toBe('เท่ากับใบเดิม · ยอดชำระหลังหัก ณ ที่จ่าย 3%');
+    expect(p.notice!.text).toBe('ใบเสร็จ INV2026090004 นับไปแล้วที่ขั้น PAY 60,000 บาท (แนบ 20 ต.ค. 2569) | ระบบจะไม่นับซ้ำ');
+    expect(p.after).toBe('Actual ยังเป็น 60,000 บาท | ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% | งานนี้พร้อมปิดงาน');
+    expect(p.reason).toBe('เท่ากับใบเดิม | ยอดชำระหลังหัก ณ ที่จ่าย 3%');
     // no way to add it on top: "นับเพิ่ม" is never offered, and asking for it changes nothing
     expect(plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT(), { count: 'add' }).count).toBe('nosave');
     // another file of the same number (a re-scan): evidence, or this file in place of the first
@@ -309,11 +309,11 @@ describe('a revised quotation: compared on the same basis', () => {
     const e = mk(), id = await job(e, { won: false });
     const v1 = docsOf(e.sales, id).find((x) => x.kind === 'quotation')!;
     const p = plan(e, id, { at: 'quote', revise: v1.id }, QT2, {}, pdf('QT2026080001-rev.pdf'));
-    expect(p).toMatchObject({ amount: 55000, basis: 'netPay', revise: v1.id, title: 'ใบเสนอราคาฉบับแก้ไข · ฉบับที่ 2', amountLabel: 'Forecast ใหม่', primary: 'บันทึกฉบับที่ 2 · Forecast 55,000 บาท' });
-    expect(p.notice).toMatchObject({ tag: 'ฉบับแก้ไข', lead: 'Forecast จาก 60,000 เป็น 55,000 บาท', text: 'ลดลง 5,000 บาท (8%) · เทียบยอดชำระหลังหัก ณ ที่จ่ายทั้งสองฉบับ' });
-    expect(p.reason).toBe('ยอดชำระหลังหัก ณ ที่จ่าย 3% · เงินที่จะเข้าบัญชีจริง · คิดแบบเดียวกับฉบับที่ 1');
-    expect(p.sub).toBe(`${deal(e, id).client} · แก้จาก QT2026080001 ฉบับที่ 1`);
-    expect(p.after).toBe('ฉบับที่ 1 (20 ส.ค. 2569) เก็บเป็น “ฉบับเดิม” เปิดดูได้ ไม่นับยอด · วันที่ขั้น QUOTATION ยังเป็น 20 ส.ค. 2569');
+    expect(p).toMatchObject({ amount: 55000, basis: 'netPay', revise: v1.id, title: 'ใบเสนอราคาฉบับแก้ไข | ฉบับที่ 2', amountLabel: 'Forecast ใหม่', primary: 'บันทึกฉบับที่ 2 | Forecast 55,000 บาท' });
+    expect(p.notice).toMatchObject({ tag: 'ฉบับแก้ไข', lead: 'Forecast จาก 60,000 เป็น 55,000 บาท', text: 'ลดลง 5,000 บาท (8%) | เทียบยอดชำระหลังหัก ณ ที่จ่ายทั้งสองฉบับ' });
+    expect(p.reason).toBe('ยอดชำระหลังหัก ณ ที่จ่าย 3% | เงินที่จะเข้าบัญชีจริง | คิดแบบเดียวกับฉบับที่ 1');
+    expect(p.sub).toBe(`${deal(e, id).client} | แก้จาก QT2026080001 ฉบับที่ 1`);
+    expect(p.after).toBe('ฉบับที่ 1 (20 ส.ค. 2569) เก็บเป็น “ฉบับเดิม” เปิดดูได้ ไม่นับยอด | วันที่ขั้น QUOTATION ยังเป็น 20 ส.ค. 2569');
     expect(p.links.type).toBe(false);
     // the new file shows no amount after withholding: its total, and the notice says the bases differ
     const q = plan(e, id, { at: 'quote', revise: v1.id }, facts({ kind: 'quotation', subtotal: 52884.62, vat: 3701.92, total: 56586.54 }));
@@ -340,7 +340,7 @@ describe('the button decides what the document is; a file of another type is kep
   it('16. a quotation at a PAY card, a receipt at QUOTATION, a receipt as "เอกสารอื่น", a joint quotation\'s member', async () => {
     const e = mk(), id = await job(e, { plan: 1 });
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, QT(), {}, pdf('QT2026080001.pdf'));
-    expect(p).toMatchObject({ mode: 'other', target: 'none', primary: 'แนบเป็นหลักฐาน', notice: { tag: 'ไม่ใช่ใบเสร็จ' }, after: 'เก็บในการ์ด “เอกสารอื่น” · ไม่เปลี่ยน Forecast หรือ Actual' });
+    expect(p).toMatchObject({ mode: 'other', target: 'none', primary: 'แนบเป็นหลักฐาน', notice: { tag: 'ไม่ใช่ใบเสร็จ' }, after: 'เก็บในการ์ด “เอกสารอื่น” | ไม่เปลี่ยน Forecast หรือ Actual' });
     expect(p.notice!.alts[0]).toMatchObject({ label: 'ใช้เป็นใบเสนอราคา (Forecast)', choice: { kind: 'quote' } });
     expect(plan(e, id, { at: 'pay', stage: 'PAY1' }, QT(), p.notice!.alts[0].choice!, pdf('QT2026080001.pdf')).mode).toBe('quote');
     const q = plan(e, id, { at: 'quote' }, RCT());
@@ -349,7 +349,7 @@ describe('the button decides what the document is; a file of another type is kep
     expect(plan(e, id, { at: 'quote' }, RCT(), q.notice!.alts[0].choice!)).toMatchObject({ mode: 'pay', stage: 'PAY1', amount: 60000 });
     const r = plan(e, id, { at: 'other' }, RCT());
     expect(r).toMatchObject({ mode: 'other', notice: { tag: 'เป็นใบเสร็จ' }, save: { target: 'none', stage: '', amount: 60000 } });
-    expect(r.notice!.text).toBe('ไฟล์นี้เป็นใบเสร็จ 60,000 บาท (ยอดชำระหลังหัก ณ ที่จ่าย 3%) · ถ้าเป็นเงินที่ได้รับของงานนี้');
+    expect(r.notice!.text).toBe('ไฟล์นี้เป็นใบเสร็จ 60,000 บาท (ยอดชำระหลังหัก ณ ที่จ่าย 3%) | ถ้าเป็นเงินที่ได้รับของงานนี้');
     // not won: a receipt at QUOTATION is evidence, with nothing to count it as
     const e2 = mk(), id2 = await job(e2, { qt: null, won: false });
     expect(plan(e2, id2, { at: 'quote' }, RCT()).notice!.alts).toEqual([]);
@@ -408,8 +408,8 @@ describe('nothing read, a number typed, a name that does not match, a change bef
     const e = mk(), id = await job(e, { plan: 1 });
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, facts({ kind: 'invoice', docNo: 'BL-9', total: 61730.77, docDate: '2026-09-20' }), {}, pdf('BL-9.pdf'));
-    expect(p).toMatchObject({ count: 'none', primary: 'แนบเป็นหลักฐาน', notice: { tag: 'เก็บเป็นหลักฐาน', text: 'ขั้น PAY มีใบเสร็จ INV2026090004 นับแล้ว · ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด' } });
-    expect(p.after).toBe('เก็บไว้ที่ขั้น PAY เป็นหลักฐาน · Actual ยังเป็น 60,000 บาท');
+    expect(p).toMatchObject({ count: 'none', primary: 'แนบเป็นหลักฐาน', notice: { tag: 'เก็บเป็นหลักฐาน', text: 'ขั้น PAY มีใบเสร็จ INV2026090004 นับแล้ว | ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด' } });
+    expect(p.after).toBe('เก็บไว้ที่ขั้น PAY เป็นหลักฐาน | Actual ยังเป็น 60,000 บาท');
   });
 
   it('"เปลี่ยนประเภท": a tile per installment still to be received', async () => {
@@ -509,7 +509,7 @@ describe('never counted twice by default (review)', () => {
     const entry: AttachEntry = { at: 'pay', stage: 'PAY1', ofHand: true };
     const p = plan(e, id, entry, RCT());
     expect(p).toMatchObject({ count: 'replace', notice: { tag: 'ใบเสร็จของเงินก้อนนี้' }, primary: 'บันทึกรับเงิน 60,000 บาท' });
-    expect(p.after).toBe('Actual ยังเป็น 60,000 บาท · ขั้น PAY ยังค้าง 60,000 บาท');
+    expect(p.after).toBe('Actual ยังเป็น 60,000 บาท | ขั้น PAY ยังค้าง 60,000 บาท');
     await save(e, id, entry, RCT());
     expect(actual(e, id)).toBe(60000);
     expect(planOf(e.sales, deal(e, id), TODAY)!.lines[0]).toMatchObject({ status: 'part', got: 60000 });
@@ -600,8 +600,8 @@ describe('never counted twice by default (review)', () => {
       await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
       const inv = RCT({ kind: 'invoice', copies: 0 }), file = pdf('INV2026090004-invoice.pdf');
       const p = plan(e, id, entry, inv, {}, file);
-      expect(p).toMatchObject({ count: 'none', primary: 'แนบเป็นหลักฐาน', notice: { tag: 'เก็บเป็นหลักฐาน', text: 'ขั้น PAY1 มีใบเสร็จ INV2026090004 นับแล้ว · ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด' }, save: { target: 'none', stage: 'PAY1' } });
-      expect(p.after).toBe('เก็บไว้ที่ขั้น PAY1 เป็นหลักฐาน · Actual ยังเป็น 60,000 บาท');
+      expect(p).toMatchObject({ count: 'none', primary: 'แนบเป็นหลักฐาน', notice: { tag: 'เก็บเป็นหลักฐาน', text: 'ขั้น PAY1 มีใบเสร็จ INV2026090004 นับแล้ว | ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด' }, save: { target: 'none', stage: 'PAY1' } });
+      expect(p.after).toBe('เก็บไว้ที่ขั้น PAY1 เป็นหลักฐาน | Actual ยังเป็น 60,000 บาท');
       await save(e, id, entry, inv, {}, file);
       expect(actual(e, id)).toBe(60000);
       expect(dupCounted(e.sales, deal(e, id))).toEqual([]);
@@ -614,7 +614,7 @@ describe('never counted twice by default (review)', () => {
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(p).toMatchObject({ count: 'replace', full: true });
     expect(p.after).not.toContain('ยังไม่ได้รับ');
-    expect(p.after).toBe('Actual จาก 61,730.77 เป็น 60,000 บาท · ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% · งานนี้พร้อมปิดงาน');
+    expect(p.after).toBe('Actual จาก 61,730.77 เป็น 60,000 บาท | ขั้น PAY ถือว่ารับครบ เพราะส่วนที่ขาด 1,730.77 คือหัก ณ ที่จ่าย 3% | งานนี้พร้อมปิดงาน');
     await save(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(planOf(e.sales, deal(e, id), TODAY)!.lines[0]).toMatchObject({ status: 'paid', full: true });
     // (a copy that does stop counting at another installment is still said: one receipt counted at PAY1 and
@@ -638,7 +638,7 @@ describe('never counted twice by default (review)', () => {
     // the whole-job receipt (ยอดชำระ 60,000) at PAY2: only the 30,000 still owed counts
     const p = plan(e, id, { at: 'pay', stage: 'PAY2' }, RCT());
     expect(p).toMatchObject({ count: 'rest', amountLabel: 'นับเข้า Actual เฉพาะส่วนที่เหลือ', primary: 'บันทึกรับเงิน 30,000 บาท', save: { amount: 30000, basis: 'manual', detected: 60000 } });
-    expect(p.reason).toBe('ส่วนที่ยังไม่ได้รับ (แผน 60,000 · รับแล้ว 30,000) · ใบนี้ยอดชำระ 60,000 บาท');
+    expect(p.reason).toBe('ส่วนที่ยังไม่ได้รับ (แผน 60,000 | รับแล้ว 30,000) | ใบนี้ยอดชำระ 60,000 บาท');
     expect(p.figs).toEqual(['รวม VAT 61,730.77', 'หัก ณ ที่จ่าย 3% 1,730.77', 'ยอดชำระ 60,000']);
     await save(e, id, { at: 'pay', stage: 'PAY2' }, RCT());
     expect(actual(e, id)).toBe(60000);
@@ -651,18 +651,18 @@ describe('a receipt larger than its installment (review)', () => {
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT());
     expect(p).toMatchObject({ count: 'add', notice: { tone: 'warn', tag: 'มากกว่างวดนี้', text: 'ขั้น PAY1 จะรับ 60,000 บาท เกินแผนงวดนี้อยู่ 30,000 บาท (แผน 30,000 บาท)' }, merge: null });
     expect(p.notice!.alts).toEqual([{ pre: 'ถ้าใบนี้รวมเงิน PAY2 ด้วย', label: 'รวมเป็นงวดเดียว', choice: { merge: true } }]);
-    expect(p.after).toBe('ขั้น PAY1 รับ 60,000 บาท แผนงวดนี้ 30,000 บาท · PAY2 ยังค้าง 30,000 บาท');
+    expect(p.after).toBe('ขั้น PAY1 รับ 60,000 บาท แผนงวดนี้ 30,000 บาท | PAY2 ยังค้าง 30,000 บาท');
     // merged: one installment of 60,000, received, the job ready to close
     const q = plan(e, id, { at: 'pay', stage: 'PAY1' }, RCT(), { merge: true });
     expect(q).toMatchObject({ notice: { tone: 'info', tag: 'รวมงวด', text: 'รวม PAY2 เข้ากับ PAY1 เป็นงวดเดียว 60,000 บาท' }, merge: { into: 'PAY1', stages: ['PAY2'], amt: 60000 } });
-    expect(q.after).toBe('รวม PAY2 เข้ากับ PAY1 เป็นงวดเดียว 60,000 บาท · รับครบตามแผน 60,000 บาท · Actual 60,000 จาก Forecast 60,000 · งานนี้พร้อมปิดงาน');
+    expect(q.after).toBe('รวม PAY2 เข้ากับ PAY1 เป็นงวดเดียว 60,000 บาท | รับครบตามแผน 60,000 บาท | Actual 60,000 จาก Forecast 60,000 | งานนี้พร้อมปิดงาน');
     expect(q.key).not.toBe(p.key);
     // saved without merging: one tap at PAY2 would take Actual to 90,000 — it records nothing, and says why
     const e2 = mk(), id2 = await job(e2, { qt: 60000, qtBasis: 'manual', plan: 2 });
     await save(e2, id2, { at: 'pay', stage: 'PAY1' }, RCT());
     const r2 = recvPlan(e2.sales, deal(e2, id2), 'PAY2', TODAY)!;
     expect(r2.over).toEqual({ actual: 60000, cap: 60000, extra: { stage: 'PAY1', by: 30000 }, what: 'แผน' });
-    expect(recvOverText(e2.sales, deal(e2, id2), r2)).toBe('ยังไม่ได้บันทึก PAY2 · Actual 60,000 บาท ครบตามแผน 60,000 บาทแล้ว (PAY1 รับเกินงวด 30,000 บาท) · ถ้าได้รับเงินเพิ่มจริง กด “แก้ยอด / วันที่”');
+    expect(recvOverText(e2.sales, deal(e2, id2), r2)).toBe('ยังไม่ได้บันทึก PAY2 | Actual 60,000 บาท ครบตามแผน 60,000 บาทแล้ว (PAY1 รับเกินงวด 30,000 บาท) | ถ้าได้รับเงินเพิ่มจริง กด “แก้ยอด / วันที่”');
     expect(receiveNow(e2, id2, 'PAY2', TODAY)).toBeNull();
     expect(actual(e2, id2)).toBe(60000);
     // saved merged (DocAttach: the document, then the plan)
@@ -694,7 +694,7 @@ describe('"รับเงินแล้ว" in one tap, and "เลิกท�
     expect(planOf(e.sales, deal(e, id), TODAY)).not.toBeNull();
     const r = undoReceive(e, x.undo);
     expect(r).toEqual({ stale: [] });
-    expect(recvUndoText(e.sales, deal(e, id), x.undo, r)).toBe(`เลิกทำแล้ว · PAY ส่วนที่เหลือ กลับเป็นยังไม่ได้รับ · แผนชำระที่ตั้งให้ถูกลบด้วย`);
+    expect(recvUndoText(e.sales, deal(e, id), x.undo, r)).toBe(`เลิกทำแล้ว | PAY ส่วนที่เหลือ กลับเป็นยังไม่ได้รับ | แผนชำระที่ตั้งให้ถูกลบด้วย`);
     expect({ plan: planOf(e.sales, deal(e, id), TODAY), owed: owed(), ready: closeReady(e.sales, deal(e, id), TODAY), left: payState(e.sales, deal(e, id), TODAY).left }).toEqual(before);
     expect(Object.keys(e.sales.pays).filter((k) => k.startsWith(id + '/'))).toEqual([]);
   });
@@ -722,7 +722,7 @@ describe('"รับเงินแล้ว" in one tap, and "เลิกท�
     const now = { ...e.sales.pays[`${id}/PAY1`] };
     const r = undoReceive(e, x.undo);
     expect(r).toEqual({ stale: ['PAY1'] });
-    expect(recvUndoText(e.sales, deal(e, id), x.undo, r)).toBe('เลิกทำไม่ได้ · PAY มีการแก้ไขหลังบันทึก · แก้ที่ “แผนการชำระเงิน” ของงานนี้');
+    expect(recvUndoText(e.sales, deal(e, id), x.undo, r)).toBe('เลิกทำไม่ได้ | PAY มีการแก้ไขหลังบันทึก | แก้ที่ “แผนการชำระเงิน” ของงานนี้');
     expect(e.sales.pays[`${id}/PAY1`]).toEqual(now);
     expect(actual(e, id)).toBe(55000);
   });

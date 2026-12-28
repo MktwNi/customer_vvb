@@ -64,7 +64,7 @@ export function sameFp(a: QtFp, b: QtFp) {
   return am && a.n === b.n && a.d === b.d && a.f === b.f;
 }
 
-/** รอตรวจ · ตรวจแล้ว · ส่งกลับแก้ไข (shared words, plan.md §1). */
+/** รอตรวจ | ตรวจแล้ว | ส่งกลับแก้ไข (shared words, plan.md §1). */
 export type QtStatus = 'wait' | 'ok' | 'back';
 export const QT_WORD: Record<QtStatus, string> = { wait: 'รอตรวจ', ok: 'ตรวจแล้ว', back: 'ส่งกลับแก้ไข' };
 /** Neutral or info chips only, never red, amber or green. */
@@ -204,14 +204,14 @@ export function parseNotifyStatus(r: Record<string, unknown>): NotifyStatus {
       : [],
   };
 }
-/** "รอตรวจ · สรุปทั้งทีม" — what a person gets, for the admin's recipients table. */
+/** "รอตรวจ | สรุปทั้งทีม" — what a person gets, for the admin's recipients table. */
 export function wantsLine(p: MyNotify, checker: boolean) {
   const out: string[] = [];
   if (checker && p.on.qt) out.push('รอตรวจ');
   if (p.on.res) out.push('ผลตรวจ');
   if (p.on.dg) out.push(p.sc === 'team' ? 'สรุปทั้งทีม' : 'สรุป');
   if (p.on.pre) out.push('ก่อนนัด');
-  return out.join(' · ') || 'ปิดอีเมลทั้งหมด';
+  return out.join(' | ') || 'ปิดอีเมลทั้งหมด';
 }
 
 // ------------------------------------------------------------------ who heard of a quotation this account attached or edited
@@ -277,16 +277,16 @@ export function parseQtOut(x: unknown): { k: string; o: Omit<QtSent, 'fp' | 'at'
     },
   };
 }
-/** "มกร" · "มกร, สมชาย" · "มกร, สมชาย, หมิว และอีก 2 คน". */
+/** "มกร" | "มกร, สมชาย" | "มกร, สมชาย, หมิว และอีก 2 คน". */
 export function nameList(l: string[]) {
   return l.length <= 3 ? l.join(', ') : `${l.slice(0, 3).join(', ')} และอีก ${l.length - 3} คน`;
 }
 const SKIP_TH: Record<QtSkip, string> = { role: 'บทบาทไม่รับอีเมล', noem: 'ยังไม่ใส่อีเมล', unverified: 'ยังไม่ยืนยันอีเมล', off: 'ปิดอีเมลรอตรวจไว้' };
-/** "สมชาย ยังไม่ใส่อีเมล · หมิว ยังไม่ยืนยันอีเมล". */
-export const skipLine = (skip: QtSent['skip']) => skip.map((s) => `${s.n} ${SKIP_TH[s.r]}`).join(' · ');
+/** "สมชาย ยังไม่ใส่อีเมล | หมิว ยังไม่ยืนยันอีเมล". */
+export const skipLine = (skip: QtSent['skip']) => skip.map((s) => `${s.n} ${SKIP_TH[s.r]}`).join(' | ');
 
 export interface QtSentView {
-  /** sent: someone was mailed · later: the timer mails it · none: nobody gets a mail (`text` says why) · wait:
+  /** sent: someone was mailed | later: the timer mails it | none: nobody gets a mail (`text` says why) | wait:
    *  nothing known here (attached on another device, or before this) */
   state: 'sent' | 'later' | 'none' | 'wait';
   /** the sentence for the bell and the message after attaching */
@@ -311,20 +311,20 @@ export function qtSentView(o: QtSent | null | undefined, ctx: QtSentCtx): QtSent
   const v = (state: QtSentView['state'], text: string, short: string, fix: QtSentView['fix'] = '', count = false): QtSentView => ({ state, text, short, fix, count });
   if (!o) return v('wait', 'รอผู้ตรวจ', 'รอผู้ตรวจ');
   if (o.to.length) {
-    const more = !o.later.length ? '' : o.why === 'quota' ? ` · ${nameList(o.later)} รอโควตาอีเมลของวันนี้ ส่งเองเมื่อโควตากลับมา` : ` · ${nameList(o.later)} จะได้ภายใน 10 นาที`;
+    const more = !o.later.length ? '' : o.why === 'quota' ? ` | ${nameList(o.later)} รอโควตาอีเมลของวันนี้ ส่งเองเมื่อโควตากลับมา` : ` | ${nameList(o.later)} จะได้ภายใน 10 นาที`;
     return v('sent', `ส่งให้ผู้ตรวจแล้ว: ${nameList(o.to)}${more}`, `ส่งให้ ${nameList(o.to)} แล้ว`);
   }
   // the release before immediate mail: its timer mails the other checkers it can, and says nothing of whom
   if (o.why === 'tick' || (o.why === 'timer' && !o.later.length))
     return v(
       'later',
-      'สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)' + (admin ? ' · อัปเดตสคริปต์เพื่อส่งทันทีและดูว่าส่งถึงใคร' : ''),
+      'สคริปต์ของทีมรุ่นนี้ส่งอีเมลตามรอบทุก 10 นาที ถึงผู้ตรวจคนอื่นที่ยืนยันอีเมลแล้ว (ถ้ามี)' + (admin ? ' | อัปเดตสคริปต์เพื่อส่งทันทีและดูว่าส่งถึงใคร' : ''),
       'ส่งตามรอบ 10 นาที',
       admin ? 'setup' : '',
     );
   if (o.later.length) {
     if (o.why === 'file') return v('later', 'รออัปโหลดไฟล์ขึ้น Drive ของทีม แล้วจะส่งให้ผู้ตรวจทันที', 'รออัปโหลดไฟล์');
-    if (o.why === 'quota') return v('later', `วันนี้ส่งอีเมลครบโควตาแล้ว จะส่งให้${o.later.length ? ' ' + nameList(o.later) + ' ' : 'ผู้ตรวจ'}เมื่อโควตากลับมา · ผู้ตรวจเห็นในกระดิ่งแล้ว`, 'รอโควตาอีเมล');
+    if (o.why === 'quota') return v('later', `วันนี้ส่งอีเมลครบโควตาแล้ว จะส่งให้${o.later.length ? ' ' + nameList(o.later) + ' ' : 'ผู้ตรวจ'}เมื่อโควตากลับมา | ผู้ตรวจเห็นในกระดิ่งแล้ว`, 'รอโควตาอีเมล');
     const who = o.later.length ? `: ${nameList(o.later)}` : '';
     return v('later', `จะส่งอีเมลให้ผู้ตรวจภายใน 10 นาที${who}`, 'ส่งภายใน 10 นาที');
   }
@@ -332,7 +332,7 @@ export function qtSentView(o: QtSent | null | undefined, ctx: QtSentCtx): QtSent
   const why = (o.why === 'nochk' || o.why === 'self') && ctx.self !== undefined ? (ctx.self && (o.why === 'self' || ctx.checker) ? 'self' : 'nochk') : o.why;
   switch (why) {
     case 'self':
-      return v('none', ctx.checker ? 'ไม่มีผู้ตรวจคนอื่นได้อีเมล · คุณตรวจใบนี้เองได้' : 'ไม่มีผู้ตรวจคนอื่นได้อีเมล · ผู้แนบตรวจใบนี้เองได้', 'ตรวจเองได้');
+      return v('none', ctx.checker ? 'ไม่มีผู้ตรวจคนอื่นได้อีเมล | คุณตรวจใบนี้เองได้' : 'ไม่มีผู้ตรวจคนอื่นได้อีเมล | ผู้แนบตรวจใบนี้เองได้', 'ตรวจเองได้');
     case 'nochk':
       return admin
         ? v('none', ctx.checker ? `รอผู้ตรวจคนอื่น: ยังไม่มีบัญชีอื่นที่ตรวจใบเสนอราคาได้ ${o.what === 'edit' ? 'ใบที่คุณแก้' : 'ใบที่คุณแนบเอง'}จึงไม่ได้ส่งให้ใคร` : 'ยังไม่มีบัญชีที่ตรวจใบเสนอราคาได้ ใบนี้จึงไม่ได้ส่งให้ใคร', 'รอผู้ตรวจคนอื่น', 'checker', true)
@@ -359,7 +359,7 @@ export function qtSentView(o: QtSent | null | undefined, ctx: QtSentCtx): QtSent
  *  `stale` = it changed after a check. */
 export function waitShort(o: QtSent | null | undefined, doc: Pick<DealDoc, 'cAt' | 'at'>, ctx: QtSentCtx, stale = false) {
   const w = o ? qtSentView(o, ctx).short : '';
-  if (stale) return w ? `แก้หลังตรวจ · ${w}` : 'แก้หลังตรวจ รอตรวจอีกครั้ง';
+  if (stale) return w ? `แก้หลังตรวจ | ${w}` : 'แก้หลังตรวจ รอตรวจอีกครั้ง';
   return w || `รอผู้ตรวจ ตั้งแต่ ${dmTh(qtDayOf(doc))}`;
 }
 /** Whether a new outcome is worth a message after attaching: a mail went to someone new, or nobody can be
@@ -435,7 +435,7 @@ export function mailIssues(x: { live: NotifyLive | null; st: NotifyStatus | null
   if (st && !st.on)
     out.push({
       k: 'trigger', tone: 'bad', text: 'ไม่พบตัวตั้งเวลาของสคริปต์',
-      fix: (live.now ? 'อีเมลใบเสนอราคาใหม่ยังส่งทันทีตอนแนบ แต่สรุปวันนี้ ผลตรวจ และอีเมลที่ส่งไม่ทันจะไม่ออก · ' : 'ตอนนี้ไม่มีอีเมลออกเลย · ') + 'เจ้าของสคริปต์เลือก “setupNotify” แล้วกด Run อีกครั้ง',
+      fix: (live.now ? 'อีเมลใบเสนอราคาใหม่ยังส่งทันทีตอนแนบ แต่สรุปวันนี้ ผลตรวจ และอีเมลที่ส่งไม่ทันจะไม่ออก | ' : 'ตอนนี้ไม่มีอีเมลออกเลย | ') + 'เจ้าของสคริปต์เลือก “setupNotify” แล้วกด Run อีกครั้ง',
     });
   if (live.now === false || st?.now === false)
     out.push({ k: 'now', tone: 'info', text: 'อีเมลใบเสนอราคาใหม่ส่งตามรอบทุก 10 นาที ไม่ได้ส่งทันทีที่แนบ', fix: 'เจ้าของสคริปต์ลบ NOTIFY_NOW ใน Script properties (ตั้งเป็น 0 ไว้) แล้วจะส่งทันทีที่แนบ' });
@@ -461,11 +461,11 @@ export function mailIssues(x: { live: NotifyLive | null; st: NotifyStatus | null
     const all = blocked.length === checkers.length;
     out.push({
       k: 'noem', tone: all ? 'bad' : 'warn',
-      text: (all ? 'ผู้ตรวจยังไม่มีใครรับอีเมลได้ (เห็นในกระดิ่งเท่านั้น): ' : 'ผู้ตรวจบางคนไม่ได้อีเมล: ') + blocked.map((y) => `${y.p.name} ${SKIP_TH[y.r as QtSkip]}`).join(' · '),
-      fix: 'ใส่อีเมลที่แท็บ บัญชีผู้ใช้ แล้วให้เจ้าของบัญชีใส่รหัส 6 หลักที่ “การแจ้งเตือนของฉัน” · คนที่ปิดอีเมลไว้ เปิดได้ที่เดียวกัน',
+      text: (all ? 'ผู้ตรวจยังไม่มีใครรับอีเมลได้ (เห็นในกระดิ่งเท่านั้น): ' : 'ผู้ตรวจบางคนไม่ได้อีเมล: ') + blocked.map((y) => `${y.p.name} ${SKIP_TH[y.r as QtSkip]}`).join(' | '),
+      fix: 'ใส่อีเมลที่แท็บ บัญชีผู้ใช้ แล้วให้เจ้าของบัญชีใส่รหัส 6 หลักที่ “การแจ้งเตือนของฉัน” | คนที่ปิดอีเมลไว้ เปิดได้ที่เดียวกัน',
     });
   }
-  if (st?.left === 0) out.push({ k: 'quota', tone: 'bad', text: 'วันนี้ส่งอีเมลครบโควตาของบัญชี Google แล้ว', fix: 'อีเมลที่ค้างจะส่งเองเมื่อโควตากลับมา (ภายใน 24 ชั่วโมง) · ผู้ตรวจยังเห็นในกระดิ่ง' });
+  if (st?.left === 0) out.push({ k: 'quota', tone: 'bad', text: 'วันนี้ส่งอีเมลครบโควตาของบัญชี Google แล้ว', fix: 'อีเมลที่ค้างจะส่งเองเมื่อโควตากลับมา (ภายใน 24 ชั่วโมง) | ผู้ตรวจยังเห็นในกระดิ่ง' });
   else if (st?.left != null && st.left <= 5) out.push({ k: 'quota', tone: 'warn', text: `วันนี้ส่งอีเมลได้อีก ${st.left} ฉบับ`, fix: 'ที่เหลือเก็บไว้ให้ใบเสนอราคาใหม่ก่อน สรุปวันนี้จะรอวันถัดไป' });
   if (st?.last && !st.last.ok && st.last.err) out.push({ k: 'last', tone: 'warn', text: 'รอบล่าสุดของสคริปต์มีปัญหา: ' + st.last.err, fix: 'ดู Executions ใน Apps Script หรือ Run “setupNotify” อีกครั้ง' });
   return out;
@@ -499,12 +499,12 @@ export function recentQts(recent: NotifyStatus['recent'], nameOf: (u: string) =>
 /** Which quotation a recent line is about: its number and client; one not on this device is deleted, or newer
  *  than its last sync (`last`, ISO; the page pulls when it opens) and on its way. */
 export function recentName(q: Pick<RecentQt, 'at'>, doc: Pick<DealDoc, 'docNo'> | null | undefined, client: string | undefined, last: string) {
-  if (doc) return `${doc.docNo || 'ใบเสนอราคา'}${client ? ' · ' + client : ''}`;
+  if (doc) return `${doc.docNo || 'ใบเสนอราคา'}${client ? ' | ' + client : ''}`;
   return !last || q.at > last ? 'ใบเสนอราคาใหม่ กำลังซิงก์' : 'ใบเสนอราคาที่ลบแล้ว';
 }
-/** One recent quotation in words: "ส่งให้ มกร, สมชาย" · "ไม่ได้ส่ง: ไม่มีผู้ตรวจคนอื่น". */
+/** One recent quotation in words: "ส่งให้ มกร, สมชาย" | "ไม่ได้ส่ง: ไม่มีผู้ตรวจคนอื่น". */
 export function recentLine(q: RecentQt) {
-  if (q.sent.length) return `ส่งให้ ${nameList(q.sent)}${q.later.length ? ` · รอส่ง ${nameList(q.later)}` : ''}`;
+  if (q.sent.length) return `ส่งให้ ${nameList(q.sent)}${q.later.length ? ` | รอส่ง ${nameList(q.later)}` : ''}`;
   if (q.later.length) return `รอส่ง ${nameList(q.later)}`;
   if (q.none === 'nochk') return 'ไม่ได้ส่ง: ไม่มีผู้ตรวจคนอื่น (คนแนบตรวจเองไม่ได้)';
   if (q.none === 'nomail') return 'ไม่ได้ส่ง: ผู้ตรวจยังรับอีเมลไม่ได้ (เห็นในกระดิ่ง)';
@@ -524,9 +524,9 @@ export function myMailIssues(x: { live: NotifyLive | null; mail: boolean; nf: My
   if (!x.mail) return out.concat([{ k: 'role', tone: 'info', text: 'บทบาทนี้ไม่รับอีเมล', fix: 'กระดิ่งในเว็บยังแจ้งเตือนตามปกติ' }]);
   if (!x.nf.em) out.push({ k: 'noem', tone: 'warn', text: 'ยังไม่ได้ใส่อีเมล จึงยังไม่มีอีเมลถึงคุณ', fix: 'ใส่อีเมลด้านล่าง กดบันทึก แล้วใส่รหัส 6 หลักที่ส่งไป' });
   else if (!x.nf.ok) out.push({ k: 'unverified', tone: 'warn', text: 'อีเมลยังไม่ได้ยืนยัน จึงยังไม่ส่ง', fix: 'ใส่รหัส 6 หลักจากอีเมล หรือกด “ส่งรหัสใหม่”' });
-  if (x.checker && !x.nf.on.qt) out.push({ k: 'off', tone: 'info', text: 'ปิด “ใบเสนอราคาใหม่รอตรวจ” ไว้ จะไม่ได้อีเมลเมื่อมีคนแนบ', fix: 'ติ๊กด้านล่างแล้วกดบันทึก · ใบที่รอตรวจยังขึ้นในกระดิ่ง' });
+  if (x.checker && !x.nf.on.qt) out.push({ k: 'off', tone: 'info', text: 'ปิด “ใบเสนอราคาใหม่รอตรวจ” ไว้ จะไม่ได้อีเมลเมื่อมีคนแนบ', fix: 'ติ๊กด้านล่างแล้วกดบันทึก | ใบที่รอตรวจยังขึ้นในกระดิ่ง' });
   else if (x.checker && x.live.on && x.live.now === undefined)
-    out.push({ k: 'tick', tone: 'info', text: 'อีเมลใบเสนอราคาใหม่มาตามรอบทุก 10 นาที ยังไม่ได้มาทันทีที่แนบ', fix: 'ผู้ดูแลระบบอัปเดตสคริปต์ของทีมเป็นรุ่นล่าสุดเพื่อให้ส่งทันที · ใบที่รอตรวจขึ้นในกระดิ่งทันทีที่ซิงก์' });
+    out.push({ k: 'tick', tone: 'info', text: 'อีเมลใบเสนอราคาใหม่มาตามรอบทุก 10 นาที ยังไม่ได้มาทันทีที่แนบ', fix: 'ผู้ดูแลระบบอัปเดตสคริปต์ของทีมเป็นรุ่นล่าสุดเพื่อให้ส่งทันที | ใบที่รอตรวจขึ้นในกระดิ่งทันทีที่ซิงก์' });
   return out;
 }
 
@@ -613,7 +613,7 @@ export function bellEmpty(may: (c: CapId) => boolean, qtLive: boolean) {
   return (w.length === 1 ? w[0] : w.slice(0, -1).join(' ') + ' และ' + w[w.length - 1]) + 'จะขึ้นที่นี่';
 }
 
-/** A job as the bell names it: the client with its services ("บริษัท ทองมงคล จำกัด · CFP"), so two jobs of one
+/** A job as the bell names it: the client with its services ("บริษัท ทองมงคล จำกัด | CFP"), so two jobs of one
  *  company are told apart; '' when the deal is gone. */
 const bellName = (S: SalesState, d: Deal | undefined) => (d ? withSvc(d.client, jobServices(S, d)) : '');
 export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
@@ -632,7 +632,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
       key: 'q:' + doc.id,
       kind: 'chk',
       title: bellName(S, S.deals[doc.deal]),
-      sub: [doc.docNo || 'ใบเสนอราคา', doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : '', doc.by ? doc.by + ' แนบ' : ''].filter(Boolean).join(' · '),
+      sub: [doc.docNo || 'ใบเสนอราคา', doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : '', doc.by ? doc.by + ' แนบ' : ''].filter(Boolean).join(' | '),
       right: { text: whenTh(doc.cAt || doc.at, today) },
       count: true,
       go: { deal: doc.deal, doc: doc.id },
@@ -647,7 +647,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
       key: 'w:' + doc.id,
       kind: 'mine',
       title: bellName(S, S.deals[doc.deal]),
-      sub: `${doc.docNo || 'ใบเสนอราคา'} · ${w.state === 'wait' && stale ? 'แก้แล้ว รอตรวจอีกครั้ง' : w.text}`,
+      sub: `${doc.docNo || 'ใบเสนอราคา'} | ${w.state === 'wait' && stale ? 'แก้แล้ว รอตรวจอีกครั้ง' : w.text}`,
       // no check here yet (the script has no notifications, or they are not set up): nothing waits for a checker
       right: { text: o?.why === 'script' || o?.why === 'off' ? 'ยังไม่ได้แจ้ง' : QT_WORD.wait, chip: '' },
       count: w.count,
@@ -670,7 +670,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
             key: 'm:' + doc.id,
             kind: 'mine',
             title: bellName(S, S.deals[doc.deal]),
-            sub: v.status === 'back' ? `${no} · ${r.by} ส่งกลับให้แก้${r.note ? ': ' + short(r.note) : ''}` : `${no} · ${r.by} ตรวจแล้ว ${dmTh(localDay(r.at))}`,
+            sub: v.status === 'back' ? `${no} | ${r.by} ส่งกลับให้แก้${r.note ? ': ' + short(r.note) : ''}` : `${no} | ${r.by} ตรวจแล้ว ${dmTh(localDay(r.at))}`,
             right: { text: QT_WORD[v.status], chip: v.status === 'ok' ? 'info' : '' },
             count: v.status === 'back',
             go: { deal: doc.deal, doc: doc.id },
@@ -714,7 +714,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         key: `p:${d.id}/${l.stage}`,
         kind: 'pay',
         title: bellName(S, d),
-        sub: [l.code, amt ? fmtMoney(amt) + ' บาท' : '', 'ครบกำหนด ' + dmTh(l.due), team && d.resp ? d.resp : ''].filter(Boolean).join(' · '),
+        sub: [l.code, amt ? fmtMoney(amt) + ' บาท' : '', 'ครบกำหนด ' + dmTh(l.due), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
         right: late ? { text: `เลยกำหนด ${l.lateDays} วัน`, chip: 'bad' } : { text: l.due === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.due)} วัน`, chip: 'warn' },
         count: true,
         go: { deal: d.id },
@@ -735,7 +735,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         key: 't:' + t.id,
         kind: 'appt',
         title: name,
-        sub: [ty(t), short(what), late ? `${dmTh(t.date)}${t.time ? ' ' + t.time : ''}` : ''].filter(Boolean).join(' · '),
+        sub: [ty(t), short(what), late ? `${dmTh(t.date)}${t.time ? ' ' + t.time : ''}` : ''].filter(Boolean).join(' | '),
         right: late ? { text: `เกินกำหนด ${daysBetween(t.date, today)} วัน`, chip: 'bad' } : { text: t.time ? `วันนี้ ${t.time}` : 'วันนี้' },
         count: true,
         go: { day: t.date },
@@ -758,7 +758,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         key: 'r:' + d.id,
         kind: 'recon',
         title: bellName(S, d),
-        sub: [`งานปี ${d.year}`, 'ติดต่อใหม่ ' + dmTh(date), team && d.resp ? d.resp : ''].filter(Boolean).join(' · '),
+        sub: [`งานปี ${d.year}`, 'ติดต่อใหม่ ' + dmTh(date), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
         right: due ? { text: date === today ? 'ถึงกำหนดวันนี้' : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
         count: due,
         go: { deal: d.id },

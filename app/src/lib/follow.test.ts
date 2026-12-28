@@ -66,8 +66,8 @@ describe('the words of an appointment', () => {
   });
 
   it('names the type, the day in Thai and the time when there is one', () => {
-    expect(apptLine({ type: 'call', date: '2026-10-14', time: '10:00' })).toBe('โทร · 14 ต.ค. 2569 10:00');
-    expect(apptLine({ type: 'meet', date: '2026-11-02', time: '' })).toBe('นัดพบ · 2 พ.ย. 2569');
+    expect(apptLine({ type: 'call', date: '2026-10-14', time: '10:00' })).toBe('โทร | 14 ต.ค. 2569 10:00');
+    expect(apptLine({ type: 'meet', date: '2026-11-02', time: '' })).toBe('นัดพบ | 2 พ.ย. 2569');
   });
 });
 
@@ -174,12 +174,12 @@ describe('which followed ids are a company', () => {
 
 describe('the grey line under a followed company', () => {
   it('province and code; on a connected team, a company only this device has says so', () => {
-    expect(followMeta({ id: 12, code: 'GCC-12' }, 'ชลบุรี', true)).toBe('ชลบุรี · GCC-12');
-    expect(followMeta({ id: 12, code: 'GCC-12' }, '', false)).toBe('ไม่ระบุจังหวัด · GCC-12');
+    expect(followMeta({ id: 12, code: 'GCC-12' }, 'ชลบุรี', true)).toBe('ชลบุรี | GCC-12');
+    expect(followMeta({ id: 12, code: 'GCC-12' }, '', false)).toBe('ไม่ระบุจังหวัด | GCC-12');
     // from the TGO website sync (900000 ≤ id < 1e12): not shared with the team
-    expect(followMeta({ id: 900004, code: 'GCC-900004' }, 'ระยอง', true)).toBe('ระยอง · GCC-900004 · ' + LOCAL_ONLY);
+    expect(followMeta({ id: 900004, code: 'GCC-900004' }, 'ระยอง', true)).toBe('ระยอง | GCC-900004 | ' + LOCAL_ONLY);
     // not connected: everything is on this device, so nothing to point out
-    expect(followMeta({ id: 900004, code: 'GCC-900004' }, 'ระยอง', false)).toBe('ระยอง · GCC-900004');
+    expect(followMeta({ id: 900004, code: 'GCC-900004' }, 'ระยอง', false)).toBe('ระยอง | GCC-900004');
     // a customer added by hand is shared like a registry company
     expect(followMeta({ id: 1e12 + 5, code: '' }, 'ระยอง', true)).toBe('ระยอง');
   });

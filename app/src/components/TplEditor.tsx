@@ -129,7 +129,7 @@ export function TplEditor({ start, isNew, onDone }: { start: Draft; isNew: boole
         <Icon name="plus" />เพิ่มช่วง
       </button>
       <div className="te-foot">
-        <span className="te-sum">{fmtN(d.phases.length)} ช่วง · {fmtN(all.length)} งาน · ระยะรวม {fmtN(span)} วัน</span>
+        <span className="te-sum">{fmtN(d.phases.length)} ช่วง | {fmtN(all.length)} งาน | ระยะรวม {fmtN(span)} วัน</span>
         {err && <span className="te-err" role="alert">{err}</span>}
         <span className="te-btns">
           <button type="button" className="quiet" onClick={() => onDone(isNew ? null : start.id, false)}>ยกเลิก</button>

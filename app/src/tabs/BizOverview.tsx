@@ -9,6 +9,7 @@ import { VVB_URL } from '../components/Systems';
 import { Icon, type IconName } from '../components/icons';
 import { Kpi, PageHead, SectionHead } from '../components/ui';
 import { BizBoxes, baht, type BizFace } from './BizBoxes';
+import { ProgressLine } from '../components/ProgressLine';
 
 /** A bar's width, in per cent of the largest figure of its list. */
 const share = (n: number, max: number) => (max > 0 ? `${(n / max) * 100}%` : '0%');
@@ -53,9 +54,9 @@ function Row({ name, title, onOpen, end, bad, sub, bar }: { name: string; title?
 }
 /** A key figure's word, with its small line drawing as the Dashboard had them. */
 const Word = ({ icon, children }: { icon: IconName; children: ReactNode }) => <span className="bz-word"><Icon name={icon} size={16} />{children}</span>;
-/** Phrases read joined with " · ": in a phone's narrow card a short one goes to the next line whole, a long one may break, and
+/** Phrases read joined with " | ": in a phone's narrow card a short one goes to the next line whole, a long one may break, and
  *  a number stays with the word before it. */
-const Phrases = ({ t }: { t: string }) => <span>{t.replace(/ (?=\d)/g, '\u00a0').split(' · ').map((x, i, l) => <Fragment key={x}><span className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>{i < l.length - 1 && '\u00a0· '}</Fragment>)}</span>;
+const Phrases = ({ t }: { t: string }) => <span>{t.replace(/ (?=\d)/g, '\u00a0').split(' | ').map((x, i, l) => <Fragment key={x}><span className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>{i < l.length - 1 && '\u00a0| '}</Fragment>)}</span>;
 const Rest = ({ n, unit }: { n: number; unit: string }) => (n > 0 ? <span className="t-sec">และอีก {fmtN(n)} {unit}</span> : null);
 
 /** An appointment still to come, as the page lists it. */
@@ -114,12 +115,12 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
   const from = ['Sales Tracker', ...['งานที่ปรึกษา', 'คอร์สอบรม'].filter((x) => !hidden.includes(x))], last = from.length > 1 ? ' และ' + from.pop() : '';
   return (
     <div className="bz">
-      <PageHead title="สรุปผู้บริหาร" sub={`${covers} · ข้อมูล ณ ${isoTh(today)}`} right={pageSwitch} />
+      <PageHead title="สรุปผู้บริหาร" sub={`${covers} | ข้อมูล ณ ${isoTh(today)}`} right={pageSwitch} />
       {filters}
 
       <section className="kpis bz-kpis" aria-label="ตัวเลขหลัก">
         <Kpi label={<Word icon="briefcase">{o.filtered ? 'งานตามตัวกรอง' : `งานทั้งหมดปี ${o.year}`}</Word>} value={fmtN(allJobs(T))} unit="งาน" zero={!allJobs(T)}
-          foot={<><Phrases t={`เสนอขาย ${fmtN(T.sell)} · กำลังทำ ${fmtN(T.doing)}`} /><Phrases t={`เสร็จแล้ว ${fmtN(T.done)} · ไม่ได้งาน ${fmtN(T.lost)}`} /></>} />
+          foot={<><Phrases t={`เสนอขาย ${fmtN(T.sell)} | กำลังทำ ${fmtN(T.doing)}`} /><Phrases t={`เสร็จแล้ว ${fmtN(T.done)} | ไม่ได้งาน ${fmtN(T.lost)}`} /></>} />
         <Kpi label={<Word icon="sales">ปิดการขายได้</Word>} value={X.won ? <span className="bz-win">{fmtN(X.won)}</span> : 0} unit="งาน" zero={!X.won}
           foot={canMoney && worked ? <><Phrases t={`ทำงานให้แล้ว ${fmtN(worked.n)}\u00a0บริษัท`} /><Phrases t={worked.sub} /></> : <Phrases t={`จากงานขายทั้งหมด ${fmtN(X.jobs)}\u00a0งาน`} />} />
         <Kpi label={<Word icon="plan">ค้างติดตาม</Word>} value={o.need ? <span className="bz-bad">{fmtN(o.need)}</span> : 0} unit="งาน" zero={!o.need}
@@ -127,7 +128,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
             ? <><Phrases t={`ไม่ได้ติดต่อเกิน 14\u00a0วัน ${fmtN(X.overdue)}\u00a0งาน`} /><Phrases t={`โครงการเลยกำหนด ${fmtN(o.lateProjects)}\u00a0งาน`} /></>
             : <Phrases t={'ไม่ได้ติดต่อเกิน 14\u00a0วัน'} />} />
         {!canMoney ? worked && (
-          <Kpi label={<Word icon="company">ทำงานให้แล้ว</Word>} value={fmtN(worked.n)} unit="บริษัท" zero={!worked.n} foot={worked.sub.split(' · ').map((x) => <span key={x}>{x}</span>)} />
+          <Kpi label={<Word icon="company">ทำงานให้แล้ว</Word>} value={fmtN(worked.n)} unit="บริษัท" zero={!worked.n} foot={worked.sub.split(' | ').map((x) => <span key={x}>{x}</span>)} />
         ) : paid ? (
           <Kpi label={<Word icon="cash">{`${paid.label} (บาท)`}</Word>} value={paid.bad && paid.amt ? <span className="bz-bad">{baht(paid.amt)}</span> : baht(paid.amt)} zero={!paid.amt}
             foot={<><span>{paid.n ? `${fmtN(paid.n)} งวด จาก ${fmtN(paid.deals)} งาน` : 'ไม่มีงวดในช่วงนี้'}</span><span>{paid.when}</span></>} />
@@ -174,8 +175,8 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
                         <button type="button" className="ex-name bz-name" title={a.name} onClick={() => onOpen(a.open)}>{shortName(a.name)}</button>
                         <span className={'num t-sec' + (a.late ? ' bz-bad' : '')}>{a.late ? a.lateWord : a.due ? dmTh(a.due) : ''}</span>
                       </div>
-                      <span className="t-sec">{[a.sub, a.jobs > 1 ? `${fmtN(a.jobs)} บริษัท` : '', a.step, a.who].filter(Boolean).join(' · ')}</span>
-                      <span className={'ex-bar bz-thin' + (a.late ? ' late' : '')} {...(a.open.kind === 'run' ? { 'aria-hidden': true } : { role: 'img', 'aria-label': `ความคืบหน้า ${Math.round(a.pct * 100)}%` })}><i style={{ width: `${Math.round(a.pct * 100)}%` }} /></span>
+                      <span className="t-sec">{[a.sub, a.jobs > 1 ? `${fmtN(a.jobs)} บริษัท` : '', a.step, a.who].filter(Boolean).join(' | ')}</span>
+                      <ProgressLine p={a.pct} label={a.open.kind === 'run' ? undefined : `ความคืบหน้า ${Math.round(a.pct * 100)}%`} />
                     </div>
                   )) : <span className="t-sec">ไม่มีงานที่กำลังทำ</span>}
                   <Rest n={act.slice(ACTIVE_MAX).reduce((a, x) => a + x.jobs, 0)} unit="งาน" />
@@ -218,7 +219,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           <div className="bz-act-l first">
             {X.sources.slice(0, ROWS).map((s) => (
               <Row key={s.name} name={s.name} end={fmtN(s.n)} bar={share(s.n, max(X.sources, (x) => x.n))}
-                sub={[s.won + s.no ? `ปิดได้ ${fmtN(s.won)} จาก ${fmtN(s.won + s.no)} งานที่รู้ผล` : 'ยังไม่มีงานที่รู้ผล', canMoney && s.fc ? `Forecast\u00a0${baht(s.fc)}` : ''].filter(Boolean).join(' · ')} />
+                sub={[s.won + s.no ? `ปิดได้ ${fmtN(s.won)} จาก ${fmtN(s.won + s.no)} งานที่รู้ผล` : 'ยังไม่มีงานที่รู้ผล', canMoney && s.fc ? `Forecast\u00a0${baht(s.fc)}` : ''].filter(Boolean).join(' | ')} />
             ))}
             {!X.sources.length && <span className="t-sec">ยังไม่ได้ระบุช่องทาง</span>}
             <Rest n={X.sources.length - ROWS} unit="ช่องทาง" />
@@ -226,7 +227,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           <div className="bz-act-l">
             <span className="t-meta">ผู้แนะนำ (REFERRAL)</span>
             {refs.slice(0, ROWS).map((r) => (
-              <Row key={r.name} name={r.name} end={`${fmtN(r.n)} งาน`} sub={canMoney ? `Forecast\u00a0${baht(r.fc)} · Actual\u00a0${baht(r.ac)}` : `ปิดได้ ${fmtN(r.won)} งาน`} />
+              <Row key={r.name} name={r.name} end={`${fmtN(r.n)} งาน`} sub={canMoney ? `Forecast\u00a0${baht(r.fc)} | Actual\u00a0${baht(r.ac)}` : `ปิดได้ ${fmtN(r.won)} งาน`} />
             ))}
             {!refs.length && <span className="t-sec">ยังไม่ได้ระบุผู้แนะนำ</span>}
             <Rest n={refs.length - ROWS} unit="ราย" />
@@ -238,7 +239,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           <div className="bz-act-l first one">
             {X.follow.slice(0, LIST).map((f) => (
               <Row key={f.id} name={shortName(f.name)} title={f.name} onOpen={deal(f.id)} end={f.over != null ? `ค้าง ${fmtN(f.over)} วัน` : ''} bad={f.over != null}
-                sub={[f.svc, f.who, f.last ? `ติดต่อ ${dmTh(f.last)}` : 'ยังไม่ได้ติดต่อ'].filter(Boolean).join(' · ')} />
+                sub={[f.svc, f.who, f.last ? `ติดต่อ ${dmTh(f.last)}` : 'ยังไม่ได้ติดต่อ'].filter(Boolean).join(' | ')} />
             ))}
             {!X.follow.length && <span className="t-sec">ไม่มีงานที่ต้องติดตาม</span>}
             {X.follow.length > LIST && <button type="button" className="lnk bz-lnk" onClick={() => onFollow(X.overdue > LIST)}>{X.overdue > LIST ? 'ดูงานที่ค้างทั้งหมดใน Sales Tracker' : 'ดูงานทั้งหมดใน Sales Tracker'}</button>}
@@ -249,7 +250,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           <div className="bz-lh"><h3 id="bz-n-h">นัดถัดไป</h3><button type="button" className="lnk bz-lnk" onClick={onPlan}>เปิดแผนติดต่อ</button></div>
           <div className="bz-act-l first one">
             {next.map((t) => (
-              <Row key={t.id} name={shortName(t.name)} title={t.name} onOpen={() => onCompany(t.gid)} end={t.day === today ? 'วันนี้' : dmTh(t.day)} sub={[t.kind, t.time].filter(Boolean).join(' · ')} />
+              <Row key={t.id} name={shortName(t.name)} title={t.name} onOpen={() => onCompany(t.gid)} end={t.day === today ? 'วันนี้' : dmTh(t.day)} sub={[t.kind, t.time].filter(Boolean).join(' | ')} />
             ))}
             {!next.length && <span className="t-sec">ยังไม่มีนัด</span>}
           </div>
@@ -262,10 +263,10 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
         {o.filtered
           ? 'ใช้ตัวกรองอยู่ จึงนับเฉพาะงานใน Sales Tracker ที่ตรงตัวกรอง'
           : `นับจาก ${from.join(' ')}${last} แต่ละงานนับครั้งเดียว${canMoney ? ' ใบเสนอราคาร่วมนับเงินครั้งเดียวแล้วแบ่งให้แต่ละบริษัท' : ''}`}
-        {canMoney && ' · Forecast ไม่รวมงานที่ไม่ได้'}
-        {canMoney && paid && ' · ยอดเงินในการ์ดบริการ ขั้นตอน ที่มาของลูกค้า และงานที่ปิดได้ล่าสุด เป็นยอดรวมทุกงวดของแต่ละงาน ไม่ใช่เฉพาะงวดที่ตรงตัวกรอง'}
-        {canMoney && proved && (proved.fc > 0 || proved.ac > 0) && ` · ยอดที่มีเอกสารยืนยันแล้ว Forecast ${baht(proved.fc)} Actual ${baht(proved.ac)}`}
-        {hidden.length > 0 && ` · บัญชีนี้ยังไม่มีสิทธิ์ดู${hidden.join('และ')} จึงไม่ได้นับ`}
+        {canMoney && ' | Forecast ไม่รวมงานที่ไม่ได้'}
+        {canMoney && paid && ' | ยอดเงินในการ์ดบริการ ขั้นตอน ที่มาของลูกค้า และงานที่ปิดได้ล่าสุด เป็นยอดรวมทุกงวดของแต่ละงาน ไม่ใช่เฉพาะงวดที่ตรงตัวกรอง'}
+        {canMoney && proved && (proved.fc > 0 || proved.ac > 0) && ` | ยอดที่มีเอกสารยืนยันแล้ว Forecast ${baht(proved.fc)} Actual ${baht(proved.ac)}`}
+        {hidden.length > 0 && ` | บัญชีนี้ยังไม่มีสิทธิ์ดู${hidden.join('และ')} จึงไม่ได้นับ`}
       </p>
     </div>
   );

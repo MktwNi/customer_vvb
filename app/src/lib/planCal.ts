@@ -33,16 +33,16 @@ export function cellDots<T>(entries: readonly T[], max = 3): { shown: T[]; more:
 
 /** An installment in a day cell, for its label: the client's short name and whether it is late. */
 export interface PayName { name: string; late: boolean }
-/** A day cell's name for screen readers: "12 ต.ค. 2569 (วันนี้) · 4 งาน: ซากิโนมิยะ ประเทศไทย, ดีไวน์สตาร์ช ·
+/** A day cell's name for screen readers: "12 ต.ค. 2569 (วันนี้) | 4 งาน: ซากิโนมิยะ ประเทศไทย, ดีไวน์สตาร์ช |
  *  รับเงิน 1 งวด: ไทยออยล์ เอนเนอร์ยี่" (each company once). A late installment is said in words, as its
- *  chip's red frame is not seen: "· รับเงิน 1 งวด เลยกำหนด: …" (all of the day's), or "(เลยกำหนด)" after
+ *  chip's red frame is not seen: "| รับเงิน 1 งวด เลยกำหนด: …" (all of the day's), or "(เลยกำหนด)" after
  *  each late one when only some are. */
 export function cellLabel(day: string, today: boolean, names: readonly string[], pays: readonly PayName[]): string {
   const uniq = [...new Set(names)];
   const lateN = pays.filter((p) => p.late).length, allLate = lateN > 0 && lateN === pays.length;
   const payNames = [...new Set(pays.map((p) => p.name + (p.late && !allLate ? ' (เลยกำหนด)' : '')))];
-  const pay = pays.length ? ` · รับเงิน ${pays.length} งวด${allLate ? ' เลยกำหนด' : ''}: ${payNames.join(', ')}` : '';
-  return `${day}${today ? ' (วันนี้)' : ''} · ${names.length} งาน${uniq.length ? ': ' + uniq.join(', ') : ''}${pay}`;
+  const pay = pays.length ? ` | รับเงิน ${pays.length} งวด${allLate ? ' เลยกำหนด' : ''}: ${payNames.join(', ')}` : '';
+  return `${day}${today ? ' (วันนี้)' : ''} | ${names.length} งาน${uniq.length ? ': ' + uniq.join(', ') : ''}${pay}`;
 }
 
 /** One customer of the legend: its key, the name it is listed by and its appointments this month. */

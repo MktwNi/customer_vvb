@@ -108,12 +108,29 @@ describe('บริษัทที่ติดตาม: the contact line under 
     };
     const rowA = rowOf(a.name), rowB = rowOf(b.name);
     // (the date and the count keep no-break spaces inside them: lib/follow.ts followContactWords)
-    expect(rowA).toContain('ติดต่อแล้ว · ล่าสุด 20 ต.ค. 2569 · 2 ครั้ง');
+    expect(rowA).toContain('ติดต่อแล้ว | ล่าสุด 20 ต.ค. 2569 | 2 ครั้ง');
     expect(rowA).toContain('class="st ok"');
     expect(rowA).not.toContain('ยังไม่ได้ติดต่อ');
     expect(rowB).toContain('ยังไม่ได้ติดต่อ');
     expect(rowB).toContain('class="st neutral"');
     expect(rowB).not.toContain('ติดต่อแล้ว');
+  });
+});
+
+describe('บริษัทที่ติดตาม: the next appointment', () => {
+  it('its kind, then its day and time kept together: no bar between them, which a narrow column would leave at a line end', () => {
+    const e = engine();
+    const a = e.B.companies[0];
+    e.crm.watch.push(a.id);
+    e.crm.tasks.push({ id: 't1', gid: a.id, title: '', type: 'email', date: '2026-10-30', time: '09:00', note: '', done: false });
+    e.rebuild();
+    e.can = (c) => c.startsWith('view.');
+    const html = renderToStaticMarkup(
+      <AppProvider engine={e}>
+        <FollowList />
+      </AppProvider>,
+    );
+    expect(html.replace(/\u00a0/g, ' ')).toContain('<span>อีเมล <span class="fw-nw">30 ต.ค. 2569 09:00</span></span>');
   });
 });
 
@@ -135,9 +152,9 @@ describe('บริษัทที่ติดตาม: how far the job has gon
     const rowOf = (name: string) => html.split('class="fw-r').find((p) => p.includes(`class="co-name">${esc(name)}<`))!;
     const rowA = rowOf(a.name), rowB = rowOf(b.name);
     expect(rowA).toContain('class="fw-st"');
-    expect(rowA).toMatch(/class="sl-mt[^"]*" role="img" aria-label="ทำแล้ว 2 จาก \d+ ขั้น: CONTACT ทำแล้ว · QUOTATION ทำแล้ว · FOLLOW ถัดไป/);
+    expect(rowA).toMatch(/class="pg"[^>]* role="img" aria-label="ทำแล้ว 2 จาก \d+ ขั้น: CONTACT ทำแล้ว \| QUOTATION ทำแล้ว \| FOLLOW ถัดไป/);
     expect(rowA).toMatch(/class="sl-trk-n" aria-hidden="true">2\/\d+</);
-    expect(rowB).not.toContain('sl-mt');
+    expect(rowB).not.toContain('class="pg"');
   });
 });
 

@@ -252,13 +252,13 @@ describe('the month check of money out', () => {
     expect([ch.state, ch.diff]).toEqual(['changed', { amt: null, d: ['2026-09-19', '2026-09-20'], add: [], rm: [] }]);
     expect(expChangeWords(ch)).toBe('วันที่จ่ายจาก 19 ก.ย. 2569 เป็น 20 ก.ย. 2569');
     const m1 = byKey(rows, 'm1/x1');
-    expect(expChangeWords(m1)).toBe('ยอดจาก 2,500 เป็น 2,000 บาท · เอาบิลออก');
+    expect(expChangeWords(m1)).toBe('ยอดจาก 2,500 เป็น 2,000 บาท | เอาบิลออก');
     expect(expChangeWords({ diff: { amt: null, d: null, add: ['b'], rm: ['a'] } })).toBe('เปลี่ยนไฟล์บิล');
     expect(expChangeWords({ diff: { amt: null, d: null, add: ['b'], rm: [] } })).toBe('แนบบิล');
-    expect(expNoteOf(ch)).toMatchObject({ head: expect.stringMatching(/^เปลี่ยนหลังตรวจ · เอก แก้เมื่อ/), body: expect.stringContaining('ฝน ตรวจไว้เมื่อ') });
+    expect(expNoteOf(ch)).toMatchObject({ head: expect.stringMatching(/^เปลี่ยนหลังตรวจ \| เอก แก้เมื่อ/), body: expect.stringContaining('ฝน ตรวจไว้เมื่อ') });
     const back = byKey(rows, 'jh/h1');
     expect(back.state).toBe('back');
-    expect(expNoteOf(back)).toMatchObject({ head: expect.stringMatching(/^สิ่งที่ต้องแก้ จาก ฝน · .* · ส่งถึง หมิว$/), body: 'ขอใบเสร็จตัวจริง', to: 'หมิว' });
+    expect(expNoteOf(back)).toMatchObject({ head: expect.stringMatching(/^สิ่งที่ต้องแก้ จาก ฝน \| .* \| ส่งถึง หมิว$/), body: 'ขอใบเสร็จตัวจริง', to: 'หมิว' });
     // who may do what: the recorder (เอก) can't tick, confirm or return their own; ฝน can
     expect([canTick(ch, 'เอก'), canConfirm(ch, 'เอก'), canReturn(ch, 'เอก')]).toEqual([false, false, false]);
     expect([canTick(ch, 'ฝน'), canConfirm(ch, 'ฝน'), canReturn(ch, 'ฝน')]).toEqual([true, true, true]);
@@ -283,13 +283,13 @@ describe('the month check of money out', () => {
     expect(byKey(rows, 'owed:d1/e1').kind).toBe('owed');
     expect(rows.some((r) => r.key === 'd1/old')).toBe(false);
     expect(chipOf(gone)).toMatchObject({ word: 'ยกเลิกหลังตรวจ' });
-    expect(expNoteOf(gone)!.head).toBe('ยกเลิกหลังตรวจ · ลบรายการนี้แล้ว');
-    expect(expNoteOf(unpaid)!.head).toMatch(/^ยกเลิกหลังตรวจ · ตอนนี้ยังไม่ได้จ่าย \(เอก แก้เมื่อ/);
+    expect(expNoteOf(gone)!.head).toBe('ยกเลิกหลังตรวจ | ลบรายการนี้แล้ว');
+    expect(expNoteOf(unpaid)!.head).toMatch(/^ยกเลิกหลังตรวจ \| ตอนนี้ยังไม่ได้จ่าย \(เอก แก้เมื่อ/);
     expect(expNoteOf(gone)!.body).toMatch(/ตอนนี้ไม่ได้นับเป็นเงินออกแล้ว$/);
     expect([rowWhat(gone), rowWhat(unpaid), expWhat({ c: '', n: 'ค่ารถ' }), expWhat(null)]).toEqual(['รายการที่ลบแล้ว', 'ผู้รับเหมา', 'ค่ารถ', 'ค่าใช้จ่าย']);
     // a whole deal deleted
     delete s.deals.d1;
-    expect(expNoteOf(byKey(rowsOf(s, checks), 'd1/e2'))!.head).toBe('ยกเลิกหลังตรวจ · งานนี้ถูกลบแล้ว');
+    expect(expNoteOf(byKey(rowsOf(s, checks), 'd1/e2'))!.head).toBe('ยกเลิกหลังตรวจ | งานนี้ถูกลบแล้ว');
     const sep = sumRows(rows.filter((r) => r.ym === '2026-09'));
     expect([sep.orphans, sep.n]).toEqual([1, 0]);
     // the first month checked moves: earlier paid money shows no status
@@ -325,7 +325,7 @@ describe('the month check of money out', () => {
     const s = world();
     const checks = { 'd1/e1': rec({ s: 'back', amt: 25000, d: '2026-10-06', f: 'f1', note: 'ยอดในบิลไม่ตรง' }), 'jh/h1': rec({ amt: 10000, d: '2026-08-15' }) };
     const rows = expBackBell(s, checks, SINCE, 'เอก');
-    expect(rows).toEqual([{ key: 'x:d1/e1', kind: 'xchk', title: 'สยามคาร์บอน', sub: 'ผู้รับเหมา · 25,000 บาท · ฝน ส่งกลับให้แก้: ยอดในบิลไม่ตรง', right: { text: 'ส่งกลับแก้ไข', chip: '' }, count: true, go: { deal: 'd1' } }]);
+    expect(rows).toEqual([{ key: 'x:d1/e1', kind: 'xchk', title: 'สยามคาร์บอน', sub: 'ผู้รับเหมา | 25,000 บาท | ฝน ส่งกลับให้แก้: ยอดในบิลไม่ตรง', right: { text: 'ส่งกลับแก้ไข', chip: '' }, count: true, go: { deal: 'd1' } }]);
     expect(expBackBell(s, checks, SINCE, 'ปลา')).toEqual([]);
     expect(expBackBell(s, {}, SINCE, 'เอก')).toEqual([]);
     // changed since: it waits for accounting again, off the bell
@@ -338,7 +338,7 @@ describe('the month check of money out', () => {
     expect(bellItems({ ...base, caps: { 'view.sales': 'all', 'view.money': 'all', 'view.exp': 'all' } }).groups.find((g) => g.kind === 'xchk')!.title).toBe('ค่าใช้จ่ายที่บัญชีส่งกลับ');
   });
 
-  it('the filter chips: ทั้งหมด · รอตรวจ · ตรวจแล้ว · ส่งกลับแก้ไข · ค้างจ่าย', () => {
+  it('the filter chips: ทั้งหมด | รอตรวจ | ตรวจแล้ว | ส่งกลับแก้ไข | ค้างจ่าย', () => {
     expect(X_CHK_F.map((f) => f.label)).toEqual(['ทั้งหมด', 'รอตรวจ', 'ตรวจแล้ว', 'ส่งกลับแก้ไข', 'ค้างจ่าย']);
     expect([isXChkF('owed'), isXChkF('late')]).toEqual([true, false]);
     const rows = rowsOf(world());
@@ -369,7 +369,7 @@ describe('the month check of money out', () => {
     expect(expGuard(e1, { amt: 25000, d: '2026-10-06', f: 'f1' }, none, SINCE)).toBeNull();
     // the amount of a checked expense: it waits again, accounting sees what changed
     const g = expGuard(e1, { amt: 26750, d: '2026-10-06', f: 'f1' }, none, SINCE)!;
-    expect(g.head).toBe('ค่าใช้จ่ายนี้บัญชีตรวจแล้ว (ฝน 8\u00a0ต.ค.) · 25,000 บาท · จ่าย 6 ต.ค. 2569');
+    expect(g.head).toBe('ค่าใช้จ่ายนี้บัญชีตรวจแล้ว (ฝน 8\u00a0ต.ค.) | 25,000 บาท | จ่าย 6 ต.ค. 2569');
     expect(g.body).toBe('ถ้าแก้ ยอด วันที่จ่าย หรือบิล รายการนี้จะกลับเป็น “รอตรวจ” และ ฝน จะเห็นว่าเปลี่ยนอะไร');
     // the bill replaced (a new file): asked too
     expect(expGuard(e1, { amt: 25000, d: '2026-10-06', f: '\u0000new' }, none, SINCE)).not.toBeNull();
@@ -377,19 +377,19 @@ describe('the month check of money out', () => {
     expect(expGuard(e1, null, none, SINCE, 'ลบ')!.body).toBe('ถ้าลบ ค่าใช้จ่ายนี้จะไม่นับเป็นเงินออกแล้ว และ ฝน จะเห็นรายการเดิมว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือนตุลาคม 2569 จนกว่าจะกดรับทราบ');
     expect(expGuard(e1, { amt: 25000, d: '', f: 'f1' }, none, SINCE)!.body).toContain('จะไม่นับเป็นเงินออกแล้ว');
     // one sent back says so
-    expect(expGuard(e2, { amt: 4500, d: '2026-09-20', f: '' }, none, SINCE)!.head).toBe('ค่าใช้จ่ายนี้บัญชีส่งกลับแก้ไข (ฝน 8\u00a0ต.ค.) · 4,000 บาท · จ่าย 20 ก.ย. 2569');
+    expect(expGuard(e2, { amt: 4500, d: '2026-09-20', f: '' }, none, SINCE)!.head).toBe('ค่าใช้จ่ายนี้บัญชีส่งกลับแก้ไข (ฝน 8\u00a0ต.ค.) | 4,000 บาท | จ่าย 20 ก.ย. 2569');
     // waiting (never checked) in an open month: nothing to ask
     const w = byKey(dealExpChecks(s, 'd1', {}, SINCE), 'd1/e1');
     expect(expGuard(w, null, none, SINCE, 'ลบ')).toBeNull();
     // a closed month: asked even while it waits; moving its paid date out of it says where it goes
     const closes = { '2026-10': closeRecord({ ...sumRows([]), n: 1 } as never, 'ฝน', '2026-11-02T03:00:00.000Z'), '2026-09': { by: 'ฝน', at: '2026-10-02T03:00:00.000Z', n: 1, amt: 4000 } };
-    expect(expGuard(w, null, closes, SINCE, 'ลบ')!.body).toBe('ถ้าลบ ค่าใช้จ่ายนี้จะไม่นับเป็นเงินออกแล้ว · เดือนตุลาคม 2569 ปิดเงินออกแล้ว (ฝน 2\u00a0พ.ย.) ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด');
+    expect(expGuard(w, null, closes, SINCE, 'ลบ')!.body).toBe('ถ้าลบ ค่าใช้จ่ายนี้จะไม่นับเป็นเงินออกแล้ว | เดือนตุลาคม 2569 ปิดเงินออกแล้ว (ฝน 2\u00a0พ.ย.) ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด');
     expect(expGuard(w, { amt: 25000, d: '2026-11-01', f: 'f1' }, closes, SINCE)!.body).toContain('ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด และรายการนี้จะไปรอตรวจในเดือนพฤศจิกายน 2569');
     expect(expGuard(e1, { amt: 25000, d: '2026-09-30', f: 'f1' }, { '2026-09': closes['2026-09'] }, SINCE)!.body).toContain('เดือนกันยายน 2569 ปิดเงินออกแล้ว (ฝน 2\u00a0ต.ค.) เดือนนั้นจะมีรายการที่ต้องตรวจใหม่');
     // a new expense, or one marked paid, landing in a closed month (not before the first month checked)
     const owed = dealExpChecks(s, 'd1', {}, SINCE).find((r) => r.key === 'owed:d1/e3');
     expect(owed).toBeUndefined(); // the card's rows are paid ones (and orphans) only
-    expect(expGuard(null, { amt: 6000, d: '2026-09-28', f: '' }, closes, SINCE)).toEqual({ head: '6,000 บาท · จ่าย 28 ก.ย. 2569', body: 'เงินนี้จะนับเป็นเงินออกเดือนกันยายน 2569 · เดือนกันยายน 2569 ปิดเงินออกแล้ว (ฝน 2\u00a0ต.ค.) บันทึกได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่' });
+    expect(expGuard(null, { amt: 6000, d: '2026-09-28', f: '' }, closes, SINCE)).toEqual({ head: '6,000 บาท | จ่าย 28 ก.ย. 2569', body: 'เงินนี้จะนับเป็นเงินออกเดือนกันยายน 2569 | เดือนกันยายน 2569 ปิดเงินออกแล้ว (ฝน 2\u00a0ต.ค.) บันทึกได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่' });
     expect(expGuard(null, { amt: 6000, d: '2026-09-28', f: '' }, closes, '2026-10-01')).toBeNull();
     expect(expGuard(null, { amt: 6000, d: '', f: '' }, closes, SINCE)).toBeNull();
     expect(expGuard(undefined, null, closes, SINCE)).toBeNull();
@@ -432,7 +432,7 @@ describe('the files', () => {
     expect(ls.rows[0]).toEqual(['ต.ค. 2569', 'สยามคาร์บอน', 'QT-1', 'ผู้รับเหมา', 'ทีมวัดค่า', 25000, { date: '2026-10-03' }, { date: '2026-10-06' }, 'จ่ายแล้ว', 'บิล บิลผู้รับเหมา.pdf', 'เอก', 'ตรวจแล้ว', 'ฝน', { date: '2026-10-08' }, '', '']);
     expect(ls.head.at(-1)).toBe('บริการ');
     expect(ls.rows[1].slice(5, 9)).toEqual([6000, { date: '2026-10-10' }, null, 'ค้างจ่าย']);
-    expect(ls.rows[2].slice(8, 13)).toEqual(['ยกเลิกหลังตรวจ', '', '', 'ส่งกลับแก้ไข · ยกเลิกหลังตรวจ ไม่นับในยอด', 'ฝน']);
+    expect(ls.rows[2].slice(8, 13)).toEqual(['ยกเลิกหลังตรวจ', '', '', 'ส่งกลับแก้ไข | ยกเลิกหลังตรวจ ไม่นับในยอด', 'ฝน']);
     expect(ls.rows[2][14]).toBe('ไม่มีบิล');
     expect(sum.head.slice(0, 5)).toEqual(['เดือน', 'จ่ายแล้ว (บาท)', 'ค้างจ่าย (บาท)', 'เงินเข้าแล้ว (บาท)', 'คงเหลือสุทธิ (บาท)']);
     expect(sum.rows[0].slice(0, 5)).toEqual(['ตุลาคม 2569', 25000, 6000, 100000, 75000]);

@@ -111,7 +111,7 @@ describe('ปีของงาน: the deal panel\'s year choice', () => {
     await settle(L, S);
     L.e.setJobYear(d.id, '2570');
     expect(L.e.sales.deals[d.id]).toMatchObject({ year: '2570', contactDate: '2026-10-10', forecast: 50000, resp: 'หมิว', section: 'Retention' });
-    // one history line, and no "แก้ไข · ปี" for the year
+    // one history line, and no "แก้ไข | ปี" for the year
     const h = hist(L, d.id);
     expect(h.filter((l) => l.action === yearChangeWords('2570'))).toHaveLength(1);
     expect(h.some((l) => l.action === 'แก้ไข' && /ปี/.test(l.detail))).toBe(false);

@@ -1,5 +1,5 @@
 /**
- * The five steps (lib/steps.ts, sales.ts dealSteps): CONTACT · QUOTATION · FOLLOW · CLOSE · PAY per installment,
+ * The five steps (lib/steps.ts, sales.ts dealSteps): CONTACT | QUOTATION | FOLLOW | CLOSE | PAY per installment,
  * read from the records as they are stored — the eight stages of older records (CALL1, CALL2, FOLLOW1, FOLLOW2,
  * PAY2 …) included, nothing rewritten, nothing recorded left out.
  */
@@ -105,7 +105,7 @@ describe('CONTACT and FOLLOW read their older stages', () => {
     expect(view(p1.s, 'CONTACT')).toMatchObject({ state: 'done', date: '2026-10-05', ahead: '2026-10-14', top: { stage: 'CALL2' } });
     expect([t1.done, t1.total, t1.next?.id]).toEqual([1, 5, 'CONTACT']);
     expect(lastStage(p1.s, p1.d, TODAY)).toBe('CONTACT');
-    expect(trackerStatus(p1.s, p1.d, TODAY)).toBe('กำลังดำเนินการ · ขั้นล่าสุด CONTACT');
+    expect(trackerStatus(p1.s, p1.d, TODAY)).toBe('กำลังดำเนินการ | ขั้นล่าสุด CONTACT');
     // the pill says the booked call, its editor opens the record holding the date (CALL2, in place); the Plan page lists it
     expect(nextStepView(p1.s, p1.d, TODAY)).toMatchObject({ kind: 'planned', stage: 'CALL2', code: 'CONTACT', date: '2026-10-14', hint: 'นัด ' + dmTh('2026-10-14') });
     // a contact record up to today does it too; the step's own record booked ahead
@@ -350,7 +350,7 @@ describe("a step's own button edits what its line shows (stepEdit)", () => {
     const c = view(old.s, 'CONTACT');
     expect(stepLines(c)[0]).toMatchObject({ kind: 'old', stage: 'CALL2', note: 'ขอใบเสนอราคา', d: '2026-09-25' });
     expect(stepEdit(c)).toEqual({ stage: 'CALL2', act: false, old: true, label: 'แก้ไข' });
-    // demo3's CONTACT: "โทร นัดประชุม · รวม 2 ครั้ง": the newest line is a contact record, which has no editor
+    // demo3's CONTACT: "โทร นัดประชุม | รวม 2 ครั้ง": the newest line is a contact record, which has no editor
     const act = mk({ steps: { CALL1: ['2026-08-20', 'โทรครั้งแรก'] }, acts: [{ d: '2026-08-28', stage: 'CALL1', type: 'call', note: 'นัดประชุม' }] });
     expect(stepLines(view(act.s, 'CONTACT')).map((l) => [l.kind, l.note])).toEqual([['act', 'นัดประชุม'], ['old', 'โทรครั้งแรก']]);
     expect(stepEdit(view(act.s, 'CONTACT'))).toEqual({ stage: 'CONTACT', act: true, old: false, label: 'บันทึกเพิ่ม' });

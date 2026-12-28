@@ -65,9 +65,9 @@ export function apptWhen(date: string, today: string): { text: string; kind: 'ba
   return { text: `อีก ${daysBetween(today, date).toLocaleString('en-US')} วัน`, kind: '' };
 }
 
-/** "โทร · 14 ต.ค. 2569 10:00": the appointment's type, day and time. */
+/** "โทร | 14 ต.ค. 2569 10:00": the appointment's type, day and time. */
 export const apptLine = (t: Pick<Task, 'type' | 'date' | 'time'>) =>
-  `${(TT.find((x) => x[0] === t.type) || TT[0])[1]} · ${isoTh(t.date)}${t.time ? ' ' + t.time : ''}`;
+  `${(TT.find((x) => x[0] === t.type) || TT[0])[1]} | ${isoTh(t.date)}${t.time ? ' ' + t.time : ''}`;
 
 /** The words of the Sales Tracker column: the row's status in the year, or that it is not there. */
 export const NOT_IN_TRACKER = 'ยังไม่อยู่ใน Sales Tracker';
@@ -87,7 +87,7 @@ export const LOCAL_ONLY = 'อยู่ในเครื่องนี้เ�
 /** The grey line under a followed company's name: province, GCC code and, on a connected team, that it is
  *  on this device only. */
 export const followMeta = (c: Pick<Company, 'id' | 'code'>, prov: string, team: boolean) =>
-  [prov || 'ไม่ระบุจังหวัด', c.code, team && isLocalId(c.id) ? LOCAL_ONLY : ''].filter(Boolean).join(' · ');
+  [prov || 'ไม่ระบุจังหวัด', c.code, team && isLocalId(c.id) ? LOCAL_ONLY : ''].filter(Boolean).join(' | ');
 
 /** One followed company as the list shows it. */
 export interface FollowRow extends FollowFacts {
@@ -99,7 +99,7 @@ export interface FollowRow extends FollowFacts {
   /** That row's status words (trackerStatus), '' when it has none. */
   status: string;
   /** How many jobs (rows) the company has in the Sales Tracker of the year: a company may have several, one per
-   *  service; `deal` is one of them ("· อีก 1 งาน" beside it). */
+   *  service; `deal` is one of them ("| อีก 1 งาน" beside it). */
   jobs: number;
   /** ผู้รับผิดชอบ: the company's, else its row's in the year, else its newest row's. */
   owner: string;
@@ -168,10 +168,10 @@ export function followContact(logs: readonly LogEntry[], deals: readonly Deal[],
 
 /** The date and the count are kept whole (no-break spaces inside them), so a wrapped line never parts "2" from "ครั้ง". */
 const whole = (s: string) => s.replace(/ /g, ' ');
-/** The line under a followed company's name: "ติดต่อแล้ว · ล่าสุด 25 ต.ค. 2569", with " · 3 ครั้ง" when it has more
+/** The line under a followed company's name: "ติดต่อแล้ว | ล่าสุด 25 ต.ค. 2569", with " | 3 ครั้ง" when it has more
  *  than one entry; "ยังไม่ได้ติดต่อ" when it has no contact. */
 export const followContactWords = (c: FollowContact) =>
-  c.last ? `ติดต่อแล้ว · ล่าสุด ${whole(isoTh(c.last))}${c.count > 1 ? ` · ${whole(`${fmtN(c.count)} ครั้ง`)}` : ''}` : 'ยังไม่ได้ติดต่อ';
+  c.last ? `ติดต่อแล้ว | ล่าสุด ${whole(isoTh(c.last))}${c.count > 1 ? ` | ${whole(`${fmtN(c.count)} ครั้ง`)}` : ''}` : 'ยังไม่ได้ติดต่อ';
 
 /** The picked keys of บริษัทที่ติดตาม (components/BulkBar.tsx followSel) are kept under the quick filter they were
  *  picked in: the key is this prefix and the filter's words. The page reads the filter back from the key when it

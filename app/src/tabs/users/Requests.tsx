@@ -26,7 +26,7 @@ export function Requests({ dir, reload, lost }: { dir: TeamDir; reload: () => Pr
       {list.length ? (
         <div className="rl-req-head">
           <h3>รออนุมัติ {list.length} คำขอ</h3>
-          <span>อนุมัติได้เฉพาะผู้ดูแลระบบ · อนุมัติคำขอของตัวเองไม่ได้ · มีผลกับผู้ขอภายใน 1 นาที</span>
+          <span>อนุมัติได้เฉพาะผู้ดูแลระบบ | อนุมัติคำขอของตัวเองไม่ได้ | มีผลกับผู้ขอภายใน 1 นาที</span>
         </div>
       ) : (
         <div className="rl-req-head">
@@ -46,7 +46,7 @@ export function Requests({ dir, reload, lost }: { dir: TeamDir; reload: () => Pr
       <section className="us-card rl-hist" aria-labelledby="rl-hist-h">
         <div className="rl-hist-h">
           <h3 id="rl-hist-h">ประวัติการเปลี่ยนสิทธิ์</h3>
-          <span>คำขอที่ตัดสินแล้ว และการเปลี่ยนบทบาทโดยผู้ดูแลระบบ · เก็บไว้ 12 เดือน</span>
+          <span>คำขอที่ตัดสินแล้ว และการเปลี่ยนบทบาทโดยผู้ดูแลระบบ | เก็บไว้ 12 เดือน</span>
         </div>
         {hist.length ? (
           <table className="rl-ht">

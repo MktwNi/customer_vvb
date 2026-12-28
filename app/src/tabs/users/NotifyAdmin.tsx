@@ -141,7 +141,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
                 st?.from ? `ส่งจาก ${st.from} (บัญชี Google ที่เป็นเจ้าของสคริปต์ของทีม)` : 'ส่งจากบัญชี Google ที่เป็นเจ้าของสคริปต์ของทีม',
                 st?.last?.at ? `ตรวจรอบล่าสุด ${hm(st.last.at)}` : '',
                 now ? 'ใบเสนอราคาใหม่ส่งทันทีที่แนบ อย่างอื่นตรวจทุก 10 นาที' : 'ตรวจทุก 10 นาที',
-              ].filter(Boolean).join(' · ')}
+              ].filter(Boolean).join(' | ')}
             </small>
             {stErr && <small className="t-warn">{stErr}</small>}
             {!e.notifyCfg().site && <small>กด “บันทึก” ที่หน้านี้ 1 ครั้ง เพื่อให้อีเมลมีลิงก์และโลโก้ของเว็บนี้</small>}
@@ -175,7 +175,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               ))}
             </ul>
           ) : (
-            <span className="na-m">ผู้ตรวจ {mailable} คนรับอีเมลได้{now ? ' · ใบเสนอราคาใหม่ส่งถึงผู้ตรวจทันทีที่แนบหรือแก้' : ''} · คนที่แนบใบเองไม่ได้รับอีเมลของใบนั้น</span>
+            <span className="na-m">ผู้ตรวจ {mailable} คนรับอีเมลได้{now ? ' | ใบเสนอราคาใหม่ส่งถึงผู้ตรวจทันทีที่แนบหรือแก้' : ''} | คนที่แนบใบเองไม่ได้รับอีเมลของใบนั้น</span>
           )}
           {recent.length > 0 && (
             <div className="na-dx-r">
@@ -186,7 +186,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
                   return (
                     <li key={q.doc}>
                       <span className="na-dx-n">{recentName(q, doc, d?.client, e.team.last)}</span>
-                      <span className="na-dx-w">{recentLine(q)}{q.at ? ` · ${dayHm(q.at, today)}` : ''}</span>
+                      <span className="na-dx-w">{recentLine(q)}{q.at ? ` | ${dayHm(q.at, today)}` : ''}</span>
                     </li>
                   );
                 })}
@@ -211,7 +211,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
             <li>เลือกฟังก์ชัน “setupNotify” แล้วกด “Run” Google จะถามสิทธิ์ใหม่ 2 อย่าง: ส่งอีเมลในนามคุณ และทำงานเมื่อคุณไม่ได้เปิดอยู่ กด “อนุญาต”</li>
             <li>กด “Deploy” เลือก “Manage deployments” กด “Edit” เลือก Version เป็น “New version” แล้วกด Deploy (อย่ากด New deployment เพราะลิงก์ของทีมจะเปลี่ยน)</li>
           </ol>
-          <span className="na-m">ระหว่างนี้ กระดิ่งในเว็บใช้ได้แล้วสำหรับงวดเงินและนัดหมาย · การตรวจใบเสนอราคาและอีเมลเริ่มหลังอัปเดต · ทำข้อ 2 ก่อนข้อ 3 เสมอ</span>
+          <span className="na-m">ระหว่างนี้ กระดิ่งในเว็บใช้ได้แล้วสำหรับงวดเงินและนัดหมาย | การตรวจใบเสนอราคาและอีเมลเริ่มหลังอัปเดต | ทำข้อ 2 ก่อนข้อ 3 เสมอ</span>
         </section>
       )}
       <div className={'na-grid' + (on ? '' : ' na-dim')} inert={!on}>
@@ -234,7 +234,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
                 </ul>
               )}
             </div>
-            <span className="na-m">คือบัญชีที่มีสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา” คนใดคนหนึ่งตรวจก็พอ · แต่ละคนปิดอีเมลรอตรวจของตัวเองได้ · การอนุมัติคือยืนยันว่าตัวเลขตรงกับไฟล์ ไม่เปลี่ยน Forecast</span>
+            <span className="na-m">คือบัญชีที่มีสิทธิ์ “ตรวจ/อนุมัติใบเสนอราคา” คนใดคนหนึ่งตรวจก็พอ | แต่ละคนปิดอีเมลรอตรวจของตัวเองได้ | การอนุมัติคือยืนยันว่าตัวเลขตรงกับไฟล์ ไม่เปลี่ยน Forecast</span>
             <span className="na-m">แนบฉบับแก้ไข แก้ยอด หรือเปลี่ยนไฟล์ ใบนั้นกลับเป็น “รอตรวจ” และส่งอีเมลให้ผู้ตรวจอีกครั้งเสมอ</span>
             <div className="ns-rows">
               <div className={'ns-row' + (cfg.self ? ' on' : ' off')}>
@@ -257,7 +257,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               <span>เลยกำหนดแล้ว เตือนซ้ำ</span>
               <Segmented label="เลยกำหนดแล้ว เตือนซ้ำ" value={cfg.late} options={LATE} onChange={(v) => upd({ late: v })} />
             </div>
-            <span className="na-m">ส่งถึงผู้รับผิดชอบงาน และคนที่เลือก “ทั้งทีม” · นับเฉพาะงวดของงานที่ได้งานแล้ว และยังไม่ได้รับเงิน · งวดที่ยังไม่กำหนดวันไม่มีการเตือน</span>
+            <span className="na-m">ส่งถึงผู้รับผิดชอบงาน และคนที่เลือก “ทั้งทีม” | นับเฉพาะงวดของงานที่ได้งานแล้ว และยังไม่ได้รับเงิน | งวดที่ยังไม่กำหนดวันไม่มีการเตือน</span>
           </section>
           <section className="us-card na-card" aria-labelledby={ids + 'a'}>
             <h3 className="us-h" id={ids + 'a'}>นัดหมาย</h3>
@@ -265,7 +265,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               <span>ใส่ในสรุปวันนี้</span>
               <Segmented label="นัดของวันไหน" value={cfg.appt} options={APPT} onChange={(v) => upd({ appt: v })} />
             </div>
-            <span className="na-m">นัดในแผนติดต่อส่งถึงผู้รับผิดชอบบริษัท · นัดในขั้นตอน Sales Tracker ส่งถึงผู้รับผิดชอบงาน · นัดที่เลยมาแล้วและยังไม่ได้ทำ ใส่ในสรุปจนกว่าจะทำ</span>
+            <span className="na-m">นัดในแผนติดต่อส่งถึงผู้รับผิดชอบบริษัท | นัดในขั้นตอน Sales Tracker ส่งถึงผู้รับผิดชอบงาน | นัดที่เลยมาแล้วและยังไม่ได้ทำ ใส่ในสรุปจนกว่าจะทำ</span>
           </section>
         </div>
         <div className="na-col">
@@ -317,16 +317,16 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
                   ชื่อผู้รับผิดชอบที่ไม่ตรงกับบัญชีใด:{' '}
                   {un.map((x, i) => (
                     <span key={x.name}>
-                      {i > 0 && ' · '}
+                      {i > 0 && ' | '}
                       <b>{x.name}</b> {fmtN(x.n)} งาน
                     </span>
                   ))}
                 </span>
-                <span className="na-m">งวดเงินและนัดของงานเหล่านี้ส่งถึงเฉพาะคนที่เลือก “ทั้งทีม” · แก้ช่องผู้รับผิดชอบให้เป็นชื่อบัญชี</span>
+                <span className="na-m">งวดเงินและนัดของงานเหล่านี้ส่งถึงเฉพาะคนที่เลือก “ทั้งทีม” | แก้ช่องผู้รับผิดชอบให้เป็นชื่อบัญชี</span>
                 <button type="button" className="lnk" onClick={() => go('sales', { slView: 'table', slF: { resp: { v: un.map((x) => x.name) } } })}>ดูงานเหล่านี้</button>
               </div>
             )}
-            <span className="na-m">อีเมลของแต่ละคนแก้ได้ที่แท็บ บัญชีผู้ใช้ · อีเมลใหม่ต้องยืนยันด้วยรหัส 6 หลักก่อน ระบบจึงเริ่มส่ง · ไม่ส่งอีเมลถึงลูกค้าเด็ดขาด</span>
+            <span className="na-m">อีเมลของแต่ละคนแก้ได้ที่แท็บ บัญชีผู้ใช้ | อีเมลใหม่ต้องยืนยันด้วยรหัส 6 หลักก่อน ระบบจึงเริ่มส่ง | ไม่ส่งอีเมลถึงลูกค้าเด็ดขาด</span>
           </section>
           <section className="us-card na-card" aria-labelledby={ids + 's'}>
             <h3 className="us-h" id={ids + 's'}>อีเมลที่ส่ง</h3>
@@ -334,7 +334,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               <label htmlFor={ids + 'sn'}>ชื่อผู้ส่ง</label>
               <input id={ids + 'sn'} className="fld" value={cfg.sender} maxLength={60} onChange={(ev) => upd({ sender: ev.target.value })} />
             </div>
-            <span className="na-m">ผู้รับจะเห็น “{cfg.sender.trim() || 'GCC Sales Tracker'}” แทนชื่อบัญชี · กดตอบกลับอีเมลรอตรวจ จะถึงคนที่แนบใบนั้น</span>
+            <span className="na-m">ผู้รับจะเห็น “{cfg.sender.trim() || 'GCC Sales Tracker'}” แทนชื่อบัญชี | กดตอบกลับอีเมลรอตรวจ จะถึงคนที่แนบใบนั้น</span>
           </section>
         </div>
       </div>

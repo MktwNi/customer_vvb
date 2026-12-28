@@ -133,7 +133,7 @@ function dashboard(S: Fx['S'], f: Partial<SalesFilterIn>) {
 const resp = (...v: string[]) => ({ resp: { v } });
 
 describe('the owner\'s job: the card, Cashflow and สรุปผู้บริหาร say the same', () => {
-  it('"เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)", and paid only "จ่ายแล้ว 30,000 · คงเหลือ 70,000 (70%)" = the money views', () => {
+  it('"เงินเข้า 100,000 | ค่าใช้จ่าย 35,000 | คงเหลือ 65,000 (65%)", and paid only "จ่ายแล้ว 30,000 | คงเหลือ 70,000 (70%)" = the money views', () => {
     const { S, p } = fx;
     const j = jobSum(S, p, TODAY);
     expect([j.inc, j.t.out, j.t.paid, j.t.unpaid, j.t.n, j.t.nUnpaid]).toEqual([100000, 35000, 30000, 5000, 2, 1]);

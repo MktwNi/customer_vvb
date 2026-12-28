@@ -41,7 +41,7 @@ const m0 = (n: number) => fmtMoney(Math.round(n)) || '0';
 function KpiWithLink({ label, value, zero, foot, onClick, pressed, title }: { label: string; value: string; zero?: boolean; foot: ReactNode; onClick: () => void; pressed?: boolean; title: string }) {
   return (
     <div className="kpi hv cf-kpi-st">
-      <button type="button" className="cf-kpi-hit" onClick={onClick} aria-pressed={pressed} title={title} aria-label={`${label} ${value} บาท · ${title}`} />
+      <button type="button" className="cf-kpi-hit" onClick={onClick} aria-pressed={pressed} title={title} aria-label={`${label} ${value} บาท | ${title}`} />
       <span className="kpi-l">{label}</span>
       <span className={'kpi-v' + (zero ? ' zero' : '')}>{value}<small>บาท</small></span>
       <span className="kpi-f">{foot}</span>
@@ -71,7 +71,7 @@ export function CashKpiRow({ K, year, range, show, onShow, onLate, checked }: { 
         {late || <span>ไม่มีงวดเลยกำหนด</span>}
         {K.dueMonthN > 0 && <span>ถึงกำหนดเดือนนี้ {m0(K.dueMonth)}</span>}
       </span>
-    ) : K.owedN ? `${fmtN(K.owedN)} งวด · ครบกำหนด ${dayTh(K.firstDue)}${K.owedN > 1 ? ' เป็นงวดแรก' : ''}` : `ไม่มียอดค้าง${W.scope}`;
+    ) : K.owedN ? `${fmtN(K.owedN)} งวด | ครบกำหนด ${dayTh(K.firstDue)}${K.owedN > 1 ? ' เป็นงวดแรก' : ''}` : `ไม่มียอดค้าง${W.scope}`;
   const owedTitle = 'ดูเฉพาะงวดที่ยังไม่ได้รับ';
   return (
     <div className="kpis sl-kpis">
@@ -82,13 +82,13 @@ export function CashKpiRow({ K, year, range, show, onShow, onLate, checked }: { 
         unit="บาท"
         title={W.heroTitle}
         foot={
-          fromOther.length ? <>มาจากงาน{fromOther.map((y) => 'ปี ' + y).join(' และ ')} ทั้งหมด · {fmtN(K.n)} งวด</>
-          : K.n ? <>รับแล้ว <b>{pct}%</b> · ทั้งหมด {fmtN(K.n)} งวด</>
+          fromOther.length ? <>มาจากงาน{fromOther.map((y) => 'ปี ' + y).join(' และ ')} ทั้งหมด | {fmtN(K.n)} งวด</>
+          : K.n ? <>รับแล้ว <b>{pct}%</b> | ทั้งหมด {fmtN(K.n)} งวด</>
           : `ยังไม่มีงวดเงิน${W.scope}`
         }
       />
       <Kpi label="รับแล้ว" value={m0(K.got)} unit="บาท" zero={!K.got} onClick={pick('got')} pressed={onShow ? show === 'got' : undefined} title={onShow ? 'ดูเฉพาะรายการที่รับแล้ว' : undefined}
-        foot={K.gotN ? `${fmtN(K.gotN)} รายการ · ${checked != null ? `บัญชีตรวจแล้ว ${fmtN(checked)}` : `ล่าสุด ${dmTh(K.lastGot)}`}` : `ยังไม่มีเงินเข้า${W.scope}`} />
+        foot={K.gotN ? `${fmtN(K.gotN)} รายการ | ${checked != null ? `บัญชีตรวจแล้ว ${fmtN(checked)}` : `ล่าสุด ${dmTh(K.lastGot)}`}` : `ยังไม่มีเงินเข้า${W.scope}`} />
       {onShow && K.owed && late ? (
         // the card narrows the list to what is owed, its late figure to what is late
         <KpiWithLink label={W.owed} value={m0(K.owed)} foot={owedFoot} onClick={pick('owed')!} pressed={show === 'owed'} title={owedTitle} />
@@ -96,7 +96,7 @@ export function CashKpiRow({ K, year, range, show, onShow, onLate, checked }: { 
         <Kpi label={W.owed} value={m0(K.owed)} unit="บาท" zero={!K.owed} onClick={K.owed && !late ? pick('owed') : undefined} pressed={onShow && K.owed && !late ? show === 'owed' : undefined} title={onShow && K.owed && !late ? owedTitle : undefined} foot={owedFoot} />
       )}
       <Kpi label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} unit="บาท" zero={!K.undated} onClick={K.undated ? pick('undated') : undefined} pressed={onShow && K.undated ? show === 'undated' : undefined} title={onShow && K.undated ? 'ดูเฉพาะเงินที่ยังไม่มีวันรับ' : undefined}
-        foot={K.undatedDeals ? `งานปี ${year} · ${fmtN(K.undatedDeals)} งาน · ${W.undated}` : `งานปี ${year} ยังไม่มี`} />
+        foot={K.undatedDeals ? `งานปี ${year} | ${fmtN(K.undatedDeals)} งาน | ${W.undated}` : `งานปี ${year} ยังไม่มี`} />
     </div>
   );
 }
@@ -112,16 +112,16 @@ function ReconLine({ R, K, year, own, goYear }: { R: Recon; K: CashKpis; year: s
       {R.open ? (
         <>
           ค้างรับของงานปี {year} ทั้งหมด <b>{m0(R.open)}</b> บาท แบ่งเป็น ในปีนี้ <b>{m0(R.inYear)}</b>
-          {R.byYear.map((y) => <Fragment key={y.year}> · {yearLink(y.year)} <b>{m0(y.amt)}</b></Fragment>)}
-          {R.undated > 0 && <> · ยังไม่กำหนดวันรับ <b>{m0(R.undated)}</b></>}
+          {R.byYear.map((y) => <Fragment key={y.year}> | {yearLink(y.year)} <b>{m0(y.amt)}</b></Fragment>)}
+          {R.undated > 0 && <> | ยังไม่กำหนดวันรับ <b>{m0(R.undated)}</b></>}
         </>
       ) : own ? (
         <>งานปี {year} ที่ยังเปิดไม่มียอดค้างรับ</>
       ) : (
         <>ปี {year} ยังไม่มีงานของปีนี้</>
       )}
-      {from.length > 0 && !R.open && <> · เงินในปีนี้มาจากงวดของ {from.map((y, i) => <Fragment key={y}>{i ? ' และ ' : ''}{yearLink(y, 'งานปี ' + y)} {fmtN(K.from[y])} งาน</Fragment>)}</>}
-      {extra.length > 0 && (R.open > 0 || own) && <> · การ์ดค้างรับในปีนี้รวม{extra.map((x, i) => <Fragment key={i}>{i ? ' และ' : ''} {x}</Fragment>)} ด้วย</>}
+      {from.length > 0 && !R.open && <> | เงินในปีนี้มาจากงวดของ {from.map((y, i) => <Fragment key={y}>{i ? ' และ ' : ''}{yearLink(y, 'งานปี ' + y)} {fmtN(K.from[y])} งาน</Fragment>)}</>}
+      {extra.length > 0 && (R.open > 0 || own) && <> | การ์ดค้างรับในปีนี้รวม{extra.map((x, i) => <Fragment key={i}>{i ? ' และ' : ''} {x}</Fragment>)} ด้วย</>}
     </p>
   );
 }
@@ -161,7 +161,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const fields = useMemo(() => trackerFields(S, F, { yearDeals: base, job: '', me, today, dash: true }), [ver, key, year, me, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const value: Record<string, FVal | undefined> = { resp: F.resp, source: F.source, service: F.service, referral: F.referral, section: F.section };
   const filtered = !!(F.resp || F.source || F.service || F.referral || F.section);
-  const filterWords = fields.filter((f) => value[f.key]?.v.length).map((f) => sentence(f, value[f.key]!)).join(' · ') || 'ผู้รับผิดชอบ ทุกคน';
+  const filterWords = fields.filter((f) => value[f.key]?.v.length).map((f) => sentence(f, value[f.key]!)).join(' | ') || 'ผู้รับผิดชอบ ทุกคน';
   const up = (p: Partial<SalesFilter>) => set({ slCashF: toCashF({ ...F, ...p }) });
   const goYear = (y: string) => set({ slYear: y, slCashShow: '' });
 
@@ -234,8 +234,8 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
-            <h3 className="cf-t" id="cf-chart-t">{anyOut ? (mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน' : 'เงินเข้าและเงินออกรายไตรมาส') : mode === 'm' ? 'เงินเข้ารายเดือน' : 'เงินเข้ารายไตรมาส'} · ปี {year}</h3>
-            <span className="cf-s">รับแล้วนับตามวันที่รับเงิน · ที่ยังไม่รับนับตามวันครบกำหนด{anyOut ? ' · เงินออกอยู่ใต้เส้นศูนย์ นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
+            <h3 className="cf-t" id="cf-chart-t">{anyOut ? (mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน' : 'เงินเข้าและเงินออกรายไตรมาส') : mode === 'm' ? 'เงินเข้ารายเดือน' : 'เงินเข้ารายไตรมาส'} | ปี {year}</h3>
+            <span className="cf-s">รับแล้วนับตามวันที่รับเงิน | ที่ยังไม่รับนับตามวันครบกำหนด{anyOut ? ' | เงินออกอยู่ใต้เส้นศูนย์ นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
             {!phone && <CashKey out={anyOut} />}
           </div>
           <div className="seg" role="group" aria-label="ช่วงของกราฟ">
@@ -248,11 +248,11 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
         <div className="cf-foot">
           {anyOut
             ? phone
-              ? 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว · เงินออกนับค่าใช้จ่ายของทุกงาน · ยอดรวม VAT · แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'
-              : 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว · เงินออกนับค่าใช้จ่ายของทุกงาน ได้งานหรือไม่ก็ตาม · ยอดตามเอกสาร รวม VAT · กดแท่งเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง'
+              ? 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว | เงินออกนับค่าใช้จ่ายของทุกงาน | ยอดรวม VAT | แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'
+              : 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | เงินออกนับค่าใช้จ่ายของทุกงาน ได้งานหรือไม่ก็ตาม | ยอดตามเอกสาร รวม VAT | กดแท่งเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง'
             : phone
-              ? 'นับเฉพาะงานที่ได้งานแล้ว · ยอดรวม VAT · แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'
-              : 'นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว · ยอดตามเอกสาร รวม VAT · กดแท่งเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง'}
+              ? 'นับเฉพาะงานที่ได้งานแล้ว | ยอดรวม VAT | แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'
+              : 'นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | ยอดตามเอกสาร รวม VAT | กดแท่งเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง'}
         </div>
       </section>
       {side === 'out' && xo ? (
@@ -300,8 +300,8 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
   const money = new Set(mode !== 'lines' ? rows.head.map((h, i) => (/บาท/.test(h) ? i : -1)).filter((i) => i >= 0) : [rows.head.indexOf('ยอด (บาท)')]);
   const undSum = Y.undated.reduce((a, l) => a + l.amt, 0);
   const undWhere = mode === 'lines' ? 'อยู่ท้ายไฟล์ เดือนเว้นว่าง' : undIn && undOut ? 'เป็น 2 แถวสุดท้าย' : 'เป็นแถวสุดท้าย';
-  const undInWords = `${fmtN(new Set(Y.undated.map((l) => l.deal.id)).size)} งาน · ${m0(undSum)} บาท`;
-  const undOutWords = X ? `${fmtN(X.undated.length)} รายการ · ${m0(X.undated.reduce((a, x) => a + x.amt, 0))} บาท` : '';
+  const undInWords = `${fmtN(new Set(Y.undated.map((l) => l.deal.id)).size)} งาน | ${m0(undSum)} บาท`;
+  const undOutWords = X ? `${fmtN(X.undated.length)} รายการ | ${m0(X.undated.reduce((a, x) => a + x.amt, 0))} บาท` : '';
   const save = () => {
     if (fl === 'in') e.exportCashCsv(year, lines, mode, und && has);
     else downloadBlob(new Blob(['\ufeff' + cashCsv(rows)], { type: 'text/csv;charset=utf-8' }), `Cashflow_${fl === 'out' ? 'เงินออก_' : 'เงินเข้าออก_'}${year}_${todayISO()}.csv`);
@@ -323,14 +323,14 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
         <div>
           <div className="cf-fl" id="cf-csv-mode">ข้อมูลในไฟล์</div>
           <div className="seg" role="group" aria-labelledby="cf-csv-mode">
-            <button type="button" aria-pressed={mode === 'lines'} onClick={() => setMode('lines')}>{fl === 'in' ? 'รายงวด' : 'รายการ'} · {fmtN(n('lines'))} แถว</button>
-            <button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>สรุปรายเดือน · {fmtN(n('month'))} แถว</button>
-            <button type="button" aria-pressed={mode === 'quarter'} onClick={() => setMode('quarter')}>สรุปรายไตรมาส · {fmtN(n('quarter'))} แถว</button>
+            <button type="button" aria-pressed={mode === 'lines'} onClick={() => setMode('lines')}>{fl === 'in' ? 'รายงวด' : 'รายการ'} | {fmtN(n('lines'))} แถว</button>
+            <button type="button" aria-pressed={mode === 'month'} onClick={() => setMode('month')}>สรุปรายเดือน | {fmtN(n('month'))} แถว</button>
+            <button type="button" aria-pressed={mode === 'quarter'} onClick={() => setMode('quarter')}>สรุปรายไตรมาส | {fmtN(n('quarter'))} แถว</button>
           </div>
         </div>
         <div>
           <div className="cf-fl">ช่วงและตัวกรอง</div>
-          <div>ทั้งปี {year} · {filterWords} <span className="cf-mute">(ตามที่กรองอยู่ในหน้านี้)</span></div>
+          <div>ทั้งปี {year} | {filterWords} <span className="cf-mute">(ตามที่กรองอยู่ในหน้านี้)</span></div>
         </div>
         {has && (
           <label className={'cf-ck' + (und ? ' on' : '')}>
@@ -339,17 +339,17 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
             {undIn && undOut ? (
               <span>
                 รวมรายการที่ยังไม่มีวันที่
-                <small>เงินเข้า “ยังไม่กำหนดวันรับ” {undInWords} · บิลที่ยังไม่ระบุวันที่ {undOutWords} · {undWhere}</small>
+                <small>เงินเข้า “ยังไม่กำหนดวันรับ” {undInWords} | บิลที่ยังไม่ระบุวันที่ {undOutWords} | {undWhere}</small>
               </span>
             ) : undOut ? (
               <span>
                 รวมบิลที่ยังไม่ระบุวันที่
-                <small>{undOutWords} · {undWhere}</small>
+                <small>{undOutWords} | {undWhere}</small>
               </span>
             ) : (
               <span>
                 รวมรายการ “ยังไม่กำหนดวันรับ”
-                <small>{undInWords} · {undWhere}</small>
+                <small>{undInWords} | {undWhere}</small>
               </span>
             )}
           </label>
@@ -368,7 +368,7 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
           )}
         </div>
         <p className="cf-dnote">
-          {mode === 'lines' ? `ในไฟล์มีคอลัมน์ ปีของงาน หมวด ผู้รับผิดชอบ${fl === 'in' ? '' : ' รายละเอียดค่าใช้จ่าย'} และเลขใบเสนอราคาด้วย · ` : ''}ยอดรวม VAT ตามเอกสาร{fl === 'in' ? '' : ' (ค่าใช้จ่ายตามบิล) · จ่ายแล้วนับตามวันที่จ่าย ค้างจ่ายตามวันที่บิล'} · วันที่แบบ 2026-04-20 ให้ Excel เรียงได้
+          {mode === 'lines' ? `ในไฟล์มีคอลัมน์ ปีของงาน หมวด ผู้รับผิดชอบ${fl === 'in' ? '' : ' รายละเอียดค่าใช้จ่าย'} และเลขใบเสนอราคาด้วย | ` : ''}ยอดรวม VAT ตามเอกสาร{fl === 'in' ? '' : ' (ค่าใช้จ่ายตามบิล) | จ่ายแล้วนับตามวันที่จ่าย ค้างจ่ายตามวันที่บิล'} | วันที่แบบ 2026-04-20 ให้ Excel เรียงได้
         </p>
         <div className="dlg-act">
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
@@ -404,7 +404,7 @@ export function LensMoney({ L, d, col, won }: { L: CashLens; d: Deal; col: 'fc' 
 export function LensNote({ year, range, onBack }: { year: string; range?: Range | null; onBack: () => void }) {
   return (
     <p className="cf-lnote">
-      <b>นับยอดแบบเงินเข้าตามปี {year}</b> · แสดงงานทุกปีที่มีงวดในปี {year} · ยอดนับเฉพาะงวด{range ? `ใน ${rangeTh(range, { dropYear: year })}` : 'ในปีนี้'} · <button type="button" className="lnk" onClick={onBack}>กลับไปนับยอดขายตามปีของงาน</button>
+      <b>นับยอดแบบเงินเข้าตามปี {year}</b> | แสดงงานทุกปีที่มีงวดในปี {year} | ยอดนับเฉพาะงวด{range ? `ใน ${rangeTh(range, { dropYear: year })}` : 'ในปีนี้'} | <button type="button" className="lnk" onClick={onBack}>กลับไปนับยอดขายตามปีของงาน</button>
     </p>
   );
 }
@@ -450,19 +450,19 @@ export function LensChip({ S, year, today, value, onChange, onCashTab }: { S: Sa
             <div className="cf-ex" aria-live="polite">
               {ex ? (
                 <>
-                  ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b> · {fmtN(ex.n)} งวด งวดสุดท้าย {monthYearTh(ex.last)}
+                  ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b> | {fmtN(ex.n)} งวด งวดสุดท้าย {monthYearTh(ex.last)}
                   <br />
                   {draft === 'deal' ? (
                     <>ตามปีของงาน: ปี {ex.deal.year} นับเต็ม <b>{m0(ex.total)}</b></>
                   ) : (
-                    <>เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' · ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</>
+                    <>เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' | ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</>
                   )}
                 </>
               ) : (
                 <>
                   ตัวอย่าง งาน 300,000 บาท แบ่ง 3 งวด งวดสุดท้ายข้ามไปปีหน้า
                   <br />
-                  {draft === 'deal' ? <>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></> : <>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> · ปีหน้านับ <b>100,000</b></>}
+                  {draft === 'deal' ? <>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></> : <>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> | ปีหน้านับ <b>100,000</b></>}
                 </>
               )}
             </div>

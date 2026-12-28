@@ -5,7 +5,7 @@
  * quotation check, payDue, the capabilities):
  *
  * - one joint quotation of 900,000 paid by its payer (whose own person is in no unit) for three companies
- *   (a share of 450,000 · 30% · an equal rest of 180,000), each followed by its own person; one company's job
+ *   (a share of 450,000 | 30% | an equal rest of 180,000), each followed by its own person; one company's job
  *   split 60/40 between two units;
  * - its payments: 360,000 received in June (Q2), 360,000 in August (Q3), 180,000 owed in November; a plain
  *   job received 100,000 in July and owes 100,000 since 5 October (late);
@@ -173,7 +173,7 @@ describe('Cashflow and สรุปผู้บริหาร (phase 1) count t
     expect(cashRecon(lines, '2569')).toMatchObject({ open: 280000, inYear: 280000, undated: 0 });
     // (the payer is the line's name; its quotation goes under it)
     expect(payerName(lines.find((l) => l.deal.id === hid)!)).toBe(PAYER);
-    expect(jointLineWords(lines.find((l) => l.deal.id === hid)!)).toBe('ใบเสนอราคาร่วม · 3 บริษัท');
+    expect(jointLineWords(lines.find((l) => l.deal.id === hid)!)).toBe('ใบเสนอราคาร่วม | 3 บริษัท');
   });
   it('การรับเงิน (สรุปผู้บริหาร) in Q3: the joint quotation and the plain job; customers per company', () => {
     const { S, hid, p1 } = fx;
@@ -191,7 +191,7 @@ describe('units, % contribution and commission (items 8, 9b) take the joint quot
     const { S, hid, sale, cons } = fx;
     const ctx = unitCtx(S), lines = cashLines(S, Object.values(S.deals), TODAY);
     expect(apportioned(ctx, S.deals[hid])).toBe(true);
-    // Q2: 360,000 → m1 180,000 (ฝ่ายขาย) · m2 108,000 (60% ที่ปรึกษา, 40% ขาย) · m3 72,000 (ฝ่ายขาย)
+    // Q2: 360,000 → m1 180,000 (ฝ่ายขาย) | m2 108,000 (60% ที่ปรึกษา, 40% ขาย) | m3 72,000 (ฝ่ายขาย)
     const c2 = contribIn(ctx, lines, Q2);
     expect(c2.got).toBe(360000);
     expect(c2.by[sale].got).toBe(180000 + 43200 + 72000);
@@ -275,7 +275,7 @@ describe('the month check (item 6 follow-up) and Cashflow agree on the joint quo
     const jun = cashCheckRows(all(), 2026, pageKeep(S, F, TODAY)).rows.find((r) => r.key === hid + '/PAY1')!;
     expect([jun.amt, jun.state, jun.fp?.amt]).toEqual([108000, 'ok', 360000]);
     expect(payerName(jun.line!)).toBe(PAYER);
-    expect(jointLineWords(jun.line!, 'QT-1')).toBe('ใบเสนอราคาร่วม QT-1 · 3 บริษัท · ส่วนของ 1 บริษัท');
+    expect(jointLineWords(jun.line!, 'QT-1')).toBe('ใบเสนอราคาร่วม QT-1 | 3 บริษัท | ส่วนของ 1 บริษัท');
   });
   it('a check never changes a money figure: the KPI, Cashflow and commission are the same without the checks', () => {
     const { S } = fx;

@@ -95,7 +95,7 @@ export function GiveBody({ r, rec, ok, os, over, onSign }: { r: Run; rec: RunRec
             <li>เปิดลิงก์ แล้วส่งลิงก์หรือ QR ทางอีเมลหรือ LINE</li>
             <li>ดูได้ที่นี่ว่าใครเปิดดูใบของตัวเองแล้ว</li>
           </ol>
-          {cg && <p className="ev-t2">ปิดลิงก์แล้ว {stampTh(cg.at)} · เปิดอีกครั้งได้ ลิงก์เดิมกลับมาใช้ได้</p>}
+          {cg && <p className="ev-t2">ปิดลิงก์แล้ว {stampTh(cg.at)} | เปิดอีกครั้งได้ ลิงก์เดิมกลับมาใช้ได้</p>}
           <div className="ev-acts">
             <button type="button" className="btn sm" onClick={() => setPanel(true)} disabled={!over || !ok.length || !canEdit || !e.teamCfg}>
               <Icon name="link" size={18} />{cg ? 'เปิดลิงก์อีกครั้ง' : 'เปิดลิงก์ให้ผู้เรียนโหลด'}
@@ -113,12 +113,12 @@ export function GiveBody({ r, rec, ok, os, over, onSign }: { r: Run; rec: RunRec
         <div className="evg-on">
           <p className="evg-st">
             <Status kind="done">เปิดอยู่</Status>
-            <span>{SRC_TH[cg!.src]} · {fmtN(n)} ใบ · เปิดเมื่อ {stampTh(cg!.at)}</span>
+            <span>{SRC_TH[cg!.src]} | {fmtN(n)} ใบ | เปิดเมื่อ {stampTh(cg!.at)}</span>
           </p>
           {ready === false && (
             <p className="ev-need" role="alert">
-              สคริปต์ทีมยังไม่รองรับการโหลดใบประกาศ ผู้เรียนจะเปิดลิงก์ไม่ได้จนกว่าจะอัปเดตสคริปต์ ·{' '}
-              <a className="lnk" href={GIVE_GUIDE} target="_blank" rel="noopener noreferrer">ดูวิธีอัปเดต</a> ·{' '}
+              สคริปต์ทีมยังไม่รองรับการโหลดใบประกาศ ผู้เรียนจะเปิดลิงก์ไม่ได้จนกว่าจะอัปเดตสคริปต์ |{' '}
+              <a className="lnk" href={GIVE_GUIDE} target="_blank" rel="noopener noreferrer">ดูวิธีอัปเดต</a> |{' '}
               <button type="button" className="lnk" onClick={() => (setReady('ask'), void e.certScriptReady().then(setReady))}>ตรวจอีกครั้ง</button>
             </p>
           )}
@@ -198,7 +198,7 @@ function GivePanel({ r, rec, ok, os, onSign, onClose }: { r: Run; rec: RunRec; o
               <input type="radio" name="evg-src" checked={src === 'file'} onChange={() => setSrc('file')} disabled={!fileOk} />
               <span>
                 <b>ข. ไฟล์ที่แนบ</b>
-                <small>{rec.cf ? `${rec.cf.name} · ผู้เรียนดาวน์โหลดหน้าของตัวเองเป็น PDF` : 'ยังไม่ได้แนบไฟล์ (การ์ดทำใบประกาศ ทาง ข.)'}</small>
+                <small>{rec.cf ? `${rec.cf.name} | ผู้เรียนดาวน์โหลดหน้าของตัวเองเป็น PDF` : 'ยังไม่ได้แนบไฟล์ (การ์ดทำใบประกาศ ทาง ข.)'}</small>
                 {rec.cf && <small>ระบบแยกไฟล์เป็นรายคนแล้วส่งขึ้น Drive ของทีมทีละใบ ใช้เวลาสักครู่</small>}
                 {rec.cf && !rec.cf.id && <small>ไฟล์นี้ยังอยู่ในเครื่องของคนที่แนบ ยังไม่ได้อยู่ใน Drive ของทีม</small>}
               </span>
@@ -206,7 +206,7 @@ function GivePanel({ r, rec, ok, os, onSign, onClose }: { r: Run; rec: RunRec; o
           </div>
           {needSign && (
             <p className="ev-need" role="alert">
-              ยังไม่ได้ตั้งผู้ลงนาม ใบประกาศจะไม่มีชื่อผู้ลงนาม ·{' '}
+              ยังไม่ได้ตั้งผู้ลงนาม ใบประกาศจะไม่มีชื่อผู้ลงนาม |{' '}
               <button type="button" className="lnk" onClick={onSign}>ตั้งผู้ลงนาม</button>
             </p>
           )}
@@ -221,7 +221,7 @@ function GivePanel({ r, rec, ok, os, onSign, onClose }: { r: Run; rec: RunRec; o
                 <div className="evg-left">
                   <span className="ev-t2">โหลดเองไม่ได้ ทีมส่งให้เอง ({fmtN(left.length)} คน)</span>
                   <ul>
-                    {left.map(([n, why]) => <li key={n}>{n} <small className="ev-t2">· {why}</small></li>)}
+                    {left.map(([n, why]) => <li key={n}>{n} <small className="ev-t2">| {why}</small></li>)}
                   </ul>
                 </div>
               )}
@@ -235,8 +235,8 @@ function GivePanel({ r, rec, ok, os, onSign, onClose }: { r: Run; rec: RunRec; o
             <p className="ev-sf-hint">เปิดแล้วจะได้ลิงก์และ QR สำหรับส่งผู้เรียน ปิดลิงก์ได้ทุกเมื่อ</p>
           ) : (
             <p className="ev-need" role="alert">
-              {ready === false ? 'สคริปต์ทีมยังไม่รองรับการโหลดใบประกาศ ต้องอัปเดตสคริปต์ก่อน' : 'ติดต่อสคริปต์ของทีมไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง'} ·{' '}
-              {ready === false && <><a className="lnk" href={GIVE_GUIDE} target="_blank" rel="noopener noreferrer">ดูวิธีอัปเดต</a> · </>}
+              {ready === false ? 'สคริปต์ทีมยังไม่รองรับการโหลดใบประกาศ ต้องอัปเดตสคริปต์ก่อน' : 'ติดต่อสคริปต์ของทีมไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองอีกครั้ง'} |{' '}
+              {ready === false && <><a className="lnk" href={GIVE_GUIDE} target="_blank" rel="noopener noreferrer">ดูวิธีอัปเดต</a> | </>}
               <button type="button" className="lnk" onClick={ask}>ตรวจอีกครั้ง</button>
             </p>
           )}

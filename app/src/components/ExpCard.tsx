@@ -85,7 +85,7 @@ function BillLink({ x, stuck }: { x: DealExp; stuck?: boolean }) {
   const waiting = !x.file.id && !!e.teamCfg;
   const word = stuck ? ' (อยู่ในเครื่องนี้เท่านั้น)' : waiting ? ' (รออัปโหลด)' : '';
   return (
-    <button type="button" className="lnk xp-bill" onClick={() => void openBill(e, x)} title={`${x.file.name}${waiting ? ' · ยังไม่ได้อัปโหลดขึ้น Drive ของทีม' : ''}`}>
+    <button type="button" className="lnk xp-bill" onClick={() => void openBill(e, x)} title={`${x.file.name}${waiting ? ' | ยังไม่ได้อัปโหลดขึ้น Drive ของทีม' : ''}`}>
       ใบเสร็จ/บิล{word}
     </button>
   );
@@ -103,11 +103,11 @@ export function BillsStuckNote() {
   if (!list.length) return null;
   return (
     <p className="xp-stuck" role="status">
-      บิลค่าใช้จ่าย {list.length} รายการอยู่ในเครื่องนี้เท่านั้น {STUCK_WHY} · เปิดบิลแล้วส่งให้ผู้รับผิดชอบงานแนบแทน
+      บิลค่าใช้จ่าย {list.length} รายการอยู่ในเครื่องนี้เท่านั้น {STUCK_WHY} | เปิดบิลแล้วส่งให้ผู้รับผิดชอบงานแนบแทน
       {list.slice(0, 3).map((x, i) => (
         <Fragment key={x.id}>
-          {i ? ' · ' : ': '}
-          <button type="button" className="lnk" onClick={() => set({ deal: x.deal })}>{e.sales.deals[x.deal] ? jobName(e.sales.deals[x.deal], e.sales) : ''} · {x.c}</button>
+          {i ? ' | ' : ': '}
+          <button type="button" className="lnk" onClick={() => set({ deal: x.deal })}>{e.sales.deals[x.deal] ? jobName(e.sales.deals[x.deal], e.sales) : ''} | {x.c}</button>
         </Fragment>
       ))}
       {list.length > 3 && ` และอีก ${list.length - 3} รายการ`}
@@ -117,8 +117,8 @@ export function BillsStuckNote() {
 
 // ------------------------------------------------------------------ the summary
 
-/** The owner's line "เงินเข้า 100,000 · ค่าใช้จ่าย 35,000 · คงเหลือ 65,000 (65%)": every expense of the job,
- *  paid or not, off the money received. With a bill not paid yet, the split under it "จ่ายแล้ว 29,000 · ค้างจ่าย
+/** The owner's line "เงินเข้า 100,000 | ค่าใช้จ่าย 35,000 | คงเหลือ 65,000 (65%)": every expense of the job,
+ *  paid or not, off the money received. With a bill not paid yet, the split under it "จ่ายแล้ว 29,000 | ค้างจ่าย
  *  6,000" and what is left counting the paid ones only (as Cashflow and สรุปผู้บริหาร count it: received −
  *  paid). Then the Forecast line, and (with ดูค่าคอมมิชชั่น and units) what is left after the computed
  *  commission. `jr`: a joint quotation's header counts the whole quotation, a member company its part. */
@@ -131,14 +131,14 @@ function Summary({ j, comm, jr }: { j: JobSum; comm: number | null; jr: 'plain' 
     <div className="xp-sum">
       <p className="xp-line">
         {j.inc > 0 ? <>เงินเข้า <b>{m0(j.inc)}</b></> : <span className="t-muted">ยังไม่มีเงินเข้า</span>}
-        {' · '}ค่าใช้จ่าย <b className="xp-out">{m0(t.out)}</b>
-        {j.inc > 0 && <> · <span className="xp-nw">คงเหลือ <b>{m0(j.after)}</b>{pctWord(j.afterPct)}</span></>}
+        {' | '}ค่าใช้จ่าย <b className="xp-out">{m0(t.out)}</b>
+        {j.inc > 0 && <> | <span className="xp-nw">คงเหลือ <b>{m0(j.after)}</b>{pctWord(j.afterPct)}</span></>}
       </p>
       {B && (
         <span
           className="xp-bar"
           role="img"
-          aria-label={owe ? `ค่าใช้จ่าย ${B.paid + B.owed}% (จ่ายแล้ว ${B.paid}% · ค้างจ่าย ${B.owed}%) · คงเหลือ ${B.left}% ของเงินเข้า` : `ค่าใช้จ่าย ${B.paid}% · คงเหลือ ${B.left}% ของเงินเข้า`}
+          aria-label={owe ? `ค่าใช้จ่าย ${B.paid + B.owed}% (จ่ายแล้ว ${B.paid}% | ค้างจ่าย ${B.owed}%) | คงเหลือ ${B.left}% ของเงินเข้า` : `ค่าใช้จ่าย ${B.paid}% | คงเหลือ ${B.left}% ของเงินเข้า`}
         >
           {B.paidW > 0 && <i className="out" style={{ width: B.paidW + '%' }} />}
           {B.owedW > 0 && <i className="owe" style={{ width: B.owedW + '%' }} />}
@@ -147,8 +147,8 @@ function Summary({ j, comm, jr }: { j: JobSum; comm: number | null; jr: 'plain' 
       )}
       {owe && (
         <p className="xp-sub">
-          จ่ายแล้ว <b className="xp-out">{m0(t.paid)}</b> · <span className="xp-unpaid">ค้างจ่าย {m0(t.unpaid)}</span>
-          {j.inc > 0 && <> · นับเฉพาะที่จ่ายแล้ว <span className="xp-nw">คงเหลือ <b>{m0(j.left)}</b>{pctWord(j.pct)}</span></>}
+          จ่ายแล้ว <b className="xp-out">{m0(t.paid)}</b> | <span className="xp-unpaid">ค้างจ่าย {m0(t.unpaid)}</span>
+          {j.inc > 0 && <> | นับเฉพาะที่จ่ายแล้ว <span className="xp-nw">คงเหลือ <b>{m0(j.left)}</b>{pctWord(j.pct)}</span></>}
         </p>
       )}
       {j.fc != null && j.fc > 0 && j.fc !== j.inc && (
@@ -180,7 +180,7 @@ function askExp(e: GccEngine, title: string, verb: string, before: XRow | undefi
   return window.confirm(expGuardText(plain || title, g, act));
 }
 
-/** "ตรวจแล้ว · ฝน 8 ต.ค." / "รอตรวจ" / "ส่งกลับแก้ไข" of a paid expense (the month check's chip); nothing before the
+/** "ตรวจแล้ว | ฝน 8 ต.ค." / "รอตรวจ" / "ส่งกลับแก้ไข" of a paid expense (the month check's chip); nothing before the
  *  first month checked, or for a bill not paid yet. */
 function ExpChip({ r }: { r: XRow | undefined }) {
   const c = r && chipOf(r);
@@ -226,7 +226,7 @@ function ExpRow({ x, can, stuck, chk }: { x: DealExp; can: boolean; stuck?: bool
         <ExpChip r={chk} />
       </span>
       <span className="c-meta" role="cell">
-        <span>บิล {x.d ? isoTh(x.d) : 'ไม่ระบุวันที่'} · <BillLink x={x} stuck={stuck} /> · บันทึกโดย {x.by || 'ไม่ระบุ'}{x.at ? ' ' + dtTh(x.at) : ''}</span>
+        <span>บิล {x.d ? isoTh(x.d) : 'ไม่ระบุวันที่'} | <BillLink x={x} stuck={stuck} /> | บันทึกโดย {x.by || 'ไม่ระบุ'}{x.at ? ' ' + dtTh(x.at) : ''}</span>
         {can && (
           <span className="xp-acts">
             <button type="button" className="lnk" onClick={() => openExp(x.deal, x.id)} aria-label={`แก้ไขค่าใช้จ่าย ${x.c} ${m0(x.amt)} บาท`}>แก้ไข</button>
@@ -270,7 +270,7 @@ export function ExpCard({ d }: { d: Deal }) {
       </div>
       {g && (
         <p className="xp-note">
-          เงินเข้าเป็นส่วนแบ่งของบริษัทนี้ในใบเสนอราคาร่วม{j.head ? ' ค่าใช้จ่ายที่บันทึกที่ใบเสนอราคาร่วมนับส่วนแบ่งเดียวกัน' : ''} · ค่าใช้จ่ายรวมทุกบริษัทดูที่ <button type="button" className="lnk" onClick={() => set({ deal: g.head.id })}>ใบเสนอราคาร่วม</button>
+          เงินเข้าเป็นส่วนแบ่งของบริษัทนี้ในใบเสนอราคาร่วม{j.head ? ' ค่าใช้จ่ายที่บันทึกที่ใบเสนอราคาร่วมนับส่วนแบ่งเดียวกัน' : ''} | ค่าใช้จ่ายรวมทุกบริษัทดูที่ <button type="button" className="lnk" onClick={() => set({ deal: g.head.id })}>ใบเสนอราคาร่วม</button>
         </p>
       )}
       {empty ? (
@@ -292,7 +292,7 @@ export function ExpCard({ d }: { d: Deal }) {
             {list.map((x) => <ExpRow key={x.id} x={x} can={can} stuck={stuck.has(x.id)} chk={chk.get(x.id)} />)}
             {gone.map((r) => (
               <div key={r.key} className="xp-r gone" role="row">
-                <span className="c-cat" role="cell"><b>รายการที่ลบแล้ว</b><small>บัญชีตรวจไว้ก่อนลบ · ไม่นับเป็นเงินออกแล้ว</small></span>
+                <span className="c-cat" role="cell"><b>รายการที่ลบแล้ว</b><small>บัญชีตรวจไว้ก่อนลบ | ไม่นับเป็นเงินออกแล้ว</small></span>
                 <span className="c-amt" role="cell">{m0(r.amt)}</span>
                 <span className="c-st" role="cell"><ExpChip r={r} /></span>
                 <span className="c-note" role="cell"><ExpNote r={r} /></span>
@@ -302,7 +302,7 @@ export function ExpCard({ d }: { d: Deal }) {
               <div className="xp-r mem" role="row">
                 <span className="c-cat" role="cell">
                   <button type="button" className="hv-tx xp-co" onClick={() => set({ deal: g.head.id })} title="เปิดใบเสนอราคาร่วม">ส่วนแบ่งจากใบเสนอราคาร่วม</button>
-                  <small>{j.head.t.n} รายการ · {[...new Set(j.head.list.map((x) => x.c))].join(', ')} · แบ่งตามสัดส่วนเดียวกับเงินเข้า</small>
+                  <small>{j.head.t.n} รายการ | {[...new Set(j.head.list.map((x) => x.c))].join(', ')} | แบ่งตามสัดส่วนเดียวกับเงินเข้า</small>
                 </span>
                 <span className="c-amt" role="cell">{m0(j.head.t.out)}</span>
                 <span className="c-st" role="cell">{j.head.t.nUnpaid ? <Status kind="warn">ค้างจ่าย {j.head.t.nUnpaid} รายการ</Status> : <Status kind="done">จ่ายแล้วทั้งหมด</Status>}</span>
@@ -312,7 +312,7 @@ export function ExpCard({ d }: { d: Deal }) {
               <div key={m.deal.id} className="xp-r mem" role="row">
                 <span className="c-cat" role="cell">
                   <button type="button" className="hv-tx xp-co" onClick={() => set({ deal: m.deal.id })} title={`เปิดแถวของ ${m.deal.client}`}>{shortName(m.deal.client)}</button>
-                  <small>{m.t.n} รายการ · {[...new Set(m.list.map((x) => x.c))].join(', ')}</small>
+                  <small>{m.t.n} รายการ | {[...new Set(m.list.map((x) => x.c))].join(', ')}</small>
                 </span>
                 <span className="c-amt" role="cell">{m0(m.t.out)}</span>
                 <span className="c-st" role="cell">{m.t.nUnpaid ? <Status kind="warn">ค้างจ่าย {m.t.nUnpaid} รายการ</Status> : <Status kind="done">จ่ายแล้วทั้งหมด</Status>}</span>
@@ -322,7 +322,7 @@ export function ExpCard({ d }: { d: Deal }) {
               <div className="xp-r comp" role="row">
                 <span className="c-cat" role="cell">
                   <b>ค่าคอมมิชชั่น (คำนวณ)</b>
-                  <small>คิดจากเงินที่รับแล้วตามอัตราของหน่วยงาน · ไม่ได้บันทึกเป็นรายการ ไม่รวมในยอดค่าใช้จ่าย</small>
+                  <small>คิดจากเงินที่รับแล้วตามอัตราของหน่วยงาน | ไม่ได้บันทึกเป็นรายการ ไม่รวมในยอดค่าใช้จ่าย</small>
                 </span>
                 <span className="c-amt" role="cell">{m0(comm)}</span>
                 <span className="c-st" role="cell"><span className="chip">คำนวณ</span></span>
@@ -331,17 +331,17 @@ export function ExpCard({ d }: { d: Deal }) {
           </div>
           <div className="xp-f">
             <span>
-              {j.members.length ? `รวมทั้งใบเสนอราคาร่วม ${j.t.n} รายการ` : `รวม ${j.t.n} รายการ`} · <b>{m0(j.t.out)}</b> บาท
-              {j.t.nUnpaid > 0 ? ` · ค้างจ่าย ${j.t.nUnpaid} รายการ ${m0(j.t.unpaid)}` : ' · จ่ายครบแล้ว'}
+              {j.members.length ? `รวมทั้งใบเสนอราคาร่วม ${j.t.n} รายการ` : `รวม ${j.t.n} รายการ`} | <b>{m0(j.t.out)}</b> บาท
+              {j.t.nUnpaid > 0 ? ` | ค้างจ่าย ${j.t.nUnpaid} รายการ ${m0(j.t.unpaid)}` : ' | จ่ายครบแล้ว'}
             </span>
-            {j.members.length > 0 && <span>ของใบนี้เอง {m0(j.own.out)} · บริษัทในใบ {m0(j.t.out - j.own.out)}</span>}
-            {j.head && <span>ของบริษัทนี้เอง {m0(j.own.out)} · ส่วนแบ่งจากใบเสนอราคาร่วม {m0(j.head.t.out)}</span>}
+            {j.members.length > 0 && <span>ของใบนี้เอง {m0(j.own.out)} | บริษัทในใบ {m0(j.t.out - j.own.out)}</span>}
+            {j.head && <span>ของบริษัทนี้เอง {m0(j.own.out)} | ส่วนแบ่งจากใบเสนอราคาร่วม {m0(j.head.t.out)}</span>}
           </div>
         </>
       )}
       {stuck.size > 0 && (
         <p className="xp-ro t-warn" role="status">
-          บิล {stuck.size} รายการของงานนี้อยู่ในเครื่องนี้เท่านั้น {STUCK_WHY} · กดใบเสร็จ/บิลเพื่อเปิด แล้วส่งให้{d.resp ? ` ${d.resp} ` : 'ผู้รับผิดชอบงาน'}แนบแทน
+          บิล {stuck.size} รายการของงานนี้อยู่ในเครื่องนี้เท่านั้น {STUCK_WHY} | กดใบเสร็จ/บิลเพื่อเปิด แล้วส่งให้{d.resp ? ` ${d.resp} ` : 'ผู้รับผิดชอบงาน'}แนบแทน
         </p>
       )}
       {!can && e.can('edit.exp') && <p className="xp-ro">บันทึกค่าใช้จ่ายได้เฉพาะงานที่คุณเป็นผู้รับผิดชอบ{d.resp ? ` (งานนี้: ${d.resp})` : ''}</p>}
@@ -493,7 +493,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
           window.alert(`บันทึกค่าใช้จ่ายแล้ว แต่แนบบิลไม่สำเร็จ: ${(er as Error)?.message || er}`);
         }
       }
-      acts.say(`${expId ? 'แก้' : 'บันทึก'}ค่าใช้จ่ายแล้ว · ${r.v.c} ${m0(r.v.amt)} บาท${r.v.paid ? '' : ' · ค้างจ่าย'}`);
+      acts.say(`${expId ? 'แก้' : 'บันทึก'}ค่าใช้จ่ายแล้ว | ${r.v.c} ${m0(r.v.amt)} บาท${r.v.paid ? '' : ' | ค้างจ่าย'}`);
       onClose();
     } catch (er) {
       setMsg((er as Error)?.message || String(er));
@@ -519,8 +519,8 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
       >
         <p className="xp-for">
           {shortName(d.client)}
-          {jr === 'header' ? ' · ใบเสนอราคาร่วม' : jr === 'member' ? ' · บริษัทในใบเสนอราคาร่วม' : ''}
-          {d.resp ? ' · ผู้รับผิดชอบ ' + d.resp : ''}
+          {jr === 'header' ? ' | ใบเสนอราคาร่วม' : jr === 'member' ? ' | บริษัทในใบเสนอราคาร่วม' : ''}
+          {d.resp ? ' | ผู้รับผิดชอบ ' + d.resp : ''}
         </p>
         <div className="xp-fld">
           <label htmlFor="xp-c">ประเภทค่าใช้จ่าย</label>
@@ -584,7 +584,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
               {fieldErr('paid')}
             </span>
           ) : (
-            <small className="xp-hint">ยังไม่จ่าย · นับเป็นค้างจ่าย จนกว่าจะบันทึกวันที่จ่าย</small>
+            <small className="xp-hint">ยังไม่จ่าย | นับเป็นค้างจ่าย จนกว่าจะบันทึกวันที่จ่าย</small>
           )}
         </div>
         <div
@@ -601,12 +601,12 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
             {bill ? (
               <>
                 <span>{bill.now ? 'บิลที่จะแนบ' : 'บิลที่แนบไว้'}: {bill.name}</span>
-                <small>{Math.max(1, Math.round(bill.size / 1024))} KB{!bill.now && x?.file && !x.file.id && e.teamCfg ? ' · ยังไม่ได้อัปโหลดขึ้น Drive ของทีม' : ''}</small>
+                <small>{Math.max(1, Math.round(bill.size / 1024))} KB{!bill.now && x?.file && !x.file.id && e.teamCfg ? ' | ยังไม่ได้อัปโหลดขึ้น Drive ของทีม' : ''}</small>
               </>
             ) : (
               <>
                 <span>แนบบิลหรือใบเสร็จ <span className="xp-opt">(ไม่บังคับ)</span></span>
-                <small>ลากไฟล์มาวาง หรือเลือกไฟล์ · {FILE_HINT}{dropBill ? ' · บิลเดิมจะถูกย้ายไปถังขยะเมื่อบันทึก' : ''}</small>
+                <small>ลากไฟล์มาวาง หรือเลือกไฟล์ | {FILE_HINT}{dropBill ? ' | บิลเดิมจะถูกย้ายไปถังขยะเมื่อบันทึก' : ''}</small>
               </>
             )}
           </span>
@@ -619,7 +619,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
           </span>
         </div>
         {x && moved && (
-          <p className="note xp-moved" role="status">มีคนแก้รายการนี้ระหว่างที่เปิดอยู่{x.by ? ` (${x.by})` : ''} · ช่องที่คุณยังไม่ได้แก้แสดงค่าล่าสุดแล้ว</p>
+          <p className="note xp-moved" role="status">มีคนแก้รายการนี้ระหว่างที่เปิดอยู่{x.by ? ` (${x.by})` : ''} | ช่องที่คุณยังไม่ได้แก้แสดงค่าล่าสุดแล้ว</p>
         )}
         {msg && <p className="note err" role="alert" style={{ margin: 0 }}>{msg}</p>}
         <div className="dlg-act">
@@ -627,7 +627,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
           <button type="button" className="quiet" onClick={onClose} disabled={busy}>ยกเลิก</button>
           <button type="submit" className="btn pri" disabled={busy}>{busy ? 'กำลังบันทึก…' : 'บันทึก'}</button>
         </div>
-        {x && <p className="xp-last">บันทึกล่าสุดโดย {x.by || 'ไม่ระบุ'}{x.at ? ' · ' + dtTh(x.at) : ''}</p>}
+        {x && <p className="xp-last">บันทึกล่าสุดโดย {x.by || 'ไม่ระบุ'}{x.at ? ' | ' + dtTh(x.at) : ''}</p>}
       </form>
     </Modal>
   );
@@ -646,7 +646,7 @@ export function cancelExpWords(e: GccEngine, hid: string): string {
   const g = jointOf(S, { id: hid });
   const kept = !!g && g.members.some((m) => expensesOf(S, m.deal.id).length > 0);
   const chk = dealGoneCheckWords(e, hid);
-  return `\n\n${w} (ถ้าจะเก็บไว้ ให้บันทึกที่แถวของบริษัทก่อนยกเลิก)${kept ? ' ค่าใช้จ่ายที่บันทึกที่แถวของแต่ละบริษัทยังอยู่ตามเดิม' : ''}${chk ? ' · ' + chk : ''}`;
+  return `\n\n${w} (ถ้าจะเก็บไว้ ให้บันทึกที่แถวของบริษัทก่อนยกเลิก)${kept ? ' ค่าใช้จ่ายที่บันทึกที่แถวของแต่ละบริษัทยังอยู่ตามเดิม' : ''}${chk ? ' | ' + chk : ''}`;
 }
 /** Deleting a job: what becomes of accounting's check of its paid expenses (lib/expenseMoney
  *  expGoneCheckWords), for the delete question; '' without ดูค่าใช้จ่าย or with nothing checked. */

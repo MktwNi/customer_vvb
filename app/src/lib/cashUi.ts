@@ -41,17 +41,17 @@ export function crossYearTag(lines: CashLine[], be: string) {
   );
   if (!by.size) return '';
   const words = (b: { whole: number[]; part: number[] }) => [instWords(b.whole), b.part.length ? 'บางส่วนของ' + instWords(b.part) : ''].filter(Boolean).join(' และ');
-  return 'ข้ามปี: ' + [...by].sort(([a], [b]) => a.localeCompare(b)).map(([y, b]) => `${words(b)} อยู่ปี ${y}`).join(' · ');
+  return 'ข้ามปี: ' + [...by].sort(([a], [b]) => a.localeCompare(b)).map(([y, b]) => `${words(b)} อยู่ปี ${y}`).join(' | ');
 }
 
 /** "งวด 1/3", or "ไม่มีแผน" for money without a plan. */
 export const instText = (l: CashLine) => (l.n > 0 ? `งวด ${l.n}/${l.of}` : 'ไม่มีแผน');
 /** The grey line under it: the installment's step ("PAY3", "PAY" for a plan of one), or where money without a
- *  plan comes from ("รับที่ PAY · พิมพ์เอง", "ใบเสร็จ RC-1", "ส่วนที่ยังไม่รับ"). */
+ *  plan comes from ("รับที่ PAY | พิมพ์เอง", "ใบเสร็จ RC-1", "ส่วนที่ยังไม่รับ"). */
 export function instSub(l: CashLine) {
   if (l.src === 'plan') return l.code || l.stage;
   if (l.src === 'doc') return l.doc ? `${KIND_TH[l.doc.kind]}${l.doc.docNo ? ' ' + l.doc.docNo : ''}` : 'เอกสาร';
-  if (l.src === 'typed') return (l.stage ? `รับที่ ${l.code || l.stage} · ` : '') + 'พิมพ์เอง';
+  if (l.src === 'typed') return (l.stage ? `รับที่ ${l.code || l.stage} | ` : '') + 'พิมพ์เอง';
   return 'ส่วนที่ยังไม่รับ';
 }
 /** The status in words (the list, the CSV): รับแล้ว / เลยกำหนด / ถึงกำหนด / รอรับ; undated owed money:
@@ -61,8 +61,8 @@ export function statusWord(l: CashLine) {
   if (!l.date) return 'ยังไม่กำหนดวันรับ';
   return l.status === 'late' ? 'เลยกำหนด' : l.status === 'due' ? 'ถึงกำหนด' : 'รอรับ';
 }
-/** "ใบเสนอราคาร่วม 4 บริษัท", and under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter "· ส่วนของ 1 บริษัท" (the amount is that part). */
-export const jointWords = (j: NonNullable<CashLine['joint']>) => `ใบเสนอราคาร่วม ${j.members} บริษัท${j.part ? ` · ส่วนของ ${j.part} บริษัท` : ''}`;
+/** "ใบเสนอราคาร่วม 4 บริษัท", and under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter "| ส่วนของ 1 บริษัท" (the amount is that part). */
+export const jointWords = (j: NonNullable<CashLine['joint']>) => `ใบเสนอราคาร่วม ${j.members} บริษัท${j.part ? ` | ส่วนของ ${j.part} บริษัท` : ''}`;
 /** The client as the money views name a line, on its first line: the company; a joint quotation's line its payer,
  *  the organisation that hires and pays, as the table's band names it (owner, Oct 2569: the organisation on top,
  *  the quotation under it: jointLineWords). */
@@ -80,8 +80,8 @@ export const jointLineParts = (l: JointBit, no = ''): string[] => {
   if (j.role === 'member') return ['บริษัทใน' + qt];
   return [qt, `${j.members} บริษัท`, j.part ? `ส่วนของ ${j.part} บริษัท` : ''].filter(Boolean);
 };
-/** The same on one line: "ใบเสนอราคาร่วม QT-2569-052 · 4 บริษัท · ส่วนของ 1 บริษัท" ('' for any other line). */
-export const jointLineWords = (l: JointBit, no = '') => jointLineParts(l, no).join(' · ');
+/** The same on one line: "ใบเสนอราคาร่วม QT-2569-052 | 4 บริษัท | ส่วนของ 1 บริษัท" ('' for any other line). */
+export const jointLineWords = (l: JointBit, no = '') => jointLineParts(l, no).join(' | ');
 
 /** The year picker's line on the money views: "เงินเข้า 15 งวด" / "ไม่มีเงินเข้า". */
 export const yearMoneyLabel = (Y: Pick<CashYear, 'totals'>) => (Y.totals.n ? `เงินเข้า ${Y.totals.n} งวด` : 'ไม่มีเงินเข้า');
@@ -161,7 +161,7 @@ export function cashLensOf(S: SalesState, deals: Deal[], year: string, range: Ra
 /**
  * An installment's row in the lens: the money of it that counts (`inYear`: its lines in the year, or in
  * the range) and where it falls, under the amount: "นับในปี 2570" (with a range "นับในช่วงนี้"), with
- * "· อีกส่วนอยู่ปี 2569" when part of it falls elsewhere (part received in one year, the rest due in the
+ * "| อีกส่วนอยู่ปี 2569" when part of it falls elsewhere (part received in one year, the rest due in the
  * next); when none of it counts, the whole installment and where it is ("อยู่ปี 2569", "นอกช่วงที่เลือก",
  * "ยังไม่กำหนดวัน"). text '' for a stage with no money line (not a plan installment, nothing owed nor received).
  */
@@ -179,20 +179,20 @@ export function lensWhere(L: CashLens, d: Deal, stage: string): { inYear: boolea
   };
   if (!here.length) return { inYear: false, text: place(rest), amt: sum(ls) };
   const text = L.range ? 'นับในช่วงนี้' : `นับในปี ${L.year}`;
-  return { inYear: true, text: rest.length ? `${text} · อีกส่วน${place(rest)}` : text, amt: sum(here) };
+  return { inYear: true, text: rest.length ? `${text} | อีกส่วน${place(rest)}` : text, amt: sum(here) };
 }
 /**
- * What the Cashflow cards are called: the year's ("เงินเข้าทั้งปี · 2569", "ค้างรับในปีนี้"), or, in the
- * table's lens with a ช่วงเวลา, the range's, named the way the deal lens names its hero ("เงินเข้า · ติดต่อ"
+ * What the Cashflow cards are called: the year's ("เงินเข้าทั้งปี | 2569", "ค้างรับในปีนี้"), or, in the
+ * table's lens with a ช่วงเวลา, the range's, named the way the deal lens names its hero ("เงินเข้า | ติดต่อ"
  * + "ต.ค. – ธ.ค.", "ค้างรับในช่วงนี้"). `scope` ends the empty footers ("ยังไม่มีเงินเข้าในปีนี้").
  */
 export function cashCardWords(year: string, at?: { basis: DateBasis; r: Range } | null) {
-  if (!at) return { hero: `เงินเข้าทั้งปี · ${year}`, heroR: '', heroTitle: 'รับแล้วนับตามวันที่รับเงิน ที่ยังไม่รับนับตามวันครบกำหนด', owed: 'ค้างรับในปีนี้', scope: 'ในปีนี้', undated: 'ไม่อยู่ในยอดปี' };
+  if (!at) return { hero: `เงินเข้าทั้งปี | ${year}`, heroR: '', heroTitle: 'รับแล้วนับตามวันที่รับเงิน ที่ยังไม่รับนับตามวันครบกำหนด', owed: 'ค้างรับในปีนี้', scope: 'ในปีนี้', undated: 'ไม่อยู่ในยอดปี' };
   const w = BASIS_TH[at.basis];
   return {
-    hero: `เงินเข้า · ${w.short}`,
+    hero: `เงินเข้า | ${w.short}`,
     heroR: rangeTh(at.r, { dropYear: year }),
-    heroTitle: `นับเฉพาะงานตามตัวกรอง · ${w.sent} ${rangeTh(at.r)} · นับเฉพาะงวดที่รับเงินหรือครบกำหนดในช่วงนี้`,
+    heroTitle: `นับเฉพาะงานตามตัวกรอง | ${w.sent} ${rangeTh(at.r)} | นับเฉพาะงวดที่รับเงินหรือครบกำหนดในช่วงนี้`,
     owed: 'ค้างรับในช่วงนี้',
     scope: 'ในช่วงนี้',
     undated: 'ไม่อยู่ในยอดช่วงนี้',

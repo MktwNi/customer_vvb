@@ -202,7 +202,7 @@ describe('deals won and their value', () => {
     const t = e.workTally(rows);
     const m = moneySum(S, rows);
     expect(s.kpis.won).toMatchObject({ jobs: t.jobs, worked: t.worked, fc: m.fc, ac: m.ac });
-    expect(lineText(closedLine(t, { fc: m.fc, ac: m.ac }))).toBe('ปิดแล้ว 2 งาน · ทำงานให้ 2 บริษัท · Forecast 350,000 · Actual 240,000');
+    expect(lineText(closedLine(t, { fc: m.fc, ac: m.ac }))).toBe('ปิดแล้ว 2 งาน | ทำงานให้ 2 บริษัท | Forecast 350,000 | Actual 240,000');
   });
 
   it('an open job with no result is not a job won', () => {

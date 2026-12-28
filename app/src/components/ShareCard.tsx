@@ -43,7 +43,7 @@ export function ShareCard({ d }: { d: Deal }) {
   if (!unitsOf(ctx, true).length)
     return canSet ? (
       <section className="dp-card sp-card" aria-labelledby="dp-share">
-        {head(<button type="button" className="lnk" onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button>, 'ยังไม่ได้ตั้งหน่วยงาน · ตั้งหน่วยงานและคนในหน่วยงานก่อน แล้วจึงแบ่งสัดส่วนรายได้ของงานได้')}
+        {head(<button type="button" className="lnk" onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button>, 'ยังไม่ได้ตั้งหน่วยงาน | ตั้งหน่วยงานและคนในหน่วยงานก่อน แล้วจึงแบ่งสัดส่วนรายได้ของงานได้')}
         {dialog}
       </section>
     ) : null;
@@ -70,7 +70,7 @@ export function ShareCard({ d }: { d: Deal }) {
       const since = retiredSince(ctx.units[id]);
       return `${ctx.units[id].n} เลิกใช้แล้ว${since ? 'ตั้งแต่ ' + isoTh(since) : ''}`;
     });
-    return <p className="sp-note">{words.join(' · ')} เงินที่รับตั้งแต่วันนั้นในส่วนนี้นับเป็น “ยังไม่ระบุหน่วยงาน” (ไม่มีค่าคอมมิชชั่น){canEdit && live.length ? ' กด “' + (sh.dflt ? 'แบ่งสัดส่วน' : 'แก้ไข') + '” เพื่อแบ่งใหม่' : ''}{canSet && sh.dflt ? <> หรือย้ายผู้รับผิดชอบไปหน่วยงานอื่นที่ <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</p>;
+    return <p className="sp-note">{words.join(' | ')} เงินที่รับตั้งแต่วันนั้นในส่วนนี้นับเป็น “ยังไม่ระบุหน่วยงาน” (ไม่มีค่าคอมมิชชั่น){canEdit && live.length ? ' กด “' + (sh.dflt ? 'แบ่งสัดส่วน' : 'แก้ไข') + '” เพื่อแบ่งใหม่' : ''}{canSet && sh.dflt ? <> หรือย้ายผู้รับผิดชอบไปหน่วยงานอื่นที่ <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</p>;
   };
 
   // ---- editing
@@ -93,17 +93,17 @@ export function ShareCard({ d }: { d: Deal }) {
       setEd(null);
     };
     const words = ok ? (
-      <><b>รวม 100%</b> · บันทึกได้</>
+      <><b>รวม 100%</b> | บันทึกได้</>
     ) : missing ? (
       'เลือกหน่วยงานให้ครบทุกแถว'
     ) : badPct ? (
       'ใส่สัดส่วนเป็นตัวเลขมากกว่า 0 ทศนิยมได้ 1 ตำแหน่ง เช่น 60 หรือ 33.3'
     ) : left > 0 ? (
-      <><b>รวม {sum}%</b> · ยังขาด {left}% ใส่ให้ครบ 100% แล้วจึงบันทึกได้</>
+      <><b>รวม {sum}%</b> | ยังขาด {left}% ใส่ให้ครบ 100% แล้วจึงบันทึกได้</>
     ) : left < 0 ? (
-      <><b>รวม {sum}%</b> · เกิน {-left}% ลดให้เหลือ 100% แล้วจึงบันทึกได้</>
+      <><b>รวม {sum}%</b> | เกิน {-left}% ลดให้เหลือ 100% แล้วจึงบันทึกได้</>
     ) : empty ? (
-      <><b>รวม 100%</b> · แถวที่ยังไม่ได้ใส่สัดส่วน ใส่ % หรือเอาออกก่อนบันทึก</>
+      <><b>รวม 100%</b> | แถวที่ยังไม่ได้ใส่สัดส่วน ใส่ % หรือเอาออกก่อนบันทึก</>
     ) : (
       ''
     );
@@ -180,9 +180,9 @@ export function ShareCard({ d }: { d: Deal }) {
         {head(
           editLink,
           sh.own ? (
-            <>นับให้ <span className="un-i"><i className={'ud ' + unitCls(ctx, sh.own)} aria-hidden="true" />{ctx.units[sh.own].n}{ctx.units[sh.own].off ? ' (เลิกใช้)' : ''}</span> 100% ตาม{who} · ยังไม่ได้แบ่ง</>
+            <>นับให้ <span className="un-i"><i className={'ud ' + unitCls(ctx, sh.own)} aria-hidden="true" />{ctx.units[sh.own].n}{ctx.units[sh.own].off ? ' (เลิกใช้)' : ''}</span> 100% ตาม{who} | ยังไม่ได้แบ่ง</>
           ) : (
-            <>นับเป็น “ยังไม่ระบุหน่วยงาน” เพราะ{d.resp ? `${d.resp} ยังไม่อยู่หน่วยงานใด` : 'ยังไม่มอบหมายผู้รับผิดชอบ'} · ยังไม่ได้แบ่ง{canSet && d.resp ? <> · <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</>
+            <>นับเป็น “ยังไม่ระบุหน่วยงาน” เพราะ{d.resp ? `${d.resp} ยังไม่อยู่หน่วยงานใด` : 'ยังไม่มอบหมายผู้รับผิดชอบ'} | ยังไม่ได้แบ่ง{canSet && d.resp ? <> | <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</>
           ),
         )}
         {sh.bad && <p className="sp-note t-warn">สัดส่วนที่บันทึกไว้รวมไม่ครบ 100% จึงนับตามผู้รับผิดชอบไปก่อน{canEdit ? ' กด “แบ่งสัดส่วน” เพื่อแก้' : ''}</p>}
@@ -200,11 +200,11 @@ export function ShareCard({ d }: { d: Deal }) {
   const fcBy = fc != null ? splitSatang(fc, ps) : [];
   // money of a retired unit's share received from the day it was retired: a row of its own
   const rows = [...sh.lines.map((l, i) => ({ u: l.u, p: l.p as number | null, fc: fc != null ? fcBy[i] : null })), ...(!sh.lines.some((l) => !l.u) && gotU.get('') ? [{ u: '', p: null, fc: null }] : [])];
-  const by = sh.rec?.by ? `แก้ล่าสุดโดย ${sh.rec.by}${sh.rec.at ? ' · ' + isoTh(localDay(sh.rec.at)) : ''}` : '';
+  const by = sh.rec?.by ? `แก้ล่าสุดโดย ${sh.rec.by}${sh.rec.at ? ' | ' + isoTh(localDay(sh.rec.at)) : ''}` : '';
   return (
     <section className="dp-card sp-card" aria-labelledby="dp-share">
-      {head(editLink, `แบ่งให้ ${sh.lines.length} หน่วยงาน · รวม 100% · ใช้คิดยอดและค่าคอมมิชชั่นตามหน่วยงานในสรุปผู้บริหาร`)}
-      <div className="sp-bar" role="img" aria-label={sh.lines.map((l) => `${ctx.units[l.u]?.n || 'ยังไม่ระบุหน่วยงาน'} ${l.p}%`).join(' · ')}>
+      {head(editLink, `แบ่งให้ ${sh.lines.length} หน่วยงาน | รวม 100% | ใช้คิดยอดและค่าคอมมิชชั่นตามหน่วยงานในสรุปผู้บริหาร`)}
+      <div className="sp-bar" role="img" aria-label={sh.lines.map((l) => `${ctx.units[l.u]?.n || 'ยังไม่ระบุหน่วยงาน'} ${l.p}%`).join(' | ')}>
         {sh.lines.map((l) => <i key={l.u || '-'} className={unitCls(ctx, l.u)} style={{ flex: `${l.p} 1 0` }} />)}
       </div>
       {offNote(sh.lines.map((l) => l.u))}
@@ -232,7 +232,7 @@ export function ShareCard({ d }: { d: Deal }) {
       </div>
       <div className="sl-pc-f">
         <span>{by}</span>
-        <span>{member ? 'รับแล้วนับจากใบเสนอราคาร่วม ตามส่วนแบ่งของบริษัทนี้ · ' : ''}ถ้าไม่แบ่ง งานจะนับให้หน่วยงานของผู้รับผิดชอบ 100%</span>
+        <span>{member ? 'รับแล้วนับจากใบเสนอราคาร่วม ตามส่วนแบ่งของบริษัทนี้ | ' : ''}ถ้าไม่แบ่ง งานจะนับให้หน่วยงานของผู้รับผิดชอบ 100%</span>
       </div>
     </section>
   );

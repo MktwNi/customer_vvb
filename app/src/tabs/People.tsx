@@ -9,6 +9,8 @@ import { NOTE_CAP, PERSON_FIELDS, ROLES, ROLE_TH, nameKey, personInitial, phoneK
 import { actCode } from '../components/DealActs';
 import { moneyWords } from '../lib/joint';
 import type { Company, LogEntry, Person, Task } from '../lib/types';
+import { shown } from '../lib/sep';
+import { ProgressLine } from '../components/ProgressLine';
 import { CoAvatar, monoSize } from '../components/CoAvatar';
 import { Modal } from '../components/Dialog';
 import { DoneBox, taskInfo } from './Plan';
@@ -153,7 +155,7 @@ function PeopleList() {
     <>
       <PageHead
         title="ผู้ติดต่อ"
-        sub={all.length ? `${fmtN(active.length)} คน · จาก ${fmtN(cos)} บริษัท · ทั้งทีมเห็นข้อมูลเดียวกัน` : 'บันทึกคนที่คุยด้วยในแต่ละบริษัท พร้อมประวัติการติดต่อ นัด และโน้ต'}
+        sub={all.length ? `${fmtN(active.length)} คน | จาก ${fmtN(cos)} บริษัท | ทั้งทีมเห็นข้อมูลเดียวกัน` : 'บันทึกคนที่คุยด้วยในแต่ละบริษัท พร้อมประวัติการติดต่อ นัด และโน้ต'}
         right={
           all.length || e.can('edit.cust') ? (
             <span style={{ display: 'flex', gap: 8, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -184,9 +186,9 @@ function PeopleList() {
                 <div key={s.id} className="pe-sugg-row">
                   <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
                     <b style={{ fontWeight: 500 }}>{s.name}</b>
-                    <span className="t-sec">{[s.company, s.phone, s.email].filter(Boolean).join(' · ')} · จาก {s.from}</span>
-                    {s.same && <span className="t-sec">คนนี้มีอยู่แล้ว: {s.same.name}{whoLine(e, s.same) ? ' · ' + whoLine(e, s.same) : ''}</span>}
-                    {s.dupOf && <span className="t-sec">คนเดียวกับ {s.dupOf.name} · {coShort(s.dupOf.company)} ด้านบน · “เพิ่มทั้งหมด” บันทึกเป็นคนเดียวที่ติดต่อหลายบริษัท</span>}
+                    <span className="t-sec">{[s.company, s.phone, s.email].filter(Boolean).join(' | ')} | จาก {s.from}</span>
+                    {s.same && <span className="t-sec">คนนี้มีอยู่แล้ว: {s.same.name}{whoLine(e, s.same) ? ' | ' + whoLine(e, s.same) : ''}</span>}
+                    {s.dupOf && <span className="t-sec">คนเดียวกับ {s.dupOf.name} | {coShort(s.dupOf.company)} ด้านบน | “เพิ่มทั้งหมด” บันทึกเป็นคนเดียวที่ติดต่อหลายบริษัท</span>}
                   </span>
                   <span style={{ display: 'flex', gap: 6, flex: 'none', alignItems: 'center' }}>
                     {s.same && s.gid != null ? (
@@ -218,7 +220,7 @@ function PeopleList() {
         </div>
         {!all.length ? (
           <div className="pe-empty">
-            <span>ยังไม่มีรายชื่อผู้ติดต่อ · บันทึกคนที่คุยด้วยในแต่ละบริษัท ทั้งทีมเห็นเหมือนกัน</span>
+            <span>ยังไม่มีรายชื่อผู้ติดต่อ | บันทึกคนที่คุยด้วยในแต่ละบริษัท ทั้งทีมเห็นเหมือนกัน</span>
             {sugg.length > 0 && e.can('edit.cust') && <button onClick={() => setShowSugg(true)} className="lnk">นำเข้าจาก Sales Tracker ({fmtN(sugg.length)})</button>}
           </div>
         ) : !list.length ? (
@@ -254,7 +256,7 @@ function PeopleList() {
                         <button className="pe-open" onClick={() => openPerson(p.id)}>{p.name}</button>
                         <span className="pe-sub">
                           {left && <span className="st closed" style={{ marginRight: 6 }}>ไม่อยู่แล้ว</span>}
-                          {[at?.pos ?? p.pos, at?.dept ?? p.dept].filter(Boolean).join(' · ') || ((at?.role ?? p.role) ? ROLE_TH[at?.role ?? p.role] : '—')}
+                          {[at?.pos ?? p.pos, at?.dept ?? p.dept].filter(Boolean).join(' | ') || ((at?.role ?? p.role) ? ROLE_TH[at?.role ?? p.role] : '—')}
                         </span>
                       </span>
                     </span>
@@ -350,7 +352,7 @@ function PersonPage({ id }: { id: string }) {
     ['ผู้ดูแล', p.owner],
   ];
   // said once, as a grey footer line under the facts
-  const foot = [`บันทึกโดย ${p.by || '—'}${p.at ? ' · ' + isoTh(localDay(p.at)) : ''}`, p.upAt && p.upAt !== p.at ? `แก้ล่าสุด ${p.upBy || '—'} ${isoTh(localDay(p.upAt))}` : ''].filter(Boolean).join(' · ');
+  const foot = [`บันทึกโดย ${p.by || '—'}${p.at ? ' | ' + isoTh(localDay(p.at)) : ''}`, p.upAt && p.upAt !== p.at ? `แก้ล่าสุด ${p.upBy || '—'} ${isoTh(localDay(p.upAt))}` : ''].filter(Boolean).join(' | ');
 
   return (
     <>
@@ -369,7 +371,7 @@ function PersonPage({ id }: { id: string }) {
             </span>
             <h2 className="pe-name">{p.name}{p.nick ? <span className="pe-nick"> ({p.nick})</span> : null}</h2>
             <span className="pe-pos">
-              {[at?.pos, at?.dept].filter(Boolean).join(' · ') || 'ยังไม่ระบุตำแหน่ง'}
+              {[at?.pos, at?.dept].filter(Boolean).join(' | ') || 'ยังไม่ระบุตำแหน่ง'}
               {at && (
                 <>
                   {' @ '}
@@ -422,7 +424,7 @@ function PersonPage({ id }: { id: string }) {
                 <div className="pc-note pe-late" role="status">
                   <span>
                     บันทึกไว้ในรายชื่อเดิม “{late.from.map((x) => x.name).join(', ')}” หลังรวมแล้ว:{' '}
-                    {[late.patch.phone, late.patch.email, late.patch.line ? 'LINE ' + late.patch.line : ''].filter(Boolean).join(' · ')}
+                    {[late.patch.phone, late.patch.email, late.patch.line ? 'LINE ' + late.patch.line : ''].filter(Boolean).join(' | ')}
                   </span>
                   {!ro && <button type="button" className="pe-act" onClick={() => e.updatePerson(p.id, late.patch, { phone: p.phone, email: p.email, line: p.line })}>เพิ่มให้คนนี้</button>}
                 </div>
@@ -499,7 +501,7 @@ function TabsCard({ p, c, tab, setTab, logRef, contacts, acts, upcoming, doneTas
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {!ro && <LogForm pid={p.id} taRef={logRef} />}
           {!hist.length ? (
-            <span className="empty">ยังไม่มีประวัติ · บันทึกหลังคุยเสร็จ</span>
+            <span className="empty">ยังไม่มีประวัติ | บันทึกหลังคุยเสร็จ</span>
           ) : (
             <ol className="pe-tl">
               {hist.map((h) => {
@@ -515,9 +517,9 @@ function TabsCard({ p, c, tab, setTab, logRef, contacts, acts, upcoming, doneTas
                       <span>{isoTh(localDay(l.at)).replace(/^\d+\s/, '')}</span>
                     </div>
                     <div className="pe-tl-card">
-                      {l.text && <span style={{ whiteSpace: 'pre-line' }}>{l.text}</span>}
+                      {l.text && <span style={{ whiteSpace: 'pre-line' }}>{shown(l.text)}</span>}
                       <span style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-                        <span className="pe-sub"><span style={{ color: ink }}>{tag}</span>{[l.result, dtTh(l.at).split(' ').slice(-2).join(' '), l.by || 'ไม่ระบุชื่อ', many && /^\d+$/.test(key) ? coShort(e.company(+key)?.name || '') : ''].filter(Boolean).map((x) => ' · ' + x).join('')}</span>
+                        <span className="pe-sub"><span style={{ color: ink }}>{tag}</span>{[l.result, dtTh(l.at).split(' ').slice(-2).join(' '), l.by || 'ไม่ระบุชื่อ', many && /^\d+$/.test(key) ? coShort(e.company(+key)?.name || '') : ''].filter(Boolean).map((x) => ' | ' + x).join('')}</span>
                         {mayDel(l) && <span className="dr-acts"><button className="quiet" onClick={() => window.confirm('ลบรายการนี้?') && e.delLog(key, l)} aria-label="ลบรายการนี้">ลบ</button></span>}
                       </span>
                     </div>
@@ -531,7 +533,7 @@ function TabsCard({ p, c, tab, setTab, logRef, contacts, acts, upcoming, doneTas
       {tab === 'tasks' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span className="pe-sub">{many ? 'นัดของบริษัทที่คนนี้ติดต่อด้วย · ที่ทำกับ ' + p.name + ' มีป้ายกำกับ' : c ? 'นัดของบริษัทนี้ · ที่ทำกับ ' + p.name + ' มีป้ายกำกับ' : 'เชื่อมกับบริษัทก่อนจึงนัดได้'}</span>
+            <span className="pe-sub">{many ? 'นัดของบริษัทที่คนนี้ติดต่อด้วย | ที่ทำกับ ' + p.name + ' มีป้ายกำกับ' : c ? 'นัดของบริษัทนี้ | ที่ทำกับ ' + p.name + ' มีป้ายกำกับ' : 'เชื่อมกับบริษัทก่อนจึงนัดได้'}</span>
             {!ro && (many ? <SchedBtn p={p} className="btn sm" /> : c && <button onClick={() => openSched({ ids: [c.id], pid: p.id })} className="btn sm">นัดหมาย</button>)}
           </div>
           {!upcoming.length && <span className="empty">ยังไม่มีนัดที่จะถึง</span>}
@@ -609,12 +611,12 @@ function SideCard({ p, deals, last, today }: { p: Person; deals: Deal[]; last: s
         <h3>เอกสาร</h3>
         <span className="pe-sub">{fmtN(docs.length)} ไฟล์</span>
       </div>
-      {!docs.length && <span className="pe-sub">ยังไม่มีเอกสาร · แนบได้ในดีลของบริษัท</span>}
+      {!docs.length && <span className="pe-sub">ยังไม่มีเอกสาร | แนบได้ในดีลของบริษัท</span>}
       {docs.slice(0, 8).map(({ doc, d }) => (
         <button key={d.id + doc.id} className="pe-doc" onClick={() => set({ deal: d.id })} title="เปิดดีลเพื่อดู / ดาวน์โหลดเอกสาร">
           <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
             <span className="pe-clamp">{KIND_TH[doc.kind]}{doc.docNo ? ' ' + doc.docNo : ''}</span>
-            <span className="pe-sub">{[/pdf/i.test(doc.mime || doc.name) ? 'PDF' : 'รูปภาพ', doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : '', 'ปี ' + d.year].filter(Boolean).join(' · ')}</span>
+            <span className="pe-sub">{[/pdf/i.test(doc.mime || doc.name) ? 'PDF' : 'รูปภาพ', doc.amount != null ? fmtMoney(doc.amount) + ' บาท' : '', 'ปี ' + d.year].filter(Boolean).join(' | ')}</span>
           </span>
         </button>
       ))}
@@ -626,9 +628,9 @@ function SideCard({ p, deals, last, today }: { p: Person; deals: Deal[]; last: s
 function NoteItem({ l, onDel }: { l: LogEntry; onDel?: () => void }) {
   return (
     <div className="pe-note dr-row">
-      <span style={{ whiteSpace: 'pre-line' }}>{l.text}</span>
+      <span style={{ whiteSpace: 'pre-line' }}>{shown(l.text || '')}</span>
       <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <span className="pe-sub">{l.by || 'ไม่ระบุชื่อ'} · {dtTh(l.at)}</span>
+        <span className="pe-sub">{l.by || 'ไม่ระบุชื่อ'} | {dtTh(l.at)}</span>
         {onDel && <span className="dr-acts"><button className="quiet" onClick={onDel} aria-label="ลบโน้ตนี้">ลบ</button></span>}
       </span>
     </div>
@@ -704,7 +706,7 @@ function TaskItem({ t, p, today }: { t: Task; p: Person; today: string }) {
         <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
           <DoneBox t={t} onToggle={() => !ro && e.toggleTask(t)} ro={ro} />
           <span>{t.time || 'ทั้งวัน'}</span>
-          <span className="pe-sub"><span style={{ color: logType(t.type)[1] }}>{ty[1]}</span>{withP ? ' · กับ ' + p.name : other ? ' · กับ ' + other.name : ''}</span>
+          <span className="pe-sub"><span style={{ color: logType(t.type)[1] }}>{ty[1]}</span>{withP ? ' | กับ ' + p.name : other ? ' | กับ ' + other.name : ''}</span>
           {over && <span className="st urgent em">เกินกำหนด</span>}
         </span>
         {t.note && <span>{t.note}</span>}
@@ -737,7 +739,7 @@ function ActEntry({ a, many }: { a: DealAct; many?: boolean }) {
       <div className="pe-tl-card">
         {a.note && <span style={{ whiteSpace: 'pre-line' }}>{a.note}</span>}
         <span style={{ display: 'flex', gap: 10, alignItems: 'baseline', flexWrap: 'wrap' }}>
-          <span className="pe-sub"><span style={{ color: ink }}>{ACT_TH[a.type]}</span>{[d ? `ในดีล Sales Tracker ปี ${d.year}` : '', actCode(e.sales, a), a.by || 'ไม่ระบุชื่อ', many && d ? coShort(d.client) : ''].filter(Boolean).map((x) => ' · ' + x).join('')}</span>
+          <span className="pe-sub"><span style={{ color: ink }}>{ACT_TH[a.type]}</span>{[d ? `ในดีล Sales Tracker ปี ${d.year}` : '', actCode(e.sales, a), a.by || 'ไม่ระบุชื่อ', many && d ? coShort(d.client) : ''].filter(Boolean).map((x) => ' | ' + x).join('')}</span>
           {d && <span className="dr-acts"><button className="lnk" style={{ fontSize: 13 }} onClick={() => set({ deal: d.id })}>เปิดดีล</button></span>}
         </span>
       </div>
@@ -755,15 +757,13 @@ function DealMini({ d, p }: { d: Deal; p: Person }) {
   return (
     <button className="pe-deal" onClick={() => set({ deal: d.id })}>
       <span style={{ display: 'flex', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
-        <span style={{ fontWeight: 500 }}>ปี {d.year} · <JobSvc svc={jobServices(S, d)} /> · {d.section || 'ไม่ระบุหมวด'}</span>
+        <span style={{ fontWeight: 500 }}>ปี {d.year} | <JobSvc svc={jobServices(S, d)} /> | {d.section || 'ไม่ระบุหมวด'}</span>
         <span className="pe-sub">{trackerStatus(S, d)}</span>
       </span>
-      <span className="pe-mini" role="img" aria-label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`}>
-        {tr.steps.filter((v) => v.counted).map((v) => <i key={v.id} className={'s-' + v.state} title={v.code} />)}
-      </span>
+      <ProgressLine p={tr.done / tr.total} label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`} />
       <span className="pe-sub">
         {/* (a joint quotation's member: its part, never its own typed figures, which count nowhere) */}
-        {[...moneyWords(S, d, e.can('view.money')), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : '', mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' · ')}
+        {[...moneyWords(S, d, e.can('view.money')), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : '', mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' | ')}
       </span>
     </button>
   );
@@ -879,7 +879,7 @@ export function CompanyPicker({ gid, company, onChange }: { gid: number | null; 
               <CoAvatar name={c.name} web={c.web} set={c.set} size={26} />
               <span style={{ minWidth: 0, textAlign: 'left' }}>
                 <span style={{ display: 'block' }}>{c.name}</span>
-                <span className="pe-sub">{c.code}{c.jur ? ' · ' + c.jur : ''}</span>
+                <span className="pe-sub">{c.code}{c.jur ? ' | ' + c.jur : ''}</span>
               </span>
             </button>
           ))}
@@ -954,7 +954,7 @@ export function AddPerson() {
   return (
     <Modal title="เพิ่มผู้ติดต่อ" onClose={close} width={620}>
       <form onSubmit={submit} className="pe-form">
-        {deal && <p className="t-sec" style={{ gridColumn: '1 / -1', margin: 0 }}>สำหรับดีลปี {deal.year} · {deal.section || 'ไม่ระบุหมวด'} บันทึกแล้วจะเป็นผู้ติดต่อของดีลนี้ และอยู่ในหน้าผู้ติดต่อด้วย</p>}
+        {deal && <p className="t-sec" style={{ gridColumn: '1 / -1', margin: 0 }}>สำหรับดีลปี {deal.year} | {deal.section || 'ไม่ระบุหมวด'} บันทึกแล้วจะเป็นผู้ติดต่อของดีลนี้ และอยู่ในหน้าผู้ติดต่อด้วย</p>}
         <label style={{ ...labelCol, gridColumn: '1 / -1' }}>ชื่อ *<input value={f.name} onChange={up('name')} required autoFocus maxLength={200} placeholder="เช่น คุณสมชาย ใจดี" className="fld" /></label>
         <div style={{ gridColumn: '1 / -1' }}>
           <CompanyPicker gid={f.gid} company={f.company} onChange={(gid, company) => setF({ ...f, gid, company })} />
@@ -980,7 +980,7 @@ export function AddPerson() {
         {dup && (
           <div style={{ gridColumn: '1 / -1' }}>
             <Notice kind="error" role="status">
-              มีผู้ติดต่อที่อาจเป็นคนเดียวกันแล้ว: <b style={{ fontWeight: 500 }}>{dup.name}</b>{dup.pos ? ' · ' + dup.pos : ''}{' '}
+              มีผู้ติดต่อที่อาจเป็นคนเดียวกันแล้ว: <b style={{ fontWeight: 500 }}>{dup.name}</b>{dup.pos ? ' | ' + dup.pos : ''}{' '}
               {deal ? (
                 <button type="button" className="pe-act" onClick={() => (useIn(dup.id), set({ addPerson: null }))}>ใช้คนนี้ในดีลนี้</button>
               ) : (
@@ -1020,7 +1020,7 @@ export function CompanyPeople({ c }: { c: Company }) {
       <PersonAvatar p={p} size={32} />
       <span style={{ minWidth: 0, textAlign: 'left', flex: 1 }}>
         <span style={{ display: 'block' }}>{p.name}</span>
-        <span className="pe-sub">{[p.pos, phones(p.phone)[0], p.ncos > 1 ? `ผู้ติดต่อของ ${fmtN(p.ncos)} บริษัท` : ''].filter(Boolean).join(' · ') || '—'}</span>
+        <span className="pe-sub">{[p.pos, phones(p.phone)[0], p.ncos > 1 ? `ผู้ติดต่อของ ${fmtN(p.ncos)} บริษัท` : ''].filter(Boolean).join(' | ') || '—'}</span>
       </span>
     </button>
   );
@@ -1030,7 +1030,7 @@ export function CompanyPeople({ c }: { c: Company }) {
         <h3 className="card-t">ผู้ติดต่อ{list.length ? ` (${fmtN(list.length)})` : ''}</h3>
         {e.can('edit.cust') && <button onClick={() => set({ addPerson: { gid: c.id } })} className="lnk">เพิ่มผู้ติดต่อ</button>}
       </div>
-      {!list.length && <span className="empty">{e.can('edit.cust') ? 'ยังไม่มี · บันทึกคนที่คุยด้วย เพื่อเก็บเบอร์ ตำแหน่ง และประวัติ' : 'ยังไม่มีผู้ติดต่อ'}</span>}
+      {!list.length && <span className="empty">{e.can('edit.cust') ? 'ยังไม่มี | บันทึกคนที่คุยด้วย เพื่อเก็บเบอร์ ตำแหน่ง และประวัติ' : 'ยังไม่มีผู้ติดต่อ'}</span>}
       {list.map(row)}
       {gone.length > 0 && (
         <details className="pe-more">

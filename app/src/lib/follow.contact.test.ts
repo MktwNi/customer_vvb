@@ -30,7 +30,7 @@ describe('followContact: the company drawer\'s contact, for the ติดตา�
   it('one call: contacted on its day, no count shown', () => {
     const c = followContact([log('2026-10-14T10:00:00', 'call')], [], emptySales(), TODAY, []);
     expect(c).toEqual({ last: '2026-10-14', count: 1 });
-    expect(followContactWords(c)).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('14 ต.ค. 2569')}`);
+    expect(followContactWords(c)).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('14 ต.ค. 2569')}`);
   });
 
   it('many entries: the latest contact day, and how many entries the tab lists', () => {
@@ -38,7 +38,7 @@ describe('followContact: the company drawer\'s contact, for the ติดตา�
     const logs = [log('2026-10-02T08:00:00', 'email'), log('2026-10-10T15:00:00', 'meet'), log('2026-09-01T09:00:00', 'call'), log('2026-10-03T11:00:00', 'follow')];
     const c = followContact(logs, [], emptySales(), TODAY, []);
     expect(c).toEqual({ last: '2026-10-10', count: 4 });
-    expect(followContactWords(c)).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('10 ต.ค. 2569')} · ${nb('4 ครั้ง')}`);
+    expect(followContactWords(c)).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('10 ต.ค. 2569')} | ${nb('4 ครั้ง')}`);
   });
 
   it('the day is the local day, as the drawer history reads it: a UTC stamp near midnight is the next day in Thailand', () => {
@@ -48,7 +48,7 @@ describe('followContact: the company drawer\'s contact, for the ติดตา�
       // 19:30 UTC on 25 Oct is 02:30 on 26 Oct in Bangkok
       const c = followContact([log('2026-10-25T19:30:00.000Z', 'call')], [], emptySales(), TODAY, []);
       expect(c).toEqual({ last: '2026-10-26', count: 1 });
-      expect(followContactWords(c)).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('26 ต.ค. 2569')}`);
+      expect(followContactWords(c)).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('26 ต.ค. 2569')}`);
     } finally {
       if (tz === undefined) delete process.env.TZ;
       else process.env.TZ = tz;
@@ -56,14 +56,14 @@ describe('followContact: the company drawer\'s contact, for the ติดตา�
   });
 
   it('the date is in Thai: the day without a leading zero, the month short, the year in พ.ศ.', () => {
-    expect(followContactWords({ last: '2026-01-05', count: 1 })).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('5 ม.ค. 2569')}`);
-    expect(followContactWords({ last: '2026-12-31', count: 3 })).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('31 ธ.ค. 2569')} · ${nb('3 ครั้ง')}`);
+    expect(followContactWords({ last: '2026-01-05', count: 1 })).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('5 ม.ค. 2569')}`);
+    expect(followContactWords({ last: '2026-12-31', count: 3 })).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('31 ธ.ค. 2569')} | ${nb('3 ครั้ง')}`);
   });
 
   it('the date and the count do not part on a line: no ordinary space inside them', () => {
     const w = followContactWords({ last: '2026-10-26', count: 12 });
-    expect(w).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('26 ต.ค. 2569')} · ${nb('12 ครั้ง')}`);
-    expect(w.replace('ติดต่อแล้ว · ล่าสุด ', '').split(' · ')).toEqual([nb('26 ต.ค. 2569'), nb('12 ครั้ง')]);
+    expect(w).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('26 ต.ค. 2569')} | ${nb('12 ครั้ง')}`);
+    expect(w.replace('ติดต่อแล้ว | ล่าสุด ', '').split(' | ')).toEqual([nb('26 ต.ค. 2569'), nb('12 ครั้ง')]);
   });
 
   it('a note is not a contact: a company with only notes is not contacted, its notes still counted as the tab lists them', () => {
@@ -75,7 +75,7 @@ describe('followContact: the company drawer\'s contact, for the ติดตา�
   it('a newer note does not move the last contact', () => {
     const c = followContact([log('2026-10-01T09:00:00', 'call'), log('2026-10-09T09:00:00', 'note')], [], emptySales(), TODAY, []);
     expect(c).toEqual({ last: '2026-10-01', count: 2 });
-    expect(followContactWords(c)).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('1 ต.ค. 2569')} · ${nb('2 ครั้ง')}`);
+    expect(followContactWords(c)).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('1 ต.ค. 2569')} | ${nb('2 ครั้ง')}`);
   });
 
   it('a deal counts its typed contact date and its contact records; a record is one entry of the tab', () => {
@@ -83,14 +83,14 @@ describe('followContact: the company drawer\'s contact, for the ติดตา�
     const c = followContact([log('2026-10-02T10:00:00', 'call')], [d], sales([d], [act('A1', 'D1', '2026-10-12')]), TODAY, []);
     // the record (10-12) is later than the typed date (10-08) and the call (10-02): the last contact
     expect(c).toEqual({ last: '2026-10-12', count: 2 });
-    expect(followContactWords(c)).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('12 ต.ค. 2569')} · ${nb('2 ครั้ง')}`);
+    expect(followContactWords(c)).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('12 ต.ค. 2569')} | ${nb('2 ครั้ง')}`);
   });
 
   it('the count adds the open appointments: two calls and one open appointment make 3, a done appointment is not counted', () => {
     const logs = [log('2026-10-02T10:00:00', 'call'), log('2026-10-10T09:00:00', 'call')];
     const c = followContact(logs, [], emptySales(), TODAY, [task('T1', false), task('T2', true)]);
     expect(c).toEqual({ last: '2026-10-10', count: 3 });
-    expect(followContactWords(c)).toBe(`ติดต่อแล้ว · ล่าสุด ${nb('10 ต.ค. 2569')} · ${nb('3 ครั้ง')}`);
+    expect(followContactWords(c)).toBe(`ติดต่อแล้ว | ล่าสุด ${nb('10 ต.ค. 2569')} | ${nb('3 ครั้ง')}`);
   });
 
   it('a note-only company with one note: not contacted, and the tab shows 1', () => {

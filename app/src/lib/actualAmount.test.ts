@@ -153,7 +153,7 @@ describe('a deposit already paid taken off the total', () => {
     expect(proposedAmount(f)).toEqual({ basis: 'netPay', value: 72800 });
   });
 
-  it('the deposit invoice itself (มัดจำ 30% · ยอดคงเหลือ) is not a deduction', () => {
+  it('the deposit invoice itself (มัดจำ 30% | ยอดคงเหลือ) is not a deduction', () => {
     const f = analyzeDocText(doc('ใบแจ้งหนี้', 'เลขที่ INV2026-0901', 'รวมเป็นเงิน   100,000.00', 'ภาษีมูลค่าเพิ่ม 7%   7,000.00', 'จำนวนเงินรวมทั้งสิ้น   107,000.00', 'เงินมัดจำ 30%   32,100.00', 'ยอดคงเหลือ   74,900.00'));
     expect(f.deduct).toBeUndefined();
     expect(proposedAmount(f)).toEqual({ basis: 'total', value: 107000 });

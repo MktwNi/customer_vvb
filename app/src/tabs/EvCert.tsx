@@ -119,7 +119,7 @@ export function CertScreen({ r, rec, rows, over, onClose }: { r: Run; rec: RunRe
       <div className="evc-bar">
         <div className="ev-grow">
           <b className="ev-dr-t">ใบประกาศ</b>
-          <small className="ev-t2">{r.name} · {over ? `${fmtN(rows.length)} คนที่ได้ใบประกาศ` : 'ตัวอย่าง ยังไม่จบอบรม'}</small>
+          <small className="ev-t2">{r.name} | {over ? `${fmtN(rows.length)} คนที่ได้ใบประกาศ` : 'ตัวอย่าง ยังไม่จบอบรม'}</small>
         </div>
         <button type="button" className="btn" onClick={onClose}>ปิด</button>
       </div>

@@ -5,8 +5,8 @@ const TODAY = '2026-10-12';
 // the phone card's and the table row's rule: the stage's note, its date (today when it has none, or a later one)
 const fields: StepFields = (s) => ({ note: s.n, date: s.d && s.d <= TODAY ? s.d : TODAY });
 const open = (d: string, n: string): StepEd => ({ init: { d, n }, ...fields({ d, n }) });
-const V2 = { d: '2026-10-05', n: 'ใบเสนอราคา QT-A · 90,000 บาท' };
-const EDITED = { d: '2026-10-05', n: 'ใบเสนอราคา QT-A · 88,000 บาท' };
+const V2 = { d: '2026-10-05', n: 'ใบเสนอราคา QT-A | 90,000 บาท' };
+const EDITED = { d: '2026-10-05', n: 'ใบเสนอราคา QT-A | 88,000 บาท' };
 
 describe('an open stage editor when the stage changes', () => {
   it('nothing typed: follows the stage, so saving neither asks nor writes the old note back', () => {
@@ -64,6 +64,6 @@ describe('an open stage editor when the stage changes', () => {
     const ed: StepEd = { init: { d: '2026-10-08', n: 'นัดส่งใบเสนอราคา' }, note: 'นัดส่งใบเสนอราคา', date: TODAY };
     expect(stepTyped(ed, planned)).toBe(false);
     expect(stepTyped(ed, fields)).toBe(true);
-    expect(followStep(ed, { d: '2026-10-09', n: 'ใบเสนอราคา QT-A · 90,000 บาท' }, planned)).toEqual({ init: { d: '2026-10-09', n: 'ใบเสนอราคา QT-A · 90,000 บาท' }, note: 'ใบเสนอราคา QT-A · 90,000 บาท', date: TODAY });
+    expect(followStep(ed, { d: '2026-10-09', n: 'ใบเสนอราคา QT-A | 90,000 บาท' }, planned)).toEqual({ init: { d: '2026-10-09', n: 'ใบเสนอราคา QT-A | 90,000 บาท' }, note: 'ใบเสนอราคา QT-A | 90,000 บาท', date: TODAY });
   });
 });

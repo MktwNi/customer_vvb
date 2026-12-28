@@ -1,5 +1,5 @@
 /**
- * คอร์สอบรม · นำเข้าผู้สมัครจาก Excel (owner, Dec 2569: "รายชื่อเข้าระบบ อยากให้แนบ excel ได้ด้วย แนบเข้าไปแล้วขึ้นในระบบเลย").
+ * คอร์สอบรม | นำเข้าผู้สมัครจาก Excel (owner, Dec 2569: "รายชื่อเข้าระบบ อยากให้แนบ excel ได้ด้วย แนบเข้าไปแล้วขึ้นในระบบเลย").
  *
  * A list made elsewhere (the registration Google Form's responses, a sheet the team keeps): one attendee a row, the
  * first row with something like each column's name. Step by step, as the panel shows it:
@@ -100,7 +100,7 @@ export interface ImpRow {
   /** the row's number in the sheet, as Excel shows it */
   line: number;
   pre: string; name: string; phone: string; email: string; company: string; role: string; en: string;
-  /** ok: to register · dup: in the run already · twice: an earlier row of the file has the phone or e-mail · bad: cannot be */
+  /** ok: to register | dup: in the run already | twice: an earlier row of the file has the phone or e-mail | bad: cannot be */
   st: 'ok' | 'dup' | 'twice' | 'bad';
   /** why, for anything but a plain ok (an ok row may say what was left out) */
   why: string;
@@ -186,7 +186,7 @@ export function checkRows(rows: Omit<ImpRow, 'st' | 'why'>[], orders: Order[]): 
     const before = keys.map((k) => seen.get(k)).find((x) => x !== undefined);
     if (before !== undefined) return { ...r, st: 'twice', why: `ซ้ำกับแถว ${before}` };
     keys.forEach((k) => seen.set(k, r.line));
-    return { ...r, st: 'ok', why: notes.join(' · ') };
+    return { ...r, st: 'ok', why: notes.join(' | ') };
   });
 }
 

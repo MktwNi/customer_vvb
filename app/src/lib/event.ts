@@ -167,7 +167,7 @@ const AGENDA: Agenda[] = [
   { day: 1, time: '08:30', title: 'สแกน QR หน้าห้องเช็กอิน รับเอกสาร' },
   { day: 1, time: '09:00', title: 'หลักการและมาตรฐาน CFO (ISO 14064-1 แนวทาง อบก.)', who: 'วิทยากร 1' },
   { day: 1, time: '10:30', title: 'ขอบเขตองค์กรและการระบุแหล่งปล่อย', who: 'วิทยากร 1' },
-  { day: 1, time: '13:00', title: 'Workshop 1: เก็บข้อมูลกิจกรรม Scope 1 และ 2', who: 'วิทยากร 2 · กลุ่มโต๊ะ' },
+  { day: 1, time: '13:00', title: 'Workshop 1: เก็บข้อมูลกิจกรรม Scope 1 และ 2', who: 'วิทยากร 2 | กลุ่มโต๊ะ' },
   { day: 2, time: '09:00', title: 'Scope 3 และค่า Emission Factor', who: 'วิทยากร 2' },
   { day: 2, time: '13:00', title: 'Workshop 2: คำนวณและทำรายงาน', who: 'กลุ่มโต๊ะ' },
   { day: 2, time: '15:00', title: 'แบบทดสอบ 30 นาที และแบบประเมิน' },
@@ -235,7 +235,7 @@ export function sampleOrders(): Order[] {
   const p = (name: string, en: string, role: string, table: number | null, online = false): Attendee => ({ name, en, role, table, online });
   const yes = { course: true, news: true, sales: false };
   const list: Order[] = [
-    { id: 'o1', run: 'r5', payer: 'บริษัท ตัวอย่างพลาสติก จำกัด', juristic: true, gcc: 'GCC-000412', amount: 12000, pay: 'paid', src: 'Facebook แอด · EARLY5', consent: yes,
+    { id: 'o1', run: 'r5', payer: 'บริษัท ตัวอย่างพลาสติก จำกัด', juristic: true, gcc: 'GCC-000412', amount: 12000, pay: 'paid', src: 'Facebook แอด | EARLY5', consent: yes,
       people: [p('คุณตัวอย่าง หนึ่ง', 'Sample One', 'ผู้จัดการความยั่งยืน', 3), p('คุณตัวอย่าง สอง', 'Sample Two', 'วิศวกรสิ่งแวดล้อม', 5), p('คุณตัวอย่าง สาม', '', 'เจ้าหน้าที่ ESG', null)] },
     { id: 'o2', run: 'r5', payer: 'บริษัท ตัวอย่างอาหาร จำกัด (มหาชน)', juristic: true, gcc: 'GCC-000088', amount: 18000, pay: 'paid', src: 'LINE OA', consent: { course: true, news: true, sales: true },
       people: [p('คุณตัวอย่าง สี่', 'Sample Four', 'ผู้จัดการโรงงาน', 1), p('คุณตัวอย่าง ห้า', 'Sample Five', 'หัวหน้าแผนกพลังงาน', 2), p('คุณตัวอย่าง หก', 'Sample Six', 'เจ้าหน้าที่ความปลอดภัย', 4), p('คุณตัวอย่าง เจ็ด', 'Sample Seven', 'วิศวกร', 6), p('คุณตัวอย่าง แปด', '', 'นักวิเคราะห์', 7)] },
@@ -274,10 +274,10 @@ export interface PromoItem { lane: string; from: number; to: number; label: stri
 export const SAMPLE_PROMO: PromoItem[] = [
   { lane: 'วางแผน', from: -60, to: -45, label: 'ตั้งรุ่น หน้าสมัคร สมาคม', state: 'done' },
   { lane: 'Facebook / IG', from: -45, to: -36, label: 'Infographic', state: 'done' },
-  { lane: 'Facebook / IG', from: -35, to: -8, label: 'แอด Lead form · 12,000 บาท', state: 'doing' },
+  { lane: 'Facebook / IG', from: -35, to: -8, label: 'แอด Lead form | 12,000 บาท', state: 'doing' },
   { lane: 'Facebook / IG', from: -7, to: 0, label: 'Story', state: 'todo' },
   { lane: 'LinkedIn', from: -36, to: -31, label: 'วิทยากร', state: 'done' },
-  { lane: 'LinkedIn', from: -30, to: -7, label: 'แอดกลุ่ม ESG · 8,000 บาท', state: 'doing' },
+  { lane: 'LinkedIn', from: -30, to: -7, label: 'แอดกลุ่ม ESG | 8,000 บาท', state: 'doing' },
   { lane: 'LINE OA', from: -45, to: -45, label: 'เปิดตัว', state: 'done' },
   { lane: 'LINE OA', from: -21, to: -21, label: 'ปิด Early bird', state: 'todo' },
   { lane: 'LINE OA', from: -7, to: -7, label: 'Last call', state: 'todo' },
@@ -344,7 +344,7 @@ export const SAMPLE_ASSETS: Asset[] = [
 
 export interface Campaign { name: string; channel: string; span: string; budget: number; spent: number; clicks: number; reg: number; paid: number; state: 'doing' | 'done' }
 export const SAMPLE_CAMPAIGNS: Campaign[] = [
-  { name: 'Lead form · ผู้จัดการโรงงาน', channel: 'Facebook / IG', span: 'T-35 ถึง T-8', budget: 12000, spent: 9800, clicks: 1140, reg: 18, paid: 13, state: 'doing' },
+  { name: 'Lead form | ผู้จัดการโรงงาน', channel: 'Facebook / IG', span: 'T-35 ถึง T-8', budget: 12000, spent: 9800, clicks: 1140, reg: 18, paid: 13, state: 'doing' },
   { name: 'กลุ่ม ESG และความยั่งยืน', channel: 'LinkedIn', span: 'T-30 ถึง T-7', budget: 8000, spent: 5820, clicks: 210, reg: 7, paid: 6, state: 'doing' },
   { name: 'Broadcast ฐานเพื่อน', channel: 'LINE OA', span: '4 ครั้ง', budget: 1280, spent: 1280, clicks: 390, reg: 11, paid: 8, state: 'done' },
   { name: 'ลูกค้า CFO ใกล้หมดอายุ', channel: 'อีเมลและฝ่ายขาย', span: 'T-44', budget: 0, spent: 0, clicks: 212, reg: 7, paid: 4, state: 'done' },

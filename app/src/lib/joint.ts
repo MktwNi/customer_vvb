@@ -81,16 +81,16 @@ export function jointLabel(g: Pick<JointGroup, 'head' | 'qt'>) {
  * A joint quotation named as an item (owner, Oct 2569: "ควรเขียนชื่อองค์กรที่จ้างไว้ด้านบน แล้วเอาชื่อใบเสนอราคา
  * หรือเลขไว้ข้างล่าง"): `name` the organisation that hires and pays, on top, as a company's name is (its full
  * name: a row shortens it as it does any company's, salesUi shortName); `sub` the quotation under it:
- * "ใบเสนอราคาร่วม QT-2569-052 · CFP มจพ · 4 บริษัท · หมิว" (its number, its own name, its companies, its owner).
+ * "ใบเสนอราคาร่วม QT-2569-052 | CFP มจพ | 4 บริษัท | หมิว" (its number, its own name, its companies, its owner).
  * The table's band, the phone card, the ปิดงาน band, the panel's head and the closing dialog.
  */
 export function jointHead(s: SalesState, g: JointGroup) {
   const qt = jointQtWord(s, g), label = jointLabel(g);
-  return { name: g.head.client, qt, label, sub: [qt, label, `${g.members.length} บริษัท`, g.head.resp].filter(Boolean).join(' · ') };
+  return { name: g.head.client, qt, label, sub: [qt, label, `${g.members.length} บริษัท`, g.head.resp].filter(Boolean).join(' | ') };
 }
-/** The same on one line (a message, a control's label, the CSV): "มหาวิทยาลัย… · ใบเสนอราคาร่วม QT-2569-052";
+/** The same on one line (a message, a control's label, the CSV): "มหาวิทยาลัย… | ใบเสนอราคาร่วม QT-2569-052";
  *  `short`: the payer as a row names it (salesUi shortName). */
-export const jointLine = (s: SalesState, g: JointGroup, short = false) => `${short ? shortName(g.head.client) : g.head.client} · ${jointQtWord(s, g)}`;
+export const jointLine = (s: SalesState, g: JointGroup, short = false) => `${short ? shortName(g.head.client) : g.head.client} | ${jointQtWord(s, g)}`;
 
 /** A member's part as its row shows it: the amount of the quotation (null without a total), its % of the
  *  whole, and `auto` when nobody typed it (an equal split). A member that withdrew (NO) has none. */
@@ -115,7 +115,7 @@ export function shareOf(s: SalesState, d: Deal): (ShareView & { g: JointGroup })
 export const sharesWord = (g: JointGroup) => (g.members.every((x) => x.m.share == null && x.m.pct == null) ? 'แบ่งเท่ากัน' : 'กำหนดส่วนแบ่งเอง');
 const fmtN2 = (n: number) => String(Math.round(n * 100) / 100);
 /**
- * The parts as typed against the quotation total (the dialog's sum line, the panel's footer): "รวม 1,284,000 ·
+ * The parts as typed against the quotation total (the dialog's sum line, the panel's footer): "รวม 1,284,000 |
  * เท่ากับยอดใบเสนอราคา" when they fit (empty parts split what is left), else how far off; parts that do not
  * fit are scaled to it (jointWeights, apportion), so this warns, never blocks. Without a total yet: what an
  * empty part means, or how far typed % go over 100.
@@ -125,13 +125,13 @@ export function sharesCheck(ms: Pick<JointMember, 'share' | 'pct'>[], total: num
   const empty = ms.filter((m) => m.share == null && m.pct == null).length;
   if (!base) {
     const pcts = ms.reduce((a, m) => a + (m.share == null && m.pct != null ? m.pct : 0), 0);
-    if (!ms.some((m) => m.share != null) && pcts > 100) return { text: `รวม ${fmtN2(pcts)}% · เกิน 100% ระบบปรับตามสัดส่วน`, warn: true };
-    return { text: 'ยังไม่มียอดรวม · แบ่งตามสัดส่วน', warn: false };
+    if (!ms.some((m) => m.share != null) && pcts > 100) return { text: `รวม ${fmtN2(pcts)}% | เกิน 100% ระบบปรับตามสัดส่วน`, warn: true };
+    return { text: 'ยังไม่มียอดรวม | แบ่งตามสัดส่วน', warn: false };
   }
   const sum = ms.reduce((a, m) => a + (m.share != null ? m.share : m.pct != null ? (base * m.pct) / 100 : 0), 0);
   const diff = Math.round((sum - base) * 100) / 100;
-  if (Math.abs(diff) < 0.5 || (empty && diff < 0)) return { text: `รวม ${fmtMoney(base)} · เท่ากับยอดใบเสนอราคา`, warn: false };
-  return { text: `ส่วนแบ่งที่ใส่รวม ${fmtMoney(Math.round(sum)) || '0'} · ${diff < 0 ? 'น้อยกว่า' : 'มากกว่า'}ยอดใบเสนอราคา ${fmtMoney(Math.round(Math.abs(diff)))} · ระบบปรับตามสัดส่วน`, warn: true };
+  if (Math.abs(diff) < 0.5 || (empty && diff < 0)) return { text: `รวม ${fmtMoney(base)} | เท่ากับยอดใบเสนอราคา`, warn: false };
+  return { text: `ส่วนแบ่งที่ใส่รวม ${fmtMoney(Math.round(sum)) || '0'} | ${diff < 0 ? 'น้อยกว่า' : 'มากกว่า'}ยอดใบเสนอราคา ${fmtMoney(Math.round(Math.abs(diff)))} | ระบบปรับตามสัดส่วน`, warn: true };
 }
 /** A share typed in the picker: "321,000" baht, "25%" a %, '' none (an equal split); undefined = unreadable. */
 export function parseShare(v: string): { share: number | null; pct: number | null } | undefined {
@@ -196,16 +196,16 @@ export function rowFate(s: SalesState, d: Deal, hid = '', may?: (d: Deal) => boo
   return may && !may(d) ? 'locked' : 'reuse';
 }
 /**
- * A company's line in the dialog's list (mockup 10: "ใช้แถวเดิม · Event Exhibition · หมิว"): what joining does,
+ * A company's line in the dialog's list (mockup 10: "ใช้แถวเดิม | Event Exhibition | หมิว"): what joining does,
  * then the หมวด and the person its part is attributed to. A row reused keeps its own; a new row goes in the
  * joint quotation's หมวด (`section`), followed up by the person of the row it is made like (`like`), else
  * `resp` (who a new row of the registry company, or a name typed, gets: engine.addDeal).
  */
 export function pickLine(s: SalesState, p: Pick<JointPick, 'deal' | 'like'>, section: string, resp: string): string {
   const d = p.deal ? s.deals[p.deal] : undefined;
-  if (d && !p.like) return ['ใช้แถวเดิม', d.section || 'ไม่ระบุหมวด', d.resp].filter(Boolean).join(' · ');
+  if (d && !p.like) return ['ใช้แถวเดิม', d.section || 'ไม่ระบุหมวด', d.resp].filter(Boolean).join(' | ');
   const like = p.like ? s.deals[p.like] : undefined;
-  return ['เพิ่มแถวใหม่', section || 'ไม่ระบุหมวด', like ? like.resp : resp].filter(Boolean).join(' · ');
+  return ['เพิ่มแถวใหม่', section || 'ไม่ระบุหมวด', like ? like.resp : resp].filter(Boolean).join(' | ');
 }
 /** "รวมเป็นใบเสนอราคาร่วม" from a deal's quotation: a plain deal with a quotation and no other job of its own
  *  (no money received, plan, or closing: those stay with the deal; its quotation alone moves). */
@@ -318,11 +318,11 @@ export function bandPart(s: SalesState, b: Pick<Extract<JRow, { k: 'band' }>, 'g
  */
 export const viewCashLines = (s: SalesState, F: SalesFilterIn, today: string, deals = filterDeals(s, F, today)): CashLine[] => jointCashLines(s, deals, today, jointAttr(F));
 
-/** "ได้ 3 · ไม่ได้ 1" over the members' results; '' while none is known. */
+/** "ได้ 3 | ไม่ได้ 1" over the members' results; '' while none is known. */
 export function resultsWord(s: SalesState, g: JointGroup) {
   const rs = g.members.map((x) => dealResult(s, x.deal));
   const y = rs.filter((r) => r === 'YES').length, n = rs.filter((r) => r === 'NO').length;
-  return [y ? `ได้ ${y}` : '', n ? `ไม่ได้ ${n}` : ''].filter(Boolean).join(' · ');
+  return [y ? `ได้ ${y}` : '', n ? `ไม่ได้ ${n}` : ''].filter(Boolean).join(' | ');
 }
 /** "ปิดแล้ว 1 จาก 4" when the group is partly closed (some members closed, or the header and its members
  *  apart); '' when all are open or all closed. */
@@ -378,18 +378,18 @@ export function closeSummary(s: SalesState, g: JointGroup, today: string) {
   const pay =
     r === 'NO' ? `${payer} ตอบว่าไม่ได้งาน`
     : r !== 'YES' ? `ยังไม่มีผลจาก ${payer}`
-    : P ? (ps.left.length ? `รับจาก ${payer} ${P.paidN} จาก ${P.n} งวด · ค้าง ${fmtMoney(P.left)} บาท` : `รับจาก ${payer} ครบ ${P.n} จาก ${P.n} งวด · ${fmtMoney(P.got)} บาท`)
+    : P ? (ps.left.length ? `รับจาก ${payer} ${P.paidN} จาก ${P.n} งวด | ค้าง ${fmtMoney(P.left)} บาท` : `รับจาก ${payer} ครบ ${P.n} จาก ${P.n} งวด | ${fmtMoney(P.got)} บาท`)
     : m.actual != null ? `รับจาก ${payer} ${fmtMoney(m.actual)} บาท` : `ยังไม่มีแผนชำระของ ${payer}`;
   return { rows, total: m.forecast, pay, fill: f.r, worked, n: g.members.filter((x) => x.deal.jobStatus === 'open').length + (g.head.jobStatus === 'open' ? 1 : 0), open: g.members.filter((x) => x.deal.jobStatus === 'open').length };
 }
 
-/** The line a member's panel opens with: "อยู่ในใบเสนอราคาร่วม QT-… (มจพ) · ร่วมกับอีก 3 บริษัท · ส่วนแบ่ง 321,000 (25%)". */
+/** The line a member's panel opens with: "อยู่ในใบเสนอราคาร่วม QT-… (มจพ) | ร่วมกับอีก 3 บริษัท | ส่วนแบ่ง 321,000 (25%)". */
 export function memberLine(s: SalesState, d: Deal, money: boolean) {
   const v = shareOf(s, d);
   if (!v) return '';
   const no = jointNo(s, v.g);
   const share = !money ? '' : v.out ? 'ถอนตัวแล้ว ไม่มีส่วนแบ่ง' : v.amt != null ? `ส่วนแบ่ง ${fmtMoney(v.amt)} (${v.pct}%)` : `ส่วนแบ่ง ${v.pct}%`;
-  return [`อยู่ในใบเสนอราคาร่วม${no ? ' ' + no : ''} (${payerShort(v.g)})`, `ร่วมกับอีก ${v.g.members.length - 1} บริษัท`, share].filter(Boolean).join(' · ');
+  return [`อยู่ในใบเสนอราคาร่วม${no ? ' ' + no : ''} (${payerShort(v.g)})`, `ร่วมกับอีก ${v.g.members.length - 1} บริษัท`, share].filter(Boolean).join(' | ');
 }
 /** A deal's money in words where it is listed among a person's or company's deals (People): a joint
  *  quotation's member its part ("ส่วนแบ่ง 321,000 ใน QT ร่วม"; its own typed figures count nowhere), any other

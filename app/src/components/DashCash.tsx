@@ -31,7 +31,7 @@ export function payField(lines: CashLine[], r: Range, rangeWords: string, undate
     note: undated.amt ? `ยังไม่กำหนดวันรับ ${m0(undated.amt)} บาท (${fmtN(undated.deals)} งาน) แยกไว้ ไม่นับในช่วงใด` : undefined,
     sum: (d: FVal | null) => {
       const p = (d?.v[0] || '') as PayF;
-      return <>เหลือ <b>{fmtN(count(p))}</b> ราย{p ? <> · <b>{m0(payIn(lines, p, r).amt)}</b> บาท</> : null}</>;
+      return <>เหลือ <b>{fmtN(count(p))}</b> ราย{p ? <> | <b>{m0(payIn(lines, p, r).amt)}</b> บาท</> : null}</>;
     },
   };
 }

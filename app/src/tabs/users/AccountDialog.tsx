@@ -98,7 +98,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
   };
   const roleNoWrite = role !== u.role && !hasWrite(closeNeeds(r.c));
   return (
-    <Modal title={`แก้ไขบัญชี · ${u.name}`} onClose={busy ? () => {} : onClose} width={600}>
+    <Modal title={`แก้ไขบัญชี | ${u.name}`} onClose={busy ? () => {} : onClose} width={600}>
       <form className="rl-form" onSubmit={submit} noValidate aria-busy={busy || undefined}>
         <div className="auth-field">
           <label htmlFor={ids + 'n'}>ชื่อที่แสดง</label>
@@ -107,7 +107,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
           ) : (
             <div id={ids + 'n'} className="rl-ro-box">{u.name}</div>
           )}
-          <span className="auth-hint">@{u.u} · แก้ชื่อได้เฉพาะก่อนเข้าสู่ระบบครั้งแรก{nameOk ? '' : ' เพราะชื่อนี้อยู่ในข้อมูลแล้ว'}</span>
+          <span className="auth-hint">@{u.u} | แก้ชื่อได้เฉพาะก่อนเข้าสู่ระบบครั้งแรก{nameOk ? '' : ' เพราะชื่อนี้อยู่ในข้อมูลแล้ว'}</span>
         </div>
         <div className="us-2">
           <div className="auth-field">
@@ -135,7 +135,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
             )}
             <span className="auth-hint">
               {!units.length
-                ? 'ใช้แบ่งยอดและค่าคอมมิชชั่นตามหน่วยงาน · ตั้งหน่วยงานได้ที่ Sales Tracker ปุ่มเพิ่มเติม (สามจุด) แล้วเลือก “หน่วยงานและค่าคอมมิชชั่น”'
+                ? 'ใช้แบ่งยอดและค่าคอมมิชชั่นตามหน่วยงาน | ตั้งหน่วยงานได้ที่ Sales Tracker ปุ่มเพิ่มเติม (สามจุด) แล้วเลือก “หน่วยงานและค่าคอมมิชชั่น”'
                 : canUnit
                   ? `งานที่ ${u.name} รับผิดชอบนับให้หน่วยงานนี้ 100% ถ้าไม่ได้แบ่งสัดส่วนไว้`
                   : 'เปลี่ยนได้เฉพาะบทบาทที่มีสิทธิ์ ตั้งค่าหน่วยงานและอัตราคอมมิชชั่น'}
@@ -146,7 +146,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
           <span className="rl-lbl" id={ids + 'r'} style={{ margin: 0 }}>บทบาท</span>
           <Select label="บทบาท" labelledBy={ids + 'r'} value={role} onChange={(v) => setRole(v)} disabled={!!guard} search={false} options={dir.roles.map((x) => ({ v: x.id, label: x.n }))} />
           <span className="auth-hint">
-            {guard || roleLine(r)} · <button type="button" className="lnk" style={{ fontSize: 12 }} onClick={() => onRoles(role)}>ดูสิทธิ์ทั้งหมด</button>
+            {guard || roleLine(r)} | <button type="button" className="lnk" style={{ fontSize: 12 }} onClick={() => onRoles(role)}>ดูสิทธิ์ทั้งหมด</button>
           </span>
           {roleNoWrite && <span className="auth-hint">รายการที่ {u.name} แก้ไว้แต่ยังไม่ถึงทีมจะส่งไม่ได้</span>}
         </div>
@@ -157,7 +157,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
               {tmpRole && (
                 <div className={'rl-extra rl-extra-r' + (drop.includes('role') ? ' gone' : '')}>
                   <span>
-                    <span>บทบาทชั่วคราว {roleOf(dir.roles, tmpRole.id).n}{tmpRole.until ? ` · ถึง ${isoTh(tmpRole.until)}` : ''}</span>
+                    <span>บทบาทชั่วคราว {roleOf(dir.roles, tmpRole.id).n}{tmpRole.until ? ` | ถึง ${isoTh(tmpRole.until)}` : ''}</span>
                     <small>{tmpRole.by ? `อนุมัติโดย ${userName(dir, tmpRole.by)}` : ''}{tmpRole.at ? ` เมื่อ ${stampTh(tmpRole.at)}` : ''}</small>
                   </span>
                   <button type="button" className="quiet" onClick={() => setDrop((d) => (d.includes('role') ? d.filter((x) => x !== 'role') : [...d, 'role']))}>{drop.includes('role') ? 'คงไว้' : 'เอาออก'}</button>
@@ -166,7 +166,7 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
               {extras.map((x) => (
                 <div key={x.k} className={'rl-extra rl-extra-r' + (drop.includes(x.k) ? ' gone' : '')}>
                   <span>
-                    <span>{CAP[x.k as CapId]?.label || x.k}{x.until ? ` · ถึง ${isoTh(x.until)}` : ''}</span>
+                    <span>{CAP[x.k as CapId]?.label || x.k}{x.until ? ` | ถึง ${isoTh(x.until)}` : ''}</span>
                     <small>{x.by ? `ให้โดย ${userName(dir, x.by)}` : ''}{x.at ? ` เมื่อ ${stampTh(x.at)}` : ''}</small>
                   </span>
                   <button type="button" className="quiet" onClick={() => setDrop((d) => (d.includes(x.k) ? d.filter((y) => y !== x.k) : [...d, x.k]))}>{drop.includes(x.k) ? 'คงไว้' : 'เอาออก'}</button>
@@ -175,8 +175,8 @@ export function AccountDialog({ u, dir, self, guard, onClose, onSaved, onRoles, 
               {add.map((x) => (
                 <div key={'n' + x.k} className="rl-extra rl-extra-r">
                   <span>
-                    <span>{CAP[x.k as CapId].label}{x.until ? ` · ถึง ${isoTh(x.until)}` : ''}</span>
-                    <small>ให้ใหม่ · มีผลเมื่อกดบันทึก</small>
+                    <span>{CAP[x.k as CapId].label}{x.until ? ` | ถึง ${isoTh(x.until)}` : ''}</span>
+                    <small>ให้ใหม่ | มีผลเมื่อกดบันทึก</small>
                   </span>
                   <button type="button" className="quiet" onClick={() => setAdd((a) => a.filter((y) => y.k !== x.k))}>เอาออก</button>
                 </div>

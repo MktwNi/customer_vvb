@@ -97,7 +97,7 @@ export function HelpVideos({ ok, overlay }: HelpVideosProps) {
             <div className="hpv-what">
               <span className="hpv-meta">
                 บทที่ {cur.n}
-                {seen.includes(cur.n) ? ' · ดูแล้ว' : ''}
+                {seen.includes(cur.n) ? ' | ดูแล้ว' : ''}
               </span>
               <h3 className="hpv-t">{cur.title}</h3>
               <p className="hpv-c">{cur.covers}</p>
@@ -122,7 +122,7 @@ export function HelpVideos({ ok, overlay }: HelpVideosProps) {
         <div className="card hpv-list" role="navigation" aria-label="รายการวิดีโอสอน">
           <div className="hpv-sum">
             <span className="hpv-sum-t">
-              {list.length} บท · ราว {tutMinutes(list)} นาที
+              {list.length} บท | ราว {tutMinutes(list)} นาที
             </span>
             <span className="hpv-prog">
               ดูแล้ว {nSeen}/{list.length}
