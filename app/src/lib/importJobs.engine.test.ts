@@ -280,6 +280,10 @@ describe('what is already here', () => {
     expect(await A.importTracker(file(under(THREE, 'งานสัมมนา')), Y)).toMatchObject({ deals: 1, skipped: 2 });
     await settle(A, B);
     for (const e of [A, B]) expect(e.sales.cfg.sections).toEqual([...was, 'งานสัมมนา']);
+    // (nor does it come back once its jobs are deleted)
+    [ONE, TWO].forEach((c) => A.deleteDeal(of(A, c)[0].id));
+    expect(await A.importTracker(file(), Y)).toMatchObject({ deals: 0, skipped: 2 });
+    expect(A.sales.cfg.sections).toEqual([...was, 'งานสัมมนา']);
   });
   it('the old tracker\'s own lists come in whole with its first rows; after that only what a new row uses', async () => {
     const [A] = await team();
@@ -299,6 +303,16 @@ describe('what is already here', () => {
     // and taking that import back takes them off again
     A.undoImport(r.batch);
     expect(added()).toEqual([[], [], [], []]);
+  });
+  it('a หมวด, SOURCE or stage typed with blanks round it, or too long, is one name: the lists and the job hold it, and an undo takes it out', async () => {
+    const [A] = await team();
+    const was = structuredClone(A.sales.cfg), long = 'ส'.repeat(210);
+    const file = Object.assign(new Blob([JSON.stringify({ sources: [long], rows: [{ type: 'section', name: ' งานสัมมนา ' }, { type: 'client', client: ONE, service: ['CFO'], progress: { ' PAY3 ': { d: '2026-09-01', n: '' }, ' VISIT ': { d: '2026-09-02', n: '' } } }] })]), { name: 'backup.json' }) as File;
+    const r = await A.importTracker(file, Y), d = of(A, ONE)[0];
+    expect(A.sales.cfg).toEqual({ ...was, sections: [...was.sections, 'งานสัมมนา'], sources: [...was.sources, long.slice(0, 200)], stages: [...was.stages, 'VISIT'] });
+    expect([d.section, A.sales.steps[`${d.id}/PAY3`]?.d, A.sales.steps[`${d.id}/VISIT`]?.d]).toEqual(['งานสัมมนา', '2026-09-01', '2026-09-02']);
+    A.undoImport(r.batch);
+    expect(A.sales.cfg).toEqual(was);
   });
 });
 

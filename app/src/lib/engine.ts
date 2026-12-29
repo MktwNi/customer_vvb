@@ -6159,8 +6159,9 @@ export class GccEngine {
         const has = [...(t.cfg[k] || []).filter((x) => !again || used.includes(x)), ...(k === 'sections' || k === 'stages' ? used : [])];
         const extra = [...new Set(has)].filter((x) => x && !S.cfg[k].includes(x) && !(k === 'stages' && coveredStage(x)));
         if (!extra.length) return;
-        this.setSalesList(k, [...S.cfg[k], ...extra]);
-        (listsAdded[k] || (listsAdded[k] = [])).push(...extra.filter((x) => S.cfg[k].includes(x)));
+        const was = S.cfg[k];
+        this.setSalesList(k, [...was, ...extra]);
+        (listsAdded[k] || (listsAdded[k] = [])).push(...S.cfg[k].filter((x) => !was.includes(x)));
       });
       let added = 0, planned = 0, more = 0, lost = 0;
       rows.forEach((r, i) => {
