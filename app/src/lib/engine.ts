@@ -1603,7 +1603,7 @@ export class GccEngine {
   }
   /** `can` for a deal: whether this account is one of its ผู้รับผิดชอบ decides an `own` scope. */
   canDeal(cap: CapId, d: People | null | undefined) {
-    return capCan(this.myCaps(), cap, d ? this.ownJob(d) : undefined);
+    return this.can(cap, d ? (this.ownJob(d) ? this.me() : '') : undefined);
   }
   /** Is this job the account's own, for a right limited to its own work? It is for everyone who looks after it
    *  (lib/owners.ts), on a team script that knows ผู้ดูแลรอง (hello `co`); one from before them has the ผู้ดูแลหลัก
