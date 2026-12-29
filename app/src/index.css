@@ -757,6 +757,8 @@ button.kpi{cursor:pointer}
   /* ---- the hero KPI card (first card of a KPI row only) */
   --hero:linear-gradient(135deg,#1745B8 0%,#1F5BD8 100%);
   --on-hero-2:#E3EAFB;
+  /* the dark blue of the money pages: the big card of การเงินรวม › ภาพรวม, and on Cashflow the job picked (owner, 29 Dec 2569) */
+  --deep:radial-gradient(120% 130% at 100% 0,#2450B4,transparent 60%),linear-gradient(140deg,#0B1D52,#143891 74%);
 
   /* ---- type: nine sizes (--fs-group: only the name of a list's group), two weights (600 only on that name, its sums and .co-name) */
   --fs-meta:12px; --fs-sec:13px; --fs-body:14px; --fs-card:16px;
