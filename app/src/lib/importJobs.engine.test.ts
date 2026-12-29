@@ -386,6 +386,48 @@ describe('undo, two people, rights', () => {
   });
 });
 
+describe('who looks after a job a file brings', () => {
+  const PEOPLE = ['ลูกค้า', 'FORECAST', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง'], FOUR = 'บริษัท ตัวอย่างสี่ จำกัด';
+  const who = (e: GccEngine, client: string) => of(e, client).map((d) => [d.resp, d.co]);
+  it('one ผู้ดูแลหลัก and the ผู้ดูแลรอง of its row, each once, the same for the whole team', async () => {
+    const [A, B] = await team();
+    await A.importTracker(csv([[ONE, '', 'สมชาย', 'มาลี, สมชาย, วิชัย'], [TWO, '', 'สมชาย, มาลี', 'มาลี, วิชัย'], [THREE, '', '', 'มาลี, วิชัย'], [FOUR, '', 'สมชาย', '']], PEOPLE), Y);
+    await settle(A, B);
+    // (nobody in the ผู้ดูแลหลัก's cell: the first of the others is the main one, as everywhere in the app)
+    for (const e of [A, B]) expect([ONE, TWO, THREE, FOUR].map((c) => who(e, c))).toEqual([[['สมชาย', ['มาลี', 'วิชัย']]], [['สมชาย', ['มาลี', 'วิชัย']]], [['มาลี', ['วิชัย']]], [['สมชาย', undefined]]]);
+  });
+  it('a job that is here keeps its own people, whatever the file says', async () => {
+    const [A] = await team();
+    await A.importTracker(csv([[ONE, '1,000', 'สมชาย', 'มาลี'], [TWO, '1,000', 'สมชาย', '']], PEOPLE), Y);
+    A.updateDeal(of(A, ONE)[0].id, { resp: 'วิชัย', co: [] });
+    const f = () => csv([[ONE, '1,000', 'สมชาย', 'มาลี'], [TWO, '1,000', 'มานะ', 'มาลี']], PEOPLE);
+    expect(await view(A, f(), { fill: true })).toMatchObject({ add: 0, here: 2, shared: 0 });
+    await A.importTracker(f(), Y, { fill: true });
+    expect([who(A, ONE), who(A, TWO)]).toEqual([[['วิชัย', undefined]], [['สมชาย', undefined]]]);
+  });
+  it('how many jobs come with ผู้ดูแลรอง is said before the import: a cell of several names counts too', async () => {
+    const [A] = await team();
+    const f = csv([[ONE, '', 'สมชาย', 'มาลี, วิชัย'], [TWO, '', 'สมชาย, มาลี', ''], [THREE, '', '', 'มาลี'], [FOUR, '', 'สมชาย', 'สมชาย']], PEOPLE);
+    expect(await view(A, f)).toMatchObject({ add: 4, shared: 2 });
+  });
+  it('the file the app exports has that column too, and is still no file to import', async () => {
+    const [A] = await team();
+    await A.importTracker(csv([[ONE, '1,000', 'สมชาย', 'มาลี']], PEOPLE), Y);
+    const out = A.salesCsv(Object.values(A.sales.deals));
+    expect(out).toContain('ผู้ดูแลรอง');
+    await expect(openTrackerFile(Object.assign(new Blob([out]), { name: 'Sales_Tracker_2569.csv' }) as File)).rejects.toThrow('ไฟล์ที่ส่งออกจากระบบนี้');
+  });
+  it('an account that sets the payment plans of its own jobs sets those of a job it is a ผู้ดูแลรอง of', async () => {
+    const [A] = await team(), H = [...PEOPLE, 'งวด 1 ยอดตามแผน'];
+    expect(A.coReady).toBe(true);
+    may(A, { 'view.sales': 'all', 'view.money': 'all', 'set.data': 'all', 'edit.deal': 'all', 'edit.pay': 'own' });
+    const f = () => csv([[ONE, '1,000', 'สมชาย', 'เอ', '1,000'], [TWO, '1,000', 'สมชาย', 'มาลี', '1,000']], H);
+    expect(await view(A, f())).toMatchObject({ add: 2, plans: 1, noPay: 1 });
+    await A.importTracker(f(), Y);
+    expect([ONE, TWO].map((c) => lines(A, of(A, c)[0]).length)).toEqual([1, 0]);
+  });
+});
+
 describe('what the page shows before the import', () => {
   it('is what the import then does: jobs, installments, received, owed, late, without a date, waiting for a YES', async () => {
     const [A] = await team();

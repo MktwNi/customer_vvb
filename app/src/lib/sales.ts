@@ -30,7 +30,7 @@ export * from './steps';
 import { SAVED_SEP, shown } from './sep';
 import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
-import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, tidyPeople } from './owners';
+import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, splitNames, tidyPeople } from './owners';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -2665,6 +2665,8 @@ export function htmlToText(s: unknown): string {
 export interface TrackerClient {
   section: string; client: string; contactName: string; phone: string; email: string; resp: string; referral: string;
   contactDate: string; jobStatus: 'open' | 'closed'; closedDate: string; forecast: number | null; actual: number | null;
+  /** the ผู้ดูแลรอง the row names, beside `resp` (which may hold several names too: lib/owners.ts) */
+  co?: string[];
   /** the amount text as typed, when the number above doesn't say all of it ("50,000-80,000") */
   forecastText: string; actualText: string;
   source: string[]; service: string[]; progress: Record<string, DealStep>;
@@ -2801,13 +2803,13 @@ function clientOf(r: Record<string, unknown>, section: string, monthFirst: boole
   const has = (k: string) => r[k] != null && String(r[k]).trim() !== '';
   // rows from before the old tracker split "contact" into name / phone / e-mail
   const pc = !has('contactName') && !has('phone') && !has('email') && has('contact') ? parseContact(r.contact) : null;
-  const fc = looseMoney(r.forecast), ac = looseMoney(r.actual);
+  const fc = looseMoney(r.forecast), ac = looseMoney(r.actual), co = splitNames(String(r.co ?? ''));
   return {
     section, client: String(r.client || '').trim(), contactName: pc ? pc.name : String(r.contactName || '').trim(), phone: fixPhone(pc ? pc.phone : r.phone),
     email: (pc ? pc.email : String(r.email || '')).trim(), resp: String(r.resp || '').trim(), referral: String(r.referral || '').trim(), contactDate: dateOf(r.contactDate, monthFirst),
     jobStatus: r.jobStatus === 'closed' ? 'closed' : 'open', closedDate: dateOf(r.closedDate, monthFirst),
     forecast: fc.value, actual: ac.value, forecastText: fc.exact ? '' : String(r.forecast).trim(), actualText: ac.exact ? '' : String(r.actual).trim(),
-    source: list(r.source), service: list(r.service), progress: progressOf(r.progress), src: r,
+    source: list(r.source), service: list(r.service), progress: progressOf(r.progress), src: r, ...(co.length ? { co } : {}),
   };
 }
 export const NO_NAME = '(ไม่มีชื่อ)';
@@ -2817,7 +2819,7 @@ export const NO_NAME = '(ไม่มีชื่อ)';
  *  and SOURCE don't count: the old tracker fills them in on every new row. */
 function kept(c: TrackerClient, clientRow: boolean): TrackerClient | null {
   if (c.client || c.contactName) return c;
-  const typed = c.phone || c.email || c.resp || c.referral || c.forecast != null || c.actual != null || c.forecastText || c.actualText ||
+  const typed = c.phone || c.email || c.resp || c.co || c.referral || c.forecast != null || c.actual != null || c.forecastText || c.actualText ||
     c.jobStatus === 'closed' || c.closedDate || c.service.length || Object.keys(c.progress).length;
   return clientRow && typed ? { ...c, client: NO_NAME } : null;
 }

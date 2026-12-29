@@ -102,7 +102,7 @@ export function payColumn(h: string): { n: number; k: PayKind } | null {
 const payColumns = (head: string[]) =>
   head.flatMap((h, i) => (payColumn(h) ? [{ i, ...payColumn(h)! }] : [])).filter((p, j, all) => all.findIndex((x) => x.n === p.n && x.k === p.k) === j);
 
-type Field = 'no' | 'year' | 'section' | 'client' | 'contact' | 'phone' | 'email' | 'resp' | 'referral' | 'contactDate' | 'jobStatus' | 'closedDate' | 'source' | 'service' | 'forecast' | 'actual' | 'result' | 'resultDate';
+type Field = 'no' | 'year' | 'section' | 'client' | 'contact' | 'phone' | 'email' | 'resp' | 'co' | 'referral' | 'contactDate' | 'jobStatus' | 'closedDate' | 'source' | 'service' | 'forecast' | 'actual' | 'result' | 'resultDate';
 /** A table's columns by their headers: the old tracker's, this app's, and the plain words for them. */
 const FIELDS: [Field, RegExp][] = [
   ['no', /^(no\.?|ลำดับ(ที่)?|ที่|#)$/],
@@ -112,7 +112,8 @@ const FIELDS: [Field, RegExp][] = [
   ['contact', /^(contact( person| name)?|(ชื่อ)?ผู้ติดต่อ|ผู้ประสานงาน)$/],
   ['phone', /^(phone|tel\.?|mobile|เบอร์(โทร)?(ศัพท์)?(ติดต่อ)?|เบอร์มือถือ|โทร(ศัพท์)?|มือถือ)$/],
   ['email', /^(e-?mail|อีเมล์?)$/],
-  ['resp', /^(responsible|resp|ผู้รับผิดชอบ|ผู้ดูแล(หลัก)?)$/],
+  ['resp', /^(responsible|resp|ผู้(รับผิดชอบ|ดูแล)(หลัก)?)$/],
+  ['co', /^(ผู้(รับผิดชอบ|ดูแล)(รอง|ร่วม)|co[ -]?owners?)$/],
   ['referral', /^(referral|ผู้แนะนำ)$/],
   ['contactDate', /^(วันที่ติดต่อ|contact date)$/],
   ['jobStatus', /^(สถานะงาน|job status)$/],
@@ -252,7 +253,7 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
     mf = monthFirstOf(t.rows.flatMap((r) => [...F, ...c.pay.filter((p) => p.k === 'due' || p.k === 'rcv').map((p) => p.i)].map((i) => (i != null && i >= 0 ? r[i] : ''))));
     out.plans = c.pay.some((p) => p.k === 'amt' || p.k === 'due') || t.head.includes('paymentSchedule');
     dayCols = c.pay.some((p) => p.k === 'rcv' || p.k === 'cell');
-    const rows = t.kind === 'sheet' ? t.rows.map((r) => sheetRow(r, c.pay)) : tableRows(c);
+    const rows = t.kind === 'sheet' ? t.rows.map((r) => sheetRow(r, c)) : tableRows(c);
     rows.forEach((r) => {
       const typed = clean(r.year), y = yearOf(typed);
       if (typed && !y) more.get(r)!.warn.push(`ปีเขียนว่า "${typed}" ใส่ไว้ที่ปี ${year}`);
@@ -268,7 +269,7 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
   /** A row of the tracker with its text tidied, and what withPays needs beside it. */
   function tidy(r: Record<string, unknown>, pays: RawPay[], x: Partial<RowMore> = {}): Record<string, unknown> {
     const text = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && k !== 'progress' && k !== 'paymentSchedule' && k !== 'config' ? clean(v) : v]));
-    const row = { ...text, client: clean(r.client).replace(/\s+/g, ' '), contactDate: dateOf(clean(r.contactDate), mf), closedDate: dateOf(clean(r.closedDate), mf) };
+    const row = { ...text, client: clean(r.client).replace(/\s+/g, ' '), resp: peopleOf(r.resp), co: peopleOf(r.co), contactDate: dateOf(clean(r.contactDate), mf), closedDate: dateOf(clean(r.closedDate), mf) };
     more.set(row, { warn: [], ...x, pays, raw: { client: String(r.client ?? '').trim(), contactName: String(r.contactName ?? '').trim() } });
     return row;
   }
@@ -277,10 +278,10 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
     const over = /\.csv$/i.test(t.name) ? r.slice(t.head.length).map(clean).filter(Boolean) : [];
     return over.length ? [`แถวนี้มีช่องเกินหัวตาราง (${over.map((x) => `"${x}"`).join(' ')}) ตัวเลขอาจเลื่อนช่อง`] : [];
   }
-  function sheetRow(r: string[], cols: Cols['pay']) {
+  function sheetRow(r: string[], c: Cols) {
     // (of a column that comes twice the first)
     const o: Record<string, unknown> = Object.fromEntries(t.head.map((h, i) => [h, r[i] ?? '']).reverse()), own = scheduleOf(o);
-    return tidy(o, merged(own.pays, cellsOf(r, cols)), { dates: own.dates, warn: [...wide(r), ...own.warn] });
+    return tidy({ ...o, co: r[c.f.co ?? -1] }, merged(own.pays, cellsOf(r, c.pay)), { dates: own.dates, warn: [...wide(r), ...own.warn] });
   }
   function tableRows(c: Cols) {
     const rows: Record<string, unknown>[] = [], cell = (r: string[], i?: number) => (i == null ? '' : clean(r[i]));
@@ -297,6 +298,12 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
       if (word || (isSum && (name ? SUM_OF.test(name) : !v('contact')))) {
         totals.push(word || name || v('forecast'));
         sums.part = { n: 0, sum: 0 };
+        continue;
+      }
+      // a name alone in the column of the ผู้ดูแลรอง is one more of the job over it (people give each a row of its own)
+      if (filled.length === 1 && filled[0] === c.f.co) {
+        const job = rows[rows.length - 1];
+        if (job) job.co = [job.co, peopleOf(v('co'))].filter(Boolean).join(',');
         continue;
       }
       // a row of one cell, neither the client's nor an amount, is the heading of the rows under it: "=== Retention ==="
@@ -330,7 +337,7 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
       rows.push(
         tidy(
           {
-            year: v('year'), section: v('section') || section, client: bare ? NO_NAME : c.f.client == null ? '' : r[c.f.client] ?? '', contactName: one.name, phone: one.phone, email: one.email, resp: v('resp'), referral: v('referral'),
+            year: v('year'), section: v('section') || section, client: bare ? NO_NAME : c.f.client == null ? '' : r[c.f.client] ?? '', contactName: one.name, phone: one.phone, email: one.email, resp: v('resp'), co: v('co'), referral: v('referral'),
             contactDate: day('contactDate'), jobStatus: closed ? 'closed' : 'open', closedDate: closed ? ended : '', forecast: v('forecast'), actual: v('actual'),
             source: [...new Set([...items(v('source'), srcs), ...ticks('source')])], service: [...new Set([...items(v('service'), svcs), ...ticks('service')])], progress,
           },
@@ -368,6 +375,8 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
 /** The words of a row that sums up the ones over it; and how such a row may begin ("รวม TGO"), which only its amount tells
  *  from a client's name. */
 const SUM = /^(?:(?:ยอด|ผล)?รวม(?:ทั้งหมด|ทั้งสิ้น|เงิน|ยอด|สุทธิ)?|(?:grand |sub ?)?total|sum)\s*:?$/i, SUM_OF = /^(?:(?:ยอด|ผล)?รวม|(?:grand |sub ?)?total|sum)/i;
+/** A cell of people, for lib/owners.ts to take apart: "|" parts two names as "," does; "-" and "ไม่มี" are nobody. */
+const peopleOf = (v: unknown) => clean(v).replace(/\|/g, ',').replace(/(^|[,;\r\n])[ \t]*(?:[-–—]+|ไม่มี)[ \t]*(?=[,;\r\n]|$)/g, '$1');
 /** A day typed for an installment as yyyy-mm-dd; '' when it is none, or not of this century (a slip of the keyboard). */
 const dayOf = (s: string, monthFirst: boolean) => {
   const d = none(s) ? '' : dateOf(clean(s), monthFirst);
@@ -422,8 +431,11 @@ const merged = (a: RawPay[], b: RawPay[]): RawPay[] =>
     const p = a.find((x) => x.n === n) || noPay(n), q = b.find((x) => x.n === n) || noPay(n), other = !!p.got && !!q.got && amountOf(p.got) !== amountOf(q.got);
     return { n, amt: p.amt || q.amt, due: p.due || q.due, got: p.got || q.got, rcv: p.rcv || (other ? '' : q.rcv), step: p.step || q.step };
   });
-/** The Google Sheet's own columns are read by parseTrackerSheet; beside them only installments. */
-const sheetCols = (head: string[]): Cols => ({ f: {}, stage: [], tick: [], pay: payColumns(head) });
+/** The Google Sheet's own columns are read by parseTrackerSheet; beside them only installments and the ผู้ดูแลรอง. */
+function sheetCols(head: string[]): Cols {
+  const co = head.findIndex((h) => fieldOf(h) === 'co');
+  return { f: co < 0 ? {} : { co }, stage: [], tick: [], pay: payColumns(head) };
+}
 const SHEET_COLS = [...SHEET_ONLY, 'year', 'section', 'client', 'contact', 'phone', 'email', 'resp', 'referral', 'forecast', 'actual', 'source', 'service', 'id', 'no', 'order', 'updatedAt'];
 /** The columns that hold something and are not read (of two with one name the second). */
 function unreadOf(t: TrackerFile, c: Cols): string[] {
@@ -639,7 +651,7 @@ function readPays(raw: RawPay[], x: PayCtx): PaysRead {
 
 export const FORM_NAME = 'แบบฟอร์มนำเข้างานขาย.xlsx';
 const PAY_HEADS = ['ยอดตามแผน', 'ครบกำหนด', 'ยอดที่รับแล้ว', 'วันที่รับ'];
-const FORM_HEAD = ['หมวด', 'ลูกค้า', 'ผู้ติดต่อ', 'เบอร์โทร', 'อีเมล', 'ผู้รับผิดชอบ', 'SOURCE', 'บริการ', 'วันที่ติดต่อ', 'FORECAST', 'ผล', 'วันที่ทราบผล'];
+const FORM_HEAD = ['หมวด', 'ลูกค้า', 'ผู้ติดต่อ', 'เบอร์โทร', 'อีเมล', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง', 'SOURCE', 'บริการ', 'วันที่ติดต่อ', 'FORECAST', 'ผล', 'วันที่ทราบผล'];
 /** What the columns of an installment take. `p`: what stands before its number in this file's columns ("งวด ", "PAY"),
  *  `next`: the first one it has no columns of, `got`: it has those of what came in. */
 const payHelp = (p: string, next: number, got: boolean): XCell[][] => [
@@ -655,11 +667,13 @@ const payHelp = (p: string, next: number, got: boolean): XCell[][] => [
 export function formSheets(): XSheet[] {
   const pays = [1, 2, 3].flatMap((n) => PAY_HEADS.map((h) => `งวด ${n} ${h}`));
   return [
-    { name: 'งานขาย', head: [...FORM_HEAD, ...pays], rows: [], widths: [16, 34, 20, 16, 26, 16, 16, 16, 14, 14, 10, 14, ...pays.map((h) => Math.max(14, h.length + 2))] },
+    { name: 'งานขาย', head: [...FORM_HEAD, ...pays], rows: [], widths: [16, 34, 20, 16, 26, 16, 22, 16, 16, 14, 14, 10, 14, ...pays.map((h) => Math.max(14, h.length + 2))] },
     {
       name: 'คำอธิบาย', head: ['คอลัมน์', 'ใส่อะไร', 'จำเป็นไหม'], widths: [26, 78, 16],
       rows: [
         ['ลูกค้า', 'ชื่อบริษัทลูกค้า งานละ 1 แถว', 'จำเป็น'],
+        ['ผู้ดูแลหลัก', 'ชื่อคนที่ดูแลงานนี้ 1 คน เขียนให้ตรงกับชื่อบัญชีในระบบ งานจะได้ขึ้นใน "ของฉัน" ของคนนั้น', ''],
+        ['ผู้ดูแลรอง', 'คนที่ช่วยดูแล ถ้ามีหลายคนคั่นด้วยเครื่องหมาย , เช่น มาลี, วิชัย', ''],
         ['บริการ', 'เช่น CFO หลายบริการคั่นด้วยเครื่องหมาย , เช่น CFO, CFP', ''],
         ['FORECAST', 'มูลค่างานทั้งหมด เช่น 100,000', ''],
         ['ผล', 'YES = ได้งาน | NO = ไม่ได้งาน | เว้นว่าง = ยังไม่ทราบผล งวดจะนับเป็นค้างรับเมื่อผลเป็น YES', 'ถ้ามีงวดเงิน'],

@@ -570,6 +570,47 @@ describe('a table made by hand, and the form', () => {
   });
 });
 
+describe('who looks after a job: its ผู้ดูแลหลัก and ผู้ดูแลรอง', () => {
+  /** What a table says of one job's people, by these two columns. */
+  const who = async (main: string, co: string, head = ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง']) => {
+    const r = await read(csv([['ลูกค้า', ...head], ['บริษัท ตัวอย่างหนึ่ง จำกัด', main, co]]));
+    return [r.data[0].clients[0].resp, r.data[0].clients[0].co, r.unread];
+  };
+  it.each(['ผู้ดูแลหลัก', 'ผู้ดูแล', 'ผู้รับผิดชอบ', 'ผู้รับผิดชอบหลัก', 'RESPONSIBLE'])('the main one under "%s"', async (h) => {
+    expect(await who('สมชาย', 'มาลี', [h, 'ผู้ดูแลรอง'])).toEqual(['สมชาย', ['มาลี'], []]);
+  });
+  it.each(['ผู้ดูแลรอง', 'ผู้รับผิดชอบรอง', 'ผู้ดูแลร่วม', 'ผู้รับผิดชอบร่วม', 'Co-owner', 'CO OWNERS'])('the others under "%s"', async (h) => {
+    expect(await who('สมชาย', 'มาลี, วิชัย', ['ผู้รับผิดชอบ', h])).toEqual(['สมชาย', ['มาลี', 'วิชัย'], []]);
+  });
+  it('several in one cell are parted by ",", ";", "|" or a new line in it; one twice is one', async () => {
+    expect((await who('สมชาย', 'มาลี; วิชัย | สุดา\nมานะ, มาลี'))[1]).toEqual(['มาลี', 'วิชัย', 'สุดา', 'มานะ']);
+  });
+  it('an empty cell is nobody, and so are "-" and "ไม่มี"', async () => {
+    for (const x of ['', '-', ' – ', 'ไม่มี']) expect(await who(x, x)).toEqual(['', undefined, []]);
+    // in a list too, where a name of its own is not touched
+    expect((await who('สมชาย', '-, มาลี | ไม่มี; Anne-Marie\n—'))[1]).toEqual(['มาลี', 'Anne-Marie']);
+  });
+  it('a name alone under a job, in the column of the ผู้ดูแลรอง, is one more of that job\'s, not the heading of a section', async () => {
+    const T = ['ลูกค้า', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง'], more = (x: string) => ['', '', x];
+    const rows = await rowsOf(csv([T, more('มานะ'), ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', 'มาลี'], more('วิชัย'), more('-'), ['บริษัท ตัวอย่างสอง จำกัด', 'สมชาย', ''], more('สุดา')]));
+    expect(rows.map((c) => [c.client, c.section, c.co])).toEqual([['บริษัท ตัวอย่างหนึ่ง จำกัด', '', ['มาลี', 'วิชัย']], ['บริษัท ตัวอย่างสอง จำกัด', '', ['สุดา']]]);
+  });
+  it('the tracker\'s Google Sheet takes the column too, and a file without it has none', async () => {
+    const sheet = (more: string[], cells: string[]) => csv([['year', 'client', 'resp', 'progress', ...more], ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', '{}', ...cells]]);
+    const a = await read(sheet(['ผู้ดูแลรอง'], ['มาลี'])), b = await read(sheet([], []));
+    expect([a.unread, a.data[0].clients[0]]).toEqual([[], expect.objectContaining({ resp: 'สมชาย', co: ['มาลี'] })]);
+    expect(b.data[0].clients[0]).not.toHaveProperty('co');
+  });
+  it('the form has a column for each, side by side, and says how to write several names', async () => {
+    const [form, help] = formSheets(), at = form.head.indexOf('ผู้ดูแลหลัก');
+    expect(form.head.slice(at, at + 2)).toEqual(['ผู้ดูแลหลัก', 'ผู้ดูแลรอง']);
+    expect(help.rows.find((r) => r[0] === 'ผู้ดูแลรอง')?.[1]).toContain('คั่นด้วยเครื่องหมาย ,');
+    const cells: Record<string, string> = { ลูกค้า: 'บริษัท ตัวอย่างหนึ่ง จำกัด', ผู้ดูแลหลัก: 'สมชาย', ผู้ดูแลรอง: 'มาลี, วิชัย' };
+    const r = await read(Object.assign(await xlsxBlob([{ ...form, rows: [form.head.map((h) => cells[h] ?? null)] }, help]), { name: FORM_NAME }) as File);
+    expect([r.unread, r.data[0].clients[0]]).toEqual([[], expect.objectContaining({ resp: 'สมชาย', co: ['มาลี', 'วิชัย'] })]);
+  });
+});
+
 describe('files it does not read say why', () => {
   it.each([
     ['another kind of file', file('a.pdf', 'x'), 'รองรับไฟล์'],
