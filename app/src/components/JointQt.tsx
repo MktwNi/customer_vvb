@@ -632,7 +632,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
           return (
             <button key={d.id} type="button" className="jm-r hv" onClick={() => onOpen(d.id)} aria-label={`${d.client} เปิดแถวติดตาม`}>
               <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={30} />
-              <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small>{[ownersShort(d), nx.code ? 'ถัดไป ' + nx.code : nx.hint].filter(Boolean).join(' | ')}</small></span>
+              <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small><SubBits w={[ownersShort(d), nx.code ? 'ถัดไป ' + nx.code : nx.hint]} /></small></span>
               {money && sh && <span className="jm-a">{sh.out ? <><span>—</span><small>ถอนตัว</small></> : <><span>{sh.amt != null ? fmtMoney(sh.amt) : sh.pct + '%'}</span><small>ส่วนแบ่ง {sh.pct}%</small></>}</span>}
             </button>
           );
