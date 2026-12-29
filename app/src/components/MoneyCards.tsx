@@ -37,7 +37,7 @@ function Coming({ bars }: { bars: ComingBar[] }) {
  * look of Cashflow's cards: one big card with the value of the jobs won and the three kinds it is made of; beside it what has
  * come in, what is still owed, what is due soon, and for those who see the jobs' expenses (`exp`) what is left after them. The
  * sums are lib/money.ts's; only money really received is called received, the rest is the plan (Cashflow's words). `before`:
- * the last year jobs were won in, for a year that has none yet; `goYear`: to that year, or to one that still owes.
+ * the last year with a value of jobs won, for a year with none yet; `goYear`: to that year, or to one that still owes.
  */
 export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; before: ReturnType<typeof lastWon>; today: string; exp: boolean; goYear: (y: string) => void }) {
   const { be, total: T, kinds: K } = Y, value = baht(T.value);
@@ -53,19 +53,19 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
             <span className="cfk-l">มูลค่างานที่ได้ ปี {be}</span>
             <span className="cfk-i" aria-hidden="true"><Icon name="briefcase" /></span>
             <span className="cfk-r"><span className="cfk-v" style={{ '--em': +figEm(value).toFixed(2) } as CSSProperties}>{value} <small>บาท</small></span></span>
-            <span className="cfk-s">{T.jobs ? `${fmtN(T.jobs)} งาน` : 'ยังไม่มีงานที่ได้ในปีนี้'}</span>
+            <span className="cfk-s">{T.jobs ? <Bits>{`${fmtN(T.jobs)} งาน`}{!T.value && 'ยังไม่ใส่มูลค่า'}</Bits> : 'ยังไม่มีงานที่ได้ในปีนี้'}</span>
           </div>
-          {T.jobs > 0 ? (
+          {before ? (
+            <div className="mo-of mo-prev">
+              <p>ปี {before.be} ได้งาน <b>{baht(before.value)} <small>บาท</small></b> {fmtN(before.jobs)} งาน</p>
+              <button type="button" onClick={() => goYear(before.be)}>ดูปี {before.be}</button>
+            </div>
+          ) : T.jobs > 0 && (
             <div className="mo-of">
               {T.value > 0 && <Line parts={KINDS.map(({ k }) => ['k-' + k, K[k].value])} />}
               <ul>
                 {KINDS.map(({ k, name }) => <li key={k}><span><i className={'mo-dot k-' + k} aria-hidden="true" />{name}</span> <b>{baht(K[k].value)}</b> <small>{fmtN(K[k].jobs)} งาน</small></li>)}
               </ul>
-            </div>
-          ) : before && (
-            <div className="mo-of mo-prev">
-              <p>ปี {before.be} ได้งาน <b>{baht(before.value)} <small>บาท</small></b> {fmtN(before.jobs)} งาน</p>
-              <button type="button" onClick={() => goYear(before.be)}>ดูปี {before.be}</button>
             </div>
           )}
         </div>

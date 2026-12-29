@@ -130,6 +130,11 @@ describe('การเงินรวม', () => {
     // a consulting project typed in with no job counts in the year it starts, one made from a job is that job
     const own = proj('p3', '', 80000, '2027-02-01');
     expect(lastWon(s, [own, proj('p1', 'w1', 120000, '2027-03-01')], '2572')).toEqual({ be: '2570', jobs: 1, value: 80000 });
+    // a year whose jobs have no value typed in yet is passed over; where some have one, all its jobs are counted
+    const bare = proj('p4', '', 0, '2028-01-27');
+    expect(lastWon(s, [own, bare], '2572')).toEqual({ be: '2570', jobs: 1, value: 80000 });
+    expect(lastWon(s, [own, proj('p5', '', 0, '2027-06-01')], '2572')).toEqual({ be: '2570', jobs: 2, value: 80000 });
+    expect(lastWon(emptySales(), [bare], '2572')).toBeNull();
   });
   it('the years to choose from, the newest first', () => {
     expect(moneyYears(state(), '2569')).toEqual(['2569', '2568']);
