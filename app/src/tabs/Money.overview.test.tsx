@@ -366,6 +366,11 @@ describe('เงินที่ต้องตาม', () => {
     const tips = [...follow(h).matchAll(/ title="([^"]*)"/g)].map((m) => m[1].replace(/\u00a0/g, ' '));
     expect([tips[0], tips[2]]).toEqual(['บริษัท ตัวอย่าง จำกัด | งานที่ปรึกษา ปี 2569 | PAY2 ครบกำหนด 19 ธ.ค. 2569', 'Company C | อบรมและอื่น ๆ ปี 2569 | ยังไม่กำหนดวันรับ']);
   });
+  it('a bracket typed with a space inside stays with its word: a line of the name never ends in "("', () => {
+    const h = page(tracker({ a: { ...A, p: { ...A.p, client: 'ตัวอย่าง 999 จำกัด ( CFO69 )' } } }));
+    expect(lines(h)[0]).toBe('ตัวอย่าง 999 จำกัด (CFO69) เลยกำหนด 10 วัน 20,000');
+    expect(follow(h)).toContain('title="ตัวอย่าง 999 จำกัด ( CFO69 ) |');
+  });
   it('a line opens its job, the button the tab Cashflow: each for who may see it', () => {
     page(ABC());
     at.follow.onJob!(at.follow.Y.follow[0].deal);

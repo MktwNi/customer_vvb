@@ -13,6 +13,9 @@ import { Th } from './Th';
 const whenOf = (l: FollowLine, today: string) =>
   l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : !l.due ? 'ยังไม่กำหนดวันรับ' : l.due === today ? 'ครบกำหนดวันนี้' : `อีก ${fmtN(daysBetween(today, l.due))} วัน`;
 
+/** A bracket typed with a space inside, tied to its word: a line would end in "(". */
+const tidy = (name: string) => name.replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+
 /**
  * เงินที่ต้องตาม: every amount owed, of any year, the longest late first, then the soonest, then what has no date; of each no more than
  * who, when and how much (owner, 29 Dec 2569: "ตัวหนังสือมันเยอะไปจนไม่อยากอ่านอ่ะครับ"), the rest in its tip and in its job. The list scrolls in its
@@ -27,7 +30,7 @@ export function MoneyFollow({ Y, today, onCash, onJob }: { Y: MoneyYear; today: 
     const said = (
       <>
         <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={40} />
-        <span className="mo-fn"><b><Th>{shortName(d.client)}</Th></b> <small>{whenOf(l, today)}</small></span>
+        <span className="mo-fn"><b><Th>{tidy(shortName(d.client))}</Th></b> <small>{whenOf(l, today)}</small></span>
         <b className="mo-fa">{baht(l.amt)}</b>
       </>
     );

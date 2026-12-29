@@ -170,19 +170,20 @@ button.mo-fr{cursor:pointer}
   .mo-sv{padding:6px 12px 12px;font-size:var(--fs-sec)}
   .mo-sv :is(th,td){padding-left:6px}
 }
-/* the smallest phones: the kinds one under the other, thinner columns */
-@container cfk (max-width:319.98px){
+/* a narrow phone: the kinds one under the other; the smallest: thinner columns */
+@container cfk (max-width:349.98px){
   .mo-of ul{grid-template-columns:minmax(0,1fr);gap:6px}
   .mo-of li{display:grid;grid-template-columns:minmax(0,1fr) auto 42px;align-items:baseline;gap:8px;padding:6px 12px}
   .mo-of small{text-align:right}
 }
-@container mok (max-width:279.98px){.mo-cols{gap:3px}.mo-col{flex-basis:14px}.mo-qn,.mo-qn b{font-size:var(--fs-meta)}}
+@container mok (max-width:279.98px){.mo-cols{gap:3px}.mo-col{flex-basis:14px}.mo-qn,.mo-qn b,.mo-kr dl>:not(:last-child) dd{font-size:var(--fs-meta)}}
 @media (max-width:760px){.mo-card{padding:18px 16px 16px;border-radius:22px}.mo-f{padding:18px 10px 10px;border-radius:22px}}
 @media (prefers-reduced-motion:reduce){.mo-q,.mo-kn button svg,.mo-fr{transition:none}}
 /* the reader's own few colours: what was told apart by its ground gets a line round it, a kind and a part keep their colour */
 @media (forced-colors:active){
   .mo-of li,.mo-prev,.mo-prev button,.mo-f,.mo-fr{border:1px solid CanvasText}
   .mo-dot,.mo-line i,.mo-col i{forced-color-adjust:none}
+  .big .k-tr{--k:CanvasText}
   .mo-q.on{outline:1px solid Highlight;outline-offset:-1px}
 }
 /* on paper the whole list, and nothing to scroll */
