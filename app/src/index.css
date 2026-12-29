@@ -116,13 +116,12 @@ button.kpi{cursor:pointer}
 .kpi.hero :focus-visible,.kpi.hero:focus-visible{outline-color:#fff}
 @media (hover:hover){button.kpi.hero:hover:not(:disabled){background:var(--brand-deep)}}
 @media (max-width:1100px){.kpis,.kpis.k5{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>.kpi.hero{grid-column:1/-1}}
-/* the tracker's four cards on two columns: the last one (after the full-width hero) spans the row */
-@media (max-width:1100px){.sl-kpis>.kpi:last-child:nth-child(even){grid-column:1/-1}}
-/* and the three of its lens "เงินเข้าตามปี": one row, or two under the hero, side by side while both sums stand on one line
-   each (a sum is never broken: on a narrow phone, or with a very long one, they stand one under the other) */
+/* the tracker's cards (four, or the three of its lens "เงินเข้าตามปี"): one row, or two and two under the hero, side by side
+   while both sums stand on one line each with their unit (a sum is never broken: on a narrow phone, or with a very long one,
+   they stand one under the other), and whatever is alone in its row fills it */
 .sl-kpis.in3 .kpi-v{white-space:nowrap;overflow-wrap:normal}
 @media (min-width:1101px){.sl-kpis.in3{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:1100px){.sl-kpis.in3{display:flex;flex-wrap:wrap}.sl-kpis.in3>.kpi{flex:1 1 40%;min-width:auto}.sl-kpis.in3>.kpi.hero{flex-basis:100%}}
+@media (max-width:1100px){.sl-kpis .kpi-v{white-space:nowrap;overflow-wrap:normal}.sl-kpis{display:flex;flex-wrap:wrap}.sl-kpis>.kpi{flex:1 1 40%;min-width:auto}.sl-kpis>.kpi.hero{flex-basis:100%}}
 @media (max-width:640px){.kpis{gap:10px}.kpi{padding:14px 16px}.kpi-v{font-size:var(--fs-title)}.kpi.hero .kpi-v.big{font-size:var(--fs-hero)}}
 /* segmented control (§7.7): one neutral track, the chosen part white with link text; never solid blue */
 .seg{display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--band);max-width:100%;overflow-x:auto;scrollbar-width:none;align-self:flex-start}
@@ -739,6 +738,7 @@ button.kpi{cursor:pointer}
   --band:#EEF0F5;     /* segmented-control track; bar track; a quiet grey box (never a group's head) */
   --tint-line:#B9C8F5;/* border of a hovered tile / applied filter tag */
   --line:#E6EBF5;     /* card border, header underline */
+  --tie:#7D8494;      /* the line that ties a joint quotation's companies to its payer (.tie) */
   --divider:#EEF1F8;  /* row hairlines, KPI footer rule */
   --field:#D5DCEB;    /* input and secondary-button border */
 
@@ -757,6 +757,8 @@ button.kpi{cursor:pointer}
   /* ---- the hero KPI card (first card of a KPI row only) */
   --hero:linear-gradient(135deg,#1745B8 0%,#1F5BD8 100%);
   --on-hero-2:#E3EAFB;
+  /* the dark blue of the money pages: the big card of การเงินรวม › ภาพรวม, and on Cashflow the job picked (owner, 29 Dec 2569) */
+  --deep:radial-gradient(120% 130% at 100% 0,#2450B4,transparent 60%),linear-gradient(140deg,#0B1D52,#143891 74%);
 
   /* ---- type: nine sizes (--fs-group: only the name of a list's group), two weights (600 only on that name, its sums and .co-name) */
   --fs-meta:12px; --fs-sec:13px; --fs-body:14px; --fs-card:16px;
@@ -1287,7 +1289,8 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-table thead small.sl-th-fc{display:block}
 /* a head's two sums, in the columns Forecast and Actual */
 .sl-m2{flex:none;display:grid;grid-template-columns:var(--w-fc) var(--w-ac);align-items:center;text-align:right}
-.sl-m2>*{grid-row:1;min-width:0;padding:0 8px}
+/* (each ends where the figures under it do: a longer one goes past its column at the other side) */
+.sl-m2>*{grid-row:1;justify-self:end;padding:0 8px}
 @container sl-box (max-width:1069px){
   .sl-cols{--w-resp:76px;--w-last:104px;--w-act:40px;--w-src:0px}
   .sl-table .k-src{padding:0;visibility:hidden}
@@ -1295,7 +1298,6 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 }
 @container sl-box (max-width:979px){
   .sl-cols{--w-ac:0px;--w-chev:38px;--w-resp:64px;--w-stage:188px;--w-st:140px;--w-last:88px;--w-fc:104px;--w-act:36px}
-  .sl-table .sl-st-sub,.sl-table .sl-closeb{padding-left:0}
   .sl-table .sl-owner{padding:4px;margin:0 -4px;max-width:calc(100% + 8px)}
   .sl-table .sl-nmw{gap:8px}
   .sl-table .k-ac{padding:0;visibility:hidden;overflow:hidden}
@@ -1478,12 +1480,8 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .fld.sl-mfld{width:100%;height:34px;padding:0 8px;text-align:right;font-size:var(--fs-body)}
 .sl-ac2{font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;margin-top:1px}
 .sl-ac2 b{font-size:var(--fs-meta)}
-/* สถานะ: dot + word, one grey line under it */
-.sl-stw2{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.sl-stw2 .st{max-width:100%}
-.sl-st-sub{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;padding-left:14px;line-height:1.45}
 .sl-st-m{font-size:var(--fs-sec);color:var(--muted);white-space:nowrap}
-.sl-closeb{font-size:var(--fs-sec);margin-left:14px}
+.sl-closeb{font-size:var(--fs-sec)}
 .sl-actw{position:relative;display:inline-block}
 .sl-more{cursor:pointer;width:32px;height:32px;border-radius:50%;border:0;color:var(--ink-2);display:inline-grid;place-items:center;padding:0;vertical-align:middle}
 .sl-more[aria-expanded=true]{background-color:#fff;box-shadow:inset 0 0 0 1px var(--field);color:var(--ink)}
@@ -1583,39 +1581,52 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-list{padding:6px 16px 10px;min-width:0;container:sl-list/inline-size}
 .sl-list-empty{padding:16px 4px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
 .sl-ltable{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--fs-body);color:var(--ink)}
-.sl-ltable col.w-sec{width:15%}.sl-ltable col.w-resp{width:12%}.sl-ltable col.w-res{width:112px}.sl-ltable col.w-m{width:118px}.sl-ltable col.w-dt{width:120px}.sl-ltable col.w-act{width:96px}
+.sl-ltable col.w-sec{width:11%}.sl-ltable col.w-resp{width:13%}.sl-ltable col.w-res{width:128px}.sl-ltable col.w-m{width:112px}.sl-ltable col.w-dt{width:120px}.sl-ltable col.w-act{width:104px}
 /* the company's whole name (owner: every company of a joint quotation listed): a long one takes a second line
    rather than being cut; below 1400px the หมวด, ผู้รับผิดชอบ and date columns give the names room */
 .sl-ltable .sl-nm-b{white-space:normal}
-@media (max-width:1400px){.sl-ltable col.w-sec{width:12%}.sl-ltable col.w-resp{width:10%}.sl-ltable col.w-dt{width:104px}}
-.sl-ltable th{height:44px;font-size:var(--fs-meta);font-weight:400;color:var(--muted);text-align:left;border-bottom:1px solid var(--line);padding:0 8px}
-.sl-ltable td{padding:10px 8px;border-bottom:1px solid var(--divider);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1400px){.sl-ltable col.w-sec{width:10%}.sl-ltable col.w-resp{width:11%}.sl-ltable col.w-dt{width:112px}}
+@container sl-list (max-width:1100px){.sl-ltable col.w-sec{width:88px}.sl-ltable col.w-resp{width:104px}.sl-ltable col.w-res{width:108px}.sl-ltable col.w-m{width:104px}.sl-ltable col.w-act{width:100px}}
+.sl-ltable th{height:44px;font-size:var(--fs-meta);font-weight:400;color:var(--muted);text-align:left;border-bottom:2px solid var(--ink);padding:0 8px}
+.sl-ltable td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:baseline;overflow:hidden;text-overflow:ellipsis}
 .sl-ltable tr:last-child td{border-bottom:0}
 .sl-ltable .r{text-align:right}
+/* (the days stand apart from the sums, which end where they begin) */
+.sl-ltable :is(td,th):nth-child(7){padding-left:20px}
 .sl-ltable tbody tr{transition:background-color .12s}
 @media (hover:hover){.sl-ltable tbody tr:hover{background:var(--tint)}}
 .sl-ltable tbody tr>*{--hv:var(--hv2)}
+.sl-cycle{font-size:var(--fs-sec)}
 .sl-reopen{font-size:var(--fs-sec);opacity:0}
 .sl-ltable tr:hover .sl-reopen,.sl-reopen:focus-visible{opacity:1}
 @media (hover:none){.sl-reopen{opacity:1}}
 @media (max-width:760px){.sl-list{padding:4px 10px 8px}}
 /* ปิดงาน in a narrow list (a phone, a tablet, a narrow window: below 860px the table's name column would be too
-   narrow to read, mockups m6 / m6b): each row two lines, the company's whole name over its result, the Forecast
-   at the right; no column heads, no หมวด / ผู้รับผิดชอบ / Actual / date. Reopening is in the row's panel (the
-   reopen cell goes). The joint quotation's band and companies: joint.css. */
+   narrow to read, mockups m6 / m6b): no column heads, no หมวด / ผู้รับผิดชอบ / Actual / date; the name and the line under it
+   at the left, the Forecast and how it ended at the right, as wide as the longest of them. Reopening is in the row's panel
+   (the reopen cell goes). A joint quotation's payer and companies: joint.css. */
 @container sl-list (max-width:860px){
   .sl-ltable .c-opt{display:none}
   .sl-ltable,.sl-ltable tbody{display:block;width:100%}
   .sl-ltable colgroup,.sl-ltable thead{display:none}
-  .sl-ltable tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n f" "r f";column-gap:12px;row-gap:4px;align-items:start;padding:12px 2px;border-bottom:1px solid var(--divider)}
+  .sl-ltable tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;grid-template-areas:"n f" "n r";column-gap:12px;row-gap:4px;align-items:baseline;padding:14px 2px;border-bottom:1px solid var(--line)}
   .sl-ltable tbody tr:last-child{border-bottom:0}
   .sl-ltable tbody tr>td{display:block;padding:0;border:0;height:auto;min-width:0}
   .sl-ltable tbody tr>td:last-child{display:none}
   .sl-ltable tbody tr>td:first-child{grid-area:n}
-  .sl-ltable tbody tr>td:nth-child(4){grid-area:r}
-  .sl-ltable tbody tr>td:nth-child(5){grid-area:f}
+  .sl-ltable tbody tr>td:nth-child(4){grid-area:r;align-self:start;justify-self:end;text-align:right}
+  .sl-ltable tbody tr>td:nth-child(5){grid-area:f;justify-self:end}
   .sl-ltable tbody .sl-nm-b{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
 }
+/* One case, its companies on a line (owner, 29 Dec 2569: "ทำให้เป็นเหมือนเส้นข้างหน้าให้รู้หน่อย…ว่านี้คือเคสรวมกัน"): each company's
+   place draws the part from the row above down to its name, and on to the next company; the last one ends it. `--tie-x` where
+   the line stands, `--tie-y` the middle of the name's first line, `--tie-w` how far it reaches to the name. */
+.tie{--tie-x:14px;--tie-y:17px;--tie-w:17px;position:relative}
+.tie::before{content:'';pointer-events:none;position:absolute;left:var(--tie-x);top:0;width:var(--tie-w);height:var(--tie-y);border:solid var(--tie);border-width:0 0 1.5px 1.5px}
+.tie:not(.end)::after{content:'';pointer-events:none;position:absolute;left:var(--tie-x);top:var(--tie-y);bottom:0;border-left:1.5px solid var(--tie)}
+/* (`on`: straight down, where no company stands) */
+.tie.on::before{height:100%;border-width:0 0 0 1.5px}
+.tie.on::after{display:none}
 /* the history search sits alone in the page's column: its own size, not the toolbar's flex basis */
 .sl-log-q{flex:none;align-self:flex-start;width:100%;max-width:360px;margin-left:0}
 .sl-log-day h3{margin:10px 0 4px;font-size:var(--fs-sec);font-weight:500;color:var(--ink-2)}
@@ -2665,10 +2676,9 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 @container sl-box (max-width:820px){.sl-nm-in>span:has(>.sl-sub-last){display:block}}
 /* the first words of all the cells of a row stand on one line; what takes a second one (on a narrow sheet the Actual, the
    services, what the status asks for) has it under them (owner, 29 Dec 2569, of another table: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา") */
-.sl-table .sl-row>*{vertical-align:baseline;padding-top:10px}
+.sl-table .sl-row>*{vertical-align:baseline;padding-top:4px}
 .sl-table .sl-row>:is(.k-chev,.k-act){vertical-align:top}
-.sl-table .sl-row>.k-chev{padding-top:12px}
-@container sl-box (max-width:1069px){.sl-table .sl-row>*{padding-top:4px}.sl-table .sl-row>.k-chev{padding-top:6px}}
+.sl-table .sl-row>.k-chev{padding-top:6px}
 .sl-svc{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .sl-svc.none{color:var(--muted)}
 /* (in a column of its own it turns over rather than lose its end: "Course Training") */
@@ -2692,10 +2702,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-table .sl-stw button.sl-nx{border-radius:4px}
 @media (hover:hover){.sl-table .sl-stw button.sl-nx:hover{box-shadow:0 0 0 4px var(--hv)}}
 .sl-table .sl-stw button.sl-nx:focus-visible{box-shadow:0 0 0 4px var(--hv)}
-/* (what does not fit beside the word, "ขาด 1" or ปิดงาน, goes under it whole: the row has the height for two lines) */
-.sl-table .sl-stw2{flex-direction:row;align-items:center;flex-wrap:wrap;gap:0 8px;white-space:nowrap;overflow:hidden}
-.sl-table .sl-stw2>.wd-badge{margin-left:0}
-.sl-table .sl-stw2>.wd-badge+.sl-closeb{margin-left:0}
 /* the registry's results, one line too: what was under a name or a value is in its title */
 .sxr.one .sxr-name{flex-direction:row;overflow:hidden}
 .sxr.one .co-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-wrap:nowrap;min-width:0}

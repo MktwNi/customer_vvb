@@ -25,7 +25,7 @@
    here: "สีเข้มๆเหมือนก่อนหน้านี้"; of two dark grounds they picked the blue one); the words at the foot of a small one keep their
    own room */
 .mo .cfk-g{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
-.mo .cfk-c.big{display:flex;flex-direction:column;gap:16px;padding-bottom:26px;background:radial-gradient(120% 130% at 100% 0,#2450B4,transparent 60%),linear-gradient(140deg,#0B1D52,#143891 74%);box-shadow:0 30px 54px -26px rgb(11 29 82/.72)}
+.mo .cfk-c.big{display:flex;flex-direction:column;gap:16px;padding-bottom:26px;background:var(--deep);box-shadow:0 30px 54px -26px rgb(11 29 82/.72)}
 .mo-of{display:grid;gap:14px;margin-top:auto;padding-top:6px}
 .mo-of ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
 .mo-of li{min-width:0;padding:12px 14px 13px;border-radius:20px;background:rgb(255 255 255/.1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.13)}
@@ -41,7 +41,6 @@
 .mo .cfk-c:not(.big):has(.cfk-p){display:flex;flex-direction:column;padding-bottom:20px}
 .mo .cfk-c:not(.big) .cfk-p{position:static;margin-top:auto;padding-top:12px}
 .mo .three .cfk-c:last-child{grid-column:span 2}
-.mo-owe .cfk-i{background:#FCEBE4;color:var(--bad)}
 /* received: the sum so far, a dot a month */
 .mo-run{position:absolute;z-index:-1;left:0;bottom:9px;width:var(--w);height:56px;pointer-events:none}
 .mo-run svg{display:block;width:100%;height:100%;overflow:visible}

@@ -10,8 +10,10 @@ import { MONTHS, greetOf, khun, longDate } from '../lib/welcome';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
+import { waitLink } from '../lib/waitList';
 import { recontactOf } from '../lib/recontact';
-import { overdueDays, waitDays, type Deal } from '../lib/sales';
+import { waitDays, type Deal } from '../lib/sales';
+import { toCallN } from '../lib/waitList';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
@@ -71,8 +73,8 @@ export function Home() {
   const who = (t: Task) => e.company(t.gid)?.name || t.title;
   const kind = (t: Task) => TT.find((x) => x[0] === t.type)?.[1] || '';
   const [sel, setSel] = useState(today);
-  // jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม) and customers Waiting for a day: their date to contact again, a third
-  // dot, for those who see the Sales Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  // customers Waiting for a day and finished jobs to be reminded of: a third dot on that day, for those who see the Sales
+  // Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   const job = (d: Deal) => ({ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year });
   const kept: KeptJob[] = e.can('view.sales')
     ? [
@@ -102,13 +104,13 @@ export function Home() {
   const projects = csOn ? e.projects().map((r) => e.projectOf(r)) : [];
   const csLate = dashTodo(projects, today).late.length;
   const csGoing = projects.filter((p) => p.status === 'going').length;
-  const owed = e.can('view.sales') ? Object.values(e.sales.deals).filter((d) => d.year === String(+today.slice(0, 4) + 543) && overdueDays(e.sales, d, today) != null).length : 0;
+  const toCall = e.can('view.sales') ? toCallN(e.sales, String(+today.slice(0, 4) + 543), today) : 0;
   // คอร์สอบรม: the team's runs still to come (no made-up runs, owner Dec 8 2569)
   const evRuns = e.can('ev.view') ? e.evRuns().filter((r) => r.status !== 'cancel') : [];
   const evComing = evRuns.filter((r) => (r.end || r.start) >= today).length;
   // each card's number and its words under the line; a card without a number keeps its words
   const live: Partial<Record<SysId, { n?: number; w: string }>> = {
-    sales: e.can('view.sales') ? { n: owed, w: 'รายค้างติดตาม' } : { w: 'ทะเบียนบริษัท ค้นหา ติดตาม' },
+    sales: e.can('view.sales') ? { n: toCall, w: 'รายค้างติดตาม' } : { w: 'ทะเบียนบริษัท ค้นหา ติดตาม' },
     consult: projects.length ? { n: csGoing, w: 'โครงการกำลังทำ' } : { w: 'ยังไม่มีโครงการของทีม' },
     mp: { w: 'ยังไม่มีแผนงานของทีม' },
     event: evRuns.length ? { n: evComing, w: 'รุ่นที่กำลังจะถึง' } : { w: 'ยังไม่มีรุ่นอบรมของทีม' },
@@ -137,7 +139,7 @@ export function Home() {
   const todayN = csItems.filter((x) => x.t.end <= today).length + payDue.filter((x) => x.due === today).length + (payLate.length ? 1 : 0) + days[0].items.length;
   const kpis: { n: number; w: string; late?: boolean }[] = [];
   if (plan) kpis.push({ n: todays.length, w: 'นัดวันนี้' });
-  if (e.can('view.sales')) kpis.push({ n: owed, w: 'ค้างติดตาม' });
+  if (e.can('view.sales')) kpis.push({ n: toCall, w: 'ค้างติดตาม' });
   if (csOn && projects.length) kpis.push({ n: csLate, w: 'งานเลยกำหนด', late: csLate > 0 });
   kpis.push({ n: todayN, w: 'เรื่องรอคุณวันนี้' });
   // today and tomorrow side by side, each from every system
@@ -159,11 +161,12 @@ export function Home() {
   const dayRow = (d: string) => (x: (typeof days)[number]['items'][number]) => {
     const t = (
       <>
-        <span className={'hm-it-tm' + (x.tgo ? ' tgo' : x.deal ? ' rc' : '')}>{x.tm}</span>
+        <span className={'hm-it-tm' + (x.tgo ? ' tgo' : x.deal || x.wait ? ' rc' : '')}>{x.tm}</span>
         <span className="hm-it-t"><b>{x.t}</b><small>{x.sub}{x.tgo ? '' : ' | งานขาย'}</small></span>
       </>
     );
     if (x.tgo) return <div key={x.k} className="hm-it">{t}</div>;
+    if (x.wait) return <button key={x.k} type="button" className="hm-it" onClick={() => go('sales', waitLink(today, d))}>{t}</button>;
     if (x.deal) return <button key={x.k} type="button" className="hm-it" onClick={() => set({ deal: x.deal })}>{t}</button>;
     return <button key={x.k} type="button" className="hm-it" onClick={() => go('plan', planDayLink(d))}>{t}</button>;
   };
@@ -324,13 +327,14 @@ export function Home() {
                     </span>
                   </>
                 );
-                // a TGO date has no page of its own here; a kept job opens the job (เปิดรอบใหม่ is there); an
-                // appointment opens its day on แผนติดต่อ
+                // a TGO date has no page of its own here; a customer to contact again opens the job (เปิดรอบใหม่ is there),
+                // many of them the tab Waiting at that day; an appointment opens its day on แผนติดต่อ
                 if (x.tgo) return <div key={x.k} className="hm-ap tgo">{body}</div>;
+                if (x.wait) return <button key={x.k} type="button" className="hm-ap rc" onClick={() => go('sales', waitLink(today, sel))}>{body}</button>;
                 if (x.deal) return <button key={x.k} type="button" className="hm-ap rc" onClick={() => set({ deal: x.deal })}>{body}</button>;
                 return <button key={x.k} type="button" className="hm-ap" onClick={() => go('plan', planDayLink(sel))}>{body}</button>;
               })}
-              <button type="button" className="lnk" onClick={() => go('plan', planDayLink(sel))}>{selItems.some((x) => !x.tgo && !x.deal) ? 'เปิดในแผนติดต่อ' : 'เพิ่มนัดในแผนติดต่อ'}</button>
+              <button type="button" className="lnk" onClick={() => go('plan', planDayLink(sel))}>{selItems.some((x) => !x.tgo && !x.deal && !x.wait) ? 'เปิดในแผนติดต่อ' : 'เพิ่มนัดในแผนติดต่อ'}</button>
             </div>
           </section>
         )}

@@ -105,7 +105,7 @@ describe('CONTACT and FOLLOW read their older stages', () => {
     expect(view(p1.s, 'CONTACT')).toMatchObject({ state: 'done', date: '2026-10-05', ahead: '2026-10-14', top: { stage: 'CALL2' } });
     expect([t1.done, t1.total, t1.next?.id]).toEqual([1, 5, 'CONTACT']);
     expect(lastStage(p1.s, p1.d, TODAY)).toBe('CONTACT');
-    expect(trackerStatus(p1.s, p1.d, TODAY)).toBe('กำลังพูดคุย | ขั้นล่าสุด CONTACT');
+    expect(trackerStatus(p1.s, p1.d, TODAY)).toBe('กำลังคุย | ขั้นล่าสุด CONTACT');
     // the pill says the booked call, its editor opens the record holding the date (CALL2, in place); the Plan page lists it
     expect(nextStepView(p1.s, p1.d, TODAY)).toMatchObject({ kind: 'planned', stage: 'CALL2', code: 'CONTACT', date: '2026-10-14', hint: 'นัด ' + dmTh('2026-10-14') });
     // a contact record up to today does it too; the step's own record booked ahead

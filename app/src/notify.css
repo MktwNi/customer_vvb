@@ -25,6 +25,7 @@
 .nf-ir{display:flex;flex-direction:column;align-items:flex-start}
 .nf-s.wrap{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .nf-act{margin:-4px 0 6px 12px;padding:2px 0;font-size:var(--fs-sec)}
+.nf-more{align-self:flex-start;margin-top:2px}
 .nf-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:6px;padding:10px 12px 6px;border-top:1px solid var(--divider);font-size:var(--fs-meta);color:var(--muted)}
 .nf-foot .lnk{font-size:var(--fs-sec);flex:none}
 .nf-empty{padding:18px 12px 20px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}

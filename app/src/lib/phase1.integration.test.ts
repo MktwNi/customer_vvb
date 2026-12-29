@@ -79,9 +79,9 @@ describe('a revised quotation in the money views', () => {
     const Y = cashYear(L, '2569');
     expect(Y.undated.map((l) => l.amt)).toEqual([182970]);
     expect(cashKpis(Y, '2569', TODAY)).toMatchObject({ got: 0, plan: 0, undated: 182970, undatedDeals: 1 });
-    // ties to today's KPI ค้างรับ (open jobs of the year)
-    expect(cashRecon(L, '2569').open).toBe(receivables(S, [dl], TODAY).receivable);
-    expect(cashRecon(L, '2569').open).toBe(182970);
+    // ties to the Sales Tracker's card ค้างรับของงานปี 2569
+    expect(cashRecon(L, '2569').owed).toBe(receivables(S, [dl], TODAY).receivable);
+    expect(cashRecon(L, '2569').owed).toBe(182970);
 
     // the version in use deleted: version 1 is the Forecast again, everywhere
     e.deleteDoc(d.id, v2.id);

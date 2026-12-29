@@ -154,6 +154,11 @@ describe('the cards of the year', () => {
       'คงเหลือหลังหักค่าใช้จ่าย 110,000 บาท ค่าใช้จ่ายที่จ่ายแล้ว 0 เหลือ 100% ของเงินที่รับ',
     ]);
   });
+  it('each is told by its name alone, with no icon on it (owner: "ไม่ชอบ ไอคอนเลยครับ … ไม่สวยเลยเหมือน ai เกินไป")', () => {
+    const cs = cards(page(ABC()));
+    expect(cs).toHaveLength(5);
+    expect(cs.filter((c) => c.includes('viewBox="0 0 24 24"')).map((c) => words(c))).toEqual([]);
+  });
   it('who may not see the jobs’ expenses has four, and nothing of money out', () => {
     const h = page(tracker({ a: { ...A, exps: [{ amt: 9000 }] } }), {}, VIEW);
     expect(cards(h)).toHaveLength(4);
@@ -196,11 +201,12 @@ describe('the big card', () => {
     expect(words(big(page(tracker({ a: { ...A, won: 'รอ' } }))))).toBe('มูลค่างานที่ได้ ปี 2569 0 บาท ยังไม่มีงานที่ได้ในปีนี้');
   });
   it('is dark, as it was on the page before ("สีเข้มๆเหมือนก่อนหน้านี้"): white reads on all of its ground, and each kind stands out from it', () => {
-    const css = readFileSync(join(__dirname, '..', 'money.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const [css, tokens] = ['money.css', 'index.css'].map((f) => readFileSync(join(__dirname, '..', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''));
     const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((n, c, i) => n + c * [0.2126, 0.7152, 0.0722][i], 0);
     const apart = (dark: string, light: string) => (lum(light) + 0.05) / (lum(dark) + 0.05);
     // the light in its corner, and the two ends of the ground, where the kinds are
-    const ground: string[] = (/\.mo \.cfk-c\.big\{[^}]*background:([^;}]*)/.exec(css)?.[1] ?? '').match(/#[0-9A-F]{6}/gi) ?? [];
+    expect(/\.mo \.cfk-c\.big\{[^}]*background:([^;}]*)/.exec(css)?.[1]).toBe('var(--deep)');
+    const ground: string[] = (/--deep:([^;]*);/.exec(tokens)?.[1] ?? '').match(/#[0-9A-F]{6}/gi) ?? [];
     const ends = ground.slice(1);
     expect(ends).toHaveLength(2);
     for (const g of ground) expect(apart(g, '#FFFFFF')).toBeGreaterThan(7);

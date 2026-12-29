@@ -5,7 +5,6 @@ import { inYear, yearsIn, type AskedLine, type AskedRow } from '../lib/owed';
 import { fmtMoney, wholeBaht } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { Bits } from './Bits';
-import { Icon } from './icons';
 import { Scroller } from './Scroller';
 import { Chevron } from './StageTrack';
 import { Th } from './Th';
@@ -37,7 +36,6 @@ export function AskedMoney({ rows, year }: { rows: AskedRow[]; year: string }) {
   return (
     <details className="asm">
       <summary className="asm-h">
-        <span className="asm-i" aria-hidden="true"><Icon name="clock" /></span>
         <h3>งานที่ยังรอผล</h3>
         <Bits className="asm-s">{`${fmtN(mine.length)} งาน ตั้งงวดเงินไว้แล้ว`}{'ไม่นับในค้างรับ'}{far.length > 0 && `ปี${far.length > 1 ? 'อื่น' : ` ${far[0]} `}อีก ${wholeBaht(sumOf(rows) - sumOf(mine))}`}</Bits>
         <span className="asm-v">{wholeBaht(sumOf(mine))} <small>บาท</small></span>

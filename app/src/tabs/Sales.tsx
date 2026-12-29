@@ -4,10 +4,10 @@ import { daysBetween, dmTh, dtTh, fmtN, isoTh, localDay, todayISO } from '../lib
 import { CONFIG } from '../lib/constants';
 import {
   ACT_TH, attachStage, beYear, closeReady, dateMatch, dealMoney, dealResult, dealStatus, dealSteps, filterDeals, fmtMoney, lastContactInfo,
-  normSalesFilter, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivables, receivedIn, salesStats, stepCode, withActIndex, workTally,
+  normSalesFilter, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivedIn, salesStats, stepCode, withActIndex, workTally,
   type BasisDate, type Deal, type DealSteps, type QuickView, type ResultF, type SalesFilter, type SalesState,
 } from '../lib/sales';
-import { BASIS_TH, acFig, actualSource, callWhy, callWord, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView } from '../lib/salesUi';
+import { BASIS_TH, acFig, actualSource, callWhy, callWord, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView, type StatusView } from '../lib/salesUi';
 import { rangeTh, resolveDate, type DateBasis } from '../lib/dateRange';
 import { pageOk, useMedia } from '../components/Sidebar';
 import { Kpi, Notice, PageHead, Status } from '../components/ui';
@@ -23,7 +23,7 @@ import { DateChip } from '../components/DateChip';
 import { Chevron, MiniTrack } from '../components/StageTrack';
 import { StopLegend } from '../components/StopMark';
 import { useSalesActs } from '../components/SalesToast';
-import { CYCLE_LABEL, WAIT_TITLE, dueWords, keptLine, recontactList, recontactOf, recontactDue } from '../lib/recontact';
+import { CYCLE_LABEL, keptLine, recontactOf } from '../lib/recontact';
 // ค่าใช้จ่ายของงาน: the row menu's บันทึกค่าใช้จ่าย
 import { BillsStuckNote, expMenuSub, openExp } from '../components/ExpCard';
 import { insidePop } from '../components/Pop';
@@ -34,22 +34,28 @@ import { isOwner, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
 import { CashKpiRow, CashView, LensCells, LensChip, LensMoney, LensNote } from './SalesCash';
-import { cashLines, cashYear, cashYears } from '../lib/sales';
+import { cashLines, cashYear, cashYears, jointCashLines } from '../lib/sales';
+import { owedRows } from '../lib/owed';
+import { LateClosed, OwesLine } from './SalesOwed';
 import { askPay } from '../components/PayChk';
 import { previewOf } from '../lib/payCheck';
 import { cashLensOf, lensSum, yearMoneyLabel } from '../lib/cashUi';
 // the customers' status (lib/custStatus.ts): Forecast รวม counts the first four, Waiting and ไม่ได้งาน stand apart; the
-// boxes over the table, its groups, and the word in a row that is pressed to change it
+// boxes over the table, its groups, and the mark at a row's end that is pressed to change it
 import { ST_WORD } from '../lib/custStatus';
-import { callDue, countedFc, statusSums, type CallDue } from '../lib/sales';
-import { cutRows, groupCalls, groupKeyOf, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
-import { GroupMeta, GroupMore, GroupName, StatusBoxes, groupWord, sumWord } from './SalesStatus';
-import { StatusWord } from '../components/StatusPick';
+import { callDue, countedFc, inTable, statusSums, type CallDue } from '../lib/sales';
+import { cutRows, groupKeyOf, groupLate, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
+import { GroupMeta, GroupMore, GroupName, StatusBoxes, WaitSign, groupWord, sumWord } from './SalesStatus';
+import { StatusMark } from '../components/StatusPick';
+import { StWord } from '../components/StIcon';
+// the customers who are Waiting stand in a tab of their own, by when they are to be contacted (lib/waitList.ts)
+import { dueN, jobsOf, kindOf, ofKind, rowsN, waitDeals, waitFilter, waitN, waitRows, waitSign } from '../lib/waitList';
+import { WaitView } from './SalesWait';
 // joint quotations (package quotes, item 7): bands and member rows, counted once
 import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, moneySum, type QuoteF } from '../lib/sales';
 import { canMergeFrom, closedOrder, jointNo, jointRows, rowDeals, type JRow } from '../lib/joint';
 // the work count (jobs, companies worked for): the ปิดงาน tab's line and counter, its export
-import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows } from '../lib/workUi';
+import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows, tableExportSub, waitExportSub } from '../lib/workUi';
 import { JointBand, JointCard, JointClosedRows, JointShare } from '../components/JointQt';
 // units (package dash): the หน่วยงาน filter's set-up link
 import { UnitsDialog } from '../components/UnitsDialog';
@@ -85,7 +91,7 @@ const dateIn = (F: SalesFilter, today: string): DateIn | null => (F.date ? { f: 
 
 export function Sales() {
   const { engine: e, ui, set, go } = useApp();
-  useEngineVersion();
+  const ver = useEngineVersion();
   const S = e.sales;
   const year = ui.slYear;
   const today = todayISO();
@@ -124,15 +130,19 @@ export function Sales() {
     return from.length ? `มีงวดจากงานปี ${from.join(', ')}` : undefined;
   };
   // the table's count and its filters' choices follow the lens: in "เงินเข้าตามปี" they hold the other years'
-  // jobs with money in this one
+  // jobs with money in this one. It holds the open jobs but for those of the customers who are Waiting
   const tableYear = lens ? filterDeals(S, { year, money: 'cash' }, today) : yearDeals;
-  const openN = customersOf(S, tableYear).filter((d) => d.jobStatus === 'open').length;
+  const rowsOf = (l: Deal[]) => withActIndex(S, () => l.filter((d) => inTable(S, d, today)));
+  const openN = rowsOf(customersOf(S, tableYear)).length;
   // the ปิดงาน tab counts jobs: a joint quotation is one job however many companies it has (workTally)
   const closedN = e.workTally(closedTabRows(S, { year }, today)).jobs;
+  const waits = useMemo(() => waitDeals(S, today), [ver, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const [said, setSaid] = useState('');
+  const waitTotal = waitN(S, waits, today), waitDue = dueN(S, waits, today);
   const tabs: [typeof v, ReactNode, number | null, string?][] = [
-    // four tabs fit a phone's row: the first reads "ตาราง" there
+    // they fit a phone's row: the first reads "ตาราง" there, and only the one that is open says how many (index.css .utabs)
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
+    ['wait', 'Waiting', waitTotal, 'ลูกค้าที่คาดว่ามีโอกาสซื้อ เรียงตามวันที่จะติดต่อใหม่ | ของทุกปี'],
     ['cash', 'Cashflow', null, 'เงินเข้านับเฉพาะที่รับแล้ว ตามวันที่รับ | แผนรับเงินนับตามวันครบกำหนด'],
     ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดของงานที่ได้ยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
@@ -142,6 +152,7 @@ export function Sales() {
   const cashOk = e.can('view.cash');
   if (!cashOk) tabs.splice(tabs.findIndex(([k]) => k === 'cash'), 1);
   const view = v === 'cash' && (!cashOk || cashMoved) ? 'table' : v;
+  const waitHint = <><b>ไม่นับใน Forecast รวม</b><span className="sl-long"> แยกยอดไว้ต่างหาก | รวมลูกค้าของทุกปี</span></>;
 
   return (
     <>
@@ -151,8 +162,8 @@ export function Sales() {
         right={
           <div className="sl-ph-r">
             {/* the year picks the table (and สรุปผู้บริหาร, ปิดงาน and history follow it); a date range goes
-                back to the whole year, the other filters stay */}
-            <Select
+                back to the whole year, the other filters stay. The tab Waiting is of every year: none is picked over it */}
+            {view !== 'wait' && <Select
               variant="head"
               value={year}
               shown={`ปี ${year}`}
@@ -167,10 +178,10 @@ export function Sales() {
                 set({ slYear: y, slF: toSlF({ ...f, date: null }), slCollapsed: {} });
                 setSaid(f.date ? `ช่วงเวลากลับเป็นทั้งปี ${y}` : '');
               }}
-            />
+            />}
             {e.can('edit.deal') && <AddJob />}
-            {/* on the ปิดงาน tab it exports that tab's list (its jobs and companies, closedCsv) */}
-            <MoreMenu year={year} deals={[...shown.filter((d) => d.jobStatus === 'open'), ...closedRows]} closed={view === 'closed' ? { deals: closedRows, attr: jointAttr(f) } : undefined} />
+            {/* on the tabs ปิดงาน and Waiting it exports the tab's list; elsewhere the year's jobs, whichever tab they stand in */}
+            <MoreMenu year={year} deals={[...shown.filter((d) => d.jobStatus === 'open'), ...closedRows]} closed={view === 'closed' ? { deals: closedRows, attr: jointAttr(f) } : undefined} waits={view === 'wait' ? waits : undefined} />
           </div>
         }
       />
@@ -189,9 +200,11 @@ export function Sales() {
       <div className="sl-tabbar">
         <div role="tablist" aria-label="Sales Tracker" className="utabs">
           {tabs.map(([k, label, n, title]) => (
-            <button key={k} role="tab" aria-selected={view === k} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
+            <button key={k} role="tab" aria-selected={view === k} aria-label={k === 'wait' && waitDue ? `${ST_WORD.wait} ${fmtN(waitTotal)} ราย ถึงวันติดต่อ ${fmtN(waitDue)} ราย` : undefined} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
               <span>{label}</span>
               {n != null && <span className="n">{fmtN(n)}</span>}
+              {/* (as ค้างติดตาม over the table is red: they are not in the table to be counted there) */}
+              {k === 'wait' && waitDue > 0 && <span className="n due" title={`ถึงวันติดต่อ ${fmtN(waitDue)} ราย`}>{fmtN(waitDue)}</span>}
             </button>
           ))}
         </div>
@@ -200,6 +213,8 @@ export function Sales() {
             <b>Cashflow</b>
             <span className="sl-long"> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</span>
           </span>
+        ) : view === 'wait' ? (
+          <span className="sl-close-hint">{waitHint}</span>
         ) : (
           <span className="sl-close-hint">
             <b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b>
@@ -208,9 +223,10 @@ export function Sales() {
         )}
       </div>
       <p className="sl-m-hint">
-        {view === 'cash' ? <><b>Cashflow</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
+        {view === 'cash' ? <><b>Cashflow</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : view === 'wait' ? waitHint : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
       </p>
-      {view === 'table' && <TableView e={e} S={S} F={fT} deals={shown.filter((d) => d.jobStatus === 'open')} base={noQuick.filter((d) => d.jobStatus === 'open')} all={noQuick} facets={tableYear} today={today} openN={openN} />}
+      {view === 'table' && <TableView e={e} S={S} F={fT} deals={rowsOf(shown)} base={noQuick.filter((d) => d.jobStatus === 'open')} all={noQuick} facets={tableYear} waits={waits} today={today} openN={openN} />}
+      {view === 'wait' && <WaitView all={waits} today={today} />}
       {view === 'cash' && <CashView S={S} today={today} year={ui.slYear} />}
       {view === 'closed' && <ClosedView S={S} F={f} deals={closedRows} facets={yearDeals} total={closedN} today={today} />}
       {view === 'log' && <LogView S={S} year={year} />}
@@ -341,20 +357,22 @@ function AddJob() {
 
 
 /** ⋯ beside เพิ่มลูกค้า. `closed`: the ปิดงาน tab is open: its export is that tab's list (closedCsv: closed rows
- *  in list order, a joint quotation's payer's row with the money once, the two count columns). */
-function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed?: { deals: Deal[]; attr: boolean } }) {
+ *  in list order, a joint quotation's payer's row with the money once, the two count columns). `waits`: the tab Waiting
+ *  is: its list as it is filtered, in its order. */
+function MoreMenu({ year, deals, closed, waits }: { year: string; deals: Deal[]; closed?: { deals: Deal[]; attr: boolean }; waits?: Deal[] }) {
   const { engine: e, ui, set } = useApp();
   const yearTotal = Object.values(e.sales.deals).filter((d) => d.year === year).length;
   const { open, setOpen, close, btn, wrap, cls } = useMenu();
   // (counted while the menu is open)
-  const work = open && closed ? e.workTally(closed.deals, { attr: closed.attr }) : null;
+  const work = open && closed ? e.workTally(closed.deals, { attr: closed.attr }) : null, today = todayISO();
+  const listed = open && waits ? waitRows(e.sales, waitFilter(e.sales, ui.slF, today, e.contactHay, ofKind(waits, kindOf(waits, ui.slWaitKind))), today) : null;
   const [lists, setLists] = useState(false);
   const [units, setUnits] = useState(false);
   const [imp, setImp] = useState(false);
   // what was in เพิ่มลูกค้า's menu besides the form: the followed companies not in this year's table yet (counted while
   // the menu is open; one send takes at most TRACKER_MAX of them, lib/bulk.ts), a joint quotation
   const addMore = e.can('edit.deal');
-  const notIn = open && addMore ? followRows(e, ui.slYear || beYear(), todayISO()).filter((r) => !r.deal).map((r) => r.c.id) : [];
+  const notIn = open && addMore ? followRows(e, ui.slYear || beYear(), today).filter((r) => !r.deal).map((r) => r.c.id) : [];
   const batch = followedBatch(notIn), fw = followedMenuWords(notIn.length);
   return (
     <div {...wrap} className="sl-menuw">
@@ -389,11 +407,16 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
               ส่งออก CSV | งานที่ปิดแล้ว
               <small>{closedExportSub(work)}</small>
             </button>
+          ) : listed ? (
+            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv('Waiting', jobsOf(listed)); }}>
+              ส่งออก CSV | {ST_WORD.wait}
+              <small>{waitExportSub(rowsN(listed))}</small>
+            </button>
           ) : (
             <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv(year, deals); }}>
               {/* the table's filters apply (also when another tab is open): say so */}
               ส่งออก CSV
-              <small>{deals.length < yearTotal ? `${fmtN(deals.length)} จาก ${fmtN(yearTotal)} รายการ ตามตัวกรอง` : `ทั้งตาราง ${fmtN(yearTotal)} รายการ | เปิดใน Excel`}</small>
+              <small>{tableExportSub(deals.length, yearTotal)}</small>
             </button>
           )}
           {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); setImp(true); }}>นำเข้างานจากไฟล์<small>Sales Tracker เดิม หรือแบบฟอร์ม Excel</small></button>}
@@ -565,15 +588,14 @@ function NoMatch({ text }: { text: string }) {
   );
 }
 
-/** The KPI cards (design §7.1): the year's money (open and closed jobs: closing a paid job must not take
- *  its revenue out of the totals), what is still to be received, and the share of jobs won. They follow
+/** The KPI cards (design §7.1): the year's money (open and closed jobs: closing a job must take neither its revenue nor
+ *  what it still owes out of the totals), what is still to be received, and the share of jobs won. They follow
  *  the filters (the date range too), not the quick view nor the status picked; money is each matching job's whole figure, and
  *  the caption says the range. Only the footers of รับเงิน and ครบกำหนดชำระ count money inside the range. */
 function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: Deal[]; all: Deal[]; today: string; year: string; date: DateIn | null; attr: boolean }) {
   const { ui, set } = useApp();
   // a joint quotation once (under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter: the parts of its companies shown)
   const st = salesStats(S, all, today, attr);
-  const rc = receivables(S, open, today, attr);
   // Forecast รวม counts the first four statuses; what is Waiting is said beside it, apart
   const fcOpen = countedFc(statusSums(S, open, today, attr)), apart = st.byStatus.wait;
   const m = (n: number) => fmtMoney(Math.round(n)) || '0';
@@ -605,20 +627,22 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
         }
       />
       <Kpi
-        label="ค้างรับ"
-        value={m(rc.receivable)}
+        // (the jobs' own, whichever year it is due: Cashflow's ค้างรับ is what is to come in in the year)
+        label={`ค้างรับของงานปี ${year}`}
+        title={`เงินที่งานปี ${year} ยังไม่ได้รับ ไม่ว่าครบกำหนดปีไหน รวมงานที่ปิดแล้ว`}
+        value={m(st.receivable)}
         unit="บาท"
-        zero={!rc.receivable}
+        zero={!st.receivable}
         foot={
           <span className="sl-kpi-two">
-            {rc.late ? (
+            {st.late ? (
               <button type="button" className="lnk sl-kpi-link" onClick={() => set({ slF: { ...ui.slF, quick: 'paylate', st: undefined }, slCollapsed: {} })} title="ดูเฉพาะงานที่มีงวดเลยกำหนดรับเงิน">
-                เลยกำหนด <b>{m(rc.late)}</b>
+                เลยกำหนด <b>{m(st.late)}</b>
               </button>
             ) : (
               <span>ไม่มีงวดเลยกำหนด</span>
             )}
-            {owed != null ? <span>ค้างในช่วงนี้ <b>{m(owed)}</b></span> : <span>ถึงกำหนดเดือนนี้ {m(rc.dueMonth)}</span>}
+            {owed != null ? <span>ค้างในช่วงนี้ <b>{m(owed)}</b></span> : <span>ถึงกำหนดเดือนนี้ {m(st.dueMonth)}</span>}
           </span>
         }
       />
@@ -633,7 +657,9 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
 const scroller = () => (window.innerWidth > 900 ? document.getElementById('scroller') : null);
 const stickyTop = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sticky-top')) || 0;
 
-function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Engine; S: SalesState; F: SalesFilter; deals: Deal[]; base: Deal[]; all: Deal[]; facets: Deal[]; today: string; openN: number }) {
+/** `deals`: its rows; `base`: the open jobs the filters leave whatever quick view or status is picked, those of the customers who
+ *  are Waiting too (the boxes and the cards count them); `waits`: whom the tab Waiting is about. */
+function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: { e: Engine; S: SalesState; F: SalesFilter; deals: Deal[]; base: Deal[]; all: Deal[]; facets: Deal[]; waits: Deal[]; today: string; openN: number }) {
   const { ui, set } = useApp();
   const date = dateIn(F, today);
   const mobile = useMedia('(max-width: 760px)');
@@ -654,10 +680,15 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
   const trigger = useRef<HTMLElement | null>(null);
   const editSeq = useRef(0);
   // each section's rows: a joint quotation as a band at the top of its header's section with its members
-  // under it (lib/joint jointRows), then the other rows; the customers who are Waiting, and those lost, in a group
-  // of their own after the sections (lib/statusGroups.ts)
+  // under it (lib/joint jointRows), then the other rows; those lost in a group of their own after the sections
+  // (lib/statusGroups.ts)
   const groups = statusGroups(S, jointRows(S, deals), today, F.st);
-  // those two are long lists that wait: their first rows, then "แสดงทั้งหมด", while the whole table is looked at
+  // the customers who are Waiting are not among them: the way to their tab, where they were looked for
+  const sign = waitSign(S, F, today, e.contactHay, waits), toWaits = () => set({ slView: 'wait', slWait: sign?.due ? 'due' : '', slWaitKind: '' });
+  // nor are the closed jobs, some of which owe an installment past its day: said over the list of those, the same money as the cards
+  const lateOf = money && F.quick === 'paylate' ? (cash ? [...cash.inYear.values()].flat() : jointCashLines(S, all, today, attr)) : [];
+  const lateClosed = <LateClosed lines={lateOf} more={deals.length > 0} />;
+  // those lost are a long list nobody works through: its first rows, then "แสดงทั้งหมด", while the whole table is looked at
   const whole = !F.st && !F.quick && !(F.q || '').trim();
   const [allOf, setAllOf] = useState<Record<string, 1>>({});
   const showAll = (key: string) => setAllOf((x) => (x[key] ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== key)) : { ...x, [key]: 1 }));
@@ -836,16 +867,16 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
 
   /** A group's counts (its customers: plain rows and joint quotations' members) and money (plain rows and
    *  the joint quotations' headers, once; members carry none, but under a ผู้รับผิดชอบ / SOURCE / REFERRAL
-   *  filter a joint quotation counts the parts of its companies shown): of all its rows, shown or not. */
+   *  filter a joint quotation counts the parts of its companies shown): of all its rows, shown or not. Whole baht, as the
+   *  boxes over the table: the rows have each figure as it is. */
   const secSum = (rows: JRow[]) => {
     const list = rowDeals(rows), held = [...rows.flatMap((r) => (r.k === 'band' && r.inList ? [r.g.head] : [])), ...list];
-    const calls = groupCalls(S, rows, today);
     // ready to close, in jobs: a joint quotation once (it closes as one)
     const rd = workTally(S, list.filter((d) => d.jobStatus === 'open' && closeReady(S, d, today))).jobs;
     let { fc, ac } = moneySum(S, held, attr);
     // the lens: the section's money in the year, and what of it came in
     if (cash) ({ fc, ac } = lensSum(cash, moneyHolds(S, held, attr).map((h) => h.d)));
-    return { n: list.length, ...calls, rd, fc, ac };
+    return { n: list.length, late: groupLate(S, rows, today), rd, fc: Math.round(fc), ac: Math.round(ac) };
   };
 
   /** A new customer goes into a หมวด, and starts at ยังไม่เริ่ม: not where only another status is looked at. */
@@ -883,7 +914,16 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
           { k: 'fc', w: <>Forecast<small className="sl-th-ac2"> และ Actual</small></>, see: <>Forecast<small className="sl-th-fc">จาก QUOTATION</small><small className="sl-th-ac2">และ Actual</small></>, title: 'Forecast คือยอดในใบเสนอราคาที่แนบที่ขั้น QUOTATION (หรือยอดที่พิมพ์เอง)' },
           { k: 'ac', w: 'Actual', see: <>Actual<small>{actualSource()}</small></>, title: 'Actual คือยอดใบแจ้งหนี้ / ใบเสร็จที่แนบที่ขั้น PAY ของแต่ละงวดรวมกัน' },
         ]),
-    { k: 'st', w: 'สถานะ', see: 'สถานะ' },
+    // (the mark, and beside it what a won job still lacks: two columns in one, status.css .cst-two)
+    {
+      k: 'st',
+      w: 'สถานะ | เอกสาร',
+      see: (
+        <span className="cst-two">
+          <span title="ความหมายของแต่ละไอคอนอยู่ในกล่องด้านบน">สถานะ</span> <span title="เอกสารที่งานที่ได้แล้วยังขาด">เอกสาร</span>
+        </span>
+      ),
+    },
     { k: 'act', w: 'เพิ่มเติม' },
   ];
   const colgroup = <colgroup>{cols.map((c) => <col key={c.k} className={'w-' + c.k} />)}</colgroup>;
@@ -913,9 +953,11 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
       ) : (
         <Kpis S={S} open={base} all={all} today={today} year={ui.slYear} date={date} attr={attr} />
       )}
-      <Toolbar S={S} F={F} yearDeals={facets} base={base} today={today} job="open" shown={customersOf(S, deals).length} total={openN} />
-      {base.length > 0 && <StatusBoxes S={S} base={base} today={today} attr={attr} money={money && !cash} pick={F.st} onPick={(st) => set({ slF: { ...ui.slF, st, quick: '' }, slCollapsed: {} })} />}
+      <Toolbar S={S} F={F} yearDeals={facets} base={withActIndex(S, () => base.filter((d) => inTable(S, d, today)))} today={today} job="open" shown={customersOf(S, deals).length} total={openN} />
+      {base.length > 0 && <StatusBoxes S={S} base={base} today={today} attr={attr} money={money && !cash} pick={F.st} onPick={(st) => set({ slF: { ...ui.slF, st, quick: '' }, slCollapsed: {} })} onWait={toWaits} />}
       {cash && <LensNote year={ui.slYear} range={cash.range} onBack={() => set({ slLens: 'deal' })} />}
+      {sign && deals.length > 0 && <WaitSign sign={sign} year={ui.slYear} onGo={toWaits} />}
+      {deals.length > 0 && lateClosed}
       {!deals.length ? (
         <div className="card sl-empty-card">
           {date?.basis === 'closed' ? (
@@ -925,7 +967,13 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
               <button type="button" className="lnk" onClick={() => set({ slView: 'closed' })}>ดูในแท็บปิดงาน</button>
             </span>
           ) : narrowed(F) || F.quick ? (
-            <NoMatch text="ไม่พบงานที่ยังเปิดตามตัวกรองนี้" />
+            <>
+              <NoMatch text="ไม่พบงานที่ยังเปิดตามตัวกรองนี้" />
+              {sign && <WaitSign sign={sign} year={ui.slYear} onGo={toWaits} />}
+              {lateClosed}
+            </>
+          ) : base.length > 0 ? (
+            <WaitSign sign={null} year={ui.slYear} onGo={toWaits} />
           ) : (
             <span className="t-sec">ไม่มีงานที่ยังเปิดในปี {ui.slYear} งานที่ปิดแล้วอยู่ในแท็บ “ปิดงาน”</span>
           )}
@@ -945,11 +993,11 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
             return (
               <section key={sec || '-'} className={'sl-mgroup' + (col ? ' closed' : '')} aria-label={groupWord(g)}>
                 <div className="sl-msec">
-                  <div className={'sl-msec-bar' + (g.st ? ' apart' : '')}>
+                  <div className="sl-msec-bar">
                     <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
                     <div className="sl-s-tx">
                       <h3 className="sl-sec-name"><GroupName g={g} /></h3>
-                      <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
+                      <GroupMeta g={g} sum={sum} money={money && !cash} />
                     </div>
                     {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
@@ -964,7 +1012,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
       ) : (
         // (the list: one sheet with every group on it)
         <div className="sl-card" role="group" aria-label={`Sales Tracker ปี ${ui.slYear} งานที่ยังเปิด`} ref={cardRef} onFocus={keepFocusInView} onClick={rowClick}>
-          <div className={'sl-cols' + (money ? '' : ' sl-nomoney')}>
+          <div className={'sl-cols' + (money ? '' : ' sl-nomoney') + (date && date.basis !== 'contact' ? ' dated' : '')}>
             {/* the columns' names once, over all the groups: for the eye (each group's table names its columns for a reader) */}
             <div className="sl-head">
               <table className="sl-table" role="presentation">
@@ -984,7 +1032,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                     <div className="sl-s-in">
                       <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
                       <h3 className="sl-sec-name" id={id}><GroupName g={g} /></h3>
-                      <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
+                      <GroupMeta g={g} sum={sum} money={money && !cash} />
                     </div>
                     {/* its sums, under the names Forecast and Actual */}
                     {money && (
@@ -1009,7 +1057,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                             <DealRows key={r.d.id} d={r.d} open={!!ui.slOpen[r.d.id]} />
                           ) : (
                             <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={attr} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
-                              {!jqFold[r.g.head.id] && r.shown.map((d) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm />)}
+                              {!jqFold[r.g.head.id] && r.shown.map((d, i) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm={i < r.shown.length - 1 ? 'tie' : 'tie end'} />)}
                             </JointBand>
                           ),
                         )}
@@ -1028,11 +1076,10 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
           <div className="sl-legend" aria-label="ความหมายของเครื่องหมายและป้าย">
             <StopLegend />
             <span><span className="st urgent em">ค้าง 15 วัน</span>ไม่ได้ติดต่อเกิน 14 วัน</span>
-            <span><span className="st urgent em">ถึงวันติดต่อ</span>ลูกค้า Waiting ที่ถึงวันที่ตั้งไว้แล้ว</span>
             <span><span className="st urgent em">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
           </div>
           <p className="sl-foot">
-            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | {!ro && 'กดที่สถานะเพื่อเปลี่ยนสถานะ | '}กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
+            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | {!ro && 'กดที่ไอคอนสถานะเพื่อเปลี่ยนสถานะ | '}กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
           </p>
         </>
       )}
@@ -1055,28 +1102,32 @@ function ForDeal({ d, children }: { d: Deal; children: ReactNode }) {
   return <TkCtx.Provider value={ro === tk.ro ? tk : { ...tk, ro }}>{children}</TkCtx.Provider>;
 }
 
-function DealRows(p: { d: Deal; open: boolean; jm?: boolean }) {
+/** `jm`: a company of a joint quotation, on the line from its payer's name (index.css .tie); "tie end": the last of them. */
+type OnTie = 'tie' | 'tie end';
+function DealRows(p: { d: Deal; open: boolean; jm?: OnTie }) {
   return (
     <ForDeal d={p.d}>
       <DealRowsIn {...p} />
     </ForDeal>
   );
 }
-function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: boolean }) {
+function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: OnTie }) {
   const { S, today } = useTk();
   // (the deal's steps, worked out once for the row and everything in it: dealSteps)
   const t = dealSteps(S, d, today);
+  // (opened, it stands in a frame of its own: the line runs down to it, and on from it to the next company)
+  const gap = (tie: boolean) => open && <tr className="sl-gap" aria-hidden="true"><td colSpan={10} className={tie ? 'tie on' : undefined} /></tr>;
   return (
     <>
-      {open && <tr className="sl-gap" aria-hidden="true"><td colSpan={10} /></tr>}
+      {gap(!!jm)}
       <DealRow d={d} open={open} t={t} jm={jm} />
       {open && <OpenJob d={d} t={t} />}
-      {open && <tr className="sl-gap" aria-hidden="true"><td colSpan={10} /></tr>}
+      {gap(jm === 'tie')}
     </>
   );
 }
 
-function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?: boolean }) {
+function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?: OnTie }) {
   const tk = useTk();
   const { e, S, today } = tk;
   const c = d.gid != null ? e.company(d.gid) : undefined;
@@ -1084,8 +1135,9 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
   const name = shortName(d.client);
   const isNew = !dealStatus(S, d, today).started && !!d.at && daysBetween(localDay(d.at), today) <= 7;
   const lc = lastContactInfo(S, d, today).date;
-  // to be contacted now: said in the ติดต่อล่าสุด column, or beside the name where that column is folded
-  const due = callDue(S, d, today, t);
+  // to be contacted now: said in the ติดต่อล่าสุด column, or beside the name where that column is folded or has the dates
+  // of another filter
+  const due = callDue(S, d, today, t), sv = statusView(S, d, today, t);
   // the deal's contact: the person linked to it, else what was typed; none yet, nothing (the table is kept
   // short, owner's pick 2A, Dec 2569: the panel and the card say there is none)
   const ctName = e.dealContact(d).name;
@@ -1098,7 +1150,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
           <Chevron />
         </button>
       </td>
-      <th scope="row" className="k-name">
+      <th scope="row" className={'k-name' + (jm && !open ? ' ' + jm : '')}>
         <span className="sl-nmw">
           <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={26} />
           {/* one line (ตารางแบบ A, owner, Dec 2569): the name, then its tags; the services have a column of their
@@ -1110,7 +1162,11 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
             {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
             <Bits className="sl-nm-in">
               {svcBit(jobServices(tk.S, d)) || (tk.multi(d) && 'ไม่ระบุบริการ')}
-              {lc && <span className="sl-sub-last"><span className="sr-only">ติดต่อล่าสุด </span>{dmTh(lc)}</span>}
+              {due ? (
+                <span className={'sl-sub-last late' + (tk.date ? ' on' : '')} title={callWhy(due)}>{callWord(due)}</span>
+              ) : (
+                lc && <span className="sl-sub-last"><span className="sr-only">ติดต่อล่าสุด </span>{dmTh(lc)}</span>
+              )}
             </Bits>
           </span>
         </span>
@@ -1119,7 +1175,8 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
       <td className="k-src"><SvcText d={d} /></td>
       <td className="k-stage">
         <span className="sl-stw">
-          <NextPill d={d} v={nx} />
+          {/* (a joint quotation closes from its band, all of it together) */}
+          {sv.ready && !tk.ro && jointRole(S, d) !== 'member' ? <CloseBtn d={d} /> : <NextPill d={d} v={nx} />}
           {/* (an opened job has its whole line right under it) */}
           {!open && <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />}
         </span>
@@ -1127,7 +1184,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
       <td className="k-last">{tk.date && tk.date.basis !== 'contact' ? <BasisCell d={d} /> : <ContactCell d={d} due={due} />}</td>
       <td className="k-fc"><MoneyFc d={d} /></td>
       <td className="k-ac"><MoneyAc d={d} t={t} /></td>
-      <td className="k-st"><StatusCell d={d} t={t} due={due} /></td>
+      <td className="k-st"><StatusCell d={d} t={t} sv={sv} /></td>
       <td className="k-act">{(!tk.ro || tk.e.canExp(d)) && <RowMenu d={d} />}</td>
     </tr>
   );
@@ -1194,9 +1251,9 @@ function NextPill({ d, card, v: v0 }: { d: Deal; card?: boolean; v?: NextStepVie
   );
 }
 
-/** ติดต่อล่าสุด: the date (a button that edits the typed contact date); in its place, in red, what is to be done now:
- *  "ค้าง 36 วัน" when the deal has gone more than 14 days without one, "ถึงวันติดต่อ" for a Waiting customer whose day has
- *  come (`due`; the date is in the title). While a date filter looks at contacts, the dates stay. */
+/** ติดต่อล่าสุด: the date (a button that edits the typed contact date); in its place, in red, "ค้าง 36 วัน" when the deal has
+ *  gone more than 14 days without one (`due`; the date is in the title). While a date filter looks at contacts, the dates
+ *  stay. */
 function ContactCell({ d, due }: { d: Deal; due: CallDue | null }) {
   const tk = useTk();
   const { e, S, today, ro } = tk;
@@ -1287,12 +1344,14 @@ function BasisCell({ d }: { d: Deal }) {
   if (!date || !x) return <span className="sl-bdate"><span className="sl-bdate-d none">—</span></span>;
   const rel = basisRel(x, date.basis, today);
   const when = x.d.slice(0, 4) === String(+year - 543) ? dmTh(x.d) : isoTh(x.d);
+  // (what the heading of the column says already is not said in every row again)
+  const head = BASIS_TH[date.basis].head, what = x.what === head ? '' : date.basis === 'result' ? <span className={'st ' + (x.tone === 'ok' ? 'ok' : 'bad')}>{x.what}</span> : whatShort(x, date.basis);
   return (
-    <span className="sl-bdate" title={`${BASIS_TH[date.basis].head} ${isoTh(x.d)} | ${x.what} | ${rel.text}`}>
+    <span className="sl-bdate" title={[`${head} ${isoTh(x.d)}`, what && x.what, rel.text].filter(Boolean).join(' | ')}>
       <span className="sl-bdate-d">{when}</span>
       <span className="sl-bdate-w">
-        {date.basis === 'result' ? <span className={'st ' + (x.tone === 'ok' ? 'ok' : 'bad')}>{x.what}</span> : whatShort(x, date.basis)}
-        {' | '}
+        {what}
+        {what && ' | '}
         <span className={rel.tone ? 't-' + rel.tone : undefined}>{rel.text}</span>
       </span>
     </span>
@@ -1437,22 +1496,14 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
   );
 }
 
-/** สถานะ: the customer's status, pressed to change it (components/StatusPick.tsx), then what a won job lacks, and ปิดงาน
- *  when it is ready to close (something to do, so it stays on the row). Its second line ("ล่าสุด QUOTATION") is its title. */
-function StatusCell({ d, t, due }: { d: Deal; t: DealSteps; due: CallDue | null }) {
-  const tk = useTk();
-  const sv = statusView(tk.S, d, tk.today, t);
-  // who is to be contacted now is said in the last contact's column; here where that column is folded away (a narrow
-  // table) or holds the dates a filter is about
-  const here = !!tk.date;
-  return (
-    <span className="sl-stw2">
-      <StatusWord d={d} ro={tk.ro} t={t} sv={sv} />
-      {due && <span className={'st urgent cst-due' + (here ? ' on' : '')} title={callWhy(due)}>{callWord(due)}</span>}
-      <MissBadge d={d} />
-      {sv.ready && !tk.ro && <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>}
-    </span>
-  );
+/** สถานะ | เอกสาร: the mark of the customer's status, pressed to change it (components/StatusPick.tsx), and how much a won job
+ *  lacks. What the mark means, and its second line ("ล่าสุด QUOTATION"), is its title. */
+const StatusCell = ({ d, t, sv }: { d: Deal; t: DealSteps; sv: StatusView }) => <span className="cst-two"><StatusMark d={d} ro={useTk().ro} t={t} sv={sv} /><MissBadge d={d} /></span>;
+
+/** ปิดงาน, where the next step of a job that is ready to close would stand: nothing else is left to do on it. */
+function CloseBtn({ d }: { d: Deal }) {
+  const { acts } = useTk();
+  return <button type="button" className="lnk sl-closeb" aria-label={'ปิดงาน ' + jobName(d)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)" onClick={() => acts.close(d.id)}>ปิดงาน</button>;
 }
 
 /** ⋯: words only (not for viewers: "เปิดรายละเอียด" alone would repeat what the name does). Opens
@@ -1624,11 +1675,10 @@ function DealCard({ d }: { d: Deal }) {
               {tk.cash && d.year !== tk.year && <span className="t-link">งานปี {d.year}</span>}
               {cardWhen(tk, d, lc)}
             </Bits>
-            {/* (a Waiting customer's day that has come is said under its status) */}
-            {due?.why === 'late' && <span className="st urgent em">{callWord(due)}</span>}
+            {due && <span className="st urgent em" title={callWhy(due)}>{callWord(due)}</span>}
           </span>
         </div>
-        <div className="sl-mc-st"><StatusWord d={d} ro={ro} look="card" t={t} sv={sv} /></div>
+        <div className="sl-mc-st"><StatusMark d={d} ro={ro} look="card" t={t} sv={sv} /></div>
       </div>
       <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
@@ -1674,6 +1724,11 @@ function cardWhen({ S, today, date }: ReturnType<typeof useTk>, d: Deal, lc: str
 
 // ------------------------------------------------------------------ closed + log
 
+/** An amount among the closed jobs: how it came about is its tip. The row says so only when its document has another one, or when it is counted twice. */
+const ClosedFig = ({ n, v }: { n: number | null; v: FigView }) => (
+  <span className="sl-mn" title={v.title || undefined}><b className={n == null ? 'none' : ''}>{n == null ? '—' : fmtMoney(n)}</b>{v.kind === 'warn' && <FigSub v={v} />}</span>
+);
+
 /** Closed jobs of the year, with the same filters as the table (shown here too, so what is counted is what is listed). */
 function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: SalesFilter; deals: Deal[]; facets: Deal[]; total: number; today: string }) {
   const { engine: e, ui, set } = useApp();
@@ -1685,6 +1740,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // parts of its companies shown)
   const attr = jointAttr(F);
   const money = e.can('view.money') ? closedMoney(S, deals, today, attr) : null;
+  const owes = new Map(money ? owedRows(S, deals, today, attr).map((r) => [r.deal.id, r]) : []);
   // a joint quotation is one group (its band, then its closed companies): the groups first, then the
   // other rows in their order (mockup 14; the export follows it, closedCsv)
   const flat = closedOrder(S, deals);
@@ -1692,17 +1748,21 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // companies won and closed, each once (workTally; the tab's counter, สรุปผู้บริหาร and the export count it so)
   const t = e.workTally(deals, { attr });
   const which = !on ? '' : date ? `ตามตัวกรอง | ${dateWords(date.f, date.r).field} ${dateWords(date.f, date.r).op} ${rangeTh(date.r)}` : 'ตามตัวกรอง';
+  // a joint case's companies are listed until its row folds them away; a new search lists them again, or what it found
+  // among them would not be in sight
+  const caseKey = (hid: string) => `${F.q || ''}|${hid}`;
+  const foldCase = (hid: string) => set((s) => {
+    const { [caseKey(hid)]: was, ...rest } = s.slCaseFold;
+    return { slCaseFold: was ? rest : { ...rest, [caseKey(hid)]: 1 } };
+  });
   // reopening a joint quotation is the whole group's: refused (said why) when the account may not edit one of its rows
   const reopen = (hid: string) => {
     const why = e.jointCloseBlock(hid, 'reopen');
     if (!why) e.reopenJoint(hid);
     else set((s) => ({ slToast: { text: why, ms: 6000, n: (s.slToast?.n || 0) + 1 } }));
   };
-  // the jobs kept for a follow-up (lib/recontact.ts), of every year: the list at the top of the tab
-  const waiting = recontactList(S, Object.values(S.deals));
   return (
     <>
-      {waiting.length > 0 && <WaitingList S={S} deals={waiting} today={today} />}
       <p className="sl-closed-sum">
         <Bits>{closedLine(t, money).map(([w, n, u], i) => <span key={i}>{w}<b>{n}</b>{u}</span>)}</Bits>
         <span className="t-meta">{closedMeta(t, which, money?.lostFc)}</span>
@@ -1725,17 +1785,17 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
             </thead>
             <tbody>
               {flat.map((row) => {
-                if (row.k === 'band') return <JointClosedRows key={'jq' + row.g.head.id} b={row} attr={attr} onReopen={e.canDeal('edit.deal', row.g.head) ? () => reopen(row.g.head.id) : undefined} />;
+                if (row.k === 'band') return <JointClosedRows key={'jq' + row.g.head.id} b={row} attr={attr} folded={!!ui.slCaseFold[caseKey(row.g.head.id)]} onFold={() => foldCase(row.g.head.id)} onReopen={e.canDeal('edit.deal', row.g.head) ? () => reopen(row.g.head.id) : undefined} />;
                 const d = row.d;
                 const m = dealMoney(S, d), r = dealResult(S, d);
                 return (
                   <tr key={d.id}>
-                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
+                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{owes.has(d.id) && <OwesLine r={owes.get(d.id)!} />}{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
                     <td className="c-opt" title={ownersTitle(e, d) || undefined}><OwnerNames d={d} none="—" /></td>
-                    <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'closed' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
-                    <td className="r"><span className="sl-mn"><b className={m.forecast == null ? 'none' : ''}>{m.forecast == null ? '—' : fmtMoney(m.forecast)}</b><FigSub v={fcFig(S, d)} /></span></td>
-                    <td className="r c-opt"><span className="sl-mn"><b className={m.actual == null ? 'none' : ''}>{m.actual == null ? '—' : fmtMoney(m.actual)}</b><FigSub v={acFig(S, d)} /></span></td>
+                    <td>{r === 'YES' || r === 'NO' ? <StWord st={r === 'YES' ? 'won' : 'lost'}>{r === 'YES' ? ST_WORD.won : ST_WORD.lost}</StWord> : <span className="t-sec">ไม่ระบุผล</span>}</td>
+                    <td className="r"><ClosedFig n={m.forecast} v={fcFig(S, d)} /></td>
+                    <td className="r c-opt"><ClosedFig n={m.actual} v={acFig(S, d)} /></td>
                     <td className="c-opt t-sec">
                       {d.closedDate ? isoTh(d.closedDate) : '—'}
                       {extra && (() => {
@@ -1744,11 +1804,12 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                       })()}
                     </td>
                     <td className="r">
-                      {e.canDeal('edit.deal', d) && <button type="button" className="lnk sl-reopen" onClick={() => e.updateDeal(d.id, { jobStatus: 'open' })}>เปิดงานอีกครั้ง</button>}
-                      {/* as เปิดงานอีกครั้ง beside it: an account that may not edit the job sees no link (its reason is in the panel) */}
+                      {/* the link that is always there first, on the row's first line; an account that may not edit the job
+                          sees neither (its reason is in the panel) */}
                       {jointRole(S, d) === 'plain' && e.canDeal('edit.deal', d) && (
                         <button type="button" className="lnk sl-cycle" title="เปิดงานใหม่ของบริษัทนี้สำหรับปีที่เลือก" onClick={() => set({ cycleDlg: d.id })}>{CYCLE_LABEL}</button>
                       )}
+                      {e.canDeal('edit.deal', d) && <button type="button" className="lnk sl-reopen" onClick={() => e.updateDeal(d.id, { jobStatus: 'open' })}>เปิดงานอีกครั้ง</button>}
                     </td>
                   </tr>
                 );
@@ -1758,41 +1819,6 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
         )}
       </div>
     </>
-  );
-}
-
-/**
- * รอติดต่อใหม่ (the top of the ปิดงาน tab): the closed jobs kept to contact again, by the date, the due ones
- * saying so in words (colour is never the only cue). A row is a list item, so it reads the same on a phone; its
- * company opens the job.
- */
-function WaitingList({ S, deals, today }: { S: SalesState; deals: Deal[]; today: string }) {
-  const { engine: e, set } = useApp();
-  const due = deals.filter((d) => recontactDue(recontactOf(S, d), today)).length;
-  return (
-    <section className="card sl-wait" aria-labelledby="sl-wait-h">
-      <header className="sl-wait-hd">
-        <h3 id="sl-wait-h">{WAIT_TITLE}</h3>
-        <span className="t-meta">{`${fmtN(deals.length)} งาน${due ? ` | ${fmtN(due)} งานถึงกำหนดแล้ว` : ''}`}</span>
-      </header>
-      <ul className="sl-wait-l">
-        {deals.map((d) => {
-          const date = recontactOf(S, d), words = dueWords(date, today), ct = e.dealContact(d);
-          return (
-            <li key={d.id}>
-              <span className="sl-wait-when">
-                <span className="sl-wait-d">{isoTh(date)}</span>
-                {words && <Status kind="warn">{words}</Status>}
-              </span>
-              <span className="sl-wait-who">
-                <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button>
-                <small className="t-sec">{[ct.name || d.contactName || 'ยังไม่ระบุผู้ติดต่อ', `ปี ${d.year}`].join(' | ')}</small>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }
 

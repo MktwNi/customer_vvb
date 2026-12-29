@@ -95,8 +95,8 @@ function codeWeightDrift(rel: string, src: string, fw: Record<string, number>) {
       .map((w) => `${rel}:${i + 1} weight ${w}`));
 }
 /** Off the scale on purpose, one rule and one value each: the money of the year on Cashflow, fitted to its card (owner, 29 Dec
- *  2569: "อยากให้ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"). */
-const SIZE_KEPT: Record<string, string> = { '.big .cfk-v': 'min(92px,calc((100cqi - 62px)/var(--em)))' };
+ *  2569: "อยากให้ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"), and how far a consulting project has come, on its page. */
+const SIZE_KEPT: Record<string, string> = { '.big .cfk-v': 'min(92px,calc((100cqi - 62px)/var(--em)))', '.pj-big .pj-v': 'min(clamp(72px,9cqi,92px),20cqi)' };
 /** Sizes off the scale in a stylesheet, rule by rule (the wordmark and SIZE_KEPT kept). */
 function cssSizeDrift(rel: string, css: string) {
   const code = noComments(css);
@@ -289,11 +289,11 @@ describe('design system guard', () => {
     const rules = FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src)).map((r) => ({ ...r, rel: f.rel })));
     const of = (sel: string) => rules.filter((r) => r.sel.split(',').some((x) => x.trim() === sel)).map((r) => r.body).join(';');
     // the line over each group, the same in every list: Cashflow's table and its lines on a phone, the Sales Tracker's (on the
-    // head, which stays in sight while its rows go by), a checklist's
-    const OVER = ['.cg-h>td', '.cg-g', '.sl-sec', '.sl-msec-bar', '.ev-part'];
+    // head, which stays in sight while its rows go by), a checklist's, a phase's in the plan of a consulting project
+    const OVER = ['.cg-h>td', '.cg-g', '.sl-sec', '.sl-msec-bar', '.ev-part', '.pjt-h'];
     for (const sel of OVER) expect(of(sel), sel).toMatch(/border-top:2px solid var\(--ink\)/);
     // a group and its head are the sheet they stand on: white at most, no edge at a side, no round corner, no shadow
-    const GROUP = /(?:^|[\s>])(?:tr)?\.(?:sl-group|sl-mgroup|sl-sec|sl-msec|sl-msec-bar|ev-part|ev-grp|cg-g|cg-h)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
+    const GROUP = /(?:^|[\s>])(?:tr)?\.(?:sl-group|sl-mgroup|sl-sec|sl-msec|sl-msec-bar|ev-part|ev-grp|cg-g|cg-h|pjt-ph|pjt-h)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
     const PLAIN = new Set(['#fff', 'var(--card)', 'none', 'transparent']);
     const mine = rules.flatMap((r) => r.sel.split(',').filter((x) => GROUP.test(x.trim())).map((x) => ({ name: `${r.rel} ${x.trim()}`, body: r.body })));
     const drift = (re: RegExp, ok = (_: string) => false) => mine.flatMap(({ name, body }) => [...body.matchAll(re)].filter((m) => !ok(m[1].trim())).map((m) => `${name} ${m[0]}`));
@@ -309,6 +309,8 @@ describe('design system guard', () => {
     }
     // the name: one size over everything else in a list, in the darkest ink, not in a colour; its sum a size under it
     expect(of(':root')).toMatch(/--fs-group:20px/);
+    expect(of('.pjt-h h3')).toMatch(/font-size:var\(--fs-group\)/);
+    expect(of('.pjt-h .pjt-p')).toMatch(/font-size:var\(--fs-section\)/);
     for (const sel of ['.sl-sec-name', '.ev-grp']) { expect(of(sel), sel).toMatch(/font-size:var\(--fs-group\)/); expect(of(sel), sel).toMatch(/(?<![\w-])color:var\(--ink\)/); }
     for (const sel of ['.sl-s-sum', '.sl-s-tot b']) expect(of(sel), sel).toMatch(/font-size:var\(--fs-section\)/);
     // the bands that were, and their colour, are nowhere any more
@@ -325,6 +327,31 @@ describe('design system guard', () => {
     // a head's name on the line of its first sum, where the second stands under it
     expect(of('.sl-sec:has(.k2-ac:not(.none))')).toMatch(/align-items:baseline/);
   });
+  it('and so do those of the closed jobs; its columns stand over a dark line, as those of the table and of Waiting beside it do', () => {
+    const rules = cssRules(FILES.filter((f) => ['index.css', 'waiting.css', 'status.css'].includes(f.rel)).map((f) => noComments(f.src)).join('\n')), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.sl-ltable td')).toMatch(/vertical-align:baseline/);
+    for (const sel of ['.sl-ltable th', '.wt-r.hd']) expect(of(sel), sel).toMatch(/border-bottom:2px solid var\(--ink\)/);
+    // (the mark of a result before its word: the line is the word's)
+    expect(of('.st-w>span')).toMatch(/align-self:baseline/);
+  });
+  it('the companies of a joint quotation hang on one thin grey line from the payer\'s name, wherever they are listed (owner, 29 Dec 2569: "ทำให้เป็นเหมือนเส้นข้างหน้าให้รู้หน่อยได้มั้ยครับว่านี้คือเคสรวมกัน")', () => {
+    const rules = FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src))), of = (sel: string) => rules.filter((r) => r.sel.split(',').some((x) => x.trim() === sel)).map((r) => r.body).join(';');
+    // from the row above down to each name, and on past every company but the last: no gap between two of them
+    expect(of('.tie::before')).toMatch(/top:0;[^}]*border-width:0 0 1\.5px 1\.5px/);
+    expect(of('.tie:not(.end)::after')).toMatch(/top:var\(--tie-y\);bottom:0;border-left:1\.5px solid var\(--tie\)/);
+    // grey, not a colour of the brand or of a status, and dark enough to be seen (3 to 1 on white)
+    const [r, g, b] = /--tie:#(\w\w)(\w\w)(\w\w)/.exec(of(':root'))!.slice(1).map((x) => parseInt(x, 16) / 255);
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(0.12);
+    const lin = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    expect(1.05 / (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) + 0.05)).toBeGreaterThan(3);
+    // where a company is opened in the table, straight down past its frame
+    expect(of('.tie.on::before')).toMatch(/height:100%;border-width:0 0 0 1\.5px/);
+    expect(of('.tie.on::after')).toMatch(/display:none/);
+    // nothing else parts the rows of one case: among the closed jobs, on a computer (cells) and on a phone (rows); in the table; on its card
+    for (const x of ['tr.jq-cband:not(.folded)', 'tr.jq-cm:not(.end)']) for (const sel of [`.sl-ltable ${x} td`, `.sl-ltable tbody ${x}`]) expect(of(sel), sel).toMatch(/border-bottom:0/);
+    expect(of('.sl-row.jq-m:not(.og)>*')).toMatch(/border-top:0/);
+    for (const sel of ['.jm-list', '.jm-r']) expect(of(sel), sel).not.toMatch(/border-(?:top|bottom):1px/);
+  });
   it('an amount beside a name in a list keeps its width: on the narrowest phone the name turns over, never the figure ("43,68" over "0")', () => {
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'cash-groups.css')!.src)), own = rules.filter((r) => r.sel === '.cg-m1>.cf-amt').map((r) => r.body).join(';');
     expect(own).toMatch(/flex:none/);
@@ -339,11 +366,34 @@ describe('design system guard', () => {
     expect(high(of('.owp-i b.long')[0])).toBe(high(of('.owp-i b')[0]));
     expect(of('.owp-i b,.owp-i b.long')).toHaveLength(1);
   });
+  it('ค้างรับรายลูกค้า: the job picked on the left, the list right of it, and both in the dark blue of the big card of การเงินรวม › ภาพรวม (owner, 29 Dec 2569: "เอาองค์กรไปไว้ฝั่งขวาแล้วกรอบน้ำเงินมาไว้ซ้าย", and of that card: "ขอเป็นสีนี้")', () => {
+    const of = (rel: string, sel: string) => cssRules(noComments(FILES.find((f) => f.rel === rel)!.src)).filter((r) => r.sel === sel).map((r) => r.body)[0];
+    // (the list stays first for the keyboard and on paper: it says which job is open; on a phone the job is in the list, under its line)
+    expect(of('owed.css', '.owp-b>.owp-d')).toMatch(/(^|;)order:-1/);
+    expect(of('owed.css', '.owp-d')).not.toMatch(/(^|;)order:/);
+    const [, left, right] = /grid-template-columns:minmax\(0,([\d.]+)fr\) minmax\(0,([\d.]+)fr\)/.exec(of('owed.css', '.owp-b'))!;
+    expect(+left).toBeGreaterThan(+right);
+    for (const [rel, sel] of [['money.css', '.mo .cfk-c.big'], ['owed.css', '.owp-d'], ['owed.css', '.owp-r:is([aria-selected=true],[aria-expanded=true])']]) expect(of(rel, sel), sel).toMatch(/background:var\(--deep\)/);
+    // (the help says where it opens)
+    const help = readFileSync(join(SRC, 'lib/helpContent.ts'), 'utf8');
+    expect(help).toMatch(/“ค้างรับรายลูกค้า” ใต้การ์ด [^']*กดชื่อลูกค้าเพื่อดูรายละเอียดด้านซ้าย/);
+  });
+  it('the place pressed on the wave of Waiting has its name in the blue of a switch, as a month of Cashflow has; nothing is drawn round a place (owner, 29 Dec 2569, of the pale box there: "กรอบสีฟ้าๆข้างล่างไม่สวยเลย")', () => {
+    const css = (rel: string) => cssRules(noComments(FILES.find((f) => f.rel === rel)!.src)), rules = css('waiting.css');
+    const blue = (body = '') => /background:(linear-gradient\([^;]*\))/.exec(body)?.[1], of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.wt-s[aria-pressed=true] .nm')).toMatch(/color:#fff/);
+    expect(blue(of('.wt-s[aria-pressed=true] .nm'))).toBe(blue(css('cashflow.css').find((r) => r.sel.includes('.cf-col.pick .cf-n'))!.body));
+    // no ground and no line round a place in any state, also the two that are no month, on a phone too: what is lit is its name
+    const round = rules.filter((r) => r.sel.replace(/\([^()]*\)/g, '').split(',').some((x) => /\.wt-s(?![\w-])[^ ]*$/.test(x.trim()))).map((r) => r.body).join(';');
+    expect([...round.matchAll(/(?:^|;)(?:background|box-shadow|outline|border):([^;]*)/g)].map((m) => m[1]).filter((x) => !/^(none|0|transparent)$|Highlight/.test(x))).toEqual([]); // (forced colours show no ground: an outline there)
+    expect(of('.wt-s:not(:disabled,[aria-pressed=true]):hover .nm')).toMatch(/background:var\(--tint\)/);
+    expect(of('.wt-s:focus-visible .nm')).toMatch(/outline:2px solid/);
+  });
   it('the bar of a box that scrolls stands out from its track: 3 to 1 at least, also while it is held', () => {
     const css = (rel: string) => noComments(FILES.find((f) => f.rel === rel)!.src), line = /--line:(#[0-9A-F]{6})/i.exec(css('index.css'))![1];
     const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const boxes = ['owed.css', 'cash-cards.css', 'money.css'].flatMap((rel) => [...css(rel).matchAll(/([^{}]+)\{[^{}]*--track:([^;]+);--thumb:([^;]+);--thumb-on:([^;}]+)/g)].map(([, sel, track, ...on]) => ({ sel: sel.trim(), track: track === 'var(--line)' ? line : track, on })));
-    expect(boxes.map((b) => b.sel)).toEqual(['.owp', '.asm-l', '.cfk-us', '.mo-f']);
+    const boxes = ['owed.css', 'cash-cards.css', 'money.css', 'waiting.css', 'proj.css'].flatMap((rel) => [...css(rel).matchAll(/([^{}]+)\{[^{}]*--track:([^;]+);--thumb:([^;]+);--thumb-on:([^;}]+)/g)].map(([, sel, track, ...on]) => ({ sel: sel.trim(), track: track === 'var(--line)' ? line : track, on })));
+    expect(boxes.map((b) => b.sel)).toEqual(['.owp', '.asm-l', '.cfk-us', '.mo-f', '.wt-list', '.pj-rows.scr']);
     for (const b of boxes) for (const c of b.on) expect((lum(b.track) + 0.05) / (lum(c) + 0.05), `${b.sel} ${c} on ${b.track}`).toBeGreaterThanOrEqual(3);
   });
   it('on a phone each installment has room for its whole date and for how it stands ("30 เม.ย. 25…" at 390px)', () => {

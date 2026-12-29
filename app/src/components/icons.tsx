@@ -135,6 +135,7 @@ const PATHS = {
   ),
   more: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" strokeWidth={3} />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+  phone: <path d="M6.6 3.8h2.6l1.7 4.3-2.1 1.5a12 12 0 0 0 5.6 5.6l1.5-2.1 4.3 1.7v2.6c0 1.4-1.1 2.5-2.5 2.4A15.9 15.9 0 0 1 4.2 6.3C4.1 4.9 5.2 3.8 6.6 3.8z" />,
   link: (
     <>
       <path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" />
@@ -212,17 +213,6 @@ const PATHS = {
       <rect x="3" y="6" width="18" height="12" rx="2" />
       <circle cx="12" cy="12" r="2.5" />
       <path d="M6.5 9.5h.01M17.5 14.5h.01" />
-    </>
-  ),
-  // the sign of the baht: the money of a year (components/CashCards.tsx)
-  baht: <path d="M8.5 6.5h4.700a2.75 2.75 0 0 1 0 5.5H8.5zM8.5 12h5.400a2.75 2.75 0 0 1 0 5.5H8.5zM11.5 4v2.5M11.5 17.5V20" />,
-  // a wallet: what is left of the money received (the same)
-  wallet: <path d="M4 8.5h13.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 8.5 15 4.5v4M16 14.25h.01" />,
-  // a clock: an answer still to come (components/AskedMoney.tsx)
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
     </>
   ),
   // a building: a company

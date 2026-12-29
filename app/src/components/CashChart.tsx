@@ -210,7 +210,7 @@ export function CashChart({ data, out: given, mode, year, today, pick, onPick, p
           {slots.map((s, i) => mode === 'q' || s.t || s.ot || i === now || i === pick ? (
             <button key={i} className={'cf-hr' + s.cls} {...button(i)}>
               <i className={'cf-dot ' + (s.kind || s.oKind || 'none')} />
-              <span className="cf-n">{nameOf(i)}{i === now && <> <small>{NOT_OVER}</small></>}</span>
+              <span className="cf-n">{nameOf(i)}</span>{i === now && <> <small>{NOT_OVER}</small></>}
               <span className="cf-v"> {sumOf(s, '—')} {notes(s)}</span>
             </button>
           ) : null)}

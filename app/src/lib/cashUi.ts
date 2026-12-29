@@ -127,10 +127,11 @@ export function splitExample(lines: CashLine[]): { deal: Deal; total: number; n:
   return best;
 }
 
-/** การรับเงิน's choices (สรุปผู้บริหาร's filter) and the grey line under each. */
+/** การรับเงิน's choices (สรุปผู้บริหาร's filter) and the grey line under each. They go by a day, so what is owed with no due date is
+ *  in none: `owed` is แผนรับเงิน, not all of ค้างรับ. */
 export const PAY_TH: Record<Exclude<PayF, ''>, { label: string; desc: string }> = {
   got: { label: 'รับแล้ว', desc: 'นับตามวันที่รับเงิน' },
-  owed: { label: 'ค้างรับ', desc: 'นับตามวันครบกำหนด' },
+  owed: { label: 'แผนรับเงิน', desc: 'นับตามวันครบกำหนด' },
   late: { label: 'เลยกำหนด', desc: 'เลยวันครบกำหนดแล้ว ยังไม่ได้รับ' },
 };
 /** The money of one kind inside a range (undated money is in none): how much, how many amounts, from how
@@ -139,7 +140,7 @@ export function payIn(lines: CashLine[], p: Exclude<PayF, ''>, r: Range) {
   const ls = lines.filter((l) => payMatch(l, p) && inRange(l.date, r));
   return { amt: ls.reduce((a, l) => a + l.amt, 0), n: ls.length, deals: new Set(ls.map((l) => l.deal.id)).size };
 }
-/** The money of a period or of การรับเงิน as a card: what it is ("รับเงินแล้วไตรมาส 3", "ค้างรับ"), how much, in how many
+/** The money of a period or of การรับเงิน as a card: what it is ("รับเงินแล้วไตรมาส 3", "แผนรับเงิน"), how much, in how many
  *  installments of how many jobs, when; `bad`: late money, in red. */
 export interface CashCard { label: string; amt: number; n: number; deals: number; when: string; bad: boolean }
 /** The money card of สรุปผู้บริหาร when a range is picked in ช่วงเวลา (`ranged`; `pick`: its quarter, 0 to 3, -1 another

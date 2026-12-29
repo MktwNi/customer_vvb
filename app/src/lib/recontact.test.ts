@@ -1,10 +1,10 @@
 /**
- * Keeping a closed job for a follow-up and its new cycle (lib/recontact.ts): the date rules, the รอติดต่อใหม่ list
+ * Keeping a closed job for a follow-up and its new cycle (lib/recontact.ts): the date rules, the day it is kept until
  * (its rule and its order), the words for a due date, the years a new cycle may start in, and the fields it copies.
  */
 import { describe, expect, it } from 'vitest';
 import {
-  CYCLE_LABEL, CYCLE_YEAR_BLOCK, KEEP_LABEL, cycleBlock, cycleDefault, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleYears, dueWords, isCycleJob, isoDay, keptLine, nextYear, recontactDue, recontactErr, recontactList, recontactOf, yearLater,
+  AGAIN_LABEL, CYCLE_LABEL, CYCLE_YEAR_BLOCK, cycleBlock, cycleDefault, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleYears, isCycleJob, isoDay, keptLine, nextYear, recontactErr, recontactOf, yearLater,
 } from './recontact';
 import { emptySales, newDeal, toDeal, type Deal, type SalesState } from './sales';
 
@@ -38,37 +38,28 @@ describe('dates', () => {
   });
 
   it('the date typed for a follow-up: required, a real date, today or later', () => {
-    expect(recontactErr('', TODAY)).toBe('ใส่วันที่ติดต่อใหม่');
+    expect(recontactErr('', TODAY)).toBe('ใส่วันที่ก่อน');
     expect(recontactErr('2026-02-30', TODAY)).toBe('วันที่ไม่ถูกต้อง');
-    expect(recontactErr('2026-10-21', TODAY)).toBe('วันที่ติดต่อใหม่ต้องเป็นวันนี้หรือหลังจากนี้');
+    expect(recontactErr('2026-10-21', TODAY)).toBe('เลือกวันนี้หรือวันหลังจากนี้');
     expect(recontactErr(TODAY, TODAY)).toBe('');
     expect(recontactErr('2027-10-22', TODAY)).toBe('');
   });
 
-  it('a due date is one on or before today; the list says so in words', () => {
-    expect(recontactDue('2026-10-21', TODAY)).toBe(true);
-    expect(recontactDue(TODAY, TODAY)).toBe(true);
-    expect(recontactDue('2026-10-23', TODAY)).toBe(false);
-    expect(recontactDue('', TODAY)).toBe(false);
-    expect(dueWords('2026-10-22', TODAY)).toBe('ถึงกำหนดแล้ว');
-    expect(dueWords('2026-11-01', TODAY)).toBe('');
-    expect(keptLine('2027-10-22')).toBe('เก็บไว้ติดตาม | ติดต่อใหม่ 22 ต.ค. 2570');
-    expect(KEEP_LABEL).toBe('ปิดแต่เก็บไว้ติดตาม');
+  it('its words: one name for it wherever it is read', () => {
+    expect(keptLine('2027-10-22')).toBe('เตือนต่องาน 22 ต.ค. 2570');
+    expect(AGAIN_LABEL).toBe('เตือนต่องานปีหน้า');
     expect(CYCLE_LABEL).toBe('เปิดรอบใหม่');
   });
 });
 
-describe('the รอติดต่อใหม่ list', () => {
-  it('holds closed single jobs with a real recontact date, of every year, by the date then by company', () => {
+describe('the day a job is kept until', () => {
+  it('is read on a closed single job with a real date, of any year', () => {
     const s = emptySales();
-    deal(s, 'late', { jobStatus: 'closed', recontact: '2027-03-01', client: 'บริษัท ก' });
-    deal(s, 'early-b', { jobStatus: 'closed', recontact: '2026-10-01', client: 'บริษัท ข', year: '2568' });
-    deal(s, 'early-a', { jobStatus: 'closed', recontact: '2026-10-01', client: 'บริษัท ก ก' });
+    deal(s, 'kept', { jobStatus: 'closed', recontact: '2027-03-01', year: '2568' });
     deal(s, 'plain', { jobStatus: 'closed' }); // a plain ปิดงาน
-    deal(s, 'open', { jobStatus: 'open', recontact: '2026-10-01' }); // open: not closed, not listed
-    deal(s, 'bad', { jobStatus: 'closed', recontact: '2026-02-30' }); // not a date: not listed
-    const got = recontactList(s, Object.values(s.deals)).map((d) => d.id);
-    expect(got).toEqual(['early-a', 'early-b', 'late']);
+    deal(s, 'open', { jobStatus: 'open', recontact: '2026-10-01' }); // open: not closed
+    deal(s, 'bad', { jobStatus: 'closed', recontact: '2026-02-30' }); // not a date
+    expect(['kept', 'plain', 'open', 'bad'].map((id) => recontactOf(s, s.deals[id]))).toEqual(['2027-03-01', '', '', '']);
   });
 
   it('leaves out a joint quotation\'s header and its companies, whatever they carry', () => {
@@ -77,18 +68,17 @@ describe('the รอติดต่อใหม่ list', () => {
     deal(s, 'member', { jobStatus: 'closed', recontact: '2026-10-01', gid: 9001 });
     deal(s, 'single', { jobStatus: 'closed', recontact: '2026-10-05', gid: 9002 });
     joint(s, 'head', ['member']);
-    expect(recontactList(s, Object.values(s.deals)).map((d) => d.id)).toEqual(['single']);
+    expect(recontactOf(s, s.deals.single)).toBe('2026-10-05');
     expect(recontactOf(s, s.deals.member)).toBe('');
     expect(recontactOf(s, s.deals.head)).toBe('');
   });
 
-  it('a job reopened, or with no date, is not on it; the date of an open job is not read', () => {
+  it('a job reopened, or with no date, has none', () => {
     const s = emptySales();
     deal(s, 'a', { jobStatus: 'open', recontact: '2026-10-05' });
     deal(s, 'b', { jobStatus: 'closed', recontact: '' });
     expect(recontactOf(s, s.deals.a)).toBe('');
     expect(recontactOf(s, s.deals.b)).toBe('');
-    expect(recontactList(s, Object.values(s.deals))).toEqual([]);
   });
 });
 
@@ -173,6 +163,5 @@ describe('a recontact date is read only on a closed job', () => {
     const s = emptySales();
     s.deals.a = toDeal({ ...row, jobStatus: 'open' }, 'a')!;
     expect(recontactOf(s, s.deals.a)).toBe('');
-    expect(recontactList(s, [s.deals.a])).toEqual([]);
   });
 });

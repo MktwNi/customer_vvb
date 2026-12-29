@@ -22,13 +22,13 @@ const m = (n: number) => fmtN(Math.round(n));
 const ST_KIND: Record<PayStatus, StatusKind> = { paid: 'ok', part: 'warn', late: 'bad', due: 'warn', wait: 'neutral', draft: 'neutral', off: 'neutral' };
 
 /** The job a project's money comes from: the jobs won still free, and the one it has. */
-export function LinkDeal({ rec, compact }: { rec: ProjRec; compact?: boolean }) {
+function LinkDeal({ rec }: { rec: ProjRec }) {
   const { engine: e } = useApp();
   if (!e.can('cs.edit') || !e.can('view.sales')) return null;
   const won = wonWaiting(e);
   const cur = rec.deal && e.sales.deals[rec.deal];
   const opts = cur && !won.some((d) => d.id === cur.id) ? [cur, ...won] : won;
-  if (!opts.length) return compact ? null : <p className="cs-note">ยังไม่มีงานที่ได้ (YES) ใน Sales Tracker ให้ผูก</p>;
+  if (!opts.length) return null;
   return (
     <label className="csm-link">
       <span>{cur ? 'งานใน Sales Tracker' : 'งาน'}</span>
@@ -61,8 +61,8 @@ function InstRow({ l, deal }: { l: LineView; deal: string }) {
   );
 }
 
-/** A project's money in one block (วางบิล and the project page). */
-export function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec | null; p: Project; x: ProjMoney; openP?: (id: string) => void }) {
+/** A project's money in one block of วางบิล (its own page has it on a card: ProjTop's ProjCards). */
+function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec; p: Project; x: ProjMoney; openP: (id: string) => void }) {
   const { engine: e, set } = useApp();
   const open = e.can('view.sales');
   const d = x.deal;
@@ -70,7 +70,7 @@ export function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec | null; p: P
     <div className="csm-proj">
       <div className="csm-head">
         <span className="csx-tt">
-          {openP ? <button type="button" className="lnk csx-link csm-name" onClick={() => openP(p.id)}>{p.name}</button> : <b>การเงินของโครงการ</b>}
+          <button type="button" className="lnk csx-link csm-name" onClick={() => openP(p.id)}>{p.name}</button>
           <small>มูลค่า {m(x.value)} บาท{d ? '' : ' | ตามที่กรอกตอนเพิ่มโครงการ'}</small>
         </span>
         {d ? (
@@ -90,10 +90,10 @@ export function ProjMoneyBlock({ rec, p, x, openP }: { rec: ProjRec | null; p: P
           {open && e.canDeal('edit.pay', d) && <button type="button" className="btn csx-sm" onClick={() => set({ deal: d.id, dpPlan: 'edit' })}>ตั้งงวดชำระ</button>}
         </div>
       )}
-      {!d && rec && (
+      {!d && (
         <div className="csm-empty">
           <span>ผูกกับงานที่ได้ใน Sales Tracker เพื่อวางงวดชำระและบันทึกรับเงิน</span>
-          <LinkDeal rec={rec} compact />
+          <LinkDeal rec={rec} />
         </div>
       )}
     </div>

@@ -42,7 +42,7 @@ export function useActForm(d: Deal, stage0?: string) {
 export type ActFormState = ReturnType<typeof useActForm>;
 
 /** โทร / อีเมล / นัดพบ / LINE / อื่นๆ as one segmented control. */
-export function ActTypeSeg({ f }: { f: ActFormState }) {
+export function ActTypeSeg({ f }: { f: Pick<ActFormState, 'type' | 'setType'> }) {
   return (
     <span className="seg sl-seg2 sl-af-ty" role="group" aria-label="ประเภทการติดต่อ">
       {ACT_TYPES.map((t) => (

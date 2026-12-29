@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, filterDeals, newDeal, normSalesFilter, planOf, salesStats, setMoneyHidden, type Deal, type PayLine, type SalesState } from './sales';
 import {
-  actualSource, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
+  actualSource, closeSays, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
 } from './salesUi';
 
 const deal = (p: Partial<Deal> = {}): Deal => newDeal({ id: p.id || 'd' + Math.random().toString(36).slice(2), client: 'บริษัท ก', year: '2569', ...p }, 'me', '2026-10-01T00:00:00.000Z');
@@ -93,47 +93,47 @@ describe('names and sources', () => {
   });
 });
 
-describe('deal status words (dot + word + one grey line)', () => {
+describe('deal status words (mark + word + one grey line)', () => {
   it('every row of the status table', () => {
     const w = (steps: SalesState['steps'], pays: Record<string, Partial<PayLine>> = {}, docs: Record<string, number> = {}, stages?: string[]) => {
       const { S, d } = one(steps, pays, docs, stages);
       const v = statusView(S, d, TODAY);
-      return [v.kind, v.word, v.sub, v.ready];
+      return [v.mark, v.word, v.sub, v.ready];
     };
-    expect(w({})).toEqual(['neutral', 'ยังไม่เริ่ม', 'เพิ่มเมื่อ 6 ต.ค.', false]);
-    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/CALL2': { d: '2026-10-05', n: 'คุยแล้ว' } })).toEqual(['info', 'กำลังพูดคุย', 'ล่าสุด CONTACT', false]);
-    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/FOLLOW': { d: '2026-10-05', n: 'โทรตาม' } })).toEqual(['info', 'กำลังพูดคุย', 'ล่าสุด FOLLOW', false]);
-    expect(w({ 'x/QUOTATION': { d: '2026-10-05', n: '' } })).toEqual(['info', 'เสนอราคาแล้ว', 'ล่าสุด QUOTATION', false]);
+    expect(w({})).toEqual(['new', 'ยังไม่เริ่ม', 'เพิ่มเมื่อ 6 ต.ค.', false]);
+    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/CALL2': { d: '2026-10-05', n: 'คุยแล้ว' } })).toEqual(['talk', 'กำลังคุย', 'ล่าสุด CONTACT', false]);
+    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/FOLLOW': { d: '2026-10-05', n: 'โทรตาม' } })).toEqual(['talk', 'กำลังคุย', 'ล่าสุด FOLLOW', false]);
+    expect(w({ 'x/QUOTATION': { d: '2026-10-05', n: '' } })).toEqual(['quoted', 'เสนอราคา', 'ล่าสุด QUOTATION', false]);
     // a note at CLOSE is not a result: the status is what the steps say, the note its line
-    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'รอผู้บริหารอนุมัติ' } })).toEqual(['info', 'กำลังพูดคุย', 'รอผู้บริหารอนุมัติ', false]);
+    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'รอผู้บริหารอนุมัติ' } })).toEqual(['talk', 'กำลังคุย', 'รอผู้บริหารอนุมัติ', false]);
     // Waiting: the day to contact again, come or not, or none
     const wait = (day: string) => ({ 'x/QUOTATION': { d: '2026-09-05', n: '' }, 'x/@STATUS': { d: day, n: 'WAITING: รองบ' } });
-    expect(w(wait('2027-01-04'))).toEqual(['warn', 'Waiting', 'ติดต่อใหม่ 4 ม.ค.', false]);
-    expect(w(wait('2028-03-01'))).toEqual(['warn', 'Waiting', 'ติดต่อใหม่ มี.ค. 2571', false]);
-    expect(w(wait('2026-10-08'))).toEqual(['warn', 'Waiting', 'ถึงวันติดต่อ', false]);
-    expect(w(wait(''))).toEqual(['warn', 'Waiting', 'ยังไม่ใส่วันติดต่อ', false]);
+    expect(w(wait('2027-01-04'))).toEqual(['wait', 'Waiting', 'ติดต่อใหม่ 4 ม.ค.', false]);
+    expect(w(wait('2028-03-01'))).toEqual(['wait', 'Waiting', 'ติดต่อใหม่ มี.ค. 2571', false]);
+    expect(w(wait('2026-10-08'))).toEqual(['wait', 'Waiting', 'ถึงวันติดต่อ', false]);
+    expect(w(wait(''))).toEqual(['wait', 'Waiting', 'ยังไม่ใส่วันติดต่อ', false]);
     // contacted since the day that was set: another is wanted
-    expect(w({ ...wait('2026-10-02'), 'x/CONTACT': { d: '2026-10-05', n: '' } })).toEqual(['warn', 'Waiting', 'ยังไม่ใส่วันใหม่', false]);
-    expect(w(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 })).toEqual(['ok', 'ได้งาน', 'รับแล้ว 1/2 งวด', false]);
+    expect(w({ ...wait('2026-10-02'), 'x/CONTACT': { d: '2026-10-05', n: '' } })).toEqual(['wait', 'Waiting', 'ยังไม่ใส่วันใหม่', false]);
+    expect(w(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 })).toEqual(['won', 'ได้งาน', 'รับแล้ว 1/2 งวด', false]);
     // no plan: a single PAY; recorded, it is paid when no amount says less came in
-    expect(w({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toEqual(['ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
+    expect(w({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toEqual(['won', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
     {
       const { S, d } = one({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } });
       d.forecast = 250000;
       d.actual = 125000; // paid in part: the rest of it is still to come (no plan: never "งวด 2")
       expect(statusView(S, d, TODAY)).toMatchObject({ word: 'ได้งาน', sub: 'รอชำระเงิน', ready: false });
     }
-    expect(w(YES)).toEqual(['ok', 'ได้งาน', 'รอชำระเงิน', false]);
-    expect(w(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
-    expect(w(YES, {}, {}, ['CALL1', 'CLOSED DEAL'])).toEqual(['ok', 'ได้งาน', 'รอชำระเงิน', false]); // every deal has a PAY step
-    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toEqual(['closed', 'ไม่ได้งาน', 'พร้อมปิดงาน', true]);
+    expect(w(YES)).toEqual(['won', 'ได้งาน', 'รอชำระเงิน', false]);
+    expect(w(YES, {}, { PAY1: 1, PAY2: 1 })).toEqual(['won', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
+    expect(w(YES, {}, {}, ['CALL1', 'CLOSED DEAL'])).toEqual(['won', 'ได้งาน', 'รอชำระเงิน', false]); // every deal has a PAY step
+    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } })).toEqual(['lost', 'ไม่ได้งาน', 'พร้อมปิดงาน', true]);
     const { S, d } = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } });
     d.jobStatus = 'closed';
     d.closedDate = '2026-10-02';
-    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', word: 'ไม่ได้งาน', sub: 'ปิดงานแล้ว 2 ต.ค.', ready: false });
-    // closed without an answer: nobody wrote that it was lost
+    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', mark: 'lost', word: 'ไม่ได้งาน', sub: 'ปิดงานแล้ว 2 ต.ค.', ready: false });
+    // closed without an answer: nobody wrote that it was lost, and no mark says so
     S.steps['x/CLOSED DEAL'] = { d: '2026-10-01', n: 'รอ' };
-    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', word: 'ปิดงาน' });
+    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', mark: undefined, word: 'ปิดงาน' });
     // a company closed with its payer's NO has that answer
     S.deals.h = { ...d, id: 'h' };
     S.jqt = { h: { title: 'ร่วม', at: '1', by: '' } };
@@ -311,16 +311,17 @@ describe('closing', () => {
     expect(ro(YES, { PAY1: { amt: 53500 }, PAY2: { amt: 53500 } }, { PAY1: 53500 })).toBe('ได้งานแล้ว | รับ 1 จาก 2 งวดตามแผน');
     expect(ro(YES, { PAY1: { amt: 1000 } }, { PAY1: 1000 })).toBe('ได้งานและรับชำระครบทุกงวดตามแผนแล้ว พร้อมปิดงาน');
   });
-  it('the prompt after this user\'s action, and the confirm for a deal not ready', () => {
+  it('the prompt after this user\'s action, and what closing a job says of it', () => {
     const won = one(YES, { PAY1: { amt: 1 } }, { PAY1: 1 });
     expect(closePrompt(won.S, won.d, 'กรีนวัลเลย์', 'payment')).toBe('รับชำระครบทุกงวดแล้ว ปิดงาน กรีนวัลเลย์ เลยไหม?');
     expect(closePrompt(won.S, won.d, 'กรีนวัลเลย์', 'result')).toBe('ได้งานและรับชำระครบแล้ว ปิดงาน กรีนวัลเลย์ เลยไหม?');
     const lost = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } });
     expect(closePrompt(lost.S, lost.d, 'ก', 'result')).toBe('ผลการขายเป็น NO ปิดงาน ก เลยไหม?');
-    expect(closeConfirm(won.S, won.d, TODAY, 'ก')).toBe('');
+    expect(closeSays(won.S, won.d, TODAY, 'ก')).toBe('งาน “ก” ได้งานและรับชำระครบแล้ว ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeSays(lost.S, lost.d, TODAY, 'ก')).toBe('งาน “ก” ไม่ได้งาน ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
     const left = one(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 });
-    expect(closeConfirm(left.S, left.d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังรับชำระไม่ครบ (PAY2) งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
-    expect(closeConfirm(one({}).S, one({}).d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังไม่มีผลการขาย ยอดจะไม่นับใน Forecast รวม งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeSays(left.S, left.d, TODAY, 'ก')).toBe('งาน “ก” ยังรับชำระไม่ครบ (PAY2) ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeSays(one({}).S, one({}).d, TODAY, 'ก')).toBe('งาน “ก” ยังไม่มีผลการขาย ปิดแล้วงานจะย้ายไปแท็บปิดงาน ยอดไม่นับใน Forecast รวม เปิดกลับได้');
   });
 });
 

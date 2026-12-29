@@ -573,7 +573,7 @@ describe('review 2: a joint quotation made without its file', () => {
     expect(jointNo(S, g)).toBe('QT-2569-099');
     expect(memberLine(S, ms[1], true)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-099 (มจพ) | ร่วมกับอีก 2 บริษัท | ส่วนแบ่ง 300,000 (33%)');
     expect(dealMoney(S, h)).toMatchObject({ forecast: 900000, fcConfirmed: false });
-    expect(statusView(S, h, TODAY).word).toBe('เสนอราคาแล้ว');
+    expect(statusView(S, h, TODAY).word).toBe('เสนอราคา');
     // its number finds the header and every company: the KPI counts the money once, not 0
     const found = filterDeals(S, normSalesFilter({ year: '2569', q: 'QT-2569-099' }), TODAY);
     expect(found.map((d) => d.id).sort()).toEqual([hid, ...ms.map((d) => d.id)].sort());

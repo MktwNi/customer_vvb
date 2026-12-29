@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { useApp, useEngineVersion, useNarrow } from '../state';
-import { todayISO } from '../lib/format';
+import { fmtN, todayISO } from '../lib/format';
 import { bellEmpty, bellItems, dayTh, type BellRow } from '../lib/notify';
 import { planDayLink } from '../lib/planCal';
+import { waitLink } from '../lib/waitList';
 import type { GccEngine } from '../lib/engine';
 import { payBackBell, returnedTo } from '../lib/payCheck';
 import { expBackBell } from '../lib/expenseMoney';
@@ -24,7 +25,8 @@ export function mailLine(e: GccEngine) {
  * — quotations waiting for this checker (รอตรวจ) or this person's own sent back (ใบเสนอราคาของฉัน),
  * money this person recorded that accounting sent back (รับเงินที่บัญชีส่งกลับ, lib/payCheck.ts returnedTo),
  * instalments late or due soon (งวดเงิน), appointments due today or late (นัดหมาย). My quotations waiting say
- * who the team script mailed, or why nobody was (lib/notify.ts qtSentView; a link to fix it for an admin). Opening
+ * who the team script mailed, or why nobody was (lib/notify.ts qtSentView; a link to fix it for an admin). Of many
+ * customers to contact again only the first few are here, and a link to the tab Waiting, which has them all. Opening
  * the bell pulls from the team's sheet (engine.teamPoke). Worked out from what
  * this browser holds (lib/notify.ts bellItems), so it works offline and before the team script has
  * notifications (then quotations are left out). A row opens what it is about; "ตั้งค่า" opens
@@ -108,7 +110,7 @@ export function Bell() {
               <div key={g.kind} className="nf-g" role="group" aria-label={g.title}>
                 <div className="nf-gh">
                   <span>{g.title}</span>
-                  {g.n > 0 && <span className="n">{g.n}</span>}
+                  {g.n > 0 && <span className="n">{fmtN(g.n)}</span>}
                 </div>
                 {g.rows.map((row) => (
                   <div key={row.key} className="nf-ir">
@@ -124,6 +126,11 @@ export function Bell() {
                     )}
                   </div>
                 ))}
+                {g.more && (
+                  <button type="button" className="lnk nf-act nf-more" onClick={() => (btn.current?.focus(), go('sales', { ...waitLink(today, g.more!.day, scope === 'team' ? '' : e.me()), bell: false, deal: null }))}>
+                    อีก {fmtN(g.more.n)} ราย ดูในแท็บ Waiting
+                  </button>
+                )}
               </div>
             ))
           ) : (

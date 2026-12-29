@@ -2,7 +2,7 @@
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, localDay, todayISO } from './format';
 import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
-  DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, noWaitDay, overdueDays, payState, quoteSent, statusWord, stepOf, waitOf,
+  DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custResult, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, noWaitDay, overdueDays, payState, quoteSent, statusWord, stepOf, waitOf,
   type CallDue, type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
@@ -10,7 +10,7 @@ import { nameNorm } from './caps';
 import { daysWords, rcvWords } from './receipts';
 import { ownersOf } from './owners';
 import { withSvc } from './jobs';
-import { ST_KIND, ST_WORD, type CustSt } from './custStatus';
+import { ST_WORD, type CustSt } from './custStatus';
 
 /** Years offered by the year picker: this year ±1, the one shown, every year that has deals, and (`money`,
  *  the money views) every year an installment is received or due in (cashYears). */
@@ -55,10 +55,10 @@ export const RESULT_OPTS: { v: Exclude<ResultF, ''>; label: string; chip: string
   { v: 'EMPTY', label: 'ยังไม่มีผล', chip: 'ยังไม่มีผล' },
 ];
 
-/** The rows a view counts from: the table's open jobs (with its quick view and status), the closed tab's closed
- *  jobs (neither), or สรุปผู้บริหาร's every job of the year. */
+/** The rows a view counts from: the table's open jobs (with its quick view and status, and without the customers who are
+ *  Waiting: their own tab has them), the closed tab's closed jobs (neither), or สรุปผู้บริหาร's every job of the year. */
 export type ViewJob = 'open' | 'closed' | '';
-const viewOf = (F: SalesFilter, job: ViewJob): SalesFilter => ({ ...F, job, quick: job === 'open' ? F.quick : '', st: job === 'open' ? F.st : undefined });
+const viewOf = (F: SalesFilter, job: ViewJob): SalesFilter => ({ ...F, job, ...(job === 'open' ? { noWait: true as const } : { quick: '' as const, st: undefined }) });
 
 /**
  * How many the rows `rows` of a view are, as the view counts them: the ปิดงาน tab counts jobs (a joint quotation
@@ -103,8 +103,13 @@ const MAIN_TH = 'ผู้ดูแลหลัก';
 /** What trackerFields reads besides the filters; `units`: the หน่วยงาน field's units (id, name, retired) when the
  *  account sees the revenue split (package dash), else no such field; `hay`: what else the search reads for a deal
  *  (the table's: the people linked to it), so the counts follow the search as the rows do; `main`: the person is the
- *  ผู้ดูแลหลัก alone and the field says so (สรุปผู้บริหาร, with sales mainOnly). */
-export interface FieldsCtx { yearDeals: Deal[]; job: ViewJob; me: string; today: string; dash?: boolean; main?: boolean; units?: { id: string; n: string; off?: boolean }[]; hay?: (d: Deal) => string }
+ *  ผู้ดูแลหลัก alone and the field says so (สรุปผู้บริหาร, with sales mainOnly); `own`: a list with rules of its own (the
+ *  tab Waiting: lib/waitList.ts), its rows under some filters and how many customers those are; it is not of work under
+ *  way, so it has no ผลการขาย and no ใบเสนอราคา. */
+export interface FieldsCtx {
+  yearDeals: Deal[]; job: ViewJob; me: string; today: string; dash?: boolean; main?: boolean; units?: { id: string; n: string; off?: boolean }[]; hay?: (d: Deal) => string;
+  own?: { rows: (f: SalesFilter) => Deal[]; n: (rows: Deal[]) => number };
+}
 /**
  * The tracker's filter fields with their choices and counts (filters spec §6.3). A count is how many rows
  * of the view pass every other filter and have that value (a deal counts once under each of its SOURCE
@@ -119,12 +124,12 @@ export function trackerFields(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FF
   return withActIndex(S, () => fieldsOf(S, F, ctx));
 }
 function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
-  const { yearDeals, job, me, today, hay } = ctx;
+  const { yearDeals, job, me, today, hay, own } = ctx;
   /** each value's rows, counted as the view counts them (viewCount, under the filters with that value picked) */
   const tally = (rows: Deal[], valuesOf: (d: Deal) => string[], f: (v: string) => SalesFilter) => {
     const by = new Map<string, Deal[]>(), m = new Map<string, number>();
     rows.forEach((d) => valuesOf(d).forEach((v) => (by.get(v) || by.set(v, []).get(v)!).push(d)));
-    by.forEach((l, v) => m.set(v, viewCount(S, l, job, f(v))));
+    by.forEach((l, v) => m.set(v, own ? own.n(l) : viewCount(S, l, job, f(v))));
     return m;
   };
   const chosen = (k: ListKey) => F[k]?.v || [];
@@ -135,12 +140,12 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
   const values = (d: Deal, k: ListKey, main: boolean) => (k === 'resp' ? listValues(d, k, S, main).map(as) : listValues(d, k, S, main));
   /** the rows every other filter leaves, once for a field */
   const left = new Map<ListKey, Deal[]>();
-  const rowsOf = (k: ListKey, f: SalesFilter) => left.get(k) || left.set(k, filterDeals(S, f, today, hay)).get(k)!;
+  const rowsOf = (k: ListKey, f: SalesFilter) => left.get(k) || left.set(k, own ? own.rows(f) : filterDeals(S, f, today, hay)).get(k)!;
   /** (`main`: ผู้รับผิดชอบ as the ผู้ดูแลหลัก alone) */
   const counts = (k: ListKey, main = false) => {
     const f = { ...viewOf(F, job), [k]: undefined }, rows = rowsOf(k, f);
     // (a joint quotation's member counts in its header's หมวด, where its row is drawn and filtered)
-    return tally(job === 'closed' ? rows : customersOf(S, rows), (d) => values(k === 'section' ? payerDeal(S, d) : d, k, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
+    return tally(own || job === 'closed' ? rows : customersOf(S, rows), (d) => values(k === 'section' ? payerDeal(S, d) : d, k, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
   };
   const used = (k: ListKey, main = false) => new Set(yearDeals.flatMap((d) => values(d, k, main)));
   const opt = (v: string, n: Map<string, number>, sub?: string): FOpt => ({ v, label: v === NONE ? 'ไม่ระบุ' : v, n: n.get(v) || 0, sub });
@@ -187,7 +192,7 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
       options: [...vs.map((v) => ({ v, label: names.get(v) || 'หน่วยงานที่ลบแล้ว', n: n.get(v) || 0 })), ...(seen.has(NONE) || chosen('unit').includes(NONE) ? [{ v: NONE, label: 'ยังไม่ระบุหน่วยงาน', chip: 'ยังไม่ระบุหน่วยงาน', n: n.get(NONE) || 0 }] : [])],
     });
   }
-  if (!ctx.dash) {
+  if (!ctx.dash && !own) {
     const f = { ...viewOf(F, job), result: '' as const }, rows = filterDeals(S, f, today, hay);
     const n = tally(job === 'closed' ? rows : customersOf(S, rows), (d) => [dealResult(S, d) || 'EMPTY'], (v) => ({ ...f, result: v as ResultF }));
     fields.push({ key: 'result', label: 'ผลการขาย', hint: 'ได้งาน / ไม่ได้งาน / รอผล', kind: 'single', all: 'ทั้งหมด', options: RESULT_OPTS.map((o) => ({ ...o, n: n.get(o.v) || 0 })) });
@@ -225,14 +230,14 @@ export function waitDay(day: string, today: string): string {
 export const callWord = (c: CallDue) => (c.why === 'day' ? 'ถึงวันติดต่อ' : `ค้าง ${fmtN(c.n)} วัน`);
 /** Why, for its tooltip. */
 export const callWhy = (c: CallDue) => (c.why === 'late' ? 'ไม่ได้ติดต่อเกิน 14 วัน' : c.n ? `เลยวันที่ตั้งไว้ว่าจะติดต่อใหม่มา ${fmtN(c.n)} วัน` : 'วันนี้เป็นวันที่ตั้งไว้ว่าจะติดต่อใหม่');
-/** A deal's status (row, phone card, panel): one of the six (custStatus) with its mark, one grey line under it, and
- *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). `word` says the
- *  status, and two things the six have no word for: "ได้งาน | รับครบ" (won and paid), "ปิดงาน" (closed without an answer:
- *  statusWord). */
-export interface StatusView { st: CustSt; kind: StatusKind; word: string; sub: string; ready: boolean }
+/** A deal's status (row, phone card, panel): one of the six (custStatus), one grey line under it, and whether to offer
+ *  ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). `word` says the status, and two
+ *  things the six have no word for: "ได้งาน | รับครบ" (won and paid), "ปิดงาน" (closed without an answer: statusWord).
+ *  `mark`: whose mark stands for it (components/StIcon.tsx); none for that last one, as nobody said it was lost. */
+export interface StatusView { st: CustSt; mark?: CustSt; word: string; sub: string; ready: boolean }
 export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps): StatusView {
   const st = custStatus(s, d, today), ready = d.jobStatus === 'open' && closeReady(s, d, today, t);
-  const v = (sub: string, word = ST_WORD[st]): StatusView => ({ st, kind: ST_KIND[st], word, sub, ready });
+  const v = (sub: string, word = ST_WORD[st]): StatusView => ({ st, mark: d.jobStatus === 'closed' && !custResult(s, d, today) ? undefined : st, word, sub, ready });
   if (d.jobStatus === 'closed') return v('ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''), statusWord(s, d, today));
   if (st === 'won') {
     const ps = payState(s, d, today, t);
@@ -506,12 +511,11 @@ export function closePrompt(s: SalesState, d: Deal, name: string, via: 'result' 
   const lead = r === 'NO' ? 'ผลการขายเป็น NO' : via === 'payment' ? 'รับชำระครบทุกงวดแล้ว' : 'ได้งานและรับชำระครบแล้ว';
   return `${lead} ปิดงาน ${name} เลยไหม?`;
 }
-/** Asked before closing a deal that is not ready (from ⋯ or the panel head); '' when it is ready. */
-export function closeConfirm(s: SalesState, d: Deal, today: string, name: string) {
-  if (closeReady(s, d, today)) return '';
-  const won = dealResult(s, d) === 'YES', left = won ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
-  const why = left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : won && dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ยังไม่มีผลการขาย ยอดจะไม่นับใน Forecast รวม';
-  return `ปิดงาน “${name}” ตอนนี้? ${why} งานจะย้ายไปแท็บปิดงาน เปิดกลับได้`;
+/** What the closing dialog says first (components/CloseJob.tsx): how the job stands, and where closing takes it. */
+export function closeSays(s: SalesState, d: Deal, today: string, name: string) {
+  const r = dealResult(s, d), left = r === 'YES' ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
+  const how = r === 'NO' ? 'ไม่ได้งาน' : r !== 'YES' ? 'ยังไม่มีผลการขาย' : left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ได้งานและรับชำระครบแล้ว';
+  return `งาน “${name}” ${how} ปิดแล้วงานจะย้ายไปแท็บปิดงาน ${['YES', 'NO'].includes(r) ? '' : 'ยอดไม่นับใน Forecast รวม '}เปิดกลับได้`;
 }
 
 /**

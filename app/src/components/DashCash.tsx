@@ -38,30 +38,31 @@ export function payField(lines: CashLine[], r: Range, rangeWords: string, undate
 
 /**
  * "เงินเข้ารายไตรมาส": the four calendar quarters and the year as one strip, as the sales steps are shown: what came in, and
- * where any is still owed (late included), how much, the late part in red. A quarter picked in ช่วงเวลา, else the one we are
- * in, is named in words. Under it what the year's jobs still owe with no date yet, with "ตั้งแผนชำระ", and apart from it what
+ * where any is planned to come (แผนรับเงิน: dated, late included), how much, the late part in red. A quarter picked in ช่วงเวลา,
+ * else the one we are in, is named in words. Under it what the year's jobs still owe with no date yet (with it the year's
+ * ค้างรับ, the card's at the top of the page), with "ตั้งแผนชำระ", and apart from it what
  * came in on a day nobody wrote down; then the rows that open (`children`: the commission, the expenses).
  */
 export function QuarterStrip({ Y, year, now, pick, onCashTab, onPlan, canPlan, children }: { Y: CashYear; year: string; now: number; pick: number; onCashTab?: () => void; onPlan: (dealId: string | null) => void; canPlan: boolean; children?: ReactNode }) {
   const und = Y.undated;
   const undAmt = und.reduce((a, l) => a + l.amt, 0), noDay = Y.gotNoDay.reduce((a, l) => a + l.amt, 0), undDeals = [...new Set(und.map((l) => l.deal.id))];
   const cell = (key: string, months: string, label: string, q: { got: number; late: number; wait: number }, mark = '') => {
-    const owed = q.late + q.wait;
+    const plan = q.late + q.wait;
     return (
       // (a phone shows the months of the quarter with a mark alone: `on`)
       <div key={key} className={mark ? 'on' : undefined}>
         <span className="t-meta">{months}{mark}</span>
         <span className="bz-st-l">{label}</span>
         <b className={'num' + (q.got ? '' : ' z')}>{q.got ? m0(q.got) : '—'}</b>
-        {owed > 0 && <span className="num t-sec">ค้างรับ {m0(owed)}</span>}
-        {q.late > 0 && <span className="num t-sec bz-bad">เลยกำหนด {m0(q.late)}</span>}
+        {plan > 0 && <span className="num t-sec">แผนรับเงิน {m0(plan)}</span>}
+        {q.late > 0 && <span className="num t-sec t-bad">เลยกำหนด {m0(q.late)}</span>}
       </div>
     );
   };
   return (
     <section className="card bz-money" aria-labelledby="bz-q-h">
       <div className="ex-card">
-        <SectionHead as="h3" id="bz-q-h" title="เงินเข้ารายไตรมาส" sub="บาท เงินเข้านับตามวันที่รับ ค้างรับตามวันครบกำหนด รวมงวดในปีนี้ของงานปีอื่น"
+        <SectionHead as="h3" id="bz-q-h" title="เงินเข้ารายไตรมาส" sub="บาท เงินเข้านับตามวันที่รับ แผนรับเงินตามวันครบกำหนด รวมงวดในปีนี้ของงานปีอื่น"
           link={onCashTab && <button type="button" className="lnk" onClick={onCashTab}>ดูรายงวดใน Cashflow</button>} />
         <div className="bz-st" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
           {Y.quarters.map((q, i) => cell(String(i), Q_TH[i], `ไตรมาส ${i + 1}`, q, pick === i ? ' (ช่วงที่เลือก)' : pick < 0 && now === i ? ' (ตอนนี้)' : ''))}

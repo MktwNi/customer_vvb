@@ -496,13 +496,13 @@ describe('the money by quarter', () => {
     return html(<QuarterStrip Y={Y} year={YEAR} now={3} pick={-1} onPlan={() => {}} canPlan {...o} />);
   };
 
-  it('a quarter: what came in, what is owed in it, and the late part in red', () => {
+  it('a quarter: what came in, what is planned to come in it (with a due date: not all of ค้างรับ), and the late part in red', () => {
     const h = strip(planned());
     expect(cell(h, 'ไตรมาส 4')).toBe('110,000');
-    expect(words(h)).toContain('ไตรมาส 4 110,000 ค้างรับ 20,000 เลยกำหนด 20,000');
-    expect(h).toContain('<span class="num t-sec bz-bad">เลยกำหนด 20,000</span>');
+    expect(words(h)).toContain('ไตรมาส 4 110,000 แผนรับเงิน 20,000 เลยกำหนด 20,000');
+    expect(h).toContain('<span class="num t-sec t-bad">เลยกำหนด 20,000</span>');
     // the installment of 2570 is not in this year's
-    expect(words(h)).toContain('ทั้งปี 2569 110,000 ค้างรับ 20,000');
+    expect(words(h)).toContain('ทั้งปี 2569 110,000 แผนรับเงิน 20,000');
     expect(h).not.toContain('ยังไม่กำหนดวันรับ');
   });
 
@@ -543,16 +543,16 @@ describe('the money by quarter', () => {
     expect(h).not.toContain('aria-controls');
   });
 
-  it('says by which day each figure is counted: received by the day it came in, owed by the day it is due', () => {
-    expect(words(strip(planned()))).toContain('บาท เงินเข้านับตามวันที่รับ ค้างรับตามวันครบกำหนด รวมงวดในปีนี้ของงานปีอื่น');
+  it('says by which day each figure is counted: received by the day it came in, planned by the day it is due', () => {
+    expect(words(strip(planned()))).toContain('บาท เงินเข้านับตามวันที่รับ แผนรับเงินตามวันครบกำหนด รวมงวดในปีนี้ของงานปีอื่น');
   });
 });
 
 describe('the Sales Tracker', () => {
-  it('has no Dashboard tab any more: four tabs, the table first', () => {
+  it('has no Dashboard tab any more: five tabs, the table first', () => {
     const h = html(<AppProvider engine={engine()}><Sales /></AppProvider>);
     const tabs = [...h.matchAll(/<button role="tab" aria-selected="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[1], words(m[2]).trim()]);
-    expect(tabs.map(([, t]) => t.replace(/\s*\d+$/, ''))).toEqual(['ตาราง ติดตาม', 'Cashflow', 'ปิดงาน', 'ประวัติ การแก้ไข']);
+    expect(tabs.map(([, t]) => t.replace(/\s*\d+$/, ''))).toEqual(['ตาราง ติดตาม', 'Waiting', 'Cashflow', 'ปิดงาน', 'ประวัติ การแก้ไข']);
     expect(tabs[0][0]).toBe('true');
     expect(h).not.toContain('Dashboard');
   });

@@ -1,0 +1,182 @@
+/* ---- the tab Waiting (tabs/SalesWait.tsx): the wave of the months over the names of the one pressed, which scroll in a box of
+   their own. The wave's line is the soft one of Cashflow (components/CashCards.tsx Soft), the box and its rail the one of its
+   list of who owes (components/Scroller.tsx, owed.css .scr). */
+.wt{container:wt/inline-size;display:flex;flex-direction:column;gap:14px;min-width:0}
+.wt-tools{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.wt-tools>.fb{flex:0 1 auto;min-width:0}
+.wt-find{flex:1 1 320px;display:flex;align-items:center;justify-content:flex-end;gap:16px;min-width:0}
+.wt-find>.sl-search{flex:0 1 280px;margin-left:0}
+.wt-find>.lnk{flex:none;white-space:nowrap}
+@container wt (max-width:966px){.wt-find{flex-basis:100%}.wt-find>.sl-search{order:-1;flex:1 1 0;max-width:none}}
+.wt :is(.late,.due .ct){color:var(--bad)}
+.wt .nil{color:var(--muted)}
+.wt .won{color:var(--ok)}
+/* no more than two lines of a name or a note, or one: a line ends after a whole word. (Lines of 23 px, as high as the letters
+   with their marks are: over a lower one the marks of the first line left out would still show) */
+:is(.wt-n b,.wt-w b,.wt-sv,.wt-co b,.wt-ow b,.wt-1){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font-weight:inherit}
+:is(.wt-co b,.wt-1){-webkit-line-clamp:1}
+
+/* ---- the wave: those due | the months, a press each | those without a day */
+.wt-strip{display:grid;grid-template-columns:112px minmax(0,1fr) 104px;gap:14px;align-items:end;padding:16px 18px 12px}
+.wt-months{position:relative;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));padding-top:96px}
+/* (its line comes in before the middle of the first month and goes out after that of the last; the room over it is for its thickness) */
+.wt-wave{position:absolute;inset:3px 0 auto;height:92px;padding:3px 0;pointer-events:none;--ends:linear-gradient(90deg,transparent,#000 calc(100%/28) calc(100% - 100%/28),transparent);-webkit-mask:var(--ends);mask:var(--ends)}
+.wt-wave svg{display:block;width:100%;height:100%;overflow:visible}
+.wt-wave .cf-wl{stroke-width:3.2}
+.wt-nil{position:absolute;inset:34px 0 auto;margin:0;text-align:center;font-size:var(--fs-sec);color:var(--ink-2)}
+/* a place is told apart by its name alone, in a pill, as a month of Cashflow is (cashflow.css .cf-n): nothing round it (owner,
+   29 Dec 2569, of the pale box there: "กรอบสีฟ้าๆข้างล่างไม่สวยเลย") */
+.wt-s{cursor:pointer;display:flex;flex-direction:column;align-items:center;min-width:0;padding:8px 0;border:0;background:none;font:inherit;line-height:1.45;color:var(--ink)}
+.wt-s .ct{font-weight:500;font-variant-numeric:tabular-nums}
+.wt-s .nm{margin:1px 0;padding:0 10px;border-radius:var(--r-pill);font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2);white-space:nowrap;transition:background-color .12s}
+.wt-s small{min-height:17px;font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
+.wt-s:disabled{cursor:default}
+.wt-s:disabled :is(.ct,.nm){color:var(--muted);font-weight:400}
+.wt-s.edge{align-self:stretch;justify-content:center;padding:0 4px}
+.wt-s.edge .ct{font-size:var(--fs-title);line-height:1.3}
+@media (hover:hover){.wt-s:not(:disabled,[aria-pressed=true]):hover .nm{background:var(--tint)}}
+.wt-s[aria-pressed=true] .nm{background:linear-gradient(110deg,#1F5BD8,#3F6FE0);color:#fff;font-weight:500}
+.wt-s:focus-visible{outline:none}
+.wt-s:focus-visible .nm{outline:2px solid var(--brand);outline-offset:2px}
+/* (narrow months: a pill no wider than leaves the names beside it clear) */
+@container wt (max-width:850px){.wt:not(.ph) .wt-months .nm{padding:0 4px}}
+/* a low window: a lower wave, more names */
+@media (max-height:899px){.wt:not(.ph) .wt-months{padding-top:66px}.wt:not(.ph) .wt-wave{height:62px}.wt:not(.ph) .wt-nil{inset:20px 0 auto}}
+
+/* ---- the sheet under it, drawn as the other lists' groups are (index.css .sl-sec): a name, how many, what is late among them,
+   the sum; the columns over a dark line; plain rows. Or the bar that gives several of them one day */
+.wt-card{padding:14px 14px 14px 22px}
+.wt-card>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding-right:24px}
+.wt-by{font-size:var(--fs-body);color:var(--ink-2)}
+.wt-card .sl-s-tot b{font-variant-numeric:tabular-nums}
+.wt-many{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:0 24px 6px 0}
+.wt-many>b{min-width:150px;font-weight:500;font-size:var(--fs-card);color:var(--link)}
+.wt-many .lnk{font-size:var(--fs-sec)}
+.wt-many>.wt-do{margin-left:auto;display:flex;align-items:center;gap:8px}
+@container wt (max-width:966px){.wt-many>.wt-when{order:1;flex:1 0 100%}}
+.wt-when{display:flex;align-items:center;gap:10px}
+.wt-left{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px 16px;min-height:200px;margin:0;color:var(--ink-2)}
+
+/* ---- the names. Their box ends where the window does; in a low one it is as high as leaves the months in sight over it once
+   the page is at its end (the wheel goes there first: components/Scroller.tsx pageFirst) */
+.wt-box{container:wtb/inline-size}
+.wt-list{--day:92px;--tail:80px 80px;--cols:var(--day) minmax(0,1.5fr) 108px minmax(0,1.2fr) 190px var(--tail);--above:635px;--over:0px;--room:max(240px,min(100dvh - 310px,480px));height:min(36px + var(--n)*var(--row),var(--room));--soft-up:0px;--soft-dn:64px;--track:#D8E3FB;--thumb:#5479D6;--thumb-on:#3F62C4}
+@media (min-height:1000px){.wt-list{--room:min(100dvh - var(--above) - var(--over),860px)}}
+@container wt (max-width:966px){.wt-list{--above:677px}}
+/* (the bar of those being chosen is higher than the title it stands for) */
+.wt-list.tick{--over:14px}
+@container wt (max-width:966px){.wt-list.tick{--over:56px}}
+.wt-list.done{--tail:80px 80px 62px}
+.wt-list.nofc{--tail:80px}
+.wt-list.nofc.done{--tail:80px 62px}
+.wt-box .wt-list .scr-x>div{padding-right:24px}
+.wt-box .wt-list[data-long] .scr-x>div{padding-right:16px}
+@media (hover:none) and (pointer:coarse){.wt-box .wt-list[data-long] .scr-x>div{padding-right:24px}}
+.wt-list .scr-x::-webkit-scrollbar{width:8px}
+.wt-list .scr-x::-webkit-scrollbar-track{margin:40px 0 6px}
+.wt-list .scr-x::-webkit-scrollbar-thumb{min-height:56px}
+.wt-body{position:relative;flex:none}
+/* a day stands once before its rows and stays in sight while they go by; the line between two days runs the whole way, between
+   two rows of one day from the name on */
+.wt-g{position:absolute;left:0;right:0}
+:is(.wt-g:not(:first-child),.wt-r:not(.first,.hd))::before{content:'';position:absolute;top:0;right:0;left:0;height:1px;background:var(--divider)}
+.wt-r:not(.first,.hd)::before{left:calc(var(--day) + 18px);background:#F0F3FA}
+.wt-r{display:grid;grid-template-columns:var(--cols);gap:0 18px;align-items:baseline;font-size:var(--fs-body);color:var(--ink)}
+.wt-r:not(.hd){cursor:pointer;position:absolute;left:0;right:0;height:var(--row);padding-top:7px;line-height:23px}
+.wt-r :is([role=cell],[role=columnheader]){min-width:0}
+.wt-r.hd{position:sticky;top:0;z-index:2;flex:none;height:36px;line-height:36px;white-space:nowrap;background:var(--card);border-bottom:2px solid var(--ink);font-size:var(--fs-meta);color:var(--muted)}
+.wt-r .r{text-align:right;font-variant-numeric:tabular-nums}
+.wt-r .s{font-size:var(--fs-sec);color:var(--ink-2)}
+.wt-r .s.nil{color:var(--muted)}
+.wt-d{position:sticky;top:36px;z-index:1;display:block;width:var(--day);padding-top:7px;line-height:23px;white-space:nowrap;pointer-events:none;font-size:var(--fs-body);color:var(--ink)}
+.wt-d.late{color:var(--bad)}
+.wt-d.now{font-weight:500}
+@media (hover:hover){.wt-r:not(.hd):hover{background:linear-gradient(90deg,transparent var(--day),#F4F7FE calc(var(--day) + 30px))}}
+:is(.wt-r[aria-current=true],.wt-r.on:not(.hd)){background:linear-gradient(90deg,transparent var(--day),var(--tint-2) calc(var(--day) + 30px))}
+/* the name, the service and what it waits for: three columns; under one another where the page is too narrow for them all */
+.wt-who{display:contents}
+.wt-nm{display:flex;align-items:baseline;gap:8px}
+.wt-n{min-width:0;padding:0;border:0;background:none;font:inherit;font-weight:500;color:var(--ink);text-align:left}
+button.wt-n{cursor:pointer}
+@media (hover:hover){button.wt-n:hover{color:var(--link)}}
+.wt-nm>small{flex:none;font-size:var(--fs-meta);color:var(--ink-2)}
+.wt-w{display:block;max-width:100%;padding:0;border:0;background:none;font:inherit;color:inherit;text-align:left}
+button.wt-w{cursor:pointer}
+@media (hover:hover){button.wt-w:hover{color:var(--link)}}
+.wt-co b{color:var(--ink)}
+.wt-co b:only-child{-webkit-line-clamp:2}
+.wt-co>:is(a,span){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.wt-co a{color:var(--link);text-decoration:none}
+.wt-add{font-size:var(--fs-sec)}
+/* being chosen: the whole row is what is pressed */
+.tick .wt-nm{gap:12px}
+.tick .wt-nm>.ckb{align-self:flex-start}
+@container wtb (max-width:1079px){
+  .wt-list{--cols:var(--day) minmax(0,1fr) minmax(0,.62fr) var(--tail)}
+  .wt-who{display:flex;flex-wrap:wrap;align-items:baseline;min-width:0}
+  .wt-nm{flex:1 0 100%}
+  .wt-sv{flex:0 1 auto;max-width:calc(100% - 77px)}
+  .wt-wy{flex:1 1 60px}
+  .wt-r:not(.hd) .wt-sv.nil,.hd :is(.wt-sv,.wt-wy){display:none}
+  .wt-sv:not(.nil)+.wt-wy{position:relative;padding-left:17px}
+  .wt-sv:not(.nil)+.wt-wy::before{content:'|' / '';position:absolute;left:7px;color:#B4BCD0}
+  :is(.wt-n b,.wt-w b,.wt-sv){-webkit-line-clamp:1}
+}
+
+/* ---- on a phone: the two that are no month side by side, the months seven at a time, the names as lines of the page */
+.ph .wt-tools>.seg{width:100%}
+.ph .wt-tools>.seg>button{flex:1 1 auto;justify-content:center;padding:0 8px}
+.ph .wt-strip{display:block;padding:12px 12px 10px}
+.wt-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.wt-two>.wt-s.edge{flex-direction:row;align-items:baseline;justify-content:center;gap:5px;padding:7px 0}
+.wt-two .nm{padding:0 9px}
+.wt-swipe{margin-top:6px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.wt-swipe::-webkit-scrollbar{display:none}
+.ph .wt-months{width:200%;padding-top:80px}
+.ph .wt-wave{inset:4px 0 auto;height:70px}
+.ph .wt-months>.wt-s:nth-of-type(7n+1){scroll-snap-align:start}
+.wt-dots{display:flex;justify-content:center;gap:6px;padding-top:4px}
+.wt-dots i{width:6px;height:6px;border-radius:3px;background:#D5DEF2;transition:width .15s}
+.wt-dots .on{width:18px;background:var(--brand)}
+/* (the sheet goes from one side of the screen to the other, a group's head under its dark line: index.css .sl-mlist) */
+.ph .wt-card{margin:4px calc(-1*var(--main-px)) 0;padding:18px var(--main-px) 6px;border-width:1px 0;border-radius:0;box-shadow:none}
+.ph .wt-card>header{padding:11px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--field)}
+.ph .wt-by{order:1;flex:1 0 100%}
+.wt-ul{list-style:none;margin:0;padding:0}
+.wt-ul>li{display:flex;align-items:center;gap:12px;min-height:62px;border-top:1px solid var(--divider)}
+.wt-ul>li:first-child{border-top:0}
+.wt-ul>li{padding:7px 0}
+.wt-ul>li[aria-current=true]{margin:0 -10px;padding-inline:10px;border-radius:12px;background:var(--tint-2)}
+.wt-tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:23px}
+.wt-tx>.bits{flex-wrap:nowrap;font-size:var(--fs-sec);color:var(--ink-2)}
+.wt-tx>.bits>span:not(:last-child){flex:none}
+/* (flat marks, a thumb's place each, the last one's sign at the end of the line) */
+.wt-mk{cursor:pointer;flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;background:none;color:var(--link)}
+.wt-mk+.wt-mk{margin-left:-12px}
+.wt-mk:last-child{margin-right:-12px}
+.wt-end{height:1px}
+@media (min-width:600px){.ph .wt-months{width:100%}.wt-dots{display:none}}
+/* (a phone's row of tabs has room for one count: the open tab's) */
+@media (max-width:900px){.sl-tabbar .utabs>button:not([aria-selected=true]) .n{display:none}}
+
+/* ---- its popovers (components/WaitPick.tsx) */
+.wt-ask{gap:14px;padding:4px 4px 6px}
+.wt-ask-h{font-size:var(--fs-card);font-weight:500;color:var(--ink)}
+.pop-sheet .wt-ask-h{display:none}
+.wt-q{display:flex;flex-direction:column;gap:7px}
+.wt-q>.fld{width:100%;height:38px}
+.wt-q>label.cst-lab{margin-top:6px}
+.wt-q .seg.sl-seg2{flex-wrap:nowrap}
+
+@media (forced-colors:active){.wt-s[aria-pressed=true],.wt-r.on,.wt-r[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}}
+@media (prefers-reduced-motion:reduce){.wt-s .nm,.wt-dots i{transition:none}}
+/* on paper every row stands in the page (SalesWait.tsx draws them all for it), a day over its rows */
+@media print{
+  .wt-tools .lnk,[data-wt=done],.wt-list .scr-bar{display:none!important}
+  .wt-strip{display:none}
+  .wt-list{height:auto}
+  .wt-list .scr-x{position:static;overflow:visible;-webkit-mask:none;mask:none}
+  .wt-body,.wt-g{height:auto!important}
+  .wt-g,.wt-r:not(.hd),.wt-r.hd,.wt-d{position:static}
+  .wt-r:not(.hd){break-inside:avoid;background:none}
+}

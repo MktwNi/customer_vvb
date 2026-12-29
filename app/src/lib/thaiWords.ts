@@ -14,6 +14,8 @@ const WHOLE = new Set(
 /** the most pieces the dictionary cuts one of them into */
 const MOST = 4;
 const OPENS = /^[([{“‘"']+$/, NO_WORD = /^[^\p{L}\p{N}\s]+$/u;
+/** (a word written as its first letters, "ธ.ค.", "(พ.ร.บ.": so far, and the next of them) */
+const DOTTED = /^[([{“‘"']*(?:[ก-ฮ]{1,2}\.)+$/, LETTERS = /^[ก-ฮ]{1,2}$/;
 
 /** The text in pieces a line may end between, spaces as pieces of their own; joined they are the text. Null: leave it to
  *  the browser (no Thai in it, or a browser that cannot tell words apart). */
@@ -41,12 +43,13 @@ export function thaiWords(text: string): string[] | null {
     from = to;
   }
   if (from < text.length) found.push(text.slice(from));
-  // brackets and marks stay with their word, letters and digits typed as one stay one
+  // brackets and marks stay with their word, letters and digits typed as one stay one, and so does a word in its first letters
   const out: string[] = [];
   let open = false;
-  for (const w of found) {
+  for (const [i, w] of found.entries()) {
     const last = out[out.length - 1];
-    const joins = !!last?.trim() && !!w.trim() && (open || (NO_WORD.test(w) && !OPENS.test(w)) || (!THAI.test(last) && !THAI.test(w)));
+    const initials = DOTTED.test(last) && LETTERS.test(w) && !!found[i + 1]?.startsWith('.');
+    const joins = !!last?.trim() && !!w.trim() && (open || initials || (NO_WORD.test(w) && !OPENS.test(w)) || (!THAI.test(last) && !THAI.test(w)));
     if (joins) out[out.length - 1] = last + w;
     else out.push(w);
     open = OPENS.test(w);

@@ -26,6 +26,7 @@ import './steps.css';
 import './openrow.css';
 // the customers' statuses: the boxes over the table, the word in a row and its picker (tabs/SalesStatus, components/StatusPick)
 import './status.css';
+import './waiting.css';
 // units, % contribution and commission: the commission's tables on สรุปผู้บริหาร, the deal panel's
 // สัดส่วนรายได้, the units dialog (lib/contrib.ts)
 import './units.css';
@@ -49,6 +50,8 @@ import './recontact.css';
 // หน้าแรก (tabs/Home) and the UAT copy's badge
 import './home.css';
 import './consult.css';
+// the page of one consulting project (components/ProjTop, ProjPlan)
+import './proj.css';
 // คอร์สอบรม & Event (tabs/Event.tsx)
 import './event.css';
 import './systems.css';

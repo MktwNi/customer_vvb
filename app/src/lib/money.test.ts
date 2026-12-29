@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashKpis, cashYear, emptySales, normSalesFilter, type Deal, type PayLine, type SalesState } from './sales';
+import { cashKpis, cashLines, cashYear, emptySales, normSalesFilter, type Deal, type PayLine, type SalesState } from './sales';
 import { fmtN, TH_M } from './format';
 import { viewCashLines } from './joint';
 import { cashflowYears, cashYearOpts, jobKind, KINDS, lastWon, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
@@ -118,6 +118,15 @@ describe('การเงินรวม', () => {
     const N = moneyYear(state(), [], '2570', today);
     expect([N.gotN, N.owed.length]).toEqual([0, 6]);
   });
+  it('an installment paid on two days is money of both, and one installment received, not two', () => {
+    const s = state(), was = moneyYear(s, [], '2569', today);
+    // w3's PAY1, 90,000 in June: 30,000 of it came in May
+    const k = 'w3/PAY1', l = s.pays![k];
+    s.pays![k] = { ...l, got: 90000, parts: [{ id: 'h', d: '2026-05-20', amt: 30000, how: 'transfer', at, by: 'x' }, { id: 'h2', d: l.rcv, amt: 60000, how: 'transfer', at, by: 'x' }] };
+    const Y = moneyYear(s, [], '2569', today);
+    expect([Y.total.got, Y.gotN]).toEqual([was.total.got, was.gotN]);
+    expect([Y.total.months[4].got, Y.total.months[5].got]).toEqual([was.total.months[4].got + 30000, was.total.months[5].got - 30000]);
+  });
   it('the newest year before one that jobs were won in, for a year that has none yet', () => {
     const s = state();
     expect(lastWon(s, [], '2570')).toEqual({ be: '2569', jobs: 6, value: 678000 });
@@ -224,5 +233,15 @@ describe('การเงินรวม', () => {
     expect([y.late, y.dueSoon.map((l) => l.stage)]).toEqual([47500, ['PAY1']]);
     const z = projMoney(s, proj('p3', '', 80000), today);
     expect([z.deal, z.value, z.lines]).toEqual([null, 80000, null]);
+  });
+  it('…one whose job has no installments yet owes what Cashflow says that job does, with no due date', () => {
+    const s = state();
+    const of = (id: string) => { const x = projMoney(s, proj('p1', id, 1), today); return [x.lines, x.got, x.left, x.late]; };
+    const owed = () => cashLines(s, [s.deals.w6], today).filter((l) => l.kind === 'owed').reduce((a, l) => a + l.amt, 0);
+    expect([of('w6'), owed()]).toEqual([[null, 0, 88000, 0], 88000]);
+    s.deals.w6 = { ...s.deals.w6, actual: 30000 };
+    expect([of('w6'), owed()]).toEqual([[null, 30000, 58000, 0], 58000]);
+    // a job that was lost owes nothing
+    expect(of('lost')).toEqual([null, 0, 0, 0]);
   });
 });

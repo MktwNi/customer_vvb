@@ -91,7 +91,7 @@ function Job({ S, r, year, today, phone, id }: { S: SalesState; r: OwedRow; year
 /**
  * "ค้างรับรายลูกค้า" under the Cashflow cards (owner, 29 Dec 2569: "ยอดที่ค้างรับเป็นของใครบ้าง", then the panel of the drawing of the
  * page): who still owes in the year picked over the page ("เลือกปี 2572 แต่ข้อมูลยังเป็น 2570"), the longest late first, in a list that
- * scrolls in its box, and beside it the job picked in it; on a phone that job opens under its line. Tabs for what is late, not due
+ * scrolls in its box, and beside it, on its left, the job picked in it; on a phone that job opens under its line. Tabs for what is late, not due
  * yet, or without a due date; "เดือนที่ครบกำหนด" ("เพิ่ม filter เลือกเดือนให้หน่อย") for one month of the year; and what the other years are
  * still to bring, a press away. lib/owed.ts works it out from the lines the cards count, through the page's own filter.
  * `rows`: of every year (lib/owed ofEveryYear); `year`: the one on show, `onYear` picks another.

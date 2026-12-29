@@ -5,18 +5,15 @@
    right. What a card draws stands behind its words, a link or a button in it above the card's own button. */
 .cfk{container:cfk/inline-size;min-width:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .cfk-g{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(0,1fr) minmax(0,1fr);grid-auto-rows:minmax(204px,auto);gap:var(--sp-4)}
-.cfk-c{--x:20px;position:relative;isolation:isolate;overflow:hidden;min-width:0;padding:16px var(--x) 74px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(var(--card) 45%,#F8FAFF);box-shadow:var(--sh-card)}
+.cfk-c{--x:20px;position:relative;isolation:isolate;overflow:hidden;min-width:0;padding:19px var(--x) 74px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(var(--card) 45%,#F8FAFF);box-shadow:var(--sh-card)}
 :is(.plan,.three .und).cfk-c{grid-column:span 2}
-.cfk-w{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px}
-.cfk-l{font-size:var(--fs-sec);color:var(--ink-2)}
-.cfk-i{display:grid;place-items:center;width:38px;height:38px;margin-right:-4px;border-radius:50%;background:var(--tint-2);color:var(--link)}
-.cfk-i svg{width:20px;height:20px}
-.net .cfk-i{background:#DDF3F2;color:#007D7D}
-.cfk-r{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px}
+.cfk-w{display:grid;grid-template-columns:minmax(0,1fr)}
+.cfk-l{margin-bottom:5px;font-size:var(--fs-body);font-weight:500}
+.cfk-r{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px}
 .cfk-v{font-size:var(--fs-kpi);font-weight:500;line-height:1.3;letter-spacing:-.012em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cfk-v small{margin-left:3px;font-size:var(--fs-sec);font-weight:400;letter-spacing:0;color:var(--muted)}
 .cfk-v.zero{font-weight:400;color:var(--muted)}
-.cfk-s{grid-column:1/-1;font-size:var(--fs-sec);line-height:1.5;color:var(--muted)}
+.cfk-s{font-size:var(--fs-sec);line-height:1.5;color:var(--muted)}
 .cfk-s b,.cfk-p b{font-weight:500}
 .cfk-s .t-bad .lnk{color:var(--bad)}
 .cfk-s .lnk[aria-pressed=true]{text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:4px}
@@ -45,9 +42,7 @@
 .cfk-c.big.on{box-shadow:inset 0 0 0 2px rgb(255 255 255/.75),0 30px 54px -26px rgb(23 69 184/.75)}
 .big .cfk-hit:focus-visible{outline-color:#fff;outline-offset:-6px}
 @media (hover:hover){.big .cfk-hit:hover{background:rgb(255 255 255/.05)}}
-.big .cfk-l{font-size:var(--fs-section);font-weight:500;color:#fff}
-.big .cfk-i{width:54px;height:54px;margin:-4px -8px -6px 0;background:rgb(255 255 255/.16);color:#fff}
-.big .cfk-i svg{width:28px;height:28px}
+.big .cfk-l{margin-bottom:6px;font-size:var(--fs-section);color:#fff}
 .big .cfk-v{font-size:min(92px,calc((100cqi - 62px)/var(--em)));line-height:1.12;letter-spacing:-.025em;margin-top:8px}
 .big .cfk-v small{margin-left:-7px;font-size:var(--fs-title);color:rgb(255 255 255/.86)}
 .big .cfk-s{margin-top:4px;font-size:var(--fs-card);color:rgb(255 255 255/.86)}
@@ -108,7 +103,7 @@ button.cfk-u{cursor:pointer}
   .cfk-g{grid-template-columns:minmax(0,1fr);grid-auto-rows:auto;gap:12px}
   .cfk-c,:is(.plan,.three .und).cfk-c{--x:18px;grid-column:auto;padding:14px var(--x);border-radius:22px}
   .cfk-c.und{padding-bottom:14px}
-  .cfk-c:not(.big) .cfk-i,.cfk-us,.cfk-mo{display:none}
+  .cfk-us,.cfk-mo{display:none}
   .cfk-c.plan:has(.cfk-when) .cfk-s{max-width:none}
   .cfk-c.plan:has(.cfk-when)>.cfk-w{min-height:84px;padding-right:42%;align-content:center}
   .cfk-when{inset:auto 10px 20px 58%}
@@ -121,8 +116,6 @@ button.cfk-u{cursor:pointer}
   .cfk-c.big.none{padding-bottom:20px}
   .cfk-c.big.flat{padding-bottom:86px}
   .big .cfk-l{font-size:var(--fs-card)}
-  .big .cfk-i{width:40px;height:40px;margin:-4px -4px -4px 0}
-  .big .cfk-i svg{width:22px;height:22px}
   .big .cfk-v small,.big .cfk-p b{font-size:var(--fs-section)}
   .big .cfk-v small{margin-left:-2px}
   .big .cfk-s,.big .cfk-p{font-size:var(--fs-body)}

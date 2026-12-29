@@ -170,7 +170,7 @@ describe('counts in the filter row', () => {
     const resp = fields.find((f) => f.key === 'resp')!, src = fields.find((f) => f.key === 'source')!;
     expect(resp.options.map((o) => [o.v, o.n, o.sub])).toEqual([['บี', 1, 'ฉัน'], ['เอ', 1, undefined]]);
     expect(src.options.find((o) => o.v === 'TGO')!.n).toBe(1); // deal 2 (deal 3 is Partner, deal 4 closed, deal 1 not บี)
-    expect(src.options.find((o) => o.v === 'Partner')!.n).toBe(0); // deal 3 has not started: not in กำลังพูดคุย
+    expect(src.options.find((o) => o.v === 'Partner')!.n).toBe(0); // deal 3 has not started: not in กำลังคุย
     expect(liveCount(S, F, 'resp', null, 'open', T)).toBe(2);
     expect(liveCount(S, F, 'resp', { v: ['เอ'] }, 'closed', T)).toBe(0);
     expect(trackerFields(S, F, { yearDeals: ds, job: 'open', me: '', today: T, dash: true }).some((f) => f.key === 'result')).toBe(false);

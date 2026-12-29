@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { CAP, scopeWord } from './caps';
-import { CUST_STS, ST_APART, ST_WORD } from './custStatus';
+import { CUST_STS, ST_APART, ST_DESC, ST_WORD } from './custStatus';
 import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 import { RECON_AHEAD } from './notify';
+import { AGAIN_LABEL, AGAIN_WORD } from './recontact';
 import { OVERDUE_DAYS, noWaitDay } from './sales';
 import { APART_SHOW } from './statusGroups';
+import { waitSlots } from './waitList';
 import { WHATS_NEW } from './whatsNew';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
@@ -162,8 +164,11 @@ describe('help search', () => {
 
   it('finds the statuses by the words people use for them, and none of the words that went away', () => {
     // "อาจจะต้องมี filter หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย อะไรแบบนั้น" (owner, 29 Dec 2569)
-    for (const q of ['waiting', 'กำลังพูดคุย', 'เสนอราคาแล้ว', 'สถานะลูกค้า', 'เปลี่ยนสถานะ', 'แบ่งกลุ่มลูกค้า', 'มีโอกาสซื้อ', 'กำลังติดตาม'])
+    // (the long words, too, that the screens say in short since)
+    for (const q of ['กำลังพูดคุย', 'กำลังคุย', 'เสนอราคาแล้ว', 'สถานะลูกค้า', 'เปลี่ยนสถานะ', 'แบ่งกลุ่มลูกค้า', 'มีโอกาสซื้อ', 'กำลังติดตาม'])
       expect(ids(searchHelp(q).topics)[0], q).toBe('sales-status');
+    for (const q of ['waiting', 'waiting list', 'ถึงวันติดต่อ', 'ติดต่อใหม่', 'ลูกค้าขอรอ', 'ใส่วันติดต่อ', 'เตือนต่องาน', 'ต่องาน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-waiting');
+    expect(ids(searchHelp('waiting').topics)).toContain('sales-status');
     expect(ids(searchHelp('waiting').faq)).toEqual(expect.arrayContaining(['waiting-money', 'overdue']));
     // each of the six words is explained, in the picker's order
     const tip = HELP_TOPICS.find((t) => t.id === 'sales-status')!.tips[0];
@@ -234,12 +239,9 @@ describe('help content', () => {
 describe('the customers\' statuses in the help and the news', () => {
   const topic = HELP_TOPICS.find((t) => t.id === 'sales-status')!, said = [...topic.steps, ...topic.tips].join('\n');
   const news = WHATS_NEW.flatMap((r) => r.items), faq = (id: string) => HELP_FAQ.find((f) => f.id === id)!.a;
-  it('gives the days and rows the pages go by, and the words they show', () => {
-    expect(said).toContain(`ไม่ได้ติดต่อเกิน ${OVERDUE_DAYS} วัน`);
-    expect(said).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
-    expect(news.find((x) => x.title === 'Waiting มีวันติดต่อใหม่')!.text).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
+  it('gives the days and rows the pages go by', () => {
+    expect(news.find((x) => x.title === 'แท็บ Waiting')!.text).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
     expect(said).toContain(`แสดง ${APART_SHOW} แถวแรก`);
-    for (const w of ['ยังไม่ใส่วัน', noWaitDay({ state: 'used' }), 'ถึงวันติดต่อ']) expect(said).toContain(`“${w}”`);
   });
   it('names the four whose money counts in Forecast รวม, wherever it says so', () => {
     const four = CUST_STS.filter((k) => !ST_APART.includes(k)).map((k) => ST_WORD[k]);
@@ -250,6 +252,57 @@ describe('the customers\' statuses in the help and the news', () => {
     expect(said).toMatch(/บันทึกว่าติดต่อวันนี้/);
     expect(said).toMatch(/บันทึกว่าส่งใบเสนอราคาวันนี้/);
     expect(said).toMatch(/“เลิกทำ” ใช้ได้.*ยังไม่มีใครแก้/);
+  });
+  it('says that a row shows the mark alone, what each mark is, and where its word stands', () => {
+    // "เอาแบบนี้ก้ได้ครับแต่ไม่ตองมีคำพูดใช้แค่ Icon" (owner, 29 Dec 2569)
+    const marks = topic.steps.find((x) => x.includes('ใบเอกสาร'))!;
+    for (const k of CUST_STS) expect(marks, k).toContain(ST_WORD[k]);
+    expect(marks).toMatch(/ไอคอน.*“สถานะ”/);
+    expect(news.find((x) => x.title === 'สถานะเป็นไอคอน')!.text).toMatch(/ใบเอกสาร.*“ขาด”|ใบเอกสาร.*ขาด/);
+  });
+  it('says the statuses by the words the screens have now, everywhere', () => {
+    // "คำมันยาวๆ อ่ะครับ ไม่สวยเลย" (owner, of the words at a row's end). The long ones stay as words to search by
+    const all = [
+      ...HELP_TOPICS.flatMap((x) => [x.title, x.summary, x.roles, ...x.steps, ...x.tips]), ...HELP_FAQ.flatMap((f) => [f.q, f.a]), ...QUICK_STARTS.flatMap((x) => [x.title, x.who, ...x.steps.map((y) => y.text)]),
+      ...WHATS_NEW[0].items.flatMap((i) => [i.title || '', i.text]),
+    ];
+    expect(all.filter((x) => /กำลังพูดคุย|(?<!ใบ)เสนอราคาแล้ว/.test(x))).toEqual([]);
+    for (const [k, w] of [['talk', 'กำลังพูดคุย'], ['quoted', 'เสนอราคาแล้ว']] as const) expect(topic.keywords, k).toEqual(expect.arrayContaining([w, ST_WORD[k]]));
+  });
+});
+
+describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 2569)', () => {
+  const T = '2026-12-29', of = (id: string) => HELP_TOPICS.find((t) => t.id === id)!, words = (id: string) => ((t) => [t.title, t.summary, ...t.steps, ...t.tips].join('\n'))(of(id));
+  const news = WHATS_NEW[0].items, all = [...HELP_TOPICS.map((t) => words(t.id)), ...HELP_FAQ.flatMap((f) => [f.q, f.a])].join('\n');
+  it('has an article of its own in the page\'s words: the places of the wave, whom it shows, what is pressed', () => {
+    const t = words('sales-waiting'), w = waitSlots([], T);
+    expect(of('sales-waiting').tab).toBe('sales');
+    for (const x of [w.due.name, w.none.name, w.months[w.months.length - 1].name, noWaitDay({ state: 'used' }), 'ติดต่อแล้ว', 'ใส่วัน', 'เลือกหลายราย', 'เลิกทำ', 'รออะไรอยู่', AGAIN_WORD, 'แล้วเป็นอย่างไรต่อ', 'ใส่วันใหม่']) expect(t, x).toContain(`“${x}”`);
+    expect(t).toContain(`${w.months.length - 1} เดือน`);
+    expect(t).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
+    expect(t).toContain(`เกิน ${OVERDUE_DAYS} วัน`);
+    expect(t).toMatch(/ทุกปี/);
+    // whoever has not opened it yet is told that a pick moves the customer there
+    expect(ST_DESC.wait).toContain('แท็บ Waiting');
+  });
+  it('counts the tabs as they are, and sends nobody to a group at the table\'s end', () => {
+    const tabs = of('sales-overview').steps.find((x) => x.startsWith('ด้านบนมี'))!;
+    expect(tabs).toMatch(/^ด้านบนมี 5 แท็บ/);
+    for (const x of ['ตารางติดตาม', 'Waiting', 'Cashflow', 'ปิดงาน', 'ประวัติการแก้ไข']) expect(tabs).toContain(`“${x}”`);
+    expect(all).not.toMatch(/Waiting และไม่ได้งาน(อยู่ท้ายตาราง|ไม่อยู่ใต้หมวด)|ในกลุ่ม Waiting/);
+    expect(words('sales-sections')).toMatch(/แท็บ “Waiting”/);
+  });
+  it('closes in one way, and says what stands in place of keeping a closed job', () => {
+    // "ถ้างั้นการปิดงานก็คือมีแค่ปิดงานอย่างเดียวเลยสิครับ ส่วนรอติดต่อใหม่ก็เอามาจาก Waiting list"
+    const t = words('sales-close');
+    for (const x of [AGAIN_LABEL, 'เปลี่ยนเป็น Waiting']) expect(t).toContain(`“${x}”`);
+    expect(all).not.toMatch(/เก็บไว้ติดตาม/);
+    expect(news.find((x) => x.title === 'ปิดงานปุ่มเดียว')!.text).toMatch(new RegExp(`${AGAIN_LABEL}.*Waiting`));
+    for (const q of ['เก็บไว้ติดตาม', 'เตือนต่องานปีหน้า']) expect(ids(searchHelp(q).topics), q).toContain('sales-close');
+  });
+  it('tells of the tab in the news, once, as it is now', () => {
+    expect(news.filter((x) => x.title === 'แท็บ Waiting')).toHaveLength(1);
+    expect(news.map((x) => x.text).join('\n')).not.toMatch(/ถึงวันติดต่อ ในตาราง/);
   });
 });
 
