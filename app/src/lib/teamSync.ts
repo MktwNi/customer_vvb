@@ -13,6 +13,7 @@ import type { ContactEdit, Crm, CustomCo, LogEntry, Person, StageKey, Task } fro
 import { intoValue, pcoValue, personKey, toPCo, toPInto, toPLink, toPerson, type PCo, type PInto, type PLink } from './people';
 import { PLAN_FIELDS, toAct, toCust, toDeal, toDoc, toJqm, toJqt, toLog, toPay, toStep, type SalesCfg, type SalesState } from './sales';
 import { parseCaps, parseGrants, parseMyReq, type CapSet, type Grants, type MyReq } from './caps';
+import { mergedPeople, putPeople, readPeople } from './owners';
 import { parseMyNotify, parseNotifyCfg, parseNotifyFlag, toQtCheck, type MyNotify, type NotifyLive } from './notify';
 import { applyUnitRow, unitRecords } from './contrib';
 import { parsePayChkCfg, toMonthClose, toPayCheck } from './payCheck';
@@ -104,8 +105,9 @@ export function parseMe(me: unknown): Partial<Pick<Session, 'name' | 'role' | 'r
 /** What the team script supports (from `hello`): v2 = the team code only; v3 = accounts possible.
  *  `nf`: notifications (a script with them says `notify`; null = a script without). */
 /** `evc`: the script hands an attendee their certificate (ci_cert; lib/evCertGive.ts).
- *  `xq`: it sends job expenses only to the admins and whoever checks quotations (lib/caps.ts `auto`). */
-export interface Caps { v: 2 | 3; mode?: 'legacy' | 'setup' | 'accounts'; tid?: string; it?: number; files?: boolean; nf?: NotifyLive | null; evc?: boolean; xq?: boolean }
+ *  `xq`: it sends job expenses only to the admins and whoever checks quotations (lib/caps.ts `auto`).
+ *  `co`: a job's ผู้ดูแลรอง count as its people there too (lib/owners.ts; Code.gs dealPeople_). */
+export interface Caps { v: 2 | 3; mode?: 'legacy' | 'setup' | 'accounts'; tid?: string; it?: number; files?: boolean; nf?: NotifyLive | null; evc?: boolean; xq?: boolean; co?: boolean }
 export type TeamStatus = 'off' | 'connecting' | 'syncing' | 'ok' | 'error' | 'offline';
 export interface TeamState { status: TeamStatus; msg: string; last: string }
 
@@ -277,7 +279,7 @@ export async function hello(t: Transport, url: string): Promise<Caps> {
   const r = await t(url, { action: 'hello', cv: CV });
   if (r && r.ok === true && Number(r.v) >= 3) {
     const mode = r.mode === 'accounts' || r.mode === 'setup' ? r.mode : 'legacy';
-    return { v: 3, mode, tid: String(r.tid || ''), it: Number(r.it) || 0, files: !!r.files, ...('notify' in r ? { nf: parseNotifyFlag(r.notify) } : {}), ...(r.evc === 1 ? { evc: true } : {}), ...(r.xq === 1 ? { xq: true } : {}) };
+    return { v: 3, mode, tid: String(r.tid || ''), it: Number(r.it) || 0, files: !!r.files, ...('notify' in r ? { nf: parseNotifyFlag(r.notify) } : {}), ...(r.evc === 1 ? { evc: true } : {}), ...(r.xq === 1 ? { xq: true } : {}), ...(r.co === 1 ? { co: true } : {}) };
   }
   const code = String((r && r.error) || 'unknown');
   if (['unauthorized', 'no_team_key', 'unknown_action'].includes(code)) return { v: 2 };
@@ -297,6 +299,22 @@ export function isLocalOnly(k: string, v?: unknown) {
   if (m) return isLocalId(+m[2]);
   if (k.startsWith('task/') && v && typeof v === 'object') return isLocalId(Number((v as Task).gid));
   return false;
+}
+
+/** What a team/<name> record holds: a name alone (all there was before 29 Dec 2569, and any other value), or the name of an
+ *  account that is on, or of one that is switched off. Builds before read each of them as a name on the list. */
+export type TeamMark = 1 | 2 | 3;
+export const TEAM_NAME = 1, TEAM_ON = 2, TEAM_OFF = 3;
+/** What the team's list says of a name on it. */
+export const teamMark = (C: Crm, name: string): TeamMark => (C.acc?.[name] === 1 ? TEAM_ON : C.acc?.[name] === 0 ? TEAM_OFF : TEAM_NAME);
+/** Puts a name on the team's list with that said of it, or (0) takes it off. */
+export function putTeam(C: Crm, name: string, mark: TeamMark | 0) {
+  if (!mark) C.team = C.team.filter((x) => x !== name);
+  else if (!C.team.includes(name)) C.team.push(name);
+  const { [name]: _was, ...acc }: Record<string, 0 | 1> = C.acc || {};
+  if (mark > TEAM_NAME) acc[name] = mark === TEAM_ON ? 1 : 0;
+  if (Object.keys(acc).length) C.acc = acc;
+  else delete C.acc;
 }
 
 export const keyOf = {
@@ -402,7 +420,7 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   Object.entries(C.stages || {}).forEach(([id, v]) => v && v !== 'none' && m.set(keyOf.stage(id), v));
   Object.entries(C.owners || {}).forEach(([id, v]) => v && m.set(keyOf.owner(id), v));
   (C.watch || []).forEach((id) => m.set(keyOf.watch(id), 1));
-  (C.team || []).forEach((n) => m.set(keyOf.team(n), 1));
+  (C.team || []).forEach((n) => m.set(keyOf.team(n), teamMark(C, n)));
   (C.tasks || []).forEach((t) => m.set(keyOf.task(t.id), { ...t }));
   Object.entries(C.log || {}).forEach(([cid, a]) => (a || []).forEach((e) => e.id && m.set(keyOf.log(cid, e.id), { ...e })));
   Object.entries(s.contacts || {}).forEach(([id, v]) => m.set(keyOf.contact(id), { ...v }));
@@ -484,13 +502,10 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
       fx.crm = true;
       break;
     }
-    case 'team': {
-      const has = C.team.includes(rest);
-      if (del && has) C.team = C.team.filter((x) => x !== rest);
-      else if (!del && !has) C.team.push(rest);
+    case 'team':
+      putTeam(C, rest, del ? 0 : row.v === TEAM_ON || row.v === TEAM_OFF ? row.v : TEAM_NAME);
       fx.crm = true;
       break;
-    }
     case 'task': {
       const ix = C.tasks.findIndex((t) => t.id === rest);
       if (del) {
@@ -874,6 +889,9 @@ const sameValue = (a: unknown, b: unknown): boolean => {
   const x = a as Record<string, unknown>, y = b as Record<string, unknown>, ks = Object.keys(x);
   return ks.length === Object.keys(y).length && ks.every((k) => k in y && sameValue(x[k], y[k]));
 };
+/** A queued field change that was made on a copy from before row `seq` of the sheet, as another tab of this browser may
+ *  have: what the team changed since goes under its fields (withFields). */
+export const behind = (o: SyncOp, seq: number) => !!o.f && !o.nx && !o.del && o.base === undefined && o.seen != null && o.seen < seq;
 /** Records whose value is an object of fields that people edit separately. */
 const MERGED = /^(?:(deal|ddoc|cust|contact|task|dstep|dpay|dexp|person|jqt|jqm|tgo)\/|scfg\/unit\.)/;
 /**
@@ -919,12 +937,16 @@ export function rebaseOp(row: SyncRow, o: SyncOp): { drop: true } | { v: unknown
  *  undefined: the edit cannot be done on what they have, so this browser's value goes there whole. */
 export function editField(k: string, f: string, theirs: Record<string, unknown>, e: ListEdit, mine: unknown): unknown {
   if (k.startsWith('contact/')) return f === 'gone' ? applyListEdit(goneOf(theirs), e) : editedField(theirs, f as ContactField, e, mine);
-  return Array.isArray(theirs[f]) ? applyListEdit((theirs[f] as unknown[]).map(String), e) : undefined;
+  // (a job without ผู้ดูแลรอง has no such list: an empty one)
+  const list = theirs[f] ?? (f === 'co' && k.startsWith('deal/') ? [] : undefined);
+  return Array.isArray(list) ? applyListEdit(list.map(String), e) : undefined;
 }
 /** A teammate's record with the fields a queued change names (`f`) put on top; a field edited item by item (`fl`) gets
  *  those additions and removals applied to what the teammate has instead. */
 export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<string, unknown> {
   const mine = o.v as Record<string, unknown>;
+  // (a teammate's job that still has its people as one text is taken apart, whatever this change is of)
+  if (o.k.startsWith('deal/')) theirs = putPeople(theirs, readPeople(theirs));
   const v: Record<string, unknown> = { ...theirs };
   (o.f || []).forEach((f) => {
     const e = o.fl?.[f], x = e && editField(o.k, f, theirs, e, mine[f]);
@@ -935,7 +957,14 @@ export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<s
   // a stage note always has a date: a note written here on a step a teammate cleared keeps ours
   if (o.k.startsWith('dstep/') && v.n && !v.d) v.d = mine.d;
   if (o.k.startsWith('contact/') && o.f?.includes('file')) withFile(v, theirs as unknown as ContactEdit, mine as unknown as ContactEdit);
-  return v;
+  return withPeople(o.k, o.f, theirs, mine, v, o.fl);
+}
+/** A record put together from two changes (`v`: `mine`, with the fields `f` and their edits `fl`, on `theirs`), the people of
+ *  a job put right when `f` names them (lib/owners.ts mergedPeople). */
+export function withPeople(k: string, f: string[] | undefined, theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>, fl: SyncOp['fl']) {
+  if (!k.startsWith('deal/') || !f?.some((x) => x === 'resp' || x === 'co')) return v;
+  const moves = fl?.resp && { add: fl.resp.add, rm: [...fl.resp.rm, ...(fl.co?.rm || [])] };
+  return putPeople(v, mergedPeople(readPeople(theirs), readPeople(mine), readPeople(v), moves));
 }
 /** What a TGO file added, on a teammate's record of the company: where their numbers were found stays with them, and a
  *  record they changed by hand keeps that time, so the company page still says a person did (ContactEdit.file). */

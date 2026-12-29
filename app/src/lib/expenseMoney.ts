@@ -28,14 +28,13 @@ import { lineParts, unitsOf, contribIn, type UnitCtx } from './contrib';
 import { inRange, type Range } from './dateRange';
 import { TH_M, dmTh, isoTh, localDay } from './format';
 import { Q_TH } from './cashUi';
-import { sameName } from './caps';
 import { svcText } from './jobs';
 /** The services a job's line is sold under, for the บริการ column: the caller passes lib/sales.ts jobServices (a
  *  joint quotation's company under its quotation's, as the screens and the Cashflow export say); else its own. */
 type SvcOf = (d: Deal) => readonly string[];
 const ownSvc: SvcOf = (d) => d.service;
 import {
-  fpDiff, sameFp, splitKey, sumRows, ymTh,
+  fpDiff, mineToFix, sameFp, splitKey, sumRows, ymTh,
   type ChkRow, type ChkState, type ChkSum, type FpDiff, type MonthClose, type MonthRow, type PayCheck, type PayFp, type PaySt,
 } from './payCheck';
 import { QT_WORD, type BellRow } from './notify';
@@ -525,7 +524,7 @@ export const expGuardText = (title: string, g: { head: string; body: string }, v
 /** Expenses accounting sent back that are this person's to fix (they recorded it, or the job is theirs). */
 export function expReturnedTo(rows: XRow[], me: string): XRow[] {
   if (!me.trim()) return [];
-  return rows.filter((r) => r.kind === 'got' && r.state === 'back' && (r.by.some((b) => sameName(b, me)) || sameName(r.deal?.resp, me))).sort((a, b) => (b.rec?.at || '').localeCompare(a.rec?.at || ''));
+  return rows.filter((r) => r.kind === 'got' && r.state === 'back' && mineToFix(r, me)).sort((a, b) => (b.rec?.at || '').localeCompare(a.rec?.at || ''));
 }
 
 /** The bell's group "ค่าใช้จ่ายที่บัญชีส่งกลับ": this person's expenses accounting sent back (they recorded it, or

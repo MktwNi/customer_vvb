@@ -315,6 +315,33 @@ describe('the filters: สถานะการขาย and ผู้รับ�
     expect(filterRows(rows, 'none', 'มกร').map((r) => r.key)).toEqual(['c10']);
   });
 
+  it('a row whose owner comes from its job is of everyone on that job; a company\'s own owner stands alone', () => {
+    const s = emptySales();
+    deal(s, 'a', { gid: 10, resp: 'มกร', co: ['ปลา', 'คุณบี'] }, toQuote);
+    deal(s, 'b', { gid: 20, resp: 'มกร', co: ['คุณบี'] }, toQuote);
+    const rows = planRows(input({ sales: s, owners: { 20: 'หมิว' } }));
+    expect(rows.map((r) => [r.key, r.owner, r.others]).sort()).toEqual([['c10', 'มกร', ['ปลา', 'คุณบี']], ['c20', 'หมิว', undefined]]);
+    for (const who of ['มกร', 'ปลา', 'คุณบี']) expect(filterRows(rows, '', who).map((r) => r.key)).toEqual(['c10']);
+    expect(filterRows(rows, '', '-')).toEqual([]);
+    expect(ownerChoices(['หมิว'], rows)).toEqual(['หมิว', 'คุณบี', 'ปลา', 'มกร']);
+  });
+
+  it('a company with several jobs and no owner of its own is of everyone on them, the most urgent job\'s first', () => {
+    const s = emptySales();
+    deal(s, 'a', { gid: 10, resp: 'มาลี', co: ['สุดา'] }, toQuote);
+    deal(s, 'b', { gid: 10, resp: 'วิชัย', co: ['มาลี'] }, { ...toQuote, 'CLOSED DEAL': ['2026-10-01', 'YES'] });
+    s.pays['b/PAY1'] = L({ amt: 1000, due: '2026-10-08' }); // (late: this one first)
+    const rows = planRows(input({ sales: s }));
+    expect(rows.map((r) => [r.key, r.owner, r.others])).toEqual([['c10', 'วิชัย', ['มาลี', 'สุดา']]]);
+    for (const who of ['วิชัย', 'มาลี', 'สุดา']) expect(filterRows(rows, '', who)).toHaveLength(1);
+  });
+
+  it('knows a person by their name whatever its spaces and capitals', () => {
+    const rows = [{ stage: null, owner: 'Somchai  J' }, { stage: null, owner: 'มาลี', others: ['somchai j'] }];
+    expect(filterRows(rows, '', 'Somchai J')).toEqual(rows);
+    expect(ownerChoices(['Somchai J'], rows)).toEqual(['Somchai J', 'มาลี']);
+  });
+
   it('offers the team, then the other names on the rows (by name, once each)', () => {
     const rows = fixture();
     expect(ownerChoices(['หมิว', 'คุณเอ', 'คุณบี'], rows)).toEqual(['หมิว', 'คุณเอ', 'คุณบี', 'มกร']);

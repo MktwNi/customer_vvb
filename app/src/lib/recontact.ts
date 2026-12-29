@@ -105,6 +105,7 @@ export function cycleFields(d: Deal, year: string): Partial<Deal> {
     phone: d.phone,
     email: d.email,
     resp: d.resp,
+    ...(d.co?.length ? { co: d.co.slice() } : {}),
     referral: d.referral,
     source: d.source.slice(),
     service: d.service.slice(),

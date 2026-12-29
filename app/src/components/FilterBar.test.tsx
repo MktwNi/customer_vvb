@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { FilterBar, chipNames, findEnter, flipVal, foundIn, listOrder, type FField } from './FilterBar';
+import { FilterBar, chipNames, findEnter, flipVal, foundIn, listOrder, optsOf, sentence, type FField } from './FilterBar';
 import { joinVals } from '../lib/search';
 
 const ROUNDS: FField = {
@@ -188,5 +188,29 @@ describe('the look', () => {
     const paper = read('index.css').split('/* the filter row: one plain line of the filters in use */')[1];
     expect(paper).toMatch(/^ {2}\.fb \.fchip\.on\{min-height:0\}$/m);
     expect(paper).toMatch(/^ {2}\.fb \.fchip\.on :is\(\.fchip-b,\.fchip-t\)\{padding:0\}$/m);
+  });
+});
+
+describe('ผู้รับผิดชอบ: everyone on a job, or its ผู้ดูแลหลัก alone (FField.only)', () => {
+  const RESP: FField = {
+    key: 'resp', label: 'ผู้รับผิดชอบ', kind: 'multi', ops: true, people: true, pinned: true, rest: 'ทุกคน',
+    options: [{ v: 'มาลี', label: 'มาลี', n: 2 }, { v: 'สมชาย', label: 'สมชาย', n: 1, sub: 'ฉัน' }, { v: 'วิชัย', label: 'วิชัย', n: 1 }],
+    only: { label: 'ผู้ดูแลหลัก', tick: 'เฉพาะผู้ดูแลหลัก', options: [{ v: 'มาลี', label: 'มาลี', n: 1 }, { v: 'สมชาย', label: 'สมชาย', n: 1, sub: 'ฉัน' }] },
+  };
+  it('the filter in use says which of the two it is: on the chip, for a screen reader, on its × and on hover', () => {
+    expect(sentence(RESP, { v: ['สมชาย'] })).toBe('ผู้รับผิดชอบ คือ สมชาย (ฉัน)');
+    expect(sentence(RESP, { v: ['สมชาย', 'มาลี'], not: true, main: true })).toBe('ผู้ดูแลหลัก ไม่ใช่ สมชาย (ฉัน), มาลี');
+    const html = renderToStaticMarkup(<FilterBar fields={[RESP]} value={{ resp: { v: ['มาลี'], main: true } }} onChange={() => {}} anySet={false} />);
+    expect(html).toContain('title="ผู้ดูแลหลัก คือ มาลี"');
+    expect(html).toContain('<span class="fchip-f">ผู้ดูแลหลัก</span>');
+    expect(html).toContain('aria-label="ล้างตัวกรอง ผู้ดูแลหลัก"');
+    expect(html).not.toContain('ผู้รับผิดชอบ');
+    // unused, it is the field's own name
+    expect(renderToStaticMarkup(<FilterBar fields={[RESP]} value={{}} onChange={() => {}} anySet={false} />)).toContain('ตัวกรอง ผู้รับผิดชอบ ทุกคน');
+  });
+  it('the ticks keep their places while the counts are of the main ones: whoever is nobody\'s main one has none', () => {
+    expect(optsOf(RESP, false)).toBe(RESP.options);
+    expect(optsOf(RESP, true).map((o) => [o.v, o.n, o.sub])).toEqual([['มาลี', 1, undefined], ['สมชาย', 1, 'ฉัน'], ['วิชัย', 0, undefined]]);
+    expect(optsOf(PROV, true)).toBe(PROV.options); // a field without it has the one way of counting
   });
 });

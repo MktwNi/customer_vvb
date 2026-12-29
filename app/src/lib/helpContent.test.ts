@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { CAP } from './caps';
+import { CAP, scopeWord } from './caps';
+import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 import { WHATS_NEW } from './whatsNew';
 
@@ -56,6 +57,8 @@ describe('help search', () => {
     expect(searchHelp('ลบลูกค้า').topics[0].id).toBe('sales-panel');
     expect(ids(searchHelp('VAT').topics)).toEqual(expect.arrayContaining(['sales-attach', 'sales-partial']));
     expect(searchHelp('Esc').topics.length).toBeGreaterThan(0);
+    // who looks after a job (owner, 29 Dec 2569: "ผู้ดูแลหลักกับผู้ดูแลรอง")
+    for (const q of ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง', 'ผู้รับผิดชอบหลายคน']) expect(searchHelp(q).topics[0]?.id).toBe('sales-owner');
     // "ถ้าอยากเลือก 2 จังหวัด ทำยังไง ถ้าอยากเลือกหลายอุตสาหกรรมทำยังไง" (owner, Dec 2569)
     for (const q of ['หลายจังหวัด', '2 จังหวัด', 'หลายอุตสาหกรรม', 'เลือกหลายจังหวัด']) expect(ids(searchHelp(q).topics)[0]).toBe('search');
   });
@@ -181,5 +184,27 @@ describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by 
     expect(searchHelp('ไฟล์ประจำวัน').topics[0].id).toBe('tgo-file');
     expect(searchHelp('แก้ใบรับรอง').topics[0].id).toBe('cert-sheet');
     expect(searchHelp('รอตรวจ').topics[0].id).toBe('tgo-queue');
+  });
+});
+
+describe('ผู้ดูแลหลัก and ผู้ดูแลรอง in the help (owner, 29 Dec 2569)', () => {
+  const tips = (id: string) => HELP_TOPICS.find((t) => t.id === id)!;
+  const words = (id: string) => [...tips(id).steps, ...tips(id).tips].join(' ');
+  it('says how many can be picked, and what stands under a name that cannot sign in, as the picker does', () => {
+    expect(words('sales-owner')).toContain(`ไม่เกิน ${CO_MAX} คน`);
+    for (const w of Object.values(NO_ACCT)) expect(words('sales-owner'), w).toContain(`“${w}”`);
+  });
+  it('says when nobody can be picked, that someone new takes the old one\'s place, and what an account must be to be offered', () => {
+    for (const w of ['“ไม่ระบุ” เลือกได้เมื่อไม่มีผู้ดูแลรองแล้ว', 'แทนคนเดิม', 'เปิดใช้งานอยู่', 'เปิดบัญชีที่ปิดไว้']) expect(words('sales-owner'), w).toContain(w);
+  });
+  it('says what waits for the team\'s script: the e-mails to a ผู้ดูแลรอง, and what counts as one\'s own work', () => {
+    for (const id of ['sales-owner', 'role-editor']) expect(words(id), id).toContain('สคริปต์ของทีมรุ่นตั้งแต่ 29 ธ.ค. 2569');
+    expect(tips('role-editor').tips.find((t) => t.includes('ยกเว้นการเปลี่ยนรายชื่อผู้ดูแล'))).toContain(`สิทธิ์ที่ตั้งเป็น “${scopeWord('edit.deal', 'own')}”`);
+  });
+  it('does not say that a job with one name nobody has mails no one, nor that every page shows the same sum for a person', () => {
+    expect(words('notify-admin')).not.toContain('ไม่มีใครได้อีเมล');
+    const t = HELP_TOPICS.flatMap((x) => x.tips).find((x) => x.includes('ส่วนของ … บริษัท'))!;
+    expect(t).not.toContain('ตัวเลขจึงตรงกันทุกหน้า');
+    expect(t).toContain('ติ๊ก “เฉพาะผู้ดูแลหลัก”');
   });
 });

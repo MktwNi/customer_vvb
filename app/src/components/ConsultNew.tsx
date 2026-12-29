@@ -59,7 +59,7 @@ export function NewProject({ deal = '', onClose, onMade }: { deal?: string; onCl
     const i = w.findIndex((d) => d.id === deal);
     return i > 0 ? [w[i], ...w.slice(0, i), ...w.slice(i + 1)] : w;
   }, [e, deal]);
-  const team = e.crm.team.length ? e.crm.team : [e.me()].filter(Boolean);
+  const team = e.staff.length ? e.staff : [e.me()].filter(Boolean);
   const [from, setFrom] = useState('');
   const [tpl, setTpl] = useState<TemplateId>('cfo');
   const [client, setClient] = useState('');

@@ -22,6 +22,7 @@ import {
   type CashLine, type CashSum, type Deal, type DealDoc, type DealLog, type DocKind, type PayLine, type PlanInput, type SalesFilter, type SalesState,
 } from './sales';
 import { sameName } from './caps';
+import { isOwner } from './owners';
 import { svcText } from './jobs';
 import { jobServices } from './sales';
 import { TH_M, dmTh, isoTh, localDay } from './format';
@@ -466,6 +467,8 @@ export function cashCheckRows(all: ChkRow[], ceYear: number, keep: PageView | nu
 
 /** The recorder of the line (any of them). */
 export const isSelf = (r: Pick<ChkRow, 'by'>, me: string) => r.by.some((b) => sameName(b, me));
+/** Whose line it is to fix: whoever recorded it, or anyone looking after its job (ผู้ดูแลหลัก and ผู้ดูแลรอง). */
+export const mineToFix = (r: Pick<ChkRow, 'by' | 'deal'>, me: string) => !!me && (isSelf(r, me) || isOwner(r.deal, me));
 /** Waiting for a check: never checked, or changed since. */
 export const isWaiting = (r: ChkRow) => r.kind === 'got' && (r.state === 'wait' || r.state === 'changed');
 /** A tick box: a line waiting for a check that this person did not record (a returned line has none, so
@@ -755,7 +758,7 @@ export function returnedTo(s: SalesState, checks: Record<string, PayCheck>, sinc
   if (!deals.length) return [];
   const mine = Object.fromEntries(Object.entries(checks).filter(([k]) => ids.has(splitKey(k).dealId)));
   return chkRows(s, cashLines(s, deals, today), mine, since)
-    .filter((r) => r.kind === 'got' && r.state === 'back' && (isSelf(r, me) || sameName(r.deal?.resp, me)))
+    .filter((r) => r.kind === 'got' && r.state === 'back' && mineToFix(r, me))
     .sort((a, b) => (b.rec?.at || '').localeCompare(a.rec?.at || ''));
 }
 /** Those lines as the bell lists them: the client, the line, the amount, who sent it back and why. */

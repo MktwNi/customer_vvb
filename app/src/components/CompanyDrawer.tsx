@@ -22,7 +22,9 @@ import { JobSvc } from './SvcChips';
 import { jointHead, jointLine } from '../lib/joint';
 import { followContact, followIdsOf } from '../lib/follow';
 import { emailKey, lineHref, phoneKey, socialHref } from '../lib/contact';
+import { noAcctWord, ownersLine, peopleNames } from '../lib/owners';
 import { shown as savedWords } from '../lib/sep';
+import { SubBits } from './Bits';
 
 const box: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 };
 const field: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' };
@@ -43,7 +45,6 @@ export function CompanyDrawer() {
   // their own capability (edit.task)
   const ro = !e.can('edit.cust');
   const roT = !e.can('edit.task');
-  const accounts = e.role() != null; // false: no accounts (team code, or this browser only)
   useEngineVersion();
   const c = ui.sel != null ? e.company(ui.sel) : undefined;
   const [det, setDet] = useState<{ id: number; d: Detail } | null>(null);
@@ -392,15 +393,13 @@ export function CompanyDrawer() {
               ) : (
               <div style={{ ...box, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
                 <SelField style={field} text="สถานะในแผนติดต่อ" value={st[0]} onChange={(v) => e.setStage(c.id, v as StageKey)} options={STG.map(([v, label]) => ({ v, label }))} />
-                <SelField style={field} text="ผู้รับผิดชอบ" value={C.owners[c.id] || ''} onChange={(v) => e.setOwner(c.id, v)} options={[{ v: '', label: 'ยังไม่มีผู้รับผิดชอบ' }, ...C.team.map((v) => ({ v, label: v }))]} />
-                {/* with accounts the names come from the accounts an admin creates (the Update page has no team list) */}
-                {!C.team.length && (!accounts || e.can('set.users') ? (
-                  <button onClick={() => go(accounts ? 'users' : 'update', { sel: null, updAt: accounts ? '' : 'team-names' })} className="lnk" style={{ gridColumn: '1/-1', justifySelf: 'start', fontSize: 13 }}>
-                    {accounts ? 'ยังไม่มีรายชื่อทีม สร้างบัญชีให้ทีมได้ที่ ผู้ใช้และสิทธิ์' : 'ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล'}
+                <SelField style={field} text="ผู้รับผิดชอบ" value={C.owners[c.id] || ''} onChange={(v) => e.setOwner(c.id, v)} options={[{ v: '', label: 'ยังไม่มีผู้รับผิดชอบ' }, ...peopleNames([...e.staff, C.owners[c.id] || ''], []).map((v) => ({ v, label: v, sub: noAcctWord(e.noAcct(v)) }))]} />
+                {/* (with accounts there is always someone: me) */}
+                {!e.staff.length && (
+                  <button onClick={() => go('update', { sel: null, updAt: 'team-names' })} className="lnk" style={{ gridColumn: '1/-1', justifySelf: 'start', fontSize: 13 }}>
+                    ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล
                   </button>
-                ) : (
-                  <span className="t-meta" style={{ gridColumn: '1/-1', fontSize: 13 }}>ยังไม่มีรายชื่อทีม ผู้ดูแลระบบเพิ่มได้เมื่อสร้างบัญชีให้ทีม</span>
-                ))}
+                )}
               </div>
               )}
               <div style={box}>
@@ -554,13 +553,13 @@ function SalesBox({ c }: { c: Company }) {
           // payer's quotation a member is in
           jg && jh && (jr === 'header' ? [jh.qt, jh.label, `${jg.members.length} บริษัท`].filter(Boolean).join(' | ') : `อยู่ใน ${jointLine(e.sales, jg, true)}`),
           who && 'ผู้ติดต่อ ' + who.name,
-          d.resp && 'ผู้รับผิดชอบ ' + d.resp, lc && 'ติดต่อล่าสุด ' + isoTh(lc),
+          ownersLine(d), lc && 'ติดต่อล่าสุด ' + isoTh(lc),
           money && jr !== 'member' && m.forecast != null && 'Forecast ' + fmtMoney(m.forecast) + (fv.kind === 'ok' ? ' (จากเอกสาร)' : fv.kind === 'warn' ? ' (ไม่ตรงเอกสาร)' : ''),
         ].filter(Boolean);
         return (
           <button key={d.id} onClick={() => set({ sel: null, deal: d.id })} className="hv dr-deal">
             <span>ปี {d.year} | <JobSvc svc={jobServices(e.sales, d)} /> | {d.section || 'ไม่ระบุหมวด'} | <b style={{ fontWeight: 500 }}>{trackerStatus(e.sales, d)}</b></span>
-            {more.length > 0 && <span className="t-meta" style={{ fontSize: 13 }}>{more.join(' | ')}</span>}
+            {more.length > 0 && <span className="t-meta" style={{ fontSize: 13 }}><SubBits w={more} /></span>}
           </button>
         );
       })}

@@ -11,6 +11,7 @@ import {
   type CashLine, type Deal, type DealDoc, type JointGroup, type JointMember, type SalesFilterIn, type SalesState, type WorkTally,
 } from './sales';
 import { isQtVersion, qtVersions, qtView } from './quotes';
+import { ownersShort } from './owners';
 import { shortName } from './salesUi';
 
 /** A company to put in a joint quotation: an existing row (`deal`, reused), or a new row for a registry
@@ -86,7 +87,7 @@ export function jointLabel(g: Pick<JointGroup, 'head' | 'qt'>) {
  */
 export function jointHead(s: SalesState, g: JointGroup) {
   const qt = jointQtWord(s, g), label = jointLabel(g);
-  return { name: g.head.client, qt, label, sub: [qt, label, `${g.members.length} บริษัท`, g.head.resp].filter(Boolean).join(' | ') };
+  return { name: g.head.client, qt, label, sub: [qt, label, `${g.members.length} บริษัท`, ownersShort(g.head)].filter(Boolean).join(' | ') };
 }
 /** The same on one line (a message, a control's label, the CSV): "มหาวิทยาลัย… | ใบเสนอราคาร่วม QT-2569-052";
  *  `short`: the payer as a row names it (salesUi shortName). */
@@ -203,9 +204,9 @@ export function rowFate(s: SalesState, d: Deal, hid = '', may?: (d: Deal) => boo
  */
 export function pickLine(s: SalesState, p: Pick<JointPick, 'deal' | 'like'>, section: string, resp: string): string {
   const d = p.deal ? s.deals[p.deal] : undefined;
-  if (d && !p.like) return ['ใช้แถวเดิม', d.section || 'ไม่ระบุหมวด', d.resp].filter(Boolean).join(' | ');
+  if (d && !p.like) return ['ใช้แถวเดิม', d.section || 'ไม่ระบุหมวด', ownersShort(d)].filter(Boolean).join(' | ');
   const like = p.like ? s.deals[p.like] : undefined;
-  return ['เพิ่มแถวใหม่', section || 'ไม่ระบุหมวด', like ? like.resp : resp].filter(Boolean).join(' | ');
+  return ['เพิ่มแถวใหม่', section || 'ไม่ระบุหมวด', like ? ownersShort(like) : resp].filter(Boolean).join(' | ');
 }
 /** "รวมเป็นใบเสนอราคาร่วม" from a deal's quotation: a plain deal with a quotation and no other job of its own
  *  (no money received, plan, or closing: those stay with the deal; its quotation alone moves). */

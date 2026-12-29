@@ -9,6 +9,7 @@ import { beYear, fmtMoney, jobServices, type Deal, type LineView } from '../lib/
 import { shortName } from '../lib/salesUi';
 import { ccVars, custKey, dealKey } from '../lib/custColor';
 import { activeCust, cellDots, cellLabel, cellLines, chipName, monthCustomers, onlyCust } from '../lib/planCal';
+import { ownersShort } from '../lib/owners';
 import { filterRows, jobTag, openJob, ownerChoices, planRows, planSrc, rowsOf, srcCounts, unplanned, type PlanRow, type PlanSrc } from '../lib/planList';
 import { NO_TYPES, SVC_TYPES, activeType, custTypes, dealTypes, filterTypes, mainType, monthTypes, onlyType, svcType, typeCounts, typeSel, typeVars, typesOf, type CustTypes, type SvcTypeId } from '../lib/svcType';
 import type { Company, LogEntry, StageKey, Task } from '../lib/types';
@@ -542,7 +543,7 @@ export function Plan() {
             const off = offers.get(r.key);
             // what is late, in words (the order already puts it first; the deal panel's words for a job)
             const warn = ot && ot.date < today ? 'นัดเกินกำหนด' : r.idle != null ? `ไม่ได้ติดต่อ ${fmtN(r.idle)} วัน` : '';
-            const meta = [c ? D.prov[c.prov] : j && j.deal.section ? 'หมวด ' + j.deal.section : '', r.owner].filter(Boolean).join(' | ');
+            const meta = [c ? D.prov[c.prov] : j && j.deal.section ? 'หมวด ' + j.deal.section : '', ownersShort({ resp: r.owner, co: r.others })].filter(Boolean).join(' | ');
             const openDeal = () => j && set({ deal: j.deal.id });
             return (
               <Fragment key={r.key}>

@@ -7,6 +7,7 @@ import { CsDash, CsGantt, CsMine, CsTpl } from './ConsultPages';
 import { CsBill, LinkDeal, ProjMoneyBlock } from '../components/ConsultMoney';
 import { projMoney } from '../lib/money';
 import { dealMoney } from '../lib/sales';
+import { ownersShort } from '../lib/owners';
 import { savedOf, shown as savedWords } from '../lib/sep';
 import { DateField, Segmented, Status, type StatusKind } from '../components/ui';
 import { ProgressLine } from '../components/ProgressLine';
@@ -536,7 +537,7 @@ function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; t
   const [budget, setBudget] = useState(rec.budget ? String(rec.budget) : '');
   const [owner, setOwner] = useState(p.owner);
   const [team, setTeam] = useState<Team>(() => ({ ...p.team }));
-  const names = [...new Set([...e.crm.team, e.me(), p.owner, ...teamPeople(p.team)].filter(Boolean))];
+  const names = [...new Set([...e.staff, e.me(), p.owner, ...teamPeople(p.team)].filter(Boolean))];
   const all = p.phases.flatMap((ph) => ph.tasks);
   const shift = daysBetween(rec.start, start);
   const end = addDays(projectView(p, today).to, shift);
@@ -625,7 +626,7 @@ function CsEmpty({ onAdd }: { onAdd?: () => void }) {
             const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
             return (
               <div className="csx-won" key={d.id}>
-                <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' | ')}</small></span>
+                <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), money && v ? `${fmtN(Math.round(v))} บาท` : '', ownersShort(d)].filter(Boolean).join(' | ')}</small></span>
                 {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
               </div>
             );

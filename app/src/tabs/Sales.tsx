@@ -24,8 +24,11 @@ import { useSalesActs } from '../components/SalesToast';
 import { CYCLE_LABEL, WAIT_TITLE, dueWords, keptLine, recontactList, recontactOf, recontactDue } from '../lib/recontact';
 // ค่าใช้จ่ายของงาน: the row menu's บันทึกค่าใช้จ่าย
 import { BillsStuckNote, expMenuSub, openExp } from '../components/ExpCard';
-import { Av, insidePop } from '../components/Pop';
+import { insidePop } from '../components/Pop';
 import { Select } from '../components/Select';
+import { OwnerNames, OwnerPick, ownersTitle, saveOwners } from '../components/OwnerPick';
+import { sameName } from '../lib/caps';
+import { isOwner, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
 import { CashKpiRow, CashView, LensChip, LensMoney, LensNote } from './SalesCash';
@@ -449,7 +452,7 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
   const ver = useEngineVersion();
   const me = e.me();
   const up = (p: Partial<SalesFilter>, more?: Partial<UIState>) => set({ slF: toSlF({ ...F, ...p }), ...more });
-  const mine = !!me && !!F.resp && !F.resp.not && F.resp.v.length === 1 && F.resp.v[0] === me;
+  const mine = !!me && !!F.resp && !F.resp.not && !F.resp.main && F.resp.v.length === 1 && sameName(F.resp.v[0], me);
   const quick = F.quick || '';
   const seg = quick === 'paylate' ? 'payment' : quick;
   const views: [QuickView, string][] = [['', 'ทั้งหมด'], ['overdue', 'ค้างติดตาม'], ['notstarted', 'ยังไม่เริ่ม'], ['active', 'กำลังติดตาม'], ['payment', 'รอชำระเงิน'], ['ready', 'พร้อมปิดงาน']];
@@ -488,10 +491,10 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
       {base && (
         <div className="sl-tools">
           <div className="seg sl-seg" role="group" aria-label="มุมมอง">
-            {/* the jobs of whoever is using this browser: ผู้รับผิดชอบ คือ (me), on top of any view */}
+            {/* the jobs of whoever is using this browser, as the ผู้ดูแลหลัก or a ผู้ดูแลรอง: ผู้รับผิดชอบ คือ (me), on top of any view */}
             {me && (
               <button type="button" aria-pressed={mine} onClick={() => up({ resp: mine ? undefined : { v: [me] } }, { slCollapsed: {} })} title={mine ? 'แสดงงานของทุกคน' : `เฉพาะงานที่ ${me} รับผิดชอบ`}>
-                ของฉัน<span className="n">{fmtN(cust.filter((d) => d.resp === me).length)}</span>
+                ของฉัน<span className="n">{fmtN(cust.filter((d) => isOwner(d, me)).length)}</span>
               </button>
             )}
             {views.map(([k, label], i) => {
@@ -1089,8 +1092,6 @@ function SvcText({ d }: { d: Deal }) {
   if (named(svc)) return <span className="sl-svc" title={'บริการ ' + svcText(svc)}>{svcText(svc)}</span>;
   return tk.multi(d) ? <span className="sl-svc none">ไม่ระบุบริการ</span> : null;
 }
-/** ผู้รับผิดชอบ: the name as text, a styled picker under the pointer (one avatar per row: the company's;
- *  the people's initials are in the list). Its list renders only while open, so a long table costs nothing. */
 /** A row's services in its line under the name (lib/jobs.ts): the chips (`max` of them, then "อีก 2"); without a
  *  service, "ไม่ระบุบริการ" only where the company has another row this year to tell it from. */
 function RowSvc({ d, max = 1 }: { d: Deal; max?: number }) {
@@ -1099,25 +1100,22 @@ function RowSvc({ d, max = 1 }: { d: Deal; max?: number }) {
   if (named(svc)) return <JobSvc svc={svc} none={false} max={max} />;
   return tk.multi(d) ? <span className="sl-tg none" title="งานนี้ยังไม่ได้เลือกบริการ เลือกได้ที่ “แก้บริการ” ในหน้ารายละเอียด">ไม่ระบุบริการ</span> : null;
 }
+/** ผู้รับผิดชอบ: the names as text (the ผู้ดูแลหลัก, a ผู้ดูแลรอง under it), the picker under the pointer (one avatar per row:
+ *  the company's; the people's initials are in the list). Its list renders only while open, so a long table costs nothing. */
 function Owner({ d }: { d: Deal }) {
-  const { e, ro, team } = useTk();
-  const name = d.resp || 'มอบหมาย';
-  if (ro) return <span className="sl-owner ro" title={'ผู้รับผิดชอบ ' + (d.resp || 'ยังไม่ระบุ')}><span className="sl-owner-name">{d.resp || '—'}</span></span>;
-  const resps = [...new Set([...team, d.resp].filter(Boolean))];
+  const { e, ro, acts } = useTk();
+  const line = ownersTitle(e, d) || 'ยังไม่มีผู้รับผิดชอบ';
+  if (ro || !e.canOwners(d)) return <span className="sl-owner ro" title={line}><OwnerNames d={d} none="—" /></span>;
   return (
-    <Select
+    <OwnerPick
       variant="cell"
       id={'sl-owner-' + d.id}
       className={'sl-owner-sel' + (d.resp ? '' : ' none')}
-      value={d.resp}
-      shown={name}
-      title={`ผู้รับผิดชอบ: ${name} กดเพื่อเปลี่ยน`}
+      value={d}
+      shown={<OwnerNames d={d} none="มอบหมาย" />}
+      title={line + ' กดเพื่อเปลี่ยน'}
       label={`ผู้รับผิดชอบ ${jobName(d)}`}
-      valueText={d.resp || 'ไม่ระบุ'}
-      width={220}
-      search={false}
-      onChange={(v) => e.updateDeal(d.id, { resp: v })}
-      options={[...resps.map((x) => ({ v: x, label: x, lead: <Av name={x} /> })), { v: '', label: 'ไม่ระบุ', lead: <Av name="" /> }]}
+      onPick={(o) => saveOwners(e, acts.say, d, o)}
     />
   );
 }
@@ -1503,18 +1501,20 @@ function RowMenu({ d }: { d: Deal }) {
                 </button>
               )}
               {!hid && <button role="menuitem" className="menu-i" onClick={pick(() => tk.openPanel(d.id, 'edit'))}>แผนการชำระเงิน<small>{planOf(tk.S, d, tk.today) ? 'แก้ไขแผน' : 'ตั้งแผน งวดละเท่าไร เมื่อไร'}</small></button>}
-              <button
-                role="menuitem"
-                className="menu-i"
-                onClick={pick(() => {
-                  // the row's ผู้รับผิดชอบ picker opens (its list takes the keyboard)
-                  const b = document.getElementById('sl-owner-' + d.id);
-                  b?.focus();
-                  b?.click();
-                })}
-              >
-                เปลี่ยนผู้รับผิดชอบ
-              </button>
+              {tk.e.canOwners(d) && (
+                <button
+                  role="menuitem"
+                  className="menu-i"
+                  onClick={pick(() => {
+                    // the row's ผู้รับผิดชอบ picker opens (its list takes the keyboard)
+                    const b = document.getElementById('sl-owner-' + d.id);
+                    b?.focus();
+                    b?.click();
+                  })}
+                >
+                  เปลี่ยนผู้รับผิดชอบ<small>ผู้ดูแลหลัก และผู้ดูแลรอง</small>
+                </button>
+              )}
               <button role="menuitem" className="menu-i" onClick={() => { tk.setMenu(''); tk.setPop(d.id); }}>แก้วันที่ติดต่อ</button>
               <hr />
               <button role="menuitem" className="menu-i" onClick={pick(() => tk.acts.close(d.id))}>ปิดงาน<small>{hid ? 'ปิดทั้งใบเสนอราคาร่วม (ถามยืนยัน)' : ready ? 'ย้ายไปแท็บปิดงาน' : 'ยังไม่ครบ ปิดเองได้ (ถามยืนยัน)'}</small></button>
@@ -1628,11 +1628,11 @@ function DealCard({ d }: { d: Deal }) {
   );
 }
 
-/** The card's line under the name: "หมิว | ติดต่อ 5 ต.ค.", with a contact range "| ในช่วงนี้ 20 ก.ย." when
+/** The card's line under the name: "หมิว +1 | ติดต่อ 5 ต.ค.", with a contact range "| ในช่วงนี้ 20 ก.ย." when
  *  that is not the last contact; another date basis: "หมิว | ครบกำหนด 15 ต.ค. | PAY1 | อีก 3 วัน". */
 function CardWhen({ d, lc }: { d: Deal; lc: string }) {
   const { S, today, date } = useTk();
-  const who = d.resp || 'ยังไม่มอบหมาย';
+  const who = d.resp ? ownersShort(d) : 'ยังไม่มอบหมาย';
   const x = date ? dateMatch(S, d, date.r, date.basis, today) : null;
   if (date && x && date.basis !== 'contact') {
     const rel = basisRel(x, date.basis, today);
@@ -1714,7 +1714,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                   <tr key={d.id}>
                     <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><JobSvc svc={jobServices(S, d)} none={false} max={2} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
-                    <td className="c-opt">{d.resp || '—'}</td>
+                    <td className="c-opt" title={ownersTitle(e, d) || undefined}><OwnerNames d={d} none="—" /></td>
                     <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'closed' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
                     <td className="r"><span className="sl-mn"><b className={m.forecast == null ? 'none' : ''}>{m.forecast == null ? '—' : fmtMoney(m.forecast)}</b><FigSub v={fcFig(S, d)} /></span></td>
                     <td className="r c-opt"><span className="sl-mn"><b className={m.actual == null ? 'none' : ''}>{m.actual == null ? '—' : fmtMoney(m.actual)}</b><FigSub v={acFig(S, d)} /></span></td>

@@ -13,6 +13,7 @@ import { OVERDUE_DAYS, dealResult, jointRole, overdueDays, payDone, type Deal, t
 import { nextStepView, type NextStepView } from './salesUi';
 import type { StageKey, Task } from './types';
 import { svcText } from './jobs';
+import { isOwner, ownersFrom, ownersOf, peopleNames } from './owners';
 
 /** Where the list comes from: ทั้งหมดที่ต้องติดต่อ (both), ที่ติดตาม, Sales Tracker (งานที่ยังเปิดอยู่). */
 export type PlanSrc = 'all' | 'watch' | 'sales';
@@ -27,7 +28,8 @@ export function planSrc(v: unknown): PlanSrc {
  *  installment is late, or nobody has contacted the client for more than OVERDUE_DAYS: `idle` days). */
 export interface PlanJob { deal: Deal; next: NextStepView; when: string; late: boolean; idle: number | null }
 /** A row: the company (null = a client not linked to the register), its name and phone (the job's when the
- *  register has none), who is responsible (the company's ผู้รับผิดชอบ, else the job's), its sales status (null
+ *  register has none), who is responsible (the company's ผู้รับผิดชอบ, else everyone on its jobs: `others` after the
+ *  most urgent job's ผู้ดูแลหลัก), its sales status (null
  *  for a client not linked: the status is a company's, so a สถานะการขาย filter never lists it), where it comes
  *  from (followed, its jobs most urgent first), its first open appointment, and the date to act on (the
  *  appointment's or the jobs', the earliest) with whether it has passed. `idle`: days since a job's client
@@ -38,6 +40,7 @@ export interface PlanRow<C extends PlanCo = PlanCo> {
   name: string;
   phone: string;
   owner: string;
+  others?: string[];
   stage: StageKey | null;
   watch: boolean;
   jobs: PlanJob[];
@@ -128,7 +131,12 @@ export function planRows<C extends PlanCo>(x: PlanIn<C>): PlanRow<C>[] {
   for (const r of out) {
     r.jobs.sort(byUrgency);
     if (!r.phone) r.phone = r.jobs.map((y) => (x.phoneOf ? x.phoneOf(y.deal) : y.deal.phone)).find(Boolean) || '';
-    if (!r.owner) r.owner = r.jobs.find((y) => y.deal.resp)?.deal.resp || '';
+    if (!r.owner) {
+      // everyone on its jobs, the most urgent one's ผู้ดูแลหลัก in the owner's place
+      const { resp, co } = ownersFrom('', r.jobs.flatMap((y) => ownersOf(y.deal)));
+      r.owner = resp;
+      if (co.length) r.others = co;
+    }
     r.task = r.c ? first.get(r.c.id) || null : null;
     const taskLate = !!r.task && r.task.date < x.today;
     // an appointment ahead is the contact a job not contacted for long is waiting for: in hand, not late (a
@@ -160,19 +168,16 @@ export function srcCounts(rows: readonly Pick<PlanRow, 'watch' | 'jobs'>[]): Rec
   return { all: rows.length, watch: rows.filter((r) => r.watch).length, sales: rows.filter((r) => r.jobs.length > 0).length };
 }
 
+/** Everyone a row is of. */
+const rowPeople = (r: Pick<PlanRow, 'owner' | 'others'>) => ({ resp: r.owner, co: r.others });
 /** The two filters over the rows: สถานะการขาย (a client not linked has none, so it is left out whenever one is
- *  set) and ผู้รับผิดชอบ ('-' = nobody: neither the company nor its jobs name one). '' = any. */
-export function filterRows<R extends Pick<PlanRow, 'stage' | 'owner'>>(rows: readonly R[], stage: StageKey | '', owner: string): R[] {
-  return rows.filter((r) => (!stage || r.stage === stage) && (!owner || (owner === '-' ? !r.owner : r.owner === owner)));
+ *  set) and ผู้รับผิดชอบ (as the main one or not; '-' = nobody: neither the company nor its jobs name one). '' = any. */
+export function filterRows<R extends Pick<PlanRow, 'stage' | 'owner' | 'others'>>(rows: readonly R[], stage: StageKey | '', owner: string): R[] {
+  return rows.filter((r) => (!stage || r.stage === stage) && (!owner || (owner === '-' ? !r.owner : isOwner(rowPeople(r), owner))));
 }
-/** The names the ผู้รับผิดชอบ filter offers: the team, then whoever else a row names (a tracker job's
- *  ผู้รับผิดชอบ outside the team), by name, so every owner on a row can be picked (the tracker's owner picker
- *  merges the team with deal.resp the same way). */
-export function ownerChoices(team: readonly string[], rows: readonly Pick<PlanRow, 'owner'>[]): string[] {
-  const t = new Set(team.filter(Boolean));
-  const more = [...new Set(rows.map((r) => r.owner).filter((o) => o && !t.has(o)))].sort((a, b) => a.localeCompare(b, 'th'));
-  return [...t, ...more];
-}
+/** The names the ผู้รับผิดชอบ filter offers: the team, then whoever else a row names (someone on a tracker job who is not
+ *  on the team's list), so that everyone on a row can be picked. */
+export const ownerChoices = (team: readonly string[], rows: readonly Pick<PlanRow, 'owner' | 'others'>[]): string[] => peopleNames(team, rows.map(rowPeople));
 
 /** A row with a plan: an open appointment, or a tracker job whose next step is set on a date ahead ("นัด 20
  *  ต.ค." in its tag: the tracker's plan for that contact). An installment's due date or a contact overdue is

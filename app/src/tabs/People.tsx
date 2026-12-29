@@ -8,6 +8,7 @@ import { JobSvc } from '../components/SvcChips';
 import { NOTE_CAP, PERSON_FIELDS, ROLES, ROLE_TH, nameKey, personInitial, phoneKeys, type PersonForm } from '../lib/people';
 import { actCode } from '../components/DealActs';
 import { moneyWords } from '../lib/joint';
+import { ownersLine } from '../lib/owners';
 import type { Company, LogEntry, Person, Task } from '../lib/types';
 import { shown } from '../lib/sep';
 import { ProgressLine } from '../components/ProgressLine';
@@ -17,6 +18,7 @@ import { DoneBox, taskInfo } from './Plan';
 import { Notice, PageHead, Pager, labelCol } from '../components/ui';
 import { SelField, Select } from '../components/Select';
 // one person, several companies: their companies card, the "คนนี้มีอยู่แล้ว" prompt, merging two records, the CSV
+import { SubBits } from '../components/Bits';
 import { CompaniesCard, DupLine, ExistsPrompt, MergePick, SchedBtn, coShort, downloadPeopleCsv, nowAt, whoLine } from './PeopleCos';
 
 type Engine = ReturnType<typeof useApp>['engine'];
@@ -747,7 +749,7 @@ function ActEntry({ a, many }: { a: DealAct; many?: boolean }) {
   );
 }
 
-function DealMini({ d, p }: { d: Deal; p: Person }) {
+export function DealMini({ d, p }: { d: Deal; p: Person }) {
   const { engine: e, set } = useApp();
   const S = e.sales;
   const tr = dealSteps(S, d, todayISO());
@@ -763,7 +765,7 @@ function DealMini({ d, p }: { d: Deal; p: Person }) {
       <ProgressLine p={tr.done / tr.total} label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`} />
       <span className="pe-sub">
         {/* (a joint quotation's member: its part, never its own typed figures, which count nowhere) */}
-        {[...moneyWords(S, d, e.can('view.money')), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : '', mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' | ')}
+        <SubBits w={[...moneyWords(S, d, e.can('view.money')), ownersLine(d), mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : '']} />
       </span>
     </button>
   );
@@ -776,7 +778,7 @@ function PersonEdit({ p, init, onDone }: { p: Person; init: PersonForm; onDone: 
   const [f, setF] = useState<PersonForm>(init);
   const [merge, setMerge] = useState(false);
   const up = <K extends keyof PersonForm>(k: K) => (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value as PersonForm[K] });
-  const team = [...new Set([...e.crm.team, p.owner].filter(Boolean))];
+  const team = [...new Set([...e.staff, p.owner].filter(Boolean))];
   const save = (ev: FormEvent) => {
     ev.preventDefault();
     if (!f.name.trim()) return;

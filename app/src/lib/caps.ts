@@ -4,8 +4,8 @@
  *
  * - `real`: the team script leaves this data out of what it sends (pull redaction) to an account
  *   without the capability; every other "ดูได้" row only hides a page.
- * - `scope`: the capability can be "all" or "own" (own = deals whose ผู้รับผิดชอบ is the account's
- *   name; for del.log, records the account wrote itself).
+ * - `scope`: the capability can be "all" or "own" (own = deals the account's name looks after, as the
+ *   ผู้ดูแลหลัก or a ผู้ดูแลรอง: lib/owners.ts; for del.log, records the account wrote itself).
  * - `needs`: the capability is dropped when the other is missing (resolved until stable, so
  *   pay.check needs view.cash, which needs view.money).
  * - `auto`: the capability comes with the one it needs: whoever holds that one holds it, nobody else
@@ -285,8 +285,8 @@ export const legacyRole = (caps: CapSet): BuiltinId => (caps[LOCKED_CAP] ? 'admi
 
 // ------------------------------------------------------------------ which record needs which capability
 
-/** How a record's owner is found for an `own` capability: the deal's ผู้รับผิดชอบ, or the record's
- *  stored writer (`by`). */
+/** How a record's owner is found for an `own` capability: the deal's people (its ผู้ดูแลหลัก and ผู้ดูแลรอง), or
+ *  the record's stored writer (`by`). */
 export type OwnBy = 'resp' | 'by';
 export interface KeyRule { caps: CapId[]; own?: OwnBy }
 /** No push may write it (only a script action does): qchk/ (the QT check). */

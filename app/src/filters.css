@@ -143,6 +143,9 @@
 .pop-sum{flex:1;min-width:0;font-size:var(--fs-sec);color:var(--muted);line-height:1.45}
 .pop-sum b{font-weight:500;color:var(--ink)}
 .fval-cancel{font-size:var(--fs-body);padding:6px 10px;border-radius:var(--r-pill)}
+/* a tick that reads the field more closely ("เฉพาะผู้ดูแลหลัก"): under the list, and it stays put while the list scrolls */
+.fval-end{flex:none}
+.fval-only{margin:6px 2px 0}
 @media (hover:hover){.fval-cancel:hover:not(:disabled){box-shadow:none}}
 
 /* ---- the date popover: ranges one click away | นับจากวันที่ | hint | จาก – ถึง | the month (or the 12 months) */
@@ -234,6 +237,8 @@
    tint) only under the pointer, the keyboard or while open */
 .sel-btn.cell{position:relative;height:var(--ctl-sm);border-color:transparent;background-color:transparent;border-radius:10px;padding:0 6px;margin-left:-6px;font-size:var(--fs-body);gap:0}
 .sel-btn.cell svg{position:absolute;right:4px;top:50%;margin-top:-7px;opacity:0;background:var(--hv);box-shadow:-6px 0 6px var(--hv);border-radius:4px;transition:opacity .12s,transform .16s}
+/* (two lines, ผู้ดูแลหลัก and ผู้ดูแลรอง: over the first one's end) */
+.sel-btn.cell:has(.own-n2) svg{top:10px}
 .sel-btn.cell:is(:focus-visible,[aria-expanded=true]){background-color:var(--hv)}
 .sel-btn.cell:is(:focus-visible,[aria-expanded=true]) svg{opacity:1}
 @media (hover:hover){.sel-btn.cell:hover:not(:disabled){background-color:var(--hv)}.sel-btn.cell:hover:not(:disabled) svg{opacity:1}}
@@ -256,6 +261,30 @@
 .sel-list:focus-visible>.sel-opt.act,.fval-find+.sel-list>.sel-opt.act{box-shadow:inset 0 0 0 2px var(--brand)}
 @media (hover:none){.sel-opt.act:not(.on){background:transparent}}
 
+/* ---- who looks after a job (OwnerPick.tsx): two tabs over one list of people; in a table cell the ผู้ดูแลหลัก, a
+   ผู้ดูแลรอง small under it, and how many more (never cut) */
+.own-box{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.seg.own-tabs{flex:none;align-self:stretch;margin:2px 2px 6px}
+.seg.own-tabs>button{flex:1;justify-content:center;height:30px;padding:0 10px;font-size:var(--fs-sec)}
+.own-note{margin:0;padding:8px 12px;font-size:var(--fs-sec);color:var(--muted)}
+.pop-sheet .own-note{padding-inline:0}
+.own-box .fck-l,.own-box .fck-d{line-height:1.4}
+.fck.off{cursor:default;color:var(--muted)}
+.own-n{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.own-n1,.own-n2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.own-n2{display:flex;gap:4px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
+.own-nx{flex:none}
+.own-w{white-space:nowrap}
+/* (a name that does not fit goes to the next line whole; one longer than a line breaks between its parts, and only a part
+   longer than a line inside it. In the two lists a name takes two lines rather than be cut) */
+.own-k,.own-p{display:inline-block;max-width:100%}
+.own-p{overflow-wrap:anywhere}
+.own-box :is(.fck-l,.sel-opt-l){white-space:normal}
+.own-box :is(.fck,.sel-opt){flex:none}
+/* the job panel's ผู้ดูแลรอง: every name, on as many lines as they take */
+.sel-btn.field.own-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
+.own-field .sel-v{white-space:normal}
+
 /* ---- sheets: bigger rows, list text lined up with the title, one title (the sheet's), footer buttons halves */
 .pop-sheet .hl-list:not(.fdate-pre){margin:0 -12px}
 .pop-sheet .fck{min-height:48px;padding:6px 12px}
@@ -276,6 +305,10 @@
 .pop-sheet .fval-foot .pop-sum:empty{display:none}
 .pop-sheet .fval-foot>button{height:var(--ctl);width:100%;justify-content:center;text-align:center;font-size:var(--fs-body)}
 .pop-sheet .fval-cancel{border:1px solid var(--field);border-radius:var(--r-pill);color:var(--ink);background-color:var(--card)}
+/* …with a tick of its own over the buttons: the two stick together */
+.pop-sheet .fval-end{position:sticky;bottom:0;z-index:2;background:var(--card);margin:6px -16px 0;padding:6px 4px 0;border-top:1px solid var(--divider)}
+.pop-sheet .fval-only{margin:0}
+.pop-sheet .fval-end .fval-foot{position:static;margin:0 -4px;border-top:0;padding-top:4px}
 
 /* ---- phones: the row wraps; the count stays for screen readers only; the date sheet in one column */
 @media (max-width:900px){

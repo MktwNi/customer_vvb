@@ -23,6 +23,8 @@ import { ReadOnly } from './ReadOnly';
 import { useSalesActs } from './SalesToast';
 import { Bead, beadOf, reachedOf } from './StageTrack';
 import { SelField, Select } from './Select';
+import { OwnerLink, OwnerPick, ownersBits, saveOwners } from './OwnerPick';
+import type { Owners } from '../lib/owners';
 import { DateField, Status, labelCol } from './ui';
 import { commitFocus, isClosingBlur, useDialog } from './useDialog';
 import { PlanYears, YearChip } from './PlanYears';
@@ -46,6 +48,7 @@ import { SECTION_LABEL } from '../lib/jobs';
 import { savedOf, shown } from '../lib/sep';
 import { WonDocsCard } from './WonDocs';
 import { ProgressLine } from './ProgressLine';
+import { Bits } from './Bits';
 
 const TARGET_TH = { forecast: 'เป็น Forecast', actual: 'รวมใน Actual', none: 'ไม่นับยอด' };
 /** A document card's "นับเป็น" choices. */
@@ -496,7 +499,10 @@ export function DealPanel() {
           {ro ? <h3 className="dp-name ro co-name title">{d.client}</h3> : <ClientName value={d.client} onSave={(v) => up({ client: v })} />}
           {/* the job's services (edited here only), then who; the company's other jobs of the year under it */}
           <DealSvcRow d={d} />
-          <span className="dp-meta">{[ct.name, ct.phone, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
+          <div className="dp-who">
+            <Bits className="dp-meta">{ct.name}{ct.phone}{ownersBits(e, d)}</Bits>
+            <OwnerLink d={d} />
+          </div>
           <OtherJobs d={d} />
           {jr === 'member' && <MemberBanner d={d} />}
           <div className="dp-strip">
@@ -1486,6 +1492,7 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
       : `ย้ายใบเสนอราคาร่วม${no ? ' ' + no : ''} ไปปี ${y}? ทั้ง ${g.members.length} บริษัทในใบนี้ย้ายไปปี ${y} ด้วย`;
     if (window.confirm(ask)) e.setJobYear(d.id, y);
   };
+  const canWho = e.canOwners(d), owners = (o: Owners) => saveOwners(e, acts.say, d, o);
   const toggle = (k: 'source', x: string) => up({ [k]: d[k].includes(x) ? d[k].filter((y) => y !== x) : [...d[k], x] });
   const referrals = [...new Set(Object.values(S.deals).map((x) => x.referral).filter(Boolean))];
   // the tracker's years (the year picker's list: every year with deals, this year ±1) and the job's own
@@ -1524,7 +1531,21 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
               <Field label="เบอร์โทร" value={d.phone} onSave={(v) => up({ phone: v })} type="tel" />
               <Field label="อีเมล" value={d.email} onSave={(v) => up({ email: v })} type="email" />
               </>}
-              <Field label="ผู้รับผิดชอบ" value={d.resp} onSave={(v) => up({ resp: v })} list="sl-team" />
+              <div style={labelCol}>
+                <span id="dp-main-l">ผู้ดูแลหลัก</span>
+                <OwnerPick
+                  only="main" id="dp-main" className="own-field" label="ผู้ดูแลหลัก" labelledBy="dp-main-l" value={d}
+                  disabled={!canWho} onPick={owners}
+                />
+              </div>
+              <div style={labelCol}>
+                <span id="dp-co-l">ผู้ดูแลรอง</span>
+                <OwnerPick
+                  only="co" id="dp-co" className="own-field" label="ผู้ดูแลรอง" labelledBy="dp-co-l" value={d}
+                  none={d.resp ? 'ยังไม่มี' : 'ใส่ผู้ดูแลหลักก่อน'} disabled={!canWho || !d.resp} onPick={owners}
+                />
+                {!ro && !canWho && <span className="t-meta">ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ</span>}
+              </div>
               <Field label="แหล่งที่มา (Referral)" value={d.referral} onSave={(v) => up({ referral: v })} list="sl-ref" />
               <span style={labelCol}>
                 วันที่ติดต่อ
@@ -1538,7 +1559,6 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
                 {ro && <span id={yearWhyId} className="t-meta">{yearWhy}</span>}
               </span>
             </div>
-            <datalist id="sl-team">{e.crm.team.map((x) => <option key={x} value={x} />)}</datalist>
             <datalist id="sl-ref">{referrals.map((x) => <option key={x} value={x} />)}</datalist>
           </ReadOnly>
           <div className="sl-opt-h">

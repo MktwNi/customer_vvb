@@ -3,7 +3,7 @@ import { useApp, useEngineVersion } from '../state';
 import { bizOverview, jobsOf } from '../lib/bizOverview';
 import { contactWeeks } from '../lib/execSummary';
 import { dealKey } from '../lib/custColor';
-import { beOf, beYear, cashYear, filterDeals, fmtMoney, jointCashLines, jointRole, normSalesFilter, payBasis, quarterOf, salesStats, type PayF, type SalesFilter } from '../lib/sales';
+import { beOf, beYear, cashYear, filterDeals, fmtMoney, jointCashLines, jointRole, mainOnly, normSalesFilter, payBasis, quarterOf, salesStats, type PayF, type SalesFilter } from '../lib/sales';
 import { monthCounts, tableFilter, trackerFields, withoutDate, yearOptions } from '../lib/salesUi';
 import { cashCardOf, payIn, payMonthCounts } from '../lib/cashUi';
 import { rangeTh, resolveDate, thisQuarter } from '../lib/dateRange';
@@ -48,7 +48,8 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
   const [unitsDlg, setUnitsDlg] = useState(false);
   // the revenue split's หน่วยงาน filter is for ดูค่าคอมมิชชั่น alone, การรับเงิน for ดูยอดเงิน: one left from before the
   // right went no longer applies (its field is gone too)
-  const F = normSalesFilter({ year, ...f, ...(comm ? {} : { unit: undefined }), ...(money ? {} : { pay: undefined }) });
+  // (a person's jobs are those they are the ผู้ดูแลหลัก of: the figures here count a job once, for that one)
+  const F = mainOnly(normSalesFilter({ year, ...f, ...(comm ? {} : { unit: undefined }), ...(money ? {} : { pay: undefined }) }));
   const key = JSON.stringify(F);
   const date = F.date ? { f: F.date, r: resolveDate(F.date, year, today) } : null;
   const uctx = e.unitCtx(), uAll = unitsOf(uctx, true);
@@ -97,11 +98,11 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
     setF(rest);
   };
   /** how many jobs the page would count with `p` in place of what the filters have (as it counts them: jobsOf) */
-  const count = (p: Partial<SalesFilter>) => jobsOf(S, filterDeals(S, { ...F, ...p }, today)).length;
+  const count = (p: Partial<SalesFilter>) => jobsOf(S, filterDeals(S, mainOnly({ ...F, ...p }), today)).length;
   const payCount = (p: PayF) => count({ pay: p || undefined });
   const me = e.me();
   const fields = useMemo(
-    () => trackerFields(S, F, { yearDeals, job: '', me, today, dash: true, units: comm && uAll.length ? uAll.map((u) => ({ id: u.id, n: u.n, off: u.off })) : undefined }),
+    () => trackerFields(S, F, { yearDeals, job: '', me, today, dash: true, main: true, units: comm && uAll.length ? uAll.map((u) => ({ id: u.id, n: u.n, off: u.off })) : undefined }),
     [ver, key, me, today, comm], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const undated = cash && { amt: cash.Y.undated.reduce((a, l) => a + l.amt, 0), deals: new Set(cash.Y.undated.map((l) => l.deal.id)).size };

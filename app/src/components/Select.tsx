@@ -4,6 +4,8 @@ import { Pop, Tick, useHL } from './Pop';
 
 export interface SelOpt<V extends string = string> {
   v: V; label: string;
+  /** the label as the open list draws it, where plain text will not do (a name whose parts stay whole) */
+  show?: ReactNode;
   /** a grey line under the label */
   sub?: string;
   /** a count or short figure at the right ("12 งาน") */
@@ -15,7 +17,7 @@ export interface SelOpt<V extends string = string> {
 
 const lower = (s: string) => s.toLocaleLowerCase('th');
 /** Type-ahead: the label starts with what was typed, or one of its words does ("2568" finds "ปี 2568"). */
-const typedHit = (label: string, s: string) => {
+export const typedHit = (label: string, s: string) => {
   const l = lower(label), t = lower(s);
   return l.startsWith(t) || l.split(/\s+/).some((w) => w.startsWith(t));
 };
@@ -136,7 +138,7 @@ export function Select<V extends string>({ value, defaultValue, onChange, option
 }
 
 /** The listbox of a Select (and of any picker that shows choices the same way). */
-function SelList<V extends string>({ id, value, options, label, search, seed, onPick }: { id: string; value: V | undefined; options: SelOpt<V>[]; label: string; search: boolean; seed: string; onPick: (v: V) => void }) {
+export function SelList<V extends string>({ id, value, options, label, search, seed, onPick }: { id: string; value: V | undefined; options: SelOpt<V>[]; label: string; search: boolean; seed: string; onPick: (v: V) => void }) {
   // a letter typed on the closed button opens the list: with a find field, it is the first letter of the search
   const [q, setQ] = useState(search ? seed : '');
   const t = lower(q.trim());
@@ -236,7 +238,7 @@ function SelList<V extends string>({ id, value, options, label, search, seed, on
           >
             {o.lead}
             <span className="sel-opt-tx">
-              <span className="sel-opt-l">{o.label}</span>
+              <span className="sel-opt-l">{o.show ?? o.label}</span>
               {o.sub && <span className="sel-opt-s">{o.sub}</span>}
             </span>
             {o.n != null && <span className="sel-opt-n">{o.n}</span>}

@@ -37,8 +37,12 @@ export interface FField {
   /** the value popover: a grey line under its title, a note under the list, and its footer's words for a
    *  draft (in place of "เหลือ N งาน") */
   lead?: ReactNode; note?: ReactNode; sum?: (draft: FVal | null) => ReactNode;
+  /** a tick under the list that reads the field more closely (ผู้รับผิดชอบ: "เฉพาะผู้ดูแลหลัก"): what the filter is then
+   *  called, and the counts it has */
+  only?: { label: string; tick: string; options: FOpt[] };
 }
-export interface FVal { v: string[]; not?: true }
+/** A filter in use; `main`: read as the field's `only`. */
+export interface FVal { v: string[]; not?: true; main?: true }
 
 const MAX_SHOWN = 2;
 const optOf = (f: FField, v: string) => f.options.find((o) => o.v === v);
@@ -60,8 +64,15 @@ export function chipNames(f: FField, v: string[]): { names: string; more: number
   return { names: shown.join(', '), more: w.length - shown.length };
 }
 const opWord = (f: FField, v?: FVal) => (f.kind === 'multi' && v?.not ? 'ไม่ใช่' : 'คือ');
+const labelOf = (f: FField, v?: FVal) => (v?.main && f.only?.label) || f.label;
 /** The whole sentence of a filter in use: "ผู้รับผิดชอบ คือ หมิว (ฉัน), คุณบี, คุณเอ". */
-export const sentence = (f: FField, v: FVal) => `${f.label} ${opWord(f, v)} ${v.v.map((x) => chipWord(f, x)).join(', ')}`;
+export const sentence = (f: FField, v: FVal) => `${labelOf(f, v)} ${opWord(f, v)} ${v.v.map((x) => chipWord(f, x)).join(', ')}`;
+/** The field's choices in their places, counted as the draft reads them (`main`: as the field's `only`). */
+export function optsOf(f: FField, main: boolean): FOpt[] {
+  if (!main || !f.only) return f.options;
+  const n = new Map(f.only.options.map((o) => [o.v, o.n]));
+  return f.options.map((o) => ({ ...o, n: n.get(o.v) ?? 0 }));
+}
 /** The draft's values after one row is pressed: a single choice takes that one alone, a list toggles it. ""
  *  is the "ทั้งหมด" row, which clears. */
 export function flipVal(single: boolean, sel: string[], v: string): string[] {
@@ -162,7 +173,7 @@ export function FilterBar({ fields, value, onChange, lead, extra, search, onClea
             setEdit(open ? null : { key: f.key, from: 'chip' });
           }}
         >
-          <span className="fchip-f">{f.label}</span>
+          <span className="fchip-f">{labelOf(f, v)}</span>
           {isOn ? (
             <>
               <span className="fchip-op">{opWord(f, v)}</span>
@@ -180,7 +191,7 @@ export function FilterBar({ fields, value, onChange, lead, extra, search, onClea
           <button
             type="button"
             className="fchip-x"
-            aria-label={`ล้างตัวกรอง ${f.label}`}
+            aria-label={`ล้างตัวกรอง ${labelOf(f, v)}`}
             onClick={() => {
               onChange(f.key, null);
               if (f.pinned) return focusChip(f.key);
@@ -380,6 +391,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
   const single = f.kind === 'single';
   const [sel, setSel] = useState<string[]>(init?.v || []);
   const [not, setNot] = useState(!!init?.not);
+  const [main, setMain] = useState(!!init?.main);
   const [q, setQ] = useState('');
   // the box the focus rests on: the first chosen tick when it opens (after "ทั้งหมด" when there is one), else "ทั้งหมด"
   const [act, setAct] = useState(() => (f.all != null && sel.length ? 1 : 0));
@@ -397,7 +409,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
   const first = f.all != null && !t ? 1 : 0;
   // the roving stop of the ticks: on the list as it is now (the find field narrows it)
   const actI = Math.max(0, Math.min(act, list.length + first - 1));
-  const draft: FVal | null = sel.length ? { v: sel, ...(f.ops && not ? { not: true as const } : {}) } : null;
+  const draft: FVal | null = sel.length ? { v: sel, ...(f.ops && not ? { not: true as const } : {}), ...(f.only && main ? { main: true as const } : {}) } : null;
   // "เหลือ N": a pass over every row (55,000 companies on ค้นหา), so once per draft, not on every key
   const dKey = JSON.stringify(draft);
   const left = useMemo(() => liveCount?.(f.key, draft), [dKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -431,6 +443,7 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
   // "ค้นหาชื่อ", "ค้นหาหมวด", "ค้นหา SOURCE" (a space before a Latin name)
   const findWord = f.find ?? (f.people ? 'ค้นหาชื่อ' : 'ค้นหา' + (/^[A-Za-z]/.test(f.label) ? ' ' : '') + f.label);
   const rich = f.options.some((o) => o.desc);
+  const counted = new Map(optsOf(f, main).map((o) => [o.v, o.n]));
   const row = (v: string, label: string, n: number | undefined, sub?: string, i = 0, desc?: string, meta?: ReactNode) => {
     const isOn = v ? (single ? sel[0] === v : sel.includes(v)) : !sel.length;
     return (
@@ -459,6 +472,13 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
       </label>
     );
   };
+  const foot = (
+    <div className="fval-foot">
+      <span className="pop-sum">{f.sum ? f.sum(draft) : left != null && <>เหลือ <b>{fmtN(left)}</b> {unit}</>}</span>
+      <button type="button" className="quiet fval-cancel" onClick={() => onClose('cancel')}>ยกเลิก</button>
+      <button type="button" className="btn pri sm" onClick={apply}>ใช้ตัวกรอง</button>
+    </div>
+  );
   return (
     <Pop
       id={id}
@@ -569,16 +589,22 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
         >
           <i className="hl" aria-hidden="true" />
           {f.all != null && !t && row('', f.all, allN, undefined, 0, f.allDesc, f.allDesc && allN != null ? `${fmtN(allN)} ${unit}` : undefined)}
-          {list.map((o, i) => row(o.v, o.label, o.n, o.sub, i + first, o.desc, o.meta))}
+          {list.map((o, i) => row(o.v, o.label, counted.get(o.v), o.sub, i + first, o.desc, o.meta))}
           {!list.length && <div className="pop-empty" aria-hidden="true">ไม่พบ “{t}”</div>}
         </div>
         <span className="sr-only" role="status">{list.length ? said : `ไม่พบ “${t}”`}</span>
         {f.note && <p className="fval-note">{f.note}</p>}
-        <div className="fval-foot">
-          <span className="pop-sum">{f.sum ? f.sum(draft) : left != null && <>เหลือ <b>{fmtN(left)}</b> {unit}</>}</span>
-          <button type="button" className="quiet fval-cancel" onClick={() => onClose('cancel')}>ยกเลิก</button>
-          <button type="button" className="btn pri sm" onClick={apply}>ใช้ตัวกรอง</button>
-        </div>
+        {f.only ? (
+          // (one box: in a phone's sheet the tick stays in sight with the buttons, however long the list)
+          <div className="fval-end">
+            <label className={'fck fval-only' + (main ? ' on' : '')}>
+              <input type="checkbox" className="sr-only" checked={main} onChange={() => setMain(!main)} />
+              <Check on={main} />
+              <span className="fck-l">{f.only.tick}</span>
+            </label>
+            {foot}
+          </div>
+        ) : foot}
       </div>
     </Pop>
   );

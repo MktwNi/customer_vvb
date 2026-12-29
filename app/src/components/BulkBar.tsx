@@ -250,13 +250,12 @@ function OwnerDialog({ ids, onClose }: { ids: number[]; onClose: () => void }) {
   const NONE = '\u0000none';
   const [name, setName] = useState('');
   const [onlyEmpty, setOnlyEmpty] = useState(false);
-  const team = e.crm.team;
+  const team = e.staff; // (with accounts there is always someone: me)
   const v = name === NONE ? '' : name;
   const sp = ownerSplit(ids, e.crm.owners, v);
   // a name: the empty ones, and the others' unless only the empty ones; none: every one that has a name
   const only = onlyEmpty && !!v;
   const willChange = !name ? 0 : v ? sp.none + (only ? 0 : sp.other) : sp.other;
-  const accounts = e.role() != null;
   const save = () => {
     const r = e.setOwners(ids, v, only);
     onClose();
@@ -276,8 +275,7 @@ function OwnerDialog({ ids, onClose }: { ids: number[]; onClose: () => void }) {
         />
       ) : (
         <Notice kind="info">
-          {accounts ? 'ยังไม่มีรายชื่อทีม ผู้ดูแลระบบเพิ่มได้เมื่อสร้างบัญชีให้ทีม' : 'ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล'}
-          {!accounts && <button type="button" className="lnk" style={{ fontSize: 13 }} onClick={() => (onClose(), go('update', { updAt: 'team-names' }))}>ไปที่อัปเดตข้อมูล</button>}
+          ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล <button type="button" className="lnk" style={{ fontSize: 13 }} onClick={() => (onClose(), go('update', { updAt: 'team-names' }))}>ไปที่อัปเดตข้อมูล</button>
         </Notice>
       )}
       {/* some are someone else's: change those too, or only fill the empty ones */}

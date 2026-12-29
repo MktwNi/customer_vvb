@@ -1474,7 +1474,7 @@ describe('a site with its home team built in', () => {
     const L = await lead();
     expect(L.e.crm.team).toContain('หัวหน้า');
     await settle(L);
-    expect(rows('team/หัวหน้า')).toEqual([expect.objectContaining({ v: 1 })]);
+    expect(rows('team/หัวหน้า')).toEqual([expect.objectContaining({ v: 2 })]); // (the name of an account: teamSync TEAM_ON)
   });
 });
 

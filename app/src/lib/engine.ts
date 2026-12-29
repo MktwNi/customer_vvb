@@ -32,11 +32,11 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 // one person, several companies (person/<pid>/co/<gid>) and records merged into one (person/<gone>/into/<keep>)
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
-  CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
-  parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
+  CUSTOM_ID_MIN, LOCAL_ID_MIN, TEAM_NAME, TEAM_OFF, TEAM_ON, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, behind, editField, withFields, withPeople, noEffects, opId, putTeam, rebaseOp, teamMark, uniqueTaskIds, type ListEdit,
+  parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamMark, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
-  BUILTIN, CAP, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
+  BUILTIN, CAP, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, nameNorm, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
@@ -52,7 +52,8 @@ import { cashCsv, cashRows, type CashCsvMode } from './cashUi';
 import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fileFetchTransport, fileNetFail, fileTimedOut, fileWaitWhy, scriptSupportsFiles, uploadDocFile, type FileTransport } from './teamFiles';
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
-import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
+import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
+import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, withMain, type NoAcct, type People } from './owners';
 import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
@@ -107,6 +108,8 @@ interface SignIn extends Record<string, unknown> { tok: string; exp: number; me:
  *  (Code.gs v4 with notifications; left out by older scripts). */
 /** An account as the admin page reads it; `notify` = its e-mail settings (a script with notifications). */
 export interface TeamUser { u: string; name: string; role: Role; on: number | boolean; mc: boolean; ll: string; c: string; locked?: number; em?: string; ok?: number | boolean; notify?: unknown }
+/** What the team's list says of an account's name (teamSync putTeam). */
+const acctMark = (u: Pick<TeamUser, 'on'>): TeamMark => (u.on === 1 || u.on === true ? TEAM_ON : TEAM_OFF);
 /** Everything the admin page reads in one `users` call. `v4`: the script has configurable roles (it sent
  *  its roles); an older one sends only the accounts, and the built-in roles stand in. */
 export interface TeamDir { users: TeamUser[]; roles: RoleDef[]; grants: Record<string, Grants>; reqs: Record<string, ReqPending>; audit: AuditRow[]; v4: boolean }
@@ -511,6 +514,7 @@ export class GccEngine {
       this.people = people || {};
       this.plinks = plinks || {};
       this.sales = { ...emptySales(), ...(sales || {}), cfg: { ...emptyCfg(), ...((sales && sales.cfg) || {}) } };
+      this.sales.deals = tidyJobs(this.sales.deals);
       this.custom = custom || {};
       this.base = base;
       this.dec = dec || {};
@@ -1597,22 +1601,42 @@ export class GccEngine {
   can(cap: CapId, owner?: string) {
     return capCan(this.myCaps(), cap, owner === undefined ? undefined : sameName(owner, this.me()));
   }
-  /** `can` for a deal: its ผู้รับผิดชอบ decides an `own` scope. */
-  canDeal(cap: CapId, d: Pick<Deal, 'resp'> | null | undefined) {
-    return this.can(cap, d ? d.resp || '' : undefined);
+  /** `can` for a deal: whether this account is one of its ผู้รับผิดชอบ decides an `own` scope. */
+  canDeal(cap: CapId, d: People | null | undefined) {
+    return this.can(cap, d ? (this.ownJob(d) ? this.me() : '') : undefined);
+  }
+  /** Is this job the account's own, for a right limited to its own work? It is for everyone who looks after it
+   *  (lib/owners.ts), on a team script that knows ผู้ดูแลรอง (hello `co`); one from before them has the ผู้ดูแลหลัก
+   *  alone, and would refuse what the others write. */
+  private ownJob(d: People) {
+    return this.coReady ? isOwner(d, this.me()) : sameName(d.resp, this.me());
+  }
+  /** Does the team script know ผู้ดูแลรอง: do its rights and its e-mails count them (hello `co`)? */
+  get coReady(): boolean {
+    return !!this.caps?.co && this.caps.url === this.teamCfg?.url;
+  }
+  /** For an admin: it does not, and a job has some. */
+  get coScriptOld(): boolean {
+    const c = this.caps;
+    return !!this.session && this.can('set.users') && c?.url === this.teamCfg?.url && c?.v === 3 && !c.co && Object.values(this.sales.deals).some((d) => !!d.co?.length);
+  }
+  /** May this account change who looks after a job? Whoever may edit it, but not one of its ผู้ดูแลรอง whose right is
+   *  limited to their own work: they work on the job and leave that to its ผู้ดูแลหลัก. */
+  canOwners(d: People) {
+    return this.canDeal('edit.deal', d) && (this.myCaps()?.['edit.deal'] !== 'own' || sameName(d.resp, this.me()));
   }
   /** May this account attach or change a deal's quotation (แนบเอกสาร)? A quotation moves the deal's
    *  Forecast: an account whose ดีลและขั้นตอน covers its own work only does it on its own deals only (one
    *  without ดีลและขั้นตอน at all, e.g. บัญชี, by แนบเอกสาร alone). */
-  canQuote(d: Pick<Deal, 'resp'>) {
+  canQuote(d: People) {
     return this.can('docs.up') && (this.myCaps()?.['edit.deal'] !== 'own' || this.canDeal('edit.deal', d));
   }
   /** The account can send changes at all (a view-only one sends nothing). */
   canWrite() {
     return hasWrite(this.myCaps());
   }
-  /** May this account write (or delete) record `k`? An `own` capability looks at the record's owner: the
-   *  deal's ผู้รับผิดชอบ (here and in the new value), or who wrote the record. */
+  /** May this account write (or delete) record `k`? An `own` capability looks at the record's owner: one of the
+   *  deal's ผู้รับผิดชอบ (here and in the new value; ownJob), or who wrote the record. */
   canWriteKey(k: string, del: boolean, v?: unknown) {
     const caps = this.myCaps();
     if (caps == null) return true;
@@ -1625,8 +1649,8 @@ export class GccEngine {
         // the script also wants the deal to have been the account's before the push this goes in (Code.gs
         // opGate_): a deal taken over and written to before one push is refused there (denied → team value)
         const d = this.sales.deals[id];
-        const nv = type === 'deal' && v && typeof v === 'object' ? (v as { resp?: string }).resp : undefined;
-        own = !!d && sameName(d.resp, me) && (type !== 'deal' || del || sameName(nv ?? d.resp, me));
+        const nv = type === 'deal' && !del && v && typeof v === 'object' ? (v as Partial<Deal>) : undefined;
+        own = !!d && this.ownJob(d) && (nv?.resp == null || this.ownJob({ resp: nv.resp, co: nv.co }));
       } else {
         const by = type === 'log' ? (this.crm.log[id] || []).find((x) => x.id === rest)?.by : type === 'dact' ? this.sales.acts?.[`${id}/${rest}`]?.by : undefined;
         own = sameName(by, me);
@@ -1781,22 +1805,63 @@ export class GccEngine {
     this.crm.log[id] = (this.crm.log[id] || []).filter((x) => x !== l);
     this.saveCrm();
   }
-  addTeam(name: string) {
+  /** Puts a name on the team's list; `mark`: that it is the name of an account, and whether that is on (not given: what is
+   *  known of it stays). */
+  addTeam(name: string, mark: TeamMark = teamMark(this.crm, name)) {
     if (!this.can('set.users')) return this.deny();
     const C = this.crm;
-    if (name && !C.team.includes(name)) {
-      C.team.push(name);
-      this.op(keyOf.team(name), 1);
+    if (name && (!C.team.includes(name) || teamMark(C, name) !== mark)) {
+      putTeam(C, name, mark);
+      this.op(keyOf.team(name), mark);
       if (!this.me()) prefs.set(PREF.me, name);
     }
     this.saveCrm();
   }
   delTeam(name: string) {
     if (!this.can('set.users')) return this.deny();
-    this.crm.team = this.crm.team.filter((x) => x !== name);
+    putTeam(this.crm, name, 0);
     this.op(keyOf.team(name));
     this.saveCrm();
   }
+  /** Whom work can be given to (ผู้รับผิดชอบ, wherever one is picked): the people with an account (owner, 29 Dec 2569:
+   *  "ตั้งเป็นต้องมีสิทก่อนถึงจะมีชื่อ"). The whole team list where nobody signs in, and while no admin's browser has told yet
+   *  who has one (noteAccounts). Who is on a job already stays on it, account or not. */
+  get staff(): string[] {
+    const C = this.crm, { team } = C, me = this.session?.name;
+    if (!me) return team;
+    const on = C.acc ? team.filter((x) => teamMark(C, x) === TEAM_ON) : team;
+    return on.some((x) => sameName(x, me)) ? on : [...on, me];
+  }
+  /** Why the person of this name cannot sign in and see what is given to them: no account yet, or one that is switched off.
+   *  '' = they can, or it is not known. */
+  noAcct(name: string): NoAcct {
+    const { acc } = this.crm, me = this.session?.name;
+    if (!name || !me || !acc || sameName(name, me)) return '';
+    if (this.accNames?.acc !== acc) this.accNames = { acc, on: new Map(Object.entries(acc).map(([n, v]) => [nameNorm(n), v])) };
+    const v = this.accNames.on.get(nameNorm(name));
+    return v === undefined ? 'none' : v ? '' : 'off';
+  }
+  private accNames: { acc: object; on: Map<string, 0 | 1> } | null = null;
+  /** An admin's browser has the accounts before it (adminDir): the team's list then says who has one, so that every browser
+   *  knows (nobody else may read them). Only what differs is written; a name without an account stays on the list as that. */
+  private noteAccounts(users: readonly TeamUser[]) {
+    const C = this.crm, me = this.session?.u;
+    if (!this.can('set.users') || !users.some((x) => x.u === me)) return; // (no answer to go by)
+    const is = new Map<string, TeamMark>(C.team.map((n) => [n, TEAM_NAME]));
+    users.forEach((x) => x.u !== DAILY_USER && is.set(x.name, acctMark(x)));
+    const news = [...is].filter(([n, m]) => !C.team.includes(n) || teamMark(C, n) !== m);
+    if (news.length) this.batchOps(() => news.forEach(([n, m]) => this.addTeam(n, m)));
+  }
+  /** An admin's page that finds a name on the list with nothing told of it (or nobody told of at all) asks for the accounts:
+   *  a list from before this, an account made by a page of a build before this. Once, and where no answer comes again with
+   *  the next rounds, three times in all. */
+  private askAccounts() {
+    const C = this.crm, left = this.accTries - 1;
+    if (left < 0 || !this.session || !this.can('set.users') || (C.acc && C.team.every((n) => teamMark(C, n) !== TEAM_NAME))) return;
+    this.accTries = 0;
+    this.adminDir().catch(() => void (this.accTries = left));
+  }
+  private accTries = 3;
   /** Save the contact form. Only what was changed in it is written, against the values the form opened with (`init`): a
    *  field nobody touched there keeps a teammate's change made meanwhile, and in the phone and e-mail texts the numbers and
    *  addresses put in or taken out here are put in or taken out of what the company has now (a TGO file may have added to
@@ -2940,7 +3005,7 @@ export class GccEngine {
     return co == null || !at.includes(co);
   }
   /** May this account set a deal's contact: edit the deal (its own, with an own-work scope) and the contacts. */
-  canLink(d: Pick<Deal, 'resp'> | null | undefined) {
+  canLink(d: People | null | undefined) {
     return !!d && this.canDeal('edit.deal', d) && this.can('edit.cust');
   }
   /** Write one link as a whole record (never deleted: `on` 0 takes it off). The caller persists. */
@@ -3783,6 +3848,8 @@ export class GccEngine {
   /** Save a deal and queue it; `f` = the fields this edit changes (merged field by field with a
    *  teammate's concurrent edit, see rebaseOp); without it the whole record is this browser's. */
   private putDeal(d: Deal, f?: (keyof Deal)[], fl?: Record<string, ListEdit>, create = false) {
+    // (a file's row may name several people in one text: its ผู้ดูแลหลัก and ผู้ดูแลรอง from the start)
+    if (isNameList(d.resp)) d = tidyPeople(d);
     this.sales.deals[d.id] = d;
     // `create`: a record with its own fixed id (a new cycle's job): create-only, and a teammate's deletion of it does not stop it
     this.op(keyOf.deal(d.id), { ...d }, create ? { f, fl, nx: true, revive: true } : { f, fl });
@@ -3819,7 +3886,7 @@ export class GccEngine {
     const gid = c && !isLocalId(c.id) ? c.id : null; // TGO-sync companies exist on this device only
     const cc = c ? this.custom[c.id] : undefined;
     const section = p.section ?? (this.suggestSection(c) || this.defaultSection());
-    const d = newDeal(
+    let d = newDeal(
       {
         client: c?.name || '', phone: c?.phone || '', email: c?.email || '', contactName: cc?.contact || '',
         resp: (c && this.crm.owners[c.id]) || this.me(), section, source: [matchSource(this.sales.cfg.sources, section)].filter((x): x is string => !!x),
@@ -3828,8 +3895,8 @@ export class GccEngine {
       this.me(),
     );
     d.client = (d.client || '').trim().slice(0, 200) || 'ลูกค้าใหม่';
-    // an account that may edit only its own deals adds deals of its own (else the team would refuse it)
-    if (this.myCaps()?.['edit.deal'] === 'own') d.resp = this.me();
+    // an account that may edit only its own deals adds deals it is on (else the team would refuse it): its own
+    if (this.myCaps()?.['edit.deal'] === 'own' && !this.ownJob(d)) d = putPeople(d, ownersFrom(this.me(), d.co));
     this.putDeal(d, undefined, undefined, !!opt.fixed);
     const who = opt.contact != null ? this.autoContact(d, opt.contact || undefined) : null;
     this.salesLog(d, why, [d.section, who && `ผู้ติดต่อ ${who.name}${opt.contact ? '' : ' (เชื่อมให้อัตโนมัติ)'}`].filter(Boolean).join(SAVED_SEP), opt.fixed?.log);
@@ -3977,7 +4044,10 @@ export class GccEngine {
     }
     // a joint quotation and its companies share a year (package quotes): moveJointYear
     if (!opt.keepJoint && patch.year != null && patch.year !== d.year && jointRole(this.sales, d) !== 'plain') return this.moveJointYear(d, patch);
-    const n: Deal = { ...d, ...patch, id };
+    // who looks after it (lib/owners.ts): naming the main one may move one of the others, and the other way round
+    const who = 'resp' in patch || 'co' in patch, all: Deal = { ...d, ...patch, id };
+    const n = who ? putPeople(all, 'co' in patch ? ownersFrom(all.resp, all.co) : withMain(d, all.resp)) : all;
+    if (who && !samePeople(d, n) && !this.canOwners(d)) return this.deny();
     // A forecast typed now is newer than any quotation this browser has seen — also when its clock is
     // behind the attacher's, and when it equals a figure typed earlier that the quotation hides.
     const fcTyped = 'forecast' in patch && (patch.forecast !== d.forecast || (patch.forecast != null && !!dealMoney(this.sales, d).fcDoc));
@@ -3991,20 +4061,22 @@ export class GccEngine {
     if ((closing && !('recontact' in patch)) || reopening) delete n.recontact;
     if ('client' in patch) n.client = String(patch.client || '').trim().slice(0, 200) || d.client;
     if ('gid' in patch) n.gid = patch.gid != null && !isLocalId(patch.gid) ? this.canonical(patch.gid) : null;
-    const changed = (Object.keys(patch) as (keyof Deal)[]).filter((k) => JSON.stringify(d[k]) !== JSON.stringify(n[k]) || (k === 'forecast' && fcTyped));
+    const changed = [...new Set([...(Object.keys(patch) as (keyof Deal)[]), ...(who ? (['resp', 'co'] as const) : [])])].filter((k) => JSON.stringify(d[k]) !== JSON.stringify(n[k]) || (k === 'forecast' && fcTyped));
     if (!changed.length) return;
-    // SOURCE / Services: the items ticked and unticked, so a teammate ticking another item keeps theirs
+    // SOURCE / Services / ผู้ดูแลรอง: the items ticked and unticked, so a teammate ticking another item keeps theirs
     const fl: Record<string, ListEdit> = {};
-    (['source', 'service'] as const).forEach((k) => {
+    (['source', 'service', 'co'] as const).forEach((k) => {
       if (!changed.includes(k)) return;
       const a = d[k] || [], b = n[k] || [];
       fl[k] = { add: b.filter((x) => !a.includes(x)), rm: a.filter((x) => !b.includes(x)) };
     });
+    // the main one: whom this change put there and whom it saw there, for one a teammate picks meanwhile (lib/owners.ts mergedPeople)
+    if (changed.includes('resp')) fl.resp = { add: [n.resp].filter(Boolean), rm: [d.resp].filter(Boolean) };
     // the date is sent with a closing or a reopening even when this browser shows none: the team's may still be there
     const dated = closing || reopening || n.recontact !== d.recontact;
     this.putDeal(n, [...new Set([...changed, ...(['fcAt', 'closedDate'] as const).filter((k) => n[k] !== d[k]), ...(dated ? ['recontact' as const] : [])])], Object.keys(fl).length ? fl : undefined);
     const TH: Partial<Record<keyof Deal, string>> = {
-      client: 'ชื่อลูกค้า', contactName: 'ผู้ติดต่อ', phone: 'เบอร์', email: 'อีเมล', resp: 'ผู้รับผิดชอบ', referral: 'แหล่งที่มา', contactDate: 'วันที่ติดต่อ',
+      client: 'ชื่อลูกค้า', contactName: 'ผู้ติดต่อ', phone: 'เบอร์', email: 'อีเมล', resp: 'ผู้ดูแลหลัก', co: 'ผู้ดูแลรอง', referral: 'แหล่งที่มา', contactDate: 'วันที่ติดต่อ',
       jobStatus: 'สถานะงาน', forecast: 'Forecast', actual: 'Actual', source: 'SOURCE', service: 'บริการ', section: 'หมวด', gid: 'เชื่อมกับบริษัท',
       recontact: 'ติดต่อใหม่',
     };
@@ -4625,9 +4697,11 @@ export class GccEngine {
     if (locked) throw new Error(locked);
     const title = (p.title.trim() || payer).slice(0, 200);
     const docNo = p.docNo.trim().slice(0, 60);
+    // made from a job, and still looked after by its main one: the job's others are on it too
+    const co = from && sameName(from.resp, p.resp) ? from.co : undefined;
     let hid = '';
     this.batchOps(() => {
-      const h = this.addDeal({ client: payer, gid: p.payerGid, year: p.year, section: p.section, resp: p.resp, service: p.service.slice() }, 'สร้างใบเสนอราคาร่วม');
+      const h = this.addDeal({ client: payer, gid: p.payerGid, year: p.year, section: p.section, resp: p.resp, ...(co ? { co: co.slice() } : {}), service: p.service.slice() }, 'สร้างใบเสนอราคาร่วม');
       hid = h.id;
       const jq = { title, at: new Date().toISOString(), by: this.me() };
       (S.jqt || (S.jqt = {}))[hid] = jq;
@@ -4689,7 +4763,7 @@ export class GccEngine {
         d = this.addDeal({
           year: h.year, section: h.section, service: h.service.slice(),
           ...(gid != null ? { gid } : { client: (x.name || like?.client || '').trim() }),
-          ...(like ? { contactName: like.contactName, phone: like.phone, email: like.email, resp: like.resp } : {}),
+          ...(like ? { contactName: like.contactName, phone: like.phone, email: like.email, resp: like.resp, ...(like.co ? { co: like.co.slice() } : {}) } : {}),
         }, undefined, like && this.dealPeople(like.id).length ? {} : { contact: '' });
         // the company's own row's contacts (links, not copies), else its one person (addDeal)
         if (like) this.carryContacts(like.id, d);
@@ -6180,8 +6254,8 @@ export class GccEngine {
       .concat(C.sources.map((x) => 'SOURCE: ' + x), ['SOURCE อื่น'], C.services.map((x) => 'Service: ' + x), ['Services อื่น'], steps.flatMap((x) => [x.code + ' วันที่', x.code + (x.kind === 'close' ? ' ผล' : ' โน้ต')]), ['การติดต่อ (ครั้ง)', 'ขั้นตอนอื่น'])
       .concat(['ใบเสนอราคาร่วม', 'FORECAST (บาท)', 'Forecast ยืนยันด้วยเอกสาร', 'ACTUAL (บาท)', 'Actual ยืนยันด้วยเอกสาร', 'เอกสารแนบ', 'แผนชำระ'])
       .concat(rows ? ['นับเป็นงาน', 'นับเป็นบริษัทที่ทำงานให้'] : [])
-      // the follow-up date comes last: no column above it moves for a reader that uses positions
-      .concat(['ติดต่อใหม่']);
+      // new columns come last, as they were added: no column above them moves for a reader that uses positions
+      .concat(['ติดต่อใหม่', 'ผู้ดูแลรอง']);
     const list: (Partial<ClosedCsvRow> & { d: Deal })[] = rows || deals.map((d) => ({ d }));
     const lines = list.map((x, i) => {
       const d = x.d;
@@ -6237,7 +6311,7 @@ export class GccEngine {
         .concat(stepCells.map(csvCell), [csvCell(t.contacts), csvCell(otherSteps.join(' | '))])
         .concat([joint, m.forecast ?? '', m.fcConfirmed ? '✓' : '', m.actual ?? '', m.acConfirmed ? '✓' : '', docs.map((x) => `${KIND_TH[x.kind]} ${x.docNo || x.name}${x.amount != null ? ' ' + fmtMoney(x.amount) : ''}`).join(' | '), planCsv(S, d, today)].map(csvCell))
         .concat(rows ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
-        .concat([csvCell(recontactOf(S, d))])
+        .concat([csvCell(recontactOf(S, d)), csvCell((d.co || []).join(', '))])
         .join(',');
     });
     return [head.map(csvCell).join(','), ...lines].join('\r\n');
@@ -6521,7 +6595,7 @@ export class GccEngine {
               const both = p.f!.includes(x) ? editField(k, x, pv, e, v[x]) : undefined;
               if (both !== undefined) v[x] = both;
             });
-            o.v = v;
+            o.v = withPeople(k, f, pv, o.v as Record<string, unknown>, v, o.fl);
           }
           const fl = f && mergeFieldLists(p, o.f, o.fl);
           if (f) o.f = f;
@@ -6602,7 +6676,7 @@ export class GccEngine {
       crm: ok('crm', crm) ? { ...emptyCrm(), ...crm } : this.crm,
       contacts: ok('contacts', contacts) ? contacts! : this.contacts,
       dec: ok('dedup', dec) ? dec! : this.dec,
-      sales: ok('sales', sales) ? sales! : this.sales,
+      sales: ok('sales', sales) ? { ...sales!, deals: tidyJobs(sales!.deals) } : this.sales,
       custom: ok('customCos', custom) ? custom! : this.custom,
       people: ok('people', people) ? people! : this.people,
       plinks: ok('plinks', plinks) ? plinks! : this.plinks,
@@ -6631,6 +6705,11 @@ export class GccEngine {
     const p = this.pq.then(() => this.store.update<SyncOp[]>(key, (cur) => fn(Array.isArray(cur) ? cur : [])));
     this.pq = p.catch(() => {});
     return p;
+  }
+  /** Waits until every change made here has been written to the stored queue, those made during the wait too. (One whose
+   *  write failed is kept in `unsaved`, which every round takes along.) */
+  private async queued() {
+    for (let q: Promise<unknown> | null = null; q !== this.pq; ) await (q = this.pq);
   }
   get teamPendingN() {
     return this.pending.size;
@@ -6751,6 +6830,7 @@ export class GccEngine {
         // say if the script can do accounts (and, with accounts, whether it sends notifications); asked
         // again now and then, as the lead may update it
         if (!this.caps || this.caps.url !== cfg.url || Date.now() - this.capsAt > 10 * 60000) this.probeCaps(cfg.url);
+        this.askAccounts();
       }
     } catch (e) {
       if (gen === this.teamGen && e instanceof TeamSyncError) {
@@ -7038,8 +7118,13 @@ export class GccEngine {
         if (!live()) return;
       }
     }
-    const stored = await this.store.get<SyncOp[]>(this.qk(cfg));
-    if (!live()) return;
+    let stored: SyncOp[] | null = null;
+    for (let q: Promise<unknown> | null = null; q !== this.pq; ) {
+      await this.queued(); // (read again when a change was made during the read: it is not in what was read)
+      q = this.pq;
+      stored = await this.store.get<SyncOp[]>(this.qk(cfg));
+      if (!live()) return;
+    }
     const fresh = Array.isArray(stored) ? stored.filter((o) => !this.wasDelivered(o)) : null;
     this.pending = this.withUnsaved(fresh ? new Map(fresh.map((o) => [o.k, o])) : this.pending);
     if (this.canWrite() && !this.can('del.rec')) {
@@ -7176,52 +7261,62 @@ export class GccEngine {
     }
     // A teammate changed a record this browser still has a queued change for: merge field by field
     // instead of pushing the stale copy over theirs, and let their deletion win over an edit (rebaseOp).
-    const lastRow = new Map<string, SyncRow>();
-    rows.forEach((r) => this.pending.has(r.k) && lastRow.set(r.k, r));
-    const merged: SyncRow[] = [], dropped: SyncOp[] = [], revised = new Map<string, SyncOp>();
-    // a deal the team deleted: notes, documents, plan lines and contacts this browser queued for it are dropped too
-    const lastDeal = new Map<string, SyncRow>();
-    rows.forEach((r) => r.k.startsWith('deal/') && lastDeal.set(r.k.slice(5), r));
-    const goneNow = new Set([...lastDeal].filter(([, r]) => r.del || r.v == null).map(([id]) => id));
-    this.pending.forEach((o, k) => {
-      const m = /^(dstep|ddoc|dpay|dact)\/([^/]+)\//.exec(k);
-      if (m && goneNow.has(m[2]) && !o.del && !lastRow.has(k) && !this.pendingDealAlive(m[2])) dropped.push(o);
-    });
-    lastRow.forEach((r, k) => {
-      const q = this.pending.get(k)!;
-      // this browser deletes a document a teammate just gave a Drive file: that file goes too
-      if (q.del && k.startsWith('ddoc/') && !r.del && (r.v as DealDoc | null)?.fileId) this.dropDriveFile((r.v as DealDoc).fileId);
-    });
-    lastRow.forEach((r, k) => {
-      const o = this.pending.get(k)!;
-      const res = rebaseOp(r, o);
-      if (!res) return;
-      if ('drop' in res) dropped.push(o);
-      else {
-        revised.set(k, { ...o, v: res.v, ...(o.seen != null && { seen: since }) });
-        merged.push({ ...r, v: res.v, del: false });
-      }
-    });
-    // A field change queued by another tab of this browser was made on that tab's copy, which may be
-    // older than this tab's: what this tab pulled since (not pulled again now) goes under its fields.
-    this.pending.forEach((o, k) => {
-      if (lastRow.has(k) || !o.f || o.nx || o.del || o.base !== undefined || o.seen == null || o.seen >= cfg.seq || dropped.includes(o)) return;
-      const cur = this.localRecord(k);
-      if (!cur) {
-        // deleted by a teammate in a row this tab already pulled: the deletion wins over an edit
-        const deal = /^(?:deal|ddoc|dpay)\/([^/]+)/.exec(k)?.[1];
-        if (this.goneKeys.has(k) || (deal && this.sales.gone?.[deal])) dropped.push(o);
-        return;
-      }
-      const v = withFields(cur, o);
-      revised.set(k, { ...o, v, seen: since });
-    });
-    if (dropped.length || revised.size) {
+    // The person goes on working meanwhile. A change made while this writes the queue is newer than what was merged, and
+    // was made on the record as it looked before: put together again, on the same rows, until none came in between. (It
+    // would go off the screen until the next round, and take the teammate's fields and its own earlier ones back.)
+    let merged: SyncRow[] = [], had: Map<string, SyncOp> | null = null;
+    const binned = new Set<string>();
+    while (!had || [...this.pending].some(([k, o]) => had!.get(k) !== o)) {
+      await this.queued(); // two changes to one record are one in the queue first (queueOps)
+      if (!live()) return;
+      const lastRow = new Map<string, SyncRow>();
+      rows.forEach((r) => this.pending.has(r.k) && lastRow.set(r.k, r));
+      const dropped: SyncOp[] = [], revised = new Map<string, SyncOp>();
+      merged = [];
+      // a deal the team deleted: notes, documents, plan lines and contacts this browser queued for it are dropped too
+      const lastDeal = new Map<string, SyncRow>();
+      rows.forEach((r) => r.k.startsWith('deal/') && lastDeal.set(r.k.slice(5), r));
+      const goneNow = new Set([...lastDeal].filter(([, r]) => r.del || r.v == null).map(([id]) => id));
+      this.pending.forEach((o, k) => {
+        const m = /^(dstep|ddoc|dpay|dact)\/([^/]+)\//.exec(k);
+        if (m && goneNow.has(m[2]) && !o.del && !lastRow.has(k) && !this.pendingDealAlive(m[2])) dropped.push(o);
+      });
+      lastRow.forEach((r, k) => {
+        const q = this.pending.get(k)!, file = k.startsWith('ddoc/') && !r.del && (r.v as DealDoc | null)?.fileId;
+        // this browser deletes a document a teammate just gave a Drive file: that file goes too
+        if (q.del && file && !binned.has(file)) this.dropDriveFile((binned.add(file), file));
+      });
+      lastRow.forEach((r, k) => {
+        const o = this.pending.get(k)!;
+        const res = rebaseOp(r, o);
+        if (!res) return;
+        if ('drop' in res) dropped.push(o);
+        else {
+          revised.set(k, { ...o, v: res.v, ...(o.seen != null && { seen: since }) });
+          merged.push({ ...r, v: res.v, del: false });
+        }
+      });
+      // A field change queued by another tab of this browser was made on that tab's copy, which may be
+      // older than this tab's: what this tab pulled since (not pulled again now) goes under its fields.
+      this.pending.forEach((o, k) => {
+        if (lastRow.has(k) || !behind(o, cfg.seq) || dropped.includes(o)) return;
+        const cur = this.localRecord(k);
+        if (!cur) {
+          // deleted by a teammate in a row this tab already pulled: the deletion wins over an edit
+          const deal = /^(?:deal|ddoc|dpay)\/([^/]+)/.exec(k)?.[1];
+          if (this.goneKeys.has(k) || (deal && this.sales.gone?.[deal])) dropped.push(o);
+          return;
+        }
+        const v = withFields(cur, o);
+        revised.set(k, { ...o, v, seen: since });
+      });
+      if (!dropped.length && !revised.size) break;
       dropped.forEach((o) => (this.pending.delete(o.k), this.unsaved.delete(o.k)));
       revised.forEach((n, k) => {
         this.pending.set(k, n);
         if (this.unsaved.has(k)) this.unsaved.set(k, n);
       });
+      had = new Map(this.pending);
       const gone = new Set(dropped.map((o) => o.id));
       await this.writePending(this.qk(cfg), (ops) => ops.filter((x) => !gone.has(x.id)).map((x) => (revised.get(x.k)?.id === x.id ? revised.get(x.k)! : x))).catch(() => {});
       if (!live()) return;
@@ -7269,6 +7364,7 @@ export class GccEngine {
       try {
         r = await call<{ rejected?: string[]; denied?: string[]; qt?: unknown; rows?: SyncRow[] }>(this.transport, cfg.url, this.cred(cfg), {
           action: 'push',
+          co: 1, // this build knows a job's ผู้ดูแลรอง: one sent without them has none (Code.gs keepCo_)
           ops: batch.map(({ k, v, del, by, nx, dep }) => ({ k, v, del, by, ...(nx && { nx: true }), ...(dep && { dep }) })), // nx: the script refuses it on a live record (rows)
         });
       } catch (e) {
@@ -7362,11 +7458,18 @@ export class GccEngine {
         },
       );
       if (!live()) return;
+      const here = new Set([...this.pending.values()].map((o) => o.id));
       this.pending = this.withUnsaved(new Map((left || [...this.pending.values()].filter((o) => !done(o)).map(instead)).map((o) => [o.k, o])));
       // the team's records as the refused creates found them (a record still queued keeps its own change, as a pull does)
       this.applyRows(applied.concat(dropped.filter((x) => !this.pending.has(x.k))));
+      // what another tab of this browser queued meanwhile, on a copy older than this tab's, is not sent over what a teammate
+      // changed since: another round puts the two together first (above)
+      if ([...this.pending.values()].some((o) => !here.has(o.id) && behind(o, since))) {
+        this.teamAgain = true;
+        break;
+      }
     }
-    if (seeding && !cfg.seeded && sg === this.seedGen && live()) {
+    if (seeding && !cfg.seeded && sg === this.seedGen && live() && !this.pending.size) {
       cfg.seeded = true; // everything local was pushed from memory
       this.saveTeamCfg(cfg);
     }
@@ -7919,7 +8022,7 @@ export class GccEngine {
     await this.signedIn(url, r, rm, '');
     // the lead can be chosen as ผู้รับผิดชอบ too, like the accounts they create (adminCreate)
     const n = this.session?.name;
-    if (n && this.ready && this.can('set.users') && !this.crm.team.includes(n)) this.addTeam(n);
+    if (n && this.ready && this.can('set.users')) this.addTeam(n, TEAM_ON);
   }
   /** A forgotten admin password: a new one with a recovery code from setup(). */
   async teamRecover(code: string, u: string, pw: string, rm = true) {
@@ -8242,6 +8345,7 @@ export class GccEngine {
     };
     // who checks and gets mail, for what attaching tells an admin (heardQt)
     this.dirMemo = { key: (this.teamCfg?.url || '') + '|' + (this.session?.u || ''), at: Date.now(), people: dirPeople(dir, todayISO()) };
+    this.noteAccounts(dir.users);
     return dir;
   }
   /** A new account with a temporary password made here (shown once to the admin, never stored).
@@ -8252,11 +8356,13 @@ export class GccEngine {
     const u = normUser(p.u), temp = tempPassword();
     const pk = await derivePk(c.tid!, c.it!, u, temp);
     const r = await this.adminCall<{ user: TeamUser }>({ action: 'user_save', create: true, u, name: p.name.trim(), role: p.role, pk, ...(p.em ? { em: p.em } : {}) });
-    if (u !== DAILY_USER && !this.crm.team.includes(r.user.name)) this.addTeam(r.user.name); // in the ผู้รับผิดชอบ lists
+    if (u !== DAILY_USER) this.addTeam(r.user.name, TEAM_ON); // in the ผู้รับผิดชอบ lists
     return { user: r.user, temp };
   }
   async adminUpdate(u: string, patch: { name?: string; role?: Role; on?: 0 | 1; em?: string }) {
-    return (await this.adminCall<{ user: TeamUser }>({ action: 'user_save', u, ...patch })).user;
+    const { user } = await this.adminCall<{ user: TeamUser }>({ action: 'user_save', u, ...patch });
+    if (patch.on !== undefined && u !== DAILY_USER) this.addTeam(user.name, acctMark(user)); // (off: in them no longer)
+    return user;
   }
   /** Create (no id) or change a role: name, description, capabilities. `from`: the role it was copied
    *  from (the audit trail says so). Returns the roles as they are now. */
@@ -8828,7 +8934,7 @@ export class GccEngine {
   async adminRename(u: TeamUser, name: string) {
     const r = await this.adminUpdate(u.u, { name });
     if (r.name !== u.name && this.crm.team.includes(u.name)) this.delTeam(u.name);
-    if (!this.crm.team.includes(r.name)) this.addTeam(r.name);
+    if (u.u !== DAILY_USER) this.addTeam(r.name, acctMark(r));
     return r;
   }
   /** A new temporary password (signs the account out everywhere). */
@@ -8846,19 +8952,22 @@ export class GccEngine {
   async adminKick(u: string) {
     return (await this.adminCall<{ user: TeamUser }>({ action: 'user_save', u, kick: true })).user;
   }
-  /** Names used in the team's data (team list, company and deal owners, people's ผู้ดูแล) with how many
+  /** Names used in the team's data (team list, company and deal owners, people's ผู้ดูแล) with how many jobs and
    *  companies each looks after: who needs an account. */
   legacyNames() {
-    const n = new Map<string, number>();
-    const add = (x: unknown, k = 0) => {
-      const s = String(x || '').trim();
-      if (s) n.set(s, (n.get(s) || 0) + k);
+    const n = new Map<string, { name: string; jobs: number; cos: number }>();
+    const add = (x: unknown, k?: 'jobs' | 'cos') => {
+      const name = String(x || '').trim(), key = nameNorm(name); // (one person however it is typed: as it stands first)
+      if (!name) return;
+      const r = n.get(key) || { name, jobs: 0, cos: 0 };
+      if (k) r[k]++;
+      n.set(key, r);
     };
     this.crm.team.forEach((x) => add(x));
-    Object.values(this.crm.owners).forEach((x) => add(x, 1));
-    Object.values(this.sales.deals).forEach((d) => add(d.resp));
+    Object.values(this.crm.owners).forEach((x) => add(x, 'cos'));
+    Object.values(this.sales.deals).forEach((d) => ownersOf(d).forEach((x) => add(x, 'jobs')));
     Object.values(this.people).forEach((p) => add(p.owner));
-    return [...n].map(([name, cos]) => ({ name, cos })).sort((a, b) => b.cos - a.cos || a.name.localeCompare(b.name, 'th'));
+    return [...n.values()].sort((a, b) => b.jobs + b.cos - a.jobs - a.cos || a.name.localeCompare(b.name, 'th'));
   }
 
   /** Stop sharing. Queued changes stay stored and are sent with the next connect (this sheet or a new link).

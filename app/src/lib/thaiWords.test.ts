@@ -16,6 +16,11 @@ describe('the words of a Thai text', () => {
     expect(cut('ชำระเงินงวดที่ 1 เมื่อเซ็นสัญญา')).toBe('ชำระเงิน/งวด/ที่/ /1/ /เมื่อ/เซ็นสัญญา');
     expect(cut('คาร์บอนฟุตพริ้นท์องค์กร')).toBe('คาร์บอน/ฟุตพริ้นท์/องค์กร'); // (the dictionary: พริ้|นท์)
   });
+  it('keeps the words for who looks after a job whole (the dictionary: ผู้, ดูแล, หลัก)', () => {
+    expect(cut('ผู้ดูแลหลัก สมชาย')).toBe('ผู้ดูแลหลัก/ /สมชาย');
+    expect(cut('ผู้ดูแลรอง มาลี')).toBe('ผู้ดูแลรอง/ /มาลี');
+    expect(cut('ยังไม่มอบหมายผู้รับผิดชอบ')).toBe('ยัง/ไม่/มอบหมาย/ผู้รับผิดชอบ');
+  });
   it('keeps a bracket, a comma and a full stop with the word they belong to', () => {
     expect(cut('คุยแล้ว (ฝ่ายผลิต), โทรใหม่')).toBe('คุย/แล้ว/ /(ฝ่าย/ผลิต),/ /โทร/ใหม่');
     expect(cut('ลูกค้ารอผล...')).toBe('ลูกค้า/รอ/ผล...');
