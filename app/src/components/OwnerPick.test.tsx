@@ -133,6 +133,18 @@ describe('ผู้ดูแลรอง', () => {
   });
 });
 
+describe('a name with its surname', () => {
+  const full = 'สมหญิง พัฒนาการณ์กุลชัย', parts = '<span class="own-p">สมหญิง</span> <span class="own-p">พัฒนาการณ์กุลชัย</span>';
+  it.each(['main', 'co'] as const)('stands whole in the list, on two lines where one is too short: it breaks between the two (%s)', (tab) => {
+    expect(box({ tab, value: { resp: 'สมชาย', co: [full] } }).h).toContain(parts);
+    expect(box({ tab, value: { resp: full, co: ['มาลี'] } }).h).toContain(parts);
+  });
+  it('… and is still one name for the letters typed in the list', () => {
+    const l = find(box({ value: { resp: full } }).el, SelList)!.props.options as SelOpt[];
+    expect(l.map((o) => o.label)).toEqual([...NAMES, full, 'ไม่ระบุ']);
+  });
+});
+
 describe('someone without an account', () => {
   const why = (x: string) => (x === 'กานดา' ? 'none' : x === 'ก้อง' ? 'off' : '');
   const value = { resp: 'กานดา', co: ['ก้อง'] };

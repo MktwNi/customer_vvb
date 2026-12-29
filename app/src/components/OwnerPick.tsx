@@ -34,6 +34,11 @@ export interface OwnerBoxProps {
   foot?: ReactNode;
 }
 
+/** A person's name whose line, where it has to break, breaks between its parts (name, surname): each stays whole
+ *  (filters.css .own-p). `end`: what stands right after it. */
+const NameText = ({ x, end = '' }: { x: string; end?: string }) =>
+  x.split(/\s+/).map((w, i, all) => <Fragment key={i}>{i > 0 && ' '}<span className="own-p">{w + (i === all.length - 1 ? end : '')}</span></Fragment>);
+
 /**
  * Who looks after a job (owner, 29 Dec 2569: "ผู้ดูแลหลักกับผู้ดูแลรอง"), inside its popover: two tabs over one list of people.
  * ผู้ดูแลหลัก: one click picks and closes, as the table's list always did. ผู้ดูแลรอง: a tick each, saved at once, and the list
@@ -62,7 +67,7 @@ export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, 
             onClose();
           }}
           options={[
-            ...all.map((x) => ({ v: x, label: x, sub: noAcctWord(why?.(x)), lead: <Av name={x} />, n: x !== main && isOwner(value, x) ? 'ผู้ดูแลรอง' : undefined })),
+            ...all.map((x) => ({ v: x, label: x, show: <NameText x={x} />, sub: noAcctWord(why?.(x)), lead: <Av name={x} />, n: x !== main && isOwner(value, x) ? 'ผู้ดูแลรอง' : undefined })),
             // (a job with others always has a main one: lib/owners.ts)
             { v: '', label: none, lead: <Av name="" />, n: undefined, disabled: co.length > 0, sub: co.length ? 'มีผู้ดูแลรองอยู่ เอาออกก่อน' : undefined },
           ]}
@@ -98,7 +103,7 @@ export function CoList({ value, names, seed = '', why, onToggle }: { value: Peop
               <input type="checkbox" className="sr-only" checked={on} disabled={off} onChange={() => onToggle(x)} data-autofocus={x === at ? '' : undefined} />
               <Check on={on} />
               <Av name={x} />
-              <span className="fck-l">{x}{sub && <small className="fck-d">{sub}</small>}</span>
+              <span className="fck-l"><NameText x={x} />{sub && <small className="fck-d">{sub}</small>}</span>
               {main && <span className="fck-n">ผู้ดูแลหลัก</span>}
             </label>
           );
@@ -208,13 +213,13 @@ export function OwnerPick({ value, first, onPick, shown, none = 'ไม่ระ
         {link ? shown : (
           <>
             {/* (a line of names breaks between two of them: filters.css .own-k) */}
-            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="own-k">{x}{i < people.length - 1 && ','}</span></Fragment>) : none)}</span>
+            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="own-k"><NameText x={x} end={i < people.length - 1 ? ',' : ''} /></span></Fragment>) : none)}</span>
             <Chevron size={14} />
           </>
         )}
       </button>
       {open && (
-        <Pop id={pid} anchor={btn} onClose={() => setOpen(null)} label={label} kind="dialog" className="sel" width={Math.max(variant === 'field' ? btn.current?.offsetWidth || 0 : 0, only ? 240 : 264)}>
+        <Pop id={pid} anchor={btn} onClose={() => setOpen(null)} label={label} kind="dialog" className="sel" width={Math.max(variant === 'field' ? btn.current?.offsetWidth || 0 : 0, 264)}>
           <OwnerBox
             id={uid + '-l'} value={value} names={open.names} none={none} seed={open.seed}
             tab={open.tab} onTab={only ? undefined : (tab) => setOpen({ ...open, tab, seed: '' })}

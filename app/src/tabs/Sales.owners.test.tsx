@@ -168,8 +168,8 @@ describe('the job\'s own panel', () => {
     expect(h).not.toContain('sl-team'); // (picked, no longer typed)
     const co = /<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(h)![0];
     expect(words(co)).toBe('มาลี, วิชัย');
-    // (each name a piece of its own: the line breaks between two, and a name longer than the field inside it, filters.css)
-    expect([...co.matchAll(/<span class="own-k">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['มาลี,', 'วิชัย']);
+    // (each name a piece of its own: the line breaks between two of them first, then between a name and its surname, filters.css)
+    expect(co).toContain('<span class="own-k"><span class="own-p">มาลี,</span></span> <span class="own-k"><span class="own-p">วิชัย</span></span>');
     expect(co).not.toContain('own-w');
     expect(words(/<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(fields('b'))![0])).toBe('ยังไม่มี');
     const none = /<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(fields('d'))![0];

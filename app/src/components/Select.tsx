@@ -4,6 +4,8 @@ import { Pop, Tick, useHL } from './Pop';
 
 export interface SelOpt<V extends string = string> {
   v: V; label: string;
+  /** the label as the open list draws it, where plain text will not do (a name whose parts stay whole) */
+  show?: ReactNode;
   /** a grey line under the label */
   sub?: string;
   /** a count or short figure at the right ("12 งาน") */
@@ -236,7 +238,7 @@ export function SelList<V extends string>({ id, value, options, label, search, s
           >
             {o.lead}
             <span className="sel-opt-tx">
-              <span className="sel-opt-l">{o.label}</span>
+              <span className="sel-opt-l">{o.show ?? o.label}</span>
               {o.sub && <span className="sel-opt-s">{o.sub}</span>}
             </span>
             {o.n != null && <span className="sel-opt-n">{o.n}</span>}

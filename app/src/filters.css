@@ -275,12 +275,15 @@
 .own-n2{display:flex;gap:4px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
 .own-nx{flex:none}
 .own-w{white-space:nowrap}
-/* (a name that does not fit goes to the next line whole, and only one longer than a line is broken) */
-.own-k{display:inline-block;max-width:100%}
+/* (a name that does not fit goes to the next line whole; one longer than a line breaks between its parts, and only a part
+   longer than a line inside it. In the two lists a name takes two lines rather than be cut) */
+.own-k,.own-p{display:inline-block;max-width:100%}
+.own-p{overflow-wrap:anywhere}
+.own-box :is(.fck-l,.sel-opt-l){white-space:normal}
+.own-box :is(.fck,.sel-opt){flex:none}
 /* the job panel's ผู้ดูแลรอง: every name, on as many lines as they take */
 .sel-btn.field.own-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
 .own-field .sel-v{white-space:normal}
-.own-field .own-k{overflow-wrap:anywhere}
 
 /* ---- sheets: bigger rows, list text lined up with the title, one title (the sheet's), footer buttons halves */
 .pop-sheet .hl-list:not(.fdate-pre){margin:0 -12px}
