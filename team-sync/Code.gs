@@ -28,6 +28,8 @@
  *     xq: 1 = job expenses go only to the admins and whoever checks quotations; scripts before it send no xq
  *     co: 1 = a deal's ผู้ดูแลรอง (co) count as its people like its ผู้ดูแลหลัก (resp): own work, the digest; scripts
  *     before it know resp only and send no co
+ *     pp: 1 = it knows an installment's payments (parts, one by one, each with its day): their amounts are hidden like
+ *     its others, the digest counts them, and a page that does not know them takes none away; scripts before it send no pp
  *     notify = { on: 1 | 0, since: 'yyyy-mm-dd' | '', now: 1 | 0 }: on = setupNotify() has installed the e-mail trigger;
  *     since = the go-live day (quotations confirmed before it need no check); now = a push mails a new quotation's
  *     checkers itself (scripts before this one: no now). Scripts before notifications send no notify.
@@ -114,12 +116,13 @@
  *   { action: 'pull', key, since, limit?, xp? } -> { ok, seq, rows: Row[], more }
  *     xp: 1 = the build knows job expenses; without it a month-check row of an expense (dchk/<deal>/exp.<id>)
  *     comes as a deletion, since builds before expenses would list it as a cancelled income check.
- *   { action: 'push', key, ops: Op[], co? }     -> { ok, seq, n, rejected: string[] }   (+ denied: string[] and qt with tok:
+ *   { action: 'push', key, ops: Op[], co?, pp? } -> { ok, seq, n, rejected: string[] }   (+ denied: string[] and qt with tok:
  *                                                 what the push did about the quotations it stored, see "E-mail" below)
  *                                                 (+ rows: Row[] for each nx op refused, and for each tgo/ write or deletion that would change a
  *                                                 decision a teammate made: the live record as the sheet holds it)
  *     co: 1 = the build knows a job's ผู้ดูแลรอง; without it a job sent without them keeps those the sheet has (a page
- *     left open on an older build would take them off it).
+ *     left open on an older build would take them off it). pp: 1 = it knows an installment's payments (parts), the same
+ *     way: without it a line sent without them keeps those the sheet has, unless its money by hand was changed.
  *     dep (optional, a key or a list of keys): the op is stored only when one of those rows is an accepted tgo/ record
  *     (a company made for certificates); otherwise it is refused and listed in rejected, not stored.
  *   { action: 'upload', key, docId, name, mime, data }  -> { ok, fileId, size }   (data = base64)
@@ -626,7 +629,7 @@ function doPost(e) {
         return reply_(actor, pull_(Number(req.since) || 0, Math.min(Number(req.limit) || MAX_PULL, MAX_PULL), actor, Number(req.xp) >= 1));
       case 'push':
         // saved under the lock; a quotation's checkers are mailed after it is let go
-        return reply_(actor, qtNowSend_(push_(req.ops || [], actor, Number(req.co) >= 1), t0));
+        return reply_(actor, qtNowSend_(push_(req.ops || [], actor, Number(req.co) >= 1, Number(req.pp) >= 1), t0));
       // the three file actions stay together, right before default: teamFiles.test.ts cuts them out as
       // one block to build a script from before attachments
       case 'upload':
@@ -867,7 +870,7 @@ function pullRows_(since, limit) {
  * Append ops as rows. `actor` is { legacy: true } for the team code, else the signed-in account, whose
  * capabilities decide op by op (KEY_CAP): a refused op is listed in `denied`, never stored, and uses no seq.
  */
-function push_(ops, actor, co) {
+function push_(ops, actor, co, pp) {
   if (!Array.isArray(ops)) return { ok: false, error: 'bad_ops' };
   if (ops.length > MAX_OPS) return { ok: false, error: 'too_many_ops' };
   return withLock_(() => {
@@ -902,8 +905,8 @@ function push_(ops, actor, co) {
       // a queue record a write may change (tgo/), and the queue rows a company depends on (dep), are read too
       if (x.k.indexOf('tgo/') === 0 && x.k.length <= 500) creates[x.k] = 1;
       if (x.k.indexOf('sheetrev/') === 0 && x.k.length <= 500) creates[x.k] = 1;
-      // and a job sent by a page that does not know its ผู้ดูแลรอง (keepCo_)
-      if (!co && x.k.indexOf('deal/') === 0 && !x.delR && x.k.length <= 500) creates[x.k] = 1;
+      // and a job sent by a page that does not know its ผู้ดูแลรอง (keepCo_), or an installment its payments (keepParts_)
+      if (((!co && x.k.indexOf('deal/') === 0) || (!pp && x.k.indexOf('dpay/') === 0)) && !x.delR && x.k.length <= 500) creates[x.k] = 1;
       depsOf_(x.op).forEach((d) => {
         if (d.length <= 500) creates[d] = 1;
       });
@@ -921,6 +924,7 @@ function push_(ops, actor, co) {
       }
       let val = op.v;
       if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
+      if (!pp && !delR && k.indexOf('dpay/') === 0 && has_(cur, k)) val = keepParts_(val, rowOut_(cur[k]));
       if (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0) {
         // not stored and uses no seq (qchk/ is written only by the qt_check action, also for the team code)
         (allowed ? denied : rejected).push(k);
@@ -1109,9 +1113,9 @@ function hello_() {
     }
     tid = p.TEAM_ID;
     it = Number(p.KDF_ITER || KDF_ITER_DEFAULT);
-    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, co: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
+    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, co: 1, pp: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
   }
-  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, co: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
+  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, co: 1, pp: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
 }
 
 /** hello's notify: { on, since } (see the protocol); from the cached directory, else from Properties. */
@@ -2253,6 +2257,17 @@ function keepCo_(v, was) {
   return Object.assign({}, v, { co: old.co.map((x) => (sameName_(x, main) ? old.resp : x)) });
 }
 
+/**
+ * An installment as a page from before its payments (parts) sends it (v), with those its row in the sheet has (was:
+ * rowOut_). Such a page knows one day and one sum of money by hand: where it changed them, that is what there is.
+ */
+function keepParts_(v, was) {
+  const old = !was.del && was.v && typeof was.v === 'object' ? was.v : {};
+  if (!Array.isArray(old.parts) || !v || typeof v !== 'object' || Array.isArray(v) || has_(v, 'parts')) return v;
+  const a = toPay_(old), b = toPay_(v);
+  return a.rcv === b.rcv && a.got === b.got && a.add === b.add ? Object.assign({}, v, { parts: old.parts }) : v;
+}
+
 /** Is `name` one of these names (sameName_)? */
 function isOne_(names, name) {
   return names.some((x) => sameName_(x, name));
@@ -2265,7 +2280,7 @@ function isOne_(names, name) {
 const MONEY_TEXT_RE = /\d[\d,]*(?:\.\d+)?\s*บาท/g;
 const MONEY_NUM_RE = /\d{1,3}(?:,\d{3})+(?:\.\d+)?/g;
 // the fields that hold money, and the text fields that may mention it, by key prefix
-const MONEY_FIELDS = { 'deal/': ['forecast', 'actual'], 'ddoc/': ['amount', 'detected'], 'dpay/': ['amt', 'pct', 'got', 'fullAt'], 'jqm/': ['share', 'pct'], 'dchk/': ['amt'], 'mclose/': ['amt'] };
+const MONEY_FIELDS = { 'deal/': ['forecast', 'actual'], 'ddoc/': ['amount', 'detected'], 'dpay/': ['amt', 'pct', 'got', 'fullAt', 'parts'], 'jqm/': ['share', 'pct'], 'dchk/': ['amt'], 'mclose/': ['amt'] };
 const MONEY_NOTES = { 'dstep/': ['n'], 'dlog/': ['detail'], 'dchk/': ['note'], 'qchk/': ['note'] };
 
 function unmoney_(s) {
@@ -4183,6 +4198,17 @@ function toStep_(v) {
   return v && typeof v === 'object' ? { d: pIso_(v.d).slice(0, 10), n: pStr_(v.n, 3000) } : null;
 }
 
+/** toParts: the amounts received by hand of an instalment one by one, [] without such a list. */
+function toParts_(v) {
+  const out = [];
+  (Array.isArray(v) ? v : []).forEach((x) => {
+    if (!x || typeof x !== 'object' || out.length >= 200) return;
+    const id = pStr_(x.id, 60), d = pIso_(x.d).slice(0, 10), amt = pNum_(x.amt);
+    if (/^[\w-]+$/.test(id) && d && amt != null && amt >= 0 && !out.some((z) => z.id === id)) out.push({ id: id, d: d, amt: amt, doc: pStr_(x.doc, 60) });
+  });
+  return out;
+}
+
 function toPay_(v) {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const amt = pNum_(v.amt), got = pNum_(v.got), pct = pNum_(v.pct), rel = pNum_(v.rel), fullAt = pNum_(v.fullAt);
@@ -4196,6 +4222,7 @@ function toPay_(v) {
     full: v.full === true,
     fullAt: fullAt != null && fullAt >= 0 ? fullAt : null,
     add: v.add === true,
+    parts: toParts_(v.parts),
   };
 }
 
@@ -4291,12 +4318,26 @@ function planLines_(S, d) {
     .map((stage, i) => ({ stage: stage, n: i + 1, inList: pays.indexOf(stage) >= 0, line: S.pays[pre + stage] }));
 }
 
+/** Sums to the satang, as the web app adds money up. */
+function sum2_(xs) {
+  return Math.round(xs.reduce((a, x) => a + x.amt, 0) * 100) / 100;
+}
+
+/** handParts: an instalment's money by hand, one by one where its list goes with the day and the sum beside it, else the one they say. */
+function handParts_(l) {
+  if (!l.rcv) return [];
+  const ps = l.parts.slice().sort((a, b) => a.d.localeCompare(b.d));
+  if (ps.length && ps[ps.length - 1].d === l.rcv && l.got != null && l.got > sum2_(ps.filter((x) => !x.doc)) - 0.005 && l.got < sum2_(ps) + 0.005) return ps;
+  return [{ amt: l.got ?? l.amt ?? 0, doc: '' }];
+}
+
 /** lineView without the display fields: amt, due, got, status, left, lateDays. */
 function lineView_(S, d, x, today) {
   const docs = (S.docsBy[d.id] || []).filter((z) => z.stage === x.stage && z.target === 'actual' && z.amount != null);
   const l = x.line, hand = !!l.rcv && (!docs.length || l.add);
-  const handGot = hand ? (l.got ?? l.amt ?? 0) : 0;
-  const got = docs.reduce((a, z) => a + (z.amount || 0), 0) + handGot;
+  // (money by hand whose receipt is among those documents counts by it)
+  const handGot = hand ? sum2_(handParts_(l).filter((z) => !docs.some((y) => y.id === z.doc))) : 0;
+  const got = Math.round((docs.reduce((a, z) => a + (z.amount || 0), 0) + handGot) * 100) / 100;
   const amt = l.amt ?? 0, res = dealResult_(S, d), due = dueOf_(l, wonDate_(S, d));
   const full = l.full && (l.fullAt == null || Math.abs(got - l.fullAt) < 0.005);
   const status =

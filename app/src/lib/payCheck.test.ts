@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import JSZip from 'jszip';
-import { cashKpis, cashLines, cashYear, emptySales, newDeal, normSalesFilter, type CashLine, type Deal, type DealDoc, type DealLog, type PayLine, type PlanInput, type SalesState } from './sales';
+import { cashKpis, cashLines, cashYear, emptySales, newDeal, normSalesFilter, withDoc, type CashLine, type Deal, type DealDoc, type DealLog, type HandPart, type PayLine, type PlanInput, type SalesState } from './sales';
 import {
   PAYCHK_CFG0, afterClose, barOf, basisWord, canClose, canConfirm, canReturn, canTick, canUndo, carriedLate, changeWords, chipOf, chkCounts, chkFileName, chkMatch, chkRows, chkSheets, closeRecord,
   closeStateOf, dealChecks, docLineId, docWord, evidenceWord, fpDiff, instOf, isChkF, lineIdOf, lineLabel, noteOf, parsePayChkCfg, planCheckWords, recordersOf, logsByDeal, sameFp, splitKey, sumRows, sumTotal, toMonthClose, toPayCheck,
@@ -14,6 +14,7 @@ import {
   attachLines, cashCheckRows, guardHits, invoiceOnly, pageKeep, payBackBell, previewOf, returnedTo, teamMonth,
   PREVIEW_HEAD, canReclose, closeDrift, driftWords, movedOut, movedTo, sheetLines, sheetPreview, whereOf, type MonthClose,
 } from './payCheck';
+import { MORE } from './receipts';
 import { NOTIFY_CFG0, bellItems } from './notify';
 import { viewCashLines } from './joint';
 import { colName, excelSerial, sheetName, sheetXml, xlsxBytes, xlsxFiles } from './xlsx';
@@ -294,13 +295,13 @@ describe('who may check (the self-check)', () => {
     log(t, 'c1', 'รับชำระ PAY1', 'ปลา', '2026-06-30T08:00:00.000Z');
     expect(byKey(rowsOf(t), 'c1/PAY1').by).toEqual(['ปลา']);
   });
-  it('a document\'s attacher; a typed Actual\'s editor; both a hand receipt and a receipt counted together', () => {
+  it('a document\'s attacher; a typed Actual\'s editor; both a hand receipt and a receipt of the same day', () => {
     const s = demo();
     s.docs['demo3/rc3'] = doc({ id: 'rc3', deal: 'demo3', amount: 125000, stage: 'PAY1', by: 'มกร' });
     log(s, 'c2', 'แก้ไข', 'คุณเอ', '2026-10-05T03:00:00.000Z', 'Actual');
     log(s, 'c2', 'แก้ไข', 'หมิว', '2026-10-06T03:00:00.000Z', 'ผู้รับผิดชอบ');
     s.pays['w1/PAY1'].add = true;
-    s.docs['w1/rc5'] = doc({ id: 'rc5', deal: 'w1', amount: 1000, stage: 'PAY1', by: 'ปลา', at: '2026-09-20T00:00:00.000Z' });
+    s.docs['w1/rc5'] = doc({ id: 'rc5', deal: 'w1', amount: 1000, stage: 'PAY1', by: 'ปลา', docDate: '2026-09-19', at: '2026-09-20T00:00:00.000Z' });
     log(s, 'w1', 'รับชำระ PAY1', 'หมิว', '2026-09-19T05:00:00.000Z');
     const ls = lines(s), logs = logsByDeal(s);
     const of = (id: string) => recordersOf(s, ls.find((l) => l.deal.id === id && l.kind === 'got')!, logs);
@@ -610,8 +611,8 @@ describe('the question before a checked line changes (review: several paths chan
     const s = demo();
     s.pchk = { 'c1/PAY2': rec({ amt: 120000, d: '2026-08-15' }) };
     s.docs['c1/inv'] = doc({ id: 'inv', deal: 'c1', kind: 'invoice', amount: 120000, stage: 'PAY2', target: 'none' });
-    expect(hitsOf(s, 'c1', { after: previewOf.doc(s, 'c1', 'inv', { target: 'actual' }) }).map((x) => x.r.key)).toEqual(['c1/PAY2']);
-    expect(hitsOf(s, 'c1', { after: previewOf.doc(s, 'c1', 'inv', { docNo: 'INV-9' }) })).toEqual([]);
+    expect(hitsOf(s, 'c1', { after: previewOf.doc(s, 'c1', 'inv', { target: 'actual' }, T) }).map((x) => x.r.key)).toEqual(['c1/PAY2']);
+    expect(hitsOf(s, 'c1', { after: previewOf.doc(s, 'c1', 'inv', { docNo: 'INV-9' }, T) })).toEqual([]);
     // a no-plan deal's document line: its stage's date is its received date
     const t = demo();
     t.docs['c4/rc1'] = doc({ id: 'rc1', deal: 'c4', amount: 95000, stage: 'PAY1', docDate: '2026-04-20' });
@@ -619,13 +620,13 @@ describe('the question before a checked line changes (review: several paths chan
     expect(byKey(rowsOf(t), 'c4/doc.rc1').state).toBe('ok');
     expect(hitsOf(t, 'c4', { after: previewOf.step(t, 'c4', 'PAY1', { d: '2026-04-22', n: 'รับครบ' }) }).map((x) => x.r.key)).toEqual(['c4/doc.rc1']);
     expect(hitsOf(t, 'c4', { after: previewOf.step(t, 'c4', 'CALL1', { d: '2026-04-22', n: 'โทร' }) })).toEqual([]);
-    const del = hitsOf(t, 'c4', { after: previewOf.doc(t, 'c4', 'rc1', null) });
+    const del = hitsOf(t, 'c4', { after: previewOf.doc(t, 'c4', 'rc1', null, T) });
     expect(del.map((x) => [x.r.key, x.gone])).toEqual([['c4/doc.rc1', true]]);
   });
   it('a second receipt on a part-paid checked line (RecvForm), a result changed to NO, a deal deleted', () => {
     const s = world({ p1: { d: { forecast: 100000 }, steps: YES('2026-09-01'), pays: { PAY1: { amt: 100000, due: '2026-09-30', rcv: '2026-09-28', got: 60000 } } } });
     s.pchk = { 'p1/PAY1': rec({ amt: 60000, d: '2026-09-28' }) };
-    expect(hitsOf(s, 'p1', { after: previewOf.pay(s, 'p1', 'PAY1', { rcv: '2026-10-02', got: 100000 }) }).map((x) => x.r.key)).toEqual(['p1/PAY1']);
+    expect(hitsOf(s, 'p1', { after: previewOf.pay(s, 'p1', 'PAY1', { date: '2026-10-02', amount: 100000 }, T) }).map((x) => x.r.key)).toEqual(['p1/PAY1']);
     const no = hitsOf(s, 'p1', { after: previewOf.step(s, 'p1', 'CLOSED DEAL', { d: '2026-09-01', n: 'NO' }) });
     expect(no.map((x) => [x.r.key, x.gone])).toEqual([['p1/PAY1', true]]);
     expect(hitsOf(s, 'p1', { after: previewOf.noDeal(s, 'p1') }).map((x) => x.gone)).toEqual([true]);
@@ -634,16 +635,16 @@ describe('the question before a checked line changes (review: several paths chan
     const s = demo();
     const sep = { '2026-09': { by: 'ฝน', at: '2026-10-01T03:00:00.000Z', n: 1, amt: 107000 } };
     // w1/PAY1 (19 Sep) is not checked, but September is closed
-    const h = hitsOf(s, 'w1', { after: previewOf.pay(s, 'w1', 'PAY1', { rcv: '2026-09-21' }) }, sep);
+    const h = hitsOf(s, 'w1', { after: previewOf.pay(s, 'w1', 'PAY1', { date: '2026-09-21', amount: null }, T) }, sep);
     expect(h.map((x) => [x.r.key, x.ym, !!x.close])).toEqual([['w1/PAY1', '2026-09', true]]);
     // ไทยออยล์ PAY1 recorded as received on 28 Sep: new money in a closed month
-    const add = hitsOf(s, 'w2', { after: previewOf.pay(s, 'w2', 'PAY1', { rcv: '2026-09-28', got: null }) }, sep);
+    const add = hitsOf(s, 'w2', { after: previewOf.pay(s, 'w2', 'PAY1', { date: '2026-09-28', amount: null }, T) }, sep);
     expect(add.map((x) => [x.r.key, x.added, x.ym])).toEqual([['w2/PAY1', true, '2026-09']]);
     // the same in October (open): nothing to ask
-    expect(hitsOf(s, 'w2', { after: previewOf.pay(s, 'w2', 'PAY1', { rcv: '2026-10-08', got: null }) }, sep)).toEqual([]);
+    expect(hitsOf(s, 'w2', { after: previewOf.pay(s, 'w2', 'PAY1', { date: '2026-10-08', amount: null }, T) }, sep)).toEqual([]);
     // a checked line moved into a closed month says that month
     s.pchk = { 'c1/PAY2': rec({ amt: 120000, d: '2026-08-15' }) };
-    const mv = hitsOf(s, 'c1', { after: previewOf.pay(s, 'c1', 'PAY2', { rcv: '2026-09-02' }) }, sep);
+    const mv = hitsOf(s, 'c1', { after: previewOf.pay(s, 'c1', 'PAY2', { date: '2026-09-02', amount: null }, T) }, sep);
     expect(mv.map((x) => [x.r.key, x.ym])).toEqual([['c1/PAY2', '2026-09']]);
   });
 });
@@ -770,9 +771,9 @@ describe('every edit of received money asks (review 2: "ใช้ยอดจา
     const r = byKey(rowsOf(s), 'c1/PAY2');
     s.pchk = { 'c1/PAY2': rec({ amt: r.fp!.amt, d: r.fp!.d, f: r.fp!.f }) };
     expect(byKey(rowsOf(s), 'c1/PAY2').state).toBe('ok');
-    const h = hitsOf(s, 'c1', previewOf.doc(s, 'c1', 'rc2', { amount: 120500, basis: 'manual' }));
+    const h = hitsOf(s, 'c1', previewOf.doc(s, 'c1', 'rc2', { amount: 120500, basis: 'manual' }, T));
     expect(h.map((x) => [x.r.key, x.gone])).toEqual([['c1/PAY2', false]]);
-    expect(hitsOf(s, 'c1', previewOf.doc(s, 'c1', 'rc2', { amount: 120000, basis: 'manual' }))).toEqual([]);
+    expect(hitsOf(s, 'c1', previewOf.doc(s, 'c1', 'rc2', { amount: 120000, basis: 'manual' }, T))).toEqual([]);
   });
   /** The reviewer's edge2: a deal without a plan, a receipt at PAY1 (20 Sep) checked as its own line. */
   function noPlan() {
@@ -968,5 +969,185 @@ describe('a joint quotation (spec §F test 7)', () => {
     const sec = normSalesFilter({ year: '2569', section: 'TGO' });
     expect(cashCheckRows(rowsOf(s), 2026, pageKeep(s, sec, T)).rows.find((r) => r.key === 'w1/PAY1')?.amt).toBe(107000);
     expect(viewCashLines(s, { ...sec, money: 'cash' }, T).find((l) => l.id === 'w1/PAY1/got')?.amt).toBe(107000);
+  });
+});
+
+describe('an installment paid on several days: a line for each day, checked by itself (owner, 29 Dec 2569 "แยกตามวันรับ")', () => {
+  /** 100,000 at PAY1 of a plan of two: 40,000 by hand on 30 Sep (หมิว), 60,000 on a receipt of 5 Oct (ปลา). */
+  const two = (o: { hand?: Partial<PayLine>; doc?: Partial<DealDoc> | null; step?: [string, string] } = {}) => {
+    const s = world({ w: { d: { forecast: 150000 }, steps: { ...YES('2026-09-01'), PAY1: o.step || ['2026-09-30', 'รับชำระแล้ว 40,000 บาท'] }, pays: { PAY1: { amt: 100000, rcv: '2026-09-30', got: 40000, add: true, at: '2026-09-30T03:00:00.000Z', ...o.hand }, PAY2: { amt: 50000, due: '2026-12-01' } } } });
+    if (o.doc !== null) s.docs['w/r1'] = doc({ id: 'r1', deal: 'w', amount: 60000, docNo: 'RC-1', docDate: '2026-10-05', at: '2026-10-05T03:00:00.000Z', ...o.doc });
+    log(s, 'w', 'รับชำระ PAY1', 'หมิว', '2026-09-30T03:00:00.000Z');
+    return s;
+  };
+  /** The money by hand cancelled (engine.unmarkPaid: the note it wrote at the step goes too). */
+  const noHand = () => two({ hand: { rcv: '', got: null, add: false, at: '2026-10-08T03:00:00.000Z' }, step: ['', ''] });
+  const got = (s: SalesState, checks: Record<string, PayCheck> = {}) => rowsOf(s, checks).filter((r) => r.kind === 'got');
+  const say = (rows: ChkRow[]) => rows.map((r) => `${r.kind} ${r.date} ${r.amt} ${r.state}`);
+  /** Accounting presses "ตรวจแล้ว" on these lines at `at`. */
+  const checked = (rows: ChkRow[], at = '2026-10-06T03:00:00.000Z') => Object.fromEntries(rows.map((r) => [r.key, rec({ amt: r.fp!.amt, d: r.fp!.d, f: r.fp!.f, at })]));
+
+  it('each in its month with its own evidence and recorder; one checked, the other still waits', () => {
+    const s = two(), [a, b] = got(s);
+    expect([a, b].map((r) => [r.date, r.amt, r.docs.map((x) => x.id), r.by])).toEqual([['2026-09-30', 40000, [], ['หมิว']], ['2026-10-05', 60000, ['r1'], ['ปลา']]]);
+    expect(a.key).not.toBe(b.key);
+    expect([sumRows(month(rowsOf(s), '2026-09')).got, sumRows(month(rowsOf(s), '2026-10')).got]).toEqual([40000, 60000]);
+    expect(say(got(s, checked([a])))).toEqual(['got 2026-09-30 40000 ok', 'got 2026-10-05 60000 wait']);
+    expect(say(got(s, checked([b])))).toEqual(['got 2026-09-30 40000 wait', 'got 2026-10-05 60000 ok']);
+    expect(say(rowsOf(s, checked([a, b])).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-09-30 40000 ok', 'got 2026-10-05 60000 ok']);
+    // whoever recorded one of them may check the other
+    expect([canTick(a, 'ปลา'), canTick(b, 'ปลา')]).toEqual([true, false]);
+  });
+  it('a payment checked stays checked when another comes in, on a later day or an earlier one', () => {
+    const first = got(two({ doc: null, hand: { add: false } }));
+    expect(first.map((r) => r.key)).toEqual(['w/PAY1']); // (the key it always had)
+    const C = checked(first);
+    expect(say(got(two(), C))).toEqual(['got 2026-09-30 40000 ok', 'got 2026-10-05 60000 wait']);
+    expect(say(got(two({ doc: { docDate: '2026-09-25' } }), C))).toEqual(['got 2026-09-25 60000 wait', 'got 2026-09-30 40000 ok']);
+    // on the same day the day's money is another sum: to check again
+    expect(say(got(two({ doc: { docDate: '2026-09-30' } }), C))).toEqual(['got 2026-09-30 100000 changed']);
+  });
+  it('one cancelled leaves its own check behind, and the other keeps its own', () => {
+    const s = two(), C = checked(got(s));
+    const gone = noHand();
+    const rows = rowsOf(gone, C).filter((r) => r.kind !== 'owed');
+    expect(say(rows)).toEqual(['orphan 2026-09-30 40000 ok', 'got 2026-10-05 60000 ok']);
+    expect([lineLabel(rows[0]), instOf(rows[0]).text, rows[0].to]).toEqual(['PAY1', 'PAY1', null]);
+    expect(sp(noteOf(gone, rows[0])!.body)).toBe('ฝน ตรวจไว้เมื่อ 6 ต.ค. ที่ยอด 40,000 บาท รับ 30 ก.ย. 2569 | ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว');
+    const undoc = rowsOf(two({ doc: null }), C).filter((r) => r.kind !== 'owed');
+    expect(say(undoc)).toEqual(['got 2026-09-30 40000 ok', 'orphan 2026-10-05 60000 ok']);
+    expect([lineLabel(undoc[1]), instOf(undoc[1]).text]).toEqual(['PAY1', 'PAY1']);
+    // the other had not been checked yet: it waits as itself, not as a change of the one cancelled
+    expect(say(rowsOf(gone, checked([got(s)[0]])).filter((r) => r.kind !== 'owed'))).toEqual(['orphan 2026-09-30 40000 ok', 'got 2026-10-05 60000 wait']);
+  });
+  it('a payment changed after its check waits again, and only that one', () => {
+    const C = checked(got(two()));
+    const late = got(two({ doc: { docDate: '2026-10-07' } }), C);
+    expect(say(late)).toEqual(['got 2026-09-30 40000 ok', 'got 2026-10-07 60000 changed']);
+    expect(late[1].diff).toMatchObject({ d: ['2026-10-05', '2026-10-07'], amt: null, add: [], rm: [] });
+    expect(say(got(two({ hand: { got: 39000 } }), C))).toEqual(['got 2026-09-30 39000 changed', 'got 2026-10-05 60000 ok']);
+  });
+  it('its receipt attached in place of the money by hand, or taken off again: the same payment, changed', () => {
+    const alone = two({ doc: null, hand: { add: false } }), C = checked(got(alone));
+    const by = two({ hand: { add: false }, doc: { amount: 40000, docDate: '2026-09-30', at: '2026-10-07T03:00:00.000Z' } });
+    expect(say(rowsOf(by, C).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-09-30 40000 changed']);
+    expect(changeWords(by, got(by, C)[0])).toBe('แนบใบเสร็จ RC-1');
+    // checked with the receipt, which is then deleted: the money by hand counts again
+    expect(say(rowsOf(alone, checked(got(by), '2026-10-08T03:00:00.000Z')).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-09-30 40000 changed']);
+  });
+  it('the same payment checked twice under two ids (two browsers at once) is one line, with the newer word', () => {
+    const s = two(), [, b] = got(s), C = checked([b]);
+    const back = { ...Object.values(C)[0], s: 'back' as const, note: 'ยอดไม่ตรง', at: '2026-10-07T03:00:00.000Z' };
+    expect(say(rowsOf(s, { ...C, 'w/PAY1': back }).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-09-30 40000 wait', 'got 2026-10-05 60000 back']);
+  });
+  it('the plan says how many installments are checked: one is when every payment of it is', () => {
+    const s = two(), rows = got(s);
+    expect(planCheckWords(got(s, checked([rows[0]])))).toBe(' | บัญชีตรวจแล้ว 0 จาก 1 งวดที่รับ');
+    expect(planCheckWords(got(s, checked(rows)))).toBe(' | บัญชีตรวจแล้ว 1 จาก 1 งวดที่รับ');
+  });
+  it('the question before a change is about the payment it changes', () => {
+    const s = two(), C = checked(got(s)), before = got(s, C);
+    const hits = (after: SalesState, closes: Record<string, MonthClose> = {}, checks = C) => guardHits(got(s, checks), closes, { after: rowsOf(after, checks).filter((r) => r.kind !== 'owed') }).map((h) => `${h.r.date} ${h.gone ? 'gone' : h.added ? 'added' : 'changed'}`);
+    expect(hits(noHand())).toEqual(['2026-09-30 gone']);
+    expect(hits(two({ doc: null }))).toEqual(['2026-10-05 gone']);
+    expect(hits(two({ doc: { docDate: '2026-10-07' } }))).toEqual(['2026-10-05 changed']);
+    expect(hits(two())).toEqual([]);
+    // a document to be chosen at the installment may touch any of them
+    expect(guardHits(before, {}, { lines: attachLines(s, 'w', 'PAY1') }).map((h) => h.r.date)).toEqual(['2026-09-30', '2026-10-05']);
+    // September closed, nothing in it checked: another payment of October touches nothing of it, one of September lands in it
+    const close = { '2026-09': { by: 'ฝน', at: '2026-10-01T03:00:00.000Z', n: 0, amt: 0 } };
+    const one = two({ doc: null, hand: { add: false } });
+    const from = (after: SalesState) => guardHits(got(one), close, { after: got(after) }).map((h) => `${h.r.date} ${h.r.amt} ${h.gone ? 'gone' : h.added ? 'added' : 'changed'}`);
+    expect(from(two())).toEqual([]);
+    expect(from(two({ doc: { docDate: '2026-09-25' } }))).toEqual(['2026-09-25 60000 added']);
+  });
+  it('…and calls it one of the installment’s payments, or the installment where it is all of it', () => {
+    const one = two({ doc: null, hand: { add: false } });
+    const part = (s: SalesState, after: SalesState) => guardHits(got(s, checked(got(s))), {}, { after: got(after) }).map((h) => h.part);
+    expect(part(two(), noHand())).toEqual([true]);
+    expect(part(one, two({ doc: null, hand: { add: false, got: 39000 } }))).toEqual([false]);
+    // all of it now, one of two once saved
+    expect(part(one, two({ hand: { got: 39000 } }))).toEqual([true]);
+    const lines = (s: SalesState) => guardHits(got(s, checked(got(s))), {}, { lines: ['PAY1'] }).map((h) => h.part);
+    expect([lines(two()), lines(one)]).toEqual([[true, true], [false]]);
+  });
+  it('…nor is a payment asked about that only stands beside it: its day does not move with the step’s date', () => {
+    // two receipts, the first dated the step (engine holdDays keeps the other on its own day)
+    const s = two({ hand: { rcv: '', got: null, add: false }, step: ['2026-09-30', 'ใบเสร็จ RC-0'], doc: { at: '2026-10-05T03:00:00.000Z' } });
+    s.docs['w/r0'] = doc({ id: 'r0', deal: 'w', amount: 40000, docNo: 'RC-0', docDate: '2026-09-30', at: '2026-09-30T03:00:00.000Z', auto: { stage: 'PAY1', n: 'ใบเสร็จ RC-0', d: '2026-09-30' } });
+    const C = checked(got(s));
+    expect(got(s).map((r) => [r.date, r.amt])).toEqual([['2026-09-30', 40000], ['2026-10-05', 60000]]);
+    const hits = (after: SalesState) => guardHits(got(s, C), {}, { after: rowsOf(after, C).filter((r) => r.kind !== 'owed') }).map((h) => `${h.r.date} ${h.gone ? 'gone' : 'changed'}`);
+    expect(hits(previewOf.doc(s, 'w', 'r0', null, T))).toEqual(['2026-09-30 gone']);
+    expect(hits(previewOf.doc(s, 'w', 'r0', { target: 'none' }, T))).toEqual(['2026-09-30 gone']);
+    expect(hits(previewOf.doc(s, 'w', 'r0', { amount: 41000 }, T))).toEqual(['2026-09-30 changed']);
+    // a corrected receipt in the place of the first (the attach dialog's own preview)
+    const d = s.deals.w, info = { kind: 'receipt' as const, amount: 41000, target: 'actual' as const, docDate: '2026-10-01', stage: 'PAY1', replace: 'r0' };
+    s.steps['w/PAY1'] = { d: '2026-09-30', n: 'ลูกค้าโอนแล้ว' };
+    expect(got(withDoc(s, d, info, T)).map((r) => [r.date, r.amt])).toEqual([['2026-10-01', 41000], ['2026-10-05', 60000]]);
+    // money by hand cancelled beside a receipt, at a step with a note of one's own
+    const h = two({ step: ['2026-09-30', 'ลูกค้าโอนแล้ว'] }), H = checked(got(h));
+    expect(guardHits(got(h, H), {}, { after: rowsOf(previewOf.unpay(h, 'w', 'PAY1', 'h', T), H).filter((r) => r.kind !== 'owed') }).map((x) => `${x.r.date} ${x.gone}`)).toEqual(['2026-09-30 true']);
+  });
+  describe('several amounts by hand, one by one (PayLine.parts)', () => {
+    const at = (d: string) => d + 'T03:00:00.000Z';
+    /** 40,000 by หมิว on 30 Sep, 60,000 by ปลา on 5 Oct, both by hand; the line last written on 9 Oct by ฝน. */
+    const PARTS: HandPart[] = [
+      { id: 'h', d: '2026-09-30', amt: 40000, how: 'transfer', at: at('2026-09-30'), by: 'หมิว' },
+      { id: 'p2', d: '2026-10-05', amt: 60000, how: 'transfer', at: at('2026-10-05'), by: 'ปลา' },
+    ];
+    const hands = (ps = PARTS, d: Partial<DealDoc> | null = null) => {
+      const last = ps[ps.length - 1], s = two({ doc: null, hand: { rcv: last?.d ?? '', got: last ? ps.reduce((a, x) => a + (x.doc ? 0 : x.amt), 0) : null, add: !!d, parts: ps, at: at('2026-10-09'), by: 'ฝน' } });
+      if (d) s.docs['w/r1'] = doc({ id: 'r1', deal: 'w', amount: 100000, docNo: 'RC-1', docDate: '2026-10-07', at: at('2026-10-07'), ...d });
+      log(s, 'w', 'รับชำระ PAY1', 'ปลา', at('2026-10-05'));
+      return s;
+    };
+    it('each names who recorded it', () => {
+      expect(got(hands()).map((r) => [r.date, r.amt, r.by])).toEqual([['2026-09-30', 40000, ['หมิว']], ['2026-10-05', 60000, ['ปลา']]]);
+    });
+    it('the file says how each came in', () => {
+      const s = hands([PARTS[0], { ...PARTS[1], how: 'cheque' }]), rows = got(s), sheet = chkSheets(s, rows, [], false)[0];
+      expect(sheet.rows.map((r) => r[sheet.head.indexOf('วิธีชำระ')])).toEqual(['โอน', 'เช็ค']);
+    });
+    it('one cancelled after its check: its check is left behind, the other was never checked', () => {
+      const C = checked([got(hands())[1]]);
+      expect(say(rowsOf(hands([PARTS[0]]), C).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-09-30 40000 wait', 'orphan 2026-10-05 60000 ok']);
+    });
+    it('both on one receipt, corrected after they were checked: each keeps its own check', () => {
+      const tied = (a: number, b: number) => hands([{ ...PARTS[0], amt: a, doc: 'r1' }, { ...PARTS[1], amt: b, doc: 'r1' }], {});
+      const [a, b] = got(tied(40000, 60000)), C = { ...checked([a]), ...checked([b], at('2026-10-08')) };
+      expect(got(tied(45000, 55000), C).map((r) => [r.state, r.diff!.amt])).toEqual([['changed', [40000, 45000]], ['changed', [60000, 55000]]]);
+    });
+    it('the question before one of them is corrected, cancelled or added to is about that one', () => {
+      const s = hands(), C = checked(got(s));
+      const asked = (after: SalesState) => guardHits(got(s, C), {}, { after: rowsOf(after, C).filter((r) => r.kind !== 'owed') }).map((h) => `${h.r.date} ${h.gone ? 'gone' : h.added ? 'added' : 'changed'}`);
+      expect(asked(previewOf.pay(s, 'w', 'PAY1', { date: '2026-10-05', amount: 59000, of: 'p2' }, T))).toEqual(['2026-10-05 changed']);
+      expect(asked(previewOf.pay(s, 'w', 'PAY1', { date: '2026-10-02', amount: 40000, of: 'h' }, T))).toEqual(['2026-09-30 changed']);
+      expect(asked(previewOf.pay(s, 'w', 'PAY1', { date: '2026-10-08', amount: 1000, of: MORE }, T))).toEqual([]);
+      expect(asked(previewOf.unpay(s, 'w', 'PAY1', 'h', T))).toEqual(['2026-09-30 gone']);
+      expect(asked(previewOf.unpay(s, 'w', 'PAY1', undefined, T))).toEqual(['2026-09-30 gone', '2026-10-05 gone']);
+      // only its day put right
+      expect(asked(previewOf.day(s, 'w', 'PAY1', 'p2', '2026-10-04', T))).toEqual(['2026-10-05 changed']);
+      expect(asked(previewOf.day(s, 'w', 'PAY1', 'gone', '2026-10-04', T))).toEqual([]);
+      const x = two({ doc: { docDate: '2026-10-05', docNo: 'RC-1' } }), X = checked(got(x));
+      expect(guardHits(got(x, X), {}, { after: got(previewOf.day(x, 'w', 'PAY1', 'r1', '2026-10-03', T), X) }).map((h) => `${h.r.date} ${h.gone}`)).toEqual(['2026-10-05 false']);
+      // one more beside a receipt that counts alone: nothing of it moves
+      const r = two({ hand: { rcv: '', got: null, add: false }, step: ['2026-10-05', '-'] }), R = checked(got(r));
+      expect(guardHits(got(r, R), {}, { after: got(previewOf.pay(r, 'w', 'PAY1', { date: '2026-10-08', amount: 1000, of: MORE }, T), R) })).toEqual([]);
+    });
+  });
+  it('the file has a row for each payment, on its day', () => {
+    const s = two(), rows = got(s);
+    const sheet = chkSheets(s, rows, yearCheck(rows, 2026, {}, T).months, false)[0];
+    const col = (h: string) => sheet.head.indexOf(h);
+    expect(sheet.rows.map((r) => [r[col('งวด')], r[col('ยอด (บาท)')], r[col('วันที่รับ')], r[col('หลักฐาน')], r[col('บันทึกโดย')]])).toEqual([
+      ['งวด 1/2 (PAY1)', 40000, { date: '2026-09-30' }, 'ไม่มีไฟล์', 'หมิว'],
+      ['งวด 1/2 (PAY1)', 60000, { date: '2026-10-05' }, 'ใบเสร็จ RC-1', 'ปลา'],
+    ]);
+  });
+  it('a receipt of 0 baht at an installment paid once stays part of its evidence, as before', () => {
+    const s = two({ doc: { docDate: '2026-09-30' } });
+    s.docs['w/r0'] = doc({ id: 'r0', deal: 'w', amount: 0, docDate: '2026-10-02', at: '2026-10-02T03:00:00.000Z' });
+    expect(got(s).map((r) => [r.date, r.amt, r.docs.map((x) => x.id)])).toEqual([['2026-09-30', 100000, ['r1', 'r0']]]);
   });
 });

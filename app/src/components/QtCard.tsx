@@ -85,7 +85,7 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
   // Forecast again
   const fcElse = qtFcElse(e.sales, d, v);
   const useThis = (f: DealDoc) =>
-    guard.ask({ d, after: previewOf.doc(e.sales, d.id, f.id, { target: 'none' }), kind: 'edit', title: `ใช้ฉบับที่ ${h.n} เป็น Forecast`, verb: 'ใช้ฉบับนี้', run: () => {
+    guard.ask({ d, after: previewOf.doc(e.sales, d.id, f.id, { target: 'none' }, todayISO()), kind: 'edit', title: `ใช้ฉบับที่ ${h.n} เป็น Forecast`, verb: 'ใช้ฉบับนี้', run: () => {
       e.updateDoc(d.id, f.id, { target: 'none' });
       // (an older Forecast document may be newer than this version: this one is confirmed again)
       if (dealMoney(e.sales, e.sales.deals[d.id]).fcDoc?.id !== doc.id) e.updateDoc(d.id, doc.id, { target: 'forecast' }, { log: false, confirm: true });
@@ -93,7 +93,7 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
     } });
   const vName = (x: QtVersion) => qtVerLabel(x).split(' | ')[0];
   const notActual = (x: QtVersion) =>
-    guard.ask({ d, after: previewOf.doc(e.sales, d.id, x.doc.id, { target: 'none' }), kind: 'edit', title: `ไม่นับ${vName(x)} ใน Actual`, verb: 'ไม่นับยอด', run: () => (e.updateDoc(d.id, x.doc.id, { target: 'none' }), acts.say(`${vName(x)} ไม่นับใน Actual แล้ว | Actual ${fmtMoney(dealMoney(e.sales, e.sales.deals[d.id]).actual) || '—'}`)) });
+    guard.ask({ d, after: previewOf.doc(e.sales, d.id, x.doc.id, { target: 'none' }, todayISO()), kind: 'edit', title: `ไม่นับ${vName(x)} ใน Actual`, verb: 'ไม่นับยอด', run: () => (e.updateDoc(d.id, x.doc.id, { target: 'none' }), acts.say(`${vName(x)} ไม่นับใน Actual แล้ว | Actual ${fmtMoney(dealMoney(e.sales, e.sales.deals[d.id]).actual) || '—'}`)) });
   const meta = [doc.docDate ? 'ลงวันที่ ' + isoTh(doc.docDate) : '', 'แนบโดย ' + (doc.by || 'ไม่ระบุ'), doc.name, doc.fileId ? 'Drive ของทีม' : 'อยู่ในเครื่องที่แนบ รออัปโหลด'].filter(Boolean).join(' | ');
   const olds = v.versions.length > 1 ? [...v.versions].reverse() : [];
   // the check (package notify): its status, and "ตรวจใบนี้" for a checker while it waits

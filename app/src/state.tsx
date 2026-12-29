@@ -3,6 +3,7 @@ import type { GccEngine } from './lib/engine';
 import type { FeedKey, StageKey } from './lib/types';
 import type { PlanSrc } from './lib/planList';
 import type { RecvUndo } from './lib/attachPlan';
+import type { PlanOpen } from './lib/planPays';
 import type { StUndo, WaitUndo } from './lib/custStatus';
 import { groupKeyOf } from './lib/statusGroups';
 import { todayISO } from './lib/format';
@@ -91,8 +92,8 @@ export interface UIState {
   slPrompt: string | null; slConfirm: string | null;
   /** Open deal panel (deal id). */
   deal: string | null;
-  /** The deal panel opened at its payment plan: the editor, or the receive form of one installment. */
-  dpPlan: '' | 'edit' | `recv:${string}`;
+  /** The deal panel opened at its payment plan: the editor, or the form for the money of one installment. */
+  dpPlan: PlanOpen;
   /** "Add a customer by hand" dialog: open, and whether to also start a deal in the tracker. */
   addCust: { deal: boolean; section?: string; name?: string; link?: string; edit?: number } | null;
   /** "Send to Sales Tracker" dialog for these company ids. */

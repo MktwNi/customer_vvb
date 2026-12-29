@@ -396,6 +396,33 @@ describe('capabilities limited to the account\'s own work', () => {
     expect(['d2', 'n1', 'n2'].map((id) => at(id)!.v)).toEqual([{ title: 'ง', resp: 'คุณบี' }, { title: 'จ', resp: 'คุณบี' }, { title: 'ฉ', resp: 'คุณบี' }]);
   });
 
+  it('nor one from before an installment\'s payments: what it changes beside them leaves them, the money by hand it records itself is the one amount again', () => {
+    const { s, admin, tok } = setup();
+    const at = (k: string) => rowsOf(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k === 'dpay/d1/' + k).at(-1);
+    const push = (t: string, ops: unknown[], extra = {}) => expect(call(s, t, 'push', { ops, ...extra })).toMatchObject({ n: ops.length, denied: [] });
+    const parts = [{ id: 'h', d: '2026-09-28', amt: 30000, how: 'cash' }, { id: 'p2', d: '2026-10-05', amt: 60000, how: 'transfer' }];
+    const line = { amt: 90000, due: '2026-10-01', rcv: '2026-10-05', got: 90000, add: false, note: '' }, k = 'dpay/d1/PAY1';
+    const again = () => push(admin, [{ k, v: { ...line, parts } }], { co: 1, pp: 1 });
+    again();
+    push(tok, [{ k, v: { ...line, note: 'โอนสองรอบ' } }, { k, v: { ...line, note: 'โอนสองรอบ', due: '2026-10-03' } }], { co: 1 });
+    expect(at('PAY1')!.v).toEqual({ ...line, note: 'โอนสองรอบ', due: '2026-10-03', parts });
+    // another day, another sum, kept beside a document, cancelled: its own
+    for (const x of [{ rcv: '2026-10-06' }, { got: 80000 }, { got: null }, { add: true }, { rcv: '', got: null }]) {
+      again();
+      push(tok, [{ k, v: { ...line, ...x } }], { co: 1 });
+      expect(at('PAY1')!.v).toEqual({ ...line, ...x });
+    }
+    // a page that knows them (pp: 1) sends none when there is one amount
+    again();
+    push(tok, [{ k, v: line }], { co: 1, pp: 1 });
+    expect(at('PAY1')!.v).toEqual(line);
+    // nothing is put on a line that has none, or on one deleted before
+    push(admin, [{ k: 'dpay/d1/PAY2', v: line }, { k: 'dpay/d1/PAY3', v: { ...line, parts } }], { pp: 1 });
+    expect(call(s, admin, 'push', { ops: [{ k: 'dpay/d1/PAY3', del: true }] })).toMatchObject({ denied: [] });
+    push(admin, [{ k: 'dpay/d1/PAY2', v: { ...line, note: 'ก' } }, { k: 'dpay/d1/PAY3', v: line }]);
+    expect(['PAY2', 'PAY3'].map((x) => at(x)!.v)).toEqual([{ ...line, note: 'ก' }, line]);
+  });
+
   it('from such a page too a ผู้ดูแลรอง works on the job, and one of them made the main one changes places with the old one', () => {
     const { s, admin, tok } = setup();
     const at = () => rowsOf(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k === 'deal/m1').at(-1)!.v;
@@ -519,11 +546,12 @@ describe('names, times and cascades the script writes itself', () => {
 // ------------------------------------------------------------------ 5. redaction
 
 describe('pull without view.money / view.comm', () => {
-  const MONEY = ['350000', '350,000', '107000', '107,000', '374500', '374,500', '187250', '187,250', '561750', '561,750', '120000'];
+  const MONEY = ['350000', '350,000', '107000', '107,000', '374500', '374,500', '187250', '187,250', '561750', '561,750', '120000', '67250'];
   const fixture = [
     { k: 'deal/d1', v: { title: 'A', resp: 'หัวหน้า', client: 'บริษัท ก', forecast: 350000, actual: 107000 } },
     { k: 'ddoc/d1/q1', v: { id: 'q1', deal: 'd1', kind: 'quotation', name: 'QT.pdf', docNo: 'QT-1', amount: 374500, detected: 374500, target: 'forecast', auto: { stage: 'QUOTATION', n: 'ใบเสนอราคา QT-1 · 374,500 บาท', d: '2026-10-01' } } },
     { k: 'dpay/d1/PAY1', v: { amt: 187250, pct: 50, due: '2026-11-01', rcv: '2026-10-05', got: 187250, full: true, fullAt: 187250, note: 'มัดจำ' } },
+    { k: 'dpay/d1/PAY2', v: { amt: 187250, rcv: '2026-10-07', got: 187250, parts: [{ id: 'h', d: '2026-10-05', amt: 120000 }, { id: 'p2', d: '2026-10-07', amt: 67250 }] } },
     { k: 'dstep/d1/QUOTATION', v: { d: '2026-10-01', n: 'ใบเสนอราคา QT-1 · 374,500 บาท' } },
     { k: 'dlog/l1', v: { action: 'รับชำระ PAY1', detail: '187,250 บาท · โอน', deal: 'd1' } },
     { k: 'dlog/l2', v: { action: 'ตั้งแผนชำระ', detail: '2 งวด · 187,250 + 187,250' } },
@@ -561,6 +589,7 @@ describe('pull without view.money / view.comm', () => {
     expect(g['deal/d1'].v).toEqual({ title: 'A', resp: 'หัวหน้า', client: 'บริษัท ก', forecast: null, actual: null });
     expect(g['ddoc/d1/q1'].v).toMatchObject({ amount: null, detected: null, docNo: 'QT-1', auto: { stage: 'QUOTATION', n: 'ใบเสนอราคา QT-1 · …', d: '2026-10-01' } });
     expect(g['dpay/d1/PAY1'].v).toEqual({ amt: null, pct: null, due: '2026-11-01', rcv: '2026-10-05', got: null, full: true, fullAt: null, note: 'มัดจำ' });
+    expect(g['dpay/d1/PAY2'].v).toEqual({ amt: null, rcv: '2026-10-07', got: null, parts: null });
     expect(g['dstep/d1/QUOTATION'].v).toEqual({ d: '2026-10-01', n: 'ใบเสนอราคา QT-1 · …' });
     expect(g['dlog/l1'].v).toMatchObject({ action: 'รับชำระ PAY1', detail: '… · โอน' });
     expect(g['dlog/l2'].v).toMatchObject({ detail: '2 งวด · … + …' });

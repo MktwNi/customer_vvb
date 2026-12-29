@@ -1481,6 +1481,13 @@ describe('parity: Code.gs payDue_ / lineView_ = sales.ts payDue / lineView', () 
       const lines = Math.floor(R.next() * 5);
       for (let j = 0; j < lines; j++) {
         const stage = R.pick(['PAY1', 'PAY2', 'PAY3', 'PAY10', 'PAYX', 'PAY2']);
+        // several amounts by hand, some with a document as their receipt, one now and then not readable
+        const ps = Array.from({ length: R.pick([0, 0, 1, 2, 3]) }, () => ({
+          id: R.pick(['h', 'p1', 'p2', 'p3', 'no good']), d: R.pick([R.day(today, 20), R.day(today, 20), '']), amt: R.pick([3000, 5000.25, 7000, '2500', null, -1]), ...(R.next() < 0.4 ? { doc: R.pick([`a${j}`, 'gone']) } : {}),
+        }));
+        const kept = ps.filter((x, i) => x.id !== 'no good' && x.d && x.amt != null && +x.amt >= 0 && ps.findIndex((z) => z.id === x.id && z.d && z.amt != null && +z.amt >= 0) === i);
+        // the day and the sum such a list is written with, most of the time
+        const said = kept.length && R.next() < 0.8 ? { rcv: kept.map((x) => x.d).sort().at(-1), got: kept.reduce((a, x) => a + (x.doc && R.next() < 0.5 ? 0 : +x.amt!), 0) } : {};
         rows.push({
           k: `dpay/${id}/${stage}`,
           v: {
@@ -1493,6 +1500,8 @@ describe('parity: Code.gs payDue_ / lineView_ = sales.ts payDue / lineView', () 
             full: R.pick([false, true, 'yes']),
             fullAt: R.pick([null, 5000, 10000]),
             add: R.pick([false, true]),
+            ...(ps.length ? { parts: ps } : {}),
+            ...said,
           },
         });
         if (R.next() < 0.4)
@@ -1515,7 +1524,7 @@ describe('parity: Code.gs payDue_ / lineView_ = sales.ts payDue / lineView', () 
 
   it('the same instalments, statuses, amounts and order on 200 random trackers', () => {
     const s = mk();
-    let lines = 0, due = 0;
+    let lines = 0, due = 0, several = 0;
     for (let seed = 1; seed <= 200; seed++) {
       const c = caseOf(seed);
       // the web app: rows applied the way a pull applies them
@@ -1543,12 +1552,30 @@ describe('parity: Code.gs payDue_ / lineView_ = sales.ts payDue / lineView', () 
           const b = s.run<Record<string, unknown>>('lineView_', G, G.deals[d.id], gl[i], c.today);
           expect([seed, d.id, x.stage, b]).toEqual([seed, d.id, x.stage, { stage: a.stage, n: a.n, inList: a.inList, amt: a.amt, due: a.due, got: a.got, status: a.status, left: a.left, lateDays: a.lateDays }]);
           lines++;
+          if (a.hands.length > 1) several++;
         });
       }
     }
     // the cases cover something
     expect(lines).toBeGreaterThan(300);
     expect(due).toBeGreaterThan(50);
+    expect(several).toBeGreaterThan(30);
+  });
+
+  it('an installment paid by hand in two amounts, whose receipt of one is deleted afterwards, is still paid in full for the digest', () => {
+    const s = mk();
+    const parts = [{ id: 'h', d: '2026-10-01', amt: 30000, doc: 'r1' }, { id: 'p2', d: '2026-10-08', amt: 60000 }];
+    const line = { amt: 90000, due: '2026-10-01', rcv: '2026-10-08', got: 60000, add: true, parts };
+    const rows = (doc: unknown) => ([
+      { k: 'deal/d1', v: { client: 'ก' } }, { k: 'dstep/d1/CLOSED DEAL', v: { d: '2026-09-01', n: 'YES' } }, { k: 'dpay/d1/PAY1', v: line },
+      { k: 'ddoc/d1/r1', v: { kind: 'receipt', target: 'actual', amount: 30000, stage: 'PAY1', at: '2026-10-01T03:00:00Z' } }, { k: 'ddoc/d1/r1', v: doc },
+    ] as { k: string; v: unknown }[]).map((r, i) => ({ seq: i + 1, k: r.k, v: r.v, del: r.v == null, by: '', at: '' }));
+    const got = (doc: unknown) => {
+      const G = s.run<{ deals: Record<string, unknown> }>('salesOf_', rows(doc));
+      return s.run<{ got: number; status: string; left: number }>('lineView_', G, G.deals.d1, s.run<unknown[]>('planLines_', G, G.deals.d1)[0], '2026-10-12');
+    };
+    expect(got({ kind: 'receipt', target: 'actual', amount: 30000, stage: 'PAY1', at: '2026-10-01T03:00:00Z' })).toMatchObject({ got: 90000, status: 'paid', left: 0 });
+    expect(got(null)).toMatchObject({ got: 90000, status: 'paid', left: 0 });
   });
 
   it('a joint quotation\'s member pays nothing of its own (quotes design); the header carries the plan once', () => {

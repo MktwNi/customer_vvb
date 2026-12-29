@@ -12,6 +12,7 @@ import { fmtN, isoTh } from '../lib/format';
 import { svcText } from '../lib/jobs';
 import type { ProjMoney } from '../lib/money';
 import type { Deal, LineView } from '../lib/sales';
+import { rcvWords } from '../lib/receipts';
 import { YEARS_FROM, againstPlan, dayShort, daysWords, planOf, planProgress, planScale, risePath, workLines, type PlanTick } from '../lib/projPage';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
@@ -176,7 +177,7 @@ const Row = ({ name, sub, right, late, act }: { name: string; sub?: ReactNode; r
 
 /** Where an installment stands, in words. */
 function payWords(l: LineView, today: string): string {
-  if (l.left <= 0) return `รับแล้ว${l.rcvDate ? ' ' + dayShort(l.rcvDate, today) : ''}`;
+  if (l.left <= 0) return `รับแล้ว ${rcvWords(l, (d) => dayShort(d, today))}`.trim();
   const due = l.lateDays > 0 ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : l.due ? `ครบกำหนด ${dayShort(l.due, today)}` : 'ยังไม่กำหนดวัน';
   return l.got > 0 ? `รับแล้ว ${baht(l.got)} | ${due}` : due;
 }

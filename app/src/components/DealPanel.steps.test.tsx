@@ -1,0 +1,59 @@
+/**
+ * The editor of a PAY step on the job's page (DealPanel StepsCard) where money came in at that installment: it starts from
+ * the day received, as the opened row's does. A step's day is the day its receipt counts on, so one that started from today
+ * moved the money to today when all a person did was type a note. As markup, from the real engine.
+ */
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { AppProvider } from '../state';
+import { StepsCard } from './DealPanel';
+import { GccEngine } from '../lib/engine';
+import { memoryStore } from '../lib/storage';
+import type { Dataset } from '../lib/types';
+
+const TODAY = '2026-12-29';
+const BASE: Dataset = { asOf: '1 ต.ค. 2569', dicts: { TP: [], PR: [], RB: [], IND: [], VR: [] }, rows: [[1, 'บริษัท ทดสอบ จำกัด', '', 0, '', 0, 0, '', '', '', 0, '', '', '', '', 0]], cdicts: { RD: [], VC: [] }, certs: [], source: 'file' } as unknown as Dataset;
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(TODAY + 'T05:00:00Z'));
+});
+afterAll(() => vi.useRealTimers());
+
+/** A won job whose PAY1 of 100,000 is due 10 Dec: the next step, so its editor stands open. */
+function job() {
+  const e = new GccEngine();
+  e.base = structuredClone(BASE);
+  e.R = [];
+  e.ref = TODAY;
+  e.store = memoryStore();
+  (e as unknown as { me: () => string }).me = () => 'หมิว';
+  e.rebuild();
+  e.loading = false;
+  const d = e.addDeal({ client: 'บริษัท ทดสอบ จำกัด', year: '2569', forecast: 150000 })!;
+  e.setStep(d.id, 'CLOSED DEAL', { d: '2026-10-03', n: 'YES' });
+  e.setPlan(d.id, [['PAY1', 100000, '2026-12-10'], ['PAY2', 50000, '2027-01-31']].map(([stage, amt, due]) => ({ stage: stage as string, amt: amt as number, pct: null, due: due as string, rel: null, how: 'transfer' as const, howT: '', note: '' })));
+  const receipt = (amount: number, docDate: string) => e.attachDoc(d.id, Object.assign(new Blob(['%PDF'], { type: 'application/pdf' }), { name: 'RC-1.pdf' }), { kind: 'receipt', amount, target: 'actual', basis: 'total', detected: amount, docNo: 'RC-1', docDate, stage: 'PAY1' });
+  /** what the day of PAY1's editor says */
+  const day = () => {
+    const html = renderToStaticMarkup(<AppProvider engine={e}><StepsCard d={e.sales.deals[d.id]} attach={() => {}} /></AppProvider>);
+    const chip = /<button[^>]*aria-label="วันที่ PAY1[^>]*>[\s\S]*?<\/button>/.exec(html)?.[0] ?? '';
+    return chip.replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0]+/g, ' ').trim();
+  };
+  return { e, d, receipt, day };
+}
+
+describe('the day a PAY step’s editor starts from', () => {
+  it('nothing received yet: today, the day of what is written', () => {
+    expect(job().day()).toBe('วันนี้ 29 ธ.ค. 2569');
+  });
+  it('part of it received with its receipt: the day it came in', async () => {
+    const j = job();
+    await j.receipt(40000, '2026-12-05');
+    expect(j.day()).toBe('5 ธ.ค. 2569');
+  });
+  it('part of it recorded by hand', () => {
+    const j = job();
+    j.e.markPaid(j.d.id, 'PAY1', { date: '2026-11-28', amount: 40000, how: 'transfer' });
+    expect(j.day()).toBe('28 พ.ย. 2569');
+  });
+});

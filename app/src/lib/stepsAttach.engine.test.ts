@@ -366,14 +366,15 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     expect(actual(e, id)).toBe(40000);
   });
 
-  it('one tap on the rest, then the receipt of that money: not counted on top (Actual stays 100,000)', async () => {
+  it('one tap on the rest, then the receipt of that money: its receipt, not counted on top (Actual stays 100,000)', async () => {
     const e = mk(), id = await partPaid(e);
     receiveNow(e, id, 'PAY2', TODAY);
     const f = rc('RC2026100002', 60000, TODAY), file = pdf('RC2026100002.pdf');
     const p = plan(e, id, { at: 'pay', stage: 'PAY1' }, f, {}, file);
-    expect(p.save?.target).toBe('none');
+    expect(p).toMatchObject({ count: 'hand', notice: { tag: 'ใบเสร็จของเงินก้อนนี้' } });
     await save(e, id, { at: 'pay', stage: 'PAY1' }, f, {}, file);
     expect(actual(e, id)).toBe(100000);
+    expect(planOf(e.sales, deal(e, id), TODAY)!.lines[0]).toMatchObject({ handGot: 0, receipts: [{ amt: 40000 }, { d: TODAY, amt: 60000, doc: { docNo: 'RC2026100002' } }] });
     expect(ready(e, id)).toBe(true);
   });
 
