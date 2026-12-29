@@ -32,6 +32,9 @@ const whenOf = (l: CashLine, today: string) => (!l.date ? 'ยังไม่ก
 const standOf = (l: CashLine, today: string, short: boolean) =>
   l.kind === 'got' ? 'รับแล้ว' : !l.date ? '' : l.status === 'late' ? `${short ? 'เลย' : 'เลยกำหนด'} ${fmtN(l.lateDays)} วัน` : l.date === today ? 'วันนี้' : `อีก ${fmtN(daysBetween(today, l.date))} วัน`;
 
+/** How many letters wide a name is: Thai vowels and marks over or under a letter take no room of their own. */
+const wide = (w: string) => w.replace(/[\u0E31\u0E34-\u0E3A\u0E47-\u0E4E]/g, '').length;
+
 /** The job open: whose, every installment of it, of any year, and what they add up to. */
 function Job({ S, r, year, today, phone, id }: { S: SalesState; r: OwedRow; year: string; today: string; phone: boolean; id: string }) {
   const { engine: e, set } = useApp();
@@ -40,17 +43,18 @@ function Job({ S, r, year, today, phone, id }: { S: SalesState; r: OwedRow; year
   // a joint quotation; and why its figures do not add up by themselves
   const apart = [d.jobStatus === 'closed' ? 'ปิดงานแล้ว' : '', d.year === year ? '' : `งานปี ${d.year}`, r.joint ? jointWords(r.joint) : ''];
   const why = [r.forecast != null && `Forecast ${m0(r.forecast)}`, r.off > 0 && `ถือว่ารับครบ ขาด\u00a0${m0(r.off)}`, r.off < 0 && `เกินแผน ${m0(-r.off)}`];
-  // (a name longer than its column in the row of facts, or with a word that is, has a line of its own)
-  const long = name.length > 26, own = long || name.split(/\s/).some((w) => w.length > 14);
+  // (a name too long for its column in the row of facts, or with a word that is, shares its line with the number alone)
+  const long = wide(name) > 26, own = wide(name) > 18 || name.split(/\s/).some((w) => wide(w) > 14);
   const act = !r.all.some((l) => l.src === 'plan') ? 'ตั้งแผนชำระ' : r.all.some((l) => l.kind === 'owed' && !l.date) ? 'กำหนดวันครบกำหนด' : 'แก้แผนชำระ';
   return (
     <div className="owp-d" id={id} {...(phone ? {} : { role: 'tabpanel', 'aria-label': name })}>
       {phone ? (
         <p className="owp-f"><SubBits w={[qt.no, d.section && `หมวด ${d.section}`, d.resp && `ผู้รับผิดชอบ ${ownersShort(d)}`, ...apart]} /></p>
       ) : (
-        <dl className={'owp-w' + (own ? ' own' : '') + (long ? ' long' : '')}>
-          <div><dt>ลูกค้า</dt><dd title={d.client}><Th>{name}</Th></dd>{apart.some(Boolean) && <dd className="owp-f"><SubBits w={apart} /></dd>}</div>
-          {qt.no && <div><dt>ใบเสนอราคา</dt><dd>{qt.no}</dd></div>}
+        // (the quotation's number, then the customer: owner, 29 Dec 2569: "สลับอันนี้ไปไว้ด้านซ้ายได้มั้ยครับ เอาชื่อองค์กรไว้ข้างหลัง")
+        <dl className={'owp-w' + (qt.no ? ' qt' : '') + (own ? ' own' : '') + (long ? ' long' : '')}>
+          {qt.no && <div className="big"><dt>ใบเสนอราคา</dt><dd>{qt.no}</dd></div>}
+          <div className="big co"><dt>ลูกค้า</dt><dd title={d.client}><Th>{name}</Th></dd>{apart.some(Boolean) && <dd className="owp-f"><SubBits w={apart} /></dd>}</div>
           {d.section && <div><dt>หมวด</dt><dd><Th>{d.section}</Th></dd></div>}
           {d.resp && <div><dt>ผู้รับผิดชอบ</dt><dd title={ownersLine(d)}>{ownersShort(d)}</dd></div>}
         </dl>
