@@ -8,7 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   apportion, cashKpis, cashLines, cashRecon, cashYear, closeReady, customersOf, dealMoney, emptySales, filterDeals, jointAttr, jointCashLines, jointHeadOf, jointOf, jointParts, jointRole, jointSplit, jointWeights, moneyHolds, moneyOwners,
-  moneySum, newDeal, normSalesFilter, overdueDays, payDue, payState, receivables, receivedIn, owedIn, salesStats, stageTrack, toJqm, toJqt,
+  moneySum, newDeal, normSalesFilter, overdueDays, payDue, payState, receivables, receivedIn, owedIn, salesStats, stageTrack, toJqm, toJqt, withActIndex,
   type Deal, type DealDoc, type JointMember, type PayLine, type SalesFilterIn, type SalesState,
 } from './sales';
 import {
@@ -80,6 +80,21 @@ describe('roles: header, member, plain', () => {
     s.jqm!['h2/h'] = M({}, '2026-10-09T00:00:00.000Z');
     expect(jointRole(s, s.deals.h)).toBe('header');
     expect(jointOf(s, { id: 'h2' })!.members.map((x) => x.deal.id)).toEqual(['b1']);
+  });
+  it('a pass over many deals (withActIndex) reads them the same: the newest membership, the first of two made at once, none of a header gone or of itself', () => {
+    const s = world();
+    s.jqt = { ...s.jqt, k: { title: 'สอง', at: '2026-10-07', by: '' } };
+    s.deals.k = newDeal({ id: 'k', client: 'ผู้จ่ายสอง', year: '2569', section: 'Partner' }, 'หมิว', '2026-09-01T03:00:00.000Z');
+    s.jqm = { ...s.jqm, 'k/b1': M({}, '2026-10-07T03:00:00.000Z'), 'k/b2': M(), 'gone/b3': M({}, '2026-10-09T03:00:00.000Z'), 'p1/p1': M(), 'k/nobody': M() };
+    const read = () => [...Object.values(s.deals), { id: 'nobody' }].map((d) => [d.id, jointRole(s, d), jointHeadOf(s, d.id), jointOf(s, d)?.head.id, jointOf(s, d)?.members.map((x) => x.deal.id)]);
+    const plain = read();
+    expect(plain.filter((x) => /^[bp]/.test(x[0] as string)).map((x) => x.slice(0, 3))).toEqual([['b1', 'member', 'k'], ['b2', 'member', 'h'], ['b3', 'member', 'h'], ['b4', 'member', 'h'], ['p1', 'plain', '']]);
+    expect(withActIndex(s, read)).toEqual(plain);
+    // another tracker read meanwhile is read as it is, and nothing is kept after the pass
+    const other = world();
+    withActIndex(s, () => expect([jointHeadOf(other, 'b1'), jointHeadOf(s, 'b1')]).toEqual(['h', 'k']));
+    delete s.jqm['k/b1'];
+    expect(withActIndex(s, () => jointHeadOf(s, 'b1'))).toBe('h');
   });
   it('records from the sheet are checked: out-of-range parts are an equal split, junk is skipped', () => {
     expect(toJqt({ title: 'CFP มจพ', at: '2026-10-06T00:00:00.000Z', by: 'หมิว' })).toEqual({ title: 'CFP มจพ', at: '2026-10-06T00:00:00.000Z', by: 'หมิว' });

@@ -9,7 +9,7 @@
  */
 import { addDays, fmtN } from './format';
 import { norm } from './core';
-import { OVERDUE_DAYS, dealResult, jointRole, noWaitDay, overdueDays, payDone, waitOf, type Deal, type SalesState } from './sales';
+import { OVERDUE_DAYS, dealResult, jointRole, noWaitDay, overdueDays, payDone, waitOf, withActIndex, type Deal, type SalesState } from './sales';
 import { nextStepView, waitDay, type NextStepView } from './salesUi';
 import { ST_WORD } from './custStatus';
 import type { StageKey, Task } from './types';
@@ -122,13 +122,15 @@ export function planRows<C extends PlanCo>(x: PlanIn<C>): PlanRow<C>[] {
   }
   const S = x.sales;
   if (S)
-    for (const d of Object.values(S.deals)) {
-      if (!openJob(S, d, x.year, x.today) && !waitDue(S, d, x.today)) continue;
-      const c = d.gid != null ? x.company(d.gid) : undefined;
-      const k = norm(d.client);
-      const r = c ? row('c' + c.id, c, c.name) : row(k ? 'n' + k : 'd' + d.id, null, d.client.trim() || 'ไม่มีชื่อลูกค้า');
-      r.jobs.push(jobOf(S, d, x.today));
-    }
+    withActIndex(S, () => {
+      for (const d of Object.values(S.deals)) {
+        if (!openJob(S, d, x.year, x.today) && !waitDue(S, d, x.today)) continue;
+        const c = d.gid != null ? x.company(d.gid) : undefined;
+        const k = norm(d.client);
+        const r = c ? row('c' + c.id, c, c.name) : row(k ? 'n' + k : 'd' + d.id, null, d.client.trim() || 'ไม่มีชื่อลูกค้า');
+        r.jobs.push(jobOf(S, d, x.today));
+      }
+    });
   // the first open appointment of each company (any of its ids)
   const first = new Map<number, Task>();
   for (const t of x.tasks) {

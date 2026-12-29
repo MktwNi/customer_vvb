@@ -498,8 +498,9 @@ export function dealMoney(s: SalesState, d: Deal) {
 
 const actOrder = (a: DealAct, b: DealAct) => b.d.localeCompare(a.d) || (b.at || '').localeCompare(a.at || '');
 /** While a pass over many deals runs (withActIndex): the contact records and documents by deal, the stages each
- *  payment plan has a line for, and each deal's steps once worked out (dealSteps, by deal and day); null otherwise. */
-let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; steps: Map<string, DealSteps> } | null = null;
+ *  payment plan has a line for, each company's joint quotation (jointHeadOf), and each deal's steps once worked out
+ *  (dealSteps, by deal and day); null otherwise. */
+let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; heads: Map<string, string>; steps: Map<string, DealSteps> } | null = null;
 /** A deal's contacts beyond the stages, newest first (by date, then when they were written). One scan of
  *  every record per call, unless a pass over many deals has indexed them (withActIndex). */
 export const actsOf = (s: SalesState, id: string): DealAct[] =>
@@ -507,8 +508,8 @@ export const actsOf = (s: SalesState, id: string): DealAct[] =>
 /**
  * Runs `fn` with the contact records, documents and payment plans indexed by deal, so a pass over many deals
  * (filterDeals, the filter row's counts, Cashflow, สรุปผู้บริหาร) reads each deal's records without scanning them all
- * again, and works out each deal's steps once. The index lives only for this synchronous call: the engine changes
- * `s.acts`, `s.docs` and `s.pays` in place, so nothing is kept between calls.
+ * again, finds its joint quotation at once, and works out each deal's steps once. The index lives only for this
+ * synchronous call: the engine changes `s.acts`, `s.docs`, `s.pays` and `s.jqm` in place, so nothing is kept between calls.
  */
 export function withActIndex<T>(s: SalesState, fn: () => T): T {
   if (ix && ix.s === s) return fn();
@@ -529,7 +530,7 @@ export function withActIndex<T>(s: SalesState, fn: () => T): T {
     else pays.set(id, [k.slice(i + 1)]);
   }
   const was = ix;
-  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, steps: new Map() };
+  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, heads: jointHeads(s), steps: new Map() };
   try {
     return fn();
   } finally {
@@ -701,11 +702,11 @@ export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
 /** The open jobs Waiting for a day that is ahead, or has come with nobody having contacted them since (`due`): of every
  *  year (the day is often in the next one), a joint quotation once, by its payer's row; the earliest day first. */
 export function waitDays(s: SalesState, today: string): { d: Deal; day: string; why: string; due: boolean }[] {
-  return Object.values(s.deals)
-    .flatMap((d) => {
-      const w = d.jobStatus === 'open' && jointRole(s, d) !== 'member' ? waitOf(s, d, today) : null;
-      return w && (w.state === 'ahead' || w.state === 'due') ? [{ d, day: w.day, why: w.why, due: w.state === 'due' }] : [];
-    })
+  const all = Object.values(s.deals).filter((d) => d.jobStatus === 'open');
+  return withActIndex(s, () => all.flatMap((d) => {
+    const w = jointRole(s, d) !== 'member' ? waitOf(s, d, today) : null;
+    return w && (w.state === 'ahead' || w.state === 'due') ? [{ d, day: w.day, why: w.why, due: w.state === 'due' }] : [];
+  }))
     .sort((a, b) => a.day.localeCompare(b.day) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
 }
 
@@ -1988,17 +1989,17 @@ export type JointRole = 'plain' | 'header' | 'member';
 
 /** The joint quotation a deal is a member of: its header deal's id, or ''. A membership whose header deal
  *  is gone does not count; a deal listed in two (made on two devices at once) belongs to the newest. */
-export function jointHeadOf(s: SalesState, id: string): string {
-  let best = '', at = '';
+export const jointHeadOf = (s: SalesState, id: string): string => (ix && ix.s === s ? ix.heads : jointHeads(s, id)).get(id) || '';
+/** Each member's joint quotation (jointHeadOf's rule); of the deal `only`, when one is asked for. */
+function jointHeads(s: SalesState, only = ''): Map<string, string> {
+  const heads = new Map<string, string>(), at = new Map<string, string>();
   for (const [k, m] of Object.entries(s.jqm || {})) {
-    const i = k.indexOf('/');
-    if (k.slice(i + 1) !== id) continue;
-    const h = k.slice(0, i);
-    if (!s.deals[h] || h === id || (best && (m.at || '') <= at)) continue;
-    best = h;
-    at = m.at || '';
+    const i = k.indexOf('/'), id = k.slice(i + 1), h = k.slice(0, i);
+    if ((only && id !== only) || !s.deals[h] || h === id || (heads.has(id) && (m.at || '') <= at.get(id)!)) continue;
+    heads.set(id, h);
+    at.set(id, m.at || '');
   }
-  return best;
+  return heads;
 }
 /** header with `jqt/<id>`; member with a membership whose header deal exists (as the team script's
  *  jointRole_ reads it); else plain. */
@@ -2255,8 +2256,10 @@ export type StSums = Record<CustSt, StSum>;
  */
 export function statusSums(s: SalesState, deals: Deal[], today: string, attr = false): StSums {
   const by = Object.fromEntries(CUST_STS.map((k) => [k, { n: 0, fc: 0 }])) as StSums;
-  deals.forEach((d) => jointRole(s, d) !== 'header' && by[custStatus(s, d, today)].n++);
-  moneyHolds(s, deals, attr).forEach((h) => holdOwners(s, h, dealMoney(s, h.d).forecast || 0).forEach((o) => (by[custStatus(s, o.deal, today)].fc += o.amt)));
+  withActIndex(s, () => {
+    deals.forEach((d) => jointRole(s, d) !== 'header' && by[custStatus(s, d, today)].n++);
+    moneyHolds(s, deals, attr).forEach((h) => holdOwners(s, h, dealMoney(s, h.d).forecast || 0).forEach((o) => (by[custStatus(s, o.deal, today)].fc += o.amt)));
+  });
   return by;
 }
 /** What counts in Forecast รวม. */
@@ -2522,6 +2525,8 @@ export function receivables(s: SalesState, deals: Deal[], today: string, attr = 
 }
 
 export interface SalesStats extends Receivables {
+  /** `wait`: neither won nor lost, with a free note at CLOSE ("รอผล"), whatever the status; the customers who are Waiting
+   *  are `byStatus.wait`. `none`: nothing written there */
   total: number; yes: number; no: number; wait: number; none: number; decided: number; winRate: number;
   /** `forecast` (and fcConfirmed, and every group's): Forecast รวม, without Waiting and ไม่ได้งาน (statusSums, whose sums by
    *  status are in `byStatus`); `actual` is what came in, whatever the status */

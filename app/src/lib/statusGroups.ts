@@ -4,7 +4,7 @@
  * contact first) and ไม่ได้งาน. A status picked in the boxes leaves its rows alone. Pure (no engine, no DOM).
  */
 import { ST_APART, ST_WORD, type CustSt } from './custStatus';
-import { callDue, custStatus, payerDeal, waitOf, type Deal, type SalesState } from './sales';
+import { callDue, custStatus, payerDeal, waitOf, withActIndex, type Deal, type SalesState } from './sales';
 import { rowDeals, type JRow } from './joint';
 
 export interface StGroup {
@@ -30,7 +30,8 @@ function byDay(s: SalesState, rows: JRow[], today: string): JRow[] {
 
 /** `jr`: the rows by หมวด (lib/joint jointRows) of the deals shown; `pick`: the status the boxes leave (the deals are its
  *  own already). */
-export function statusGroups(s: SalesState, jr: { secs: string[]; rows: Map<string, JRow[]> }, today: string, pick?: CustSt): StGroup[] {
+export const statusGroups = (s: SalesState, jr: { secs: string[]; rows: Map<string, JRow[]> }, today: string, pick?: CustSt): StGroup[] => withActIndex(s, () => groupsOf(s, jr, today, pick));
+function groupsOf(s: SalesState, jr: { secs: string[]; rows: Map<string, JRow[]> }, today: string, pick?: CustSt): StGroup[] {
   const all = jr.secs.flatMap((x) => jr.rows.get(x)!), st = new Map(all.map((r) => [r, custStatus(s, main(r), today)]));
   const apart = (k: 'wait' | 'lost', rows: JRow[]): StGroup[] => (rows.length ? [{ key: keyOf(k), st: k, name: ST_WORD[k], rows: k === 'wait' ? byDay(s, rows, today) : rows }] : []);
   // (a company that withdrew from a quotation still talked about is ไม่ได้งาน by itself: under that pick its quotation is there)
@@ -60,10 +61,10 @@ export function pastCut(g: StGroup, id: string): boolean {
  *  a Waiting customer was put off to has come), and Waiting without a day to come (`noDay`). */
 export function groupCalls(s: SalesState, rows: JRow[], today: string): { late: number; day: number; noDay: number } {
   const n = { late: 0, day: 0, noDay: 0 };
-  for (const d of rowDeals(rows)) {
+  withActIndex(s, () => rowDeals(rows).forEach((d) => {
     const c = callDue(s, d, today), w = waitOf(s, d, today);
     if (c) n[c.why]++;
     if (w && (w.state === 'none' || w.state === 'used')) n.noDay++;
-  }
+  }));
   return n;
 }
