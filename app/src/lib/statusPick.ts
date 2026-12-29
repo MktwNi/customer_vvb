@@ -6,10 +6,14 @@
 import { addMonths, nextWork } from './format';
 import { CONTACT_STEP } from './steps';
 import { STATUS_KEY, ST_APART, ST_WORD, markRec, sameStep, type CustSt, type StUndo } from './custStatus';
-import { DEAL_STAGE, QUOTE_STAGE, custStatus, dealResult, stepOf, type Deal, type DealStep, type SalesState } from './sales';
+import { DEAL_STAGE, QUOTE_STAGE, custStatus, dealResult, jointOf, stepOf, type Deal, type DealStep, type SalesState } from './sales';
 
 /** One step record a pick changes: as it was, as it will be (null: none). */
 export type StRec = StUndo['rec'][number];
+
+/** Has a company of this joint quotation said YES by itself. Its own word stands while nothing is said of the whole
+ *  (custStatus), so what is said of the whole then has to be written down. False for any other job. */
+export const companySaidYes = (s: SalesState, d: Deal) => !!s.jqt?.[d.id] && !!jointOf(s, d)?.members.some((x) => dealResult(s, x.deal) === 'YES');
 
 /**
  * The step records a pick changes, so that the steps and the status never disagree:
@@ -18,7 +22,8 @@ export type StRec = StUndo['rec'][number];
  * - Waiting: the mark, with the day to contact again (`day`, '' none yet) and what it waits for (`why`);
  * - ได้งาน / ไม่ได้งาน: the result at CLOSE, dated today.
  * The first three take back a YES / NO; a free note at CLOSE stays. The same status again changes nothing, but for a
- * Waiting customer's day and reason. `d` is the row whose status it is (a joint quotation's payer: payerDeal).
+ * Waiting customer's day and reason. `d` is the row whose status it is (a joint quotation's payer: payerDeal): the pick
+ * is of every company in it, so where one had said YES by itself (`yes`) กำลังพูดคุย and เสนอราคาแล้ว are marked too.
  */
 export function pickWrites(s: SalesState, d: Deal, to: CustSt, today: string, o: { day?: string; why?: string } = {}): { from: CustSt; rec: StRec[] } {
   const id = d.id, from = custStatus(s, d, today), next = new Map<string, DealStep | null>();
@@ -31,9 +36,10 @@ export function pickWrites(s: SalesState, d: Deal, to: CustSt, today: string, o:
     const steps = { ...s.steps };
     next.forEach((_, k) => delete steps[`${id}/${k}`]);
     const bare = custStatus({ ...s, steps }, d, today);
+    const yes = companySaidYes(s, d);
     if (to === 'talk' && bare === 'new') next.set(CONTACT_STEP, { d: today, n: '' });
-    if (to === 'talk' && bare === 'quoted') next.set(STATUS_KEY, markRec({ st: 'talk', day: today, why: '' }));
     if (to === 'quoted' && bare !== 'quoted') next.set(QUOTE_STAGE, { d: today, n: stepOf(s, id, QUOTE_STAGE).n });
+    if (to !== 'wait' && (yes || (to === 'talk' && bare === 'quoted'))) next.set(STATUS_KEY, markRec({ st: to === 'talk' ? 'talk' : 'quoted', day: today, why: '' }));
   }
   const at = (k: string) => {
     const x = s.steps[`${id}/${k}`];

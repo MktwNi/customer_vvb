@@ -34,6 +34,29 @@ describe('what a pick writes', () => {
     expect(go(S, 'lost')).toEqual({ from: 'won', rec: { 'CLOSED DEAL': { d: T, n: 'NO' } }, then: 'lost', says: 'จะบันทึกผลการขายเป็น NO วันนี้' });
     expect(go(state({ 'a/CLOSED DEAL': { d: '2026-12-10', n: 'Waiting List' } }), 'wait', { day: '2027-01-04', why: 'รองบ' }).rec).toEqual({ [STATUS_KEY]: wait });
   });
+  it('a joint quotation one of whose companies had said YES by itself: the pick is marked, so that it is of every company', () => {
+    const joint = (steps: SalesState['steps']): SalesState => ({
+      ...state(steps), deals: { a: deal('a'), m: deal('m'), n: deal('n') },
+      jqt: { a: { title: 'ร่วม', at: '1', by: 'me' } }, jqm: { 'a/m': { share: null, pct: null, at: '1', by: 'me' }, 'a/n': { share: null, pct: null, at: '2', by: 'me' } },
+    });
+    const YES = { d: '2026-12-10', n: 'YES' }, sent = { 'a/QUOTATION': { d: '2026-12-01', n: '' } };
+    const every = (S: SalesState, to: 'talk' | 'quoted' | 'wait' | 'won' | 'lost') => {
+      const { rec } = pickWrites(S, S.deals.a, to, T, { day: '2027-01-04', why: 'รองบ' }), then = afterPick(S, 'a', rec);
+      return [Object.fromEntries(rec.map((r) => [r.k, r.now])), ['a', 'm', 'n'].map((id) => custStatus(then, then.deals[id], T))];
+    };
+    const won = joint({ ...sent, 'a/CLOSED DEAL': YES, 'm/CLOSED DEAL': YES, 'n/CLOSED DEAL': YES });
+    const mark = (st: 'talk' | 'quoted') => markRec({ st, day: T, why: '' });
+    expect(every(won, 'talk')).toEqual([{ 'CLOSED DEAL': null, [STATUS_KEY]: mark('talk') }, ['talk', 'talk', 'talk']]);
+    expect(every(won, 'quoted')).toEqual([{ 'CLOSED DEAL': null, [STATUS_KEY]: mark('quoted') }, ['quoted', 'quoted', 'quoted']]);
+    expect(every(won, 'wait')).toEqual([{ 'CLOSED DEAL': null, [STATUS_KEY]: wait }, ['wait', 'wait', 'wait']]);
+    expect(every(won, 'lost')).toEqual([{ 'CLOSED DEAL': { d: T, n: 'NO' } }, ['lost', 'lost', 'lost']]);
+    // no quotation recorded on it: talking needs the word all the same, and a quotation is dated today
+    const bare = joint({ 'a/CLOSED DEAL': YES, 'm/CLOSED DEAL': YES });
+    expect(every(bare, 'talk')).toEqual([{ 'CLOSED DEAL': null, [STATUS_KEY]: mark('talk') }, ['talk', 'talk', 'talk']]);
+    expect(every(bare, 'quoted')).toEqual([{ 'CLOSED DEAL': null, QUOTATION: { d: T, n: '' }, [STATUS_KEY]: mark('quoted') }, ['quoted', 'quoted', 'quoted']]);
+    // none of them had: nothing to mark
+    expect(every(joint({ ...sent, 'a/CLOSED DEAL': YES }), 'quoted')).toEqual([{ 'CLOSED DEAL': null }, ['quoted', 'quoted', 'quoted']]);
+  });
   it("the same status again writes nothing, but for a Waiting customer's day and reason", () => {
     expect(go(state({ 'a/CLOSED DEAL': { d: '2026-12-10', n: 'YES' } }), 'won').rec).toEqual({});
     expect(go(state({ 'a/CONTACT': { d: T, n: '' } }), 'talk').rec).toEqual({});

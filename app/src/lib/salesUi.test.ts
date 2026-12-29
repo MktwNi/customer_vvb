@@ -108,8 +108,10 @@ describe('deal status words (dot + word + one grey line)', () => {
     const wait = (day: string) => ({ 'x/QUOTATION': { d: '2026-09-05', n: '' }, 'x/@STATUS': { d: day, n: 'WAITING: รองบ' } });
     expect(w(wait('2027-01-04'))).toEqual(['warn', 'Waiting', 'ติดต่อใหม่ 4 ม.ค.', false]);
     expect(w(wait('2028-03-01'))).toEqual(['warn', 'Waiting', 'ติดต่อใหม่ มี.ค. 2571', false]);
-    expect(w(wait('2026-10-08'))).toEqual(['warn', 'Waiting', 'ถึงวันติดต่อแล้ว', false]);
+    expect(w(wait('2026-10-08'))).toEqual(['warn', 'Waiting', 'ถึงวันติดต่อ', false]);
     expect(w(wait(''))).toEqual(['warn', 'Waiting', 'ยังไม่ใส่วันติดต่อ', false]);
+    // contacted since the day that was set: another is wanted
+    expect(w({ ...wait('2026-10-02'), 'x/CONTACT': { d: '2026-10-05', n: '' } })).toEqual(['warn', 'Waiting', 'ยังไม่ใส่วันใหม่', false]);
     expect(w(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 })).toEqual(['ok', 'ได้งาน', 'รับแล้ว 1/2 งวด', false]);
     // no plan: a single PAY; recorded, it is paid when no amount says less came in
     expect(w({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toEqual(['ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
@@ -127,6 +129,15 @@ describe('deal status words (dot + word + one grey line)', () => {
     d.jobStatus = 'closed';
     d.closedDate = '2026-10-02';
     expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', word: 'ไม่ได้งาน', sub: 'ปิดงานแล้ว 2 ต.ค.', ready: false });
+    // closed without an answer: nobody wrote that it was lost
+    S.steps['x/CLOSED DEAL'] = { d: '2026-10-01', n: 'รอ' };
+    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', word: 'ปิดงาน' });
+    // a company closed with its payer's NO has that answer
+    S.deals.h = { ...d, id: 'h' };
+    S.jqt = { h: { title: 'ร่วม', at: '1', by: '' } };
+    S.jqm = { 'h/x': { share: null, pct: null, at: '1', by: '' } };
+    S.steps['h/CLOSED DEAL'] = { d: '2026-10-01', n: 'NO' };
+    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', word: 'ไม่ได้งาน' });
   });
 });
 

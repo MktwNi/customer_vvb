@@ -621,15 +621,17 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
     wait('w2', 'บริษัท ซ จำกัด', 'หมิว', '2026-10-15');
     wait('w3', 'บริษัท ฌ จำกัด', 'หมิว', '2026-12-01'); // too far ahead
     wait('w4', 'บริษัท ญ จำกัด', 'หมิว', ''); // no day yet
+    wait('w5', 'บริษัท ฎ จำกัด', 'หมิว', '2026-10-12'); // today: in the words of every other page
     const g = bellItems(x).groups.find((y) => y.kind === 'recon')!;
     expect(g.rows.map((r) => [r.key, r.right, r.count])).toEqual([
       ['r:k2', { text: 'เลยกำหนด 10 วัน', chip: 'warn' }, true],
       ['w:w1', { text: 'เลยกำหนด 7 วัน', chip: 'warn' }, true],
       ['r:k1', { text: 'ถึงกำหนดวันนี้', chip: 'warn' }, true],
+      ['w:w5', { text: 'ถึงวันติดต่อ', chip: 'warn' }, true],
       ['w:w2', { text: 'อีก 3 วัน' }, false],
       ['r:k3', { text: 'อีก 5 วัน' }, false],
     ]);
-    expect(g.n).toBe(3);
+    expect(g.n).toBe(4);
     expect(g.rows[1].sub).toBe(`งานปี 2569 | Waiting | ติดต่อใหม่ ${dmTh('2026-10-05')} | รองบปีหน้า | เอก`);
     expect(g.rows[1].go).toEqual({ deal: 'w1' });
     // contacted since its day: it needs a new one, the bell is quiet

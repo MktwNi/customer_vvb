@@ -46,10 +46,10 @@ describe('the status at the head of a job', () => {
   });
   it('says of a Waiting customer when, and what for', () => {
     expect(head({ ...LONG_AGO, ...wait('2027-03-29', 'รองบประมาณปีหน้า') })).toEqual({ word: 'Waiting', press: true, lines: ['ติดต่อใหม่ 29 มี.ค.', 'รองบประมาณปีหน้า'] });
-    expect(head({ ...LONG_AGO, ...wait('2026-12-28', 'รอผู้บริหาร') }).lines).toEqual(['! ถึงวันติดต่อแล้ว | 28 ธ.ค.', 'รอผู้บริหาร']);
+    expect(head({ ...LONG_AGO, ...wait('2026-12-28', 'รอผู้บริหาร') }).lines).toEqual(['! ถึงวันติดต่อ | 28 ธ.ค.', 'รอผู้บริหาร']);
     expect(head({ ...LONG_AGO, ...wait() }).lines).toEqual(['ยังไม่ใส่วันติดต่อ']);
     // (contacted since the day that was set, and long ago again: both are to be done)
-    expect(head({ CONTACT: { d: '2026-12-01', n: 'โทรแล้ว' }, ...wait('2026-11-20') }).lines).toEqual(['! ไม่ได้ติดต่อ 28 วัน', 'ยังไม่ใส่วันติดต่อ']);
+    expect(head({ CONTACT: { d: '2026-12-01', n: 'โทรแล้ว' }, ...wait('2026-11-20') }).lines).toEqual(['! ไม่ได้ติดต่อ 28 วัน', 'ยังไม่ใส่วันใหม่']);
   });
   it('says how much of a win is paid', () => {
     expect(head({ ...TALKED, ...YES })).toEqual({ word: 'ได้งาน', press: true, lines: ['รอชำระเงิน'] });

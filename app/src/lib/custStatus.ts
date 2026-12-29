@@ -9,8 +9,9 @@
  * day is shown beside the total, never inside it, and a lost job's is not counted.
  *
  * A status is read from what is recorded (lib/sales.ts custStatus): the result at CLOSE, a quotation, a contact. Only
- * two things nobody can read from the steps are kept, in one mark per job: it is Waiting (until which day, and what it
- * waits for), or it is back to talking though a quotation went out. The mark is a step record under a name no stage has
+ * what nobody can read from the steps is kept, in one mark per job: it is Waiting (until which day, and what it waits
+ * for); it is back to talking though a quotation went out; or, on a joint quotation, it is all still being talked about
+ * or quoted though one of its companies had said YES by itself. The mark is a step record under a name no stage has
  * (`dstep/<deal>/@STATUS`: `d` the day, `n` the word), so it syncs, merges and goes with its job as the steps do, and a
  * browser on an older build passes it by.
  *
@@ -50,24 +51,25 @@ export const ST_KIND: Record<CustSt, 'neutral' | 'info' | 'ok' | 'warn' | 'close
 export const STATUS_KEY = '@STATUS';
 /** The longest "รออะไรอยู่". */
 export const WHY_MAX = 200;
-/** What a person said about the status: Waiting (`day` to contact again, '' none; `why` what it waits for), or back to
- *  talking since `day`. */
-export interface StMark { st: 'wait' | 'talk'; day: string; why: string }
+/** What a person said about the status: Waiting (`day` to contact again, '' none; `why` what it waits for), back to
+ *  talking since `day`, or, of a joint quotation, เสนอราคาแล้ว for all of it since `day`. */
+export interface StMark { st: 'wait' | 'talk' | 'quoted'; day: string; why: string }
 
-const WAITING = 'WAITING', TALKING = 'TALKING';
+const WAITING = 'WAITING', TALKING = 'TALKING', QUOTED = 'QUOTED';
 const oneLine = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, WHY_MAX);
 
 /** The mark a record holds; null for none, or for a text this app did not write. */
 export function markOf(rec: { d: string; n: string } | undefined): StMark | null {
   const n = (rec?.n || '').trim();
   if (n === TALKING) return { st: 'talk', day: rec!.d, why: '' };
+  if (n === QUOTED) return { st: 'quoted', day: rec!.d, why: '' };
   if (n === WAITING || n.startsWith(WAITING + ':')) return { st: 'wait', day: rec!.d, why: oneLine(n.slice(WAITING.length + 1)) };
   return null;
 }
 /** The record a mark is written as. */
 export function markRec(m: StMark): { d: string; n: string } {
   const why = m.st === 'wait' ? oneLine(m.why) : '';
-  return { d: m.day, n: m.st === 'talk' ? TALKING : why ? `${WAITING}: ${why}` : WAITING };
+  return { d: m.day, n: m.st === 'talk' ? TALKING : m.st === 'quoted' ? QUOTED : why ? `${WAITING}: ${why}` : WAITING };
 }
 
 /** Do two step records say the same (null = no record). */

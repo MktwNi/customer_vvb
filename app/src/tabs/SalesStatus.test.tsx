@@ -257,7 +257,7 @@ describe('on a phone', () => {
   });
   it('says under the word of a card when a waiting customer is to be contacted', () => {
     const h = phone(tracker(EVERY)), st = (id: string) => words(/<span class="cst-card">([\s\S]*?<\/button>)(<small[\s\S]*?<\/small>)?/.exec(card(h, id))?.[0] || '');
-    expect([st('ahead'), st('due'), st('noday'), st('talk')]).toEqual(['Waiting ถึง 29 มี.ค.', 'Waiting ถึงวันติดต่อแล้ว', 'Waiting ยังไม่ใส่วันติดต่อ', 'กำลังพูดคุย']);
+    expect([st('ahead'), st('due'), st('noday'), st('talk')]).toEqual(['Waiting ถึง 29 มี.ค.', 'Waiting ถึงวันติดต่อ', 'Waiting ยังไม่ใส่วันติดต่อ', 'กำลังพูดคุย']);
   });
   it('has nothing to press on the word for an account that only reads', () => {
     expect(phone(tracker(EVERY), {}, READS)).not.toContain('data-cst');

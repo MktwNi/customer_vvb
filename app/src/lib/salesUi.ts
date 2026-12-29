@@ -2,7 +2,7 @@
 import { TH_M, addDays, daysBetween, dmTh, fmtN, localDay, todayISO } from './format';
 import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
-  DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, NO_WAIT_DAY, overdueDays, payState, quoteSent, stepOf, waitOf,
+  DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, noWaitDay, overdueDays, payState, quoteSent, statusWord, stepOf, waitOf,
   type CallDue, type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
@@ -206,13 +206,14 @@ export const callWord = (c: CallDue) => (c.why === 'day' ? 'ถึงวัน�
 /** Why, for its tooltip. */
 export const callWhy = (c: CallDue) => (c.why === 'late' ? 'ไม่ได้ติดต่อเกิน 14 วัน' : c.n ? `เลยวันที่ตั้งไว้ว่าจะติดต่อใหม่มา ${fmtN(c.n)} วัน` : 'วันนี้เป็นวันที่ตั้งไว้ว่าจะติดต่อใหม่');
 /** A deal's status (row, phone card, panel): one of the six (custStatus) with its mark, one grey line under it, and
- *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). */
+ *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). `word` says the
+ *  status, and two things the six have no word for: "ได้งาน | รับครบ" (won and paid), "ปิดงาน" (closed without an answer:
+ *  statusWord). */
 export interface StatusView { st: CustSt; kind: StatusKind; word: string; sub: string; ready: boolean }
 export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps): StatusView {
   const st = custStatus(s, d, today), ready = d.jobStatus === 'open' && closeReady(s, d, today, t);
   const v = (sub: string, word = ST_WORD[st]): StatusView => ({ st, kind: ST_KIND[st], word, sub, ready });
-  // (closed without a result: nobody wrote that it was lost, so the word does not say it either)
-  if (d.jobStatus === 'closed') return v('ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''), st === 'won' || dealResult(s, d) === 'NO' ? ST_WORD[st] : 'ปิดงาน');
+  if (d.jobStatus === 'closed') return v('ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''), statusWord(s, d, today));
   if (st === 'won') {
     const ps = payState(s, d, today, t);
     // a joint quotation's member is paid through it: the payer's progress, said so
@@ -229,7 +230,7 @@ export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps)
   if (st === 'lost') return v(ready || jointRole(s, d) !== 'member' ? 'พร้อมปิดงาน' : 'ปิดพร้อมใบเสนอราคาร่วม');
   if (st === 'new') return v(d.at ? 'เพิ่มเมื่อ ' + dmTh(localDay(d.at)) : '');
   const w = waitOf(s, d, today);
-  if (w) return v(w.state === 'ahead' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : w.state === 'due' ? 'ถึงวันติดต่อแล้ว' : NO_WAIT_DAY);
+  if (w) return v(w.state === 'ahead' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : w.state === 'due' ? 'ถึงวันติดต่อ' : noWaitDay(w));
   // a note at CLOSE says more than the stage reached
   const last = lastStage(s, d, today, t);
   return v(dealResult(s, d) === 'WAIT' ? stepOf(s, d.id, DEAL_STAGE).n.trim() : last ? 'ล่าสุด ' + last : '');

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { dmTh } from './format';
-import { filterRows, hasPlan, jobTag, openJob, ownerChoices, planRows, planSrc, rowsOf, srcCounts, unplanned, type PlanCo, type PlanIn } from './planList';
+import { filterRows, hasPlan, jobTag, openJob, ownerChoices, planRows, planSrc, rowsOf, rowWarns, srcCounts, unplanned, type PlanCo, type PlanIn } from './planList';
 import { emptySales, newDeal, type Deal, type PayLine, type SalesState } from './sales';
 import { markRec, STATUS_KEY } from './custStatus';
 import type { StageKey, Task } from './types';
@@ -314,6 +314,9 @@ describe('a customer Waiting for a day', () => {
     // (that it has come is the row's own word: "ถึงวันติดต่อ")
     expect(tag('c20')).toBe(`Sales Tracker | Waiting ติดต่อใหม่ ${dmTh(T)}`.replace(/ (?=\d)/g, '\u00a0'));
     expect(tag('c40')).toBe('Sales Tracker | Waiting ยังไม่ใส่วันติดต่อ');
+    // one contacted since its day wants another
+    s.steps['past/CONTACT'] = { d: '2026-10-06', n: '' };
+    expect(jobTag(planRows(input({ sales: s })).find((r) => r.key === 'c30')!.jobs)).toBe('Sales Tracker | Waiting ยังไม่ใส่วันใหม่');
     // a day ahead is its plan; one whose day has come, or that has none, still needs an appointment
     expect(rows.filter(hasPlan).map((r) => r.key)).toEqual(['c10']);
   });
@@ -325,6 +328,16 @@ describe('a customer Waiting for a day', () => {
     s.steps['b/CONTACT'] = { d: '2026-10-20', n: '' };
     const rows = planRows(input({ sales: s, tasks: [task('t10', 10, '2026-10-14')] }));
     expect(rows.map((r) => [r.key, r.late, r.when, r.due])).toEqual([['c10', false, '2026-10-14', false], ['c20', false, '2026-10-20', false]]);
+  });
+
+  it('is one of the reasons a row gives, the most pressing first', () => {
+    const s = emptySales();
+    waiting(s, 'a', 10, '2026-10-05');
+    deal(s, 'b', { gid: 10 });
+    const of = (tasks: Task[]) => rowWarns(planRows(input({ sales: s, tasks }))[0], T);
+    expect(of([])).toEqual(['ไม่ได้ติดต่อ 41 วัน', 'ถึงวันติดต่อ']);
+    expect(of([task('t10', 10, '2026-10-01')])).toEqual(['นัดเกินกำหนด', 'ไม่ได้ติดต่อ 41 วัน', 'ถึงวันติดต่อ']);
+    expect(of([task('t10', 10, '2026-10-14')])).toEqual([]);
   });
 
   it('comes back when its day does, whatever year its job is of (the day is often in the next one)', () => {

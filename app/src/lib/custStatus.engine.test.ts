@@ -110,7 +110,8 @@ describe('what a pick records', () => {
   it('กำลังพูดคุย and เสนอราคาแล้ว on a job with nothing: the step itself, dated today', () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข');
     expect(st(e, a)).toBe('new');
-    expect(e.setCustStatus(a, 'talk')).toMatchObject({ id: a, from: 'new', to: 'talk', rec: [{ k: 'CONTACT', was: null, now: { d: T, n: '' } }] });
+    // (the result and the mark, which decide a status, are always in it: "เลิกทำ" asks whether they stand as the pick left them)
+    expect(e.setCustStatus(a, 'talk')).toEqual({ id: a, from: 'new', to: 'talk', rec: [{ k: 'CONTACT', was: null, now: { d: T, n: '' } }, { k: 'CLOSED DEAL', was: null, now: null }, { k: STATUS_KEY, was: null, now: null }] });
     expect([st(e, a), steps(e, a)]).toEqual(['talk', { CONTACT: { d: T, n: '' } }]);
     e.setCustStatus(b, 'quoted');
     expect([st(e, b), steps(e, b)]).toEqual(['quoted', { QUOTATION: { d: T, n: '' } }]);
@@ -153,9 +154,14 @@ describe('what a pick records', () => {
     e.setCustStatus(a, 'talk');
     expect(steps(e, a)[STATUS_KEY]).toEqual({ d: T, n: 'TALKING' });
     expect(st(e, a)).toBe('talk');
-    // its note corrected: still the old quotation
+    // its note corrected, or the day it had gone out: still the old quotation
     e.setStep(a, 'QUOTATION', { d: stepOf(e.sales, a, 'QUOTATION').d, n: 'แก้คำผิด' });
     expect(st(e, a)).toBe('talk');
+    const c = job(e, 'ค');
+    e.setStep(c, 'QUOTATION', { d: '2026-12-01', n: '' });
+    e.setCustStatus(c, 'talk');
+    e.setStep(c, 'QUOTATION', { d: '2026-12-05', n: '' });
+    expect(st(e, c)).toBe('talk');
     await quote(e, a); // sent again, the same day
     expect([st(e, a), steps(e, a)[STATUS_KEY]]).toEqual(['quoted', undefined]);
     // the step dated by hand does the same
@@ -184,14 +190,39 @@ describe('what a pick records', () => {
     e.setStep(a, 'CLOSED DEAL', { d: T, n: 'YES' });
     expect(st(e, a)).toBe('won');
   });
-  it("a closed job, a joint quotation's company and a job that is gone have no status to pick", () => {
-    const e = solo(), a = job(e, 'ก'), h = job(e, 'ผู้จ่าย'), m = job(e, 'บริษัทร่วม');
-    e.updateDeal(a, { jobStatus: 'closed' });
+  /** A payer's row and one company of its joint quotation. */
+  const joint = (e: GccEngine) => {
+    const h = job(e, 'ผู้จ่าย'), m = job(e, 'บริษัทร่วม');
     e.sales.jqt = { [h]: { title: 'ร่วม', at: '1', by: '' } };
     e.sales.jqm = { [`${h}/${m}`]: { share: null, pct: null, at: '1', by: '' } };
+    return { h, m };
+  };
+  it("a closed job, a joint quotation's company and a job that is gone have no status to pick", () => {
+    const e = solo(), a = job(e, 'ก'), { h, m } = joint(e);
+    e.updateDeal(a, { jobStatus: 'closed' });
     expect([a, m, 'nope'].map((id) => e.setCustStatus(id, 'talk'))).toEqual([null, null, null]);
+    expect([a, m, 'nope'].map((id) => e.pickResult(id, 'won'))).toEqual([null, null, null]);
+    expect([steps(e, a), steps(e, m)]).toEqual([{}, {}]);
     expect(e.setCustStatus(h, 'wait', { day: '2027-01-04' })).not.toBeNull();
     expect([st(e, h), st(e, m)]).toEqual(['wait', 'wait']);
+  });
+  it('the result it has already keeps its day', () => {
+    const e = solo(), a = job(e);
+    e.setStep(a, 'CLOSED DEAL', { d: '2026-12-20', n: 'YES' });
+    expect(e.pickResult(a, 'won')).toBeNull();
+    expect(steps(e, a)).toEqual({ 'CLOSED DEAL': { d: '2026-12-20', n: 'YES' } });
+  });
+  it('a joint quotation won before, of whose companies each has its YES: talked about again, then quoted again, all of it', async () => {
+    const e = solo(), { h, m } = joint(e);
+    e.setStep(m, 'CLOSED DEAL', { d: '2026-12-20', n: 'YES' });
+    e.setStep(h, 'CLOSED DEAL', { d: '2026-12-20', n: 'YES' });
+    expect([st(e, h), st(e, m)]).toEqual(['won', 'won']);
+    e.setCustStatus(h, 'talk');
+    expect([st(e, h), st(e, m)]).toEqual(['talk', 'talk']);
+    await quote(e, h);
+    expect([st(e, h), st(e, m)]).toEqual(['quoted', 'quoted']);
+    // the company's own record was never touched
+    expect(steps(e, m)).toEqual({ 'CLOSED DEAL': { d: '2026-12-20', n: 'YES' } });
   });
 });
 
@@ -234,6 +265,16 @@ describe('เลิกทำ', () => {
     expect(e.undoCustStatus(u)).toBe(false);
     expect(waitOf(e.sales, e.sales.deals[a], T)?.day).toBe('2027-03-01');
   });
+  it("nor when a result or a mark that the pick had not touched was recorded since: it would not go back to what it says", () => {
+    const e = solo(), a = job(e, 'ก'), b = job(e, 'ข');
+    const u = e.setCustStatus(a, 'wait', { day: '2027-01-04' })!;
+    e.setStep(a, 'CLOSED DEAL', { d: T, n: 'YES' });
+    const w = e.pickResult(b, 'lost')!;
+    e.sales.steps[`${b}/${STATUS_KEY}`] = { d: '2027-01-04', n: 'WAITING' }; // (a teammate's, pulled meanwhile)
+    const was = [steps(e, a), steps(e, b)];
+    expect([e.undoCustStatus(u), e.undoCustStatus(w)]).toEqual([false, false]);
+    expect([steps(e, a), steps(e, b)]).toEqual(was);
+  });
 });
 
 describe("the company's stage in แผนติดต่อ", () => {
@@ -258,6 +299,13 @@ describe("the company's stage in แผนติดต่อ", () => {
     e.setCustStatus(b, 'talk');
     expect(e.crm.stages[c.id]).toBe('won');
   });
+  it('and เลิกทำ of the first win leaves it so', () => {
+    const e = solo(), c = co(e), a = e.addDeal({ gid: c.id, year: '2569', section: 'TGO', service: ['CFO'] })!.id, b = e.addDeal({ gid: c.id, year: '2570', section: 'TGO', service: ['CFP'] })!.id;
+    const u = e.pickResult(a, 'won')!;
+    e.setStep(b, 'CLOSED DEAL', { d: T, n: 'YES' });
+    expect(e.undoCustStatus(u)).toBe(true);
+    expect([st(e, a), e.crm.stages[c.id]]).toEqual(['new', 'won']);
+  });
 });
 
 describe('with the team', () => {
@@ -271,8 +319,11 @@ describe('with the team', () => {
     expect(V.setCustStatus(a, 'talk')).toBeNull();
     await settle(V, L);
     expect(st(L, a)).toBe('wait');
-    // the stage list of the team is not touched by it
+    // the stage list of the team is not touched by it, and nobody can name a stage or an installment so
+    L.setSalesList('stages', [...L.sales.cfg.stages, STATUS_KEY]);
     expect(L.sales.cfg.stages).not.toContain(STATUS_KEY);
+    L.setPlan(a, [{ stage: STATUS_KEY, amt: 100 }] as Parameters<GccEngine['setPlan']>[1]);
+    expect(L.sales.pays).toEqual({});
     L.deleteDeal(a);
     await settle(L, A);
     expect(Object.keys(A.sales.steps).filter((k) => k.startsWith(a))).toEqual([]);
@@ -309,6 +360,13 @@ describe('the CSV and the search', () => {
     expect(head.slice(-3)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'รออะไรอยู่']);
     e.setCustStatus(a, 'quoted');
     expect(['สถานะ', 'ติดต่อใหม่', 'รออะไรอยู่'].map((k) => cell(e.salesCsv([e.sales.deals[a]]), k))).toEqual(['เสนอราคาแล้ว', '', '']);
+  });
+  it('a job closed without an answer is ปิดงาน in both columns, with no space after it when no day was set', () => {
+    const e = solo(), a = job(e, 'ก'), b = job(e, 'ข'), c = job(e, 'ค');
+    e.setStep(b, 'CLOSED DEAL', { d: T, n: 'NO' });
+    for (const [id, closedDate] of [[a, T], [b, T], [c, '2026-12-28']]) e.updateDeal(id, { jobStatus: 'closed', closedDate });
+    e.sales.deals[a] = { ...e.sales.deals[a], closedDate: '' }; // (from a file that had none)
+    expect([a, b, c].map((id) => ['สถานะงาน', 'สถานะ'].map((k) => cell(e.salesCsv([e.sales.deals[id]]), k)))).toEqual([['ปิดงาน', 'ปิดงาน'], ['ปิดงาน ' + T, 'ไม่ได้งาน'], ['ปิดงาน 2026-12-28', 'ปิดงาน']]);
   });
   it('finds a customer by what it waits for', () => {
     const e = solo(), a = job(e, 'ก');

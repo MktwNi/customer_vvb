@@ -2,14 +2,14 @@
  * แผนติดต่อ's "รายชื่อที่ต้องติดต่อ" (tabs/Plan.tsx): the team's real work, never a registry list. Its rows are
  * the companies the team follows (crm.watch, "ติดตาม") and the open Sales Tracker jobs of the tracker's year
  * (not closed, not lost, not won-and-paid; a joint quotation's header is not a customer, its member companies
- * are), one row per company: a company followed and in the tracker, or with two jobs, is one row. A job whose
+ * are; and of any year one Waiting whose day has come), one row per company: a company followed and in the tracker, or with two jobs, is one row. A job whose
  * client is not linked to a company in the register (deal.gid null, or a company no longer there) is a row of
  * its own, one per client name; an appointment needs a company id, so it is opened in the tracker instead.
  * Pure functions over the engine's state, so they are unit-tested. No DOM.
  */
-import { addDays } from './format';
+import { addDays, fmtN } from './format';
 import { norm } from './core';
-import { NO_WAIT_DAY, OVERDUE_DAYS, dealResult, jointRole, overdueDays, payDone, waitOf, type Deal, type SalesState } from './sales';
+import { OVERDUE_DAYS, dealResult, jointRole, noWaitDay, overdueDays, payDone, waitOf, type Deal, type SalesState } from './sales';
 import { nextStepView, waitDay, type NextStepView } from './salesUi';
 import { ST_WORD } from './custStatus';
 import type { StageKey, Task } from './types';
@@ -84,7 +84,7 @@ const waitDue = (s: SalesState, d: Deal, today: string) => d.jobStatus !== 'clos
 function jobOf(s: SalesState, d: Deal, today: string): PlanJob {
   const next = nextStepView(s, d, today), w = waitOf(s, d, today), booked = next.kind === 'planned' ? next.date : '';
   // (a call booked ahead says when, whatever the status)
-  const tag = w && !booked ? `${ST_WORD.wait} ${w.state === 'ahead' || w.state === 'due' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : NO_WAIT_DAY}` : '';
+  const tag = w && !booked ? `${ST_WORD.wait} ${w.state === 'ahead' || w.state === 'due' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : noWaitDay(w)}` : '';
   if (w && w.state !== 'used') {
     const due = w.state === 'due' && !booked, day = w.state === 'due' && booked ? '' : w.day;
     return { deal: d, next, when: [booked, day].filter(Boolean).sort()[0] || '', late: due && w.day < today, idle: null, ahead: w.state === 'ahead', due, tag };
@@ -166,6 +166,10 @@ export function planRows<C extends PlanCo>(x: PlanIn<C>): PlanRow<C>[] {
       a.key.localeCompare(b.key),
   );
 }
+
+/** Why a row is to be acted on now, in words, the most pressing first: the row shows that one, its tooltip all of them. */
+export const rowWarns = (r: Pick<PlanRow, 'task' | 'idle' | 'due'>, today: string): string[] =>
+  [r.task && r.task.date < today ? 'นัดเกินกำหนด' : '', r.idle != null ? `ไม่ได้ติดต่อ ${fmtN(r.idle)} วัน` : '', r.due ? 'ถึงวันติดต่อ' : ''].filter(Boolean);
 
 /** The rows of one source. */
 export const rowsOf = <R extends Pick<PlanRow, 'watch' | 'jobs'>>(rows: readonly R[], src: PlanSrc): R[] =>

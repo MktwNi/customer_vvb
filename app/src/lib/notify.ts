@@ -759,13 +759,13 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
       .filter(({ d, date }) => date && date <= until && (team || sameName(d.resp, me)))
       .sort((a, b) => a.date.localeCompare(b.date) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
     add('recon', soon.map(({ d, date, why }) => {
-      const due = date <= today;
+      const due = date <= today, word = why == null ? 'ถึงกำหนดวันนี้' : 'ถึงวันติดต่อ';
       return {
         key: (why == null ? 'r:' : 'w:') + d.id,
         kind: 'recon',
         title: bellName(S, d),
         sub: [`งานปี ${d.year}`, why == null ? '' : ST_WORD.wait, 'ติดต่อใหม่ ' + dmTh(date), short(why || ''), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
-        right: due ? { text: date === today ? 'ถึงกำหนดวันนี้' : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
+        right: due ? { text: date === today ? word : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
         count: due,
         go: { deal: d.id },
       } as BellRow;

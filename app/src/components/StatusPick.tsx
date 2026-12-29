@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useApp } from '../state';
 import { fmtN, isoTh, todayISO } from '../lib/format';
-import { NO_WAIT_DAY, callDue, closeReady, custStatus, dealMoney, fmtMoney, jointRole, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
+import { callDue, closeReady, custStatus, dealMoney, fmtMoney, jointRole, noWaitDay, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
 import { ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type CustSt } from '../lib/custStatus';
 import { afterPick, moveSays, pickSays, pickWrites, waitChips } from '../lib/statusPick';
 import { jobName, statusView, waitDay, type StatusView } from '../lib/salesUi';
@@ -28,8 +28,8 @@ function sideOf(sv: StatusView, w: WaitView | null, today: string, look: Look): 
   if (look === 'head') return null;
   const card = look === 'card';
   if (w?.state === 'ahead') return { text: `ถึง\u00a0${waitDay(w.day, today)}` };
-  if (w?.state === 'due') return card ? { text: 'ถึงวันติดต่อแล้ว', bad: true } : null;
-  if (w) return { text: card ? NO_WAIT_DAY : 'ยังไม่ใส่วัน' };
+  if (w?.state === 'due') return card ? { text: 'ถึงวันติดต่อ', bad: true } : null;
+  if (w) return { text: card || w.state === 'used' ? noWaitDay(w) : 'ยังไม่ใส่วัน' };
   const pay = card && sv.st === 'won' ? (sv.ready ? 'รับครบแล้ว' : sv.sub) : '';
   return pay ? { text: pay } : null;
 }
@@ -80,8 +80,8 @@ export function StatusWord({ d, ro, look = 'row', t, sv: known }: { d: Deal; ro:
 export function StatusHead({ d, ro, rest, keep }: { d: Deal; ro: boolean; rest: ReactNode; keep?: boolean }) {
   const { engine: e } = useApp();
   const S = e.sales, today = todayISO(), sv = statusView(S, d, today), w = waitOf(S, d, today), c = callDue(S, d, today);
-  const now = w?.state === 'due' ? `ถึงวันติดต่อแล้ว | ${waitDay(w.day, today)}` : c && `ไม่ได้ติดต่อ ${fmtN(c.n)} วัน`;
-  const next = w && w.state !== 'due' && (w.state === 'ahead' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : NO_WAIT_DAY);
+  const now = w?.state === 'due' ? `ถึงวันติดต่อ | ${waitDay(w.day, today)}` : c && `ไม่ได้ติดต่อ ${fmtN(c.n)} วัน`;
+  const next = w && w.state !== 'due' && (w.state === 'ahead' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : noWaitDay(w));
   const paid = d.jobStatus === 'open' && sv.st === 'won' && (sv.ready ? 'รับครบแล้ว' : sv.sub);
   return (
     <>

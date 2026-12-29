@@ -9,7 +9,7 @@ import { beYear, fmtMoney, jobServices, type Deal, type LineView } from '../lib/
 import { shortName } from '../lib/salesUi';
 import { ccVars, custKey, dealKey } from '../lib/custColor';
 import { activeCust, cellDots, cellLabel, cellLines, chipName, monthCustomers, onlyCust } from '../lib/planCal';
-import { filterRows, jobTag, openJob, ownerChoices, planRows, planSrc, rowsOf, srcCounts, unplanned, type PlanRow, type PlanSrc } from '../lib/planList';
+import { filterRows, jobTag, openJob, ownerChoices, planRows, planSrc, rowsOf, rowWarns, srcCounts, unplanned, type PlanRow, type PlanSrc } from '../lib/planList';
 import { NO_TYPES, SVC_TYPES, activeType, custTypes, dealTypes, filterTypes, mainType, monthTypes, onlyType, svcType, typeCounts, typeSel, typeVars, typesOf, type CustTypes, type SvcTypeId } from '../lib/svcType';
 import type { Company, LogEntry, StageKey, Task } from '../lib/types';
 import { PageHead, Segmented } from '../components/ui';
@@ -541,7 +541,7 @@ export function Plan() {
             const ot = r.task;
             const off = offers.get(r.key);
             // what is late, in words (the order already puts it first; the deal panel's words for a job)
-            const warn = ot && ot.date < today ? 'นัดเกินกำหนด' : r.idle != null ? `ไม่ได้ติดต่อ ${fmtN(r.idle)} วัน` : r.due ? 'ถึงวันติดต่อ' : '';
+            const warns = rowWarns(r, today);
             const meta = [c ? D.prov[c.prov] : j && j.deal.section ? 'หมวด ' + j.deal.section : '', r.owner].filter(Boolean).join(' | ');
             const openDeal = () => j && set({ deal: j.deal.id });
             return (
@@ -594,7 +594,7 @@ export function Plan() {
                         const w = [...r.jobs.map((x) => x.deal), ...(c ? Object.values(e.sales.deals).filter((d) => d.gid === c.id) : [])].find((d) => missingN(e.wonDocsOf(d)) > 0);
                         return w ? <MissBadge d={w} /> : null;
                       })()}
-                      {warn && <span className="pl-warn">{warn}</span>}
+                      {warns.length > 0 && <span className="pl-warn" title={warns.length > 1 ? warns.join(' | ') : undefined}>{warns[0]}</span>}
                       {meta && <span className="pl-meta">{meta}</span>}
                     </span>
                   </div>

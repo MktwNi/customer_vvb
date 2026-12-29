@@ -500,7 +500,7 @@ function useHeadCheck(S: SalesState, g: JointGroup) {
  *  payer's status says more. */
 function HeadState({ S, g, ro, compact }: { S: SalesState; g: JointGroup; ro: boolean; compact?: boolean }) {
   const ck = useHeadCheck(S, g), h = g.head, today = todayISO(), w = waitOf(S, h, today), sv = statusView(S, h, today);
-  const due = !compact && w?.state === 'due' && <small className="bad">ถึงวันติดต่อแล้ว</small>;
+  const due = !compact && w?.state === 'due' && <small className="bad">ถึงวันติดต่อ</small>;
   const check = ck && <small className="jq-ck" title={ck.cv.rec ? checkedLine(ck.cv.rec) : ck.cv.stale ? 'แก้หลังตรวจ' : ck.short}><QtCheckLine doc={ck.doc} v={ck.cv} bare /></small>;
   return (
     <span className="jq-st">
