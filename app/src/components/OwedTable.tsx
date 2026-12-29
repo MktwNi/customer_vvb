@@ -160,7 +160,7 @@ export function OwedTable({ S, rows: every, year, onYear, today }: { S: SalesSta
       )}
       {rows.length > SHOW && <button type="button" className="lnk csx-more" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'แสดงน้อยลง' : `แสดงทั้งหมด ${fmtN(rows.length)} งาน`}</button>}
       {/* (what is counted: a job still without its YES owes nothing yet, the first thing looked for when one is missing; and how
-           much of it closed jobs owe, which ค้างรับ of the open jobs in the line under the cards leaves out) */}
+           much of it closed jobs owe, which ค้างรับ in the Sales Tracker, of the open jobs alone, leaves out) */}
       <div className="cf-foot">
         <Bits><span>นับเฉพาะงานที่ได้งานแล้ว (YES) <span className="ow-w">{'รวมงานที่ปิดแล้ว' + (K.closed > 0 ? ` ${m0(K.closed)} บาท` : '')}</span></span>{'ยอดตามเอกสาร รวม VAT'}{rows.length > 0 && !narrow && 'กดแถวเพื่อเปิดงาน'}</Bits>
       </div>

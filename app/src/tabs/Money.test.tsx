@@ -216,7 +216,7 @@ describe('ค้างรับรายลูกค้า', () => {
     }
     expect(words(card(page(tracker({ a: HALF }), Y70)))).toMatch(/นับเฉพาะงานที่ได้งานแล้ว \(YES\) รวมงานที่ปิดแล้ว \| ยอดตามเอกสาร รวม VAT \| กดแถวเพื่อเปิดงาน$/);
   });
-  it('says how much of it closed jobs owe, so its sum can be held against the line under the cards', () => {
+  it('says how much of it closed jobs owe, so its sum can be held against ค้างรับ in the Sales Tracker', () => {
     const h = page(tracker({ a: SOON, shut: { p: { forecast: 8000, jobStatus: 'closed', closedDate: '2026-12-01' } } }));
     expect(words(card(h))).toContain('รวม 58,000 บาท จาก 2 งาน');
     expect(words(card(h))).toContain('นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว 8,000 บาท | ยอดตามเอกสาร');
@@ -375,20 +375,5 @@ describe('ค้างรับรายลูกค้า, one month of it (own
     const h = page(s(), FEB, true);
     expect(head(h)).toBe('ค้างรับรายลูกค้า | กุมภาพันธ์ 2570 รวม 75,000 บาท จาก 2 งาน เดือนที่ครบกำหนด กุมภาพันธ์ 2570');
     expect(words(card(h))).toContain('Company A 70,000 Partner | งานปี 2569 รับแล้ว 0 จาก 90,000 ค้างทั้งหมด 90,000 ครบกำหนด 5 ก.พ. 2570 | งวด 2/3 | 30,000 รอชำระ | อีก 38 วัน ครบกำหนด 25 ก.พ. 2570 | งวด 3/3 | 40,000');
-  });
-});
-
-describe('the line under the cards', () => {
-  const line = (h: string) => words(/<p class="cf-recon">[\s\S]*?<\/p>/.exec(h)![0]);
-  it('says what else the undated card holds: closed jobs still owing, money received with no date', () => {
-    const open: Job = { p: { forecast: 200000 } }, shut: Job = { p: { forecast: 48880, jobStatus: 'closed', closedDate: '2026-12-01' } }, nodate: Job = { p: { forecast: 50000, actual: 50000 } };
-    const said = 'ค้างรับของงานปี 2569 ทั้งหมด 200,000 บาท แบ่งเป็น ในปีนี้ 0 | ยังไม่กำหนดวันรับ 200,000';
-    expect(line(page(tracker({ open })))).toBe(said);
-    expect(line(page(tracker({ open, shut })))).toBe(said + ' | การ์ดยังไม่กำหนดวันรับรวม งานปิดแล้วที่ยังค้าง 48,880 ด้วย');
-    expect(line(page(tracker({ open, shut, nodate })))).toBe(said + ' | การ์ดยังไม่กำหนดวันรับรวม งานปิดแล้วที่ยังค้าง 48,880 และ เงินที่รับแล้วแต่ไม่มีวันที่ 50,000 ด้วย');
-  });
-  it('and, as before, what else the card of the year holds', () => {
-    const h = page(tracker({ a: HALF, shut: { p: { jobStatus: 'closed', closedDate: '2026-12-01', forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2026-12-20' } } } }));
-    expect(line(h)).toBe('ค้างรับของงานปี 2569 ทั้งหมด 50,000 บาท แบ่งเป็น ในปีนี้ 0 | ปี 2570 50,000 | การ์ดค้างรับในปีนี้รวม งานปิดแล้วที่ยังค้าง 9,000 ด้วย');
   });
 });

@@ -3,7 +3,7 @@
    deal panel's chip per received line and its confirm. The app's tokens and classes only (.cf-card,
    .cf-list, .seg, .chip, .ckb, .btn, .lnk, .dlg); the chips are the quotation check's (neutral / info, never
    red, amber or green); a band name is an .sl-sec-name band (600 there). */
-.mc-card{scroll-margin-top:16px}
+.mc-card{scroll-margin-top:calc(var(--sticky-top) + 16px)}
 .mc-tools-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mc-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px;border-top:1px solid var(--divider);border-bottom:1px solid var(--divider)}
 .mc-fig{padding:14px 20px 14px 0;display:flex;flex-direction:column;gap:2px;min-width:0}

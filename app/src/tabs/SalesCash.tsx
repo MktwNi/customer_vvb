@@ -1,9 +1,9 @@
-import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { dmTh, fmtN } from '../lib/format';
 import {
-  beOf, cashKpis, cashLines, cashRecon, cashYear, filterDeals, fmtMoney, normSalesFilter, quarterOf,
-  type CashKpis, type CashLine, type CashRecon as Recon, type CashYear, type DateBasis, type Deal, type SalesFilter, type SalesState,
+  beOf, cashKpis, cashLines, cashYear, filterDeals, fmtMoney, normSalesFilter, quarterOf,
+  type CashKpis, type CashLine, type CashYear, type DateBasis, type Deal, type SalesFilter, type SalesState,
 } from '../lib/sales';
 import { rangeTh, type Range } from '../lib/dateRange';
 import { shortName, trackerFields, liveCount } from '../lib/salesUi';
@@ -12,6 +12,7 @@ import { useMedia } from '../components/Sidebar';
 import { Kpi } from '../components/ui';
 import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
+import { CashCards } from '../components/CashCards';
 import { CashChart, CashKey } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
 import { OwedTable } from '../components/OwedTable';
@@ -23,58 +24,33 @@ import { viewCashLines } from '../lib/joint';
 import { Check, Pop, Radio } from '../components/Pop';
 import { Chevron } from '../components/StageTrack';
 // job expenses in the money views (money out, for those who see them; lib/expenseMoney.ts)
-import { ExpCheck, ExpKpiRow, ExpYearCheck, SideSeg, seesExp, waitingOut } from '../components/ExpCash';
+import { ExpCheck, ExpYearCheck, SideSeg, seesExp, waitingOut } from '../components/ExpCash';
 import { bothCsvRows, expCheckRows, expChkRows, expCsvRows, expKpis, expLines, expPageKeep, expView, expYear, type CashFlow, type ExpYear } from '../lib/expenseMoney';
 import { isWaiting, yearCheck } from '../lib/payCheck';
 import type { OutXl } from '../components/MonthCheck';
 import { cashCsv } from '../lib/cashUi';
 import { downloadBlob, todayISO } from '../lib/format';
 
-type Show = UIState['slCashShow'];
 const m0 = (n: number) => fmtMoney(Math.round(n)) || '0';
 
-// ------------------------------------------------------------------ the cards and the line under them
+// ------------------------------------------------------------------ the table's cards in the lens "เงินเข้าตามปี"
 
 /**
- * A card that is a button and holds a link of its own (ค้างรับในปีนี้ with its late figure): a link cannot
- * sit inside a button, so the button covers the card from behind and the link sits above it (cashflow.css
- * .cf-kpi-st). Same look as ui.tsx Kpi.
+ * The cards over the table of the Sales Tracker in the lens "เงินเข้าตามปี": the year's money (hero), received, owed in
+ * the year (late in red, due this month), and the year's undated money. With a ช่วงเวลา (`range`) they count the range's
+ * money and say so (cashCardWords). `onLate`: the late figure is a link. (Cashflow's own: components/CashCards.tsx.)
  */
-function KpiWithLink({ label, value, zero, foot, onClick, pressed, title }: { label: string; value: string; zero?: boolean; foot: ReactNode; onClick: () => void; pressed?: boolean; title: string }) {
-  return (
-    <div className="kpi hv cf-kpi-st">
-      <button type="button" className="cf-kpi-hit" onClick={onClick} aria-pressed={pressed} title={title} aria-label={`${label} ${value} บาท | ${title}`} />
-      <span className="kpi-l">{label}</span>
-      <span className={'kpi-v' + (zero ? ' zero' : '')}>{value}<small>บาท</small></span>
-      <span className="kpi-f">{foot}</span>
-    </div>
-  );
-}
-
-/**
- * The four Cashflow cards of a year (the tab, and the table in the lens "เงินเข้าตามปี"): the year's money
- * (hero), received, owed in the year (late in red, due this month), and the year's undated money. In the
- * lens with a ช่วงเวลา (`range`) the cards count the range's money and say so (cashCardWords).
- * `onShow`: the cards are buttons that narrow the list below to that money; the late figure is a link.
- */
-export function CashKpiRow({ K, year, range, show, onShow, onLate, checked }: { K: CashKpis; year: string; range?: { basis: DateBasis; r: Range } | null; show?: Show; onShow?: (s: Show) => void; onLate?: () => void; /** the month check: the year's received lines accounting has checked ("บัญชีตรวจแล้ว 6") */ checked?: number }) {
+export function CashKpiRow({ K, year, range, onLate }: { K: CashKpis; year: string; range?: { basis: DateBasis; r: Range } | null; onLate: () => void }) {
   const W = cashCardWords(year, range);
   const fromOther = K.n > 0 && K.ownN === 0 ? Object.keys(K.from).sort() : [];
   const pct = K.total ? Math.round((K.got / K.total) * 100) : 0;
-  const pick = (s: Show) => (onShow ? () => onShow(show === s ? '' : s) : undefined);
-  const late = K.late > 0 && (onLate || onShow) ? (
-    <button type="button" className="lnk sl-kpi-link" onClick={onLate || (() => onShow!(show === 'late' ? '' : 'late'))} title="ดูเฉพาะงวดที่เลยกำหนด">
-      เลยกำหนด <b>{m0(K.late)}</b>
-    </button>
-  ) : K.late > 0 ? <span className="t-bad">เลยกำหนด {m0(K.late)}</span> : null;
   const owedFoot =
     K.late > 0 || K.dueMonthN > 0 ? (
       <span className="sl-kpi-two">
-        {late || <span>ไม่มีงวดเลยกำหนด</span>}
+        {K.late > 0 ? <button type="button" className="lnk sl-kpi-link" onClick={onLate} title="ดูเฉพาะงวดที่เลยกำหนด">เลยกำหนด <b>{m0(K.late)}</b></button> : <span>ไม่มีงวดเลยกำหนด</span>}
         {K.dueMonthN > 0 && <span>ถึงกำหนดเดือนนี้ {m0(K.dueMonth)}</span>}
       </span>
     ) : K.owedN ? `${fmtN(K.owedN)} งวด | ครบกำหนด ${dayTh(K.firstDue)}${K.owedN > 1 ? ' เป็นงวดแรก' : ''}` : `ไม่มียอดค้าง${W.scope}`;
-  const owedTitle = 'ดูเฉพาะงวดที่ยังไม่ได้รับ';
   return (
     <div className="kpis sl-kpis">
       <Kpi
@@ -89,46 +65,11 @@ export function CashKpiRow({ K, year, range, show, onShow, onLate, checked }: { 
           : `ยังไม่มีงวดเงิน${W.scope}`
         }
       />
-      <Kpi label="รับแล้ว" value={m0(K.got)} unit="บาท" zero={!K.got} onClick={pick('got')} pressed={onShow ? show === 'got' : undefined} title={onShow ? 'ดูเฉพาะรายการที่รับแล้ว' : undefined}
-        foot={K.gotN ? `${fmtN(K.gotN)} รายการ | ${checked != null ? `บัญชีตรวจแล้ว ${fmtN(checked)}` : `ล่าสุด ${dmTh(K.lastGot)}`}` : `ยังไม่มีเงินเข้า${W.scope}`} />
-      {onShow && K.owed && late ? (
-        // the card narrows the list to what is owed, its late figure to what is late
-        <KpiWithLink label={W.owed} value={m0(K.owed)} foot={owedFoot} onClick={pick('owed')!} pressed={show === 'owed'} title={owedTitle} />
-      ) : (
-        <Kpi label={W.owed} value={m0(K.owed)} unit="บาท" zero={!K.owed} onClick={K.owed && !late ? pick('owed') : undefined} pressed={onShow && K.owed && !late ? show === 'owed' : undefined} title={onShow && K.owed && !late ? owedTitle : undefined} foot={owedFoot} />
-      )}
-      <Kpi label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} unit="บาท" zero={!K.undated} onClick={K.undated ? pick('undated') : undefined} pressed={onShow && K.undated ? show === 'undated' : undefined} title={onShow && K.undated ? 'ดูเฉพาะเงินที่ยังไม่มีวันรับ' : undefined}
+      <Kpi label="รับแล้ว" value={m0(K.got)} unit="บาท" zero={!K.got} foot={K.gotN ? `${fmtN(K.gotN)} รายการ | ล่าสุด ${dmTh(K.lastGot)}` : `ยังไม่มีเงินเข้า${W.scope}`} />
+      <Kpi label={W.owed} value={m0(K.owed)} unit="บาท" zero={!K.owed} foot={owedFoot} />
+      <Kpi label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} unit="บาท" zero={!K.undated}
         foot={K.undatedDeals ? `งานปี ${year} | ${fmtN(K.undatedDeals)} งาน | ${W.undated}` : `งานปี ${year} ยังไม่มี`} />
     </div>
-  );
-}
-
-/** The line that ties the cards to today's KPI ค้างรับ (sales.ts cashRecon): the money still owed on the
- *  year's open jobs, split by where it falls; the other years are links to them. */
-function ReconLine({ R, K, year, own, goYear }: { R: Recon; K: CashKpis; year: string; own: boolean; goYear: (y: string) => void }) {
-  const yearLink = (y: string, text = 'ปี ' + y) => <button type="button" className="lnk" onClick={() => goYear(y)}>{text}</button>;
-  const from = Object.keys(K.from).sort();
-  // (what two of the cards hold beside the open jobs' money, so each figure on the page can be held against the next)
-  const extra: [card: string, holds: ReactNode[]][] = [
-    ['ค้างรับในปีนี้', [R.closedIn ? <>งานปิดแล้วที่ยังค้าง <b>{m0(R.closedIn)}</b></> : null, R.otherIn ? <>งวดจากงานปีอื่น <b>{m0(R.otherIn)}</b></> : null].filter(Boolean)],
-    ['ยังไม่กำหนดวันรับ', [R.closedUndated ? <>งานปิดแล้วที่ยังค้าง <b>{m0(R.closedUndated)}</b></> : null, R.gotUndated ? <>เงินที่รับแล้วแต่ไม่มีวันที่ <b>{m0(R.gotUndated)}</b></> : null].filter(Boolean)],
-  ];
-  return (
-    <p className="cf-recon">
-      {R.open ? (
-        <>
-          ค้างรับของงานปี {year} ทั้งหมด <b>{m0(R.open)}</b> บาท แบ่งเป็น ในปีนี้ <b>{m0(R.inYear)}</b>
-          {R.byYear.map((y) => <Fragment key={y.year}> | {yearLink(y.year)} <b>{m0(y.amt)}</b></Fragment>)}
-          {R.undated > 0 && <> | ยังไม่กำหนดวันรับ <b>{m0(R.undated)}</b></>}
-        </>
-      ) : own ? (
-        <>งานปี {year} ที่ยังเปิดไม่มียอดค้างรับ</>
-      ) : (
-        <>ปี {year} ยังไม่มีงานของปีนี้</>
-      )}
-      {from.length > 0 && !R.open && <> | เงินในปีนี้มาจากงวดของ {from.map((y, i) => <Fragment key={y}>{i ? ' และ ' : ''}{yearLink(y, 'งานปี ' + y)} {fmtN(K.from[y])} งาน</Fragment>)}</>}
-      {(R.open > 0 || own) && extra.map(([card, holds]) => holds.length > 0 && <Fragment key={card}> | การ์ด{card}รวม{holds.map((x, i) => <Fragment key={i}>{i ? ' และ' : ''} {x}</Fragment>)} ด้วย</Fragment>)}
-    </p>
   );
 }
 
@@ -142,9 +83,9 @@ const toCashF = (F: SalesFilter): UIState['slCashF'] => {
 
 /**
  * The Sales Tracker's Cashflow tab (cash impl-note §4): each installment in the year it is received or
- * due, whatever the deal's year. The cards (buttons that narrow the list below), the line tying them to
- * the KPI ค้างรับ, the filter row (it narrows the deals the money comes from), the chart by month or
- * quarter (a bar opens its month below), the month check for accounting (the year's money a month at a
+ * due, whatever the deal's year. The cards at the top (they narrow the list below; components/
+ * CashCards.tsx), the filter row (it narrows the deals the money comes from), who still owes (components/
+ * OwedTable.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
  * time, or the whole year with the undated bucket after it; components/MonthCheck.tsx), the year table
  * "สรุปรายเดือน", and the CSV.
  */
@@ -159,7 +100,9 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   // a ผู้รับผิดชอบ / SOURCE / REFERRAL filter counts a joint quotation by the parts of its companies listed,
   // as สรุปผู้บริหาร and the KPIs do (lib/joint viewCashLines)
   const lines = viewCashLines(S, F, today, deals);
-  const Y = cashYear(lines, year), K = cashKpis(Y, year, today), R = cashRecon(lines, year);
+  const Y = cashYear(lines, year), K = cashKpis(Y, year, today);
+  // who still owes, of every year (lib/owed.ts)
+  const owes = owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F));
   const own = Object.values(S.deals).some((d) => d.year === year);
   const mode = ui.slCashMode, show = ui.slCashShow;
   const key = JSON.stringify(ui.slCashF);
@@ -169,6 +112,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const filterWords = fields.filter((f) => value[f.key]?.v.length).map((f) => sentence(f, value[f.key]!)).join(' | ') || 'ผู้รับผิดชอบ ทุกคน';
   const up = (p: Partial<SalesFilter>) => set({ slCashF: toCashF({ ...F, ...p }) });
   const goYear = (y: string) => set({ slYear: y, slCashShow: '' });
+  const toList = () => requestAnimationFrame(() => document.getElementById('mc-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
 
   // the month check under the chart (lib/payCheck.ts): every deal's lines (a check whose line is gone is an
   // orphan only when no deal holds it); the card and the table show the year through this page's filters,
@@ -214,18 +158,20 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
 
   return (
     <>
-      <CashKpiRow K={K} year={year} show={show} onShow={(s) => set({ slCashShow: s, slChkSide: 'in' })} checked={sumRows(rows).ok} />
-      <ReconLine R={R} K={K} year={year} own={own} goYear={goYear} />
-      {XK && (
-        <ExpKpiRow
-          K={XK}
-          year={year}
-          onOpen={(f) => {
-            set({ slChkSide: 'out', slXchkF: f, slChkM: 'y', slCashShow: '' });
-            requestAnimationFrame(() => document.getElementById('mc-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
-          }}
-        />
-      )}
+      <CashCards
+        K={K}
+        Y={Y}
+        owed={owes.flatMap((r) => r.lines)}
+        X={XK}
+        year={year}
+        today={today}
+        own={own}
+        checked={sumRows(rows).ok}
+        show={show}
+        onShow={(s) => (set({ slCashShow: s, slChkSide: 'in' }), s && toList())}
+        onOut={(f) => (set({ slChkSide: 'out', slXchkF: f, slChkM: 'y', slCashShow: '' }), toList())}
+        goYear={goYear}
+      />
       <div className="cf-tools">
         <FilterBar
           fields={fields}
@@ -237,7 +183,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           liveCount={(k, d) => liveCount(S, F, k, d, '', today)}
         />
       </div>
-      <OwedTable S={S} rows={owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F))} year={year} onYear={goYear} today={today} />
+      <OwedTable S={S} rows={owes} year={year} onYear={goYear} today={today} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
