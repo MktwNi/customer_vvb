@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   PLAN_FIELDS, attachPreview, attachStage, closeReady, countedAt, dealMoney, dealSteps, dueOf, emptySales, filterDeals, hasPlan, isExtraPay, isPayStage, kindForStage, lastContactInfo, lineView, newDeal, overdueDays,
-  moneyHidden, payDue, payStageFor, payStages, payState, planCsv, planLines, planOf, quickMatch, receivables, salesStats, setMoneyHidden, splitAmounts, stageDocs, stageTh, stageTrack,
+  moneyHidden, payDue, payStageFor, payStages, payState, planCsv, planLines, planOf, quickMatch, receivables, resplitPlan, salesStats, setMoneyHidden, splitAmounts, stageDocs, stageTh, stageTrack,
   targetForStage, toPay, trackerStatus, whtRate, wonDate, type DealDoc, type PayLine, type SalesState,
 } from './sales';
 import { applyRow, isLocalOnly, keyOf, localRecords, noEffects, rebaseOp, type SharedState } from './teamSync';
@@ -51,6 +51,23 @@ describe('the installment record (dpay/<deal>/<stage>)', () => {
     expect(splitAmounts(1000.5, [1, 1])).toEqual([500, 500.5]);
     expect(splitAmounts(90, [0, 0, 0])).toEqual([30, 30, 30]); // no shares given: equal
     expect(splitAmounts(90, [])).toEqual([]);
+  });
+
+  it('split anew by the shares once the Forecast is another: an installment paid in part keeps what it was planned at (GPT P6-06)', () => {
+    const plan = (forecast: number | null, pay1: Partial<PayLine>, pay2: Partial<PayLine> = {}, more: Record<string, Partial<PayLine>> = {}) => {
+      const { s, d } = mk({ steps: YES, forecast, pays: { PAY1: { amt: 50000, pct: 50, note: 'มัดจำ', ...pay1 }, PAY2: { amt: 50000, pct: 50, due: '2026-12-01', ...pay2 }, ...more } });
+      return resplitPlan(planOf(s, d, TODAY)!);
+    };
+    const amts = (x: ReturnType<typeof plan>) => x?.map((l) => l.amt) ?? null;
+    // 10,000 is still owed at the first: the second gets what the first was not planned to bring
+    expect(amts(plan(120000, { rcv: '2026-09-01', got: 40000 }))).toEqual([50000, 70000]);
+    expect(plan(120000, { rcv: '2026-09-01', got: 40000 })![1]).toEqual({ stage: 'PAY2', amt: 70000, pct: 50, due: '2026-12-01', rel: null, how: 'transfer', howT: '', note: '' });
+    // more came in at the first than planned: that is not asked for again
+    expect(amts(plan(120000, { rcv: '2026-09-01', got: 60000 }))).toEqual([50000, 60000]);
+    expect(amts(plan(120000, {}))).toEqual([60000, 60000]);
+    expect(amts(plan(130000, { rcv: '2026-09-01', got: 50000 }, { pct: 20 }, { PAY3: { amt: 10000, pct: 30 } }))).toEqual([50000, 32000, 48000]);
+    // nothing to offer: it adds up, no Forecast, a share nobody typed, all of it received, nothing left to split, or split so already
+    expect([plan(100000, {}), plan(null, {}), plan(120000, {}, { pct: null }), plan(120000, { rcv: '2026-09-01', got: 50000 }, { rcv: '2026-09-01', got: 50000 }), plan(40000, { rcv: '2026-09-01', got: 40000 }), plan(120000, { rcv: '2026-09-01', got: 60000 }, { amt: 60000 })]).toEqual([null, null, null, null, null, null]);
   });
 
   it('the due date: typed wins; else days after the win; nothing before the win', () => {

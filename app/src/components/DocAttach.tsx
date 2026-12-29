@@ -11,7 +11,8 @@ import { DOC_ACCEPT, DOC_MAX_BYTES, docMime } from '../lib/teamFiles';
 import { DateField } from './ui';
 import { useSalesActs } from './SalesToast';
 import { ProgressLine } from './ProgressLine';
-import { askPay } from './PayChk';
+import { unsaid } from '../lib/payCheck';
+import { askPay, payGuardHits } from './PayChk';
 
 /** Browsers show PDF and common images in a tab; anything else (HEIC from an iPhone) is downloaded. */
 export const SHOWABLE = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/;
@@ -54,10 +55,10 @@ const OCR = 'อ่านจากภาพของเอกสาร…';
  * a note are small links; money that may be counted already is one sentence with a word tag and the safe
  * choice made. The plan is worked out again before saving: if the deal changed meanwhile (a sync, a
  * teammate), the new plan shows and nothing is saved on that click. `entry`: the button pressed;
- * `file`: picked or dropped; `late`: a payment accounting checked that saving changes is asked about first
- * (components/AttachProvider).
+ * `file`: picked or dropped; `said`: what the question before it was picked told of: anything else saving does to money
+ * accounting checked, or to a closed month, is asked about first (components/AttachProvider).
  */
-export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { deal: Deal; entry: AttachEntry; file: File; late?: boolean; onClose: () => void }) {
+export function DocAttach({ deal: d0, entry, file: file0, said = [], onClose }: { deal: Deal; entry: AttachEntry; file: File; said?: string[]; onClose: () => void }) {
   const { engine: e, set } = useApp();
   useEngineVersion();
   const acts = useSalesActs();
@@ -153,7 +154,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
   };
 
   const readInfo = { facts, name: file.name || 'เอกสาร', size: file.size };
-  const plan: AttachPlan = attachPlan(e.sales, d, entry, readInfo, choice, today, e.canDeal('edit.pay', d));
+  const plan: AttachPlan = attachPlan(e.sales, d, entry, readInfo, choice, today, e.canDeal('edit.pay', d), e.canDeal('edit.deal', d));
   const reading = !!prog;
   // the scan question stays while its number is typed (S2)
   const scan = !reading && !bad && (plan.scan || scanUi);
@@ -187,7 +188,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
     const now = e.sales.deals[d.id];
     if (!now) return onClose();
     // worked out again on the deal as it is now: a change (a sync, a teammate) shows instead of saving
-    const p = attachPlan(e.sales, now, entry, readInfo, c, today, e.canDeal('edit.pay', now));
+    const p = attachPlan(e.sales, now, entry, readInfo, c, today, e.canDeal('edit.pay', now), e.canDeal('edit.deal', now));
     if (!over && p.key !== shown.current) {
       // seen now: the next click saves what is on the screen
       shown.current = p.key;
@@ -195,7 +196,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
       return;
     }
     if (p.primaryOff && !over) return;
-    if (late && p.next && asked !== p.key) {
+    if (p.next && asked !== p.key && unsaid(payGuardHits(e, { d: now, after: p.next }), said)) {
       const st = p.save?.stage;
       return askPay(e, { d: now, after: p.next, kind: 'attach', title: 'แนบเอกสาร' + (st ? ' ' + stepCode(e.sales, now, st, today) : ''), verb: 'แนบเอกสาร', run: () => save(over, p.key) });
     }
@@ -219,8 +220,8 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
       if (p.full && p.fullStage) e.setPayFull(d.id, p.fullStage, true);
       // the note typed here is the step's note (as the document's own note would be)
       const n = note.trim();
-      // (any step's record: QUOTATION, a single PAY, PAY3 of a plan of three)
-      if (n && doc.stage && stageOk(e.sales, d, doc.stage)) e.setStep(d.id, doc.stage, { d: stepOf(e.sales, d.id, doc.stage).d || today, n });
+      // (any step's record: QUOTATION, a single PAY, PAY3 of a plan of three; while the dialog has the box for it)
+      if (n && p.links.note && doc.stage && stageOk(e.sales, d, doc.stage)) e.setStep(d.id, doc.stage, { d: stepOf(e.sales, d.id, doc.stage).d || today, n });
       onClose();
       if (entry.at !== 'other') entry.onSaved?.({ doc, docFig: p.save!.amount, kept: p.kept });
       const dd = e.sales.deals[d.id];
@@ -247,6 +248,15 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
     pickTile(plan.tiles[j]);
     requestAnimationFrame(() => box.querySelectorAll<HTMLButtonElement>('[role=radio]')[j]?.focus());
   };
+  // the figures of the file to choose from; and "short by the tax withheld" turned down, which stands by itself where there are
+  // none to open (a scan, a copy of a document counted already)
+  const canAlt = !scan && plan.links.other && plan.figures.length > 0;
+  const notWht = plan.whtShort && (
+    <label className="oa-chk">
+      <input type="checkbox" checked={!!choice.notWht} onChange={(ev) => pick({ notWht: ev.target.checked })} />
+      <span>ยังค้าง {fmtMoney(plan.whtShort.short)} บาท (ไม่ใช่หัก ณ ที่จ่าย)</span>
+    </label>
+  );
   // "รวมเป็นงวดเดียว" changes the plan: offered to an account that may change it
   const canPlan = e.canDeal('edit.pay', d);
   const isImg = docMime(file).startsWith('image/') && !/hei[cf]/.test(docMime(file)); // browsers can't show HEIC
@@ -349,7 +359,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
                       inputMode="decimal"
                       placeholder="เช่น 60,000"
                       value={manual}
-                      aria-invalid={!!manual.trim() && parseAmount(manual) == null}
+                      aria-invalid={!!manual.trim() && !parseAmount(manual)}
                       onChange={(ev) => {
                         setManual(ev.target.value);
                         const v = parseAmount(ev.target.value);
@@ -375,7 +385,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
             ) : (
               <div className="oa-amt">
                 <span className="oa-amt-l">{plan.amountLabel}</span>
-                <span className="oa-amt-v">{fmtMoney(open)}<small>บาท</small></span>
+                <span className={'oa-amt-v' + (open == null ? ' none' : '')}>{open == null ? 'ยังไม่ใส่ยอด' : <>{fmtMoney(open)}<small>บาท</small></>}</span>
                 {plan.reason && <span className="oa-why"><Nw t={plan.reason} /></span>}
                 {/* (the figures are listed in "ใช้ยอดอื่น" while it is open) */}
                 {plan.figs.length > 0 && !alt && (
@@ -393,12 +403,12 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
             )}
             {!scan && (plan.links.other || plan.links.type || plan.links.note) && (
               <div className="oa-links">
-                {plan.links.other && plan.figures.length > 0 && <button type="button" className="lnk" aria-expanded={alt} onClick={() => setAlt(!alt)}>ใช้ยอดอื่น</button>}
+                {canAlt && <button type="button" className="lnk" aria-expanded={alt} onClick={() => setAlt(!alt)}>ใช้ยอดอื่น</button>}
                 {plan.links.type && <button type="button" className="lnk" aria-expanded={type} onClick={() => setType(!type)}>เปลี่ยนประเภท</button>}
                 {plan.links.note && <button type="button" className="lnk" aria-expanded={noteOpen} onClick={() => setNoteOpen(!noteOpen)}>เพิ่มโน้ต</button>}
               </div>
             )}
-            {alt && !scan && plan.links.other && plan.figures.length > 0 && (
+            {alt && canAlt && (
               <div className="oa-alt" role="radiogroup" aria-label="ยอดที่นับ">
                 <span className="oa-alt-h">ใช้ยอดอื่นจากเอกสารนี้<button type="button" className="lnk" aria-label="ซ่อนยอดอื่น" onClick={() => setAlt(false)}>ซ่อน</button></span>
                 {plan.figures.map((x) => {
@@ -428,12 +438,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
                     onKeyDown={enter}
                   />
                 </label>
-                {plan.whtShort && (
-                  <label className="oa-chk">
-                    <input type="checkbox" checked={!!choice.notWht} onChange={(ev) => pick({ notWht: ev.target.checked })} />
-                    <span>ยังค้าง {fmtMoney(plan.whtShort.short)} บาท (ไม่ใช่หัก ณ ที่จ่าย)</span>
-                  </label>
-                )}
+                {notWht}
               </div>
             )}
             {type && plan.links.type && (
@@ -456,6 +461,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
                 <input className="fld" value={note} maxLength={3000} placeholder={plan.mode === 'quote' ? 'เช่น ส่งใบเสนอราคาทางอีเมลแล้ว' : 'เช่น ลูกค้าโอนเข้าบัญชีแล้ว'} onChange={(ev) => setNote(ev.target.value)} onKeyDown={enter} />
               </label>
             )}
+            {!canAlt && notWht}
             {plan.after && (
               <div className={'oa-box after' + (plan.overTag ? ' warn' : '')}>
                 <p>

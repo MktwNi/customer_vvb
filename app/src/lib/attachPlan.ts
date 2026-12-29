@@ -17,9 +17,9 @@ import { netOf, proposedAmount } from './docAmount';
 import type { DocFacts } from './docExtract';
 import { jointNo } from './joint';
 import { attachRevision, qtDay, qtView } from './quotes';
-import { daysWords, handOf } from './receipts';
+import { daysWords, handNear, handOf } from './receipts';
 import {
-  QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, owedNoPlan, payState, planOf, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
+  QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsMark, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, nearestDoc, noPayWords, owedNoPlan, payState, planOf, restFits, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
   type AttachInfo, type CountGuard, type CountMode, type Deal, type DealDoc, type DealStep, type DocKind, type DocTarget, type HandPart, type LineView, type PayHow, type PayLine, type PlanInput, type PlanView, type SalesState,
 } from './sales';
 import { shortName } from './salesUi';
@@ -49,7 +49,7 @@ export interface AttachChoice {
   stage?: string;
   /** a notice's other way ("นับเพิ่ม", "ใช้ไฟล์นี้แทนใบเดิม", "ใบนี้แทนใบเดิม" …) */
   count?: CountMode | 'nosave';
-  /** "เป็นของเงิน …": the amount recorded by hand at the installment it is the receipt of (HandPart.id) */
+  /** "เป็นของเงิน …": the amount recorded by hand at the installment it is the receipt of (HandPart.id; EVERY: all of them) */
   hand?: string;
   /** the short installment is still owed: the shortfall is not withholding tax */
   notWht?: boolean;
@@ -226,10 +226,10 @@ export function panelEntry(s: SalesState, d: Deal, step: string, today: string):
 /**
  * The screen for one file: what it is, its one amount and why, the notice when it may be money already
  * counted, what saving changes, and the button that says it. `read`: what the reader found (null: nothing
- * read), the file's name and size (the same file attached again is found by them). `mayPay`: whether this account
- * may record money on this job (an account may be able to attach documents and not that).
+ * read), the file's name and size (the same file attached again is found by them). `mayPay`, `mayNote`: whether this
+ * account may record money on this job, and write in its steps (one may be able to attach documents and not that).
  */
-export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { facts: DocFacts | null; name: string; size: number }, choice: AttachChoice, today: string, mayPay = true): AttachPlan {
+export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { facts: DocFacts | null; name: string; size: number }, choice: AttachChoice, today: string, mayPay = true, mayNote = true): AttachPlan {
   const f = read.facts, fk = f?.kind ?? null;
   const jm = jointRole(s, d) === 'member';
   const m0 = dealMoney(s, d), won = dealResult(s, d) === 'YES';
@@ -302,12 +302,13 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     if (f && f[fig] != null) ((amount = f[fig]), (basis = fig), (detected = amount), (picked = fig));
   } else if (typeof fig === 'number') {
     ((amount = fig), (basis = 'manual'), (detected = fig), (picked = 'cand'));
-  } else if (fig === 'manual' && choice.manual != null) {
+  } else if (fig === 'manual') {
+    // (none typed yet, or 0: nothing to save, never the figure read instead)
     detected = prop?.value ?? null;
-    amount = r2(choice.manual);
+    amount = r2(choice.manual || 0) || null;
     basis = 'manual';
-    kept = detected != null && !near(amount, detected);
-    picked = 'manual';
+    kept = detected != null && amount != null && !near(amount, detected);
+    if (amount != null) picked = 'manual';
   }
   if (choice.later) amount = null;
   const scan = mode !== 'other' && prop?.value == null && picked !== 'manual' && !choice.later;
@@ -325,7 +326,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
   let left: AttachPlan['left'] = null;
   let next: SalesState | null = null;
   let count: AttachPlan['count'] = null, save: AttachSave | null = null, noSave = false, full = false, fullStage = '', whtShort: AttachPlan['whtShort'] = null, merge: AttachPlan['merge'] = null;
-  let links = { other: mode !== 'other', type: !jm && !rev, note: !!stage && stageOk(s, d, stage) };
+  let links = { other: mode !== 'other', type: !jm && !rev, note: mayNote && !!stage && stageOk(s, d, stage) };
   const noLabel = docNo ? ' ' + docNo : '';
   const base = (x: Partial<AttachSave>): AttachSave => ({ kind, amount, target: amount == null ? 'none' : 'actual', basis: amount == null ? 'manual' : basis, detected: amount == null ? null : detected, docNo, docDate, stage, kept: kept && amount != null, ...x });
 
@@ -440,7 +441,8 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
       fullStage = g!.same.stage;
       lineA = planOf(s, d, today)?.lines.find((l) => l.stage === fullStage) || null;
     } else fullStage = tStage;
-    if (lineA && lineA.got > 0 && lineA.got < lineA.amt - 0.005 && !lineA.full && (counting || dup)) {
+    // (counting it complete is a change of the installment: for an account that may)
+    if (mayPay && lineA && lineA.got > 0 && lineA.got < lineA.amt - 0.005 && !lineA.full && (counting || dup)) {
       const r = whtRate(lineA.amt, lineA.got);
       if (r != null) {
         whtShort = { short: r2(lineA.amt - lineA.got), rate: r };
@@ -481,7 +483,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
           } else if (ready1 && !leftN) parts.push(replaced ? 'รับครบตามแผน' : `รับครบตามแผน ${N(P1!.total)} บาท | Actual ${N(A)}${mA.forecast != null ? ' จาก Forecast ' + N(mA.forecast) : ''}`);
           else if (leftN) parts.push(`ขั้น ${lc} ครบตามแผน ${N(lineA.amt)} บาท | เหลืออีก ${leftN} งวด ${N(P1!.left)} บาท`);
           else parts.push(`ขั้น ${lc} ครบตามแผน ${N(lineA.amt)} บาท`);
-        } else parts.push(`ขั้น ${lc} ยังค้าง ${N(lineA.amt - lineA.got)} บาท`);
+        } else parts.push(lineA.full ? `ขั้น ${lc} ถือว่ารับครบ ขาด ${N(lineA.amt - lineA.got)} บาท` : `ขั้น ${lc} ยังค้าง ${N(lineA.amt - lineA.got)} บาท`);
         if (ready1) parts.push('งานนี้พร้อมปิดงาน');
       } else {
         if (!replaced) parts.push(`Actual เป็น ${N(A)} บาท${mA.forecast != null && A != null && A >= mA.forecast - 0.005 ? ' | ครบตาม Forecast' : ''}`);
@@ -591,12 +593,14 @@ const WILL: Record<DocTarget, string> = { forecast: 'นับเป็น Forec
  * saving: when what it counts toward or its type changes, or it counts toward what its type never is (an
  * older build's choice). What it counts as, then the Forecast (another figure, from another document, or
  * none left) and the Actual after it (past the Forecast said as overWords); null when nothing changes.
- * `warn`: the Forecast moves, Actual goes past it, or the document was counted wrongly.
+ * `warn`: the Forecast moves, Actual goes past it, or the document was counted wrongly. `off`: it cannot be saved so, by an
+ * account that may not record money on the job (`mayPay`) where the money recorded by hand would have to change along.
  */
-export function docFormNote(s: SalesState, d: Deal, doc: DealDoc, f: { kind: DocKind; target: DocTarget; amount: number | null }): { text: string; warn: boolean } | null {
+export function docFormNote(s: SalesState, d: Deal, doc: DealDoc, f: { kind: DocKind; target: DocTarget; amount: number | null }, mayPay = true): { text: string; warn: boolean; off?: boolean } | null {
   const wrong = !!targetWrong(doc), t: DocTarget = f.amount == null ? 'none' : f.target;
   if (!wrong && f.kind === doc.kind && t === doc.target) return null;
   const sa = docEdited(s, d, doc, { kind: f.kind, target: t, amount: f.amount });
+  if (!mayPay && sa.pays !== s.pays) return { text: noPayWords(s, d, doc.stage, todayISO()), warn: true, off: true };
   const b = dealMoney(s, d), a = dealMoney(sa, d);
   const same = (x: number | null | undefined, y: number | null | undefined) => (x == null ? y == null : near(x, y));
   const parts: string[] = [];
@@ -651,6 +655,8 @@ function withMerge(S: SalesState, id: string, m: NonNullable<AttachPlan['merge']
   return { ...S, pays };
 }
 
+/** AttachChoice.hand: all the money by hand at the installment. */
+export const EVERY = '*';
 const sumOf = (ps: HandPart[]) => r2(ps.reduce((a, p) => a + p.amt, 0));
 /** Money recorded by hand, in words: "60,000 บาท (5 ต.ค. 2569)", "2 ครั้ง รวม 100,000 บาท (30 ก.ย. และ 5 ต.ค. 2569)". */
 const handWords = (ps: HandPart[]) => `${ps.length > 1 ? `${ps.length} ครั้ง รวม ` : ''}${N(sumOf(ps))} บาท (${daysWords(ps.map((p) => p.d), isoTh)})`;
@@ -678,11 +684,12 @@ function payCount(
   const docName = (z: DealDoc) => `${WORD[z.kind]} ${z.docNo || z.name}`;
   // the money by hand here with no receipt yet, and what of it this is the receipt of: what the person said, or its amount says
   const open = (l?.hands ?? []).filter((p) => p.amt > 0), shows = (a: number) => near(x.amount, a) || x.figures.some((v) => near(v, a));
-  // (the amount it was asked for at, its own row, gives way to another whose amount it shows; one picked on the screen stays)
-  const asked = open.filter((p) => p.id === x.hand), byAmt = handOf(open, [x.amount, ...x.figures.filter((v): v is number => v != null)], x.docDate);
-  const own = asked.length && (x.picked || !byAmt.length || shows(asked[0].amt)) ? asked : byAmt;
+  // (the amount it was asked for at, its own row, gives way to another whose amount it shows, first of all to one of the very
+  // amount that counts; one picked on the screen stays)
+  const asked = open.filter((p) => x.hand === EVERY || p.id === x.hand), byAmt = handOf(open, [x.amount, ...x.figures.filter((v): v is number => v != null)], x.docDate);
+  const own = asked.length && (x.picked || !byAmt.length || (handOf(open, [x.amount], x.docDate).length ? near(x.amount, asked[0].amt) : shows(asked[0].amt))) ? asked : byAmt;
   // R5b: what came in at this installment plus this one is the plan (or short of it by withholding tax)
-  const fits = (got: number) => !!l && l.status === 'part' && l.amt > 0 && (got + x.amount <= l.amt * 1.01 + 0.005 || whtRate(l.amt, got + x.amount) != null);
+  const fits = (got: number) => !!l && restFits({ ...l, got }, x.amount);
   const addOther = (pre = 'เป็นเงินอีกก้อน?'): AttachNotice['alts'][number] => ({ pre, label: 'นับเพิ่ม', choice: { count: 'add' } });
 
   // R4: the same document (its number, or the same file) is counted already
@@ -744,11 +751,19 @@ function payCount(
   // installment, of an invoice here, or nearest to another document here is settled below.
   const off = (a: number) => Math.abs(x.amount - a) / a, nearest = [...open].sort((a, b) => off(a.amt) - off(b.amt))[0];
   const itsLink = (p: HandPart): AttachNotice['alts'][number] => ({ label: `เป็นของเงิน ${N(p.amt)} บาท (${isoTh(p.d)})`, choice: { count: 'hand', hand: p.id } });
+  /** The others it may be the receipt of, nearest first (three at most: each has its own button in the plan); where the amount
+   *  is none's, all of them together too. */
+  const others = (of: HandPart[]) => {
+    const all = of.length > 1, exact = shows(sumOf(of));
+    if (all && exact) return [];
+    const one = open.filter((p) => all || !of.includes(p)).sort((a, b) => off(a.amt) - off(b.amt)).slice(0, 3).map(itsLink);
+    return all || exact || open.length < 2 ? one : [...one, { label: `เป็นของเงินทั้งหมด ${N(sumOf(open))} บาท`, choice: { count: 'hand' as const, hand: EVERY } }];
+  };
   if (open.length > 1 || (open.length && l!.docs.length)) {
-    const all = l!.handGot, add = !own.length && fits(l!.got), of = own.length ? own : off(all) < off(nearest.amt) ? open : [nearest];
+    const add = !own.length && fits(l!.got), of = own.length ? own : handNear(open, x.amount);
     const docs = g.pick === 'move' || !!g.hand || (x.kind === 'receipt' && l!.docs.some((z) => z.kind === 'invoice')) || (!add && l!.docs.some((z) => off(z.amount || 0) < off(sumOf(of))));
     if (own.length || !docs) {
-      const more = `ขั้น ${pc} บันทึกรับเงินเองไว้ ${handWords(of)}`, other = open.filter((p) => !of.includes(p)).sort((a, b) => off(a.amt) - off(b.amt))[0];
+      const more = `ขั้น ${pc} บันทึกรับเงินเองไว้ ${handWords(of)}`;
       return {
         def: add ? 'add' : 'hand', allowed: ['hand', 'add'], hand: of.map((p) => p.id),
         notice: (cm) => cm === 'add'
@@ -760,7 +775,7 @@ function payCount(
               ...(shows(sumOf(of))
                 ? { tag: 'ใบเสร็จของเงินก้อนนี้', text: `${more} | ใบนี้คือใบเสร็จของเงิน${of.length > 1 ? 'ทั้งหมด' : 'ก้อน'}นั้น ไม่นับซ้ำ` }
                 : { tag: 'นับแทน', text: `${W}นี้นับแทนยอดที่บันทึกเองไว้ ${handWords(of)} ไม่นับซ้ำ` }),
-              alts: [...(of.length === 1 && other ? [itsLink(other)] : []), addOther()],
+              alts: [...others(of), addOther()],
             },
       };
     }
@@ -804,9 +819,9 @@ function payCount(
   }
   // R5a/b: another document counted at this installment
   if (g.old) {
-    // R3: a receipt where an invoice counts is that invoice's money: it counts in the invoice's place (the
-    // newest invoice there), whatever the amounts — "นับเพิ่ม" when it is really more money
-    const inv = x.kind === 'receipt' ? countedAt(s, d, g.stage).filter((z) => z.kind === 'invoice' && !g.sames.includes(z)).pop() : undefined;
+    // R3: a receipt where an invoice counts is that invoice's money: it counts in the invoice's place (of several
+    // the one nearest in amount), whatever the amounts — "นับเพิ่ม" when it is really more money
+    const inv = x.kind === 'receipt' ? nearestDoc(countedAt(s, d, g.stage).filter((z) => z.kind === 'invoice' && !g.sames.includes(z)), x.amount) : null;
     const old = inv ?? g.old, ow = WORD[old.kind] + (old.kind === x.kind ? 'เดิม' : '');
     const add = !inv && fits(l?.got ?? 0);
     const sum = r2((l?.got ?? 0) + x.amount);
@@ -886,7 +901,7 @@ export interface RecvEngine {
   quickPlan(dealId: string, n: number): { stages: string[]; amounts: (number | null)[] } | null;
   setPlan(dealId: string, lines: PlanInput[]): unknown;
   updatePayLine(dealId: string, stage: string, patch: { amt?: number | null }): void;
-  undoPays(dealId: string, u: Pick<RecvUndo, 'before' | 'after' | 'step'>): { stale: string[] };
+  undoPays(dealId: string, u: Pick<RecvUndo, 'before' | 'after'> & Partial<Pick<RecvUndo, 'step' | 'docs'>>): { stale: string[] };
 }
 /** What "เลิกทำ" puts back: the deal's installments just before the tap and as it left them (the plan it set
  *  up, the amount it asked for, the line it marked), and the stage note it may have filled in. */
@@ -896,13 +911,15 @@ export interface RecvUndo {
   code?: string;
   before: Record<string, PayLine>; after: Record<string, PayLine>;
   step: { stage: string; before: DealStep; after: DealStep };
+  /** the documents counted at each installment then (sales.ts docsMark) */
+  docs: Record<string, string>;
 }
 const paysOf = (s: SalesState, id: string): Record<string, PayLine> =>
   Object.fromEntries(Object.entries(s.pays || {}).filter(([k]) => k.startsWith(id + '/')).map(([k, v]) => [k.slice(id.length + 1), { ...v }]));
 /** Record the money at once (today, the planned amount; `typed` when it had to be asked). Returns where it
  *  went and how much, the step as the person saw it (`code`: "PAY ส่วนที่เหลือ"), whether the job is now ready
- *  to close, whether a plan was set for it, and what "เลิกทำ" puts back. Nothing when it is not one tap
- *  (recvPlan null, `over`, or an amount still to type).
+ *  to close, whether a plan was set for it, and what "เลิกทำ" puts back. Null, with nothing written, when it is
+ *  not one tap (recvPlan null, `over`, or an amount still to type) or it was refused.
  *  Without a plan, the money needs one (a hand receipt is an installment's): the single PAY step becomes a plan
  *  of one installment — still "PAY". At "PAY ส่วนที่เหลือ" that one installment is the whole Forecast at the
  *  single PAY step: the documents counted there stay, the money now is kept on top of them (PayLine.add), and
@@ -927,12 +944,18 @@ export function receiveNow(e: RecvEngine, dealId: string, stage: string, today: 
     madePlan = true;
     if (r.ask) e.updatePayLine(dealId, at, { amt: typed! });
   } else if (r.ask) e.updatePayLine(dealId, at, { amt: typed! });
-  const step0 = stepOf(e.sales, dealId, at);
+  const step0 = stepOf(e.sales, dealId, at), line = () => (e.sales.pays || {})[`${dealId}/${at}`], line0 = line();
   e.markPaid(dealId, at, { date: today, amount: hand, how: r.how, full: false, ...(add ? { add: true } : {}) });
+  // refused (engine deny says why): what was set up for it goes too
+  if (line() === line0) {
+    if (madePlan || r.ask) e.undoPays(dealId, { before, after: paysOf(e.sales, dealId) });
+    return null;
+  }
   // (ready by the tap as a whole: a plan it set may already count money in — a PAY paid the old way)
   const ready = !ready0 && closeReady(e.sales, e.sales.deals[dealId], today);
   const l = planOf(e.sales, e.sales.deals[dealId], today)?.lines.find((x) => x.stage === at);
-  const undo: RecvUndo = { deal: dealId, stage: at, code: said, madePlan, before, after: paysOf(e.sales, dealId), step: { stage: at, before: { ...step0 }, after: { ...stepOf(e.sales, dealId, at) } } };
+  const after = paysOf(e.sales, dealId), docs = Object.fromEntries(Object.keys(after).map((x) => [x, docsMark(e.sales, dealId, x)]));
+  const undo: RecvUndo = { deal: dealId, stage: at, code: said, madePlan, before, after, docs, step: { stage: at, before: { ...step0 }, after: { ...stepOf(e.sales, dealId, at) } } };
   return { stage: at, code: said, amount: r.ask ? typed! : r.shown ?? l?.got ?? 0, ready, madePlan, undo };
 }
 /** "PAY ส่วนที่เหลือ" of a won deal without a plan (lib/sales dealSteps `rest`), as one tap records it: the single
@@ -949,7 +972,8 @@ function restOf(s: SalesState, d: Deal, stage: string, today: string): { at: str
 }
 /** "เลิกทำ": the deal's installments as they were before the tap (the plan it set up goes, a received line
  *  that plan carried in too; the planned amount it asked for goes back). Refused, changing nothing, when a
- *  line was changed since (a teammate's correction synced in): `stale` names it. */
+ *  line was changed since (a teammate's correction synced in), or a document has come for that money: `stale`
+ *  names it. */
 export function undoReceive(e: RecvEngine, u: RecvUndo): { stale: string[] } {
   return e.undoPays(u.deal, u);
 }

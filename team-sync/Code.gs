@@ -9,9 +9,10 @@
  *
  * วิธีติดตั้ง: ดู team-sync/README.md ใน repo
  * อัปเดตจากเวอร์ชันก่อน: คัดลอกบรรทัด TEAM_KEY เดิมเก็บไว้ วางโค้ดนี้แทนทั้งไฟล์ แล้วใส่บรรทัดนั้นกลับ → บันทึก
- * → เลือกฟังก์ชัน setupNotify กด Run แล้วกด "อนุญาต" (Google ขอสิทธิ์ใหม่ 2 อย่าง: ส่งอีเมลในนามคุณ และทำงานเมื่อคุณ
- * ไม่ได้เปิดอยู่) → แล้วจึง Deploy → Manage deployments → Edit → Version: New version
- * ต้อง Run setupNotify ก่อน Deploy เสมอ ถ้าสลับกัน ทั้งทีมจะซิงก์ไม่ได้จนกว่าจะกดอนุญาต (ดู README)
+ * → Deploy → Manage deployments → Edit → Version: New version
+ * ทีมที่ยังไม่เคย Run setupNotify (ยังไม่มีการแจ้งเตือนทางอีเมล): หลังบันทึก เลือกฟังก์ชัน setupNotify กด Run แล้วกด "อนุญาต"
+ * ก่อน Deploy (Google ขอสิทธิ์ใหม่ 2 อย่าง: ส่งอีเมลในนามคุณ และทำงานเมื่อคุณไม่ได้เปิดอยู่) ถ้าสลับกัน ทั้งทีมจะซิงก์ไม่ได้จนกว่าจะกดอนุญาต
+ * (ดู README)
  *
  * Protocol v4 (POST, body = JSON text, Content-Type: text/plain to avoid a CORS preflight).
  * The web app sends `cv: 5` with every request (builds before the five steps sent `cv: 4`, before the
@@ -122,7 +123,8 @@
  *                                                 decision a teammate made: the live record as the sheet holds it)
  *     co: 1 = the build knows a job's ผู้ดูแลรอง; without it a job sent without them keeps those the sheet has (a page
  *     left open on an older build would take them off it). pp: 1 = it knows an installment's payments (parts), the same
- *     way: without it a line sent without them keeps those the sheet has, unless its money by hand was changed.
+ *     way: without it a line sent without them keeps those the sheet has, unless its money by hand was changed, and
+ *     the check of one of them (dchk/<deal>/<stage>~<payment>) is refused (denied), as such a page takes it for a leftover.
  *     dep (optional, a key or a list of keys): the op is stored only when one of those rows is an accepted tgo/ record
  *     (a company made for certificates); otherwise it is refused and listed in rejected, not stored.
  *   { action: 'upload', key, docId, name, mime, data }  -> { ok, fileId, size }   (data = base64)
@@ -835,6 +837,8 @@ function pull_(since, limit, actor, xp) {
 // month check of a month's expenses
 const EXP_KEY_RE = /^(?:dexp\/|dlog\/exp\.|dchk\/[^/]+\/exp\.|mclose\/[^/]+\/)/;
 const EXP_CHK_RE = /^dchk\/[^/]+\/exp\./;
+/** The check of one payment of an installment paid several times: dchk/<deal>/<stage>~<payment>. */
+const PART_CHK_RE = /^dchk\/[^/]+\/[^/]*~/;
 
 /**
  * A pulled row as a deletion (same seq and key). `anon`: without its author and time too (a job expense
@@ -925,7 +929,8 @@ function push_(ops, actor, co, pp) {
       let val = op.v;
       if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
       if (!pp && !delR && k.indexOf('dpay/') === 0 && has_(cur, k)) val = keepParts_(val, rowOut_(cur[k]));
-      if (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0) {
+      // a page that does not know an installment's payments takes the check of one of them for a leftover: not its to change
+      if ((!pp && PART_CHK_RE.test(k)) || (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0)) {
         // not stored and uses no seq (qchk/ is written only by the qt_check action, also for the team code)
         (allowed ? denied : rejected).push(k);
         continue;
@@ -2259,13 +2264,15 @@ function keepCo_(v, was) {
 
 /**
  * An installment as a page from before its payments (parts) sends it (v), with those its row in the sheet has (was:
- * rowOut_). Such a page knows one day and one sum of money by hand: where it changed them, that is what there is.
+ * rowOut_). Such a page knows one day and one sum of money by hand: where it changed them, that is what there is. (It may
+ * send along the parts of the team's copy it put its change on: they say nothing of what it changed.)
  */
 function keepParts_(v, was) {
   const old = !was.del && was.v && typeof was.v === 'object' ? was.v : {};
-  if (!Array.isArray(old.parts) || !v || typeof v !== 'object' || Array.isArray(v) || has_(v, 'parts')) return v;
-  const a = toPay_(old), b = toPay_(v);
-  return a.rcv === b.rcv && a.got === b.got && a.add === b.add ? Object.assign({}, v, { parts: old.parts }) : v;
+  if (!v || typeof v !== 'object' || Array.isArray(v) || (!Array.isArray(old.parts) && !has_(v, 'parts'))) return v;
+  const a = toPay_(old), b = toPay_(v), out = Object.assign({}, v);
+  delete out.parts;
+  return Array.isArray(old.parts) && a.rcv === b.rcv && a.got === b.got && a.add === b.add ? Object.assign(out, { parts: old.parts }) : out;
 }
 
 /** Is `name` one of these names (sameName_)? */
@@ -4323,11 +4330,19 @@ function sum2_(xs) {
   return Math.round(xs.reduce((a, x) => a + x.amt, 0) * 100) / 100;
 }
 
+/** With more receipts than this among the amounts of an instalment, only the range their sums lie in is looked at (goes_). */
+const MANY_RECEIPTS = 12;
+/** goes: whether `got` is what the amounts `ps` leave by hand: those without a receipt, and all of any receipt that did not count then. */
+function goes_(ps, got) {
+  const open = sum2_(ps.filter((x) => !x.doc)), docs = ps.map((x) => x.doc).filter((x, i, a) => x && a.indexOf(x) === i);
+  if (docs.length > MANY_RECEIPTS) return got > open - 0.005 && got < sum2_(ps) + 0.005;
+  return docs.reduce((all, doc) => all.concat(all.map((x) => x + sum2_(ps.filter((z) => z.doc === doc)))), [open]).some((x) => Math.abs(x - got) < 0.005);
+}
 /** handParts: an instalment's money by hand, one by one where its list goes with the day and the sum beside it, else the one they say. */
 function handParts_(l) {
   if (!l.rcv) return [];
   const ps = l.parts.slice().sort((a, b) => a.d.localeCompare(b.d));
-  if (ps.length && ps[ps.length - 1].d === l.rcv && l.got != null && l.got > sum2_(ps.filter((x) => !x.doc)) - 0.005 && l.got < sum2_(ps) + 0.005) return ps;
+  if (ps.length && ps[ps.length - 1].d === l.rcv && l.got != null && goes_(ps, l.got)) return ps;
   return [{ amt: l.got ?? l.amt ?? 0, doc: '' }];
 }
 

@@ -412,6 +412,18 @@ describe('capabilities limited to the account\'s own work', () => {
       push(tok, [{ k, v: { ...line, ...x } }], { co: 1 });
       expect(at('PAY1')!.v).toEqual({ ...line, ...x });
     }
+    // it may send along those of the team's copy it put its own change on: no more its own for that (GPT P3-05)
+    for (const x of [{ got: 70000 }, { rcv: '2026-10-06' }]) {
+      again();
+      push(tok, [{ k, v: { ...line, ...x, parts } }], { co: 1 });
+      expect(at('PAY1')!.v).toEqual({ ...line, ...x });
+    }
+    again();
+    push(tok, [{ k, v: { ...line, due: '2026-10-03', parts: [parts[1]] } }], { co: 1 });
+    expect(at('PAY1')!.v).toEqual({ ...line, due: '2026-10-03', parts });
+    push(admin, [{ k: 'dpay/d1/PAY4', v: line }], { pp: 1 });
+    push(tok, [{ k: 'dpay/d1/PAY4', v: { ...line, parts } }], { co: 1 });
+    expect(at('PAY4')!.v).toEqual(line);
     // a page that knows them (pp: 1) sends none when there is one amount
     again();
     push(tok, [{ k, v: line }], { co: 1, pp: 1 });
@@ -421,6 +433,19 @@ describe('capabilities limited to the account\'s own work', () => {
     expect(call(s, admin, 'push', { ops: [{ k: 'dpay/d1/PAY3', del: true }] })).toMatchObject({ denied: [] });
     push(admin, [{ k: 'dpay/d1/PAY2', v: { ...line, note: 'ก' } }, { k: 'dpay/d1/PAY3', v: line }]);
     expect(['PAY2', 'PAY3'].map((x) => at(x)!.v)).toEqual([{ ...line, note: 'ก' }, line]);
+  });
+
+  it('nor the check accounting gave one of those payments: such a page takes it for a leftover (GPT P4-03)', () => {
+    const { s, admin } = setup();
+    const acct = member(s, admin, 'fon', 'ฝน', role(s, admin, 'บัญชี/การเงิน', ACCT));
+    const v = { s: 'ok', by: 'ฝน', at: '2026-10-05T03:00:00.000Z', amt: 60000, d: '2026-10-05', f: ['p2'] }, k = 'dchk/d1/PAY1~p2', whole = 'dchk/d1/PAY1';
+    const push = (t: string, ops: unknown[], extra = {}) => call(s, t, 'push', { ops, ...extra });
+    expect(push(acct, [{ k, v }, { k: whole, v }], { co: 1, pp: 1 })).toMatchObject({ n: 2, denied: [] });
+    // it stays, and that page gets it back (`denied`); the check of a whole installment it knows
+    for (const t of [acct, admin]) expect(push(t, [{ k, del: true }, { k, v: { ...v, s: 'back' } }], { co: 1 })).toMatchObject({ n: 0, denied: [k, k] });
+    expect(push(acct, [{ k: whole, del: true }], { co: 1 })).toMatchObject({ n: 1, denied: [] });
+    expect(rowsOf(call(s, admin, 'pull', { since: 0 })).filter((x) => x.k === k).at(-1)!.v).toMatchObject({ s: 'ok', amt: 60000 });
+    expect(push(acct, [{ k, del: true }], { co: 1, pp: 1 })).toMatchObject({ n: 1, denied: [] });
   });
 
   it('from such a page too a ผู้ดูแลรอง works on the job, and one of them made the main one changes places with the old one', () => {

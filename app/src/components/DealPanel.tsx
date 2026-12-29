@@ -4,8 +4,8 @@ import { dmTh, dtTh, isoTh, todayISO } from '../lib/format';
 import { norm } from '../lib/core';
 import {
   ACT_TH, DEAL_STAGE, HOW_TH, KIND_TH, NOTE_MAX, PLAN_MAX, QUOTE_STAGE, actsOf, beYear, closeReady, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dueOf, dupCounted, fmtMoney, formTarget, formTargets, targetWrong,
-  lastContactInfo, mismatchText, overdueDays, owedNoPlan, paidNote, parseAmount, payStageFor, payStages, payState, planLines, planStart, planOf, splitAmounts, stepCode, stepOf, wonDate,
-  type Deal, type DealAct, type DealDoc, type DocKind, type DocTarget, type PayHow, type PlanInput, type StageState, type StepView,
+  lastContactInfo, mismatchText, overdueDays, owedNoPlan, isPaidNote, parseAmount, payStageFor, payStages, payState, planLines, planStart, planOf, resplitPlan, splitAmounts, stepCode, stepOf, wonDate,
+  type Deal, type DealAct, type DealDoc, type DocKind, type DocTarget, type LineView, type PayHow, type PlanInput, type StageState, type StepView,
 } from '../lib/sales';
 import { rcvWords } from '../lib/receipts';
 import { OLD_TH } from '../lib/steps';
@@ -16,7 +16,7 @@ import { docFormNote, panelEntry, type AttachEntry } from '../lib/attachPlan';
 import { DocThumb } from './DocThumb';
 import { QtCard } from './QtCard';
 import { isQtVersion, qtView } from '../lib/quotes';
-import { followStep, startDay, stepAt, stepMoved, stepTyped, type StepEd, type StepFields } from '../lib/stepEditor';
+import { followStep, startDay, stepAt, stepToSave, stepTyped, type StepEd, type StepFields } from '../lib/stepEditor';
 import { ActForm, ActList, StepEntries, actCode } from './DealActs';
 import { DateChip } from './DateChip';
 import { Icon } from './icons';
@@ -30,7 +30,7 @@ import { DateField, Status, labelCol } from './ui';
 import { commitFocus, isClosingBlur, useDialog } from './useDialog';
 import { PlanYears, YearChip } from './PlanYears';
 import { PlanPays, RecvForm } from './PlanPays';
-import { HOWS, fixOpen, formAt, isListed, recvWord } from '../lib/planPays';
+import { HOWS, asShown, fixOpen, formAt, formOf, isListed, recvWord } from '../lib/planPays';
 // joint quotations (package quotes, item 7): the header's own panel, a member's line and stages
 import { jointHeadOf, jointOf, jointRole } from '../lib/sales';
 import { CYCLE_LABEL, cycleStuck, keptLine, recontactOf } from '../lib/recontact';
@@ -236,7 +236,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
   const pickKind = (k: DocKind) => (setKind(k), setTarget((t) => formTarget(e.sales, d, doc, k, t)));
   const editNow = () => (setKind(doc.kind), setTarget(formTarget(e.sales, d, doc)), setAmt(null), setOpen(true), setEdit(true));
   const typedAmt = amt == null ? doc.amount : parseAmount(amt);
-  const note = edit ? docFormNote(e.sales, d, doc, { kind, target, amount: typedAmt === undefined ? doc.amount : typedAmt }) : null;
+  const note = edit ? docFormNote(e.sales, d, doc, { kind, target, amount: typedAmt === undefined ? doc.amount : typedAmt }, e.canDeal('edit.pay', d)) : null;
   useEffect(() => () => {
     if (link) URL.revokeObjectURL(link);
   }, [link]);
@@ -347,7 +347,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
           <SelField style={labelCol} text="นับเป็น" value={target} onChange={setTarget} options={formTargets(doc, kind).map((v) => ({ v, label: TARGET_OPT[v] }))} />
           <SelField style={labelCol} text="ประเภท" value={kind} onChange={pickKind} options={(Object.keys(KIND_TH) as DocKind[]).map((k) => ({ v: k, label: KIND_TH[k] }))} />
           <label style={labelCol}>เลขที่เอกสาร<input name="docNo" defaultValue={doc.docNo} className="fld" /></label>
-          <button type="submit" className="btn pri sm">บันทึก</button>
+          <button type="submit" disabled={note?.off} className="btn pri sm">บันทึก</button>
           {note && <span className={note.warn ? 't-warn' : 't-meta'} role="status" style={{ gridColumn: '1/-1', fontSize: 12 }}>{note.text}</span>}
           <span className="t-meta" style={{ gridColumn: '1/-1' }}>ลบเอกสารที่มาแทนใบเดิม ใบเดิมยังไม่นับยอด ตั้งกลับได้ที่ “นับเป็น” ของใบนั้น</span>
         </form>
@@ -688,7 +688,7 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             );
           } else {
             // a note a document or "รับเงินแล้ว" wrote, or the joint quotation's on its company: not repeated
-            const showNote = !!s.n && !docs.some((z) => z.auto?.n === s.n) && !(pl && s.n === paidNote(pl.line)) && !(jm && v.kind === 'quote' && isJointNote(s.n));
+            const showNote = !!s.n && !docs.some((z) => z.auto?.n === s.n) && !(pl && isPaidNote(s.n)) && !(jm && v.kind === 'quote' && isJointNote(s.n));
             body = (
               <>
                 {v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (
@@ -716,7 +716,7 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
                 )}
                 {jm && <MemberStage d={d} stage={v.id} pay={false} />}
                 {docCards}
-                {!ro && !jm && !doc && !qts.length && !off && !(pl && won) && ((v.kind === 'quote' && st === 'done') || (v.kind === 'pay' && won && !P)) && (
+                {!ro && !jm && !doc && !qts.length && !off && !(pl && won) && e.can('docs.up') && ((v.kind === 'quote' && st === 'done') || (v.kind === 'pay' && won && !P)) && (
                   <button type="button" className="btn xs sl-tl-att" onClick={() => attach(v.kind === 'quote' ? { at: 'quote' } : { at: 'pay', stage: v.id })}>แนบ{v.kind === 'quote' ? 'ใบเสนอราคา' : 'ใบเสร็จ'}</button>
                 )}
                 {entriesOf(v, off)}
@@ -830,8 +830,8 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   const setNote = (x: string) => setEd((y) => ({ ...y, note: x }));
   const setDate = (x: string) => setEd((y) => ({ ...y, date: x }));
   const follow = (mine = false) => setEd((x) => followStep(x, stepAt(e.sales, d.id, p, today), fields, mine));
-  const live = stepOf(S, d.id, p);
-  useEffect(() => follow(), [live.d, live.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = stepAt(S, d.id, p, today);
+  useEffect(() => follow(), [live.d, live.n, live.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const [over, setOver] = useState(false);
   const at = useAttach();
   // "รับเงินแล้ว (ไม่มีไฟล์)" with no plan and no Forecast: the amount is asked for here (two taps)
@@ -840,10 +840,10 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   // saved (or cleared) already: leaving the card writes nothing more
   const done = useRef(false);
   const save = (quiet = false) => {
-    const now = stepOf(e.sales, d.id, p);
-    if (stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${shown(now.n) || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`)) return;
+    const x = stepToSave(ed, stepAt(e.sales, d.id, p, today), fields);
+    if (x.ask && !window.confirm(x.ask)) return;
     done.current = true;
-    const val = { d: date, n: p === DEAL_STAGE && !note.trim() && /^(yes|no)$/i.test(init.n.trim()) ? init.n : savedOf(note, init.n) };
+    const val = { d: x.date, n: p === DEAL_STAGE && !x.note.trim() && /^(yes|no)$/i.test(x.init.n.trim()) ? x.init.n : savedOf(x.note, x.init.n) };
     // a PAY step's date is the received date of its documents: a checked line is asked about first
     askPay(e, { d, after: previewOf.step(e.sales, d.id, p, val), kind: 'edit', title: `บันทึก ${code}`, verb: 'บันทึก', run: () => {
       const was = closeReady(e.sales, d, today);
@@ -851,7 +851,7 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
       if (quiet) return;
       const r = dealResult(e.sales, d);
       if (p === DEAL_STAGE && (r === 'YES' || r === 'NO')) acts.afterResult(d, was);
-      else acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว | ${dmTh(date)}`);
+      else acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว | ${dmTh(val.d)}`);
       onDone();
     } });
   };
@@ -863,7 +863,7 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   }, []);
   const isMoney = own && (v.kind === 'quote' || v.kind === 'pay' || !!line);
   // a joint quotation's member: its quotation and payments are the joint quotation's (nothing to attach here)
-  const drop = isMoney && (v.kind === 'quote' || won) && (!doc || !!qt) && jointRole(S, d) !== 'member';
+  const drop = isMoney && (v.kind === 'quote' || won) && (!doc || !!qt) && jointRole(S, d) !== 'member' && e.can('docs.up');
   // a file attached from here: the card's work is done, it closes (the step shows the document and the
   // note it wrote); with something typed it stays open, and saving that does not ask about the document's note
   const attached = () => (latest.current.dirty ? latest.current.follow(true) : onDone());
@@ -875,13 +875,25 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   // without one, a won deal's PAY step (the single PAY, or
   // the rest of the payment "PAY ส่วนที่เหลือ": receiveNow sets a plan of one installment, the whole Forecast at
   // the single PAY step, so the steps keep their names)
-  const canRecv = own && v.kind === 'pay' && won && (line ? line.status !== 'paid' && line.status !== 'off' : !P && !v.outside && v.state !== 'done');
+  const canRecv = own && v.kind === 'pay' && won && e.canDeal('edit.pay', d) && (line ? line.status !== 'paid' && line.status !== 'off' : !P && !v.outside && v.state !== 'done');
   const recv = (typed?: number | null) => {
     const r = at.recv(d, p, typed, { inline: true });
     if (r === 'ask') setRecvAsk('');
     else if (r === 'done') setRecvAsk(null);
   };
   const askN = recvAsk != null ? parseAmount(recvAsk) : null;
+  const recvBtn = canRecv && recvAsk == null && <button type="button" className="btn xs" onClick={() => recv()}>{line ? recvWord(line) : 'รับเงินแล้ว'}{drop && ' (ไม่มีไฟล์)'}</button>;
+  const recvIn = recvAsk != null && (
+    <span className="sl-drop-ask">
+      <label style={labelCol}>
+        ยอดที่รับ (บาท)
+        <input className="fld num" autoFocus inputMode="decimal" value={recvAsk} placeholder="เช่น 53,500" onChange={(ev) => setRecvAsk(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && recv(parseAmount(recvAsk))} />
+      </label>
+      <button type="button" className="quiet" onClick={() => setRecvAsk(null)}>ยกเลิก</button>
+      {/* (named for what it saves: the card's own "บันทึก" below saves the date and note) */}
+      <button type="button" className="btn pri xs" disabled={!(askN ?? 0)} onClick={() => recv(askN)}>{askN ? `บันทึกรับเงิน ${fmtMoney(askN)} บาท` : 'บันทึกรับเงิน'}</button>
+    </span>
+  );
   const fc = dealMoney(S, d).forecast;
   return (
     <>
@@ -937,25 +949,16 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
             </small>
           </span>
           <span className="sl-drop-b">
-            {canRecv && recvAsk == null && <button type="button" className="btn xs" onClick={() => recv()}>{line ? recvWord(line) : 'รับเงินแล้ว'} (ไม่มีไฟล์)</button>}
+            {recvBtn}
             <button type="button" className="btn xs sl-drop-pick" onClick={() => attach(entry)}>
               <span className="oa-wide">เลือกไฟล์</span>
               <span className="oa-narrow">{p === QUOTE_STAGE ? 'เลือกไฟล์' : 'ถ่ายรูป / เลือกไฟล์'}</span>
             </button>
           </span>
-          {recvAsk != null && (
-            <span className="sl-drop-ask">
-              <label style={labelCol}>
-                ยอดที่รับ (บาท)
-                <input className="fld num" autoFocus inputMode="decimal" value={recvAsk} placeholder="เช่น 53,500" onChange={(ev) => setRecvAsk(ev.target.value)} onKeyDown={(ev) => ev.key === 'Enter' && recv(parseAmount(recvAsk))} />
-              </label>
-              <button type="button" className="quiet" onClick={() => setRecvAsk(null)}>ยกเลิก</button>
-              {/* (named for what it saves: the card's own "บันทึก" below saves the date and note) */}
-              <button type="button" className="btn pri xs" disabled={!(askN ?? 0)} onClick={() => recv(askN)}>{askN ? `บันทึกรับเงิน ${fmtMoney(askN)} บาท` : 'บันทึกรับเงิน'}</button>
-            </span>
-          )}
+          {recvIn}
         </div>
       )}
+      {!drop && (recvBtn || recvIn) && <div className="sl-drop-b">{recvBtn}{recvIn}</div>}
       <div className="sl-tl-acts">
         {!own && <button type="button" className="quiet" onClick={() => ((done.current = true), onDone())}>ยกเลิก</button>}
         {(init.d || init.n) && (
@@ -1007,13 +1010,20 @@ function PlanRead({ d, form, attach }: { d: Deal; form: ReturnType<typeof formAt
   const pct = P.total ? Math.min(100, Math.round((P.got / P.total) * 100)) : 0;
   const over = P.lines.reduce((a, l) => a + overPlan(l), 0);
   // a Forecast that changed after the plan was typed as shares: offer to re-split what is not received yet
-  const open = P.lines.filter((l) => l.got <= 0);
-  const canResplit = !ro && P.base != null && !!P.diff && open.length > 0 && open.every((l) => l.line.pct != null);
+  const anew = ro ? null : resplitPlan(P);
   const resplit = () => {
-    const rec = P.lines.filter((l) => l.got > 0).reduce((a, l) => a + l.got, 0);
-    const amts = splitAmounts(Math.max(0, (P.base || 0) - rec), open.map((l) => l.line.pct || 0));
-    e.setPlan(d.id, P.lines.map((l) => ({ stage: l.stage, amt: l.got > 0 ? l.line.amt : amts[open.indexOf(l)], pct: l.line.pct, due: l.line.due, rel: l.line.rel, how: l.line.how, howT: l.line.howT, note: l.line.note })));
+    e.setPlan(d.id, anew!);
     acts.say('ปรับยอดงวดที่ยังไม่ได้รับตาม % แล้ว');
+  };
+  /** "ยกเลิกการรับ": the one payment by hand shown there, not one a teammate has recorded or put right since. */
+  const cancel = (l: LineView) => {
+    const x = l.receipts[0], k = `${d.id}/${l.stage}`;
+    guard.ask({ d, lines: [l.stage], kind: 'cancel', title: 'ยกเลิกการรับเงิน ' + l.code, verb: 'ยกเลิกการรับ', plain: `ยกเลิกการรับ ${l.code}? (${fmtMoney(x.amt)} บาท ที่บันทึกเอง)`, run: () => {
+      const other = asShown(planOf(e.sales, d, today)?.lines.find((y) => y.stage === l.stage), x), was = e.sales.pays[k];
+      if (other) return acts.say(other);
+      e.unmarkPaid(d.id, l.stage, x.id);
+      if (e.sales.pays[k] === was) acts.unsaved();
+    } });
   };
   return (
     <section className="dp-card sl-plan" aria-labelledby="dp-plan">
@@ -1036,7 +1046,7 @@ function PlanRead({ d, form, attach }: { d: Deal; form: ReturnType<typeof formAt
         <p className="sl-pc-note">แผนที่พิมพ์ไว้ก่อนได้งาน วันครบกำหนดแบบ “หลังได้งาน” จะเป็นวันที่จริงเมื่อบันทึก YES ที่ CLOSE</p>
       )}
       {won && <PlanYears S={S} d={d} today={today} />}
-      {canResplit && <p className="sl-pc-x">Forecast ตอนนี้ {fmtMoney(P.base)} บาท | <button type="button" className="lnk" onClick={resplit}>ปรับยอดงวดที่ยังไม่ได้รับตาม %</button></p>}
+      {anew && <p className="sl-pc-x">Forecast ตอนนี้ {fmtMoney(P.base)} บาท | <button type="button" className="lnk" onClick={resplit}>ปรับยอดงวดที่ยังไม่ได้รับตาม %</button></p>}
       <div className="sl-pt" role="table" aria-label="งวดการชำระ">
         <div className="sl-pr ph" role="row">
           <span role="columnheader">งวด</span><span role="columnheader" className="r">ยอด (บาท)</span><span role="columnheader">ครบกำหนด</span><span role="columnheader">วิธีชำระ</span><span role="columnheader">สถานะ</span>
@@ -1048,11 +1058,12 @@ function PlanRead({ d, form, attach }: { d: Deal; form: ReturnType<typeof formAt
           // received on an invoice only (it counts as money in): its receipt replaces it, as accounting asks
           const invOnly = l.status === 'paid' && !hand && invoiceOnly(S, d.id, l.stage);
           // the form open here: '' for new money, else the payment put right (one cancelled meanwhile: none)
-          const of = !ro && form?.stage === l.stage && (!form.of || l.receipts.some((x) => x.id === form.of)) ? form.of : null;
+          const of = formOf(l, form, !ro && won);
           // every installment takes its receipt (or invoice) with one button: whether it replaces what is counted
           // there or is the rest of it, the dialog says in one sentence (lib/attachPlan)
-          const att = <button type="button" className="lnk" onClick={() => attach({ at: 'pay', stage: l.stage })}>แนบใบเสร็จ</button>;
-          const row = listed ? undefined : chk.find((r) => r.kind === 'got' && r.lineId === l.stage);
+          const att = e.can('docs.up') && <button type="button" className="lnk" onClick={() => attach({ at: 'pay', stage: l.stage })}>แนบใบเสร็จ</button>;
+          const notFull = l.full && l.got < l.amt && <button type="button" className="quiet" onClick={() => e.setPayFull(d.id, l.stage, false)}>ยกเลิกถือว่าครบ</button>;
+          const row = listed ? undefined : chk.find((r) => r.kind === 'got' && r.line?.stage === l.stage);
           const lineActs = ro || !won || of != null ? null : l.status === 'part' ? (
             <>
               <button type="button" className="btn xs" onClick={() => set({ dpPlan: `recv:${l.stage}` })}>รับเงินเพิ่ม</button>
@@ -1069,13 +1080,14 @@ function PlanRead({ d, form, attach }: { d: Deal; form: ReturnType<typeof formAt
             <>
               {att}
               <button type="button" className="lnk" onClick={() => set({ dpPlan: fixOpen(l.stage, l.receipts[0].id) })}>แก้ยอด / วันที่</button>
-              <button type="button" className="quiet" onClick={() => guard.ask({ d, lines: [l.stage], kind: 'cancel', title: 'ยกเลิกการรับเงิน ' + l.code, verb: 'ยกเลิกการรับ', plain: `ยกเลิกการรับ ${l.code}? (${fmtMoney(l.handGot)} บาท ที่บันทึกเอง)`, run: () => e.unmarkPaid(d.id, l.stage) })}>ยกเลิกการรับ</button>
+              <button type="button" className="quiet" onClick={() => cancel(l)}>ยกเลิกการรับ</button>
             </>
           ) : invOnly ? (
-            att
-          ) : l.status === 'paid' && l.full && l.got < l.amt ? (
-            <button type="button" className="quiet" onClick={() => e.setPayFull(d.id, l.stage, false)}>ยกเลิกถือว่าครบ</button>
-          ) : null;
+            <>
+              {att}
+              {notFull}
+            </>
+          ) : (l.status === 'paid' && notFull) || null;
           const note = l.line.note;
           return (
             <div key={l.stage} className={'sl-pr s-' + l.status} role="row">

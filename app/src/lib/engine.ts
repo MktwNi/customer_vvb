@@ -33,7 +33,7 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 // one person, several companies (person/<pid>/co/<gid>) and records merged into one (person/<gone>/into/<keep>)
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
-  CUSTOM_ID_MIN, LOCAL_ID_MIN, TEAM_NAME, TEAM_OFF, TEAM_ON, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, behind, editField, withFields, joined, noEffects, opId, putTeam, rebaseOp, teamMark, uniqueTaskIds, type ListEdit,
+  CUSTOM_ID_MIN, LOCAL_ID_MIN, TEAM_NAME, TEAM_OFF, TEAM_ON, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, behind, editField, withFields, joined, noEffects, onTeam, opId, putTeam, rebaseOp, teamMark, uniqueTaskIds, type ListEdit,
   parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamMark, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
@@ -41,12 +41,12 @@ import {
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
-  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countsActual, coveredStage, dealSteps, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, splitAmounts, stepLabel, teamSteps,
+  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countedNow, countsActual, coveredStage, daysHeld, dealSteps, docsMark, handStep, isPaidNote, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, noPayWords, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, putDay, splitAmounts, stepLabel, teamSteps, withPut,
   toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, emptyCfg, emptySales, fmtMoney, matchSource, newDeal, stepOf, withActIndex,
   type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerClient, type TrackerData,
 } from './sales';
 import { cashYear, setMoneyHidden, yearChangeWords, type CashLine } from './sales';
-import { dayPut, handParts, lineBack, lineRecv, lineWith, partsEdit, withHands, type HandRecv, type Receipt } from './receipts';
+import { handParts, lineBack, lineRecv, lineWith, partsBefore, partsEdit, withHands, type DayPut, type HandRecv, type Receipt } from './receipts';
 import { expDocId, purgeExpenses, toExpense, withoutExpenses, type DealExp, type JobExp } from './expense';
 import { expChanged, type ExpInput, type ExpKey } from './expenseJob';
 import { NAME_MAX, freeSlot, isUnitId, newUnitId, paysComm, shareValid, slotTaken, staffKey, toShare, toUnit, toUnitMember, unitCtx, unitWire, withOff, withRate, type ShareLine, type UnitCtx, type UnitRec } from './contrib';
@@ -125,6 +125,8 @@ export interface ReqInput { k: 'role' | 'caps'; role?: string; caps?: CapAsk[]; 
 const OLD_SCRIPT = 'สคริปต์ของทีมยังไม่รองรับบทบาทและคำขอสิทธิ์ — ให้ผู้ดูแลระบบอัปเดต Code.gs แล้ว Deploy เวอร์ชันใหม่';
 /** The same for the notification actions (qt_check, notify_*). */
 const OLD_NOTIFY = 'สคริปต์ของทีมยังไม่รองรับการแจ้งเตือนและการตรวจใบเสนอราคา — ให้ผู้ดูแลระบบอัปเดต Code.gs ตามขั้นตอนในหน้า ผู้ใช้และสิทธิ์ › การแจ้งเตือน';
+/** Why a change of one payment is not made: it would move another of the installment to another day (keepsDays). */
+const HELD_WORDS = 'วันรับของเงินก้อนอื่นในงวดนี้จะเปลี่ยนตาม และบัญชีของคุณแก้ส่วนนั้นไม่ได้ จึงยังไม่บันทึก | ให้ผู้ที่แก้งานนี้ได้ทำแทน';
 /** How long a script found unable to store files is taken at its word before the upload round asks again. */
 export const FILES_RECHECK_MS = 60000;
 /**
@@ -1665,8 +1667,8 @@ export class GccEngine {
     return capWrite(caps, k, del, own);
   }
   /** A change this account may not make: nothing happens, and it is said why. */
-  private deny() {
-    this.teamNote = 'บัญชีของคุณไม่มีสิทธิ์ทำรายการนี้';
+  private deny(why = 'บัญชีของคุณไม่มีสิทธิ์ทำรายการนี้') {
+    this.teamNote = why;
     this.emit();
   }
   logAct(id: number | string, e: Omit<LogEntry, 'at' | 'by' | 'id'>) {
@@ -4604,8 +4606,8 @@ export class GccEngine {
     // under a plan of 60,000), and "ยกเลิกการรับ" would no longer know the note as its own (a note typed
     // by hand, or one changed since, stays as it is)
     if (cur && cur.rcv) {
-      const st = stepOf(this.sales, d.id, stage), was0 = paidNote(cur), now = paidNote(n);
-      if (now !== was0 && st.n === was0) this.setStep(d.id, stage, { d: st.d, n: now }, true, true);
+      const st = stepOf(this.sales, d.id, stage), now = paidNote(n);
+      if (now !== st.n && isPaidNote(st.n)) this.setStep(d.id, stage, { d: st.d, n: now }, true, true);
     }
     return true;
   }
@@ -4736,8 +4738,9 @@ export class GccEngine {
     if (!n) return false; // (the amount it corrects was cancelled by a teammate since)
     n.full = !!r.full;
     n.fullAt = n.full ? this.gotWith(d, stage, n) : null; // counted complete for what came in now
+    const others = paysAt(S, dealId, stage, today);
+    if (!this.keepsDays(d, stage, others, this.withHand(d, stage, cur, n), r.of)) return false;
     this.batchOps(() => {
-      const others = paysAt(S, dealId, stage, today);
       this.writeHands(d, stage, cur, n);
       this.handNote(d, stage, cur, n);
       this.holdDays(d, stage, others, r.of);
@@ -4755,8 +4758,9 @@ export class GccEngine {
     if (!d || !cur || (!cur.rcv && cur.got == null && !cur.full)) return;
     const n = lineBack(cur, paidDocs(S, dealId, stage), { at: new Date().toISOString(), by: this.me() }, of), code = stepLabel(S, d, stage, todayISO()).code;
     if (!n) return;
+    const others = paysAt(S, dealId, stage, todayISO());
+    if (!this.keepsDays(d, stage, others, this.withHand(d, stage, cur, n))) return;
     this.batchOps(() => {
-      const others = paysAt(S, dealId, stage, todayISO());
       this.writeHands(d, stage, cur, n);
       this.handNote(d, stage, cur, n);
       this.holdDays(d, stage, others);
@@ -4771,45 +4775,50 @@ export class GccEngine {
     const S = this.sales, d = S.deals[dealId], today = todayISO(), all = paysAt(S, dealId, stage, today), was = all.find((x) => x.id === of);
     if (!d || !was || !date || date > today) return false;
     if (was.d === date) return true;
-    const n = this.dayPut(dealId, stage, of, date);
-    if (!this.mayPutDay(d, n)) return this.deny(), false;
+    const n = putDay(S, dealId, stage, of, date, today, { at: new Date().toISOString(), by: this.me() });
+    if (!n || !this.mayPut(d, n)) return this.deny(), false;
+    if (!this.keepsDays(d, stage, all, n.line ? this.withHand(d, stage, S.pays[`${dealId}/${stage}`], n.line) : withPut(S, dealId, stage, n), of)) return false;
     this.batchOps(() => {
-      this.putDay(d, stage, n);
+      this.writePut(d, stage, n);
       this.holdDays(d, stage, all, of);
       this.salesLog(d, 'แก้วันรับ ' + stepLabel(S, d, stage, today).code, `${fmtMoney(was.amt)} บาท${SAVED_SEP}จาก ${isoTh(was.d)} เป็น ${isoTh(date)}`);
     });
     this.saveSales();
     return true;
   }
-  private dayPut(dealId: string, stage: string, of: string, date: string) {
-    const S = this.sales;
-    return dayPut(S.pays[`${dealId}/${stage}`] || null, paidDocs(S, dealId, stage), stepOf(S, dealId, stage), stage, todayISO(), of, date, { at: new Date().toISOString(), by: this.me() });
+  /** May this account write all that a day put right changes (lib/receipts dayPut)? */
+  private mayPut(d: Deal, n: DayPut): boolean {
+    return (!n.line || this.canDeal('edit.pay', d)) && (!n.doc || this.can('docs.up')) && (!n.step || this.canDeal('edit.deal', d));
   }
-  private mayPutDay(d: Deal, n: ReturnType<typeof dayPut>): boolean {
-    return !!n && (n.line ? this.canDeal('edit.pay', d) : this.can('docs.up') && (!n.step || this.canDeal('edit.deal', d)));
-  }
-  private putDay(d: Deal, stage: string, n: ReturnType<typeof dayPut>) {
+  private writePut(d: Deal, stage: string, n: DayPut) {
     const cur = this.sales.pays[`${d.id}/${stage}`];
-    if (n?.line) {
+    if (n.line) {
       this.writeHands(d, stage, cur, n.line);
       this.handNote(d, stage, cur, n.line);
     }
-    if (n?.doc) {
+    if (n.doc) {
       this.sales.docs[`${d.id}/${n.doc.id}`] = n.doc;
       this.op(keyOf.ddoc(d.id, n.doc.id), { ...n.doc }, { f: n.doc.auto ? ['docDate', 'auto'] : ['docDate'] });
     }
-    if (n?.step) this.setStep(d.id, stage, n.step, true);
+    if (n.step) this.setStep(d.id, stage, n.step, true);
   }
   /** One payment of an installment changed (`of`: its id), came or went: the others there stay on the days they had (`was`:
-   *  paysAt before it). A document whose neighbour goes would count on the step's date, which was that one's (lib/receipts
-   *  docDay): its own is put on it. */
+   *  paysAt before it; lib/sales daysHeld). */
   private holdDays(d: Deal | undefined, stage: string, was: Receipt[], of = '') {
-    if (!d) return;
-    was.forEach((x) => {
-      const now = x.id === of || !x.doc || !x.d ? undefined : paysAt(this.sales, d.id, stage, todayISO()).find((z) => z.id === x.id);
-      const n = now && now.d !== x.d ? this.dayPut(d.id, stage, x.id, x.d) : null;
-      if (this.mayPutDay(d, n)) this.putDay(d, stage, n);
-    });
+    if (d) daysHeld(was, this.sales, d.id, stage, todayISO(), of, { at: new Date().toISOString(), by: this.me() }).puts.forEach((n) => this.mayPut(d, n) && this.writePut(d, stage, n));
+  }
+  /** Before anything is written: whether this account may write all that holdDays then would, with the deals as `after`.
+   *  Else nothing is to be done, and it is said why: money of another payment would move to another day unsaid. */
+  private keepsDays(d: Deal, stage: string, was: Receipt[], after: SalesState, of = ''): boolean {
+    const may = daysHeld(was, after, d.id, stage, todayISO(), of).puts.every((n) => this.mayPut(d, n));
+    if (!may) this.deny(HELD_WORDS);
+    return may;
+  }
+  /** The deals with an installment's money by hand as `n` says, and the note of its step after it as far as this account may
+   *  write there (handNote). */
+  private withHand(d: Deal, stage: string, cur: PayLine, n: PayLine): SalesState {
+    const S = this.sales, k = `${d.id}/${stage}`, st = this.canDeal('edit.deal', d) ? handStep(stepOf(S, d.id, stage), cur, n) : null;
+    return { ...S, pays: { ...S.pays, [k]: n }, ...(st && { steps: { ...S.steps, [k]: st } }) };
   }
   /** Store an installment's line after a change of the money recorded by hand at it: the fields that changed, and the
    *  amounts one by one, so what a teammate does to another of them at the same time stays (teamSync joined). */
@@ -4818,12 +4827,10 @@ export class GccEngine {
     this.sales.pays[`${d.id}/${stage}`] = n;
     this.op(keyOf.dpay(d.id, stage), { ...n }, { f: [...F.filter((x) => n[x] !== cur[x]), 'parts', 'at', 'by'], fl: { parts: partsEdit(handParts(cur), handParts(n)) } });
   }
-  /** The note of an installment's step after a change of the money by hand (`cur` to `n`): an empty one is filled in; the
-   *  one written for that money follows it, its date too while it is still that money's (one put right by a person stays). */
+  /** The note of an installment's step after a change of the money by hand (lib/sales handStep). */
   private handNote(d: Deal, stage: string, cur: PayLine, n: PayLine) {
-    const st = stepOf(this.sales, d.id, stage), own = !!st.n.trim() && st.n === paidNote(cur);
-    if (n.rcv && !st.n.trim()) this.setStep(d.id, stage, { d: n.rcv, n: paidNote(n) }, true, true);
-    else if (own) this.setStep(d.id, stage, { d: st.d === cur.rcv ? n.rcv : st.d, n: n.rcv ? paidNote(n) : '' }, true, true);
+    const st = handStep(stepOf(this.sales, d.id, stage), cur, n);
+    if (st) this.setStep(d.id, stage, st, true, true);
   }
   /** The documents counted at an installment changed: what its line says beside the amounts by hand, for a build that does
    *  not know them, follows. `to`: the document in the place of `from`, the receipt now of what that was the receipt of. */
@@ -4838,18 +4845,20 @@ export class GccEngine {
    * "เลิกทำ" of "รับเงินแล้ว" in one tap (lib/attachPlan receiveNow / undoReceive): the deal's installments as
    * they were just before it — a line the tap set up is removed (a received one the new plan carried in too),
    * a line it wrote gets its earlier fields back (the date, the amount, how, the planned amount typed when it
-   * asked), and the stage note it filled in goes. Only while every line, and that note, is still as the tap
-   * left it: a change since (a teammate's correction synced in, an edit here) is never undone over — `stale`
-   * then names those stages and nothing is changed.
+   * asked), and the stage note it filled in goes, while nobody has changed that. Only while every line is still
+   * as the tap left it, with the documents counted there then (`docs`: lib/sales docsMark by stage; a receipt
+   * attached since takes the place of that money with nothing written on its line): a change since (a teammate's
+   * correction synced in, an edit here) is never undone over — `stale` then names those stages and nothing is
+   * changed.
    */
-  undoPays(dealId: string, u: { before: Record<string, PayLine>; after: Record<string, PayLine>; step?: { stage: string; before: DealStep; after: DealStep } }): { stale: string[] } {
+  undoPays(dealId: string, u: { before: Record<string, PayLine>; after: Record<string, PayLine>; step?: { stage: string; before: DealStep; after: DealStep }; docs?: Record<string, string> }): { stale: string[] } {
     const S = this.sales, d = S.deals[dealId];
     if (!this.canDeal('edit.pay', d)) return this.deny(), { stale: [] };
     if (!d) return { stale: [] };
     const F = ['amt', 'pct', 'due', 'rel', 'how', 'howT', 'note', 'rcv', 'got', 'full', 'fullAt', 'add', 'parts'] as const;
     const key = (l: PayLine | undefined) => (l ? JSON.stringify([...F.map((x) => l[x]), l.at, l.by]) : '');
     const stages = Object.keys(u.after).filter((st) => key(u.before[st]) !== key(u.after[st]));
-    const stale = stages.filter((st) => key(S.pays[`${dealId}/${st}`]) !== key(u.after[st]));
+    const stale = stages.filter((st) => key(S.pays[`${dealId}/${st}`]) !== key(u.after[st]) || (u.docs && u.docs[st] !== docsMark(S, dealId, st)));
     if (stale.length) return { stale };
     const at = new Date().toISOString(), by = this.me();
     this.batchOps(() => {
@@ -5448,14 +5457,21 @@ export class GccEngine {
       detected: info.detected, basis: info.basis, stage, at, cAt, by: this.me(),
     };
     if (info.kept && doc.amount != null) doc.kept = true;
-    // fill the stage the document stands for when it is empty, or has only a planned date, and remember
-    // the note so it can follow the document (edited amount, deleted document)
-    const ad = info.docDate && info.docDate <= today ? info.docDate : today;
-    // at an installment only a counted payment completes it: a contract filed there is evidence, not money
-    const st = stage && (!isPayAt(S, dealId, stage) || countsActual(doc)) ? stepOf(S, dealId, stage) : null;
-    // (a joint quotation made without its file noted its QUOTATION for it: the file takes that note over)
-    const noted = !!st?.n.trim() && !(isQtVersion(doc) && isJointNote(st.n) && jointRole(S, d) === 'header');
-    if (st && !noted) doc.auto = { stage, n: this.autoNote(doc), d: ad };
+    /** What counting it changes at its installment besides: the document it takes the place of and the other counted copies of
+     *  the same document ("ใช้ยอดนี้แทน" on a deal that counts it twice), which stop counting; the money by hand it is the receipt of.
+     *  (A document that is not money received, no amount or not Actual, replaces nothing.) */
+    const beside = () => {
+      const old = info.replace && countsActual(doc) ? S.docs[`${dealId}/${info.replace}`] : undefined;
+      const drops = countsActual(doc) ? (info.drop || []).map((x) => S.docs[`${dealId}/${x}`]).filter((x): x is DealDoc => !!x && x.id !== old?.id && countsActual(x)) : [];
+      const pl = S.pays[`${dealId}/${stage}`];
+      const line = pl && countsActual(doc) ? lineWith(pl, paidDocs(S, dealId, stage), stepOf(S, dealId, stage), stage, today, { id, hand: info.hand, replace: old?.id, drop: drops.map((x) => x.id), addHand: info.addHand }) : null;
+      const others = paysAt(S, dealId, stage, today), off = Object.fromEntries([old, ...drops].flatMap((x) => (x ? [[`${dealId}/${x.id}`, { ...x, target: 'none' as const }]] : [])));
+      // (not this account's to write: said, and nothing is changed)
+      if (line && !this.canDeal('edit.pay', d)) throw new Error(noPayWords(S, d, stage, today));
+      if (!this.keepsOthers(d, stage, others.filter((x) => !(x.id in off)), { ...S.docs, [`${dealId}/${id}`]: doc, ...off }, id, line)) throw new Error(HELD_WORDS);
+      return { old, drops, pl, line, others };
+    };
+    beside();
     // keep the file in this browser first: it is uploaded to the team's Drive in the background
     let kept = true;
     try {
@@ -5469,26 +5485,30 @@ export class GccEngine {
       const r = await this.netTurn(() => uploadDocFile(this.fileTransport, cfg.url, this.cred(cfg), { docId: id, name: doc.name, mime: doc.mime, blob: file }));
       doc.fileId = r.fileId;
     }
-    const k = `${dealId}/${id}`;
-    // a document that is not money received (no amount, not Actual) replaces nothing
-    const old = info.replace && countsActual(doc) ? S.docs[`${dealId}/${info.replace}`] : undefined;
-    // the other counted copies of the same document ("ใช้ยอดนี้แทน" on a deal that counts it twice): they stop counting too
-    const drops = countsActual(doc) ? (info.drop || []).map((x) => S.docs[`${dealId}/${x}`]).filter((x): x is DealDoc => !!x && x.id !== old?.id && countsActual(x)) : [];
-    // a revised quotation: the versions before it (as this browser has them now, after the file was stored)
+    // (from here on as this browser has the deal now, after the file was stored)
+    const k = `${dealId}/${id}`, { old, drops, pl, line, others } = this.orDrop(id, doc.fileId, beside);
+    // fill the stage the document stands for when it is empty, or has only a planned date, and remember
+    // the note so it can follow the document (edited amount, deleted document): on its date, or the day the money by hand it is
+    // the receipt of was recorded on
+    const its = line ? handParts(line).filter((x) => x.doc === id) : [];
+    const ad = its[its.length - 1]?.d ?? (info.docDate && info.docDate <= today ? info.docDate : today);
+    // at an installment only a counted payment completes it: a contract filed there is evidence, not money
+    const st = stage && (!isPayAt(S, dealId, stage) || countsActual(doc)) ? stepOf(S, dealId, stage) : null;
+    // (a joint quotation made without its file noted its QUOTATION for it: the file takes that note over)
+    const noted = !!st?.n.trim() && !(isQtVersion(doc) && isJointNote(st.n) && jointRole(S, d) === 'header');
+    if (st && !noted) doc.auto = { stage, n: this.autoNote(doc), d: ad };
+    // a revised quotation: the versions before it
     const revising = info.revise != null && isQtVersion(doc) && doc.target === 'forecast';
     const earlier = revising ? qtVersions(S, d) : [];
-    // the money by hand there, with this document (as the line is now, before it counts)
-    const pl = S.pays[`${dealId}/${stage}`];
-    const others = paysAt(S, dealId, stage, today);
-    const line = pl && countsActual(doc) ? lineWith(pl, paidDocs(S, dealId, stage), stepOf(S, dealId, stage), stage, today, { id, hand: info.hand, replace: old?.id, addHand: info.addHand }) : null;
     this.batchOps(() => {
       S.docs[k] = doc;
       this.op(keyOf.ddoc(dealId, id), { ...doc });
       if (line) this.writeHands(d, stage, pl, { ...line, at, by: this.me() });
       // the forecast follows the newest confirmed quotation (dealMoney): the deal record is not touched
       if (doc.auto) this.setStep(dealId, stage, { d: ad, n: doc.auto.n }, true, true);
-      // the user's note stays; a planned date becomes the document date (only `d`, so a teammate's note edit merges)
-      else if (st && noted && (!st.d || st.d > today)) this.setStep(dealId, stage, { d: ad, n: st.n }, true);
+      // the user's note stays; a planned date becomes the document date (only `d`, so a teammate's note edit merges), by an
+      // account that may write there
+      else if (st && noted && (!st.d || st.d > today) && this.canDeal('edit.deal', d)) this.setStep(dealId, stage, { d: ad, n: st.n }, true);
       if (info.kind === 'quotation') this.endTalking(dealId, today);
       this.salesLog(d, revising ? 'แนบใบเสนอราคาฉบับแก้ไข' : 'แนบ' + KIND_TH[doc.kind], `${doc.name}${doc.amount != null ? SAVED_SEP + fmtMoney(doc.amount) + ' บาท' : ''}${revising ? `${SAVED_SEP}ฉบับที่ ` + (earlier.length + 1) : ''}`);
       if (old && old.id !== id) {
@@ -5547,6 +5567,7 @@ export class GccEngine {
   updateDoc(dealId: string, docId: string, patch: Partial<Pick<DealDoc, 'amount' | 'target' | 'basis' | 'kind' | 'docNo' | 'docDate'>>, opt: { log?: boolean; confirm?: boolean } = {}) {
     const k = `${dealId}/${docId}`, doc = this.sales.docs[k], d = this.sales.deals[dealId];
     if (!doc || !d) return;
+    if (!this.can('docs.up')) return this.deny();
     const n: DealDoc = { ...doc, ...patch };
     if (n.amount == null) n.target = 'none';
     // the newest quotation, attached "ไว้ก่อน ยังไม่นับยอด", is given its amount: the Forecast, as if attached with it
@@ -5568,7 +5589,11 @@ export class GccEngine {
       n.cAt = this.stampAfter([d.fcAt, ...fcs.filter((x) => x.id !== docId).map((x) => x.cAt || x.at)]);
       f.push('cAt');
     }
-    const note = this.autoNote(n), others = paysAt(this.sales, dealId, doc.stage, todayISO());
+    // money received from now on: the money by hand at its installment may have to follow (lib/sales countedNow)
+    const today = todayISO(), now = countsActual(n) && !countsActual(doc) ? countedNow(this.sales, d, n, today) : null;
+    if (now?.line && !this.canDeal('edit.pay', d)) return this.deny(noPayWords(this.sales, d, n.stage, today));
+    const note = this.autoNote(n), others = paysAt(this.sales, dealId, doc.stage, today);
+    if (!this.keepsOthers(d, doc.stage, others, { ...this.sales.docs, [k]: n }, docId, now?.line)) return;
     if (doc.auto && this.autoStillThere(doc) && this.payAuto(doc) && countsActual(doc) && !countsActual(n)) {
       // no longer money received: the PAY stage it completed passes on, or is empty again
       this.releaseAuto(doc);
@@ -5579,25 +5604,24 @@ export class GccEngine {
       n.auto = { ...doc.auto, n: note };
       f.push('auto');
       this.setStep(dealId, doc.auto.stage, { d: st.d, n: note }, true, true);
-    } else if (!doc.auto && !countsActual(doc) && countsActual(n) && n.stage && isPayAt(this.sales, dealId, n.stage)) {
-      // money received again at its installment (an older build's choice set right): it fills in the stage
-      // as when it was attached — when the stage is empty, or holds only the note "รับเงินแล้ว" wrote for the
-      // money this document now stands for (not kept on top, PayLine.add), so PAY reads the day on the
-      // receipt, not the day of the tap
-      const st = stepOf(this.sales, dealId, n.stage), line = this.sales.pays[`${dealId}/${n.stage}`];
-      if (!st.n.trim() || (line && !line.add && st.n === paidNote(line))) {
-        const today = todayISO(), ad = n.docDate && n.docDate <= today ? n.docDate : today;
-        n.auto = { stage: n.stage, n: note, d: ad };
-        f.push('auto');
-        this.setStep(dealId, n.stage, { d: ad, n: note }, true, true);
-      }
+    } else if (now?.fill) {
+      n.auto = { stage: n.stage, n: note, d: now.fill };
+      f.push('auto');
+      this.setStep(dealId, n.stage, { d: now.fill, n: note }, true, true);
     }
     this.sales.docs[k] = n;
     this.op(keyOf.ddoc(dealId, docId), { ...n }, { f });
-    if (countsActual(n) !== countsActual(doc)) this.handsFollow(d, n.stage);
+    if (now?.line) this.writeHands(d, n.stage, this.sales.pays[`${dealId}/${n.stage}`], { ...now.line, at: new Date().toISOString(), by: this.me() });
+    else if (countsActual(n) !== countsActual(doc)) this.handsFollow(d, n.stage);
     this.holdDays(d, doc.stage, others, docId);
     if (opt.log !== false) this.salesLog(d, 'แก้ไขเอกสาร', `${n.name}${n.amount != null ? SAVED_SEP + fmtMoney(n.amount) + ' บาท' : ''}`);
     this.saveSales();
+  }
+  /** keepsDays for a change of documents (`docs`: all of them after it; `line`: the installment's, where it changes along). The step
+   *  is as this account leaves it: one that may write there puts every day back itself. */
+  private keepsOthers(d: Deal, stage: string, was: Receipt[], docs: SalesState['docs'], of: string, line?: PayLine | null): boolean {
+    const S = this.sales;
+    return this.canDeal('edit.deal', d) || this.keepsDays(d, stage, was, { ...S, docs, ...(line && { pays: { ...S.pays, [`${d.id}/${stage}`]: line } }) }, of);
   }
   /** Whether the stage note a document filled in is an installment's. */
   private payAuto(doc: DealDoc) {
@@ -5622,7 +5646,9 @@ export class GccEngine {
   deleteDoc(dealId: string, docId: string) {
     const k = `${dealId}/${docId}`, doc = this.sales.docs[k], d = this.sales.deals[dealId];
     if (!doc) return;
-    const others = paysAt(this.sales, dealId, doc.stage, todayISO());
+    if (!this.can('docs.up')) return this.deny();
+    const others = paysAt(this.sales, dealId, doc.stage, todayISO()), { [k]: _gone, ...left } = this.sales.docs;
+    if (d && !this.keepsOthers(d, doc.stage, others, left, docId)) return;
     this.batchOps(() => {
       // the quotation in use deleted: the version before it is the Forecast again (confirmed anew, so it
       // is the newest confirmation), and so the heir of the QUOTATION note below
@@ -5654,6 +5680,13 @@ export class GccEngine {
     if (file.size > DOC_MAX_BYTES) throw new Error('ไฟล์ใหญ่เกิน 10 MB');
     const mime = docMime({ name: file.name || '', type: file.type || '' });
     if (!mime) throw new Error('รองรับเฉพาะ PDF หรือรูปภาพ (PNG, JPG, WEBP, HEIC)');
+    // the receipt of money recorded by hand: that has to name the new record, or it counts beside it
+    const tied = () => {
+      const x = S.docs[ok], d = S.deals[dealId];
+      if (x && d && countsActual(x) && handParts(S.pays[`${dealId}/${x.stage}`] || null).some((p) => p.doc === docId) && !this.canDeal('edit.pay', d))
+        throw new Error(`ใบนี้เป็นใบเสร็จของเงินที่บันทึกรับไว้ที่ขั้น ${stepLabel(S, d, x.stage, todayISO()).code} | บัญชีของคุณแก้การรับเงินของงานนี้ไม่ได้ จึงเปลี่ยนไฟล์ไม่ได้`);
+    };
+    tied();
     const id = uid(), name = (file.name || 'เอกสาร').slice(0, 120);
     let fileId = '';
     try {
@@ -5664,12 +5697,12 @@ export class GccEngine {
       fileId = (await this.netTurn(() => uploadDocFile(this.fileTransport, cfg.url, this.cred(cfg), { docId: id, name, mime, blob: file }))).fileId;
     }
     // as it is now (a teammate may have corrected or deleted it while the file was stored)
-    const old = S.docs[ok], d = S.deals[dealId];
-    if (!old || !d) {
-      this.store.del(this.docBlobKey(id)).catch(() => {});
-      if (fileId) this.dropDriveFile(fileId);
-      throw new Error('ไม่พบเอกสารนี้แล้ว (มีคนลบไประหว่างนี้)');
-    }
+    const { old, d } = this.orDrop(id, fileId, () => {
+      const old = S.docs[ok], d = S.deals[dealId];
+      if (!old || !d) throw new Error('ไม่พบเอกสารนี้แล้ว (มีคนลบไประหว่างนี้)');
+      tied();
+      return { old, d };
+    });
     const { auto: _a, ...vals } = old;
     const doc: DealDoc = { ...vals, id, name, mime, size: file.size, fileId, by: this.me() };
     // the stage note the old record filled in follows the record (it names the same number and amount)
@@ -5689,6 +5722,17 @@ export class GccEngine {
     this.saveSales();
     this.uploadDocs(true);
     return S.docs[k];
+  }
+  /** What `f` gives, once a file has been stored for the record `id`; where it finds that nothing can be recorded, the file
+   *  goes again. */
+  private orDrop<T>(id: string, fileId: string, f: () => T): T {
+    try {
+      return f();
+    } catch (err) {
+      this.store.del(this.docBlobKey(id)).catch(() => {});
+      if (fileId) this.dropDriveFile(fileId);
+      throw err;
+    }
   }
   private dropDocFile(doc: DealDoc) {
     this.store.del(this.docBlobKey(doc.id)).catch(() => {});
@@ -6959,6 +7003,8 @@ export class GccEngine {
             o.v = joined(k, f, pv, o.v as Record<string, unknown>, v, o.fl);
           }
           const fl = f && mergeFieldLists(p, o.f, o.fl);
+          // (the amounts by hand: from what they were before that tab's change to the two together, see onTeam)
+          if (fl?.parts) fl.parts = partsEdit(partsBefore(handParts(toPay(p.v)), p.fl?.parts), handParts(toPay(o.v)));
           if (f) o.f = f;
           else delete o.f;
           if (fl) o.fl = fl;
@@ -7653,7 +7699,7 @@ export class GccEngine {
         if (!res) return;
         if ('drop' in res) dropped.push(o);
         else {
-          revised.set(k, { ...o, v: res.v, ...(o.seen != null && { seen: since }) });
+          revised.set(k, { ...onTeam(o, r.v, res.v), ...(o.seen != null && { seen: since }) });
           merged.push({ ...r, v: res.v, del: false });
         }
       });
@@ -7669,7 +7715,7 @@ export class GccEngine {
           return;
         }
         const v = withFields(cur, o);
-        revised.set(k, { ...o, v, seen: since });
+        revised.set(k, { ...onTeam(o, cur, v), seen: since });
       });
       if (!dropped.length && !revised.size) break;
       dropped.forEach((o) => (this.pending.delete(o.k), this.unsaved.delete(o.k)));
@@ -7688,6 +7734,11 @@ export class GccEngine {
       });
     }
     this.applyRows(rows.filter((r) => !this.pending.has(r.k)).concat(merged, seedMerged, back), quiet);
+    // an installment put together from two changes: the sum it says beside its amounts by hand goes by the documents there now
+    merged.forEach((r) => {
+      const [, deal, stage] = /^dpay\/([^/]+)\/(.+)$/.exec(r.k) || [];
+      if (stage) this.handsFollow(this.sales.deals[deal], stage);
+    });
     onApplied();
     cfg.seq = since;
     if (this.repull) {
@@ -7774,7 +7825,7 @@ export class GccEngine {
         const res = rebaseOp(row, o);
         if (res && !('drop' in res)) {
           const { nx: _nx, revive: _rv, sent: _s, ...plain } = o;
-          redo.set(o.id!, { ...plain, v: res.v });
+          redo.set(o.id!, onTeam(plain, row.v, res.v));
           applied.push({ ...row, v: res.v, del: false });
         } else {
           drop.add(o.id!);
@@ -7793,7 +7844,7 @@ export class GccEngine {
           dropped.push(row);
         } else {
           const { nx: _nx, revive: _rv, sent: _s, ...plain } = n;
-          redo.set(n.id!, { ...plain, v: res.v });
+          redo.set(n.id!, onTeam(plain, row.v, res.v));
           applied.push({ ...row, v: res.v, del: false });
         }
       }
@@ -9140,7 +9191,7 @@ export class GccEngine {
   }
   /** "ปิดเดือน": the whole month, every deal's received lines, worked out here (never a screen's filtered
    *  view): only once it has ended and every line in it is checked. Its lines and sum checked are kept
-   *  with it (the banner and the file show them). Returns the record, or null when it may not be closed. */
+   *  with it (the banner shows them). Returns the record, or null when it may not be closed. */
   closeMonth(ym: string): MonthClose | null {
     if (this.payCheckBlock()) return this.deny(), null;
     if (!/^\d{4}-\d\d$/.test(ym)) return null;

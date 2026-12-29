@@ -173,13 +173,17 @@ export function cashLensOf(S: SalesState, deals: Deal[], year: string, range: Ra
  * "| อีกส่วนอยู่ปี 2569" when part of it falls elsewhere (part received in one year, the rest due in the
  * next); when none of it counts, the whole installment and where it is ("อยู่ปี 2569", "นอกช่วงที่เลือก",
  * "ยังไม่กำหนดวัน"). text '' for a stage with no money line (not a plan installment, nothing owed nor received).
+ * Of money received and money still owed there, what has come in: the row says "จาก 100,000" beside it.
  */
 export function lensWhere(L: CashLens, d: Deal, stage: string): { inYear: boolean; text: string; amt: number } {
   const ls = (L.byDeal.get(d.id) || []).filter((l) => l.stage === stage && l.src === 'plan');
   if (!ls.length) return { inYear: false, text: '', amt: 0 };
   const counted = new Set((L.inYear.get(d.id) || []).filter((l) => l.stage === stage && l.src === 'plan').map((l) => l.id));
   const here = ls.filter((l) => counted.has(l.id)), rest = ls.filter((l) => !counted.has(l.id));
-  const sum = (xs: CashLine[]) => xs.reduce((a, l) => a + l.amt, 0);
+  const sum = (xs: CashLine[]) => {
+    const got = xs.filter((l) => l.kind === 'got');
+    return (got.length ? got : xs).reduce((a, l) => a + l.amt, 0);
+  };
   // every place the lines that do not count are in: other years, this year outside the range, no date
   const place = (xs: CashLine[]) => {
     const at = xs.map((l) => beOf(l.date)), ys = [...new Set(at.filter((y) => y && y !== L.year))].sort();

@@ -12,7 +12,7 @@ import { toEvVal, type EvRecs } from './evStore';
 import type { ContactEdit, Crm, CustomCo, LogEntry, Person, StageKey, Task } from './types';
 import { intoValue, pcoValue, personKey, toPCo, toPInto, toPLink, toPerson, type PCo, type PInto, type PLink } from './people';
 import { PLAN_FIELDS, toAct, toCust, toDeal, toDoc, toJqm, toJqt, toLog, toPay, toStep, type SalesCfg, type SalesState } from './sales';
-import { editParts, handParts, sameParts, withHands } from './receipts';
+import { editParts, handParts, partsEdit, sameParts, withHands } from './receipts';
 import { parseCaps, parseGrants, parseMyReq, type CapSet, type Grants, type MyReq } from './caps';
 import { mergedPeople, putPeople, readPeople } from './owners';
 import { parseMyNotify, parseNotifyCfg, parseNotifyFlag, toQtCheck, type MyNotify, type NotifyLive } from './notify';
@@ -972,10 +972,17 @@ export function joined(k: string, f: string[] | undefined, theirs: Record<string
 /** A payment line from two changes: the teammate's amounts by hand with this browser's edits of them (lib/receipts.ts
  *  editParts; none of its own: theirs), and what the line says beside them. As one side has it where it is that side's. */
 function withAmounts(theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>, e: ListEdit | undefined) {
-  const a = toPay(theirs)!, b = toPay(mine)!, was = handParts(a), own = handParts(b), ps = e ? editParts(was, own, e) : was;
+  const a = toPay(theirs)!, b = toPay(mine)!, was = handParts(a), own = handParts(b), ps = e ? editParts(was, own, e, toPay(v)!.amt) : was;
   const n = sameParts(ps, own) ? b : sameParts(ps, was) ? a : withHands(b, ps, () => true, false);
   const { parts: _p, ...rest } = v;
   return { ...rest, rcv: n.rcv, got: n.got, add: !!ps.length && (a.add || b.add || ps.some((x) => x.doc)), ...(n.parts ? { parts: n.parts } : {}) };
+}
+/** A queued change once it has been put on the team's record (`theirs`; `v`: the two together). The amounts by hand it changes are
+ *  from then on what differs between those: its first edits done once more, after another change of theirs, would add again
+ *  the money that both had recorded. */
+export function onTeam(o: SyncOp, theirs: unknown, v: unknown): SyncOp {
+  if (!o.k.startsWith('dpay/') || !o.fl?.parts) return { ...o, v };
+  return { ...o, v, fl: { ...o.fl, parts: partsEdit(handParts(toPay(theirs)), handParts(toPay(v))) } };
 }
 /** What a TGO file added, on a teammate's record of the company: where their numbers were found stays with them, and a
  *  record they changed by hand keeps that time, so the company page still says a person did (ContactEdit.file). */

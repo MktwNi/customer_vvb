@@ -361,5 +361,7 @@ describe('Sales Tracker: concurrent edits between browsers', () => {
 
   it('amounts are typed the way people say them; anything unclear keeps the old figure', () => {
     expect(['120,000', '120,000.-', '1.5 ล้าน', '200k', '๑๒๐,๐๐๐', '', '50,000-80,000', 'รอคุย', '-5'].map(parseAmount)).toEqual([120000, 120000, 1500000, 200000, 120000, null, undefined, undefined, undefined]);
+    // money is in satang, however it was typed or copied out of a sheet (GPT P1-07, P6-12)
+    expect(['0.001', '53,500.126', '121730.769230769'].map(parseAmount)).toEqual([0, 53500.13, 121730.77]);
   });
 });

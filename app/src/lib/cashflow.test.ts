@@ -356,7 +356,10 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
     expect(lensWhere(L70, xs, 'PAY1')).toEqual({ inYear: true, text: 'นับในปี 2570 | อีกส่วนอยู่ปี 2569', amt: 60000 });
     expect(lensSum(L70, [xs])).toEqual({ fc: 110000, ac: 0 });
     expect(lensWhere(L70, xs, 'PAY2')).toEqual({ inYear: true, text: 'นับในปี 2570', amt: 50000 });
-    expect(lensWhere(L71, xs, 'PAY1')).toEqual({ inYear: false, text: 'อยู่ปี 2569, 2570', amt: 100000 });
+    expect(lensWhere(L71, xs, 'PAY1')).toEqual({ inYear: false, text: 'อยู่ปี 2569, 2570', amt: 40000 });
+    // both parts in one year: what has come in, beside the row's own "จาก 100,000", not 100,000 of 100,000 (GPT P6-07)
+    const one = world({ x: { d: { forecast: 100000 }, steps: YES('2026-09-01'), pays: { PAY1: { amt: 100000, due: '2026-12-15', rcv: '2026-10-01', got: 40000 } } } });
+    expect(lensWhere(cashLensOf(one, [one.deals.x], '2569', null, T), one.deals.x, 'PAY1')).toEqual({ inYear: true, text: 'นับในปี 2569', amt: 40000 });
     // the cross-year tag says the installment is split, not that it is all in the other year
     expect(crossYearTag(lines, '2569')).toBe('ข้ามปี: งวด 2 และบางส่วนของงวด 1 อยู่ปี 2570');
     expect(crossYearTag(lines, '2570')).toBe('ข้ามปี: บางส่วนของงวด 1 อยู่ปี 2569');

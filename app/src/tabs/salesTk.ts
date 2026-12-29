@@ -5,7 +5,7 @@
 import { createContext, useContext } from 'react';
 import type { UIState, useApp } from '../state';
 import { daysBetween, fmtN, todayISO } from '../lib/format';
-import { ACT_TH, docsOf, paidNote, planOf, stepOf, type Deal, type DealStep, type SalesState, type StepView } from '../lib/sales';
+import { ACT_TH, docsOf, isPaidNote, planOf, stepOf, type Deal, type DealStep, type SalesState, type StepView } from '../lib/sales';
 import type { StepLine, stepEdit } from '../lib/salesUi';
 import type { DateBasis, DateF, Range } from '../lib/dateRange';
 import type { AttachEntry } from '../lib/attachPlan';
@@ -59,7 +59,7 @@ export const agoTh = (iso: string, today: string) => {
 export const isAutoNote = (S: SalesState, d: Deal, stage: string) => {
   const n = stepOf(S, d.id, stage).n;
   const line = planOf(S, d, todayISO())?.lines.find((l) => l.stage === stage);
-  return !!n && (docsOf(S, d.id).some((x) => x.stage === stage && x.auto?.n === n) || (!!line && n === paidNote(line.line)));
+  return !!n && (docsOf(S, d.id).some((x) => x.stage === stage && x.auto?.n === n) || (!!line && isPaidNote(n)));
 };
 /** A step's Thai name in the tracker (CLOSE says "ผลการขาย": its buttons say YES / NO). */
 export const thShort = (th: string) => th.replace(/\s*\(YES \/ NO\)$/, '');

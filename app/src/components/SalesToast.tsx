@@ -10,6 +10,7 @@ import { refollowIds, refollowWord, undoSentNote } from '../lib/bulk';
 import { planDayLink } from '../lib/planCal';
 import { recvUndoText, undoReceive } from '../lib/attachPlan';
 import { lastOpen } from '../lib/planPays';
+import { handParts } from '../lib/receipts';
 import { keptLine, recontactOf } from '../lib/recontact';
 import { CloseJob } from './CloseJob';
 import { CycleDialog } from './CycleDialog';
@@ -188,13 +189,16 @@ export function SalesMessages() {
     // "รับเงินแล้ว (ไม่มีไฟล์)" in one tap (lib/attachPlan receiveNow): its amount and date in the plan's form,
     // or taken back as it was before (the plan the tap set up, the amount it asked for) — unless the line
     // was changed since (a teammate's correction synced in): that is never undone over
-    if (a.act === 'recvEdit' && a.deal && a.k) return set({ deal: a.deal, dpPlan: lastOpen(planOf(e.sales, e.sales.deals[a.deal], todayISO())?.lines.find((l) => l.stage === a.k), a.k), slToast: null });
+    if (a.act === 'recvEdit' && a.deal && a.k) {
+      const l = planOf(e.sales, e.sales.deals[a.deal], todayISO())?.lines.find((x) => x.stage === a.k);
+      return set({ deal: a.deal, dpPlan: lastOpen(l, a.k, handParts(a.recv?.after[a.k] ?? null)[0]), slToast: null });
+    }
     if (a.act === 'recvUndo' && a.recv) {
       const u = a.recv, d = e.sales.deals[u.deal];
       if (!d) return set({ slToast: null });
       const r = undoReceive(e, u);
       set({ slPrompt: null });
-      if (r.stale.length) return acts.say(recvUndoText(e.sales, d, u, r), { ms: 8000, acts: [{ label: 'แก้ยอด / วันที่', act: 'recvEdit', deal: u.deal, k: u.stage }] });
+      if (r.stale.length) return acts.say(recvUndoText(e.sales, d, u, r), { ms: 8000, acts: [{ label: 'แก้ยอด / วันที่', act: 'recvEdit', deal: u.deal, k: u.stage, recv: u }] });
       return acts.say(recvUndoText(e.sales, d, u, r), { ms: 4000 });
     }
     // a status just picked (components/StatusPick.tsx): as it was before, unless somebody has changed it since
