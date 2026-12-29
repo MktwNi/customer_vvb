@@ -7,7 +7,7 @@ import {
   lastContactInfo, mismatchText, overdueDays, owedNoPlan, paidNote, parseAmount, payStageFor, payStages, payState, planLines, planStart, planOf, splitAmounts, stepCode, stepOf, whtRate, wonDate,
   type Deal, type DealAct, type DealDoc, type DocKind, type DocTarget, type LineView, type PayHow, type PlanInput, type StageState, type StepView,
 } from '../lib/sales';
-import { rcvWords } from '../lib/receipts';
+import { HAND, rcvWords } from '../lib/receipts';
 import { OLD_TH } from '../lib/steps';
 import { CLOSE_TITLE, DUP_HINT, JOINT_PAID, acFig, actualSource, closingView, diffText, dupText, fcFig, lineFig, lineMeta, lineStatusView, overPlan, relText, jobName, stepEdit, yearOptions, type FigView } from '../lib/salesUi';
 import { SHOWABLE, openDocFile } from './DocAttach';
@@ -1181,7 +1181,7 @@ function RecvForm({ d, l, attach }: { d: Deal; l: LineView; attach: Attach }) {
       const ready = e.markPaid(d.id, l.stage, { date, amount: got ?? null, how, full: fullOn });
       set({ dpPlan: '' });
       // (the receipt of the money just typed: it counts in that money's place, lib/attachPlan R5c)
-      if (thenAttach) return attach({ at: 'pay', stage: l.stage, ofHand: true });
+      if (thenAttach) return attach({ at: 'pay', stage: l.stage, hand: HAND });
       if (ready) acts.prompt(d, 'payment');
       else acts.say(`บันทึกรับเงิน ${l.code} ${fmtMoney(got ?? l.amt)} บาทแล้ว`);
     } });

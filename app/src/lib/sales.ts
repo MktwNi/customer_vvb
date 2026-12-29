@@ -31,7 +31,7 @@ import { SAVED_SEP, shown } from './sep';
 import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
 import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, splitNames, tidyPeople } from './owners';
-import { HAND_NOTE, byDay, docDay, handParts, openParts, receiptsOf, type DayPaid, type Receipt } from './receipts';
+import { HAND_NOTE, byDay, docDay, handOf, handParts, lineWith, openParts, receiptsOf, type DayPaid, type Receipt } from './receipts';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -1261,6 +1261,8 @@ export interface LineView extends PlanEntry {
   doc: DealDoc | null;
   /** received by hand ("รับเงินแล้ว"): with no document, or kept on top of the documents (PayLine.add) */
   hand: boolean;
+  /** the amounts recorded by hand that count: not one whose receipt is attached (HandPart.doc), which counts by it */
+  hands: HandPart[];
   /** what of `got` was received by hand (0 without a hand receipt counted) */
   handGot: number;
   /** counted complete while less came in ("ถือว่ารับครบ", still for what came in: PayLine.fullAt) */
@@ -1270,8 +1272,8 @@ export interface LineView extends PlanEntry {
  *  ("นับเพิ่ม"), so a stage is never counted twice; several documents at one stage add up. */
 export function lineView(s: SalesState, d: Deal, x: PlanEntry, today: string): LineView {
   const docs = docsOf(s, d.id).filter((z) => z.stage === x.stage && z.target === 'actual' && z.amount != null);
-  const l = x.line, open = openParts(l, docs), hand = open.length > 0;
-  const handGot = Math.round(open.reduce((a, z) => a + z.amt, 0) * 100) / 100;
+  const l = x.line, hands = openParts(l, docs), hand = hands.length > 0;
+  const handGot = Math.round(hands.reduce((a, z) => a + z.amt, 0) * 100) / 100;
   const got = Math.round((docs.reduce((a, z) => a + (z.amount || 0), 0) + handGot) * 100) / 100;
   const amt = l.amt ?? 0, res = dealResult(s, d), due = dueOf(l, wonDate(s, d));
   // granted for what had come in then: a receipt deleted or changed since opens the installment again
@@ -1288,7 +1290,7 @@ export function lineView(s: SalesState, d: Deal, x: PlanEntry, today: string): L
   const doc = docs[docs.length - 1] || null;
   const receipts = receiptsOf(l, docs, stepOf(s, d.id, x.stage), x.stage, today);
   return {
-    ...x, amt, due, got, status, receipts, rcvDate: receipts[receipts.length - 1]?.d ?? l.rcv, docs, doc, hand, handGot, full,
+    ...x, amt, due, got, status, receipts, rcvDate: receipts[receipts.length - 1]?.d ?? l.rcv, docs, doc, hand, hands, handGot, full,
     left: owed ? Math.max(0, amt - got) : 0,
     lateDays: owed && due && due < today ? daysBetween(due, today) : 0,
   };
@@ -1423,10 +1425,11 @@ export function owedNoPlan(s: SalesState, d: Deal, today: string, t?: DealSteps)
 /** What a document attaches as: its kind, amount, what it counts toward, date; `stage` = where the user
  *  attached it (omitted: the generic "แนบเอกสาร…", the stage is chosen); `replace` = a counted Actual
  *  document at that stage the new one replaces ("ใช้ยอดนี้แทน"); `addHand` = the installment's hand
- *  receipt keeps counting with it ("นับเพิ่ม": paid partly by hand, the rest with this receipt); `drop` =
+ *  receipt keeps counting with it ("นับเพิ่ม": paid partly by hand, the rest with this receipt); `hand` = the
+ *  amounts by hand there it is the receipt of (HandPart.id), of several or of one beside documents; `drop` =
  *  other counted copies of the same document that stop counting with it (countAs 'replace'). */
 export interface AttachInfo {
-  kind: DocKind; amount: number | null; target: DocTarget; docDate: string; stage?: string; replace?: string; drop?: string[]; addHand?: boolean;
+  kind: DocKind; amount: number | null; target: DocTarget; docDate: string; stage?: string; replace?: string; drop?: string[]; addHand?: boolean; hand?: string[];
   /** what the document is (its number, file name and size), when known: a preview (withDoc) then sees it counted
    *  twice as saving it would (dupCounted, closeReady) */
   docNo?: string; name?: string; size?: number;
@@ -1477,7 +1480,8 @@ export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string)
     }
   }
   const k = `${d.id}/${stage}`, pl = (s.pays || {})[k];
-  const pays = info.addHand && counts && pl?.rcv ? { ...s.pays, [k]: { ...pl, add: true } } : s.pays;
+  const line = pl && counts ? lineWith(pl, docsOf(s, d.id).filter((x) => x.stage === stage && countsActual(x)), stepOf(s, d.id, stage), stage, today, { id, hand: info.hand, replace: info.replace, addHand: info.addHand }) : null;
+  const pays = line ? { ...s.pays, [k]: line } : s.pays;
   if (stage && (!isPayAt(s, d.id, stage) || counts)) {
     const st = stepOf(s, d.id, stage), ad = info.docDate && info.docDate <= today ? info.docDate : today;
     if (!st.n.trim()) steps[`${d.id}/${stage}`] = { d: ad, n: '-' };
@@ -1522,9 +1526,11 @@ export function attachPreview(s: SalesState, d: Deal, info: AttachInfo, today: s
  * - 'move': it is the receipt of money already counted at another installment — recorded by hand there,
  *   or by an invoice alone — and is attached there in its place;
  * - 'rest': only the part of the job not counted yet counts (a final receipt whose total takes in a
- *   deposit already counted).
+ *   deposit already counted);
+ * - 'hand': it is the receipt of money recorded by hand at this installment, one of several amounts or one beside
+ *   documents: that money counts by it, the rest stays (lib/attachPlan payCount picks which).
  */
-export type CountMode = 'replace' | 'add' | 'none' | 'move' | 'rest';
+export type CountMode = 'replace' | 'add' | 'none' | 'move' | 'rest' | 'hand';
 export interface CountGuard {
   /** the stage it goes to */
   stage: string;
@@ -1542,10 +1548,12 @@ export interface CountGuard {
   old: DealDoc | null;
   /** that stage's installment, part paid by hand ("รับเงินแล้ว" short) with no document */
   handPart: LineView | null;
-  /** another installment received by hand with no document, for an amount this document shows, when the
+  /** another installment with money by hand that has no document, for an amount this document shows, when the
    *  document looks like its receipt: counted on top it would take Actual past the plan, or it is dated
    *  within a week of that money */
   hand: LineView | null;
+  /** that money: the amount recorded there, or all of them together */
+  handOf: HandPart[];
   /** an invoice counted as the money of another installment that has no receipt yet, which this receipt
    *  pays: it names the invoice's number, or shows its amount */
   inv: DealDoc | null;
@@ -1630,7 +1638,8 @@ export function formTarget(s: SalesState, d: Deal, doc: DealDoc, kind: DocKind =
  *  that stop counting, the hand receipt kept on top of it, what it counts toward, where it goes, and the
  *  figure counted ('rest'). */
 export function countAs(g: CountGuard, mode: CountMode, info: AttachInfo): AttachInfo {
-  const plain: AttachInfo = { ...info, replace: undefined, drop: undefined, addHand: false };
+  const plain: AttachInfo = { ...info, replace: undefined, drop: undefined, addHand: false, hand: undefined };
+  if (mode === 'hand') return { ...plain, hand: info.hand };
   if (mode === 'replace') {
     // the copy at this stage hands its stage note over; every other copy stops counting too (no plan: it is
     // counted once at the single PAY step, `home`)
@@ -1641,8 +1650,8 @@ export function countAs(g: CountGuard, mode: CountMode, info: AttachInfo): Attac
   }
   if (mode === 'none') return { ...plain, target: 'none' };
   if (mode === 'move' && g.inv) return { ...plain, stage: g.inv.stage, replace: g.inv.id };
-  if (mode === 'move' && g.hand) return { ...plain, stage: g.hand.stage };
-  if (mode === 'rest' && g.rest != null) return { ...plain, amount: g.rest, addHand: !!g.handPart };
+  if (mode === 'move' && g.hand) return { ...plain, stage: g.hand.stage, hand: g.handOf.map((x) => x.id) };
+  if (mode === 'rest' && g.rest != null) return { ...plain, amount: g.rest, addHand: true };
   return { ...plain, addHand: !!g.handPart };
 }
 /**
@@ -1673,7 +1682,7 @@ export function countGuard(
   today: string,
 ): CountGuard {
   const stage = attachStage(s, d, info, today);
-  const g: CountGuard = { stage, same: null, sames: [], sameBy: '', home: '', old: null, handPart: null, hand: null, inv: null, over: null, overAdd: null, rest: null, modes: [], pick: 'add' };
+  const g: CountGuard = { stage, same: null, sames: [], sameBy: '', home: '', old: null, handPart: null, hand: null, handOf: [], inv: null, over: null, overAdd: null, rest: null, modes: [], pick: 'add' };
   if (!countsActual(info)) return g;
   const counted = docsOf(s, d.id).filter(countsActual);
   const no = docNoKey(info.docNo);
@@ -1722,12 +1731,15 @@ export function countGuard(
     const after = dealMoney(withDoc(s, d, countAs(g, mode, info), today), d).actual ?? 0;
     return after > cap * OVER_SHARE && after > before + 0.005 ? { before, after, cap, what: plan && plan.total > 0 ? 'แผน' : 'Forecast' } : null;
   };
-  const handFor = (near: (l: LineView) => boolean) =>
-    plan?.lines.find((l) => l.stage !== stage && l.hand && !l.docs.length && l.handGot > 0 && figs.some((f) => eq(f, l.handGot)) && near(l)) || null;
+  const handFor = (near: (ps: HandPart[]) => boolean) => {
+    g.hand = plan?.lines.find((l) => l.stage !== stage && (g.handOf = handOf(l.hands, figs, info.docDate)).length && near(g.handOf)) || null;
+    if (!g.hand) g.handOf = [];
+    return g.hand;
+  };
   g.over = overBy(natural);
   g.overAdd = natural === 'add' ? g.over : overBy('add');
   if (g.over) {
-    if (!g.inv) g.hand = handFor(() => true);
+    if (!g.inv) handFor(() => true);
     // what is left of the job, when it is less than this document's figure (a job already paid has none)
     const left = before < cap * PAID_SHARE ? Math.round((cap - before) * 100) / 100 : 0;
     g.rest = left > 0.005 && left < (info.amount ?? 0) - 0.005 ? left : null;
@@ -1743,10 +1755,9 @@ export function countGuard(
   // the tap, often after the money and its receipt — unless the document is dated more than a week after
   // that money (then it is the next payment). At an installment the user chose it counts there, "ย้าย" offered.
   if (!g.modes.length) {
-    const after = (l: LineView) => !!info.docDate && !!l.line.rcv && daysBetween(l.line.rcv, info.docDate) > SAME_WEEK;
-    g.hand = handFor((l) => !after(l)) || handFor(() => true);
-    if (g.hand) {
-      const own = !!info.pinned || after(g.hand);
+    const after = (ps: HandPart[]) => !!info.docDate && daysBetween(ps[ps.length - 1].d, info.docDate) > SAME_WEEK;
+    if (handFor((ps) => !after(ps)) || handFor(() => true)) {
+      const own = !!info.pinned || after(g.handOf);
       g.modes = own ? ['add', 'move'] : ['move', 'add'];
       natural = own ? 'add' : 'move';
     }

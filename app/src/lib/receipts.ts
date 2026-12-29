@@ -3,7 +3,7 @@
  * money of both days (owner, 29 Dec 2569: "แยกตามวันรับ"): a month's sum is then what really came in that month. A payment is
  * a document counted at the installment, or an amount recorded by hand ("รับเงินแล้ว").
  */
-import { dmTh, localDay } from './format';
+import { daysBetween, dmTh, localDay } from './format';
 import type { DealDoc, DealStep, HandPart, LineView, PayLine } from './sales';
 import type { ListEdit } from './teamSync';
 
@@ -106,13 +106,17 @@ export function byDay(rs: Receipt[], got = rs.reduce((a, x) => a + x.amt, 0)): D
   return out;
 }
 
-/** When an installment's money came in, in words after "รับ": "19 ต.ค."; on two days "5 ต.ค. และ 19 ต.ค."; on more "3 ครั้ง
- *  ล่าสุด 19 ต.ค."; '' with no day known. `say`: one day in words. */
+/** The days of payments in words (`all`: soonest first): "19 ต.ค."; two "5 ต.ค. และ 19 ต.ค."; more "ล่าสุด 19 ต.ค."; '' with none.
+ *  `say`: one day in words. */
+export function daysWords(all: string[], say: (iso: string) => string): string {
+  const days = [...new Set(all.filter(Boolean))], [a, b] = days;
+  if (days.length > 2) return `ล่าสุด ${say(days[days.length - 1])}`;
+  return b ? `${a.slice(0, 4) === b.slice(0, 4) ? dmTh(a) : say(a)} และ ${say(b)}` : a ? say(a) : '';
+}
+/** When an installment's money came in, in words after "รับ": its days, on more than two "3 ครั้ง ล่าสุด 19 ต.ค.". */
 export function rcvWords(l: Pick<LineView, 'receipts' | 'rcvDate'>, say: (iso: string) => string): string {
-  const days = [...new Set(l.receipts.map((x) => x.d).filter(Boolean))], [a, b] = days;
-  if (days.length < 2) return a || l.rcvDate ? say(a || l.rcvDate) : '';
-  if (days.length > 2) return `${l.receipts.length} ครั้ง ล่าสุด ${say(days[days.length - 1])}`;
-  return `${a.slice(0, 4) === b.slice(0, 4) ? dmTh(a) : say(a)} และ ${say(b)}`;
+  const days = daysWords(l.receipts.map((x) => x.d), say) || (l.rcvDate ? say(l.rcvDate) : '');
+  return days.startsWith('ล่าสุด') ? `${l.receipts.length} ครั้ง ${days}` : days;
 }
 
 /**
@@ -136,6 +140,16 @@ export function handsNow(l: PayLine, docs: DealDoc[], st: DealStep, stage: strin
   return ps.map((p) => (docs.some((z) => z.id === p.doc) ? p : { ...p, ...(ps.length === 1 ? { d: docDay(x, docs, st, stage, l, today) } : {}), doc: x.id }));
 }
 
+/** Of the amounts by hand `ps`, what a document showing `figs` (its amount first) is the receipt of: the one of such an amount,
+ *  of several the one nearest the document's day, else all of them together; [] none. */
+export function handOf(ps: HandPart[], figs: number[], docDate: string): HandPart[] {
+  const far = (p: HandPart) => (docDate ? Math.abs(daysBetween(p.d, docDate)) : 0), all = sum(ps);
+  for (const f of figs) {
+    const one = ps.filter((p) => p.amt > 0 && near(p.amt, f)).sort((a, b) => far(a) - far(b))[0];
+    if (one) return [one];
+  }
+  return ps.length > 1 && figs.some((f) => near(f, all)) ? ps : [];
+}
 /**
  * The line of an installment once the document `x` is attached there as money received, null when it stays as it is (`docs`:
  * those counted there until now). `hand`: the amounts by hand it is the receipt of; the one it takes the place of (`replace`)

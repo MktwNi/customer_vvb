@@ -227,7 +227,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
     if (!plan.primaryOff) void save();
   };
   type Tile = AttachPlan['tiles'][number];
-  const pickTile = (t: Tile) => pick({ ...t.choice, count: undefined, stage: t.choice.stage });
+  const pickTile = (t: Tile) => pick({ ...t.choice, count: undefined, hand: undefined, stage: t.choice.stage });
   const tileKey = (ev: KeyboardEvent<HTMLDivElement>) => {
     const k = ev.key, step = k === 'ArrowRight' || k === 'ArrowDown' ? 1 : k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 0;
     if (!step) return;

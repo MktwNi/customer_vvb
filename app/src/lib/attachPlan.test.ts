@@ -506,7 +506,7 @@ describe('never counted twice by default (review)', () => {
   it('S1 the form records 60,000 of 120,000 by hand, then "บันทึกแล้วแนบใบเสร็จ" with its receipt: that money\'s receipt, not 120,000', async () => {
     const e = mk(), id = await job(e, { qt: 120000, qtBasis: 'manual', plan: 1 });
     e.markPaid(id, 'PAY1', { date: TODAY, amount: 60000, how: 'transfer', full: false });
-    const entry: AttachEntry = { at: 'pay', stage: 'PAY1', ofHand: true };
+    const entry: AttachEntry = { at: 'pay', stage: 'PAY1', hand: 'h' };
     const p = plan(e, id, entry, RCT());
     expect(p).toMatchObject({ count: 'replace', notice: { tag: 'ใบเสร็จของเงินก้อนนี้' }, primary: 'บันทึกรับเงิน 60,000 บาท' });
     expect(p.after).toBe('Actual ยังเป็น 60,000 บาท | ขั้น PAY ยังค้าง 60,000 บาท');

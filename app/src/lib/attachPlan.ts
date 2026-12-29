@@ -17,9 +17,10 @@ import { netOf, proposedAmount } from './docAmount';
 import type { DocFacts } from './docExtract';
 import { jointNo } from './joint';
 import { attachRevision, qtDay, qtView } from './quotes';
+import { daysWords, handOf } from './receipts';
 import {
   QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, owedNoPlan, payState, planOf, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
-  type AttachInfo, type CountGuard, type CountMode, type Deal, type DealDoc, type DealStep, type DocKind, type DocTarget, type LineView, type PayHow, type PayLine, type PlanInput, type PlanView, type SalesState,
+  type AttachInfo, type CountGuard, type CountMode, type Deal, type DealDoc, type DealStep, type DocKind, type DocTarget, type HandPart, type LineView, type PayHow, type PayLine, type PlanInput, type PlanView, type SalesState,
 } from './sales';
 import { shortName } from './salesUi';
 
@@ -30,9 +31,10 @@ export type AttachEntry =
   | { at: 'quote'; revise?: string; plan?: boolean; onSaved?: (r: DocSaved) => void }
   /** a PAY card, a plan row, "รับเงินแล้ว"'s receipt (`stage`: the installment chosen); the Actual figure
    *  (no stage: the next installment not received). `loose`: the app picked the stage (a file dropped on the
-   *  panel goes to the current step), not the user. `ofHand`: the receipt of the money just recorded by hand
-   *  there (the form's "บันทึกแล้วแนบใบเสร็จ"): it counts in that money's place by default. */
-  | { at: 'pay'; stage?: string; loose?: boolean; ofHand?: boolean; onSaved?: (r: DocSaved) => void }
+   *  panel goes to the current step), not the user. `hand`: the receipt of money recorded by hand there (that
+   *  amount's id: just recorded in the form, "บันทึกแล้วแนบใบเสร็จ", or picked on its own row): it counts in that
+   *  money's place by default. */
+  | { at: 'pay'; stage?: string; loose?: boolean; hand?: string; onSaved?: (r: DocSaved) => void }
   /** "เอกสารอื่น"; a joint quotation's member always */
   | { at: 'other' };
 /** What the attach ended with: the document, its figure saved, and whether it is the user's own ("พิมพ์ยอดเอง"). */
@@ -47,6 +49,8 @@ export interface AttachChoice {
   stage?: string;
   /** a notice's other way ("นับเพิ่ม", "ใช้ไฟล์นี้แทนใบเดิม", "ใบนี้แทนใบเดิม" …) */
   count?: CountMode | 'nosave';
+  /** "เป็นของเงิน …": the amount recorded by hand at the installment it is the receipt of (HandPart.id) */
+  hand?: string;
   /** the short installment is still owed: the shortfall is not withholding tax */
   notWht?: boolean;
   /** "แก้" on the document line */
@@ -73,7 +77,7 @@ export interface TypeTile { key: string; label: string; sub: string; choice: Att
 /** engine.attachDoc's info, as the dialog sends it */
 export interface AttachSave {
   kind: DocKind; amount: number | null; target: DocTarget; basis: DealDoc['basis']; detected: number | null; docNo: string; docDate: string;
-  stage?: string; replace?: string; drop?: string[]; addHand?: boolean; kept?: boolean; revise?: string;
+  stage?: string; replace?: string; drop?: string[]; addHand?: boolean; hand?: string[]; kept?: boolean; revise?: string;
 }
 export interface AttachPlan {
   mode: AttachMode;
@@ -278,7 +282,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     : mode === 'pay' ? attachStage(s, d, { kind, target: 'actual', ...(pickedStage !== undefined ? { stage: pickedStage } : {}) }, today) : '';
   // the user chose the installment (its card, its row, a tile) — not the Actual figure or a panel drop
   const pinned = choice.stage !== undefined || (pickedStage !== undefined && !(entry.at === 'pay' && entry.loose));
-  const ofHand = mode === 'pay' && entry.at === 'pay' && !!entry.ofHand && choice.kind === undefined && choice.stage === undefined;
+  const hand = choice.hand ?? (entry.at === 'pay' && choice.kind === undefined && choice.stage === undefined ? entry.hand : undefined);
   const rev = mode === 'quote' ? attachRevision(s, d, { kind: 'quotation', target: 'forecast', stage, revise: entry.at === 'quote' && !choice.kind ? entry.revise : undefined }, today) : null;
   const k = rev ? qtView(s, d).versions.length + 1 : 0;
 
@@ -374,7 +378,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     const g: CountGuard | null = amount != null
       ? countGuard(s, d, { ...info0, pinned, docNo, name: read.name.slice(0, 120), size: read.size, figures: figs3, refs: f?.refs }, today)
       : null;
-    const decided = g ? payCount(s, d, g, { kind, amount: amount!, stage, line0, docNo, name: read.name.slice(0, 120), size: read.size, figures: figs3, pinned, ofHand }, today) : null;
+    const decided = g ? payCount(s, d, g, { kind, amount: amount!, stage, line0, docNo, name: read.name.slice(0, 120), size: read.size, figures: figs3, docDate, hand }, today) : null;
     let cm: AttachPlan['count'] = decided ? decided.def : null;
     if (decided && choice.count && decided.allowed.includes(choice.count)) cm = choice.count;
     count = cm;
@@ -389,10 +393,10 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     if (cm === 'nosave') noSave = true;
     else if (g && cm) {
       // (a receipt at an installment its invoice counts at takes the invoice's place: payCount names it)
-      const how = countAs(decided!.old ? { ...g, old: decided!.old } : g, cm, info0);
+      const how = countAs(decided!.old ? { ...g, old: decided!.old } : g, cm, { ...info0, hand: decided!.hand });
       // money recorded by hand at this installment kept with the document ("ส่วนที่เหลือ", or "นับเพิ่ม")
-      if (cm === 'add' && decided!.handHere) how.addHand = true;
-      save = base({ amount: how.amount, target: how.target, stage: cm === 'none' && decided!.at ? decided!.at : how.stage, replace: how.replace, drop: how.drop, addHand: how.addHand || undefined, ...(cm === 'rest' && how.amount !== amount ? { basis: 'manual', kept: true, detected: amount } : {}) });
+      if (cm === 'add' && line0 && line0.handGot > 0) how.addHand = true;
+      save = base({ amount: how.amount, target: how.target, stage: cm === 'none' && decided!.at ? decided!.at : how.stage, replace: how.replace, drop: how.drop, addHand: how.addHand || undefined, hand: how.hand, ...(cm === 'rest' && how.amount !== amount ? { basis: 'manual', kept: true, detected: amount } : {}) });
       // 'rest': only what is left of the job counts — the label and the reason say that figure, not the document's
       if (cm === 'rest' && how.amount != null && !near(how.amount, amount)) {
         const o = g.over ?? g.overAdd;
@@ -439,7 +443,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
       if (cm === 'none' && !dup && stage) after = `เก็บไว้ที่ขั้น ${code(s, d, save?.stage || stage, today)} เป็นหลักฐาน | ` + after;
     } else {
       const before = m0.acDocs || m0.hand ? m0.actual : null;
-      const replaced = !!(save!.replace || save!.drop?.length || cm === 'move' || (decided?.handHere && !save!.addHand));
+      const replaced = !!(save!.replace || save!.drop?.length || cm === 'move' || cm === 'hand' || (line0 && line0.handGot > 0 && !line0.docs.length && !save!.addHand));
       const parts: string[] = [];
       if (replaced && before != null) parts.push(near(before, A) ? `Actual ยังเป็น ${N(A)} บาท` : `Actual จาก ${N(before)} เป็น ${N(A)} บาท`);
       const P1 = planOf(S2, d, today), cap = P1 && P1.total > 0 ? P1.total : mA.forecast;
@@ -552,11 +556,11 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     amountLabel, reason, figs: f && mode !== 'other' && amount != null && !(links.other === false && mode === 'pay') ? figParts(f) : [], low, scan, chip,
     notice, party, after, overTag, count, save: noSave ? null : save, noSave, full, fullStage, whtShort, merge,
     primary, primaryOff: mode !== 'other' && amount == null && !choice.later, quiet, left, links, tiles, toast,
-    key: JSON.stringify([notice?.tag, notice?.text, amount, primary, count, save?.stage, save?.target, save?.replace, full, merge?.stages, after]),
+    key: JSON.stringify([notice?.tag, notice?.text, amount, primary, count, save?.stage, save?.target, save?.replace, save?.hand, full, merge?.stages, after]),
   };
 }
 
-const toInfo = (x: AttachSave): AttachInfo => ({ kind: x.kind, amount: x.amount, target: x.target, docDate: x.docDate, stage: x.stage, replace: x.replace, drop: x.drop, addHand: x.addHand });
+const toInfo = (x: AttachSave): AttachInfo => ({ kind: x.kind, amount: x.amount, target: x.target, docDate: x.docDate, stage: x.stage, replace: x.replace, drop: x.drop, addHand: x.addHand, hand: x.hand });
 /** The document's figure in a word ("ใบนี้ยอดชำระ 60,000 บาท"). */
 const FIG_WORD: Record<DealDoc['basis'], string> = { netPay: 'ยอดชำระ', total: 'ยอดรวม', subtotal: 'ยอดก่อน VAT', manual: 'ยอด' };
 /** Actual past what is expected, said one way everywhere: "Actual จะเป็น 90,000 บาท เกินแผนอยู่ 30,000 บาท
@@ -631,6 +635,10 @@ function withMerge(S: SalesState, id: string, m: NonNullable<AttachPlan['merge']
   return { ...S, pays };
 }
 
+const sumOf = (ps: HandPart[]) => r2(ps.reduce((a, p) => a + p.amt, 0));
+/** Money recorded by hand, in words: "60,000 บาท (5 ต.ค. 2569)", "2 ครั้ง รวม 100,000 บาท (30 ก.ย. และ 5 ต.ค. 2569)". */
+const handWords = (ps: HandPart[]) => `${ps.length > 1 ? `${ps.length} ครั้ง รวม ` : ''}${N(sumOf(ps))} บาท (${daysWords(ps.map((p) => p.d), isoTh)})`;
+
 /**
  * How a receipt / invoice counts next to the money already counted (R3–R5), as one default, the other
  * ways a notice's link may take (`allowed`), and the notice for each. Builds on countGuard: the same
@@ -639,10 +647,12 @@ function withMerge(S: SalesState, id: string, m: NonNullable<AttachPlan['merge']
  */
 function payCount(
   s: SalesState, d: Deal, g: CountGuard,
-  x: { kind: DocKind; amount: number; stage: string; line0: LineView | null; docNo: string; name: string; size: number; figures: (number | null)[]; pinned: boolean; ofHand: boolean },
+  x: { kind: DocKind; amount: number; stage: string; line0: LineView | null; docNo: string; name: string; size: number; figures: (number | null)[]; docDate: string; hand: string | undefined },
   today: string,
 ): {
-  def: CountMode | 'nosave'; allowed: (CountMode | 'nosave')[]; notice: ((cm: CountMode | 'nosave') => AttachNotice | null) | null; handHere: boolean;
+  def: CountMode | 'nosave'; allowed: (CountMode | 'nosave')[]; notice: ((cm: CountMode | 'nosave') => AttachNotice | null) | null;
+  /** 'hand': the amounts by hand here it is the receipt of */
+  hand?: string[];
   /** the document it replaces, when not countGuard's own pick (the invoice a receipt pays) */
   old?: DealDoc;
   /** where it is kept when it does not count ('none'), when not where it was attached (with its receipt) */
@@ -650,7 +660,9 @@ function payCount(
 } {
   const pc = code(s, d, g.stage, today), W = WORD[x.kind], l = x.line0;
   const docName = (z: DealDoc) => `${WORD[z.kind]} ${z.docNo || z.name}`;
-  const handHere = !!l && l.hand && !l.docs.length && l.handGot > 0;
+  // the money by hand here with no receipt yet, and what of it this is the receipt of: what the person said, or its amount says
+  const open = (l?.hands ?? []).filter((p) => p.amt > 0), shows = (a: number) => near(x.amount, a) || x.figures.some((v) => near(v, a));
+  const asked = open.filter((p) => p.id === x.hand), own = asked.length ? asked : handOf(open, [x.amount, ...x.figures.filter((v): v is number => v != null)], x.docDate);
   // R5b: what came in at this installment plus this one is the plan (or short of it by withholding tax)
   const fits = (got: number) => !!l && l.status === 'part' && l.amt > 0 && (got + x.amount <= l.amt * 1.01 + 0.005 || whtRate(l.amt, got + x.amount) != null);
   const addOther = (pre = 'เป็นเงินอีกก้อน?'): AttachNotice['alts'][number] => ({ pre, label: 'นับเพิ่ม', choice: { count: 'add' } });
@@ -665,15 +677,15 @@ function payCount(
     const restHere = !here && !planOf(s, d, today) && dealSteps(s, d, today).steps.some((v) => v.rest && v.id === g.stage);
     // money recorded by hand kept on top of the documents here ("นับเพิ่ม", PayLine.add): counted once is
     // the document, that money still adds to it — said, as "ไม่นับซ้ำ" alone reads as if Actual were this one
-    const onTop = l && l.hand && l.docs.length > 0 && l.handGot > 0 ? ` | เงินที่บันทึกเองไว้ ${N(l.handGot)} บาท${l.line.rcv ? ` (${isoTh(l.line.rcv)})` : ''} ยังนับเพิ่มอยู่` : '';
+    const onTop = open.length && l!.docs.length ? ` | เงินที่บันทึกเองไว้ ${N(l!.handGot)} บาท (${daysWords(open.map((p) => p.d), isoTh)}) ยังนับเพิ่มอยู่` : '';
     if (twice)
       return {
-        def: 'replace', allowed: ['replace', 'none'], handHere,
+        def: 'replace', allowed: ['replace', 'none'],
         notice: () => ({ tone: 'warn', tag: 'ใบซ้ำ', text: `${docName(same)} นับซ้ำอยู่ ${g.sames.length} ครั้ง (${g.sames.map((z) => `${at(z)} ${N(z.amount)}`).join(' | ')} บาท) | บันทึกครั้งนี้นับครั้งเดียวที่ขั้น ${g.home ? code(s, d, g.home, today) : pc} ไม่นับซ้ำ${onTop}`, alts: [] }),
       };
     if (here && !near(same.amount, x.amount))
       return {
-        def: 'replace', allowed: ['replace', 'none'], handHere,
+        def: 'replace', allowed: ['replace', 'none'],
         notice: (cm) => ({
           tone: 'warn', tag: 'ใบซ้ำ',
           text: cm === 'none' ? `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท | ระบบจะไม่นับซ้ำ` : `${docName(same)} นับไว้แล้วที่${at(same)} ${N(same.amount)} บาท | บันทึกครั้งนี้นับแทนเป็น ${N(x.amount)} บาท ไม่นับซ้ำ${onTop}`,
@@ -682,7 +694,7 @@ function payCount(
       };
     const def = identical ? 'nosave' : 'none';
     return {
-      def, allowed: here && !identical ? ['none', 'replace'] : [def], handHere,
+      def, allowed: here && !identical ? ['none', 'replace'] : [def],
       notice: (cm) => ({
         tone: 'warn', tag: 'ใบซ้ำ',
         text: cm === 'replace'
@@ -704,8 +716,34 @@ function payCount(
     if (rcpt) {
       const rc = code(s, d, rcpt.stage, today) || pc;
       return {
-        def: 'none', allowed: ['none'], handHere, at: rcpt.stage || undefined,
+        def: 'none', allowed: ['none'], at: rcpt.stage || undefined,
         notice: () => ({ tone: 'info', tag: 'เก็บเป็นหลักฐาน', text: `ขั้น ${rc} มีใบเสร็จ ${rcpt.docNo || rcpt.name} นับแล้ว | ใบแจ้งหนี้นี้เก็บไว้เป็นหลักฐาน ไม่นับยอด`, alts: [] }),
+      };
+    }
+  }
+  // R5c where several amounts were recorded by hand here, or one beside a document: the receipt of the one it is of
+  // (`own`), else the rest of the installment, else of the amount nearest to its own. What it says is money of another
+  // installment, of an invoice here, or nearest to another document here is settled below.
+  const off = (a: number) => Math.abs(x.amount - a) / a, nearest = [...open].sort((a, b) => off(a.amt) - off(b.amt))[0];
+  const itsLink = (p: HandPart): AttachNotice['alts'][number] => ({ label: `เป็นของเงิน ${N(p.amt)} บาท (${isoTh(p.d)})`, choice: { count: 'hand', hand: p.id } });
+  if (open.length > 1 || (open.length && l!.docs.length)) {
+    const all = l!.handGot, add = !own.length && fits(l!.got), of = own.length ? own : off(all) < off(nearest.amt) ? open : [nearest];
+    const docs = g.pick === 'move' || !!g.hand || (x.kind === 'receipt' && l!.docs.some((z) => z.kind === 'invoice')) || (!add && l!.docs.some((z) => off(z.amount || 0) < off(sumOf(of))));
+    if (own.length || !docs) {
+      const more = `ขั้น ${pc} บันทึกรับเงินเองไว้ ${handWords(of)}`, other = open.filter((p) => !of.includes(p)).sort((a, b) => off(a.amt) - off(b.amt))[0];
+      return {
+        def: add ? 'add' : 'hand', allowed: ['hand', 'add'], hand: of.map((p) => p.id),
+        notice: (cm) => cm === 'add'
+          ? add
+            ? { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} | รวมกับที่รับไว้แล้ว ${N(l!.got)} เป็น ${N(l!.got + x.amount)} บาท${l!.got + x.amount >= l!.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [itsLink(nearest)] }
+            : { tone: 'warn', tag: 'นับเพิ่ม', text: `${more} | นับใบนี้เพิ่มเป็น ${N(l!.got + x.amount)} บาท`, alts: [{ pre: `ถ้าเป็นใบเสร็จของเงิน${of.length > 1 ? 'ทั้งหมด' : 'ก้อน'}นั้น`, label: 'ไม่นับซ้ำ', choice: { count: 'hand' } }] }
+          : {
+              tone: 'info',
+              ...(shows(sumOf(of))
+                ? { tag: 'ใบเสร็จของเงินก้อนนี้', text: `${more} | ใบนี้คือใบเสร็จของเงิน${of.length > 1 ? 'ทั้งหมด' : 'ก้อน'}นั้น ไม่นับซ้ำ` }
+                : { tag: 'นับแทน', text: `${W}นี้นับแทนยอดที่บันทึกเองไว้ ${handWords(of)} ไม่นับซ้ำ` }),
+              alts: [...(of.length === 1 && other ? [itsLink(other)] : []), addOther()],
+            },
       };
     }
   }
@@ -719,7 +757,7 @@ function payCount(
       : cm === 'rest' ? `นับเฉพาะส่วนที่ยังไม่ได้รับ ${N(g.rest)} บาท`
       : 'เก็บไว้เป็นหลักฐาน ไม่นับยอด';
     return {
-      def: g.pick, allowed: g.modes, handHere,
+      def: g.pick, allowed: g.modes,
       notice: (cm) => cm === 'add'
         ? { tone: 'warn', tag: 'นับเพิ่ม', text: `นับเพิ่มแล้ว ${overWords(o.after, o.cap, what)}`, alts: [{ label: how(g.pick), choice: { count: g.pick } }] }
         : { tone: 'warn', tag: 'ไม่นับเพิ่ม', text: `นับเพิ่มแล้ว ${overWords(o.after, o.cap, what)} | จึง${how(cm)}`, alts: [addOther('')] },
@@ -727,10 +765,10 @@ function payCount(
   }
   // the receipt of an invoice counted at another installment (offered, not chosen, at an installment the
   // user picked that already counts money: the rules below come first then)
-  if (g.inv && (g.pick === 'move' || (!g.old && !handHere))) {
+  if (g.inv && (g.pick === 'move' || (!g.old && !open.length))) {
     const inv = g.inv, xc = code(s, d, inv.stage, today);
     return {
-      def: g.pick, allowed: ['move', 'add'], handHere,
+      def: g.pick, allowed: ['move', 'add'],
       notice: (cm) => cm === 'move'
         ? { tone: 'info', tag: `ย้ายไป ${xc}`, text: `ใบเสร็จนี้คือเงินของใบแจ้งหนี้ ${inv.docNo || inv.name} ที่นับไว้ที่ขั้น ${xc} ${N(inv.amount)} บาท | แนบที่ ${xc} แทนใบแจ้งหนี้ ไม่นับซ้ำ`, alts: [{ label: `นับเพิ่มที่ ${pc} แทน`, choice: { count: 'add' } }] }
         : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} นับใบแจ้งหนี้ ${inv.docNo || inv.name} ไว้ ${N(inv.amount)} บาท | ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของใบแจ้งหนี้นั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
@@ -738,12 +776,12 @@ function payCount(
   }
   // money recorded by hand at another installment, of an amount this document shows (R5d)
   if (g.hand) {
-    const h = g.hand, xc = code(s, d, h.stage, today), when = h.line.rcv ? ` (${isoTh(h.line.rcv)})` : '';
+    const xc = code(s, d, g.hand.stage, today), when = ` (${daysWords(g.handOf.map((p) => p.d), isoTh)})`;
     return {
-      def: g.pick, allowed: ['move', 'add'], handHere,
+      def: g.pick, allowed: ['move', 'add'],
       notice: (cm) => cm === 'move'
         ? { tone: 'info', tag: `ย้ายไป ${xc}`, text: `เงินก้อนนี้บันทึกไว้ที่ขั้น ${xc} แล้ว${when} | แนบใบเสร็จนี้ที่ ${xc} แทน ไม่นับซ้ำ`, alts: [{ label: `นับเพิ่มที่ ${pc} แทน`, choice: { count: 'add' } }] }
-        : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} บันทึกรับเงินเองไว้ ${N(h.handGot)} บาท${when} | ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
+        : { tone: 'info', tag: `นับที่ ${pc}`, text: `ขั้น ${xc} บันทึกรับเงินเองไว้ ${handWords(g.handOf)} | ใบนี้นับเป็นเงินของขั้น ${pc}`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: `ย้ายไป ${xc}`, choice: { count: 'move' } }] },
     };
   }
   // R5a/b: another document counted at this installment
@@ -755,23 +793,22 @@ function payCount(
     const add = !inv && fits(l?.got ?? 0);
     const sum = r2((l?.got ?? 0) + x.amount);
     return {
-      def: add ? 'add' : 'replace', allowed: ['replace', 'add'], handHere, ...(inv ? { old: inv } : {}),
+      def: add ? 'add' : 'replace', allowed: ['replace', 'add'], ...(inv ? { old: inv } : {}),
       notice: (cm) => cm === 'add'
         ? { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} | รวมกับใบเดิม ${old.docNo || old.name} ${N(l?.got ?? old.amount)} เป็น ${N(sum)} บาท${l && sum >= l.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [{ label: 'ใบนี้แทนใบเดิม', choice: { count: 'replace' } }] }
-        : { tone: 'info', tag: 'นับแทน', text: `${W}นี้นับแทน${WORD[old.kind]} ${old.docNo || old.name} ที่นับไว้ ${N(old.amount)} บาท | ${ow}เก็บไว้เป็นหลักฐาน ไม่นับซ้ำ`, alts: [addOther()] },
+        : { tone: 'info', tag: 'นับแทน', text: `${W}นี้นับแทน${WORD[old.kind]} ${old.docNo || old.name} ที่นับไว้ ${N(old.amount)} บาท | ${ow}เก็บไว้เป็นหลักฐาน ไม่นับซ้ำ`, alts: [...(nearest ? [itsLink(nearest)] : []), addOther()] },
     };
   }
   // R5c: money recorded by hand at this installment, no document yet. Its own amount (or one of the
-  // document's figures equal to it), or the receipt asked for right after recording it (`ofHand`), is that
-  // money's receipt: in its place. Only another amount that makes up the plan with it is "the rest".
-  if (handHere) {
-    const hg = l!.handGot, when = l!.line.rcv ? ` (${isoTh(l!.line.rcv)})` : '';
-    const same = near(x.amount, hg) || x.figures.some((v) => near(v, hg));
-    const add = !same && !x.ofHand && fits(hg);
+  // document's figures equal to it), or the receipt asked for at it, is that money's receipt: in its place.
+  // Only another amount that makes up the plan with it is "the rest".
+  if (open.length) {
+    const hg = l!.handGot, when = ` (${isoTh(open[0].d)})`, same = shows(hg);
+    const add = !own.length && fits(hg);
     return {
-      def: add ? 'add' : 'replace', allowed: ['replace', 'add'], handHere,
+      def: add ? 'add' : 'replace', allowed: ['replace', 'add'],
       notice: (cm) => cm === 'add'
-        ? same || x.ofHand
+        ? own.length
           ? { tone: 'warn', tag: 'นับเพิ่ม', text: `ขั้น ${pc} บันทึกรับเงินเองไว้ ${N(hg)} บาท${when} | นับใบนี้เพิ่มเป็น ${N(hg + x.amount)} บาท`, alts: [{ pre: 'ถ้าเป็นใบเสร็จของเงินก้อนนั้น', label: 'ไม่นับซ้ำ', choice: { count: 'replace' } }] }
           : { tone: 'info', tag: 'ส่วนที่เหลือ', text: `ใบนี้คือเงินส่วนที่เหลือของขั้น ${pc} | รวมกับยอดที่บันทึกไว้ ${N(hg)} เป็น ${N(hg + x.amount)} บาท${hg + x.amount >= l!.amt - 0.005 ? ' ครบตามแผน' : ''}`, alts: [{ label: 'ใบนี้แทนยอดที่บันทึกไว้', choice: { count: 'replace' } }] }
         : same
@@ -779,7 +816,7 @@ function payCount(
           : { tone: 'info', tag: 'นับแทน', text: `${W}นี้นับแทนยอดที่บันทึกเองไว้ ${N(hg)} บาท${when} ไม่นับซ้ำ`, alts: [addOther()] },
     };
   }
-  return { def: g.pick === 'add' ? 'add' : g.pick, allowed: g.modes.length ? g.modes : ['add'], handHere, notice: null };
+  return { def: g.pick === 'add' ? 'add' : g.pick, allowed: g.modes.length ? g.modes : ['add'], notice: null };
 }
 
 // ------------------------------------------------------------------ "รับเงินแล้ว (ไม่มีไฟล์)": one tap
