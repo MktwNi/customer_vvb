@@ -120,8 +120,8 @@
 .mo-sv p{margin:6px 0;color:var(--muted)}
 .mo-sv .btn{margin-top:10px}
 
-/* what to chase: the list scrolls in its box (components/Scroller.tsx, owed.css .scr), its bar in the colours of this one */
-.mo-f{--track:rgb(31 91 216/.09);--thumb:#9DB4E6;--thumb-on:#7E9BE2;display:flex;flex-direction:column;gap:14px;min-width:0;padding:22px 14px 14px;border:1px solid #D8E4FC;border-radius:26px;background:linear-gradient(180deg,#EAF1FF,#F3F7FF 46%,#EEF4FF);box-shadow:var(--sh-card);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+/* what to chase: the list scrolls in its box (components/Scroller.tsx, owed.css .scr), its bar in the colours of Cashflow's */
+.mo-f{--track:#D8E3FB;--thumb:#5479D6;--thumb-on:#3F62C4;display:flex;flex-direction:column;gap:14px;min-width:0;padding:22px 14px 14px;border:1px solid #D8E4FC;border-radius:26px;background:linear-gradient(180deg,#EAF1FF,#F3F7FF 46%,#EEF4FF);box-shadow:var(--sh-card);print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .mo-f .mo-h{padding:0 8px 0 12px}
 .mo-f .btn{background:var(--card)}
 .mo-l{--soft-up:20px;--soft-dn:36px;flex:1;min-height:344px}

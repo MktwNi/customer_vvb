@@ -45,7 +45,7 @@ export function MoneyFollow({ Y, today, onCash, onJob }: { Y: MoneyYear; today: 
         </div>
         {onCash && all.length > 0 && <button type="button" className="btn xs" onClick={onCash}>ดูใน Cashflow</button>}
       </div>
-      {all.length > 0 && <Scroller cls="mo-l">{all.map(line)}</Scroller>}
+      {all.length > 0 && <Scroller cls="mo-l" {...(!onJob && { still: true, 'aria-label': 'เงินที่ต้องตาม' })}>{all.map(line)}</Scroller>}
     </section>
   );
 }
