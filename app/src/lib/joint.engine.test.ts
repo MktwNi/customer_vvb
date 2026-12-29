@@ -772,6 +772,74 @@ describe('a company\'s QUOTATION is the joint quotation\'s: it follows the payer
     A.dispose();
   });
 
+  it('the payer\'s day or number corrected: the companies\' follow, but for one whose day somebody has changed', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A), at = (d: string, no: string) => ({ d, n: jointNote(no) });
+    A.setStep(hid, 'QUOTATION', NOTE);
+    A.setStep(ids[1], 'QUOTATION', at('2026-10-09', 'QT-2570-001')); // (they had it a day later)
+    A.setStep(hid, 'QUOTATION', at('2026-10-07', 'QT-2570-001'));
+    expect(notes(A, ids)).toEqual([at('2026-10-07', 'QT-2570-001'), at('2026-10-09', 'QT-2570-001'), at('2026-10-07', 'QT-2570-001')]);
+    const doc = (await A.attachDoc(hid, pdf('a.pdf'), qt(900000, { docNo: 'QT-2570-002', docDate: '2026-10-10' })))!;
+    expect(notes(A, ids)).toEqual([at('2026-10-10', 'QT-2570-002'), at('2026-10-09', 'QT-2570-001'), at('2026-10-10', 'QT-2570-002')]);
+    // a revised one, with a number of its own
+    const r1 = (await A.attachDoc(hid, pdf('b.pdf'), qt(880000, { docNo: 'QT-2570-002 R1', docDate: '2026-10-11', revise: doc.id })))!;
+    const { d } = stepOf(A.sales, hid, 'QUOTATION');
+    expect(notes(A, [ids[0], ids[2]])).toEqual([at(d, 'QT-2570-002 R1'), at(d, 'QT-2570-002 R1')]);
+    await A.attachDoc(hid, pdf('c.pdf'), qt(870000, { docNo: 'QT-2570-002 R2', docDate: '2026-10-12', revise: r1.id }));
+    expect(notes(A, [ids[0], ids[2]])).toEqual([at(d, 'QT-2570-002 R2'), at(d, 'QT-2570-002 R2')]);
+    A.dispose();
+  });
+
+  it('back to a day booked ahead: nothing has gone out after all, so no company says so', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A);
+    A.setStep(hid, 'QUOTATION', { d: '2026-10-20', n: 'นัดส่ง' });
+    const u = A.setCustStatus(hid, 'quoted')!;
+    expect(notes(A, ids)).toEqual(ids.map(() => ({ d: TODAY, n: jointNote('') })));
+    expect(A.undoCustStatus(u)).toBe(true);
+    expect(notes(A, [hid, ...ids])).toEqual([{ d: '2026-10-20', n: 'นัดส่ง' }, NONE, NONE, NONE]);
+    A.dispose();
+  });
+
+  it('words somebody typed at a company are theirs, also when they begin as the quotation\'s do: kept when the payer\'s is taken back, the company leaves or the quotation is cancelled', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A), own = { d: '2026-10-08', n: 'ใบเสนอราคาร่วม ร่าง' };
+    A.setStep(hid, 'QUOTATION', NOTE);
+    ids.forEach((id) => A.setStep(id, 'QUOTATION', own));
+    A.setStep(hid, 'QUOTATION', NONE);
+    expect(notes(A, ids)).toEqual([own, own, own]);
+    A.setJointMembers(hid, ids.slice(1).map((id) => ({ deal: id, share: null, pct: null })));
+    expect(notes(A, [ids[0]])).toEqual([own]);
+    A.cancelJoint(hid);
+    expect(notes(A, ids)).toEqual([own, own, own]);
+    A.dispose();
+  });
+
+  it('its own note is known by the number it has, whatever that looks like: a company that leaves goes without it, and so do all when it is cancelled', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A), note = { d: '2026-10-08', n: jointNote('มจพ 7/2569') };
+    await A.attachDoc(hid, pdf('a.pdf'), qt(900000, { docNo: 'มจพ 7/2569', docDate: '2026-10-08' }));
+    expect(notes(A, ids)).toEqual([note, note, note]);
+    A.setJointMembers(hid, ids.slice(1).map((id) => ({ deal: id, share: null, pct: null })));
+    expect(notes(A, ids)).toEqual([NONE, note, note]);
+    A.cancelJoint(hid);
+    expect(notes(A, ids)).toEqual([NONE, NONE, NONE]);
+    A.dispose();
+  });
+
+  it('a company that has said no by itself is not noted when it joins, first or last', async () => {
+    const [A] = await team();
+    const ds = NAMES.map((n) => deal(A, n)), pick = (d: Deal) => ({ deal: d.id, share: null, pct: null });
+    [ds[0], ds[2]].forEach((d) => A.setStep(d.id, 'CLOSED DEAL', { d: '2026-10-02', n: 'NO' }));
+    later();
+    const { hid } = await A.createJoint({ ...spec({ docNo: 'QT-2570-001', docDate: '2026-10-08' }), members: ds.slice(0, 2).map(pick) });
+    expect(notes(A, ds.map((d) => d.id))).toEqual([NONE, NOTE, NONE]);
+    A.setJointMembers(hid, ds.map(pick));
+    expect(jointOf(A.sales, { id: hid })!.members).toHaveLength(3);
+    expect(notes(A, ds.map((d) => d.id))).toEqual([NONE, NOTE, NONE]);
+    A.dispose();
+  });
+
   it('the payer\'s quotation deleted: nothing has gone out, so no company says so; the corrected one attached says it again', async () => {
     const [A] = await team();
     const { hid, ids } = await unsent(A);

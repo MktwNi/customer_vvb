@@ -24,7 +24,7 @@ import { BUILTIN, can, resolveCaps, sameName, type CapId, type CapSet, type Gran
 import { isOwner, ownersOf, ownersShort } from './owners';
 import type { Task } from './types';
 import { AGAIN_WORD } from './recontact';
-import { rowJobs, waitDeals, waitRows } from './waitList';
+import { rowJobs, rowN, rowsN, waitDeals, waitRows } from './waitList';
 
 // ------------------------------------------------------------------ the check record
 
@@ -632,7 +632,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
   const may = (c: Parameters<typeof can>[1]) => all || can(caps, c);
   const team = x.scope === 'team' || !me;
   const groups: BellGroup[] = [];
-  const add = (kind: BellKind, rows: BellRow[]) => rows.length && groups.push({ kind, title: BELL_TITLE[kind], rows, n: rows.filter((r) => r.count).length });
+  const add = (kind: BellKind, rows: BellRow[], o: Partial<BellGroup> = {}) => rows.length && groups.push({ kind, title: BELL_TITLE[kind], rows, n: rows.filter((r) => r.count).length, ...o });
   const checksOn = !!live?.on && !all && !!me;
   const since = live?.since || '';
 
@@ -755,13 +755,15 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
 
   // whom the tab Waiting lists (lib/waitList.ts: customers Waiting, and finished jobs to be reminded of) whose day has come
   // (counted) or comes within RECON_AHEAD days (shown): of whoever looks after the job or a company of its joint quotation, or
-  // everyone's; the earliest first, and of many the first few. A row opens the job, where เปิดรอบใหม่ starts the next cycle
-  // (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  // everyone's; the earliest first, and of many the first few. A joint quotation is one line and counts for its companies, as
+  // in the tab. A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   if (may('view.sales')) {
     const until = addDays(today, RECON_AHEAD);
     const soon = waitRows(S, waitDeals(S, today), today).filter((r) => r.day && r.day <= until && (team || rowJobs(r).some((d) => isOwner(d, me))));
-    const many = soon.length > RECON_ALL;
-    add('recon', (many ? soon.slice(0, RECON_FEW) : soon).map(({ d, day, again, idle, why }) => {
+    const dueN = (l: typeof soon) => rowsN(l.filter((r) => r.day <= today));
+    const left = soon.length > RECON_ALL ? soon.slice(RECON_FEW) : [], more = left.length ? { due: dueN(left), ahead: rowsN(left) - dueN(left), day: left[0].day } : undefined;
+    add('recon', soon.slice(0, soon.length - left.length).map((r) => {
+      const { d, day, again, idle, why } = r, cos = rowN(r);
       const due = day <= today, word = again ? 'ถึงกำหนดวันนี้' : 'ถึงวันติดต่อ';
       // (nobody set the day of one left too long since they were contacted: it is said by that contact)
       const when = again ? [`${AGAIN_WORD} ${dmTh(day)}`] : [ST_WORD.wait, idle ? 'ติดต่อล่าสุด ' + dmTh(addDays(today, -idle)) : 'ติดต่อใหม่ ' + dmTh(day), short(why)];
@@ -769,16 +771,12 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         key: (again ? 'r:' : 'w:') + d.id,
         kind: 'recon',
         title: bellName(S, d),
-        sub: [`งานปี ${d.year}`, ...when, team ? ownersShort(d) : ''].filter(Boolean).join(' | '),
+        sub: [`งานปี ${d.year}`, cos > 1 ? `${cos} บริษัท` : '', ...when, team ? ownersShort(d) : ''].filter(Boolean).join(' | '),
         right: due ? { text: idle ? `ค้าง ${idle} วัน` : day === today ? word : `เลยกำหนด ${daysBetween(day, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, day)} วัน` },
         count: due,
         go: { deal: d.id },
       } as BellRow;
-    }));
-    if (many) {
-      const dueN = (l: typeof soon) => l.filter((r) => r.day <= today).length, left = soon.slice(RECON_FEW), due = dueN(left);
-      Object.assign(groups[groups.length - 1], { n: dueN(soon), more: { due, ahead: left.length - due, day: left[0].day } });
-    }
+    }), { n: dueN(soon), ...(more && { more }) });
   }
   return { groups, count: groups.reduce((a, g) => a + g.n, 0) };
 }

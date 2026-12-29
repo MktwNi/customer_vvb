@@ -13,7 +13,7 @@ import {
 } from './sales';
 import {
   canMergeFrom, closeSummary, closedWord, isJointNote, againDay, jointCycle, jointHead, jointLabel, jointLine, jointNote, jointRows, jointShort, memberLine, memberShares, ownJob, parseShare, payerShort, pickParts, resultsWord, rowDeals, rowFate, rowMoneyDeals, shareOf,
-  sharesCheck, sharesWord, strayDocs,
+  sharesCheck, sharesWord, strayDocs, withdrew, wroteNote,
 } from './joint';
 // the second review's fixes
 import { bandPart, jointNo, moneyWords, noteNo, pickLine, viewCashLines } from './joint';
@@ -495,6 +495,12 @@ describe('the search, the picker, the words', () => {
     expect(shareOf(s, s.deals.b2)).toMatchObject({ amt: 321000, pct: 25 });
     expect(shareOf(s, s.deals.p1)).toBeNull();
     expect([isJointNote('ใบเสนอราคาร่วม QT-2569-052'), isJointNote('ใบเสนอราคาร่วม'), isJointNote('ส่งใบเสนอราคาร่วมทางอีเมลแล้ว')]).toEqual([true, true, false]);
+    // (words a person added are theirs: only a number after it makes the note the quotation's)
+    expect(['ใบเสนอราคาร่วม ร่าง', 'ใบเสนอราคาร่วม โทรแล้ว', 'ใบเสนอราคาร่วม ส่งแล้ว2ครั้ง', 'ใบเสนอราคาร่วม draft', 'ใบเสนอราคาร่วม QT-1 แก้แล้ว'].map(isJointNote)).toEqual(Array(5).fill(false));
+    expect(['ใบเสนอราคาร่วม QT 2569/๐๕๒', 'ใบเสนอราคาร่วม มจพ-7', 'ใบเสนอราคาร่วม ร่าง'].map((n) => wroteNote(s, g, n))).toEqual([false, false, false]);
+    // whatever the number it has now looks like, its own note with that number is known
+    s.docs['h/qt-h'].docNo = 'มจพ 7/2569';
+    expect([jointNote('มจพ 7/2569'), jointNote('QT-2569-052'), 'ใบเสนอราคาร่วม มจพ'].map((n) => wroteNote(s, g, n))).toEqual([true, true, false]);
     expect(jointShort({ head: s.deals.h, qt: { title: '', at: '', by: '' } })).toBe(PAYER);
     // a title of the team's own words keeps them; only the payer's long name gives way to the abbreviation
     expect(jointShort({ head: s.deals.h, qt: { title: 'CFP 4 บริษัท (มจพ)', at: '', by: '' } })).toBe('CFP 4 บริษัท มจพ');
@@ -572,6 +578,10 @@ describe('a new round of a joint quotation (เปิดรอบใหม่): 
     s.steps['b1/CLOSED DEAL'] = { d: '2026-10-08', n: 'NO' };
     // without the first the others are of a larger whole: 20 : 40 : 40
     expect(cycle(s).go).toEqual([['b2', '', 20], ['b3', '', 40], ['b4', '', 40]]);
+    // nobody who goes had one typed: an equal split again
+    const e = world({ shares: [{ share: 642000 }] });
+    e.steps['b1/CLOSED DEAL'] = { d: '2026-10-08', n: 'NO' };
+    expect(cycle(e).go).toEqual([['b2', '', null], ['b3', '', null], ['b4', '', null]]);
     // thirds: what the rounding leaves goes to one of them
     const t = world({ shares: [{ share: 1 }, { share: 1 }, { share: 1 }, { share: 0 }] });
     const parts = cycle(t).go.map((x) => x[2] as number);
@@ -601,11 +611,65 @@ describe('a new round of a joint quotation (เปิดรอบใหม่): 
     expect(cycle(s)).toEqual({ go: [['b1', '', null], ['b3', '', null], ['b4', '', null]], out: [], own: ['b2'] });
   });
 
+  it('a quotation the payer said no to goes again with every company, whatever one had said by itself; their parts as typed', () => {
+    const s = world({ shares: [{ pct: 40 }, { pct: 30 }, { pct: 20 }, { pct: 10 }] });
+    s.steps['h/CLOSED DEAL'] = { d: '2026-10-08', n: 'NO' };
+    s.steps['b1/CLOSED DEAL'] = { d: '2026-10-07', n: 'YES' };
+    ['b2', 'b3', 'b4'].forEach((id) => (s.steps[`${id}/CLOSED DEAL`] = { d: '2026-10-08', n: 'NO' })); // (recorded at the closing)
+    expect(cycle(s)).toEqual({ go: [['b1', '', 40], ['b2', '', 30], ['b3', '', 20], ['b4', '', 10]], out: [], own: [] });
+  });
+
+  it('nobody goes along with a payer who said yes once every company has withdrawn', () => {
+    const s = world({ yes: true });
+    ['b1', 'b2', 'b3', 'b4'].forEach((id) => (s.steps[`${id}/CLOSED DEAL`] = { d: '2026-10-08', n: 'NO' }));
+    expect(cycle(s)).toEqual({ go: [], out: ['b1', 'b2', 'b3', 'b4'], own: [] });
+  });
+
+  it('a company with a job of its own that year is left out, though it has an empty row there too', () => {
+    const s = world();
+    next(s, 'n1', { client: s.deals.b1.client });
+    next(s, 'n2', { client: s.deals.b1.client, forecast: 5000, actual: 400 });
+    expect(cycle(s)).toEqual({ go: [['b2', '', null], ['b3', '', null], ['b4', '', null]], out: [], own: ['b1'] });
+  });
+
+  it('linked to the registry in one year and typed by name in the other, it is one company', () => {
+    const s = world();
+    s.deals.b1.gid = 111;
+    next(s, 'n1', { client: s.deals.b1.client, actual: 12500 }); // typed by name: a job of its own
+    next(s, 'n2', { client: s.deals.b2.client, gid: 222 }); // linked since: empty
+    // two companies of one name, each linked to its own, are two
+    s.deals.b3.gid = 333;
+    next(s, 'n3', { client: s.deals.b3.client, gid: 334, actual: 700 });
+    expect(cycle(s)).toEqual({ go: [['b2', 'n2', null], ['b3', '', null], ['b4', '', null]], out: [], own: ['b1'] });
+  });
+
+  it('a row of that year that names no service yet may be this very work: used while empty, else the company keeps it', () => {
+    const s = world();
+    s.deals.h.service = ['CFP'];
+    next(s, 'n1', { client: s.deals.b1.client });
+    next(s, 'n2', { client: s.deals.b2.client });
+    s.docs['n2/qt-n2'] = qt('n2', 5000);
+    next(s, 'n3', { client: s.deals.b3.client, service: ['CFO'], actual: 900 }); // another piece of work
+    expect(cycle(s)).toEqual({ go: [['b1', 'n1', null], ['b3', '', null], ['b4', '', null]], out: [], own: ['b2'] });
+  });
+
   it('two companies of one name each have a row: one row of that year is used once', () => {
     const s = world();
     s.deals.b2.client = s.deals.b1.client;
     next(s, 'n1', { client: s.deals.b1.client });
     expect(cycle(s).go).toEqual([['b1', 'n1', null], ['b2', '', null], ['b3', '', null], ['b4', '', null]]);
+  });
+
+  it('two companies of one name: the row an earlier try made for the second is not the first one\'s, nor the other way round', () => {
+    const s = world(), of = (id: string) => cycleIdOf(id, '2570');
+    s.deals.b2.client = s.deals.b1.client;
+    next(s, of('b2'), { client: s.deals.b1.client, from: 'b2', phone: '02-000-0000' });
+    expect(cycle(s).go.slice(0, 2)).toEqual([['b1', '', null], ['b2', of('b2'), null]]);
+    // a company's own row of the round goes before another one of its name
+    const t = world();
+    next(t, 'n1', { client: t.deals.b1.client });
+    next(t, of('b1'), { client: t.deals.b1.client, from: 'b1' });
+    expect(cycle(t).go[0]).toEqual(['b1', of('b1'), null]);
   });
 
   it('its own companies are no jobs beside it: one of 2570 closed in 2569 has nothing there yet', () => {
@@ -622,6 +686,27 @@ describe('a new round of a joint quotation (เปิดรอบใหม่): 
   });
 });
 
+describe('who withdrew from a joint quotation (withdrew)', () => {
+  it('a company that said no by itself while the quotation went on; nobody once the quotation is lost as a whole', () => {
+    const s = world(), all4 = ['b1', 'b2', 'b3', 'b4'];
+    const say = (id: string, n: string) => (n ? (s.steps[`${id}/CLOSED DEAL`] = { d: '2026-10-08', n }) : delete s.steps[`${id}/CLOSED DEAL`]);
+    const out = () => all4.filter((id) => withdrew(s, jointOf(s, s.deals.h)!, s.deals[id]));
+    expect(out()).toEqual([]);
+    say('b2', 'NO');
+    expect(out()).toEqual(['b2']); // the payer has not answered yet
+    say('h', 'YES');
+    expect(out()).toEqual(['b2']);
+    say('h', 'NO');
+    expect(out()).toEqual([]);
+    // every company said no: with no word from the payer that is the quotation lost; under the payer's yes each withdrew
+    all4.forEach((id) => say(id, 'NO'));
+    say('h', '');
+    expect(out()).toEqual([]);
+    say('h', 'YES');
+    expect(out()).toEqual(all4);
+  });
+});
+
 describe('the day a closed joint quotation is kept until (againDay)', () => {
   it('is its payer\'s, for every company that stayed in it; none while it is open, nor for one that withdrew', () => {
     const s = world({ yes: true }), days = () => ['h', 'b1', 'b2', 'b3', 'b4'].map((id) => againDay(s, s.deals[id]));
@@ -630,6 +715,12 @@ describe('the day a closed joint quotation is kept until (againDay)', () => {
     expect(days()).toEqual(['', '', '', '', '']);
     ['h', 'b1', 'b2', 'b3', 'b4'].forEach((id) => (s.deals[id].jobStatus = 'closed'));
     expect(days()).toEqual(['2027-10-22', '2027-10-22', '', '2027-10-22', '2027-10-22']);
+    // the payer said no after all: the day (an old one's) is for all of them; every company withdrew: the payer's alone
+    s.steps['h/CLOSED DEAL'] = { d: '2026-10-08', n: 'NO' };
+    expect(days()).toEqual(Array(5).fill('2027-10-22'));
+    s.steps['h/CLOSED DEAL'] = { d: '2026-10-08', n: 'YES' };
+    ['b1', 'b3', 'b4'].forEach((id) => (s.steps[`${id}/CLOSED DEAL`] = { d: '2026-10-08', n: 'NO' }));
+    expect(days()).toEqual(['2027-10-22', '', '', '', '']);
     // (a day of a company's own, an old one's, says nothing: the quotation has one)
     s.deals.h.recontact = '';
     s.deals.b1.recontact = '2027-01-01';

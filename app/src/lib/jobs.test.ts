@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  clashSvc, clashing, companyCount, dupRows, dupTitle, jobCoKey, jobsShown, maySame, named, otherJobs, otherWords, repeatWords, repeats, rowPick, rowsPerCo, sendLine, sendState, sendTag, surelyOther, svcClean,
+  clashSvc, clashing, companyCount, dupRows, dupTitle, jobCoKey, jobsShown, maySame, named, otherJobs, otherWords, repeatWords, repeats, rowPick, rowsPerCo, sameCo, sendLine, sendState, sendTag, surelyOther, svcClean,
   svcCommon, svcShare, svcText, withSvc,
 } from './jobs';
 import { closedMeta } from './workUi';
@@ -168,6 +168,14 @@ describe('the table\'s soft "อาจซ้ำ"', () => {
     deal(s, 'new2', { gid: null, client: 'ลูกค้าใหม่' });
     expect(ids(dupRows(s, Object.values(s.deals), (g) => (g === 11 ? 10 : g)))).toEqual({ a: ['b'], b: ['a'], n1: ['n2'], n2: ['n1'] });
     expect(jobCoKey({ gid: null, client: 'ลูกค้าใหม่' })).toBe('');
+  });
+  it('two rows are one company\'s by its link, or by its name where one of them has no link; never by a placeholder name', () => {
+    const co = (gid: number | null, client: string) => ({ gid, client }), canon = (g: number) => (g === 11 ? 10 : g);
+    expect(sameCo(co(11, 'ชื่อเดิม'), co(10, 'ชื่อใหม่'), canon)).toBe(true);
+    // two companies of one name, each linked to its own
+    expect(sameCo(co(1, 'บริษัท ก จำกัด'), co(2, 'บริษัท ก จำกัด'), canon)).toBe(false);
+    expect([sameCo(co(1, 'บริษัท ก จำกัด'), co(null, 'บจก. ก')), sameCo(co(null, 'บจก. ก'), co(1, 'บริษัท ก จำกัด')), sameCo(co(null, 'ร้าน ก'), co(null, 'ร้าน  ก'))]).toEqual([true, true, true]);
+    expect([sameCo(co(1, 'บริษัท ก จำกัด'), co(null, 'บริษัท ข จำกัด')), sameCo(co(null, 'ลูกค้าใหม่'), co(null, 'ลูกค้าใหม่')), sameCo(co(1, 'ลูกค้าใหม่'), co(null, 'ลูกค้าใหม่'))]).toEqual([false, false, false]);
   });
   it('other years and joint quotations are rows of their own', () => {
     const s = emptySales();
