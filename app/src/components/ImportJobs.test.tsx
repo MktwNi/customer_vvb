@@ -130,6 +130,13 @@ describe('before anything is saved', () => {
     const paid = await preview(csv([['NO.', 'POTENTIAL CLIENT', 'FORECAST', 'ACTUAL', 'CLOSED DEAL', 'PAY1'], ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '40,000', '40,000', '[2026-09-01] YES', '[2026-09-02] 40,000']]));
     expect(paid.t).toContain('ตั้งให้ 1 งาน รวม 1 งวด จากเงินที่รับแล้วในไฟล์');
   });
+  it('a backup from before installments: says so, and where to set them, as it has no table to give back', async () => {
+    const f = new File([JSON.stringify({ rows: [{ type: 'client', client: 'บริษัท ตัวอย่างหนึ่ง จำกัด', forecast: '50000', service: ['CFO'], progress: { 'CLOSED DEAL': { d: '2026-08-20', n: 'YES' } } }] })], 'สำรอง_2569.json');
+    const { t } = await preview(f);
+    expect(t).toContain('ไฟล์นี้ไม่มียอดตามแผนกับวันครบกำหนด');
+    expect(t).toContain('ตั้งแผนชำระในแต่ละงานได้หลังนำเข้า');
+    expect(t).not.toContain('ดาวน์โหลด');
+  });
   it('jobs already here are left as they are; those that can get installments are one tick', async () => {
     const plain = [['NO.', 'ลูกค้า', 'FORECAST', 'ผล'], ['1', TWO[1], '100000', 'YES'], ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', 'YES']];
     const S = await having(plain);

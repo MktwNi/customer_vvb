@@ -194,6 +194,11 @@ describe('the old tracker\'s backup (JSON)', () => {
     const r = await read(json([client({ forecast: '40000', actual: '40000', progress: { PAY1: { d: '2026-07-10', n: '40,000' }, CALL1: 'โทรแล้ว' } })]));
     expect([r.plans, r.data[0].clients[0].pays]).toEqual([false, [P(1, 40000, '', '2026-07-10', 40000)]]);
   });
+  it('the year its name says, not the digits of a date or a number in it', async () => {
+    const hint = async (name: string) => (await openTrackerFile(json([client({})], name))).yearHint;
+    for (const name of ['tracker_2569.json', 'Sales2569.json', '2569-12-29.json', 'ปี 2569 (แก้).json']) expect(await hint(name)).toBe('2569');
+    for (const name of ['backup_20251201.json', 'backup-1725691234567.json', 'backup_2026-12-29.json', 'tracker.json']) expect(await hint(name)).toBe('');
+  });
   it('is not some other JSON', async () => {
     await expect(openTrackerFile(file('x.json', '{"foo":1}'))).rejects.toThrow('ไม่ใช่ไฟล์สำรองของ Sales Tracker');
     await expect(openTrackerFile(file('x.json', '{"rows":'))).rejects.toThrow('ไฟล์ JSON นี้อ่านไม่ได้');

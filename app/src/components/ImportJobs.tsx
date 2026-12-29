@@ -138,7 +138,7 @@ export function ImportPreview({ file, year, years, plan, fill, busy, onYear, onW
       )}
       {!read.plans && v.add + can.jobs > 0 && (
         <div className="note">
-          <span>ไฟล์นี้ไม่มียอดตามแผนกับวันครบกำหนด ค้างรับจึงเป็นยอดรวมที่ยังไม่มีวัน ถ้าจะแยกเป็นงวด ดาวน์โหลดไฟล์นี้ไปเติมใน Excel แล้วเลือกไฟล์ที่เติมแล้ว</span>
+          <span>{`ไฟล์นี้ไม่มียอดตามแผนกับวันครบกำหนด ค้างรับจึงเป็นยอดรวมที่ยังไม่มีวัน ${file.kind === 'json' ? 'ตั้งแผนชำระในแต่ละงานได้หลังนำเข้า' : 'ถ้าจะแยกเป็นงวด ดาวน์โหลดไฟล์นี้ไปเติมใน Excel แล้วเลือกไฟล์ที่เติมแล้ว'}`}</span>
           {file.kind !== 'json' && <button type="button" className="lnk" onClick={onColumns}>ดาวน์โหลดไฟล์นี้พร้อมช่องงวดเงิน</button>}
         </div>
       )}

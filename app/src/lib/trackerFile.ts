@@ -30,7 +30,7 @@ export interface TrackerFile {
   kind: 'json' | 'sheet' | 'table';
   /** the file does not say which year its jobs are of */
   needsYear: boolean;
-  /** the Buddhist-era year its name says, '' none */
+  /** the Buddhist-era year its name says (a number of its own: not the "2512" of "20251201"), '' none */
   yearHint: string;
   json?: { rows: unknown[] };
   /** a sheet's or a table's header and the rows under it */
@@ -144,7 +144,7 @@ const NO_ROWS = 'ยังไม่มีรายการลูกค้าใ
 /** Open a file and say what it is. Throws, in words for the person who picked it, when it cannot be imported. */
 export async function openTrackerFile(f: File): Promise<TrackerFile> {
   const low = (f.name || '').toLowerCase();
-  const t: TrackerFile = { name: f.name || '', kind: 'table', needsYear: true, yearHint: /25\d\d/.exec(low)?.[0] || '', head: [], rows: [] };
+  const t: TrackerFile = { name: f.name || '', kind: 'table', needsYear: true, yearHint: /(?:^|\D)(25[4-9]\d)(?!\d)/.exec(low)?.[1] || '', head: [], rows: [] };
   if (low.endsWith('.json')) {
     let o: unknown;
     try {
