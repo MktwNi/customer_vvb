@@ -122,7 +122,7 @@ const only = <R extends DueRow>(rows: R[], keep: (l: CashLine) => boolean): R[] 
 
 /** The year an amount still to come is in: the one it is due in; without a due date the one of its job, as the cards count
  *  แผนรับเงิน and ยังไม่กำหนดวันรับ. */
-const yearOf = (l: CashLine) => beOf(l.date) || l.dealYear;
+export const yearOf = (l: CashLine) => beOf(l.date) || l.dealYear;
 
 /** The rows with what is in one year alone, the year picked over the page (owner, 29 Dec 2569: "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570"). */
 export const inYear = <R extends DueRow>(rows: R[], be: string) => only(rows, (l) => yearOf(l) === be);
