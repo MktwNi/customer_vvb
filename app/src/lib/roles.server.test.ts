@@ -377,6 +377,25 @@ describe('capabilities limited to the account\'s own work', () => {
     expect(may('deal/n2', { resp: 'คุณบี', co: ['มาลี'] })).toBe(false);
   });
 
+  it('a page left open on a build from before ผู้ดูแลรอง, which sends a job without them, takes none of them off it', () => {
+    const { s, admin, tok } = setup();
+    const at = (id: string) => rowsOf(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k === 'deal/' + id).at(-1);
+    const push = (t: string, ops: unknown[], extra = {}) => expect(call(s, t, 'push', { ops, ...extra })).toMatchObject({ n: ops.length, denied: [] });
+    const three = { title: 'ก', resp: 'สมชาย', co: ['มาลี', 'คุณบี'] };
+    push(admin, [{ k: 'deal/d1', v: three }], { co: 1 });
+    push(tok, [{ k: 'deal/d1', v: { title: 'ข', resp: 'สมชาย' } }, { k: 'deal/d1', v: { title: 'ค', resp: 'สมชาย' } }]);
+    expect(at('d1')!.v).toEqual({ ...three, title: 'ค' });
+    // a page that knows them (co: 1) sends none when there are none
+    push(tok, [{ k: 'deal/d1', v: { title: 'ค', resp: 'สมชาย' } }], { co: 1 });
+    expect(at('d1')!.v).toEqual({ title: 'ค', resp: 'สมชาย' });
+    // nothing is put on a job that has none, on one it sends itself, or on one deleted before
+    push(admin, [{ k: 'deal/d2', v: { title: 'ง', resp: 'คุณบี' } }, { k: 'deal/n1', v: { title: 'จ', resp: 'คุณบี' } }, { k: 'deal/n2', v: three }]);
+    expect(call(s, admin, 'push', { ops: [{ k: 'deal/n2', del: true }] })).toMatchObject({ denied: [] });
+    expect(at('n2')).toMatchObject({ del: true });
+    push(admin, [{ k: 'deal/n2', v: { title: 'ฉ', resp: 'คุณบี' } }]);
+    expect(['d2', 'n1', 'n2'].map((id) => at(id)!.v)).toEqual([{ title: 'ง', resp: 'คุณบี' }, { title: 'จ', resp: 'คุณบี' }, { title: 'ฉ', resp: 'คุณบี' }]);
+  });
+
   it('nobody hands itself a job and writes it in one push, as one of the others either', () => {
     const { s, admin } = setup();
     const tok = member(s, admin, 'kai', 'ไก่', role(s, admin, 'แก้ดีลทุกดีล แผนชำระงานตัวเอง', { ...ones(['view.sales', 'view.money', 'edit.deal']), 'edit.pay': 'own' }));

@@ -104,9 +104,9 @@ interface SignIn extends Record<string, unknown> { tok: string; exp: number; me:
  *  roles may name one an admin made); `em` / `ok` its notification e-mail and whether it is verified
  *  (Code.gs v4 with notifications; left out by older scripts). */
 /** An account as the admin page reads it; `notify` = its e-mail settings (a script with notifications). */
+export interface TeamUser { u: string; name: string; role: Role; on: number | boolean; mc: boolean; ll: string; c: string; locked?: number; em?: string; ok?: number | boolean; notify?: unknown }
 /** What the team's list says of an account's name (teamSync putTeam). */
 const acctMark = (u: Pick<TeamUser, 'on'>): TeamMark => (u.on === 1 || u.on === true ? TEAM_ON : TEAM_OFF);
-export interface TeamUser { u: string; name: string; role: Role; on: number | boolean; mc: boolean; ll: string; c: string; locked?: number; em?: string; ok?: number | boolean; notify?: unknown }
 /** Everything the admin page reads in one `users` call. `v4`: the script has configurable roles (it sent
  *  its roles); an older one sends only the accounts, and the built-in roles stand in. */
 export interface TeamDir { users: TeamUser[]; roles: RoleDef[]; grants: Record<string, Grants>; reqs: Record<string, ReqPending>; audit: AuditRow[]; v4: boolean }
@@ -7331,6 +7331,7 @@ export class GccEngine {
       try {
         r = await call<{ rejected?: string[]; denied?: string[]; qt?: unknown; rows?: SyncRow[] }>(this.transport, cfg.url, this.cred(cfg), {
           action: 'push',
+          co: 1, // this build knows a job's ผู้ดูแลรอง: one sent without them has none (Code.gs keepCo_)
           ops: batch.map(({ k, v, del, by, nx, dep }) => ({ k, v, del, by, ...(nx && { nx: true }), ...(dep && { dep }) })), // nx: the script refuses it on a live record (rows)
         });
       } catch (e) {

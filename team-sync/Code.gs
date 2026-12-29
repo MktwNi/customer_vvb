@@ -114,10 +114,12 @@
  *   { action: 'pull', key, since, limit?, xp? } -> { ok, seq, rows: Row[], more }
  *     xp: 1 = the build knows job expenses; without it a month-check row of an expense (dchk/<deal>/exp.<id>)
  *     comes as a deletion, since builds before expenses would list it as a cancelled income check.
- *   { action: 'push', key, ops: Op[] }          -> { ok, seq, n, rejected: string[] }   (+ denied: string[] and qt with tok:
+ *   { action: 'push', key, ops: Op[], co? }     -> { ok, seq, n, rejected: string[] }   (+ denied: string[] and qt with tok:
  *                                                 what the push did about the quotations it stored, see "E-mail" below)
  *                                                 (+ rows: Row[] for each nx op refused, and for each tgo/ write or deletion that would change a
  *                                                 decision a teammate made: the live record as the sheet holds it)
+ *     co: 1 = the build knows a job's ผู้ดูแลรอง; without it a job sent without them keeps those the sheet has (a page
+ *     left open on an older build would take them off it).
  *     dep (optional, a key or a list of keys): the op is stored only when one of those rows is an accepted tgo/ record
  *     (a company made for certificates); otherwise it is refused and listed in rejected, not stored.
  *   { action: 'upload', key, docId, name, mime, data }  -> { ok, fileId, size }   (data = base64)
@@ -624,7 +626,7 @@ function doPost(e) {
         return reply_(actor, pull_(Number(req.since) || 0, Math.min(Number(req.limit) || MAX_PULL, MAX_PULL), actor, Number(req.xp) >= 1));
       case 'push':
         // saved under the lock; a quotation's checkers are mailed after it is let go
-        return reply_(actor, qtNowSend_(push_(req.ops || [], actor), t0));
+        return reply_(actor, qtNowSend_(push_(req.ops || [], actor, Number(req.co) >= 1), t0));
       // the three file actions stay together, right before default: teamFiles.test.ts cuts them out as
       // one block to build a script from before attachments
       case 'upload':
@@ -865,7 +867,7 @@ function pullRows_(since, limit) {
  * Append ops as rows. `actor` is { legacy: true } for the team code, else the signed-in account, whose
  * capabilities decide op by op (KEY_CAP): a refused op is listed in `denied`, never stored, and uses no seq.
  */
-function push_(ops, actor) {
+function push_(ops, actor, co) {
   if (!Array.isArray(ops)) return { ok: false, error: 'bad_ops' };
   if (ops.length > MAX_OPS) return { ok: false, error: 'too_many_ops' };
   return withLock_(() => {
@@ -900,6 +902,8 @@ function push_(ops, actor) {
       // a queue record a write may change (tgo/), and the queue rows a company depends on (dep), are read too
       if (x.k.indexOf('tgo/') === 0 && x.k.length <= 500) creates[x.k] = 1;
       if (x.k.indexOf('sheetrev/') === 0 && x.k.length <= 500) creates[x.k] = 1;
+      // and a job sent by a page that does not know its ผู้ดูแลรอง (keepCo_)
+      if (!co && x.k.indexOf('deal/') === 0 && !x.delR && x.k.length <= 500) creates[x.k] = 1;
       depsOf_(x.op).forEach((d) => {
         if (d.length <= 500) creates[d] = 1;
       });
@@ -945,6 +949,7 @@ function push_(ops, actor) {
         continue;
       }
       let val = op.v;
+      if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
       if (stamp && !delR && val && typeof val === 'object' && !Array.isArray(val)) {
         // a contact-log entry (company log, deal history, a deal's contact record) always carries the
         // writer's own name (key order kept); a payment check, a month close or a job expense also the
@@ -2235,6 +2240,12 @@ function dealPeople_(v) {
     });
   });
   return out;
+}
+
+/** A job as a page from before ผู้ดูแลรอง sends it (v), with those its row in the sheet has (was: rowOut_). */
+function keepCo_(v, was) {
+  const co = !was.del && was.v && typeof was.v === 'object' && Array.isArray(was.v.co) ? was.v.co : [];
+  return co.length && v && typeof v === 'object' && !Array.isArray(v) && !has_(v, 'co') ? Object.assign({}, v, { co: co }) : v;
 }
 
 /** Is `name` one of these names (sameName_)? */
