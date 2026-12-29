@@ -6633,6 +6633,10 @@ export class GccEngine {
     this.pq = p.catch(() => {});
     return p;
   }
+  /** Waits until every change made here is in the stored queue, those made during the wait too. */
+  private async queued() {
+    for (let q: Promise<unknown> | null = null; q !== this.pq; ) await (q = this.pq);
+  }
   get teamPendingN() {
     return this.pending.size;
   }
@@ -7039,8 +7043,13 @@ export class GccEngine {
         if (!live()) return;
       }
     }
-    const stored = await this.store.get<SyncOp[]>(this.qk(cfg));
-    if (!live()) return;
+    let stored: SyncOp[] | null = null;
+    for (let q: Promise<unknown> | null = null; q !== this.pq; ) {
+      await this.queued(); // (read again when a change was made during the read: it is not in what was read)
+      q = this.pq;
+      stored = await this.store.get<SyncOp[]>(this.qk(cfg));
+      if (!live()) return;
+    }
     const fresh = Array.isArray(stored) ? stored.filter((o) => !this.wasDelivered(o)) : null;
     this.pending = this.withUnsaved(fresh ? new Map(fresh.map((o) => [o.k, o])) : this.pending);
     if (this.canWrite() && !this.can('del.rec')) {
@@ -7177,52 +7186,62 @@ export class GccEngine {
     }
     // A teammate changed a record this browser still has a queued change for: merge field by field
     // instead of pushing the stale copy over theirs, and let their deletion win over an edit (rebaseOp).
-    const lastRow = new Map<string, SyncRow>();
-    rows.forEach((r) => this.pending.has(r.k) && lastRow.set(r.k, r));
-    const merged: SyncRow[] = [], dropped: SyncOp[] = [], revised = new Map<string, SyncOp>();
-    // a deal the team deleted: notes, documents, plan lines and contacts this browser queued for it are dropped too
-    const lastDeal = new Map<string, SyncRow>();
-    rows.forEach((r) => r.k.startsWith('deal/') && lastDeal.set(r.k.slice(5), r));
-    const goneNow = new Set([...lastDeal].filter(([, r]) => r.del || r.v == null).map(([id]) => id));
-    this.pending.forEach((o, k) => {
-      const m = /^(dstep|ddoc|dpay|dact)\/([^/]+)\//.exec(k);
-      if (m && goneNow.has(m[2]) && !o.del && !lastRow.has(k) && !this.pendingDealAlive(m[2])) dropped.push(o);
-    });
-    lastRow.forEach((r, k) => {
-      const q = this.pending.get(k)!;
-      // this browser deletes a document a teammate just gave a Drive file: that file goes too
-      if (q.del && k.startsWith('ddoc/') && !r.del && (r.v as DealDoc | null)?.fileId) this.dropDriveFile((r.v as DealDoc).fileId);
-    });
-    lastRow.forEach((r, k) => {
-      const o = this.pending.get(k)!;
-      const res = rebaseOp(r, o);
-      if (!res) return;
-      if ('drop' in res) dropped.push(o);
-      else {
-        revised.set(k, { ...o, v: res.v, ...(o.seen != null && { seen: since }) });
-        merged.push({ ...r, v: res.v, del: false });
-      }
-    });
-    // A field change queued by another tab of this browser was made on that tab's copy, which may be
-    // older than this tab's: what this tab pulled since (not pulled again now) goes under its fields.
-    this.pending.forEach((o, k) => {
-      if (lastRow.has(k) || !o.f || o.nx || o.del || o.base !== undefined || o.seen == null || o.seen >= cfg.seq || dropped.includes(o)) return;
-      const cur = this.localRecord(k);
-      if (!cur) {
-        // deleted by a teammate in a row this tab already pulled: the deletion wins over an edit
-        const deal = /^(?:deal|ddoc|dpay)\/([^/]+)/.exec(k)?.[1];
-        if (this.goneKeys.has(k) || (deal && this.sales.gone?.[deal])) dropped.push(o);
-        return;
-      }
-      const v = withFields(cur, o);
-      revised.set(k, { ...o, v, seen: since });
-    });
-    if (dropped.length || revised.size) {
+    // The person goes on working meanwhile. A change made while this writes the queue is newer than what was merged, and
+    // was made on the record as it looked before: put together again, on the same rows, until none came in between. (It
+    // would go off the screen until the next round, and take the teammate's fields and its own earlier ones back.)
+    let merged: SyncRow[] = [], had: Map<string, SyncOp> | null = null;
+    const binned = new Set<string>();
+    while (!had || [...this.pending].some(([k, o]) => had!.get(k) !== o)) {
+      await this.queued(); // two changes to one record are one in the queue first (queueOps)
+      if (!live()) return;
+      const lastRow = new Map<string, SyncRow>();
+      rows.forEach((r) => this.pending.has(r.k) && lastRow.set(r.k, r));
+      const dropped: SyncOp[] = [], revised = new Map<string, SyncOp>();
+      merged = [];
+      // a deal the team deleted: notes, documents, plan lines and contacts this browser queued for it are dropped too
+      const lastDeal = new Map<string, SyncRow>();
+      rows.forEach((r) => r.k.startsWith('deal/') && lastDeal.set(r.k.slice(5), r));
+      const goneNow = new Set([...lastDeal].filter(([, r]) => r.del || r.v == null).map(([id]) => id));
+      this.pending.forEach((o, k) => {
+        const m = /^(dstep|ddoc|dpay|dact)\/([^/]+)\//.exec(k);
+        if (m && goneNow.has(m[2]) && !o.del && !lastRow.has(k) && !this.pendingDealAlive(m[2])) dropped.push(o);
+      });
+      lastRow.forEach((r, k) => {
+        const q = this.pending.get(k)!, file = k.startsWith('ddoc/') && !r.del && (r.v as DealDoc | null)?.fileId;
+        // this browser deletes a document a teammate just gave a Drive file: that file goes too
+        if (q.del && file && !binned.has(file)) this.dropDriveFile((binned.add(file), file));
+      });
+      lastRow.forEach((r, k) => {
+        const o = this.pending.get(k)!;
+        const res = rebaseOp(r, o);
+        if (!res) return;
+        if ('drop' in res) dropped.push(o);
+        else {
+          revised.set(k, { ...o, v: res.v, ...(o.seen != null && { seen: since }) });
+          merged.push({ ...r, v: res.v, del: false });
+        }
+      });
+      // A field change queued by another tab of this browser was made on that tab's copy, which may be
+      // older than this tab's: what this tab pulled since (not pulled again now) goes under its fields.
+      this.pending.forEach((o, k) => {
+        if (lastRow.has(k) || !o.f || o.nx || o.del || o.base !== undefined || o.seen == null || o.seen >= cfg.seq || dropped.includes(o)) return;
+        const cur = this.localRecord(k);
+        if (!cur) {
+          // deleted by a teammate in a row this tab already pulled: the deletion wins over an edit
+          const deal = /^(?:deal|ddoc|dpay)\/([^/]+)/.exec(k)?.[1];
+          if (this.goneKeys.has(k) || (deal && this.sales.gone?.[deal])) dropped.push(o);
+          return;
+        }
+        const v = withFields(cur, o);
+        revised.set(k, { ...o, v, seen: since });
+      });
+      if (!dropped.length && !revised.size) break;
       dropped.forEach((o) => (this.pending.delete(o.k), this.unsaved.delete(o.k)));
       revised.forEach((n, k) => {
         this.pending.set(k, n);
         if (this.unsaved.has(k)) this.unsaved.set(k, n);
       });
+      had = new Map(this.pending);
       const gone = new Set(dropped.map((o) => o.id));
       await this.writePending(this.qk(cfg), (ops) => ops.filter((x) => !gone.has(x.id)).map((x) => (revised.get(x.k)?.id === x.id ? revised.get(x.k)! : x))).catch(() => {});
       if (!live()) return;
