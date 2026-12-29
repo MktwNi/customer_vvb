@@ -1,15 +1,17 @@
-import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { fmtN, isoTh, telHref } from '../lib/format';
 import { LIST_KEYS, dealMoney, fmtMoney, jobServices, jointAttr, normSalesFilter, statusSums, withActIndex, type Deal, type ListKey, type SalesState } from '../lib/sales';
 import { shortName, trackerFields, waitDay } from '../lib/salesUi';
-import { custN, dayGroups, holdSlot, noteOf, rowsN, slotOf, waitFilter, waitRows, waitSlots, whatFor, whenOf, type HeldSlot, type WaitRow, type WaitSlot, type WaitSlots } from '../lib/waitList';
+import { custN, dayGroups, holdSlot, nextSlot, noteOf, rowsN, slotOf, waitFilter, waitRows, waitSlots, whatFor, whenOf, type HeldSlot, type WaitRow, type WaitSlot, type WaitSlots } from '../lib/waitList';
 import { recontactErr } from '../lib/recontact';
 import { svcText } from '../lib/jobs';
 import { ownersShort } from '../lib/owners';
 import { useMedia } from '../components/Sidebar';
 import { Segmented } from '../components/ui';
 import { Bits } from '../components/Bits';
+import { Th } from '../components/Th';
 import { Soft } from '../components/CashCards';
 import { Scroller } from '../components/Scroller';
 import { FilterBar, type FVal } from '../components/FilterBar';
@@ -112,18 +114,22 @@ function Tools({ all, kind, shown, on, today, children }: { all: Deal[]; kind: R
         unit="ราย"
         liveCount={(k, v) => custN(S, left({ ...ui.slF, [k]: v || undefined }), today)}
       />
-      {children}
-      <label className="sl-search">
-        <Icon name="search" size={17} />
-        <input value={F.q || ''} onChange={(ev) => put('q', ev.target.value)} placeholder="ค้นหาบริษัท / ผู้ติดต่อ / โน้ต" aria-label="ค้นหา" />
-      </label>
+      <span className="wt-find">
+        {children}
+        <label className="sl-search">
+          <Icon name="search" size={17} />
+          <input value={F.q || ''} onChange={(ev) => put('q', ev.target.value)} placeholder="ค้นหาบริษัท / ผู้ติดต่อ / โน้ต" aria-label="ค้นหา" />
+        </label>
+      </span>
     </div>
   );
 }
 
+/** The wave stands to its full height from this many customers in a month on: one customer alone is a ripple, not a mountain. */
+const HIGH = 10;
 /** The wave: those due, a place for each month, those without a day. Its line is for the eye; the places are what is pressed. */
 function Strip({ w, open, go, phone }: { w: WaitSlots; open: string; go: (key: string) => void; phone: boolean }) {
-  const { engine: e } = useApp();
+  const { engine: e } = useApp(), n = w.months.map((x) => x.n);
   const place = (x: WaitSlot, cls = '') => (
     <button key={x.key} type="button" className={'wt-s' + cls} aria-pressed={x.key === open} disabled={!x.n && x.key !== open} aria-label={`${x.title} ${fmtN(x.n)} ราย`} onClick={() => go(x.key)}>
       <span className="ct">{fmtN(x.n)}</span>
@@ -133,8 +139,8 @@ function Strip({ w, open, go, phone }: { w: WaitSlots; open: string; go: (key: s
   );
   const months = (
     <div className="wt-months">
-      <Soft cls="wt-wave" sums={w.months.map((x) => x.n)} light={['#5B84E4', 0.28]} stops={[['#1F5BD8', 1], ['#5F88E6', 1], ['#9DB8F2', 1]]} />
-      {!w.months.some((x) => x.n) && <p className="wt-nil">{e.can('edit.deal') ? 'ใส่วันติดต่อให้ลูกค้า แล้วจะเห็นคลื่นของแต่ละเดือนตรงนี้' : 'ยังไม่มีใครมีวันติดต่อในเดือนข้างหน้า'}</p>}
+      <Soft cls="wt-wave" sums={n} top={Math.max(HIGH, ...n)} light={['#5B84E4', 0.28]} stops={[['#1F5BD8', 1], ['#5F88E6', 1], ['#9DB8F2', 1]]} />
+      {!n.some(Boolean) && <p className="wt-nil">{e.can('edit.deal') ? 'ใส่วันติดต่อให้ลูกค้า แล้วจะเห็นคลื่นของแต่ละเดือนตรงนี้' : 'ยังไม่มีใครมีวันติดต่อในเดือนข้างหน้า'}</p>}
       {w.months.map((x) => place(x))}
     </div>
   );
@@ -198,7 +204,7 @@ export function People({ at, w, go, today, phone, many, endMany }: { at: WaitSlo
     return withActIndex(S, () => (wait.length ? { word: 'Forecast', n: statusSums(S, wait.flatMap(theirs), today, attr).wait.fc } : { word: 'ยอดงานเดิม', n: kept.reduce((a, r) => a + (dealMoney(S, r.d).forecast || 0), 0) }));
   }, [ver, at, attr, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const late = done ? at.rows.filter((r) => r.day < today) : [], n = (l: WaitRow[]) => fmtN(custN(S, l.flatMap((r) => r.deals), today));
-  const next = [w.due, ...w.months, w.none].find((x) => x.n && x.key !== at.key) || null;
+  const next = nextSlot(w, at.key) || null;
   const beside = done ? (
     <Bits className="wt-by">
       {late.length < at.rows.length && <span>วันนี้ {n(at.rows.filter((r) => r.day === today))}</span>}
@@ -263,8 +269,10 @@ export function ManyBar({ n, every, onAll, onNone, onSave, onEnd, today }: { n: 
       </Bits>
       <span className="wt-when"><WhenChips label="ติดต่อใหม่" day={day} onDay={setDay} today={today} date="วันที่จะติดต่อใหม่" /></span>
       {err && <small role="alert" className="t-warn">{err}</small>}
-      <button type="button" className="quiet" onClick={onEnd}>ยกเลิก</button>
-      <button type="submit" className="btn pri sm" disabled={!n || !day || !!err}>บันทึก</button>
+      <span className="wt-do">
+        <button type="button" className="quiet" onClick={onEnd}>ยกเลิก</button>
+        <button type="submit" className="btn pri sm" disabled={!n || !day || !!err}>บันทึก</button>
+      </span>
     </form>
   );
 }
@@ -294,47 +302,51 @@ function useSaid({ rows, today, attr }: NamesProps, from: number, to: number): S
   return useMemo(() => withActIndex(e.sales, () => rows.slice(from, to).map((r) => saidOf(e, e.sales, r, today, attr))), [rows, from, to, today, attr]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** The height of a row: one line, or two where the page is too narrow for every column. */
-const ONE = 46, TWO = 60, ROOM = 1060;
+/** The height of a row: two lines, as long as names, contacts and notes come (waiting.css). */
+const ROW = 60;
 /** Rows are drawn a few at a time, those in sight and some on either side of them: a place can hold thousands. */
 const STEP = 12, DRAWN = 4 * STEP;
 
 function Names(p: NamesProps) {
-  const { rows, money, done, tick, onAsk } = p, box = useRef<HTMLDivElement>(null);
-  const [two, setTwo] = useState(false), [step, setStep] = useState(0), H = two ? TWO : ONE;
-  useLayoutEffect(() => {
-    const el = box.current!, say = () => setTwo(el.clientWidth < ROOM), ro = new ResizeObserver(say);
-    say();
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  const { rows, money, done, tick, onAsk } = p, box = useRef<HTMLDivElement>(null), [step, setStep] = useState(0);
   useEffect(() => {
-    const sc = box.current!.closest('.scr-x')!, say = () => setStep(Math.max(0, Math.floor(sc.scrollTop / (H * STEP)) - 1));
+    const sc = box.current!.closest('.scr-x')!, say = () => setStep(Math.max(0, Math.floor(sc.scrollTop / (ROW * STEP)) - 1));
     say();
     sc.addEventListener('scroll', say, { passive: true });
     return () => sc.removeEventListener('scroll', say);
-  }, [H]);
-  const from = step * STEP, to = Math.min(rows.length, from + DRAWN), said = useSaid(p, from, to), groups = useMemo(() => dayGroups(rows), [rows]);
+  }, []);
+  // (on paper there is no box to scroll: every row is drawn for it)
+  const [paper, setPaper] = useState(false);
+  useEffect(() => {
+    const on = () => flushSync(() => setPaper(true)), off = () => setPaper(false);
+    window.addEventListener('beforeprint', on);
+    window.addEventListener('afterprint', off);
+    return () => (window.removeEventListener('beforeprint', on), window.removeEventListener('afterprint', off));
+  }, []);
+  const from = paper ? 0 : step * STEP, to = paper ? rows.length : Math.min(rows.length, from + DRAWN), said = useSaid(p, from, to), groups = useMemo(() => dayGroups(rows), [rows]);
   return (
-    <div className="wt-box" style={{ '--n': rows.length } as CSSProperties}>
-    <Scroller cls={'wt-list' + (two ? ' two' : '') + (money ? '' : ' nofc') + (done ? ' done' : '') + (tick ? ' tick' : '')} role="table" aria-label="รายชื่อลูกค้า" aria-rowcount={rows.length + 1}>
-      <div className="wt-r hd" role="row" aria-rowindex={1}>
-        {['วันติดต่อ', 'ลูกค้า', ...(two ? [] : ['บริการ', 'รออะไรอยู่']), 'ผู้ติดต่อ', 'ผู้รับผิดชอบ'].map((x) => <span key={x} role="columnheader">{x}</span>)}
-        {money && <span role="columnheader" className="r">Forecast</span>}
-        {done && <span role="columnheader" className="r">ติดต่อแล้ว</span>}
-      </div>
-      <div className="wt-body" role="presentation" ref={box} style={{ height: rows.length * H }}>
-        {groups.filter((g) => g.at < to && g.at + g.rows.length > from).map((g) => (
-          <div key={g.rows[0].d.id} className="wt-g" role="rowgroup" style={{ top: g.at * H, height: g.rows.length * H }}>
-            {g.day && <When day={g.day} today={p.today} />}
-            {said.slice(Math.max(0, g.at - from), Math.max(0, g.at + g.rows.length - from)).map((x, i) => {
-              const j = Math.max(g.at, from) + i;
-              return <Row key={x.r.d.id} x={x} n={j} top={(j - g.at) * H} two={two} money={money} done={done} tick={tick} onAsk={onAsk} />;
-            })}
-          </div>
-        ))}
-      </div>
-    </Scroller>
+    <div className="wt-box" style={{ '--n': rows.length, '--row': `${ROW}px` } as CSSProperties}>
+      <Scroller pageFirst cls={'wt-list' + (money ? '' : ' nofc') + (done ? ' done' : '') + (tick ? ' tick' : '')} role="table" aria-label="รายชื่อลูกค้า" aria-rowcount={rows.length + 1}>
+        <div className="wt-r hd" role="row" aria-rowindex={1}>
+          <span role="columnheader">วันติดต่อ</span>
+          <span className="wt-who"><span role="columnheader">ลูกค้า</span><span role="columnheader" className="wt-sv">บริการ</span><span role="columnheader" className="wt-wy">รออะไรอยู่</span></span>
+          <span role="columnheader">ผู้ติดต่อ</span>
+          <span role="columnheader">ผู้รับผิดชอบ</span>
+          {money && <span role="columnheader" className="r">Forecast</span>}
+          {done && <span role="columnheader" className="r">ติดต่อแล้ว</span>}
+        </div>
+        <div className="wt-body" role="presentation" ref={box} style={{ height: rows.length * ROW }}>
+          {groups.filter((g) => g.at < to && g.at + g.rows.length > from).map((g) => (
+            <div key={g.rows[0].d.id} className="wt-g" role="rowgroup" style={{ top: g.at * ROW, height: g.rows.length * ROW }}>
+              {g.day && <When day={g.day} today={p.today} />}
+              {said.slice(Math.max(0, g.at - from), Math.max(0, g.at + g.rows.length - from)).map((x, i) => {
+                const j = Math.max(g.at, from) + i;
+                return <Row key={x.r.d.id} x={x} n={j} top={(j - g.at) * ROW} money={money} done={done} tick={tick} onAsk={onAsk} />;
+              })}
+            </div>
+          ))}
+        </div>
+      </Scroller>
     </div>
   );
 }
@@ -350,41 +362,44 @@ function useRowPress(d: Deal) {
   return (ev: ReactMouseEvent) => !(ev.target as Element).closest('button,a,input,label') && !window.getSelection()?.toString() && set({ deal: d.id });
 }
 
-function Row({ x, n, top, two, money, done, tick, onAsk }: { x: Said; n: number; top: number; two: boolean } & Pick<NamesProps, 'money' | 'done' | 'tick' | 'onAsk'>) {
+function Row({ x, n, top, money, done, tick, onAsk }: { x: Said; n: number; top: number } & Pick<NamesProps, 'money' | 'done' | 'tick' | 'onAsk'>) {
   const { engine: e, ui, set } = useApp();
   const { r, name, by } = x, { d } = r, press = useRowPress(d), cur = (ui.deal || ui.last.deal) === d.id;
   const may = !tick && e.canDeal('edit.deal', d), on = !!tick?.ids.has(d.id), can = !!tick?.may.has(d.id), flip = () => can && tick!.flip(d.id);
-  const svc = <span title={x.svc || undefined}>{x.svc || '—'}</span>, why = <Why x={x} may={may} onAsk={onAsk} />;
-  const who = by.name || by.tel, tel = by.tel && (by.call && !tick ? <a href={by.call}>{by.tel}</a> : by.tel);
+  const tel = by.tel && (by.call && !tick ? <a href={by.call}>{by.tel}</a> : <span>{by.tel}</span>), full = <b><Th>{name}</Th></b>;
   return (
     <div className={'wt-r' + (top ? '' : ' first') + (on ? ' on' : '')} role="row" aria-rowindex={n + 2} aria-current={(!tick && cur) || undefined} aria-selected={tick ? on : undefined} data-id={d.id} style={{ top }} onClick={tick ? flip : press}>
       {r.day ? <span role="cell"><span className="sr-only">{x.when.text}</span></span> : <span role="cell">{may ? <DayBtn x={x} onAsk={onAsk} /> : <span className="nil">ยังไม่ใส่วัน</span>}</span>}
-      <span role="cell" className="wt-nm">
-        {tick && <TickBox checkbox on={on} label={`เลือก ${name}`} disabled={!can} onClick={flip} />}
-        {tick ? <span className="wt-n" title={d.client}>{name}</span> : <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}>{name}</button>}
-        {r.g && <small title={`ใบเสนอราคาร่วม ${fmtN(r.deals.length)} บริษัท: ${r.deals.map((m) => shortName(m.client)).join(', ')}`}>ร่วม {fmtN(r.deals.length)} บริษัท</small>}
-        {two && <Bits className="wt-l2">{svc}{why}</Bits>}
+      <span className="wt-who">
+        <span role="cell" className="wt-nm">
+          {tick && <TickBox checkbox on={on} label={`เลือก ${name}`} disabled={!can} onClick={flip} />}
+          {tick ? <span className="wt-n" title={d.client}>{full}</span> : <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}>{full}</button>}
+          {r.g && <small title={`ใบเสนอราคาร่วม ${fmtN(r.deals.length)} บริษัท: ${r.deals.map((m) => shortName(m.client)).join(', ')}`}>ร่วม {fmtN(r.deals.length)} บริษัท</small>}
+        </span>
+        <span role="cell" className={'s wt-sv' + (x.svc ? '' : ' nil')} title={x.svc || undefined}>{x.svc || '—'}</span>
+        <span role="cell" className="s wt-wy"><Why x={x} may={may} onAsk={onAsk} /></span>
       </span>
-      {!two && <span role="cell" className="s">{svc}</span>}
-      {!two && <span role="cell" className="s">{why}</span>}
       <span role="cell" className="s wt-co" title={by.tip || undefined}>
-        {!who && <span className="nil">ยังไม่ระบุ</span>}
-        {by.name && <b>{by.name}</b>} {tel}
+        {by.name ? <b>{by.name}</b> : !by.tel && <span className="nil">ยังไม่ระบุ</span>} {tel}
       </span>
-      <span role="cell" className="wt-ow" title={x.ownTip || undefined}>{x.own || <span className="nil">ยังไม่ระบุ</span>}</span>
+      <span role="cell" className="wt-ow" title={x.ownTip || undefined}>{x.own ? <b><Th>{x.own}</Th></b> : <span className="nil">ยังไม่ระบุ</span>}</span>
       {money && <span role="cell" className={'r' + (r.again || !x.fc ? ' nil' : '')} title={r.again && x.fc ? `ยอดของงานเดิมปี ${d.year}` : undefined}>{x.fc || '—'}</span>}
-      {done && <span role="cell" className="r">{may && <DoneBtn x={x} onAsk={onAsk} />}</span>}
+      {done && <span role="cell" className="wt-tk">{may && <DoneBtn x={x} onAsk={onAsk} />}</span>}
     </div>
   );
 }
 
 interface AskProps { x: Said; onAsk: OnAsk }
+/** No more letters of a note than two lines of the widest column hold. */
+const SEEN = 160;
 /** What it waits for, pressed to change it or its day; the last thing noted, in grey, where nobody wrote any. */
 function Why({ x, may, onAsk }: AskProps & { may: boolean }) {
-  const { r, what, note, name } = x, text = what || note || '—', cls = r.again ? (r.won ? 'won' : '') : what ? '' : 'nil';
-  if (!may) return <span className={cls || undefined} title={x.tip || undefined}>{text}</span>;
+  const { r, what, note, name } = x, cls = r.again ? (r.won ? 'won' : '') : what ? '' : 'nil', text = what || note || '—';
+  // (a note may be a page long, and two lines of it are seen: the whole of it is in the tip and in its job)
+  const said = <b><Th>{text.length > SEEN ? text.slice(0, SEEN) + '…' : text}</Th></b>;
+  if (!may) return <span className={'wt-w' + (cls && ' ' + cls)} title={x.tip || undefined}>{said}</span>;
   const says = r.again ? `${text} ของ ${name} เปิดรอบใหม่หรือเปลี่ยนวันเตือน` : `${what || 'ยังไม่ได้ใส่ว่ารออะไรอยู่'} ของ ${name} เปลี่ยนวันติดต่อหรือเรื่องที่รอ`;
-  return <button type="button" className={'wt-w' + (cls && ' ' + cls)} data-wt="why" aria-haspopup="dialog" aria-label={says} title={x.tip || 'กดเพื่อใส่ว่ารออะไรอยู่'} onClick={(ev) => onAsk('day', r.d, ev.currentTarget)}>{text}</button>;
+  return <button type="button" className={'wt-w' + (cls && ' ' + cls)} data-wt="why" aria-haspopup="dialog" aria-label={says} title={x.tip || 'กดเพื่อใส่ว่ารออะไรอยู่'} onClick={(ev) => onAsk('day', r.d, ev.currentTarget)}>{said}</button>;
 }
 const DayBtn = ({ x, onAsk }: AskProps) => <button type="button" className="lnk wt-add" data-wt="day" aria-haspopup="dialog" aria-label={`${x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}ติดต่อ ${x.name}`} onClick={(ev) => onAsk('day', x.r.d, ev.currentTarget)}>{x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}</button>;
 const DoneBtn = ({ x, onAsk }: AskProps) => <button type="button" className="wt-ok" data-wt="done" aria-haspopup="dialog" aria-label={`ติดต่อ ${x.name} แล้ว`} title="ติดต่อแล้ว" onClick={(ev) => onAsk('done', x.r.d, ev.currentTarget)}><Icon name="check" size={16} /></button>;
@@ -408,14 +423,14 @@ function Cards(p: NamesProps) {
 }
 function Card({ x, done, onAsk }: AskProps & { done: boolean }) {
   const { engine: e, set } = useApp();
-  const { r, name, by } = x, { d } = r, may = e.canDeal('edit.deal', d), text = x.what || x.note;
+  const { r, name, by } = x, { d } = r, may = e.canDeal('edit.deal', d), text = (x.what || x.note).slice(0, SEEN);
   return (
     <li data-id={d.id}>
       <span className="wt-tx">
-        <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}>{name}{r.g && <small> ร่วม {fmtN(r.deals.length)} บริษัท</small>}</button>
+        <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}><b><Th>{name}</Th>{r.g && <small> ร่วม {fmtN(r.deals.length)} บริษัท</small>}</b></button>
         <Bits>
           {r.day ? <span className={x.when.tone || undefined}>{x.when.text}</span> : may ? <DayBtn x={x} onAsk={onAsk} /> : 'ยังไม่ใส่วัน'}
-          {text && <span className={r.won ? 'won' : undefined}>{text}</span>}
+          {text && <span className={'wt-1' + (r.won ? ' won' : '')}><Th>{text}</Th></span>}
         </Bits>
       </span>
       {done && may && <DoneBtn x={x} onAsk={onAsk} />}

@@ -146,7 +146,7 @@ export function Sales() {
   const cashOk = e.can('view.cash');
   if (!cashOk) tabs.splice(tabs.findIndex(([k]) => k === 'cash'), 1);
   const view = v === 'cash' && (!cashOk || cashMoved) ? 'table' : v;
-  const waitHint = <><b>Waiting แยกยอดไว้</b> ไม่นับใน Forecast รวม | รวมลูกค้าของทุกปี</>;
+  const waitHint = <><b>ไม่นับใน Forecast รวม</b><span className="sl-long"> แยกยอดไว้ต่างหาก | รวมลูกค้าของทุกปี</span></>;
 
   return (
     <>

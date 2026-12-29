@@ -98,7 +98,7 @@ function page(s: SalesState, ui: Partial<UIState> = {}, caps?: CapId[]) {
 
 // ------------------------------------------------------------------ what a person reads
 
-const words = (h: string) => h.replace(/<wbr\/>/g, '').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/[\s\u00a0]+/g, ' ').trim();
+const words = (h: string) => h.replace(/<wbr\/>|<span class="th-w">([^<]*)<\/span>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/[\s\u00a0]+/g, ' ').trim();
 const seen = (h: string) => words(h.replace(/<(\w+) class="sr-only"[^>]*>[\s\S]*?<\/\1>/g, ''));
 const tabs = (h: string) => [.../<div role="tablist" aria-label="Sales Tracker"[\s\S]*?<\/div>/.exec(h)![0].matchAll(/<button[^>]*>([\s\S]*?)<\/button>/g)].map((m) => words(m[1]));
 /** What stands in the wave: its count and its name ("*" the one pressed), those with nobody left out. */
@@ -126,7 +126,7 @@ describe('the tab', () => {
     const h = page(tracker(SOME));
     expect(h).not.toContain('(พ.ศ.)');
     expect(page(tracker(SOME), { slView: 'table' })).toContain('(พ.ศ.)');
-    expect(words(/<span class="sl-close-hint">([\s\S]*?)<\/span><\/div>/.exec(h)![1])).toBe('Waiting แยกยอดไว้ ไม่นับใน Forecast รวม | รวมลูกค้าของทุกปี');
+    expect(words(/<span class="sl-close-hint">([\s\S]*?)<\/span><\/div>/.exec(h)![1])).toBe('ไม่นับใน Forecast รวม แยกยอดไว้ต่างหาก | รวมลูกค้าของทุกปี');
   });
 });
 
@@ -134,10 +134,10 @@ describe('the wave of the months', () => {
   it('those due, each month to come, what is after them and those without a day; opens on those due', () => {
     expect(slots(page(tracker(SOME)))).toEqual(['*2 ถึงวันติดต่อ', '2 ม.ค. 2570', '1 ถัดไป 2571', '1 ยังไม่ใส่วัน']);
   });
-  it('opens on the nearest month when nobody is due, on those without a day when nobody has one', () => {
-    const { late: _l, now: _n, ...ahead } = SOME;
+  it('opens on those without a day when nobody is due, as nothing will remind of them; on the nearest month when all have one', () => {
+    const { late: _l, now: _n, none, ...ahead } = SOME;
+    expect(slots(page(tracker({ ...ahead, none })))).toEqual(['2 ม.ค. 2570', '1 ถัดไป 2571', '*1 ยังไม่ใส่วัน']);
     expect(slots(page(tracker(ahead)))[0]).toBe('*2 ม.ค. 2570');
-    expect(slots(page(tracker({ none: SOME.none })))).toEqual(['*1 ยังไม่ใส่วัน']);
   });
   it('a month pressed shows its customers alone', () => {
     const h = page(tracker(SOME), { slWait: '2027-01' });
@@ -150,6 +150,12 @@ describe('the wave of the months', () => {
     expect([said(w.due), said(w.months[2]), said(w.none)]).toEqual([
       'ไม่มีใครถึงวันติดต่อแล้ว ดู ม.ค. 2570 | 2 ราย', 'ไม่มีใครเหลือใน ก.พ. 2570 แล้ว ดู ม.ค. 2570 | 2 ราย', 'ทุกรายมีวันติดต่อแล้ว ดู ม.ค. 2570 | 2 ราย',
     ]);
+  });
+  it('a few customers make a ripple, not a mountain: the wave stands to its full height from ten in a month on', () => {
+    /** How high the line goes, in hundredths of its box. */
+    const high = (jobs: Record<string, Job>) => 100 - Math.min(...[...(/class="cf-wl" d="([^"]*)"/.exec(page(tracker(jobs)))![1]).matchAll(/,([\d.]+)/g)].map((m) => +m[1]));
+    const jan = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => ['j' + i, { day: '2027-01-04' }]));
+    expect([high(jan(1)), high(jan(5)), high(jan(10)), high(jan(40))]).toEqual([10, 50, 100, 100]);
   });
   it('draws its line for the eye alone: each month is a button that says its name, its year and its count', () => {
     const h = page(tracker(SOME)), wave = /<div class="wt-wave"[^>]*>/.exec(h)![0];
@@ -181,6 +187,10 @@ describe('the names under it', () => {
     expect(list(h)).toMatchObject({ title: 'ยังไม่ใส่วัน 1 ราย', beside: 'ใส่วันแล้ว ถึงวันระบบจะเตือนให้ Forecast 5' });
     expect(seen(r.replace(/^[^>]*>/, ''))).toBe('ใส่วัน NONE — ขอเวลาคุยกับโรงงานก่อน ยังไม่ระบุ สมชาย 5');
     expect(r).toMatch(/title="โน้ตล่าสุด[^"]*ขอเวลาคุยกับโรงงานก่อน"/);
+  });
+  it('a service nobody has set is a dash in its column, marked for the narrow page to leave out', () => {
+    const cell = (id: string) => /<span role="cell" class="(s wt-sv[^"]*)"[^>]*>([^<]*)</.exec(row(page(tracker(SOME)), id))!.slice(1);
+    expect([cell('late'), cell('now')]).toEqual([['s wt-sv', 'CFO, CFP'], ['s wt-sv nil', '—']]);
   });
   it('a joint quotation is one row, named by its payer, counted by its companies', () => {
     const h = page(tracker({ h: { day: '2027-01-04', p: { forecast: 700 } }, m1: {}, m2: {} }, { h: ['m1', 'm2'] }));

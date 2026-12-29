@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
 import { emptySales, newDeal, normSalesFilter, type Deal, type SalesState } from './sales';
 import { trackerFields } from './salesUi';
-import { custN, dayGroups, holdSlot, noteOf, openKey, rowsN, slotOf, waitDeals, waitFilter, waitN, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
+import { custN, dayGroups, holdSlot, nextSlot, noteOf, openKey, rowsN, slotOf, waitDeals, waitFilter, waitN, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
 
 const T = '2026-12-29';
 interface Job { p?: Partial<Deal>; day?: string; why?: string; steps?: Record<string, [string, string?]>; kept?: string }
@@ -83,13 +83,20 @@ describe('the wave: what is due, a year of months, what is after them, and those
     const jan = slotOf(waitSlots(rowsOf(j), T), '2027-01');
     expect([jan.rows.length, jan.n]).toEqual([1, 2]);
   });
-  it('opens on those due, else the nearest month with anyone, else what is after them, else those without a day', () => {
+  it('opens on what is to be done first: those due, else those without a day (nothing will remind of them), else the nearest month with anyone', () => {
     const at = (jobs: Record<string, Job>) => openKey(waitSlots(rowsOf(state(jobs)), T));
-    expect(at({ a: { day: T }, b: { day: '2027-01-04' } })).toBe('due');
-    expect(at({ a: { day: '2027-03-01' }, b: { day: '2027-02-04' }, c: { day: '' } })).toBe('2027-02');
-    expect(at({ a: { day: '2029-03-01' }, c: { day: '' } })).toBe('later');
-    expect(at({ c: { day: '' } })).toBe('none');
+    expect(at({ a: { day: T }, b: { day: '2027-01-04' }, c: { day: '' } })).toBe('due');
+    expect(at({ a: { day: '2027-03-01' }, b: { day: '2027-02-04' }, c: { day: '' } })).toBe('none');
+    expect(at({ a: { day: '2027-03-01' }, b: { day: '2027-02-04' } })).toBe('2027-02');
+    expect(at({ a: { day: '2029-03-01' } })).toBe('later');
     expect(at({})).toBe('due');
+  });
+  it('after a place that is seen to, the next is found the same way, never itself', () => {
+    const at = (jobs: Record<string, Job>, key: string) => nextSlot(waitSlots(rowsOf(state(jobs)), T), key)?.key;
+    const all = { a: { day: T }, b: { day: '2027-02-04' }, c: { day: '' } };
+    expect([at(all, 'due'), at(all, 'none'), at(all, '2027-02')]).toEqual(['none', 'due', 'due']);
+    expect(at({ b: { day: '2027-02-04' } }, 'due')).toBe('2027-02');
+    expect(at({ b: { day: '2027-02-04' } }, '2027-02')).toBeUndefined();
   });
   it('a slot asked for that is not there is the one that opens', () => {
     expect(slotOf(w, '2020-01').key).toBe('due');

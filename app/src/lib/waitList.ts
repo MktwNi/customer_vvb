@@ -125,9 +125,13 @@ export function waitSlots(rows: readonly WaitRow[], today: string): WaitSlots {
   const from = end.endsWith('-01') ? `ปี ${be(end)}` : `${TH_M[+end.slice(5) - 1]} ${be(end)}`;
   return { due: slot('due', 'ถึงวันติดต่อ'), months: [...months, slot('later', 'ถัดไป', from + ' เป็นต้นไป', be(end))], none: slot('none', 'ยังไม่ใส่วัน') };
 }
-const slotsOf = (w: WaitSlots) => [w.due, ...w.months, w.none];
-/** What the tab opens on: those due, else the nearest month with anyone in it, else those without a day. */
-export const openKey = (w: WaitSlots) => slotsOf(w).find((x) => x.rows.length)?.key || 'due';
+/** In the order they are to be seen to: those due, those without a day (nothing will remind of them until they have one), then
+ *  each month as it comes. */
+const slotsOf = (w: WaitSlots) => [w.due, w.none, ...w.months];
+/** The first of them with anyone in it, that is not `but`. */
+export const nextSlot = (w: WaitSlots, but = '') => slotsOf(w).find((x) => x.rows.length && x.key !== but);
+/** What the tab opens on. */
+export const openKey = (w: WaitSlots) => nextSlot(w)?.key || 'due';
 /** The one picked; one that is not there (a month gone by) is the one the tab opens on. */
 export function slotOf(w: WaitSlots, key: string): WaitSlot {
   const all = slotsOf(w), open = openKey(w);
