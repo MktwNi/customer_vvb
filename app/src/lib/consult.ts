@@ -13,7 +13,7 @@
  *
  * Phase 3 (owner, Dec 2569: งานที่ปรึกษา as a system of its own, pick B): a task's progress is a record of its own,
  * cproj/<id>/<wbs> (TaskProg), so two people updating tasks of one project never write over each other; a project is
- * กำลังทำ from its first progress and เสร็จ when every task is done (derived, recToProject).
+ * กำลังทำ from the first day of its plan, or of the work on it, and เสร็จ when every task is done (derived, recToProject).
  */
 import { addDays, daysBetween } from './format';
 import { weekStart } from './dateRange';
@@ -44,7 +44,7 @@ export interface Task {
   wbs: string; name: string; owner: string; start: string; end: string; /** 0 to 1 */ pr: number; /** a deliverable to the client or to TGO */ deliver: boolean;
   /** Actual (owner, Dec 2569: "Plan Actual ต้องใส่ยังไง"): the day the work really began and really finished; start/end stay the plan */
   aStart?: string; aEnd?: string;
-  /** Progress the plan expects by today (0 to 1, from its days); pr is this unless someone put the real figure (prSet) */
+  /** What its plan expects of it by today (0 to 1, from its days), beside `pr`, what is done; prSet: someone put that figure */
   prPlan?: number; prSet?: boolean;
   /** The template role the task follows (the project team's person for it), when it was not handed to someone else */
   role?: string;
@@ -333,6 +333,10 @@ export function projectView(p: Project, today: string): ProjectView {
   };
 }
 
+/** Where a phase stands on the pages of its project: one under way is in its first phase not done, from the day that is to begin, also
+ *  while nobody has said how far it is. */
+export const phaseState = (p: Project, v: ProjectView, ph: PhaseView, today: string): PhaseView['state'] => (p.status === 'going' && ph.no === v.phaseNow && ph.from <= today ? 'now' : ph.state);
+
 /** "เลยกำหนด 2 วัน", "ครบกำหนดวันนี้", "อีก 5 วัน": a task's end from `today`. */
 export function dueWords(end: string, today: string): string {
   const n = daysBetween(today, end);
@@ -458,7 +462,7 @@ export function makeProject(x: { id: string; name: string; client: string; gid: 
 
 /** A task as the team changed it (cproj/<project id>/<wbs>): its progress (0 to 1) and, when moved or handed over, its
  *  dates and who does it (the template's otherwise); who changed it and when. */
-/** A change to a task (engine.setTasks): any of its progress (null: back to the plan's), plan days, person and actual days ('' takes an actual day away). */
+/** A change to a task (engine.setTasks): any of its progress (null: as if nobody had said), plan days, person and actual days ('' takes an actual day away). */
 export interface TaskChange { wbs: string; pr?: number | null; start?: string; end?: string; owner?: string; aStart?: string; aEnd?: string }
 /**
  * Where a task's actual bar runs on the plan (แผนคู่จริง): from the day it really began (or finished, when only that is
@@ -472,9 +476,9 @@ export function actualSpan(t: Task, today: string): { from: string; to: string; 
   return { from, to, late: to > t.end };
 }
 
-/** set: the progress is the real figure someone put (else the plan's, planPct); records from before it count a figure above 0 as put. */
+/** set: `pr` is a figure someone put (else nobody has said, and it is 0); records from before it count a figure above 0 as put. */
 export interface TaskProg { pr: number; set?: boolean; start?: string; end?: string; owner?: string; aStart?: string; aEnd?: string; at: string; by: string }
-/** Was this task's progress put by someone (rather than taken from its plan)? */
+/** Was this task's progress put by someone? */
 export const prPut = (p: TaskProg | undefined) => !!p && (p.set ?? p.pr > 0);
 /** The key of a task's progress among a project's (`<project id>/<wbs>`). */
 export const progKey = (pid: string, wbs: string) => `${pid}/${wbs}`;
@@ -499,8 +503,10 @@ export function toTaskProg(v: unknown): TaskProg | null {
 
 /**
  * A record as the screens show a project (no billing yet: the money is its value), its tasks' progress from `prog`
- * (keyed progKey). Its status follows the work: ยังไม่เริ่ม becomes กำลังทำ once a task has progress, and กำลังทำ or
- * ยังไม่เริ่ม becomes เสร็จ when every task is done; พักไว้ stays as it was set.
+ * (keyed progKey): the figure someone put, and none while nobody has said, whatever the plan expects by now. (Until 29 Dec
+ * 2569 such a task counted as planned; asked whether it should be 0%, "เพื่อไม่ให้ผู้บริหารเข้าใจผิด", the owner said "โอเครครับ".)
+ * The day it was finished says that it is done. Its status follows the days and the work: ยังไม่เริ่ม becomes กำลังทำ on the
+ * first day of its plan, or once a task has begun, and either becomes เสร็จ when every task is done; พักไว้ stays as it was set.
  */
 export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}, today?: string): Project {
   const phases = r.phases.map((ph) => ({ ...ph, tasks: ph.tasks.map((t0): Task => {
@@ -514,17 +520,16 @@ export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}, to
       if (p.aEnd) t.aEnd = p.aEnd;
       t.upd = { at: p.at, by: p.by };
     }
-    // progress: the real figure when someone put it, else (given today) what the plan expects by now
     const put = prPut(p);
-    if (today) [t.prPlan, t.prSet, t.pr] = [planPct(t, today), put, put ? p!.pr : planPct(t, today)];
-    else if (p) t.pr = p.pr;
+    t.pr = put ? p!.pr : t.aEnd && (!today || t.aEnd <= today) ? 1 : 0;
+    if (today) [t.prPlan, t.prSet] = [planPct(t, today), put];
     return t;
   }) }));
   const ts = phases.flatMap((ph) => ph.tasks);
   let status = r.status;
   if (status === 'open' || status === 'going') {
     if (ts.length && ts.every((t) => t.pr >= 1)) status = 'done';
-    else if (ts.some((t) => t.pr > 0)) status = 'going';
+    else if (ts.some((t) => t.pr > 0 || (!!today && (t.start <= today || (!!t.aStart && t.aStart <= today))))) status = 'going';
   }
   return { id: r.id, name: shown(r.name), client: r.client, owner: r.owner, status, tpl: r.tpl, priority: r.priority || '', level: r.level || '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
 }

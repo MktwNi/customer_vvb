@@ -32,6 +32,9 @@
 .cl-opt span{display:grid;gap:2px;min-width:0}
 .cl-opt b{font-weight:500;font-size:var(--fs-body);color:var(--ink)}
 .cl-opt small{font-size:var(--fs-meta);color:var(--ink-2);line-height:1.5}
+/* the companies that do not simply go along into a joint quotation's next round (CycleDialog) */
+.cy-but{display:grid;gap:2px}
+.cy-but p{margin:0;line-height:1.6}
 /* the day to be reminded of a closed job's next one, in its panel */
 .kept-date{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-top:12px}
 .kept-date > span{font-size:var(--fs-sec);color:var(--ink-2)}

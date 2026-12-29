@@ -712,3 +712,75 @@ describe('review 2: new member rows carry the joint quotation\'s Services', () =
     A.dispose();
   });
 });
+
+describe('a company\'s QUOTATION is the joint quotation\'s: it follows the payer\'s, also when the quotation goes out later (a new round)', () => {
+  const NAMES = ['บางกอกสตีล เวิร์คส์', 'อุดร ไบโอแมส', 'สยามฟู้ดส์ แปรรูป'];
+  const NOTE = { d: '2026-10-08', n: jointNote('QT-2570-001') }, NONE = { d: '', n: '' };
+  /** A joint quotation of three companies whose quotation has not gone out (as เปิดรอบใหม่ makes one). */
+  async function unsent(A: GccEngine) {
+    const ms = NAMES.map((n) => deal(A, n));
+    const { hid } = await A.createJoint({ ...spec({ total: null, docNo: '' }), members: ms.map((d) => ({ deal: d.id, share: null, pct: null })) });
+    A.setStep(hid, 'QUOTATION', NONE);
+    later();
+    return { hid, ids: ms.map((d) => d.id) };
+  }
+  const notes = (e: GccEngine, ids: string[]) => ids.map((id) => stepOf(e.sales, id, 'QUOTATION'));
+
+  it('attached at the payer: every company\'s is noted with its number and day, in one push; one somebody noted and one that withdrew are left', async () => {
+    const [A, B] = await team();
+    const { hid, ids } = await unsent(A);
+    expect(notes(A, [hid, ...ids])).toEqual([NONE, NONE, NONE, NONE]);
+    A.setStep(ids[1], 'QUOTATION', { d: '2026-10-01', n: 'ส่งแยกให้แล้ว' });
+    A.setStep(ids[2], 'CLOSED DEAL', { d: '2026-10-02', n: 'NO' });
+    await settle(A, B);
+    await A.attachDoc(hid, pdf('QT-2570-001.pdf'), qt(900000, { docNo: 'QT-2570-001', docDate: '2026-10-08' }));
+    await settle(A, B);
+    for (const e of [A, B]) expect(notes(e, ids)).toEqual([NOTE, { d: '2026-10-01', n: 'ส่งแยกให้แล้ว' }, NONE]);
+    expect(sheet(`dstep/${ids[0]}/QUOTATION`)).toEqual(NOTE);
+    A.dispose();
+    B.dispose();
+  });
+
+  it('recorded by hand, or picked as the status: noted the same; taken back, the companies\' go too, a person\'s own words stay', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A);
+    A.setStep(hid, 'QUOTATION', { d: '2026-10-08', n: '' });
+    expect(notes(A, ids)).toEqual(ids.map(() => ({ d: '2026-10-08', n: jointNote('') })));
+    A.setStep(ids[1], 'QUOTATION', { d: '2026-10-08', n: 'ลูกค้าขอฉบับแยก' });
+    A.setStep(hid, 'QUOTATION', NONE);
+    expect(notes(A, ids)).toEqual([NONE, { d: '2026-10-08', n: 'ลูกค้าขอฉบับแยก' }, NONE]);
+    const u = A.setCustStatus(hid, 'quoted')!;
+    expect(notes(A, ids)).toEqual([{ d: TODAY, n: jointNote('') }, { d: '2026-10-08', n: 'ลูกค้าขอฉบับแยก' }, { d: TODAY, n: jointNote('') }]);
+    expect(A.undoCustStatus(u)).toBe(true);
+    expect(notes(A, ids)).toEqual([NONE, { d: '2026-10-08', n: 'ลูกค้าขอฉบับแยก' }, NONE]);
+    A.dispose();
+  });
+
+  it('a day booked ahead is not sent: no company is noted, nor one that joins before it goes out; one that joins after is', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A), add = (name: string) => A.setJointMembers(hid, [...jointOf(A.sales, { id: hid })!.members.map((x) => ({ deal: x.deal.id, share: null, pct: null })), { name, share: null, pct: null }]);
+    const last = () => jointOf(A.sales, { id: hid })!.members.at(-1)!.deal.id;
+    A.setStep(hid, 'QUOTATION', { d: '2026-10-20', n: 'นัดส่ง' });
+    expect(notes(A, ids)).toEqual([NONE, NONE, NONE]);
+    add('ระยอง โพลีเมอร์');
+    const early = last();
+    expect(notes(A, [early])).toEqual([NONE]);
+    A.setStep(hid, 'QUOTATION', { d: '2026-10-08', n: jointNote('QT-2570-001') });
+    expect(notes(A, [...ids, early])).toEqual([NOTE, NOTE, NOTE, NOTE]);
+    add('ชลบุรี ปิโตรเคมี');
+    expect(notes(A, [last()])).toEqual([NOTE]);
+    A.dispose();
+  });
+
+  it('the payer\'s quotation deleted: nothing has gone out, so no company says so; the corrected one attached says it again', async () => {
+    const [A] = await team();
+    const { hid, ids } = await unsent(A);
+    const doc = (await A.attachDoc(hid, pdf('a.pdf'), qt(900000, { docNo: 'QT-2570-001', docDate: '2026-10-08' })))!;
+    expect(notes(A, ids)).toEqual([NOTE, NOTE, NOTE]);
+    await A.deleteDoc(hid, doc.id);
+    expect(notes(A, [hid, ...ids])).toEqual([NONE, NONE, NONE, NONE]);
+    await A.attachDoc(hid, pdf('b.pdf'), qt(910000, { docNo: 'QT-2570-002', docDate: '2026-10-09' }));
+    expect(notes(A, ids)).toEqual(ids.map(() => ({ d: '2026-10-09', n: jointNote('QT-2570-002') })));
+    A.dispose();
+  });
+});

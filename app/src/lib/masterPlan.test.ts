@@ -4,7 +4,7 @@
  * works out late / this week / next week and each job's stages from that alone.
  */
 import { describe, expect, it } from 'vitest';
-import { sampleProjects } from './consult';
+import { makeProject, recToProject, sampleProjects } from './consult';
 import {
   PLAN_SOURCES, consultPlans, jobView, planOwners, planServices, planTodo, projectJob, svcCounts, trainingPlans, verifyPlans,
   type PlanJob, type PlanService, type PlanSource,
@@ -24,7 +24,7 @@ const svc = (key: string, jobs: PlanJob[]): PlanService => ({ key, name: 'บร
 
 describe('a consulting project as a plan job', () => {
   const p = sampleProjects(TODAY).find((x) => x.id === 'g')!;
-  const j = projectJob(p);
+  const j = projectJob(p, TODAY);
   it('its phases are the stages, its tasks the items, with their WBS, owners by name and deliverables as milestones', () => {
     expect(j.stages.map((s) => s.short)).toEqual(p.phases.map((ph) => ph.short));
     expect(j.stages[0].items[0]).toMatchObject({ id: '1.1', code: '1.1', owner: expect.not.stringMatching(/^c[a-d]$/) });
@@ -32,6 +32,17 @@ describe('a consulting project as a plan job', () => {
   });
   it('it opens on its project in งานที่ปรึกษา', () => {
     expect(j.link).toEqual({ tab: 'consult', ui: { csPage: 'list', csProj: 'g' } });
+  });
+  it('its stage under way is the first not done, from the day that is to begin, also while nobody has said how far it is', () => {
+    const at = (day: string, prog: Record<string, { pr: number; at: string; by: string }> = {}) => {
+      const r = makeProject({ id: 'n', name: 'โครงการตัวอย่าง', client: 'บริษัท ตัวอย่าง จำกัด', gid: null, deal: '', owner: 'ทดสอบ', tpl: 'cfo', start: '2026-11-30', budget: 0, at: '', by: '' });
+      const v = jobView(projectJob(recToProject(r, prog, day), day), day);
+      return [v.progress, ...v.stages.map((s) => s.state)];
+    };
+    expect(at('2026-11-29')).toEqual([0, 'todo', 'todo', 'todo', 'todo', 'todo']);
+    expect(at(TODAY)).toEqual([0, 'now', 'todo', 'todo', 'todo', 'todo']);
+    const first = Object.fromEntries(['1.1', '1.2', '1.3', '1.4'].map((w) => [`n/${w}`, { pr: 1, at: '', by: '' }]));
+    expect(at('2027-01-30', first)).toEqual([0.16, 'done', 'now', 'todo', 'todo', 'todo']);
   });
 });
 

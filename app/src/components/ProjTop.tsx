@@ -7,13 +7,13 @@ import { Scroller } from './Scroller';
 import { SelList } from './Select';
 import { Status, type StatusKind } from './ui';
 import { Th } from './Th';
-import { STATUS_TH, TEAM_ROLES, dueWords, ownerOf, taskState, teamRoles, templateOf, type PhaseView, type Project, type ProjRec, type ProjStatus, type ProjectView, type Task } from '../lib/consult';
+import { STATUS_TH, TEAM_ROLES, dueWords, ownerOf, phaseState, taskState, teamRoles, templateOf, type PhaseView, type Project, type ProjRec, type ProjStatus, type ProjectView, type Task } from '../lib/consult';
 import { fmtN, isoTh } from '../lib/format';
 import { svcText } from '../lib/jobs';
 import type { ProjMoney } from '../lib/money';
 import type { Deal, LineView } from '../lib/sales';
 import { rcvWords } from '../lib/receipts';
-import { YEARS_FROM, againstPlan, dayShort, daysWords, planOf, planProgress, planScale, risePath, workLines, type PlanTick } from '../lib/projPage';
+import { YEARS_FROM, againstPlan, allUntold, dayShort, daysWords, planOf, planProgress, planScale, risePath, workLines, type PlanTick } from '../lib/projPage';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
 const pc = (x: number) => Math.round(x * 100);
@@ -95,7 +95,7 @@ function WorkChart({ p, today }: { p: Project; today: string }) {
   const now = i < 0 ? null : { x: real[i + 1][0], y: real[i + 1][1], due: plan[i + 1][1], top: Math.max(real[i + 1][1], plan[i + 1][1]) };
   const apart = !!now && Math.abs(now.y - now.due) >= 9, long = s.days >= YEARS_FROM; // (closer, the two dots would be one)
   return (
-    <div className="pj-w" aria-hidden="true">
+    <div className={'pj-w' + (now && now.top > 92 ? ' hi' : '')} aria-hidden="true">
       <div className="pj-w-p">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
           <linearGradient id="pj-wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".34" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
@@ -131,7 +131,7 @@ export function ProjHero({ p, v, today }: { p: Project; v: ProjectView; today: s
             <div><dt>จริง</dt><dd className="pj-v">{pc(v.progress)}<small>%</small></dd></div>
             <div className="p"><dt>แผนถึงวันนี้</dt><dd className="pj-v">{pc(planProgress(p, today))}<small>%</small></dd></div>
           </dl>
-          <span className="pj-s"><Bits>{against}{`เสร็จ ${fmtN(v.done)} จาก ${fmtN(v.total)} งาน`}</Bits></span>
+          <span className="pj-s"><Bits>{against}{allUntold(p) ? 'ยังไม่มีใครใส่ผลจริง' : `เสร็จ ${fmtN(v.done)} จาก ${fmtN(v.total)} งาน`}</Bits></span>
         </div>
         <div className="pj-time">
           <div className="pj-when">
@@ -143,13 +143,13 @@ export function ProjHero({ p, v, today }: { p: Project; v: ProjectView; today: s
       </div>
       <ol className="pj-ps" style={{ '--n': across } as CSSProperties} aria-label="ช่วงของโครงการ">
         {v.phases.map((ph, i) => {
-          const due = planOf(p.phases[i].tasks, today);
+          const due = planOf(p.phases[i].tasks, today), state = phaseState(p, v, ph, today);
           return (
-            <li key={ph.no} className={ph.state + ((i + 1) % across && i + 1 < n ? '' : ' end')} style={{ '--p': Math.round(ph.pct * 100) / 100, '--q': Math.round(due * 100) / 100 } as CSSProperties}>
+            <li key={ph.no} className={state + ((i + 1) % across && i + 1 < n ? '' : ' end')} style={{ '--p': Math.round(ph.pct * 100) / 100, '--q': Math.round(due * 100) / 100 } as CSSProperties}>
               <i />
-              <Stop state={ph.state} />
+              <Stop state={state} />
               <b><Th>{ph.short}</Th></b>
-              <span>{ph.state === 'done' ? 'เสร็จแล้ว' : ph.pct > 0 || due > 0 ? <Bits><em>จริง {pc(ph.pct)}%</em>{`แผน ${pc(due)}%`}{`ถึง ${dayShort(ph.to, today)}`}</Bits> : `เริ่ม ${dayShort(ph.from, today)}`}</span>
+              <span>{state === 'done' ? 'เสร็จแล้ว' : ph.pct > 0 || due > 0 ? <Bits><em>จริง {pc(ph.pct)}%</em>{`แผน ${pc(due)}%`}{`ถึง ${dayShort(ph.to, today)}`}</Bits> : `เริ่ม ${dayShort(ph.from, today)}`}</span>
             </li>
           );
         })}

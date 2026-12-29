@@ -66,6 +66,31 @@ describe('who is listed', () => {
   });
 });
 
+describe('a joint quotation that is closed and kept (one day, on its payer\'s row)', () => {
+  const YES: Job['steps'] = { 'CLOSED DEAL': ['2026-12-01', 'YES'] }, shut: Partial<Deal> = { jobStatus: 'closed', closedDate: '2026-12-01' };
+  const kept = (day: string) => state({ h: { kept: day, steps: YES, p: { forecast: 900 } }, m: { p: shut, steps: YES }, n: { p: { ...shut, resp: 'มาลี' }, steps: YES }, out: { p: shut, steps: { 'CLOSED DEAL': ['2026-11-20', 'NO'] } }, w: { day: '2027-01-05' } }, { h: ['m', 'n', 'out'] });
+  it('is one row, its payer\'s, for the companies that stayed in it; one that withdrew is not there', () => {
+    const s = kept('2027-01-03'), [r, ...rest] = rowsOf(s);
+    expect(see(rest)).toBe('w');
+    expect([r.d.id, r.g?.head.id, r.deals.map((d) => d.id).join(' '), r.all, r.again, r.won, r.day, whatFor(r)]).toEqual(['h', 'h', 'm n', 2, true, true, '2027-01-03', 'ต่องาน | ได้งานปี 2569']);
+    expect(waitDeals(s, T).map((d) => d.id).sort()).toEqual(['h', 'm', 'n', 'w']);
+    const ks = (['', 'wait', 'again'] as const).map((k) => custN(s, ofKind(waitDeals(s, T), k), T));
+    expect(ks).toEqual([3, 1, 2]);
+    expect(waitN(s, waitDeals(s, T), T)).toBe(1);
+  });
+  it('is found by one of them, of how many; by its payer alone it is there whole', () => {
+    const s = kept('2027-01-03'), by = (f: Partial<SalesFilter>) => waitRows(s, waitFilter(s, f, T), T).map((r) => [r.d.id, r.deals.map((d) => d.id).join(' '), r.all]);
+    expect(by({ resp: { v: ['มาลี'] } })).toEqual([['h', 'n', 2]]);
+    expect([waitRows(s, [s.deals.h], T)[0].deals.map((d) => d.id), custN(s, [s.deals.h], T)]).toEqual([['m', 'n'], 2]);
+    expect(by({ q: 'บริษัท out' })).toEqual([]);
+  });
+  it('is to be contacted on its day, each company counted; without a day nobody is listed', () => {
+    const due = kept('2026-12-28');
+    expect(dueN(due, waitDeals(due, T), T)).toBe(2);
+    expect(see(rowsOf(kept('')))).toBe('w');
+  });
+});
+
 describe('the wave: what is due, a year of months, what is after them, and those without a day', () => {
   const s = state({
     d1: { day: '2026-12-01' }, d2: { day: T }, dec: { day: '2026-12-30' }, jan1: { day: '2027-01-04' }, jan2: { day: '2027-01-31' }, next: { day: '2027-12-31' }, far: { day: '2028-01-01' }, far2: { day: '2029-06-01' }, none: { day: '' },

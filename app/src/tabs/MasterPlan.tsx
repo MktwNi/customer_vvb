@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { Status, type StatusKind } from '../components/ui';
-import { SpanPick, type GanttSpan } from './ConsultPages';
+import { GanttOut, SpanPick, type GanttSpan } from './ConsultPages';
 import { dueWords, ganttWindow, STATUS_TH } from '../lib/consult';
 import { weekStart } from '../lib/dateRange';
 import { TH_M, addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
@@ -224,7 +224,7 @@ function PlanTimeline({ svcs, today, span, who }: { svcs: PlanService[]; today: 
                 </span>
                 {s.link && <span role="cell" className="mpv-grp-go"><Go to={s.link} className="lnk">{s.linkLabel || 'เปิด' + s.name}</Go></span>}
               </div>
-              {rows.map(({ j, v }) => <JobRow key={j.id} j={j} v={v} W={W} />)}
+              {rows.map(({ j, v }) => <JobRow key={j.id} j={j} v={v} W={W} today={today} />)}
               {!rows.length && (
                 <div className="mpv-g-note" role="row">
                   <span role="cell">
@@ -242,7 +242,7 @@ function PlanTimeline({ svcs, today, span, who }: { svcs: PlanService[]; today: 
   );
 }
 
-function JobRow({ j, v, W }: { j: PlanJob; v: ReturnType<typeof jobView>; W: ReturnType<typeof ganttWindow> }) {
+function JobRow({ j, v, W, today }: { j: PlanJob; v: ReturnType<typeof jobView>; W: ReturnType<typeof ganttWindow>; today: string }) {
   return (
     <div className="csx-g-row" role="row">
       <span className="csx-g-name" role="rowheader">
@@ -275,6 +275,7 @@ function JobRow({ j, v, W }: { j: PlanJob; v: ReturnType<typeof jobView>; W: Ret
           const x = W.at(t.end);
           return x > 0 && x < 1 ? <i key={t.id} className={'csx-g-dl mpv-ms' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${x * 100}%` }} title={`${t.code ? t.code + ' ' : ''}${t.name} ${dmTh(t.end)}`} aria-hidden="true" /> : null;
         })}
+        <GanttOut of={j} v={v} W={W} today={today} />
       </span>
     </div>
   );

@@ -53,9 +53,9 @@ import { cashCsv, cashRows, type CashCsvMode } from './cashUi';
 import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fileFetchTransport, fileNetFail, fileTimedOut, fileWaitWhy, scriptSupportsFiles, uploadDocFile, type FileTransport } from './teamFiles';
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
-import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
+import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type JointRole, type WorkOpts, type WorkTally } from './sales';
 import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, withMain, type NoAcct, type People } from './owners';
-import { canMergeFrom, closedCsvRows, csvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type CsvRow, type JointNew, type JointPick } from './joint';
+import { againDay, canMergeFrom, closedCsvRows, csvRows, isJointNote, jointCycle, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type CsvRow, type JointCycle, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
   type MailPerson, type MyNotify, type NotifyCfg, type NotifyLive, type NotifyStatus, type QtCheck, type QtCheckView, type QtSent, type QtSentCtx, type Scope,
@@ -72,7 +72,7 @@ import { clashSvc, companyCount, jobCoKey, maySame, sendState, svcClean, svcText
 // jobs from a file: the old Sales Tracker's, or the form
 import { fillOf, importView, keptOf, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
 import { openTrackerFile, readTracker, type TrackerFile, type Undated } from './trackerFile';
-import { AGAIN_DAY, CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, keptLine, nextErr, recontactErr, recontactOf } from './recontact';
+import { AGAIN_DAY, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleStuck, isCycleJob, keptLine, nextErr, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName } from './sales';
 // a customer's status: Waiting, back to talking, a quotation sent
 import { STATUS_KEY, ST_WORD, markRec, sameStep, type CustSt, type StUndo, type WaitUndo } from './custStatus';
@@ -3689,7 +3689,7 @@ export class GccEngine {
       if ((aStart && !ISO.test(aStart)) || (aEnd && !ISO.test(aEnd)) || (aStart && aEnd && aEnd < aStart)) return false;
       const k = progKey(pid, c.wbs), old = this.cprog[k];
       const tpl = r.phases.flatMap((ph) => ph.tasks).find((x) => x.wbs === c.wbs)!;
-      // progress: a figure puts it; null gives it back to the plan; left out, it stays as it was
+      // progress: a figure puts it; null takes it away, as if nobody had said; left out, it stays as it was
       const set = c.pr === undefined ? prPut(old) : c.pr !== null;
       const pr = c.pr != null ? Math.min(1, Math.max(0, Math.round(c.pr * 100) / 100)) : set ? old!.pr : 0;
       const rec: TaskProg = { pr, set, at: new Date().toISOString(), by: this.me() };
@@ -4044,8 +4044,9 @@ export class GccEngine {
     // a follow-up date is a real date, today or later, and only on a closed job ('' clears it): anything else is not written
     if ('recontact' in patch && patch.recontact && (recontactErr(patch.recontact, todayISO()) || (patch.jobStatus ?? d.jobStatus) !== 'closed')) return;
     // a new cycle's job keeps its year (lib/recontact isCycleJob): its id is the cycle of its old job for that year
-    if (patch.year != null && patch.year !== d.year && isCycleJob(d)) {
-      this.teamNote = CYCLE_YEAR_BLOCK;
+    const stuck = patch.year != null && patch.year !== d.year ? cycleStuck(this.sales, d) : '';
+    if (stuck) {
+      this.teamNote = stuck;
       this.emit();
       return;
     }
@@ -4143,53 +4144,94 @@ export class GccEngine {
     return '';
   }
   /**
-   * เปิดรอบใหม่ (lib/recontact.ts): a new job of a closed single job's company, for `year` (a later one): the
+   * เปิดรอบใหม่ (lib/recontact.ts): a new job of a closed job's company, for `year` (a later one): the
    * company, its contact, who looks after it, the section, sources and services are copied, nothing of the work.
    * The old job is not changed beyond its history line and the day it was kept until (`recontact`): this is what that day
    * was for, so it leaves the tab Waiting. `met`: the contact it came of, made today, saved with it on the old job.
+   * A joint quotation's (`id` its payer's row) is a joint quotation again, of the same name, with the companies still in it
+   * (lib/joint.ts jointCycle), each on a new row or on the one it has in that year: all of it in one push.
    * Refused (null, and nothing is written) for an account that may not edit the job (edit.deal on its own work, as
-   * closing it: said), for a year where the company already has a job that may be the same (cycleYearBlock: said), and,
-   * as no screen offers them, for a job still open, a joint quotation's row, or a year that is not later. Returns the new
-   * job.
+   * closing it: said), for a year already taken (cycleYearBlock: said) or a joint quotation it may not make (cycleDeny:
+   * said), and, as no screen offers them, for a job still open, a company of a joint quotation, or a year that is not
+   * later. Returns the new job (a joint quotation's payer's row).
    */
   newCycle(id: string, year: string, met?: { type: ActType; note: string; pid?: string }): Deal | null {
-    const old = this.sales.deals[id];
+    const S = this.sales, old = S.deals[id];
     if (!old) return null;
     if (!this.canDeal('edit.deal', old)) {
       this.deny();
       return null;
     }
-    if (cycleBlock(this.sales, old) || !/^\d{4}$/.test(year) || +year <= +old.year) return null;
-    const taken = this.cycleYearBlock(old, year);
-    if (taken) {
-      this.teamNote = taken;
+    if (cycleBlock(S, old) || !/^\d{4}$/.test(year) || +year <= +old.year) return null;
+    const why = this.cycleYearBlock(old, year) || this.cycleDeny(old, year);
+    if (why) {
+      this.teamNote = why;
       return null;
     }
-    const logs = cycleLogs(old.year, year);
-    // the new job and the two history lines have the same ids on every browser (lib/recontact.ts): browsers that start
-    // the same cycle before they sync write the same records, create-only, so it is one job and each line once
+    const g = this.jointHeaded(old), go = g ? this.jointNext(g, year).go : [], logs = cycleLogs(old.year, year);
+    // the new job, its marks and the history lines have the same ids on every browser (lib/recontact.ts): browsers that
+    // start the same cycle before they sync write the same records, create-only, so it is one job and each line once
+    const add = (d: Deal) => this.addDeal({ ...cycleFields(d, year) }, logs.next, { fixed: { id: cycleIdOf(d.id, year), log: cycleLogIdOf(d.id, year, 'next') } });
     return this.bulk(() => {
       if (met) this.addAct(id, met);
-      const d = this.addDeal({ ...cycleFields(old, year) }, logs.next, { fixed: { id: cycleIdOf(old.id, year), log: cycleLogIdOf(old.id, year, 'next') } });
-      this.salesLog(old, logs.old, '', cycleLogIdOf(old.id, year, 'old'));
+      const n = add(old);
+      if (g) {
+        const by = this.me(), t0 = Date.now(), jq = { title: g.qt.title, at: new Date(t0).toISOString(), by }, once = { nx: true, revive: true };
+        (S.jqt || (S.jqt = {}))[n.id] = jq;
+        this.op(keyOf.jqt(n.id), { ...jq }, once);
+        const J = S.jqm || (S.jqm = {});
+        go.forEach((x, i) => {
+          const row = x.row || add(x.from), m = { share: null, pct: x.pct, at: new Date(t0 + i).toISOString(), by };
+          J[`${n.id}/${row.id}`] = m;
+          this.op(keyOf.jqm(n.id, row.id), { ...m }, once);
+          if (x.row) this.salesLog(row, 'เข้าร่วมใบเสนอราคาร่วม', [g.qt.title, logs.next].join(SAVED_SEP), cycleLogIdOf(x.from.id, year, 'next'));
+        });
+      }
+      this.salesLog(old, logs.old, g ? `${go.length} บริษัท` : '', cycleLogIdOf(old.id, year, 'old'));
       if (old.recontact) this.putAgain(old, '');
       this.saveSales();
-      return d;
+      return n;
     });
   }
+  /** The joint quotation `d` is the payer's row of, null for any other row. */
+  private jointHeaded = (d: Deal) => (jointRole(this.sales, d) === 'header' ? jointOf(this.sales, d) : null);
+  /** Who goes along in joint quotation `g`'s next round, as this account may do it (lib/joint.ts jointCycle). */
+  jointNext(g: JointGroup, year: string): JointCycle {
+    return jointCycle(this.sales, g, year, { canon: (x) => this.canonical(x), may: (d) => this.canDeal('edit.deal', d) });
+  }
   /**
-   * Why a new cycle of `old` may not start in `year` ('' when it may): the company already has a job that year that
-   * may be the same job (lib/jobs.ts maySame: a service in common, or neither names one). A joint quotation's header
-   * is not a job of the company, and a placeholder name is no company (jobCoKey '').
+   * What `year` already has, so that a new cycle of `old` may not start in it ('' when it may), in a few words. A job of
+   * one company: a job of that company that may be the same (lib/jobs.ts maySame: a service in common, or neither names
+   * one); a joint quotation's header is not a job of the company, and a placeholder name is no company (jobCoKey ''). A
+   * joint quotation: another one of the same payer that may be the same work, with one of its companies; or every company
+   * has a job of its own.
    */
-  cycleYearBlock(old: Deal, year: string): string {
-    const S = this.sales, canon = (g: number) => this.canonical(g), k = jobCoKey(old, canon);
+  cycleTaken(old: Deal, year: string): string {
+    const S = this.sales, canon = (g: number) => this.canonical(g), k = jobCoKey(old, canon), g = this.jointHeaded(old);
     // the job this cycle would make is already here (a cycle of this job for the year, whatever its services are now)
-    if (S.deals[cycleIdOf(old.id, year)]) return `บริษัทนี้มีงานปี ${year} แล้ว จึงเปิดรอบใหม่ปีนี้ไม่ได้`;
-    if (!k) return '';
-    const svc = jobServices(S, old);
-    const taken = Object.values(S.deals).some((d) => d.id !== old.id && d.year === year && jointRole(S, d) !== 'header' && jobCoKey(d, canon) === k && maySame(svc, jobServices(S, d)));
-    return taken ? `บริษัทนี้มีงานปี ${year} แล้ว จึงเปิดรอบใหม่ปีนี้ไม่ได้` : '';
+    const made = !!S.deals[cycleIdOf(old.id, year)], svc = jobServices(S, old);
+    const same = (role: (r: JointRole) => boolean) =>
+      made || !k ? [] : Object.values(S.deals).filter((d) => d.id !== old.id && d.year === year && role(jointRole(S, d)) && jobCoKey(d, canon) === k && maySame(svc, jobServices(S, d)));
+    if (!g) return made || same((r) => r !== 'header').length ? `บริษัทนี้มีงานปี ${year} แล้ว` : '';
+    const cos = new Set(g.members.map((x) => jobCoKey(x.deal, canon)).filter(Boolean));
+    if (made || same((r) => r === 'header').some((h) => jointOf(S, h)?.members.some((x) => cos.has(jobCoKey(x.deal, canon))))) return `มีใบเสนอราคาร่วมปี ${year} แล้ว`;
+    const c = this.jointNext(g, year);
+    return c.go.length ? '' : c.own.length ? `ทุกบริษัทมีงานปี ${year} แล้ว` : 'ใบนี้ไม่มีบริษัทที่จะไปต่อ';
+  }
+  /** cycleTaken as the whole sentence: why a new cycle of `old` may not start in `year` ('' when it may). */
+  cycleYearBlock(old: Deal, year: string): string {
+    const t = this.cycleTaken(old, year);
+    return t && `${t} จึงเปิดรอบใหม่ปีนี้ไม่ได้`;
+  }
+  /** Why this account may not start joint quotation `old`'s next round in `year` ('' = it may, or `old` is no joint
+   *  quotation): it makes no joint quotations, or a company that goes along on a new row is someone else's work (the row
+   *  keeps its ผู้ดูแล, so the team would refuse it). Names the company and whose it is, as jointCloseBlock does. */
+  cycleDeny(old: Deal, year: string): string {
+    const g = this.jointHeaded(old);
+    if (!g) return '';
+    if (!this.canJoint()) return 'บัญชีของคุณสร้างใบเสนอราคาร่วมไม่ได้';
+    const x = this.jointNext(g, year).go.find((c) => !c.row && !this.canDeal('edit.deal', c.from))?.from;
+    return x ? `เปิดรอบใหม่ไม่ได้: ${x.client} เป็นงานของ ${x.resp || 'คนอื่น'} บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้าเปิดรอบใหม่` : '';
   }
   /** A step's date + note at the stored stage `stage` (a step's id; an older stage, CALL2, when its own record
    *  is edited in place); a note without a date gets today's date. Only the step record is written —
@@ -4224,6 +4266,7 @@ export class GccEngine {
     // a result recorded: the company's stage in แผนติดต่อ follows it (lib/wonDocs.ts)
     if (stage === DEAL_STAGE && (n === 'YES' || n === 'NO') && cur.n !== n) this.resultStage(d, n);
     if (stage === QUOTE_STAGE && date > cur.d && date <= todayISO()) this.endTalking(id, date);
+    if (stage === QUOTE_STAGE && this.sales.jqt?.[id]) this.quoteJoint(id);
     let filled = 0;
     if (!auto && stage === DEAL_STAGE && d.jobStatus === 'closed' && this.sales.jqt?.[id]) {
       const g = jointOf(this.sales, d);
@@ -4263,6 +4306,7 @@ export class GccEngine {
     if (v) this.sales.steps[`${id}/${k}`] = { ...v };
     else delete this.sales.steps[`${id}/${k}`];
     this.op(keyOf.dstep(id, k), v ? { ...v } : undefined, v ? { base, f: ['d', 'n'] } : { base });
+    if (k === QUOTE_STAGE && this.sales.jqt?.[id]) this.quoteJoint(id);
   }
   /** "Back to talking" is over once a quotation goes out again, on `day`. One sent on a later day says so by its date
    *  (custStatus); one sent on the very day the mark was made has only this to say it. (An earlier day is the old
@@ -4916,7 +4960,7 @@ export class GccEngine {
    *  (each must be a row this account may edit). */
   jointYearBlock(d: Deal): string {
     const S = this.sales, r = jointRole(S, d);
-    if (r === 'member' && isCycleJob(d)) return CYCLE_YEAR_BLOCK;
+    if (r !== 'plain' && isCycleJob(d)) return cycleStuck(S, d);
     if (r === 'member') {
       const head = jointOf(S, d)?.head;
       return this.canJoint() && (!head || this.canDeal('edit.deal', head)) ? '' : 'บริษัทนี้อยู่ในใบเสนอราคาร่วม ให้ผู้ที่แก้ไขใบเสนอราคาร่วมได้เอาออกก่อน แล้วจึงย้ายปี';
@@ -5021,8 +5065,9 @@ export class GccEngine {
     return '';
   }
   /** Members join header `h` (a pick's row, or a new row when it has a job of its own, or is not in the
-   *  table): a membership each, in the order picked; an empty QUOTATION stage noted. */
-  private joinMembers(h: Deal, picks: JointPick[], docNo: string, docDate: string, title: string) {
+   *  table): a membership each, in the order picked; an empty QUOTATION stage noted, but for a joint quotation
+   *  that has not gone out yet (`sent` false: a new round's), whose companies are noted when it does (quoteJoint). */
+  private joinMembers(h: Deal, picks: JointPick[], docNo: string, docDate: string, title: string, sent = true) {
     const S = this.sales, today = todayISO(), t0 = Date.now(), by = this.me();
     const J = S.jqm || (S.jqm = {});
     picks.forEach((x, i) => {
@@ -5048,9 +5093,24 @@ export class GccEngine {
       this.op(keyOf.jqm(h.id, d.id), { ...m });
       // QUOTATION is done for every member by the joint quotation (a note of the row's own stays)
       const st = stepOf(S, d.id, QUOTE_STAGE);
-      if (!st.d && !st.n.trim()) this.setStep(d.id, QUOTE_STAGE, { d: docDate && docDate <= today ? docDate : today, n: jointNote(docNo) }, true, true);
+      if (sent && !st.d && !st.n.trim()) this.setStep(d.id, QUOTE_STAGE, { d: docDate && docDate <= today ? docDate : today, n: jointNote(docNo) }, true, true);
       this.salesLog(d, 'เข้าร่วมใบเสนอราคาร่วม', [title, docNo].filter(Boolean).join(SAVED_SEP));
     });
+  }
+  /** A company's QUOTATION is the joint quotation's: once that has gone out (the payer's QUOTATION, on a day up to today)
+   *  each company's empty one is noted on that day, as joinMembers notes a company that joins later; taken back (the
+   *  payer's is empty again), those notes go. A person's own words stay, a company that withdrew is left as it is, and a
+   *  day booked ahead has sent nothing. */
+  private quoteJoint(hid: string) {
+    const S = this.sales, g = jointOf(S, { id: hid }), h = stepOf(S, hid, QUOTE_STAGE), sent = !!h.d && h.d <= todayISO();
+    if (!g || (!sent && (h.d || h.n.trim()))) return;
+    const now = sent ? { d: h.d, n: jointNote(jointNo(S, g)) } : { d: '', n: '' };
+    this.bulk(() =>
+      g.members.forEach(({ deal: d }) => {
+        const st = stepOf(S, d.id, QUOTE_STAGE);
+        if (sent ? !st.d && !st.n.trim() && dealResult(S, d) !== 'NO' : isJointNote(st.n)) this.setStep(d.id, QUOTE_STAGE, now, true, true);
+      }),
+    );
   }
   /**
    * "รวมเป็นใบเสนอราคาร่วม": a deal's quotation (every version) moves to the header under the same document
@@ -5085,8 +5145,8 @@ export class GccEngine {
       const st = doc.auto?.stage || '';
       this.releaseAuto(doc);
       if (st === QUOTE_STAGE && !stepOf(S, d.id, QUOTE_STAGE).n.trim()) {
-        const g = jointOf(S, h);
-        if (g) this.setStep(d.id, QUOTE_STAGE, { d: stepOf(S, h.id, QUOTE_STAGE).d || todayISO(), n: jointNote(jointNo(S, g)) }, true, true);
+        const g = jointOf(S, h), day = stepOf(S, h.id, QUOTE_STAGE).d;
+        if (g && day && day <= todayISO()) this.setStep(d.id, QUOTE_STAGE, { d: day, n: jointNote(jointNo(S, g)) }, true, true);
       }
       const { auto: _a, ...vals } = doc;
       const n: DealDoc = { ...vals, deal: h.id, target: 'none', stage: '' };
@@ -5151,7 +5211,7 @@ export class GccEngine {
         S.jqm![k] = { ...cur, share: x.share, pct: x.pct, at: cur.at, by: this.me() };
         this.op('jqm/' + k, { ...S.jqm![k] }, { f: ['share', 'pct', 'by'] });
       });
-      this.joinMembers(g.head, fresh, no, day, g.qt.title);
+      this.joinMembers(g.head, fresh, no, day, g.qt.title, !!day && day <= todayISO());
       this.salesLog(g.head, 'แก้ไขใบเสนอราคาร่วม', `${picks.length} บริษัท`);
     });
     this.saveSales();
@@ -5199,9 +5259,9 @@ export class GccEngine {
       : `${verb}ไม่ได้: ${x.client} เป็นงานของ ${x.resp || 'คนอื่น'} บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ใบเสนอราคาร่วม${how === 'close' ? 'ปิด' : 'เปิดกลับ'}พร้อมกันทั้งใบ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้า${verb}`;
   }
   /** The last joint quotation this browser closed, for the message's "เลิกทำ" (undoCloseJoint): the rows it
-   *  closed, and each company's result before the payer's was recorded for it (`prev`, null = none) and what
-   *  was written (`v`). */
-  private jointUndo: { hid: string; closed: string[]; prev: Record<string, DealStep | null>; v: DealStep } | null = null;
+   *  closed, the day it was kept until, and each company's result before the payer's was recorded for it
+   *  (`prev`, null = none) and what was written (`v`). */
+  private jointUndo: { hid: string; closed: string[]; day: string; prev: Record<string, DealStep | null>; v: DealStep } | null = null;
   /**
    * The payer's result (YES or NO) recorded for the companies of joint quotation `g` that have none (lib/joint
    * jointFill: a NO stays NO), dated as the payer's (else `today`), quietly. Written as a document's note is
@@ -5224,13 +5284,14 @@ export class GccEngine {
   }
   /**
    * "ปิดงานทั้ง N บริษัท": the joint quotation closes as one, in one batch: the companies without a result get
-   * the payer's (fillJoint), then the header and every company still open move to ปิดงาน. Refused, said why
-   * (teamNote), when a row it changes is one this account may not edit (jointCloseBlock). Returns how many
-   * closed.
+   * the payer's (fillJoint), then the header and every company still open move to ปิดงาน. `day`: when to be reminded of
+   * its next round, held by the header for all of it (lib/recontact.ts). Refused, said why (teamNote), when a row it
+   * changes is one this account may not edit (jointCloseBlock); a day that is not one, or has passed, closes nothing.
+   * Returns how many closed.
    */
-  closeJoint(hid: string): number {
+  closeJoint(hid: string, day = ''): number {
     const g = jointOf(this.sales, { id: hid });
-    if (!g) return 0;
+    if (!g || (day && recontactErr(day, todayISO()))) return 0;
     const why = this.jointCloseBlock(hid);
     if (why) {
       this.teamNote = why;
@@ -5242,22 +5303,28 @@ export class GccEngine {
       const f = this.fillJoint(g, todayISO());
       [g.head, ...g.members.map((x) => x.deal)].forEach((d) => {
         if (this.sales.deals[d.id]?.jobStatus !== 'open' || !this.canDeal('edit.deal', d)) return;
-        this.updateDeal(d.id, { jobStatus: 'closed' });
+        this.updateDeal(d.id, { jobStatus: 'closed', ...(day && d.id === hid ? { recontact: day } : {}) });
         if (this.sales.deals[d.id]?.jobStatus === 'closed') closed.push(d.id);
       });
       return f;
     });
-    this.jointUndo = { hid, closed, ...fill };
+    this.jointUndo = { hid, closed, day: recontactOf(this.sales, this.sales.deals[hid]), ...fill };
     return closed.length;
   }
   /** "เลิกทำ" right after closing joint quotation `hid` here: the rows that closing moved come back, and each
-   *  company's result is put back as it was, unless it was changed since (by anyone). Without that record
-   *  (another close since, a reload): reopenJoint. Returns how many rows came back. */
+   *  company's result is put back as it was, unless it was changed since (by anyone). Somebody has given it another
+   *  day to be reminded on since: it stays closed, said why (teamNote). Without that record (another close since, a
+   *  reload): reopenJoint. Returns how many rows came back. */
   undoCloseJoint(hid: string): number {
     const u = this.jointUndo;
     if (!u || u.hid !== hid) return this.reopenJoint(hid);
     this.jointUndo = null;
-    const S = this.sales;
+    const S = this.sales, h = S.deals[hid];
+    if (h?.jobStatus === 'closed' && recontactOf(S, h) !== u.day) {
+      this.teamNote = 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ';
+      this.emit();
+      return 0;
+    }
     let n = 0;
     this.batchOps(() => {
       u.closed.forEach((id) => {
@@ -6643,7 +6710,7 @@ export class GccEngine {
         .concat([joint, m.forecast ?? '', m.fcConfirmed ? '✓' : '', m.actual ?? '', m.acConfirmed ? '✓' : '', docs.map((x) => `${KIND_TH[x.kind]} ${x.docNo || x.name}${x.amount != null ? ' ' + fmtMoney(x.amount) : ''}`).join(' | '), planCsv(S, d, today)].map(csvCell))
         .concat(counts ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
         // (a day that somebody has contacted them since is no longer one to do so on)
-        .concat([csvCell(recontactOf(S, d) || (wait?.state === 'used' ? '' : wait?.day)), csvCell((d.co || []).join(', ')), csvCell(wait?.why)])
+        .concat([csvCell(againDay(S, d) || (wait?.state === 'used' ? '' : wait?.day)), csvCell((d.co || []).join(', ')), csvCell(wait?.why)])
         .join(',');
     });
     return [head.map(csvCell).join(','), ...lines].join('\r\n');

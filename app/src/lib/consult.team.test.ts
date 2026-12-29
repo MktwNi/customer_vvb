@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { actualSpan, dashTodo, ganttWindow, handOver, makeProject, planPct, roleOwner, tidyTeam, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg } from './consult';
+import { actualSpan, dashTodo, ganttWindow, handOver, makeProject, phaseState, planPct, projectView, roleOwner, tidyTeam, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg, type ProjStatus, type TaskProg } from './consult';
 import type { Dataset, RoundRaw } from './types';
 
 const call = (s: GasSim, tok: string, action: string, extra: Record<string, unknown> = {}) => s.post({ action, cv: 5, tok, ...extra });
@@ -53,21 +53,29 @@ describe('a project record', () => {
     expect(handOver(p, 'หมิว', '  ')).toEqual([]);
     expect(handOver(p, '', 'ฝน')).toEqual([]);
   });
-  it('progress follows the plan\'s days until someone puts the real figure', () => {
+  it('what its plan expects by today, and beside it what is done: the figure someone put, none while nobody has said (owner, 29 Dec 2569)', () => {
     const t = { start: '2026-12-01', end: '2026-12-10' };
     expect(planPct(t, '2026-11-30')).toBe(0);
     expect(planPct(t, '2026-12-01')).toBe(0.1);
     expect(planPct(t, '2026-12-05')).toBe(0.5);
     expect(planPct(t, '2026-12-10')).toBe(1);
-    const r = proj('p1');
-    const first = r.phases[0].tasks[0];
-    const at = addDays(first.end, 1);
-    expect(recToProject(r, {}, at).phases[0].tasks[0]).toMatchObject({ pr: 1, prPlan: 1, prSet: false });
-    // put behind the plan, the figure stands; an old record above 0 counts as put, one at 0 does not
-    const k = progKey('p1', first.wbs);
-    expect(recToProject(r, { [k]: { pr: 0.4, set: true, at: '', by: 'x' } }, at).phases[0].tasks[0]).toMatchObject({ pr: 0.4, prSet: true });
-    expect(recToProject(r, { [k]: { pr: 0.4, at: '', by: 'x' } }, at).phases[0].tasks[0].prSet).toBe(true);
-    expect(recToProject(r, { [k]: { pr: 0, at: '', by: 'x' } }, at).phases[0].tasks[0]).toMatchObject({ pr: 1, prSet: false });
+    const r = proj('p1'), first = r.phases[0].tasks[0], at = addDays(first.end, 1);
+    const is = (p?: Partial<TaskProg>, day?: string) => recToProject(r, p ? { [progKey('p1', first.wbs)]: { pr: 0, at: '', by: 'x', ...p } } : {}, day).phases[0].tasks[0];
+    expect(is(undefined, at)).toMatchObject({ pr: 0, prPlan: 1, prSet: false });
+    // put, the figure stands, a 0 too; an old record above 0 counts as put, one at 0 does not
+    expect(is({ pr: 0.4, set: true }, at)).toMatchObject({ pr: 0.4, prPlan: 1, prSet: true });
+    expect(is({ pr: 0, set: true }, at)).toMatchObject({ pr: 0, prPlan: 1, prSet: true });
+    expect(is({ pr: 0.4 }, at)).toMatchObject({ pr: 0.4, prSet: true });
+    expect(is({ pr: 0 }, at)).toMatchObject({ pr: 0, prSet: false });
+    // the day it was finished says that it is done, once that day has come; the day it began does not say how much of it is
+    const only = { set: false, aStart: first.start };
+    expect(is({ ...only, aEnd: first.end }, at)).toMatchObject({ pr: 1, prSet: false });
+    expect(is({ ...only, aEnd: at }, at).pr).toBe(1);
+    expect(is({ ...only, aEnd: addDays(at, 1) }, at).pr).toBe(0);
+    expect(is({ ...only, aEnd: first.end }).pr).toBe(1); // (read without a day, as by the engine)
+    expect(is(only, at)).toMatchObject({ pr: 0, aStart: first.start });
+    // … and does not go over a figure someone put
+    expect(is({ pr: 0.4, set: true, aEnd: first.end }, at).pr).toBe(0.4);
   });
   it('ทีมโครงการ: role first, then its people; the first leads the role\'s tasks', () => {
     expect(tidyTeam({ ca: ['หมิว', ' ต้น ', 'หมิว', ''], exec: 'คุณเอ', xx: ['ไม่ใช่'], it: [] })).toEqual({ ca: ['หมิว', 'ต้น'], exec: ['คุณเอ'] });
@@ -105,6 +113,8 @@ describe("a task's progress", () => {
     expect(toTaskProg({ pr: 'half' })).toBeNull();
     expect(toTaskProg(null)).toBeNull();
   });
+  /** Every task of the plan with this said of it. */
+  const every = (x: (t: { start: string; end: string }) => Partial<TaskProg>) => Object.fromEntries(p().phases.flatMap((ph) => ph.tasks).map((t) => [progKey('p1', t.wbs), { pr: 0, at: '', by: '', ...x(t) }]));
   it('is laid on its task; a project is กำลังทำ from its first progress and เสร็จ when every task is done; พักไว้ stays', () => {
     const r = p();
     expect(recToProject(r).status).toBe('open');
@@ -113,9 +123,37 @@ describe("a task's progress", () => {
     expect(v.status).toBe('going');
     expect(v.phases[0].tasks.find((t) => t.wbs === '1.1')!.pr).toBe(0.5);
     expect(r.phases[0].tasks.find((t) => t.wbs === '1.1')!.pr).toBe(0); // the record itself is left as it was
-    const all = Object.fromEntries(r.phases.flatMap((ph) => ph.tasks).map((t) => [progKey('p1', t.wbs), { pr: 1, at: '', by: '' }]));
-    expect(recToProject(r, all).status).toBe('done');
+    expect(recToProject(r, every(() => ({ pr: 1 }))).status).toBe('done');
     expect(recToProject({ ...r, status: 'hold' }, one).status).toBe('hold');
+  });
+  it('a project is กำลังทำ from the first day of its plan, or of the work on it; days gone by do not make it เสร็จ', () => {
+    const on = (d: string, prog: Record<string, TaskProg> = {}, status: ProjStatus = 'open') => recToProject({ ...p(), status }, prog, d);
+    const began = (aStart: string) => ({ [progKey('p1', '1.1')]: { pr: 0, set: false, aStart, at: '', by: '' } });
+    expect([on('2026-12-06').status, on('2026-12-07').status]).toEqual(['open', 'going']);
+    // begun before its plan, from that day on
+    expect([on('2026-12-02', began('2026-12-03')).status, on('2026-12-03', began('2026-12-03')).status]).toEqual(['open', 'going']);
+    // its plan is over and nobody has said anything: nothing of it is done, all of it is late
+    const over = on('2027-12-31'), v = projectView(over, '2027-12-31');
+    expect([over.status, v.progress, v.done, v.late.length]).toEqual(['going', 0, 0, 25]);
+    expect(on('2027-12-31', {}, 'hold').status).toBe('hold');
+    // the days it was finished on are enough
+    expect(on('2027-12-31', every((t) => ({ set: false, aEnd: t.end }))).status).toBe('done');
+  });
+  it('the phase a project is in: its first one not done, from the day that is to begin, also while nothing of it is done', () => {
+    const state = (d: string, prog: Record<string, TaskProg> = {}, status: ProjStatus = 'open') => {
+      const x = recToProject({ ...p(), status }, prog, d), v = projectView(x, d);
+      return v.phases.map((ph) => phaseState(x, v, ph, d));
+    };
+    const first = Object.fromEntries(p().phases[0].tasks.map((t) => [progKey('p1', t.wbs), { pr: 1, at: '', by: '' }])), second = p().phases[1].tasks.map((t) => t.start).sort()[0];
+    expect(state('2026-12-06')).toEqual(['todo', 'todo', 'todo', 'todo', 'todo']);
+    expect(state('2026-12-07')).toEqual(['now', 'todo', 'todo', 'todo', 'todo']);
+    // still in the first one while that is not done, however late it is
+    expect(state('2027-12-31')).toEqual(['now', 'todo', 'todo', 'todo', 'todo']);
+    // that one done: the next from its own first day
+    expect(state(addDays(second, -1), first)).toEqual(['done', 'todo', 'todo', 'todo', 'todo']);
+    expect(state(second, first)).toEqual(['done', 'now', 'todo', 'todo', 'todo']);
+    // on hold it is in none it has not begun
+    expect(state('2026-12-31', {}, 'hold')).toEqual(['todo', 'todo', 'todo', 'todo', 'todo']);
   });
 });
 
@@ -130,6 +168,8 @@ describe('the pages of งานที่ปรึกษา', () => {
     expect(late.every((x) => x.t.end < today && x.t.pr < 1)).toBe(true);
     expect(week.every((x) => x.t.end >= today && x.t.end <= '2026-12-27')).toBe(true);
     expect(dashTodo([recToProject(r)], today).late).toEqual([]); // not started: nothing to chase yet
+    // its plan has begun and nobody has said anything: what is past its day is chased
+    expect(dashTodo([recToProject(r, {}, today)], today).late.map((x) => x.t.wbs)).toEqual(expect.arrayContaining(['1.1', '1.2', '1.3']));
   });
   it("งานของฉัน: a person's tasks not done, late first; the consultant is among the owners", () => {
     const t = tasksOf([going], 'หมิว', today);
@@ -277,13 +317,13 @@ describe('from one browser to another', () => {
     expect(handed.owner).toBe('ต้น');
     expect(handed.phases.flatMap((ph) => ph.tasks).filter((t) => hand.some((x) => x.wbs === t.wbs)).every((t) => t.owner === 'ต้น')).toBe(true);
     expect(handed.phases[0].tasks.find((t) => t.wbs === '1.2')!.pr).toBe(1); // progress kept
-    // a figure put, then given back to the plan; actual days kept and taken away; a finish before the start refused
+    // a figure put, then taken away as if nobody had said; actual days kept and taken away; a finish before the start refused
     expect(A.setTasks(p!.id, [{ wbs: '1.3', pr: 0.3, aStart: '2026-12-15' }])).toBe(true);
     expect(A.projectOf(A.projects()[0]).phases[0].tasks.find((t) => t.wbs === '1.3')).toMatchObject({ pr: 0.3, prSet: true, aStart: '2026-12-15' });
     expect(A.setTasks(p!.id, [{ wbs: '1.3', aEnd: '2026-12-10' }])).toBe(false);
     expect(A.setTasks(p!.id, [{ wbs: '1.3', pr: null, aStart: '' }])).toBe(true);
     const back = A.projectOf(A.projects()[0]).phases[0].tasks.find((t) => t.wbs === '1.3')!;
-    expect(back.prSet).toBe(false);
+    expect(back).toMatchObject({ pr: 0, prSet: false });
     expect(back.aStart).toBeUndefined();
     // the team: a role's lead takes its tasks
     expect(A.updateProject(p!.id, { team: { ca: ['ฝน', 'ต้น'] } })).toBe(true);

@@ -709,6 +709,19 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     const of = (me: string) => bellItems({ ...x, me, caps: SALES, scope: 'mine' }).groups.find((y) => y.kind === 'recon')?.rows.map((r) => r.key);
     expect([of('หมิว'), of('เอก'), of('โบว์'), of('คนอื่น')]).toEqual([['r:k2', 'w:h'], ['w:h', 'r:k1', 'r:k3'], ['w:h'], undefined]);
   });
+  it('one that is closed and kept is one line too, told to whoever looks after it or a company that stayed in it', () => {
+    const x = kept(), s = x.S;
+    ['h', 'm1', 'm2'].forEach((id, i) => {
+      Object.assign(deal(s, id, `บริษัท ${id}`, ['หมิว', 'เอก', 'โบว์'][i]), { jobStatus: 'closed', closedDate: '2025-10-11' });
+      s.steps[`${id}/CLOSED DEAL`] = { d: '2025-10-01', n: id === 'm2' ? 'NO' : 'YES' };
+    });
+    s.deals.h.recontact = '2026-10-11';
+    s.jqt = { h: { title: 'ร่วม', at: '2025-10-01T03:00:00.000Z', by: 'me' } };
+    s.jqm = { 'h/m1': { share: null, pct: null, at: '1', by: 'me' }, 'h/m2': { share: null, pct: null, at: '2', by: 'me' } };
+    const of = (me: string) => bellItems({ ...x, me, caps: SALES, scope: 'mine' }).groups.find((y) => y.kind === 'recon')?.rows.map((r) => r.key);
+    expect([of('หมิว'), of('เอก'), of('โบว์')]).toEqual([['r:k2', 'r:h'], ['r:h', 'r:k1', 'r:k3'], undefined]);
+    expect(bellItems(x).groups.find((y) => y.kind === 'recon')!.rows.find((r) => r.key === 'r:h')).toMatchObject({ sub: `งานปี 2569 | เตือนต่องาน ${dmTh('2026-10-11')} | หมิว`, right: { text: 'เลยกำหนด 1 วัน', chip: 'warn' }, count: true, go: { deal: 'h' } });
+  });
   it('whom it leaves out: those due, and apart from them those of the coming week, whom the number beside the heading does not count', () => {
     const x = kept(), s = x.S;
     for (let i = 0; i < 5; i++) {

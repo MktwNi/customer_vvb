@@ -136,7 +136,7 @@ export interface UIState {
   /** A joint quotation's dialog (components/JointQt.tsx): make one (`from`: "รวมเป็นใบเสนอราคาร่วม" from that
    *  deal's quotation; `section`: the หมวด it starts in), change its companies, or close it. */
   jqDlg: { k: 'new'; from?: string; section?: string } | { k: 'members'; hid: string } | { k: 'close'; hid: string } | null;
-  /** The new-cycle dialog (components/CycleDialog.tsx) for this closed single job (its id), or null; the contact it came of,
+  /** The new-cycle dialog (components/CycleDialog.tsx) for this closed job (its id; a joint quotation's: its payer's), or null; the contact it came of,
    *  made just now ("ติดต่อแล้ว" in the tab Waiting), saved with it. */
   cycleDlg: string | null;
   cycleMet: { type: ActType; note: string; pid?: string } | null;

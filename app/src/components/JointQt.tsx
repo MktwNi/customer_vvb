@@ -30,12 +30,16 @@ import { StatusHead, StatusMark } from './StatusPick';
 import { StWord } from './StIcon';
 import { QT_WORD, checkedLine, waitShort, type QtStatus } from '../lib/notify';
 import { useSalesActs } from './SalesToast';
+import { AgainSwitch, useAgain } from './AgainSwitch';
+import { KeptDate } from './KeptDate';
+import { AGAIN_HINT_JOINT, CYCLE_LABEL, keptLine, nextYear, recontactOf } from '../lib/recontact';
 import { LensCells, LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
 import { DealSvcRow } from './DealSvc';
 import { Bits, SubBits } from './Bits';
 import { OwnerLink, OwnerNames, ownersBits } from './OwnerPick';
 import { Th } from './Th';
+import { Scroller } from './Scroller';
 import { ownersLine, ownersOf, ownersShort } from '../lib/owners';
 import { SvcWords, svcBit } from './SvcChips';
 import { svcText } from '../lib/jobs';
@@ -360,12 +364,15 @@ function rowSub(S: SalesState, d: Deal, fate: RowFate) {
 
 /**
  * "ปิดงานใบเสนอราคาร่วม?" (screen 13): it closes the header and every company at once, so it always asks. Every
- * company with its result and part, the total counted once, where the payer's payment stands.
+ * company with its result and part, the total counted once, where the payer's payment stands. One that was won can be
+ * reminded of its next round, as a single job can (CloseJob.tsx): once for all of it, at the payer. More companies than a
+ * phone has room for scroll in a box of their own (joint.css .jx-list), so that what is asked and the button stay in sight.
  */
-function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
+export function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
   const { engine: e, set } = useApp();
   const S = e.sales, today = todayISO();
-  const g = jointOf(S, { id: hid });
+  const g = jointOf(S, { id: hid }), won = !!g && g.head.jobStatus === 'open' && dealResult(S, g.head) === 'YES';
+  const again = useAgain(won, won ? e.cycleTaken(g.head, nextYear(today)) : '', today);
   if (!g) return null;
   const sum = closeSummary(S, g, today), v = qtView(S, g.head).head, money = e.can('view.money');
   // it closes as one: a company this account may not edit stops it (named, with its owner)
@@ -381,43 +388,50 @@ function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
     payer: payerShort(g),
   });
   const go = () => {
-    const n = e.closeJoint(hid);
+    const n = e.closeJoint(hid, again.day), kept = recontactOf(S, S.deals[hid]);
     if (!n && e.jointCloseBlock(hid)) return;
     onClose();
     set((s) => ({
       deal: s.deal && (s.deal === hid || g.members.some((x) => x.deal.id === s.deal)) ? null : s.deal,
-      slToast: n ? { text: `ย้าย ${jointLine(S, g, true)} และ ${fmtN(sum.open)} บริษัทไปแท็บปิดงานแล้ว`, ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'jqUndo', deal: hid }] } : s.slToast,
+      slToast: n ? { text: `ย้าย ${jointLine(S, g, true)} และ ${fmtN(sum.open)} บริษัทไปแท็บปิดงานแล้ว` + (kept ? ` | ${keptLine(kept)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'jqUndo', deal: hid }] } : s.slToast,
     }));
   };
+  const list = 'บริษัทในใบเสนอราคานี้', cos = (
+    <>
+      <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span><span role="columnheader" className="r">{money ? 'ส่วนแบ่ง (บาท)' : ''}</span></div>
+      {sum.rows.map((x) => (
+        <div key={x.deal.id} className="jx-r" role="row">
+          <span role="cell"><Bits>{[<span key="n" className="co-name dense" title={x.deal.client}><Th>{shortName(x.deal.client)}</Th></span>, x.closed && <small key="c" className="t-meta">ปิดแล้ว</small>]}</Bits></span>
+          {/* a company without a result shows the one closing records for it: the payer's */}
+          <span role="cell" className="jx-res"><ResultWord r={x.after} />{x.by && <small className="jx-by">ตามผู้จ่าย</small>}</span>
+          <span role="cell" className="r">{money ? (x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>) : ''}</span>
+        </div>
+      ))}
+      {money && <div className="jx-r sum" role="row"><span role="cell" aria-colspan={2}>รวม นับครั้งเดียว</span><span role="cell" className="r">{m0(sum.total)}</span></div>}
+    </>
+  );
   return (
     <Modal title="ปิดงานใบเสนอราคาร่วม?" onClose={onClose} width={560} focus="dialog">
-      {/* the organisation that hires and pays on top, the quotation under it (lib/joint jointHead) */}
-      <p className="jx-p">
-        <span className="co-name">{g.head.client}</span>
-        <small>{[jointHead(S, g).sub, v ? `ฉบับที่ ${v.n}` : ''].filter(Boolean).join(' | ')}</small>
-      </p>
-      <div className="jx-list" role="table" aria-label="บริษัทในใบเสนอราคานี้">
-        <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span><span role="columnheader" className="r">{money ? 'ส่วนแบ่ง (บาท)' : ''}</span></div>
-        {sum.rows.map((x) => (
-          <div key={x.deal.id} className="jx-r" role="row">
-            <span role="cell"><span className="co-name dense" title={x.deal.client}>{shortName(x.deal.client)}</span>{x.closed && <small className="t-meta"> | ปิดแล้ว</small>}</span>
-            {/* a company without a result shows the one closing records for it: the payer's */}
-            <span role="cell" className="jx-res"><ResultWord r={x.after} />{x.by && <small className="jx-by">ตามผู้จ่าย</small>}</span>
-            <span role="cell" className="r">{money ? (x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>) : ''}</span>
-          </div>
-        ))}
-        {money && <div className="jx-r sum" role="row"><span role="cell">รวม นับครั้งเดียว</span><span role="cell" /><span role="cell" className="r">{m0(sum.total)}</span></div>}
-      </div>
-      <p className="jx-n">
-        {money && <>{sum.pay}<br /></>}
-        <b>{count.count}</b>
-        {count.more.map((x) => ' | ' + x).join('')}
-      </p>
-      {block && <Notice kind="error" role="alert">{block}</Notice>}
-      <DialogActions>
-        <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-        <button type="button" className="btn pri" disabled={!!block} onClick={go}>{sum.open ? `ปิดงานทั้ง ${fmtN(sum.open)} บริษัท` : 'ปิดงานใบเสนอราคาร่วม'}</button>
-      </DialogActions>
+      {/* a form, so Enter confirms (display: contents keeps the dialog's layout) */}
+      <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (!block && !again.err) go(); }}>
+        {/* the organisation that hires and pays on top, the quotation under it (lib/joint jointHead) */}
+        <p className="jx-p">
+          <span className="co-name">{g.head.client}</span>
+          <small><SubBits w={[jointHead(S, g).sub, v && `ฉบับที่ ${v.n}`]} /></small>
+        </p>
+        {sum.rows.length > 3 ? <Scroller cls="jx-list" still role="table" aria-label={list}>{cos}</Scroller> : <div className="jx-list" role="table" aria-label={list}>{cos}</div>}
+        <p className="jx-n">
+          {money && <>{sum.pay}<br /></>}
+          <b>{count.count}</b>
+          {count.more.map((x) => ' | ' + x).join('')}
+        </p>
+        <AgainSwitch a={again} hint={AGAIN_HINT_JOINT} />
+        {block && <Notice kind="error" role="alert">{block}</Notice>}
+        <DialogActions>
+          <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
+          <button type="submit" className="btn pri" disabled={!!block || !!again.err}>{sum.open ? `ปิดงานทั้ง ${fmtN(sum.open)} บริษัท` : 'ปิดงานใบเสนอราคาร่วม'}</button>
+        </DialogActions>
+      </form>
     </Modal>
   );
 }
@@ -645,15 +659,16 @@ export function JointCard({ b, cash, attr, onOpen }: { b: Extract<JRow, { k: 'ba
  * ว่านี้คือเคสรวมกัน"): its payer's row, with the cells any closed job has (the Forecast and Actual once, as the list's sum
  * counts them: `attr`, lib/joint bandPart), and under it its closed companies on a line from the payer's name (index.css
  * .tie), their parts grey. What is the same for all of them (หมวด, ผู้รับผิดชอบ, ผล, ปิดเมื่อ) stands once, on the payer's row;
- * where one of them differs, each has its own. "ใบเสนอราคาร่วม 11 บริษัท" folds them away. It reopens as one, from its payer's
- * row (`onReopen`, engine.reopenJoint): a company has no reopen of its own here (owner text, mockups m1 / m2); its panel's
- * "เปิดใบเสนอราคาร่วมอีกครั้ง" is the same.
+ * where one of them differs, each has its own. "ใบเสนอราคาร่วม 11 บริษัท" folds them away. The day it is kept until, its next
+ * round and its reopening are the whole quotation's, on its payer's row (`onReopen`, engine.reopenJoint; none for an account
+ * that may not change it): a company has no reopen of its own here (owner text, mockups m1 / m2); its panel's "เปิดใบเสนอราคาร่วม
+ * อีกครั้ง" is the same.
  */
 export function JointClosedRows({ b, attr, folded, onFold, onReopen }: { b: Extract<JRow, { k: 'band' }>; attr?: boolean; folded: boolean; onFold: () => void; onReopen?: () => void }) {
   const { engine: e, set } = useApp();
   const S = e.sales, g = b.g, h = g.head, money = e.can('view.money');
   const m = dealMoney(S, h), P = payState(S, h, todayISO()).plan, v = qtView(S, h), jh = jointHead(S, g), bp = bandPart(S, b, !!attr);
-  const res = dealResult(S, h), won = g.members.filter((x) => dealResult(S, x.deal) === 'YES').length;
+  const res = dealResult(S, h), won = g.members.filter((x) => dealResult(S, x.deal) === 'YES').length, kept = recontactOf(S, h);
   const sec = (d: Deal) => d.section || 'ไม่ระบุหมวด', who = (d: Deal) => ownersOf(d).join(', ') || '—';
   const day = (d: Deal) => (d.jobStatus !== 'closed' ? 'ยังเปิดอยู่' : d.closedDate ? isoTh(d.closedDate) : '—');
   const own = { sec: b.shown.some((d) => sec(d) !== sec(h)), who: b.shown.some((d) => who(d) !== who(h)), res: b.shown.some((d) => dealResult(S, d) !== res), day: b.shown.some((d) => day(d) !== day(h)) };
@@ -672,6 +687,7 @@ export function JointClosedRows({ b, attr, folded, onFold, onReopen }: { b: Extr
               ]} />
             </span>
           </span>
+          {kept && <span className="t-meta sl-kept">{keptLine(kept)}</span>}
         </td>
         <td className="c-opt t-sec">{sec(h)}</td>
         <td className="c-opt" title={ownersLine(h) || undefined}><OwnerNames d={h} none="—" /></td>
@@ -679,7 +695,10 @@ export function JointClosedRows({ b, attr, folded, onFold, onReopen }: { b: Extr
         <td className="r">{money && <BandFig v={m.forecast} bp={bp} title={(m.fcDoc ? 'จากเอกสาร | ' : '') + ONCE_T} />}</td>
         <td className="r c-opt">{money && <BandFig v={m.actual} bp={bp} title={P && !P.left ? `รับครบ ${P.n} งวด` : undefined} note={!!P?.left && <small>ค้าง {fmtMoney(bp.part(P.left))}</small>} />}</td>
         <td className="c-opt t-sec">{day(h)}</td>
-        <td className="r">{onReopen && (h.jobStatus === 'closed' || b.shown.some((d) => d.jobStatus === 'closed')) && <button type="button" className="lnk sl-reopen" onClick={onReopen} title="เปิดกลับทั้งใบเสนอราคาและทุกบริษัท">เปิดงานอีกครั้ง</button>}</td>
+        <td className="r">
+          {onReopen && h.jobStatus === 'closed' && <button type="button" className="lnk sl-cycle" title={CYCLE_TIP} onClick={() => set({ cycleDlg: h.id })}>{CYCLE_LABEL}</button>}
+          {onReopen && (h.jobStatus === 'closed' || b.shown.some((d) => d.jobStatus === 'closed')) && <button type="button" className="lnk sl-reopen" onClick={onReopen} title="เปิดกลับทั้งใบเสนอราคาและทุกบริษัท">เปิดงานอีกครั้ง</button>}
+        </td>
       </tr>
       {open && b.shown.map((d, i) => (
         <tr key={d.id} className={'jq-cm' + (i === b.shown.length - 1 ? ' end' : '')}>
@@ -696,6 +715,8 @@ export function JointClosedRows({ b, attr, folded, onFold, onReopen }: { b: Extr
     </>
   );
 }
+/** What เปิดรอบใหม่ makes of a joint quotation (CycleDialog). */
+const CYCLE_TIP = 'เปิดใบเสนอราคาร่วมใบใหม่กับบริษัทในใบนี้ สำหรับปีที่เลือก';
 /** What a company says for itself when one of its case differs from the payer's row; `same` as that row, only for who listens. */
 const OwnCell = ({ own, same, children }: { own: boolean; same: string; children: ReactNode }) => (own ? <>{children}</> : <span className="sr-only">{same}</span>);
 
@@ -749,6 +770,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
   const m = dealMoney(S, d), r = dealResult(S, d), ps = payState(S, d, today), P = ps.plan, won = r === 'YES';
   const no = jointNo(S, g), payer = payerShort(g), title = g.qt.title || jointShort(g), jh = jointHead(S, g);
   const res = resultsWord(S, g);
+  const closed = d.jobStatus === 'closed', kept = recontactOf(S, d);
   const shares = memberShares(S, g);
   const sumParts = shares.reduce((a, x) => a + (x.amt || 0), 0);
   const live = g.members.filter((_, i) => !shares[i].out);
@@ -771,7 +793,8 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
           <div className="dp-top">
             <span className="dp-crumb">Sales Tracker | ปี {d.year} | {d.section || 'ไม่ระบุหมวด'} | ใบเสนอราคาร่วม</span>
             <span className="dp-acts">
-              {!ro && (d.jobStatus === 'closed' ? (
+              {closed && <button type="button" className="btn xs" disabled={ro} aria-describedby={ro ? 'dp-cycle-why' : undefined} title={CYCLE_TIP} onClick={() => set({ cycleDlg: hid })}>{CYCLE_LABEL}</button>}
+              {!ro && (closed ? (
                 <button type="button" className="btn xs" onClick={() => acts.say(e.reopenJoint(hid) ? 'เปิดใบเสนอราคาร่วมอีกครั้งแล้ว' : e.teamNote || 'ไม่มีรายการให้เปิดอีกครั้ง', { ms: 6000 })}>เปิดงานอีกครั้ง</button>
               ) : (
                 <button type="button" className="btn xs" onClick={() => set({ jqDlg: { k: 'close', hid } })} title="ปิดทั้งใบเสนอราคาและทุกบริษัท (ถามยืนยัน)">ปิดงาน</button>
@@ -798,7 +821,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
           <div className="dp-strip">
             <div>
               <span>สถานะ</span>
-              <StatusHead d={d} ro={ro} keep rest={<small>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''}` : `${g.members.length} บริษัท | ${res || 'ยังไม่มีผลการขาย'}`}</small>} />
+              <StatusHead d={d} ro={ro} keep rest={closed ? <small>ปิดงานแล้ว{d.closedDate ? ' ' + isoTh(d.closedDate) : ''}{kept && <><br />{keptLine(kept)}</>}</small> : <small>{`${g.members.length} บริษัท | ${res || 'ยังไม่มีผลการขาย'}`}</small>} />
             </div>
             {money && (
               <>
@@ -849,7 +872,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                       {/* (paid in full by the payer, a company has nothing left but ปิดงาน: "ครบทุกขั้น" beside
                           "ทำแล้ว 2 จาก 6 ขั้น" would contradict itself when it skipped stages) */}
                       <span className="jp-nx" role="cell"><span>{nx.kind === 'done' ? (x.deal.jobStatus === 'closed' ? 'ปิดงานแล้ว' : 'พร้อมปิดงาน') : nx.code ? 'ถัดไป ' + nx.code : nx.hint}</span><small>ทำแล้ว {t.done} จาก {t.total} ขั้น</small></span>
-                      <span role="cell"><StWord st={sv.mark}>{sv.word}</StWord>{x.deal.jobStatus === 'closed' && <small className="t-meta"> | ปิดแล้ว</small>}</span>
+                      <span role="cell" className="jp-st"><Bits>{[<StWord key="s" st={sv.mark}>{sv.word}</StWord>, x.deal.jobStatus === 'closed' && <small key="c" className="t-meta">ปิดแล้ว</small>]}</Bits></span>
                     </div>
                   );
                 })}
@@ -885,6 +908,9 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
               </span>
             )}
             <span className="sl-capt">ผลของใบเสนอราคาร่วม วันครบกำหนดแบบ “หลังได้งาน” ในแผนชำระนับจากวันที่บันทึก YES | ผลของแต่ละบริษัทบันทึกที่แถวของบริษัทนั้น</span>
+            {/* closed: the day to be reminded of its next round, one for all its companies; the reason the button above is off */}
+            {closed && !ro && (kept || won) && <KeptDate d={d} />}
+            {closed && ro && <p id="dp-cycle-why" className="t-meta">บัญชีนี้แก้งานนี้ไม่ได้ จึงเปิดรอบใหม่ไม่ได้</p>}
           </section>
           {money && plan}
           {money && <p className="jp-cf">Cashflow นับเป็นรายการเดียวของ {payer} ({fmtN(g.members.length)} บริษัท) | ยอดไม่นับซ้ำที่แถวของแต่ละบริษัท</p>}

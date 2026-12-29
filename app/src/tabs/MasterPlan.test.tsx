@@ -41,7 +41,7 @@ const withProject = () => {
   const e = engine(all());
   const start = addDays(todayISO(), -60);
   e.cproj = { p1: makeProject({ id: 'p1', name: 'โครงการทดสอบ', client: 'บริษัททดสอบ', gid: null, deal: '', owner: 'cb', tpl: 'cfo', start, budget: 0, at: start, by: 'u1' }) };
-  // progress follows the plan's days unless someone puts the real figure: 1.2 is put behind, so it is late
+  // how far a task is, is what someone puts (0% until then, owner, 29 Dec 2569): 1.1 is done, 1.2 late
   e.cprog = { 'p1/1.1': { pr: 1, at: start, by: 'u1' }, 'p1/1.2': { pr: 0, set: true, at: start, by: 'u1' } };
   return e;
 };
@@ -75,6 +75,17 @@ describe('Master Plan, every service on one page', () => {
     expect(html).not.toContain('เคสตัวอย่าง P');
     expect(html).not.toContain('บริษัท ตัวอย่าง G');
     expect(html).toContain('ระบบงาน VVB GCC ยังไม่ส่งแผนเข้ามา');
+  });
+  it('a job with none of its days in these months says where it stands, beside its name still how many are late', () => {
+    const at = (days: number) => {
+      const e = withProject(), start = addDays(todayISO(), days);
+      e.cproj = { p1: makeProject({ id: 'p1', name: 'โครงการทดสอบ', client: 'บริษัททดสอบ', gid: null, deal: '', owner: 'cb', tpl: 'cfo', start, budget: 0, at: start, by: 'u1' }) };
+      e.cprog = {};
+      return /<small class="(csx-g-out[^"]*)">([^<]*)</.exec(render(e))?.slice(1).join(': ');
+    };
+    expect(at(-700)).toMatch(/^csx-g-out late: เลยวันเสร็จตามแผน \d+ วัน$/);
+    expect(at(400)).toBe('csx-g-out r: เริ่มในอีก 400 วัน');
+    expect(at(-60)).toBeUndefined();
   });
   it('the verification work opens in the VVB system, in a new tab', () => {
     const html = render(engine(all()));

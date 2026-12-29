@@ -170,7 +170,7 @@ describe('closing a single job and keeping it for a follow-up', () => {
     expect(L.e.sales.deals[d.id].recontact).toBe('2026-10-21');
   });
 
-  it('a joint quotation closes as one, its companies are never kept and never start a new cycle', async () => {
+  it('a joint quotation is kept by its payer\'s row; a company of it has no day of its own and starts no cycle by itself', async () => {
     const L = await lead();
     const [c1] = companies(L);
     const m = L.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO', service: ['CFO'], resp: 'เอ' });
@@ -178,14 +178,15 @@ describe('closing a single job and keeping it for a follow-up', () => {
       title: 'ใบเสนอราคาร่วมทดสอบ', payer: 'ผู้จ่ายทดสอบ', payerGid: null, year: '2569', section: 'TGO', resp: 'เอ', service: ['CFO'],
       total: 1000, docNo: 'QT-2569-901', docDate: '2026-10-06', basis: 'total', detected: 1000, members: [{ deal: m.id, share: null, pct: null }],
     });
-    expect(L.e.closeJoint(hid)).toBeGreaterThan(0);
-    expect(L.e.sales.deals[hid].jobStatus).toBe('closed');
-    expect(L.e.sales.deals[m.id].jobStatus).toBe('closed');
-    // a company of a joint quotation has no date to keep, and neither row starts a new cycle
-    expect(keptDeals(L)).toEqual([]);
+    expect(L.e.closeJoint(hid, '2027-10-22')).toBe(2);
+    expect(keptDeals(L)).toEqual([hid]);
+    expect(L.e.setAgain(m.id, '2027-11-01')).toBeNull();
     expect(L.e.newCycle(m.id, '2570')).toBeNull();
-    expect(L.e.newCycle(hid, '2570')).toBeNull();
     expect(Object.values(L.e.sales.deals).some((x) => x.from === m.id)).toBe(false);
+    // the day is changed and let go of on the payer's row, as a single job's is
+    expect(L.e.setAgain(hid, '2027-11-01')?.kept).toEqual([{ id: hid, was: '2027-10-22', now: '2027-11-01' }]);
+    expect(L.e.setAgain(hid, '')).not.toBeNull();
+    expect(keptDeals(L)).toEqual([]);
   });
 
   it('a date goes only on a closed job; a plain closing after a teammate set a date on the reopened job keeps nothing', async () => {
@@ -253,7 +254,7 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     expect([keptDeals(A), keptDeals(B)]).toEqual([[], []]);
   });
 
-  it('refused, with nothing written: an open job, a year that is not later, a joint quotation\'s row', async () => {
+  it('refused, with nothing written: an open job, a year that is not later or not one', async () => {
     const L = await lead();
     const [c1, c2] = companies(L);
     const open = L.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO' });

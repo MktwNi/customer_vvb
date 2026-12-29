@@ -5,7 +5,7 @@
  *
  * Listed: the open jobs whose customer is Waiting (lib/sales.ts custStatus), and the closed jobs kept to be asked again on
  * a day (`again`, lib/recontact.ts). Of every year: the day is often in the next one, and a customer who waits is not
- * dropped by a new year. A joint quotation is one row, its payer's, and counts by its companies.
+ * dropped by a new year. A joint quotation, Waiting or kept, is one row, its payer's, and counts by its companies.
  * Pure (no engine, no DOM).
  */
 import { TH_M, addDays, addMonths, daysBetween, dmTh, isoTh } from './format';
@@ -13,16 +13,16 @@ import {
   LIST_KEYS, OVERDUE_DAYS, callDue, custStatus, dealResult, dealSteps, jointOf, jointRole, listMatch, normSalesFilter, payerDeal, searchOf, waitOf, withActIndex,
   type Deal, type DealStep, type JointGroup, type SalesFilter, type SalesState,
 } from './sales';
-import { recontactOf } from './recontact';
+import { againDay } from './joint';
 
 export interface WaitRow {
   /** whose row it is: the customer's job, a joint quotation's payer, the closed job that is kept */
   d: Deal;
   /** its joint quotation, null for a job of its own */
   g: JointGroup | null;
-  /** the customers it stands for: itself, or the companies of the joint quotation that wait (those listed) */
+  /** the customers it stands for: itself, or the companies its joint quotation's day is for (those listed) */
   deals: Deal[];
-  /** the companies of the joint quotation that wait, listed or not: its day is for them all (0 for a job of its own) */
+  /** the companies its joint quotation's day is for, listed or not (standing; 0 for a job of its own) */
   all: number;
   /** a closed job kept to be asked again */
   again: boolean;
@@ -40,7 +40,7 @@ export interface WaitRow {
 export const rowN = (r: WaitRow) => Math.max(1, r.deals.length);
 export const rowsN = (rows: readonly WaitRow[]) => rows.reduce((a, r) => a + rowN(r), 0);
 
-const isAgain = (s: SalesState, d: Deal) => d.jobStatus === 'closed' && !!recontactOf(s, d);
+const isAgain = (s: SalesState, d: Deal) => !!againDay(s, d);
 
 /** Every job the tab is about, whatever is filtered. */
 export const waitDeals = (s: SalesState, today: string): Deal[] =>
@@ -54,7 +54,7 @@ export const ofKind = (deals: Deal[], k: WaitKind): Deal[] => (k ? deals.filter(
 export const kindOf = (all: readonly Deal[], picked: WaitKind): WaitKind => (all.some(isKept) ? picked : '');
 
 /** How many customers these jobs stand for, as their rows count them (rowsN of waitRows, without the rows): a joint
- *  quotation by the companies listed; found by its payer alone, by all of it that waits. */
+ *  quotation by the companies listed; found by its payer alone, by all its day is for. */
 export function custN(s: SalesState, deals: readonly Deal[], today: string): number {
   return withActIndex(s, () => {
     const by = new Map<Deal, number>();
@@ -62,11 +62,11 @@ export function custN(s: SalesState, deals: readonly Deal[], today: string): num
       const d = payerDeal(s, x);
       by.set(d, (by.get(d) || 0) + (x !== d || jointRole(s, d) !== 'header' ? 1 : 0));
     }
-    return [...by].reduce((a, [d, n]) => a + Math.max(1, n || waiting(s, jointOf(s, d), today).length), 0);
+    return [...by].reduce((a, [d, n]) => a + Math.max(1, n || standing(s, jointOf(s, d), today).length), 0);
   });
 }
-/** The companies of a joint quotation that wait. */
-const waiting = (s: SalesState, g: JointGroup | null, today: string) => (g?.members || []).map((m) => m.deal).filter((d) => d.jobStatus === 'open' && custStatus(s, d, today) === 'wait');
+/** The companies the day of a joint quotation is for: those that wait; of one that is closed and kept, those that stayed in it. */
+const standing = (s: SalesState, g: JointGroup | null, today: string) => (g?.members || []).map((m) => m.deal).filter((d) => (d.jobStatus === 'open' ? custStatus(s, d, today) === 'wait' : isAgain(s, d)));
 /** The customers Waiting among these: the number on the tab. */
 export const waitN = (s: SalesState, deals: readonly Deal[], today: string) => custN(s, deals.filter((d) => d.jobStatus === 'open'), today);
 
@@ -113,7 +113,7 @@ function rowsOf(s: SalesState, deals: readonly Deal[], today: string): WaitRow[]
         const w = again ? null : waitOf(s, d, today), since = w?.met ? daysBetween(w.met, today) : 0, idle = since > OVERDUE_DAYS ? since : 0;
         r = {
           d, g: jointRole(s, d) === 'header' ? jointOf(s, d) : null, deals: [], all: 0, again, won: dealResult(s, d) === 'YES',
-          day: again ? recontactOf(s, d) : idle ? addDays(w!.met!, OVERDUE_DAYS + 1) : w && !w.met ? w.day : '', used: w?.state === 'used', idle, why: w?.why || '',
+          day: again ? againDay(s, d) : idle ? addDays(w!.met!, OVERDUE_DAYS + 1) : w && !w.met ? w.day : '', used: w?.state === 'used', idle, why: w?.why || '',
         };
         by.set(d.id, r);
       }
@@ -121,7 +121,7 @@ function rowsOf(s: SalesState, deals: readonly Deal[], today: string): WaitRow[]
     }
     by.forEach((r) => {
       if (!r.g) return;
-      const all = waiting(s, r.g, today);
+      const all = standing(s, r.g, today);
       r.all = all.length;
       // (found by its payer alone, a joint quotation is there whole)
       if (!r.deals.length) r.deals = all;

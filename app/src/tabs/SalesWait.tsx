@@ -2,7 +2,7 @@ import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState
 import { flushSync } from 'react-dom';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { fmtN, isoTh, telHref } from '../lib/format';
-import { LIST_KEYS, dealMoney, fmtMoney, jobServices, jointAttr, normSalesFilter, statusSums, withActIndex, type Deal, type ListKey, type SalesState } from '../lib/sales';
+import { LIST_KEYS, fmtMoney, jobServices, jointAttr, moneySum, normSalesFilter, statusSums, withActIndex, type Deal, type ListKey, type SalesState } from '../lib/sales';
 import { shortName, trackerFields, waitDay } from '../lib/salesUi';
 import { custN, dayGroups, holdSlot, jobsOf, kindOf, nextSlot, noteOf, ofKind, rowJobs, rowsN, slotOf, waitFilter, waitRows, waitSlots, whatFor, whenOf, type HeldSlot, type WaitKind, type WaitRow, type WaitSlot, type WaitSlots } from '../lib/waitList';
 import { recontactErr } from '../lib/recontact';
@@ -195,7 +195,7 @@ function saidOf(e: Engine, S: SalesState, r: WaitRow, today: string, attr: boole
     r, name: shortName(d.client), when: whenOf(r.day, today, r.idle), svc: svcText(jobServices(S, d)), what, note,
     tip: what || (x ? ['โน้ตล่าสุด', x.d && isoTh(x.d), note].filter(Boolean).join(' | ') : ''),
     by: contactOf(e, d), own: ownersShort(d), ownTip: ownersTitle(e, d),
-    fc: m0(r.again ? dealMoney(S, d).forecast : statusSums(S, rowJobs(r), today, attr).wait.fc),
+    fc: m0(r.again ? moneySum(S, rowJobs(r), attr).fc : statusSums(S, rowJobs(r), today, attr).wait.fc),
   };
 }
 
@@ -207,7 +207,7 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
   const ver = useEngineVersion(), S = e.sales, money = e.can('view.money'), edits = e.can('edit.deal'), done = at.key === 'due', attr = jointAttr(normSalesFilter({ year: '', ...ui.slF }));
   const sum = useMemo(() => {
     const wait = at.rows.filter((r) => !r.again), kept = at.rows.filter((r) => r.again);
-    return withActIndex(S, () => (wait.length ? { word: 'Forecast', n: statusSums(S, jobsOf(wait), today, attr).wait.fc } : { word: 'ยอดงานเดิม', n: kept.reduce((a, r) => a + (dealMoney(S, r.d).forecast || 0), 0) }));
+    return withActIndex(S, () => (wait.length ? { word: 'Forecast', n: statusSums(S, jobsOf(wait), today, attr).wait.fc } : { word: 'ยอดงานเดิม', n: moneySum(S, jobsOf(kept), attr).fc }));
   }, [ver, at, attr, today]); // eslint-disable-line react-hooks/exhaustive-deps
   // (one left too long since somebody contacted them is late, also on the day it becomes so)
   const isLate = (r: WaitRow) => r.day < today || r.idle > 0;
