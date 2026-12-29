@@ -18,7 +18,6 @@ import { ReadChip } from './FilterBar';
 import { Icon } from './icons';
 import { Check } from './Pop';
 import { Select } from './Select';
-import { useMedia } from './Sidebar';
 import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
 import { ProgressLine } from './ProgressLine';
@@ -138,32 +137,14 @@ const jointSub = (S: SalesState, l: CashLine | null | undefined) => {
 const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
 /** The name's tooltip: the client's whole name, a joint quotation's line with its quotation and its part. */
 export const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' | ');
-/**
- * The grey line under a name (`w` its parts; `children` before it, the cross-year chip). A joint quotation's line
- * wraps between its parts, each moved down whole ("11 บริษัท", "ส่วนของ 2 บริษัท"; only one wider than the column
- * wraps at its space, never inside "QT2026060019"): its number, its count and its part are read whole at 1366
- * (review: cut on one line, the part a filter counts could not be read at all). Any other line stays one line,
- * cut short. Also the money-out list's (ExpCash), whose column is narrower.
- */
-export function SubLine({ w, wrap, children }: { w: string[]; wrap: boolean; children?: ReactNode }) {
-  if (!wrap) return <span className="cf-nm-s">{children}{w.join(' | ')}</span>;
-  return (
-    <span className="cf-nm-s wrap">
-      {children}
-      {w.map((x, i) => (
-        <Fragment key={i}>
-          {i ? ' ' : ''}
-          <span className="cf-nw">{x + (i < w.length - 1 ? ' |' : '')}</span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
+/** The grey line under a name (`w` its parts; `children` before it, the cross-year chip): it turns over between its parts,
+ *  each moved down whole ("11 บริษัท", "ส่วนของ 2 บริษัท"), and none of it is cut. Also the money-out list's (ExpCash). */
+export const SubLine = ({ w, children }: { w: string[]; children?: ReactNode }) => <span className="cf-nm-s">{children}<SubBits w={w} /></span>;
 const nameOf = (r: ChkRow) => (r.line ? payerName(r.line, shortName) : r.deal ? shortName(r.deal.client) : 'งานที่ถูกลบ');
 
 // ------------------------------------------------------------------ the card
 
-export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, scope, show, today, phone, tags, side, outXl }: {
+export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, scope, show, today, phone, ticks, tags, side, outXl }: {
   S: SalesState;
   /** the year's lines through the page's filter */
   rows: ChkRow[];
@@ -174,14 +155,13 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   /** the page's filter in words ('' none) */
   filter: string;
   undated: CashLine[]; year: string; scope: number | 'y'; show: Show; today: string; phone: boolean;
+  /** boxes to tick, for whoever checks (a phone has none: there each line is checked by its own button) */ ticks: boolean;
   /** deal id → its cross-year tag ('' none) */ tags?: Map<string, string>;
   /** the switch เงินเข้า / เงินออก (those who see job expenses), under the title */ side?: ReactNode;
   /** the money out of the same scope for the Excel file's out sheets */ outXl?: OutXl;
 }) {
   const { engine: e, ui, set } = useApp();
   const acts = useSalesActs();
-  // no room for the columns: the lines one under another (CashGroups.tsx)
-  const narrow = useMedia('(max-width: 1000px)');
   const open = useOpenMonth();
   const openYear = useOpenYear();
   const closeMonth = useCloseMonth();
@@ -401,7 +381,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   );
 
   // the groups: a month's received / late / to come (and lines cancelled after their check); the year's months
-  const groups: { key: string; name: string; rows: ChkRow[]; right: ReactNode }[] = [];
+  const groups: { key: string; name: string; rows: ChkRow[]; right: string }[] = [];
   if (ym) {
     const got = list.filter((r) => r.kind === 'got');
     const c = sumRows(got);
@@ -420,7 +400,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   // a band's money; the band of lines cancelled after their check shows what was checked (not counted)
   const sumOf = (g: { key: string; rows: ChkRow[] }) => g.rows.filter((r) => (g.key === 'orphan') === (r.kind === 'orphan')).reduce((a, r) => a + r.amt, 0);
 
-  const ctl = { me, checker: checker && !block, boxes: !phone, logs, tag: (id: string) => tags?.get(id) || '', tickOn: (r: ChkRow) => sel.has(r.key), toggle, check, undo, ret: setRet, ack: (r: ChkRow) => (e.ackPayOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) };
+  const ctl = { me, checker: checker && !block, ticks, logs, tag: (id: string) => tags?.get(id) || '', tickOn: (r: ChkRow) => sel.has(r.key), toggle, check, undo, ret: setRet, ack: (r: ChkRow) => (e.ackPayOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) };
   const empty = !shownGroups.length && !und.length;
   const tickAll = <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label={TICK_ALL} onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />;
   const cols: ListCol[] = [
@@ -429,7 +409,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
       : { k: 'c-cb', w: '' },
     { k: 'c-nm', w: 'ลูกค้า / งาน' }, { k: 'c-inst', w: 'งวด' }, { k: 'c-amt', w: 'ยอด (บาท)', cls: 'r' }, { k: 'c-date', w: 'วันที่', cls: 'mc-dt' }, { k: 'c-ev', w: 'หลักฐาน' }, { k: 'c-st', w: 'สถานะ' },
   ];
-  const Line = narrow ? PhoneRow : Row, NoDay = narrow ? PhoneUndated : UndatedRow;
+  const Line = phone ? PhoneRow : Row, NoDay = phone ? PhoneUndated : UndatedRow;
   const cards: CashGroup[] = shownGroups.map((g) => ({
     key: g.key, name: g.name, sign: SIGN[g.key], count: `${fmtN(g.rows.length)} รายการ`, sum: sumOf(g), right: g.right,
     rows: g.rows.map((r) => <Line key={r.key} S={S} r={r} today={today} ctl={ctl} />),
@@ -465,7 +445,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
         {empty && <div className="cf-empty">{base.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีเงินเข้าและไม่มีงวดที่ครบกำหนด` : `ยังไม่มีงวดเงินในปี ${year} | งานที่ได้งานแล้วและมีแผนชำระจะแสดงที่นี่`}</div>}
         {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       </div>
-      <CashGroups cols={cols} groups={cards} narrow={narrow} all={!phone && tickable.length > 0 && tickAll} cls={ctl.checker ? '' : ' ro'} />
+      <CashGroups cols={cols} groups={cards} phone={phone} all={ticks && tickable.length > 0 && tickAll} cls={ctl.checker ? '' : ' ro'} />
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
       {xl && <ExcelDialog S={S} rows={inScope} months={ym ? [monthRow!] : yearMonths} ym={ym || null} ce={ce} year={year} filter={fw} out={outXl?.(ym || null)} onClose={() => setXl(false)} />}
     </section>
@@ -481,8 +461,7 @@ interface Ctl {
   tag: (dealId: string) => string;
   /** may check (holds the capability and has a name) */
   checker: boolean;
-  /** a box to tick at each line (on a phone it is checked line by line) */
-  boxes: boolean;
+  ticks: boolean;
   logs: ReturnType<typeof logsByDeal>;
   tickOn: (r: ChkRow) => boolean;
   toggle: (k: string) => void;
@@ -584,7 +563,7 @@ function NameCell({ S, r, onOpen, tag }: { S: SalesState; r: ChkRow; onOpen: () 
         </span>
         {/* the cross-year chip on the second line: the name keeps the first line whole at 1366 (a joint
             quotation's line: its payer, "ใบเสนอราคาร่วม QT-… | 4 บริษัท" here) */}
-        <SubLine w={subOf(S, r.deal, r.line)} wrap={!!r.line?.joint}>{tag && <span className="chip cf-tag" title={tag}>{tag}</span>}</SubLine>
+        <SubLine w={subOf(S, r.deal, r.line)}>{tag && <span className="chip cf-tag" title={tag}>{tag}</span>}</SubLine>
       </span>
     </span>
   );
@@ -596,7 +575,7 @@ function NoteBox({ note, r, ctl }: { note: { head: string; body: string; to: str
   const fix = r.state === 'back' && r.kind === 'got' && !ctl.checker && r.deal && mineToFix(r, ctl.me);
   return (
     <div className="mc-nbox">
-      <span className="mc-nh">{note.head}</span>
+      <span className="mc-nh"><SubBits w={[note.head]} /></span>
       {note.body && <p>{note.body}</p>}
       {fix && <button type="button" className="lnk" onClick={() => set({ deal: r.deal!.id })}>เปิดงานเพื่อแก้ไข</button>}
     </div>
@@ -614,7 +593,7 @@ function UndatedRow({ S, l }: { S: SalesState; l: CashLine }) {
           <CoAvatar name={c?.name || l.deal.client} web={c?.web} set={c?.set} size={32} />
           <span className="cf-nm">
             <span className="cf-nm-l"><button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: l.deal.id })} title={tipOf(S, l.deal, l)}>{payerName(l, shortName)}</button><JobSvc svc={jobServices(S, l.deal)} none={false} /></span>
-            <SubLine w={subOf(S, l.deal, l)} wrap={!!l.joint} />
+            <SubLine w={subOf(S, l.deal, l)} />
           </span>
         </span>
       </td>
@@ -626,11 +605,11 @@ function UndatedRow({ S, l }: { S: SalesState; l: CashLine }) {
   );
 }
 
-/** A line where the columns have no room, on a phone or in a narrow window: the same chips and notes under one another. */
+/** A line where the columns have no room (`phone`: a phone, a tablet): the same chips and notes under one another. */
 function PhoneRow({ S, r, today, ctl }: { S: SalesState; r: ChkRow; today: string; ctl: Ctl }) {
   const { set } = useApp();
   const note = noteOf(S, r, ctl.logs);
-  const tick = ctl.checker && ctl.boxes && canTick(r, ctl.me);
+  const tick = ctl.checker && ctl.ticks && canTick(r, ctl.me);
   const on = tick && ctl.tickOn(r);
   const inst = instOf(r, S);
   const got = r.kind === 'got' || r.kind === 'orphan';

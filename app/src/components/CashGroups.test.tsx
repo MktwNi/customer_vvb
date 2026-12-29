@@ -110,7 +110,7 @@ describe('ตรวจรับเงิน, its groups', () => {
   });
   it('the whole year: a card a month, then the money without a day', () => {
     const h = page({ slChkM: 'y' });
-    expect(heads(h)).toEqual(['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680', 'ยังไม่กำหนดวันรับ 1 งาน 25,000 ไม่อยู่ในยอดปี']);
+    expect(heads(h)).toEqual(['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680 รับแล้ว 163,680 | ยังไม่ได้รับ 109,000', 'ยังไม่กำหนดวันรับ 1 งาน 25,000 ไม่อยู่ในยอดปี']);
   });
   it('a card and its table go by the name of its heading', () => {
     for (const h of [page(), page({ slChkM: 'y' })]) {
@@ -163,36 +163,44 @@ describe('ตรวจรับเงิน, its groups', () => {
     expect(top(h)).toContain('class="cf-empty"');
     expect(check(h)).not.toMatch(/cg-card|cg-names/);
   });
-  it('on a phone: the same cards, with the month\'s buttons in the card over them', () => {
+  it('on a phone: the same cards and the same heads, with the month\'s buttons in the card over them', () => {
     at.wide = 390;
     const h = page();
-    // (what is with a sum is on the lines themselves there)
-    expect(heads(h)).toEqual(['เงินเข้าแล้ว 2 รายการ 163,680', 'เลยกำหนด 1 รายการ 60,000', 'รอรับ 1 รายการ 49,000', 'ยกเลิกหลังตรวจ 1 รายการ 7,000']);
+    expect(heads(h)).toEqual(DEC);
     expect(rowsIn(h)).toEqual([2, 1, 1, 1]);
     expect(check(h)).not.toContain('<table');
     expect(top(h)).toContain('ดาวน์โหลด Excel เดือนนี้');
-    expect(heads(page({ slChkM: 'y' }))).toEqual(['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680', 'ยังไม่กำหนดวันรับ 1 งาน 25,000']);
+    expect(heads(page({ slChkM: 'y' }))).toEqual(['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680 รับแล้ว 163,680 | ยังไม่ได้รับ 109,000', 'ยังไม่กำหนดวันรับ 1 งาน 25,000 ไม่อยู่ในยอดปี']);
   });
 });
 
-describe('a window with no room for the columns', () => {
-  it('has the lines one under another, as on a phone: up to 1000px, as the table of who owes', () => {
-    const table = (wide: number, ui: Partial<UIState>) => ((at.wide = wide), check(page(ui)).includes('<table'));
-    for (const slChkSide of ['in', 'out'] as const) expect([table(760, { slChkSide }), table(1000, { slChkSide }), table(1001, { slChkSide })]).toEqual([false, false, true]);
-    // the card of the figures stays the computer's down to a phone
-    at.wide = 1000;
-    expect(top(page())).toContain('role="group" aria-label="แสดงรายการ"');
-  });
-  it('still has the box that ticks every line, with its words, and one at each line that waits for its check', () => {
+describe('the lines of a phone in a wider window (a tablet, where the columns have no room)', () => {
+  it('still have the box that ticks every line, with its words, and one at each line that waits for its check', () => {
     const at1 = (wide: number, ui: Partial<UIState> = {}) => ((at.wide = wide), page(ui));
     const IN = ['เลือกทุกรายการที่รอตรวจ', 'เลือก Company A 43,680 บาท'];
     expect(boxes(at1(1440))).toEqual(IN);
-    expect(boxes(at1(1000))).toEqual(IN);
-    expect(seen(parts(check(at1(1000)), 'class="cg-all"')[0])).toBe('เลือกทุกรายการที่รอตรวจ');
-    expect(check(at1(1000, { slChkM: 0 }))).not.toContain('cg-all');
+    expect(check(at1(1080))).not.toContain('<table');
+    expect(boxes(at1(1080))).toEqual(IN);
+    expect(seen(parts(check(at1(1080)), 'class="cg-all"')[0])).toBe('เลือกทุกรายการที่รอตรวจ');
+    expect(check(at1(1080, { slChkM: 0 }))).not.toContain('cg-all');
     // a phone as before: the money in is checked line by line, the money out may be ticked line by line
     expect(boxes(at1(760))).toEqual([]);
-    expect([1440, 1000, 760].map((w) => boxes(at1(w, { slChkSide: 'out' })).length)).toEqual([3, 3, 2]);
+    expect([1440, 1080, 760].map((w) => boxes(at1(w, { slChkSide: 'out' })).length)).toEqual([3, 3, 2]);
+  });
+});
+
+describe('a line on a computer', () => {
+  it('leaves no bar at its end where it has to turn over: the grey line under a name, the head of a note, the words beside a sum', () => {
+    const BAR = '<i aria-hidden="true">|</i>';
+    for (const ui of [{}, { slChkM: 'y' }, { slChkSide: 'out' }, { slChkSide: 'out', slChkM: 'y' }] as Partial<UIState>[]) {
+      // (what a person wrote in a note stays as they wrote it)
+      const list = groups(page(ui)).join('').replace(/<p>[\s\S]*?<\/p>/g, '');
+      expect(list).toContain(BAR);
+      expect(words(list.replaceAll(BAR, ''))).not.toContain('|');
+    }
+    // under a name: its parts in their order, the chip of a job over two years before them
+    const under = (h: string) => parts(check(h), 'class="cf-nm-s"').map((x) => words(x));
+    expect(under(page({ slChkSide: 'out' }))).toEqual(['Partner | ทดสอบ', 'Partner | ทดสอบ', 'Partner | ทดสอบ']);
   });
 });
 
@@ -224,7 +232,7 @@ describe('ตรวจเงินออก, its groups', () => {
   it('on a phone too', () => {
     at.wide = 390;
     const h = page({ slChkSide: 'out' });
-    expect(heads(h)).toEqual(['จ่ายแล้ว 2 รายการ 4,500', 'ค้างจ่าย 1 รายการ 900']);
+    expect(heads(h)).toEqual(['จ่ายแล้ว 2 รายการ 4,500 รอตรวจ 2', 'ค้างจ่าย 1 รายการ 900 ยังไม่ได้จ่าย ไม่นับในยอดจ่ายแล้ว']);
     expect(rowsIn(h)).toEqual([2, 1]);
   });
 });

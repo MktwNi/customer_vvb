@@ -38,41 +38,48 @@
 .cg-sign.off{background:var(--neutral-bg);color:var(--ink-2)}
 
 /* a line's cells: the first line of each stands on one level, and so does the small print under it (owner, 29 Dec 2569:
-   "ไม่เท่ากัน ช่องค้างรับมันตกลงมา"; as the table of who owes, owed.css): a cell of one line is not put in the middle of the row.
+   "ไม่เท่ากัน ช่องค้างรับมันตกลงมา", of the table of who owes): a cell of one line is not put in the middle of the row.
    The name gives its cell that line, a status does by its words; the box to tick stands level with the round picture. */
 .cg .mc-list tr.cf-row>*{vertical-align:baseline;line-height:21px;padding-top:12px;padding-bottom:12px}
-.cg .mc-list :is(.cf-cell,.mc-ev,.st){line-height:inherit}
+.cg .mc-list :is(.cf-cell,.mc-ev){line-height:inherit}
 .cg .mc-list :is(.cf-nm-s,small,.mc-meta){line-height:19px}
 .cg .mc-list .cf-nmw{align-items:flex-start}
 .cg .mc-list .cf-nm{align-self:baseline;min-height:40px;justify-content:center}
 .cg .mc-list .co-ava{margin-top:4px}
-.cg .mc-list .st{align-items:baseline}
+.cg .mc-list .st{align-items:baseline;line-height:20px}
 .cg .mc-list .st::before{align-self:center}
 .cg .mc-list tr.cf-row>td.mc-cbc{vertical-align:top;padding-top:21px}
 .cg .mc-list tr.cf-row .mc-cb{display:flex}
+/* (a chip pushes no line of small print down: that of a job over two years leads it, who checked it and when stands under its own) */
+.cg .mc-list .mc-chk{align-items:baseline;row-gap:0}
+.cg .mc-list .mc-chk .chip{height:20px;margin-bottom:-1px}
+.cg .mc-list .mc-st{gap:0}
+.cg .mc-list .mc-acts{margin-top:6px}
+.cg .mc-list .chip.cf-tag{margin-top:-2px;margin-bottom:-2px}
 /* nothing in a line is cut: a long name takes two lines, its services the next. What anyone may write as long as they like
    (a bill's note, its file's name) takes up to three */
 .cg .cf-nm-l{flex-wrap:wrap;gap:2px 8px}
-.cg :is(.cf-nm-b,.cf-nm-s,.xo-cat),.cg .cf-list.mc-list .cf-cell small{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.cg :is(.cf-nm-b,.xo-cat),.cg .cf-list.mc-list .cf-cell small{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 .cg .cf-list.mc-list :is(.xo-cat+small,.mc-ev small[title]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-width:none;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
 @media (max-width:1240px){
-  .cg{--w-kind:84px;--w-amt:98px;--w-date:150px;--w-ev:104px;--w-st:176px}
-  .cg.xo-list{--w-kind:124px;--w-ev:124px}
+  .cg{--w-kind:92px;--w-amt:104px;--w-ev:104px}
+  .cg.xo-list{--w-kind:120px;--w-amt:108px;--w-ev:112px}
 }
 
-/* no room for the columns (a phone, a narrow window): the name and how many at the left, the sum at the right, the lines one
-   under another; a line's services stay beside its name */
+/* no room for the columns (a phone, a tablet: tabs/SalesCash.tsx listPhone): the name and how many at the left, the sum at the
+   right, what is to be known with it under the name; the lines one under another, a job's services beside its name */
 .cg-all{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 25px;font-size:var(--fs-sec);color:var(--ink-2)}
-@media (max-width:1000px){
+@media (max-width:1080px){
   .cg-card{padding-bottom:2px}
-  .cg-h{display:flex;justify-content:space-between;gap:10px;min-height:0;padding:15px 0 13px;border-bottom:1px solid var(--divider)}
-  .cg-n{flex-wrap:wrap;padding-left:0}
+  .cg-card:first-child{margin-top:var(--sp-4)}
+  .cg-h{grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;min-height:0;padding:15px 0 13px;border-bottom:1px solid var(--divider)}
+  .cg-n{grid-column:1;flex-wrap:wrap;padding-left:0}
+  .cg-h>.sl-s-sum{grid-column:2;padding-right:0}
+  .cg-h>.cf-bs{grid-column:1/-1;padding-left:0;white-space:normal}
   .cg-sign{left:0;top:calc(50% - 16px);width:32px;height:32px}
-  .cg-sign+.cg-n{padding-left:42px}
-  .cg-h>.sl-s-sum{padding-right:0}
+  .cg-sign+.cg-n,.cg-sign~.cf-bs{padding-left:42px}
   .cg .mc-mi{padding-left:0;padding-right:0}
   .cg .mc-mi.xo-sel{margin:0 -8px;padding-left:8px;padding-right:8px}
   .cg .cf-mi-1 .cf-nm-b{flex:0 1 auto}
   .cg .cf-mi-1 .cf-amt{margin-left:auto}
-  .cg-card:first-child{margin-top:var(--sp-4)}
 }

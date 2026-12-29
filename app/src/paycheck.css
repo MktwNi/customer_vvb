@@ -146,7 +146,6 @@
 .mc-ph .mc-prog-t .mc-nw{display:block}
 .mc-ph .mc-prog-r{grid-column:1;grid-row:auto;align-items:flex-start;text-align:left}
 .mc-ph .mc-prog-r .lnk{text-align:left}
-.mc-phl{display:flex;flex-direction:column}
 .mc-mi{display:flex;flex-direction:column;gap:4px;padding:12px 4px;border-bottom:1px solid var(--divider)}
 .mc-mi:last-child{border-bottom:0}
 .mc-mi .mc-st{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 12px}
@@ -157,4 +156,4 @@
 .mc-ph-sel{width:100%}
 .mc-ph-x{width:100%}
 /* the cross-year chip leads the second line (the name keeps the first line whole) */
-.mc-list .cf-nm-s .chip.cf-tag{height:18px;padding:0 8px;margin-right:6px;vertical-align:1px}
+.mc-list .cf-nm-s .chip.cf-tag{height:18px;padding:0 8px}

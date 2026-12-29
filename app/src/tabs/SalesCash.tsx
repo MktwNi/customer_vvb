@@ -223,12 +223,12 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
       </section>
       {side === 'out' && xo ? (
         <>
-          <ExpCheck S={S} rows={xo.rows} wide={xo.wide} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={listPhone} side={sideSeg} />
+          <ExpCheck S={S} rows={xo.rows} wide={xo.wide} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={listPhone} ticks={!phone} side={sideSeg} />
           <ExpYearCheck S={S} rows={xo.rows} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={yearPhone} side={sideSeg} />
         </>
       ) : (
         <>
-          <MonthCheck S={S} rows={rows} wide={wide} team={team} filter={filtered ? filterWords : ''} undated={Y.undated} year={year} scope={scope} show={show} today={today} phone={listPhone} tags={tags} side={sideSeg} outXl={outXl} />
+          <MonthCheck S={S} rows={rows} wide={wide} team={team} filter={filtered ? filterWords : ''} undated={Y.undated} year={year} scope={scope} show={show} today={today} phone={listPhone} ticks={!phone} tags={tags} side={sideSeg} outXl={outXl} />
           <YearCheck S={S} rows={rows} team={team} filter={filtered ? filterWords : ''} year={year} scope={show ? 'y' : scope} today={today} phone={yearPhone} side={sideSeg} outXl={outXl} />
         </>
       )}

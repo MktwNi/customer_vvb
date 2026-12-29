@@ -359,7 +359,7 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
   const s = () => tracker({ a: HALF, b: due('2026-12-20', 9000) });
   /** What a card of the page says over its content: its title and the small print. */
   const top = (h: string, id: string) => words(new RegExp(`<h3 class="cf-t" id="${id}">[\\s\\S]*?<span class="cf-s">[\\s\\S]*?</span>`).exec(h)![0]);
-  const bands = (h: string) => [...h.matchAll(/<tr class="cf-band">[\s\S]*?<\/tr>/g)].map((m) => words(m[0]));
+  const bands = (h: string) => [...h.matchAll(/<div class="cg-h">[\s\S]*?(?=<table)/g)].map((m) => words(m[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '')));
 
   it('the page says which is which under its name', () => {
     const said = (h: string) => words(/<h1 id="page-title">[\s\S]*?<\/p>/.exec(h)![0]);
@@ -406,7 +406,7 @@ describe('what waits for accounting in other months', () => {
 
 describe('the lists under the chart', () => {
   it('a tablet has the lines of a phone: at its width one table cuts its names and the other one is pushed out of the page', () => {
-    const form = (h: string) => [/<table class="cf-list mc-list/.test(h) ? 'table' : /class="cf-card mc-card[^"]* mc-ph"/.test(h) ? 'lines' : '', /<table class="cf-list mc-yt/.test(h) ? 'table' : /class="mc-yl"/.test(h) ? 'lines' : ''].join(' ');
+    const form = (h: string) => [/<table class="cf-list mc-list/.test(h) ? 'table' : /class="mc-box mc-ph"/.test(h) ? 'lines' : '', /<table class="cf-list mc-yt/.test(h) ? 'table' : /class="mc-yl"/.test(h) ? 'lines' : ''].join(' ');
     const s = tracker({ a: SOON });
     s.exp = { 'a/e1': { c: 'ค่าเดินทาง', amt: 900, d: '2026-12-10', paid: '2026-12-11', at: AT, by: 'ทดสอบ' } };
     for (const slChkSide of ['in', 'out'] as const) {

@@ -16,7 +16,6 @@ import { CoAvatar } from './CoAvatar';
 import { DialogActions, Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Select } from './Select';
-import { useMedia } from './Sidebar';
 import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
 import { ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
@@ -117,13 +116,12 @@ interface Ctl {
  * `rows`: the year's out rows through the page's filter; `wide` the filter over every year; `team` every
  * row (closing covers the whole month); `inRows` / `inTeam` the income side's, for the money left and the file.
  */
-export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year, scope, today, phone, side }: {
-  S: SalesState; rows: XRow[]; wide: XRow[]; team: XRow[]; inRows: ChkRow[]; inTeam: ChkRow[]; filter: string; year: string; scope: number | 'y'; today: string; phone: boolean; side: ReactNode;
+export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year, scope, today, phone, ticks, side }: {
+  S: SalesState; rows: XRow[]; wide: XRow[]; team: XRow[]; inRows: ChkRow[]; inTeam: ChkRow[]; filter: string; year: string; scope: number | 'y'; today: string; phone: boolean;
+  /** the box that ticks every line (not on a phone) */ ticks: boolean; side: ReactNode;
 }) {
   const { engine: e, ui, set } = useApp();
   const acts = useSalesActs();
-  // no room for the columns: the lines one under another (CashGroups.tsx)
-  const narrow = useMedia('(max-width: 1000px)');
   const open = useOpenMonth();
   const closeOut = useCloseOut();
   const me = e.me();
@@ -332,7 +330,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
       : { k: 'c-cb', w: '' },
     { k: 'c-nm', w: 'ลูกค้า / งาน' }, { k: 'c-cat', w: 'ค่าใช้จ่าย' }, { k: 'c-amt', w: 'ยอด (บาท)', cls: 'r' }, { k: 'c-date', w: 'วันที่', cls: 'mc-dt' }, { k: 'c-ev', w: 'บิล / ใบเสร็จ' }, { k: 'c-st', w: 'สถานะ' },
   ];
-  const Line = narrow ? PhoneRow : Row;
+  const Line = phone ? PhoneRow : Row;
   const cards: CashGroup[] = shown.map((g) => ({
     key: g.key, name: g.name, sign: SIGN[g.key], count: `${fmtN(g.rows.length)} รายการ`, sum: sumOf(g), right: g.right,
     rows: g.rows.map((r) => <Line key={r.key} S={S} r={r} today={today} ctl={ctl} />),
@@ -358,7 +356,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
         {!shown.length && <div className="cf-empty">{inScope.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีค่าใช้จ่ายที่จ่ายและไม่มีบิลค้างจ่าย` : `ยังไม่มีค่าใช้จ่ายของงานในปี ${year} | บันทึกค่าใช้จ่ายได้ที่การ์ด “ค่าใช้จ่ายของงาน” ในรายละเอียดงาน`}</div>}
         {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       </div>
-      <CashGroups cols={cols} groups={cards} narrow={narrow} all={!phone && tickable.length > 0 && tickAll} cls={' xo-list' + (ctl.checker ? '' : ' ro')} />
+      <CashGroups cols={cols} groups={cards} phone={phone} all={ticks && tickable.length > 0 && tickAll} cls={' xo-list' + (ctl.checker ? '' : ' ro')} />
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
       {xl && (
         <ExcelDialog
@@ -397,7 +395,7 @@ function XName({ S, r }: { S: SalesState; r: XRow }) {
           {d ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={`${d.client} เปิดรายละเอียด`}>{name}</button> : <span className="cf-nm-b co-name dense">{name}</span>}
           {d && <JobSvc svc={jobServices(S, d)} none={false} />}
         </span>
-        <SubLine w={[...sub, d ? ownersShort(d) : ''].filter(Boolean)} wrap={!!j} />
+        <SubLine w={[...sub, d ? ownersShort(d) : '']} />
       </span>
     </span>
   );
@@ -454,7 +452,7 @@ function NoteBox({ r, ctl }: { r: XRow; ctl: Ctl }) {
   const fix = r.state === 'back' && r.kind === 'got' && !ctl.checker && r.deal && mineToFix(r, ctl.me);
   return (
     <div className="mc-nbox">
-      <span className="mc-nh">{note.head}</span>
+      <span className="mc-nh"><SubBits w={[note.head]} /></span>
       {note.body && <p>{note.body}</p>}
       {fix && <button type="button" className="lnk" onClick={() => set({ deal: r.deal!.id })}>เปิดงานเพื่อแก้ไข</button>}
     </div>
