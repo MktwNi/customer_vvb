@@ -103,58 +103,21 @@
 /* what the list shows: a card or a month picked */
 .cf-show{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
-/* the instalment list (desktop) */
+/* the year's table (MonthCheck.tsx, ExpCash.tsx .mc-yt: paycheck.css) */
 .cf-list{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin-top:12px;font-size:var(--fs-body);color:var(--ink)}
-.cf-list col.c-inst{width:136px}.cf-list col.c-amt{width:112px}.cf-list col.c-due{width:146px}.cf-list col.c-rcv{width:128px}.cf-list col.c-st{width:150px}
 .cf-list th,.cf-list td{padding:0 10px;text-align:left;font-weight:400;vertical-align:middle}
 .cf-list thead th{height:40px;font-size:var(--fs-meta);color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
 .cf-list .r{text-align:right}
-.cf-list td.c-due,.cf-list th.c-due{padding-left:26px}
 .cf-list tr.cf-row>*{height:62px;border-top:1px solid var(--divider)}
-.cf-list tr.cf-band+tr.cf-row>*{border-top-color:transparent}
 .cf-list tr.cf-row{cursor:pointer}
 @media (hover:hover){.cf-list tr.cf-row:hover>*{background:var(--tint)}}
-/* a group's head: the Sales Tracker's flat band of colour (.sl-sec), across the whole card, on the table's own columns:
-   its name over the names, its sum over the amounts, its words from the date on. The clear border is the space above
-   it; the first and the last cell carry the colour over the card's padding to its edges. */
-.cf-list tr.cf-band>*{position:relative;padding-top:11px;padding-bottom:11px;vertical-align:baseline;border-top:14px solid transparent;background:var(--group) padding-box}
-.cf-list tr.cf-band>:is(:first-child,:last-child)::before{content:'';position:absolute;top:0;bottom:0;width:var(--card-x);background:var(--group)}
-.cf-list tr.cf-band>:first-child::before{right:100%}
-.cf-list tr.cf-band>:last-child::before{left:100%}
-.cf-bnw{display:flex;align-items:baseline;min-width:0}
-.cf-bc{margin-left:10px;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;font-weight:400}
-.cf-bs{display:block;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cf-bs .bad{color:var(--bad)}
-.cf-bsum{font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.cf-nmw{display:flex;align-items:center;gap:12px;min-width:0}
-.cf-nm{display:flex;flex-direction:column;min-width:0}
-.cf-nm-l{display:flex;align-items:center;gap:8px;min-width:0}
-/* the customer's name: .co-name dense gives its type (also on a phone, under the 16px bands), this rule only
-   its layout */
-.cf-nm-b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;border:0;background:none;padding:0;line-height:inherit;text-align:left;cursor:pointer}
-.cf-nm-s{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.5}
-/* a joint quotation's second line (MonthCheck SubLine): wraps between its parts, each moved down whole; only a
-   part wider than the column itself (the money-out list's narrow one) wraps inside, at its space */
-.cf-nm-s.wrap{white-space:normal}
-.cf-nm-s .cf-nw{display:inline-block;max-width:100%;vertical-align:top}
 .cf-cell{display:flex;flex-direction:column;align-items:flex-start;line-height:1.45;min-width:0}
 .cf-cell small{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .cf-amt{font-weight:500;font-variant-numeric:tabular-nums}
 .cf-mute{color:var(--muted)}
-.chip.cf-tag{flex:none}
 .cf-row .lnk{font-size:var(--fs-sec)}
-.cf-empty{margin-top:12px;border:1px dashed var(--field);border-radius:var(--r-inner);padding:16px 18px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
+.cf-empty{margin-top:16px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
 .cf-empty b{font-weight:500;color:var(--ink)}
-
-/* the instalment list on a phone: the same bands, from one side of the card to the other (name and sum on the rows'
-   own edges), one short card per amount */
-.cf-mband{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:14px calc(-1*var(--card-x)) 0;padding:9px calc(var(--card-x) + 4px);background:var(--group)}
-.cf-mi{display:flex;flex-direction:column;gap:3px;padding:12px 4px;border-bottom:1px solid var(--divider);cursor:pointer}
-.cf-mi:last-child{border-bottom:0}
-.cf-mi-1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.cf-mi-1 .cf-nm-b{flex:1}
-.cf-mi-1 .cf-amt{flex:none}
-.cf-mi-2{font-size:var(--fs-sec);color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 
 /* the CSV dialog */
 .cf-dlg .cf-fl{font-size:var(--fs-sec);color:var(--ink-2);margin-bottom:6px}

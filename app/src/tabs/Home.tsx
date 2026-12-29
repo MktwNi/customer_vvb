@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useState } from 'react';
+import { Bits } from '../components/Bits';
 import { WhatsNewMenu } from '../components/WhatsNewMenu';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
@@ -42,7 +43,9 @@ const byTime = (a: Task, b: Task) => (a.time || '99').localeCompare(b.time || '9
 const byWhen = (a: Task, b: Task) => a.date.localeCompare(b.date) || byTime(a, b);
 /** A card's words, each phrase between spaces kept whole when it fits a line: Thai has no spaces between words, so the browser
  *  otherwise breaks inside a word it doesn't know (เช็ | กอิน). A phrase longer than the line still wraps inside itself. */
-const phrases = (t: string) => t.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="hm-ph">{w}</span></Fragment>);
+const phrase = (t: string) => t.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="hm-ph">{w}</span></Fragment>);
+/** (items with a bar between them: where the line breaks, the bar goes, components/Bits) */
+const phrases = (t: string) => (t.includes(' | ') ? <Bits>{t.split(' | ').map((x, i) => <Fragment key={i}>{phrase(x)}</Fragment>)}</Bits> : phrase(t));
 
 /**
  * หน้าแรก (owner, Nov 2569: "หลัง Login ผมอยากให้ขึ้นมาเป็นหน้าแบบนี้"), above the systems since the owner's pick B (Dec 2569,

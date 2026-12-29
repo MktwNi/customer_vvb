@@ -58,6 +58,7 @@
 .hm-go{flex:none;width:40px;height:40px;box-sizing:border-box;border:2px solid #fff;border-radius:50%;display:grid;place-items:center;transition:background-color .2s ease,color .2s ease,transform .2s ease}
 .hm-go svg{width:18px;height:18px}
 .hm-lv{min-width:0}
+.hm-lv .bits>span>i{color:inherit;opacity:.65}
 .hm-n{font-style:normal;font-size:var(--fs-title);font-weight:500;line-height:1.1;color:#fff;margin-right:8px;font-variant-numeric:tabular-nums}
 .hm-tile:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
 @media (hover:hover){

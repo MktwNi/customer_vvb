@@ -1,4 +1,4 @@
-import { Children, type ReactNode } from 'react';
+import { Children, Fragment, type ReactElement, type ReactNode } from 'react';
 import { Th } from './Th';
 
 /** The items of one line with a bar between them ("ติดต่อประสานงาน | 15 ธ.ค."). Where the line has to break, no bar is left
@@ -20,7 +20,11 @@ export function Bits({ children, className }: { children: ReactNode; className?:
 }
 
 /** Plain texts as such a line, each in whole Thai words (components/Th); a text that holds several items already
- *  ("ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี") is taken apart, what is empty left out. */
-export const SubBits = ({ w }: { w: readonly (string | false | null | undefined)[] }) => (
-  <Bits>{w.flatMap((x) => (x ? x.split(' | ') : [])).filter(Boolean).map((x, i) => <Th key={i}>{x}</Th>)}</Bits>
+ *  ("ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี") is taken apart, what is empty left out. An item already drawn stands as it is. */
+export const SubBits = ({ w }: { w: readonly (ReactElement | string | false | null | undefined)[] }) => (
+  <Bits>
+    {w
+      .flatMap((x): (ReactElement | string)[] => (typeof x === 'string' ? x.split(' | ').filter(Boolean) : x ? [x] : []))
+      .map((x, i) => (typeof x === 'string' ? <Th key={i}>{x}</Th> : <Fragment key={i}>{x}</Fragment>))}
+  </Bits>
 );

@@ -1,4 +1,5 @@
 import { useMemo, useState, type CSSProperties } from 'react';
+import { Bits } from '../components/Bits';
 import { useApp, useEngineVersion } from '../state';
 import { CST, EV_LBL, FEEDS } from '../lib/constants';
 import { TH_M, addMonths, dtTh, fmtN, isoTh, pad, ymTh } from '../lib/format';
@@ -188,7 +189,7 @@ export function Track() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column' }}>
             {ob.nextUp.map((ct) => (
-              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span style={{ color: 'var(--warn)', fontSize: 14, ...tabular }}>{ct.days} วัน</span>} sub={`${ct.cert || '—'} | ${ct.provName}`} right={isoTh(ct.ex)} />
+              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span style={{ color: 'var(--warn)', fontSize: 14, ...tabular }}>{ct.days} วัน</span>} sub={<Bits>{ct.cert || '—'}{ct.provName}</Bits>} right={isoTh(ct.ex)} />
             ))}
             {!ob.soonN && <span className="empty" style={{ padding: '6px 0' }}>ไม่มีรายการที่จะหมดอายุภายใน {W} วัน</span>}
           </div>
@@ -200,7 +201,7 @@ export function Track() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
             {ob.recent.map((ct) => (
-              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span className="t-ok" style={{ fontSize: 13 }}>ใหม่</span>} sub={`${ct.cert || '—'} | ${ct.indName}`} right={isoTh(ct.ap)} />
+              <CertRow key={ct.cid} ct={ct} onOpen={() => open(ct.gid)} badge={<span className="t-ok" style={{ fontSize: 13 }}>ใหม่</span>} sub={<Bits>{ct.cert || '—'}{ct.indName}</Bits>} right={isoTh(ct.ap)} />
             ))}
             {!ob.recentN && <span className="empty" style={{ padding: '6px 0' }}>ไม่มีใบที่อนุมัติใน 30 วันล่าสุด{ob.lastApText ? ` | ${ob.lastApText}` : ''}</span>}
           </div>
@@ -313,7 +314,7 @@ export function Track() {
   );
 }
 
-function CertRow({ ct, onOpen, badge, sub, right }: { ct: Cert; onOpen: () => void; badge: React.ReactNode; sub: string; right: string }) {
+function CertRow({ ct, onOpen, badge, sub, right }: { ct: Cert; onOpen: () => void; badge: React.ReactNode; sub: React.ReactNode; right: string }) {
   return (
     <button onClick={onOpen} className="hv tr-cert" title={ct.org}>
       {badge}

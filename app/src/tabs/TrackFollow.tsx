@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useApp, useEngineVersion } from '../state';
+import { Bits } from '../components/Bits';
 import { Icon } from '../components/icons';
 import { BulkBar, followSel, useSel } from '../components/BulkBar';
 import { TickBox } from '../components/MonthCheck';
@@ -254,7 +255,7 @@ export function FollowList() {
                         <span className="co-name">{r.c.name}</span>
                         <span className="t-sec" title={team && isLocalId(r.c.id) ? 'บริษัทที่ดึงเพิ่มจากเว็บ TGO เก็บเฉพาะเครื่องนี้ เพื่อนร่วมทีมไม่เห็นในรายชื่อ' : undefined}>{followMeta(r.c, prov(r), team)}</span>
                         {/* whether it was contacted, the words and a dot ("ยังไม่ได้ติดต่อ" neutral: the words carry it) */}
-                        <span className="fw-ct"><Status kind={contacts.get(r.c.id)!.last ? 'ok' : 'neutral'}>{followContactWords(contacts.get(r.c.id)!)}</Status></span>
+                        <span className="fw-ct"><Status kind={contacts.get(r.c.id)!.last ? 'ok' : 'neutral'}><Bits>{followContactWords(contacts.get(r.c.id)!).split(' | ')}</Bits></Status></span>
                       </span>
                     </button>
                   </span>
