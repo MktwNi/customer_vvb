@@ -267,6 +267,10 @@ describe('design system guard', () => {
     expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (ONE.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
     expect(ONE.test("<small><Th>{[a, b].join(' | ')}</Th></small>")).toBe(true);
     expect(ONE.test('<Bits>{w.map((x, i) => <Th key={i}>{x}</Th>)}</Bits>')).toBe(false);
+    // so is a small line that names a job's people, who may be long names (a table's one-line cell, csx-tt, ends in "…" instead)
+    const PEOPLE = /<small[^>]*>\{\[[^\n]*\bowners(?:Short|Line)\([^\n]*\.join\(' \| '\)\}<\/small>/;
+    expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (PEOPLE.test(l) && !l.includes('csx-tt') ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
+    expect(PEOPLE.test("<small>{[ownersShort(d), nx.hint].filter(Boolean).join(' | ')}</small>")).toBe(true);
   });
   it('progress is one line in one colour, light to deep, never a row of dashes (owner, 28 Dec 2569)', () => {
     expect(FILES.flatMap(({ rel, src }) => noComments(src).split('\n').flatMap((l, i) => (DASHES.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
