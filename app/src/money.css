@@ -5,9 +5,9 @@
 .mo .k-cs{--k:#0E9184;--k2:#A5DED8;--kp:#CDECE8}
 .mo .k-vv{--k:#CF7C1D;--k2:#F4D2A4;--kp:#F9E4C8}
 .mo .k-tr{--k:#1F5BD8;--k2:#A9C1F6;--kp:#D3E0FB}
-.mo .big .k-cs{--k:#17A999}
-.mo .big .k-vv{--k:#E08A30}
-.mo .big .k-tr{--k:#6795F8}
+.mo .big .k-cs{--k:#35C4B3}
+.mo .big .k-vv{--k:#F2A04F}
+.mo .big .k-tr{--k:#82A8FF}
 .mo-dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--k)}
 
 /* one line in its parts */
@@ -21,18 +21,19 @@
 .mo-line .wait{background:linear-gradient(90deg,#5C8BF2,#1F5BD8)}
 .mo-line .undated{background:linear-gradient(90deg,#C6D5F8,#B3C7F5)}
 
-/* the cards: the big one is as high as two of the others, and dark as it was on the page before (owner, 29 Dec 2569, of Cashflow's
-   blue here: "สีเข้มๆเหมือนก่อนหน้านี้"); the words at the foot of a small one keep their own room */
+/* the cards: the big one is as high as two of the others, and dark as on the page before (owner, 29 Dec 2569, of Cashflow's blue
+   here: "สีเข้มๆเหมือนก่อนหน้านี้"; of two dark grounds they picked the blue one); the words at the foot of a small one keep their
+   own room */
 .mo .cfk-g{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}
-.mo .cfk-c.big{display:flex;flex-direction:column;gap:16px;padding-bottom:26px;background:radial-gradient(120% 130% at 100% 0,#465877,transparent 60%),linear-gradient(140deg,#1E293B,#334155 74%);box-shadow:0 30px 54px -26px rgb(30 41 59/.72)}
+.mo .cfk-c.big{display:flex;flex-direction:column;gap:16px;padding-bottom:26px;background:radial-gradient(120% 130% at 100% 0,#2450B4,transparent 60%),linear-gradient(140deg,#0B1D52,#143891 74%);box-shadow:0 30px 54px -26px rgb(11 29 82/.72)}
 .mo-of{display:grid;gap:14px;margin-top:auto;padding-top:6px}
 .mo-of ul{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
-.mo-of li{min-width:0;padding:12px 14px 13px;border-radius:20px;background:rgb(255 255 255/.09);box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
+.mo-of li{min-width:0;padding:12px 14px 13px;border-radius:20px;background:rgb(255 255 255/.1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.13)}
 .mo-of span{display:flex;align-items:center;gap:7px;font-size:var(--fs-body);line-height:1.5;white-space:nowrap}
 .mo-of b{display:block;font-size:var(--fs-title);font-weight:500;line-height:1.35;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mo-of small{font-size:var(--fs-sec);line-height:1.5;color:rgb(255 255 255/.9)}
 /* (a year with no job yet: the last one that has some) */
-.mo-prev{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding:14px 16px 15px 18px;border-radius:22px;background:rgb(255 255 255/.09);box-shadow:inset 0 0 0 1px rgb(255 255 255/.12);font-size:var(--fs-body);line-height:1.5}
+.mo-prev{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding:14px 16px 15px 18px;border-radius:22px;background:rgb(255 255 255/.1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.13);font-size:var(--fs-body);line-height:1.5}
 .mo-prev p{margin:0}
 .mo-prev button{flex:none;height:44px;padding:0 24px;border:0;border-radius:var(--r-pill);background:#fff;color:var(--link);font:inherit;font-weight:500;cursor:pointer}
 @media (hover:hover){.mo-prev button:hover{background:var(--tint-2)}}
