@@ -48,13 +48,14 @@ const Lines = ({ s, now }: { s: PlanScale; now: boolean }) => <>{s.ticks.map((k)
  */
 export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v: ProjectView; today: string; open: string | null; onOpen?: (wbs: string | null) => void; editor: (t: Task) => ReactNode }) {
   const [who, setWho] = useState<Who>('all');
-  // the form of a task is in sight, also of a row at the foot of the screen; closed from inside, it gives the keyboard back to its row
+  // the form of a task is in sight, also of a row at the foot of the screen; closed from inside, it gives the keyboard back to its row,
+  // or to the filter where that row is not one of the group shown
   const root = useRef<HTMLElement>(null), was = useRef(open);
   useEffect(() => {
     const id = was.current;
     was.current = open;
     if (open) root.current?.querySelector('.pjt-ed')?.scrollIntoView?.({ block: 'nearest' });
-    if (id && !open && !root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>(`[data-wbs="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
+    if (id && !open && !root.current?.contains(document.activeElement)) (root.current?.querySelector<HTMLElement>(`[data-wbs="${CSS.escape(id)}"]`) || root.current?.querySelector<HTMLElement>('.pjt-top [aria-pressed="true"]'))?.focus({ preventScroll: true });
   }, [open]);
   // how much room the time has, for the side the words of a task stand on
   const [room, setRoom] = useState(ROOM);

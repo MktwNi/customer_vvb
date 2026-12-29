@@ -159,7 +159,8 @@
 .pjt-l{width:1px;background:#EDF2F5}
 .pjt-now{left:var(--now)}
 i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
-.pjt-t>b.pjt-now{top:auto;bottom:3px;transform:translateX(-50%);font-size:var(--fs-sec);font-weight:500;line-height:1.4;white-space:nowrap;color:var(--brand)}
+/* (over its line, and never past an end of the time) */
+.pjt-t>b.pjt-now{left:clamp(.9em,var(--now),calc(100% - .9em));top:auto;bottom:3px;transform:translateX(-50%);font-size:var(--fs-sec);font-weight:500;line-height:1.4;white-space:nowrap;color:var(--brand)}
 /* the bars: the plan pale, what is done of it deep inside it; under what took other days than planned a thin one of its plan */
 .pjt-g{--min:22px;--bit:5px}
 .pjt-b{top:50%;height:12px;margin-top:-6px;border-radius:9px}
