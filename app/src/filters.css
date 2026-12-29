@@ -267,6 +267,8 @@
 .seg.own-tabs{flex:none;align-self:stretch;margin:2px 2px 6px}
 .seg.own-tabs>button{flex:1;justify-content:center;height:30px;padding:0 10px;font-size:var(--fs-sec)}
 .own-note{margin:0;padding:8px 12px;font-size:var(--fs-sec);color:var(--muted)}
+.pop-sheet .own-note{padding-inline:0}
+.own-box .fck-l,.own-box .fck-d{line-height:1.4}
 .fck.off{cursor:default;color:var(--muted)}
 .own-n{display:flex;flex-direction:column;min-width:0;line-height:1.35}
 .own-n1,.own-n2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

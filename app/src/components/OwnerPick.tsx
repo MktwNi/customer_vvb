@@ -123,7 +123,7 @@ export function WhoNote({ leave = true }: { leave?: boolean }) {
   const admin = e.can('set.users');
   return (
     <p className="own-note">
-      เลือกได้เฉพาะคนที่มีบัญชี{!admin && ' ผู้ดูแลระบบเพิ่มให้ได้'}
+      เลือกได้เฉพาะคนที่มีบัญชี{!admin && <> <span className="own-w">ผู้ดูแลระบบเพิ่มให้ได้</span></>}
       {admin && leave && <> <button type="button" className="lnk" onClick={() => go('users', { usersSec: 'acc', deal: null })}>เพิ่มบัญชี</button></>}
     </p>
   );
