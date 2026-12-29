@@ -1,5 +1,6 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { scrollTop, useApp, useEngineVersion } from '../state';
+import { SubBits } from '../components/Bits';
 import { Icon } from '../components/icons';
 import { NewProject, wonWaiting } from '../components/ConsultNew';
 import { Ava, TeamPicker } from '../components/ConsultTeam';
@@ -188,7 +189,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
             {templateList().map((t) => (
               <div className="cs-tpl" key={t.id}>
                 <b>{t.title}</b>
-                <small>{t.phases} ช่วง {t.tasks} งาน | {t.flow}</small>
+                <small><SubBits w={[`${t.phases} ช่วง ${t.tasks} งาน`, t.flow]} /></small>
               </div>
             ))}
           </section>

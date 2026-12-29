@@ -1,5 +1,5 @@
 /**
- * The lines of several items that a phone breaks (seen on the pages at 390 px, 29 Dec 2569): each stands in Bits, so no "|"
+ * The lines of several items that a phone breaks, or a narrow column on a desk (seen on the pages, 29 Dec 2569): each stands in Bits, so no "|"
  * is left hanging where a line ends or starts. The layout itself is looked at on the real pages; here, that the line is one.
  */
 import { readFileSync } from 'node:fs';
@@ -8,8 +8,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, type UIState } from '../state';
+import { BizView } from '../tabs/BizView';
+import { Consult } from '../tabs/Consult';
 import { Home } from '../tabs/Home';
 import { Sales } from '../tabs/Sales';
+import { Search } from '../tabs/Search';
 import { Track } from '../tabs/Track';
 import { Requests } from '../tabs/users/Requests';
 import { CompanyDrawer } from './CompanyDrawer';
@@ -46,7 +49,7 @@ afterEach(() => {
 
 function engine() {
   const g = json('gcc.json'), c = json('gcc-certs.json'), e = new GccEngine(), s = emptySales();
-  s.deals.d1 = newDeal({ id: 'd1', client: 'Company A', year: '2569', order: 0, resp: 'ทดสอบ', jobStatus: 'closed', closedDate: '2026-12-01', forecast: 160000, actual: 160000 }, 'ทดสอบ', '2026-11-01T05:00:00.000Z');
+  s.deals.d1 = newDeal({ id: 'd1', client: 'Company A', year: '2569', order: 0, resp: 'ทดสอบ', source: ['Facebook'], jobStatus: 'closed', closedDate: '2026-12-01', forecast: 160000, actual: 160000 }, 'ทดสอบ', '2026-11-01T05:00:00.000Z');
   s.steps['d1/CLOSED DEAL'] = { d: '2026-11-20', n: 'YES' };
   s.exp = { 'd1/x1': { c: 'ค่าแล็บ', amt: 40000, d: '2026-12-01', paid: '2026-12-01', by: 'ทดสอบ', at: '2026-12-01T05:00:00.000Z' } };
   e.base = { asOf: g.asOf, dicts: g.dicts, rows: g.rows, cdicts: c.dicts, certs: c.rows, source: 'file' } as Dataset;
@@ -77,6 +80,18 @@ function lines(node: (e: GccEngine) => ReactNode, ui: Partial<UIState> = {}) {
 }
 
 describe('a line of items on a phone', () => {
+  it('สรุปผู้บริหาร: the latest jobs won, and what each source brought', () => {
+    const l = lines(() => <BizView />, { slYear: '2569' });
+    expect(l).toContain('20 พ.ย. | ไม่ระบุบริการ | 160,000');
+    expect(l).toContain('ปิดได้ 1 จาก 1 งานที่รู้ผล | Forecast 160,000');
+  });
+  it('งานที่ปรึกษา: what a template of a plan holds', () => {
+    const page = (e: GccEngine) => (e.addProject({ name: 'Project A', client: 'Company A', gid: null, deal: '', owner: '', tpl: 'cfo', start: '2026-12-01', budget: 0 }), <Consult />);
+    expect(lines(page, { csPage: 'list' }).filter((x) => /^\d+ ช่วง \d+ งาน \| /.test(x)).length).toBeGreaterThan(0);
+  });
+  it('ค้นหา: the name of the column with two things in it', () => {
+    expect(lines(() => <Search />)).toContain('จังหวัด | อุตสาหกรรม');
+  });
   it('หน้าแรก: the words on the tile of the other system', () => {
     expect(lines(() => <Home />)).toContain('เปิดในแท็บใหม่ | เข้าด้วยบัญชีที่ได้รับเชิญ');
   });

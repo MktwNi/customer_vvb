@@ -42,7 +42,7 @@ const Fig = ({ label, n }: { label: string; n: number }) => (
 );
 
 /** One row of a list: a name that opens something (or plain), what stands at its end, a grey line, and a bar of its share. */
-function Row({ name, title, onOpen, end, bad, sub, bar }: { name: string; title?: string; onOpen?: () => void; end?: ReactNode; bad?: boolean; sub?: string; bar?: string }) {
+function Row({ name, title, onOpen, end, bad, sub, bar }: { name: string; title?: string; onOpen?: () => void; end?: ReactNode; bad?: boolean; sub?: ReactNode; bar?: string }) {
   return (
     <div className="bz-ai">
       <div className="bz-ai-h">
@@ -182,7 +182,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
                         <button type="button" className="ex-name bz-name" title={a.name} onClick={() => onOpen(a.open)}>{shortName(a.name)}</button>
                         <span className={'num t-sec' + (a.late ? ' bz-bad' : '')}>{a.late ? a.lateWord : a.due ? dmTh(a.due) : ''}</span>
                       </div>
-                      <span className="t-sec">{[a.sub, a.jobs > 1 ? `${fmtN(a.jobs)} บริษัท` : '', a.step, a.who].filter(Boolean).join(' | ')}</span>
+                      <span className="t-sec"><Bits>{[a.sub, a.jobs > 1 ? `${fmtN(a.jobs)} บริษัท` : '', a.step, a.who].flatMap((x) => (x || '').split(' | '))}</Bits></span>
                       <ProgressLine p={a.pct} label={a.open.kind === 'run' ? undefined : `ความคืบหน้า ${Math.round(a.pct * 100)}%`} />
                     </div>
                   )) : <span className="t-sec">ไม่มีงานที่กำลังทำ</span>}
@@ -232,7 +232,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           <div className="bz-act-l first">
             {X.sources.slice(0, ROWS).map((s) => (
               <Row key={s.name} name={s.name} end={fmtN(s.n)} bar={share(s.n, max(X.sources, (x) => x.n))}
-                sub={[s.won + s.no ? `ปิดได้ ${fmtN(s.won)} จาก ${fmtN(s.won + s.no)} งานที่รู้ผล` : 'ยังไม่มีงานที่รู้ผล', canMoney && s.fc ? `Forecast\u00a0${baht(s.fc)}` : ''].filter(Boolean).join(' | ')} />
+                sub={<Bits>{[s.won + s.no ? `ปิดได้ ${fmtN(s.won)} จาก ${fmtN(s.won + s.no)} งานที่รู้ผล` : 'ยังไม่มีงานที่รู้ผล', canMoney && s.fc ? `Forecast\u00a0${baht(s.fc)}` : '']}</Bits>} />
             ))}
             {!X.sources.length && <span className="t-sec">ยังไม่ได้ระบุช่องทาง</span>}
             <Rest n={X.sources.length - ROWS} unit="ช่องทาง" />

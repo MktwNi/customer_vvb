@@ -1,4 +1,5 @@
 import { useId, type ReactNode } from 'react';
+import { Bits } from '../components/Bits';
 import type { BizGroup, BizOverview, BizSales, BizWin } from '../lib/bizOverview';
 import type { ExecWeek } from '../lib/execSummary';
 import { NONE } from '../lib/sales';
@@ -107,7 +108,7 @@ function Results({ X, lost, wait, canMoney, face, onOpen }: { X: BizSales; lost:
   const decided = X.won + X.no, noResult = lost - X.no;
   const parts = [['won', 'ปิดได้', X.won], ['no', 'ไม่ได้งาน', lost], ['sell', 'เสนอขาย', X.jobs - X.won - lost - wait], ['wait', ST_WORD.wait, wait]] as const;
   // (the list's own head says that an amount is the money received; a Forecast says so itself)
-  const sub = (w: BizWin) => [w.at && dmTh(w.at), w.svc, canMoney && w.amt ? `${w.fc ? 'Forecast\u00a0' : ''}${baht(w.amt)}` : w.who].filter(Boolean).join(' | ');
+  const sub = (w: BizWin) => <Bits>{[w.at && dmTh(w.at), w.svc, canMoney && w.amt ? `${w.fc ? 'Forecast\u00a0' : ''}${baht(w.amt)}` : w.who]}</Bits>;
   return (
     <section className="card bz-box bz-res" aria-labelledby="bz-b-res">
       <h3 id="bz-b-res">ผลการขาย</h3>
