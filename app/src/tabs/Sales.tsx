@@ -38,7 +38,7 @@ import { cashLensOf, lensSum, yearMoneyLabel } from '../lib/cashUi';
 import { ST_WORD } from '../lib/custStatus';
 import { callDue, countedFc, statusSums, type CallDue } from '../lib/sales';
 import { cutRows, groupCalls, groupKeyOf, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
-import { GroupMeta, GroupMore, GroupName, StatusBoxes, groupWord } from './SalesStatus';
+import { GroupMeta, GroupMore, GroupName, StatusBoxes, groupWord, sumWord } from './SalesStatus';
 import { StatusWord } from '../components/StatusPick';
 // joint quotations (package quotes, item 7): bands and member rows, counted once
 import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, moneySum, type QuoteF } from '../lib/sales';
@@ -960,13 +960,13 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
             return (
               <section key={sec || '-'} className={'sl-mgroup' + (col ? ' closed' : '')} aria-label={groupWord(g)}>
                 <div className="sl-msec">
-                  <div className="sl-msec-bar">
+                  <div className={'sl-msec-bar' + (g.st ? ' apart' : '')}>
                     <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
                     <span className="sl-s-tx">
                       <span className="sl-sec-name"><GroupName g={g} /></span>
                       <GroupMeta g={g} sum={sum} money={money && !cash} />
                     </span>
-                    {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : 'Forecast'} <b>{fmtMoney(sum.fc) || '0'}</b></span>}
+                    {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{fmtMoney(sum.fc) || '0'}</b></span>}
                   </div>
                 </div>
                 {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
@@ -1146,7 +1146,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
             {isNew && <span className="sl-tg">ใหม่</span>}
             {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
             <span className="sl-svc-in"><SvcText d={d} /></span>
-            <span className="sl-sub-last">| {due ? <span className="t-bad">{callWord(due)}</span> : lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
+            <span className="sl-sub-last">| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
           </span>
         </span>
       </th>
@@ -1490,11 +1490,13 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
 function StatusCell({ d, t, due }: { d: Deal; t: DealSteps; due: CallDue | null }) {
   const tk = useTk();
   const sv = statusView(tk.S, d, tk.today, t);
-  // (a date filter on another date takes the column that says who is to be contacted now)
-  const note = due && tk.date && tk.date.basis !== 'contact' ? `${callWord(due)}: ${callWhy(due)}` : undefined;
+  // who is to be contacted now is said in the last contact's column; here where that column is folded away (a narrow
+  // table) or holds the dates a filter is about
+  const here = !!tk.date;
   return (
     <span className="sl-stw2">
-      <StatusWord d={d} ro={tk.ro} t={t} sv={sv} note={note} />
+      <StatusWord d={d} ro={tk.ro} t={t} sv={sv} />
+      {due && <span className={'st urgent cst-due' + (here ? ' on' : '')} title={callWhy(due)}>{callWord(due)}</span>}
       <MissBadge d={d} />
       {sv.ready && !tk.ro && <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>}
     </span>
@@ -1734,7 +1736,7 @@ function CardWhen({ d, lc }: { d: Deal; lc: string }) {
 /** Closed jobs of the year, with the same filters as the table (shown here too, so what is counted is what is listed). */
 function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: SalesFilter; deals: Deal[]; facets: Deal[]; total: number; today: string }) {
   const { engine: e, ui, set } = useApp();
-  const on = narrowed({ ...F, quick: '' }); // the quick views are about open work: not applied here
+  const on = narrowed({ ...F, quick: '', st: undefined }); // the quick views and the statuses are about open work: not applied here
   const date = dateIn(F, today);
   // another date than contacts or closing: the date the filter found, under ปิดเมื่อ
   const extra = date && date.basis !== 'contact' && date.basis !== 'closed' ? date : null;

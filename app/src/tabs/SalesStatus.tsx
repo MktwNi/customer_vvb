@@ -11,6 +11,8 @@ import { Status } from '../components/ui';
 
 /** Said wherever money stands apart from the total. */
 const APART_WORD: Record<'wait' | 'lost', string> = { wait: 'แยกยอดไว้ ไม่นับใน Forecast รวม', lost: 'ไม่นับใน Forecast รวม' };
+/** The word before a group's sum on a phone, where that line has no room. */
+export const sumWord = (g: StGroup) => (g.st === 'wait' ? 'แยกยอดไว้' : g.st === 'lost' ? 'ไม่นับ' : 'Forecast');
 
 /** How many customers each status has and their Forecast: the four that make Forecast รวม in one card, the two that stand
  *  apart in another. A press leaves that status alone in the table, another press brings all back. `base`: the open jobs
@@ -56,7 +58,7 @@ export function GroupMeta({ g, sum, money }: { g: StGroup; sum: { n: number; lat
       <span className="sl-s-n">{fmtN(sum.n)} ราย</span>
       {sum.day > 0 && <span className="sl-s-od" title="ลูกค้า Waiting ที่ถึงวันที่ตั้งไว้ว่าจะติดต่อใหม่แล้ว">ถึงวันติดต่อ {fmtN(sum.day)}</span>}
       {sum.late > 0 && <span className="sl-s-od" title="ไม่ได้ติดต่อเกิน 14 วัน">ค้าง {fmtN(sum.late)}</span>}
-      {sum.noDay > 0 && <span className="sl-s-n" title="กดที่สถานะของลูกค้าเพื่อใส่วันที่จะติดต่อใหม่">ยังไม่ใส่วันติดต่อ {fmtN(sum.noDay)}</span>}
+      {sum.noDay > 0 && <span className="sl-s-n cst-nd" title="กดที่สถานะของลูกค้าเพื่อใส่วันที่จะติดต่อใหม่">ยังไม่ใส่วันติดต่อ {fmtN(sum.noDay)}</span>}
       {sum.rd > 0 && <span className="sl-s-rd" title="งานที่พร้อมปิด">พร้อมปิด {fmtN(sum.rd)}</span>}
       {g.st && money && <span className="cst-note">{APART_WORD[g.st]}</span>}
     </>

@@ -209,6 +209,24 @@ describe('เลิกทำ', () => {
     // once
     expect(e.undoCustStatus(u)).toBe(false);
   });
+  it('a result picked as a status goes back too: the record at CLOSE, and the stage the company had', () => {
+    const e = solo(), c = co(e), a = e.addDeal({ gid: c.id, year: '2569', section: 'TGO' })!.id;
+    e.setStep(a, 'CLOSED DEAL', { d: '2026-12-20', n: 'รอผู้บริหาร' });
+    e.setStage(c.id, 'proposal');
+    const before = steps(e, a);
+    const u = e.pickResult(a, 'lost')!;
+    expect([st(e, a), stepOf(e.sales, a, 'CLOSED DEAL'), e.crm.stages[c.id]]).toEqual(['lost', { d: T, n: 'NO' }, 'lost']);
+    // the same result again is no change
+    expect(e.pickResult(a, 'lost')).toBeNull();
+    expect(e.undoCustStatus(u)).toBe(true);
+    expect([st(e, a), steps(e, a), e.crm.stages[c.id]]).toEqual(['talk', before, 'proposal']);
+    // a company nobody had set a stage for: none again
+    const b = e.addDeal({ gid: co(e).id, year: '2569', section: 'TGO' })!;
+    const w = e.pickResult(b.id, 'won')!;
+    expect([st(e, b.id), e.crm.stages[b.gid!]]).toEqual(['won', 'won']);
+    e.undoCustStatus(w);
+    expect([st(e, b.id), e.crm.stages[b.gid!] || 'none']).toEqual(['new', 'none']);
+  });
   it('never over what somebody changed since', () => {
     const e = solo(), a = job(e);
     const u = e.setCustStatus(a, 'wait', { day: '2027-01-04' })!;

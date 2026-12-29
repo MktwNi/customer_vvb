@@ -1,6 +1,6 @@
 /**
  * A customer's status in the Sales Tracker (owner, 29 Dec 2569: "waiting … คือลูกค้าที่เราคาดว่าจะมีโอกาสซื้อ … อาจจะต้องมี filter
- * หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย"; the look he picked: the boxes over the table). Six words, in the order
+ * หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย"; the look picked: the boxes over the table). Six words, in the order
  * every screen lists them:
  *
  *   ยังไม่เริ่ม | กำลังพูดคุย | เสนอราคาแล้ว | ได้งาน | Waiting | ไม่ได้งาน
@@ -16,6 +16,7 @@
  *
  * Words and the mark's written form only: this file imports nothing (lib/sales.ts builds the rules on top of it).
  */
+import type { StageKey } from './types';
 
 export type CustSt = 'new' | 'talk' | 'quoted' | 'won' | 'wait' | 'lost';
 /** In the order the screens list them. */
@@ -79,5 +80,5 @@ export interface StUndo {
   from: CustSt;
   to: CustSt;
   rec: { k: string; was: { d: string; n: string } | null; now: { d: string; n: string } | null }[];
-  stage?: { gid: number; was: 'won' | 'lost'; now: 'contacted' | 'interested' | 'proposal' };
+  stage?: { gid: number; was: StageKey; now: StageKey };
 }

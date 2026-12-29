@@ -1,7 +1,7 @@
 import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { useApp } from '../state';
 import { isoTh, todayISO } from '../lib/format';
-import { DEAL_STAGE, NO_WAIT_DAY, closeReady, custStatus, dealMoney, fmtMoney, jointRole, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
+import { NO_WAIT_DAY, closeReady, custStatus, dealMoney, fmtMoney, jointRole, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
 import { ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type CustSt } from '../lib/custStatus';
 import { afterPick, moveSays, pickSays, pickWrites, waitChips } from '../lib/statusPick';
 import { jobName, statusView, waitDay, type StatusView } from '../lib/salesUi';
@@ -32,8 +32,8 @@ function sideOf(sv: StatusView, w: WaitView | null, today: string, card: boolean
 
 /** The status in words, pressed to change it. Plain words for an account that may not edit the job (`ro`), for a closed
  *  job, and for a company in a joint quotation (its status is the quotation's, changed there). `card`: a pill with its
- *  second line under it; `note`: more for its title. */
-export function StatusWord({ d, ro, card = false, t, sv: known, note }: { d: Deal; ro: boolean; card?: boolean; t?: DealSteps; sv?: StatusView; note?: string }) {
+ *  second line under it. */
+export function StatusWord({ d, ro, card = false, t, sv: known }: { d: Deal; ro: boolean; card?: boolean; t?: DealSteps; sv?: StatusView }) {
   const { engine: e } = useApp();
   const S = e.sales, today = todayISO();
   const btn = useRef<HTMLButtonElement>(null);
@@ -42,7 +42,7 @@ export function StatusWord({ d, ro, card = false, t, sv: known, note }: { d: Dea
   // (a closed job reads as its card does: "ปิดงาน" when nobody wrote how it ended)
   const word = d.jobStatus === 'closed' ? sv.word : ST_WORD[sv.st];
   const can = !ro && d.jobStatus === 'open' && jointRole(S, d) !== 'member';
-  const tip = [word, sv.sub, w?.why, note, can && 'กดเพื่อเปลี่ยนสถานะ'].filter(Boolean).join(' | ');
+  const tip = [word, sv.sub, w?.why, can && 'กดเพื่อเปลี่ยนสถานะ'].filter(Boolean).join(' | ');
   const small = side && <small className={side.bad ? 'bad' : undefined}>{side.text}</small>;
   const inner = <><Status kind={sv.kind}>{word}</Status>{card ? can && <Chevron size={13} /> : small}</>;
   const main = can ? (
@@ -70,6 +70,9 @@ export function StatusWord({ d, ro, card = false, t, sv: known, note }: { d: Dea
   );
 }
 
+/** Every status on the page that can be pressed, in order. */
+const words = () => [...document.querySelectorAll<HTMLElement>('[data-cst]')];
+
 /** The five statuses, what Waiting needs, and what the pick does: a popover on the word, a sheet on a phone. */
 function StatusPick({ d, anchor, onClose }: { d: Deal; anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
   const { engine: e } = useApp();
@@ -89,23 +92,24 @@ function StatusPick({ d, anchor, onClose }: { d: Deal; anchor: RefObject<HTMLEle
     ev.preventDefault();
     if (!to || !rec.length || lack) return;
     onClose();
+    // (the words of the table in their order: a row that moves to another group leaves its place to the next one)
+    const at = words().indexOf(anchor.current!);
     // (accounting asked first when the change touches money it has checked: a result taken back, or given)
     askPay(e, { d, after: afterPick(e.sales, d.id, rec), kind: 'edit', title: 'เปลี่ยนสถานะเป็น ' + ST_WORD[to], verb: 'บันทึก', run: () => {
-      if (to === 'won' || to === 'lost') {
-        const was = closeReady(e.sales, d, today);
-        e.setStep(d.id, DEAL_STAGE, { d: today, n: to === 'won' ? 'YES' : 'NO' });
-        // (then what a result asks for in its place: the plan, what is missing, or closing the job)
-        acts.say(`${name} เป็น ${ST_WORD[to]} แล้ว`);
-        acts.afterResult(d, was);
-      } else if (to !== 'new') {
-        const u = e.setCustStatus(d.id, to, { day, why });
-        if (!u) return;
-        const again = to === 'wait' ? waitDay(day, today) : '';
-        acts.say(from === to ? `บันทึกวันติดต่อใหม่ของ ${name} แล้ว | ${again}` : [`${name} เป็น ${ST_WORD[to]} แล้ว`, again && 'ติดต่อใหม่ ' + again].filter(Boolean).join(' | '), { ms: 9000, acts: [{ label: 'เลิกทำ', act: 'stUndo', st: u }] });
-      }
-      // the row may have moved to another group, and its word with it: the keyboard stays on that word
+      const again = to === 'wait' ? waitDay(day, today) : '';
+      const said = from === to ? `บันทึกวันติดต่อใหม่ของ ${name} แล้ว | ${again}` : [`${name} เป็น ${ST_WORD[to]} แล้ว`, again && 'ติดต่อใหม่ ' + again].filter(Boolean).join(' | ');
+      const result = to === 'won' || to === 'lost', was = closeReady(e.sales, d, today);
+      const u = result ? e.pickResult(d.id, to) : to === 'new' ? null : e.setCustStatus(d.id, to, { day, why });
+      if (!u) return;
+      acts.say(said, { ms: 9000 });
+      // (then what a result asks for in its place: the plan, what is missing, or closing the job)
+      if (result) acts.afterResult(d, was);
+      acts.more({ label: 'เลิกทำ', act: 'stUndo', st: u });
+      // the keyboard stays where it was: on this word, or on the one that took its place
       requestAnimationFrame(() => {
-        if (document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-cst="${CSS.escape(d.id)}"]`)?.focus({ preventScroll: true });
+        if (document.activeElement !== document.body) return;
+        const all = words(), here = anchor.current?.isConnected ? anchor.current : all[at] || all[all.length - 1];
+        here?.focus({ preventScroll: true });
       });
     } });
   };

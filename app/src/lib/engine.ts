@@ -4199,6 +4199,18 @@ export class GccEngine {
     this.saveSales();
     return u;
   }
+  /** ได้งาน or ไม่ได้งาน picked as a status: the result, saved as its own buttons save it (setStep at CLOSE). Returns what it
+   *  wrote, for "เลิกทำ"; null when nothing changed. */
+  pickResult(id: string, to: 'won' | 'lost'): StUndo | null {
+    const S = this.sales, d = S.deals[id], today = todayISO();
+    if (!d || !this.canDeal('edit.deal', d)) return null;
+    const gid = d.gid, stage = () => (gid == null ? 'none' : this.crm.stages[gid] || 'none');
+    const from = custStatus(S, d, today), was = this.stepAt(id, DEAL_STAGE), at = stage();
+    this.setStep(id, DEAL_STAGE, { d: today, n: to === 'won' ? 'YES' : 'NO' });
+    const now = this.stepAt(id, DEAL_STAGE);
+    if (sameStep(was, now)) return null;
+    return { id, from, to, rec: [{ k: DEAL_STAGE, was, now }], ...(gid != null && stage() !== at ? { stage: { gid, was: at, now: stage() } } : {}) };
+  }
   /** Take a status pick back (its message's "เลิกทำ"): every record as it was before, unless somebody has changed one of
    *  them since (false: nothing is touched). */
   undoCustStatus(u: StUndo): boolean {
