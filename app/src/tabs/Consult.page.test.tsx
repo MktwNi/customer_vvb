@@ -13,6 +13,7 @@ import { Consult } from './Consult';
 import { CAP_IDS, type CapId, type CapSet } from '../lib/caps';
 import { BUILTIN_TPL, makeProject, projectView, recToProject, setTeamTemplates, type ProjRec, type TaskProg } from '../lib/consult';
 import { GccEngine } from '../lib/engine';
+import { planScale } from '../lib/projPage';
 import { emptySales, newDeal, type Deal, type PayLine, type SalesState } from '../lib/sales';
 import { memoryStore } from '../lib/storage';
 import type { Session } from '../lib/teamSync';
@@ -112,13 +113,31 @@ describe('the head', () => {
 });
 
 describe('the big card', () => {
-  it('how far the project has come, against its plan, and its days', () => {
-    const h = words(big(page(MID)));
-    expect(h).toMatch(/^ความคืบหน้า 23 % เสร็จ 5 จาก 25 งาน \| ช้ากว่าแผน \d+% เหลืออีก 172 วัน 5 ต\.ค\. 2569 ถึง 19 มิ\.ย\. 2570 /);
+  it('the whole work, real and planned (owner, 29 Dec 2569: "ผู้บริหารต้องการเห็นเป็นผลงานรวม actual plan"), and its days', () => {
+    expect(words(big(page(MID)))).toMatch(/^ผลงานรวม จริง 23 % แผนถึงวันนี้ 26 % ช้ากว่าแผน 3% \| เสร็จ 5 จาก 25 งาน เหลืออีก 172 วัน 5 ต\.ค\. 2569 ถึง 19 มิ\.ย\. 2570 /);
+    expect(words(big(page()))).toMatch(/^ผลงานรวม จริง 22 % แผนถึงวันนี้ 22 % ตามแผน \| เสร็จ 5 จาก 25 งาน /);
+  });
+  it('both by the month: the plan to its end, the work up to today, each stretch with its figures on pointing', () => {
+    const w = part(big(page(MID)), /<div class="pj-w[ "][\s\S]*?<\/div><\/div>/);
+    expect(w).toMatch(/^<div class="pj-w many" aria-hidden="true">/); // (the figures beside it say the same of today)
+    expect([/<path class="p" d="M0 100C/.test(w), /<path class="r" d="M0 100C/.test(w), /<path class="a" d="M0 100C[^"]*V100H0Z"/.test(w)]).toEqual([true, true, true]);
+    const tips = [...w.matchAll(/title="([^"]*)"/g)].map((m) => m[1].replace(/\u00a0/g, ' '));
+    expect(tips.slice(0, 5)).toEqual(['สิ้นวันที่ 31 ต.ค. | จริง 16% | แผน 16%', 'สิ้นวันที่ 30 พ.ย. | จริง 21% | แผน 21%', 'วันนี้ | จริง 23% | แผน 26%', 'สิ้นวันที่ 31 ธ.ค. | แผน 26%', 'สิ้นวันที่ 31 ม.ค. 70 | แผน 27%']);
+    expect(tips.at(-1)).toBe('สิ้นวันที่ 30 มิ.ย. 70 | แผน 100%');
+    expect(w).toContain('>วันนี้</b>');
+    expect(words(part(w, /<div class="pj-w-x">[\s\S]*/))).toBe('ต.ค. พ.ย. ธ.ค. ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย.');
+  });
+  it('not begun: the plan alone; done: no today on it any more', () => {
+    const none = big(page({ r: { start: '2027-02-02' } })), done = big(page({ r: { start: '2025-10-06' } }));
+    expect(none).toMatch(/<path class="p"/);
+    expect(none).not.toMatch(/<path class="[ar]"|วันนี้<\/b>/);
+    expect(done).toMatch(/<path class="r"/);
+    expect(done).not.toContain('วันนี้</b>');
+    expect(words(done)).toMatch(/^ผลงานรวม จริง 100 % แผนถึงวันนี้ 100 % เสร็จ 25 จาก 25 งาน เสร็จครบทุกงาน /);
   });
   it('its phases are the stops of one line: done, under way with how far, to come', () => {
     expect(stops(page(MID))).toEqual([
-      'done: เตรียมการและสำรวจข้อมูล เสร็จแล้ว', 'now: บันทึกผล คำนวณ ทำรายงาน 21% | ถึง 4 เม.ย. 70', 'todo: รับการทวนสอบ เริ่ม 5 เม.ย. 70', 'todo: เอกสารและลงทะเบียน เริ่ม 29 เม.ย. 70', 'todo end: อบก. พิจารณารับรอง เริ่ม 15 พ.ค. 70',
+      'done: เตรียมการและสำรวจข้อมูล เสร็จแล้ว', 'now: บันทึกผล คำนวณ ทำรายงาน จริง 21% | แผน 31% | ถึง 4 เม.ย. 70', 'todo: รับการทวนสอบ เริ่ม 5 เม.ย. 70', 'todo: เอกสารและลงทะเบียน เริ่ม 29 เม.ย. 70', 'todo end: อบก. พิจารณารับรอง เริ่ม 15 พ.ค. 70',
     ]);
   });
   it('more than seven of them stand on two lines, each line ending where its last phase does', () => {
@@ -186,20 +205,27 @@ describe('the white cards', () => {
 });
 
 describe('แผนโครงการ', () => {
-  it('a list to read: each phase with how far it is, each task with who does it, its % and its days', () => {
+  it('a list to read: each phase real and planned, each task with who does it, the same two figures and its days', () => {
     const h = page(MID), all = rows(h);
     expect(all).toHaveLength(25);
-    expect([...h.matchAll(/<h3[^>]*>([\s\S]*?)<\/h3><span class="pjt-p"[^>]*>(\d+%)/g)].map((m) => `${words(m[1])} ${m[2]}`)).toEqual(['1. เตรียมการและสำรวจข้อมูล 100%', '2. บันทึกผล คำนวณ ทำรายงาน 21%', '3. รับการทวนสอบ 0%', '4. เอกสารและลงทะเบียน 0%', '5. อบก. พิจารณารับรอง 0%']);
+    expect([...h.matchAll(/<h3[^>]*>[\s\S]*?<\/h3>(?:<span class="pjt-[pq]"[\s\S]*?<\/span>){2}/g)].map((m) => words(m[0]))).toEqual(['1. เตรียมการและสำรวจข้อมูล จริง 100% แผน 100%', '2. บันทึกผล คำนวณ ทำรายงาน จริง 21% แผน 31%', '3. รับการทวนสอบ จริง 0% แผน 0%', '4. เอกสารและลงทะเบียน จริง 0% แผน 0%', '5. อบก. พิจารณารับรอง จริง 0% แผน 0%']);
     expect(all.slice(4, 8).map((r) => `${r.cls}: ${r.says}`)).toEqual([
-      'done ed: 2.1 อบรมการบันทึกข้อมูล ผ่านโปรแกรม Global Carbon Tech ผู้บริหาร 100% 1 พ.ย.',
-      'going ed: 2.2 บันทึกข้อมูลกิจกรรมก่อเกิดก๊าซเรือนกระจก (ม.ค. ถึง ธ.ค. 69) ลูกค้า 30% 2 พ.ย. ถึง 11 มี.ค. ช้ากว่าแผน 15%',
-      'late ed: 2.3 ตรวจสอบการบันทึกข้อมูลครั้งสุดท้าย สมชาย 40% 14 ถึง 18 ธ.ค. เลยกำหนด 11 วัน',
-      'todo ed: 2.4 จัดทำบัญชีก๊าซเรือนกระจก (Verification Sheet) สมชาย 0% 25 ถึง 26 มี.ค.',
+      'done ed: 2.1 อบรมการบันทึกข้อมูล ผ่านโปรแกรม Global Carbon Tech ผู้บริหาร 100% 100% 1 พ.ย.',
+      'going ed: 2.2 บันทึกข้อมูลกิจกรรมก่อเกิดก๊าซเรือนกระจก (ม.ค. ถึง ธ.ค. 69) ลูกค้า 30% 45% 2 พ.ย. ถึง 11 มี.ค. ช้ากว่าแผน 15%',
+      'late ed: 2.3 ตรวจสอบการบันทึกข้อมูลครั้งสุดท้าย สมชาย 40% 100% 14 ถึง 18 ธ.ค. เลยกำหนด 11 วัน',
+      'todo ed: 2.4 จัดทำบัญชีก๊าซเรือนกระจก (Verification Sheet) สมชาย 25 ถึง 26 มี.ค.', // (nothing to compare before its days)
     ]);
     // a figure someone put stands in the darkest ink, the plan's own is quieter
     expect(all.filter((r) => r.html.includes('class="pjt-p put"')).map((r) => r.says.slice(0, 3))).toEqual(['2.1', '2.2', '2.3']);
     // no legend to learn first: no line of words over it that explains its colours
     expect(h).not.toMatch(/แถบสีคือ|cs-legend/);
+  });
+  it('each phase over the time: the days worked on it, and under them those of its plan', () => {
+    const heads = [...page(MID).matchAll(/<h3[\s\S]*?(?=<div class="pjt-r )/g)].map((m) => [...m[0].matchAll(/<i class="(pjt-sp[^"]*)" style="left:([\d.]+)%;width:([\d.]+)%"/g)].map((x) => ({ cls: x[1], from: +x[2], to: +x[2] + +x[3] })));
+    expect(heads.map((x) => x.map((i) => i.cls))).toEqual([['pjt-sp did', 'pjt-sp'], ['pjt-sp did', 'pjt-sp'], ['pjt-sp'], ['pjt-sp'], ['pjt-sp']]);
+    const [did, plan] = heads[1], s = planScale(recToProject(rec(), {}, TODAY).phases, TODAY);
+    expect(did.to).toBeCloseTo(s.at(TODAY) + 100 / s.days); // (still at it)
+    expect(plan.to).toBeGreaterThan(did.to);
   });
   it('only what is late is in another colour', () => {
     const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -230,14 +256,14 @@ describe('แผนโครงการ', () => {
   it('a table to who hears it: rows and cells, the drawing left out', () => {
     const h = page(MID);
     expect(h).toMatch(/role="table" aria-labelledby="cs-plan-t"/);
-    expect((h.match(/role="columnheader"/g) || []).length).toBe(4);
+    expect((h.match(/role="columnheader"/g) || []).length).toBe(5);
     expect([...h.matchAll(/<span class="pjt-t"([^>]*)>/g)].every((m) => m[1].includes('aria-hidden="true"'))).toBe(true);
   });
   it('the form of the task that is open stands right under its row', () => {
     const p = recToProject(rec(), {}, TODAY), v = projectView(p, TODAY);
     const h = renderToStaticMarkup(<ProjPlan p={p} v={v} today={TODAY} open="2.3" onOpen={() => {}} editor={(t) => <b>form of {t.wbs}</b>} />).replace(/<!-- -->/g, '');
     expect((h.match(/aria-expanded="true"/g) || []).length).toBe(1);
-    expect(h).toMatch(/class="pjt-r todo ed open"[\s\S]*?data-wbs="2\.3"[\s\S]*?<div class="pjt-ed" role="row"><div role="cell" aria-colspan="4"><b>form of 2\.3<\/b><\/div><\/div><div class="pjt-r todo ed"[\s\S]*?data-wbs="2\.4"/);
+    expect(h).toMatch(/class="pjt-r todo ed open"[\s\S]*?data-wbs="2\.3"[\s\S]*?<div class="pjt-ed" role="row"><div role="cell" aria-colspan="5"><b>form of 2\.3<\/b><\/div><\/div><div class="pjt-r todo ed"[\s\S]*?data-wbs="2\.4"/);
     expect((h.match(/form of/g) || []).length).toBe(1);
   });
 });

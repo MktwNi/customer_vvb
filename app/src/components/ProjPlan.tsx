@@ -2,7 +2,7 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNo
 import { Segmented } from './ui';
 import { Th } from './Th';
 import { ownerOf, type OwnerGroup, type Phase, type Project, type ProjectView, type Task } from '../lib/consult';
-import { planMark, planScale, type PlanMark, type PlanScale } from '../lib/projPage';
+import { planMark, planNow, planOf, planScale, workDays, type PlanMark, type PlanScale } from '../lib/projPage';
 
 type Who = 'all' | 'gcc' | 'client' | 'ext';
 const WHO: { v: Who; label: string }[] = [{ v: 'all', label: 'ทั้งหมด' }, { v: 'gcc', label: 'ทีม GCC' }, { v: 'client', label: 'ลูกค้า' }, { v: 'ext', label: 'ผู้ทวนสอบและ อบก.' }];
@@ -56,7 +56,9 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
           <div className="pjt-r pjt-hd" role="row">
             <span className="pjt-n" role="columnheader">งาน</span>
             <span className="pjt-o" role="columnheader">ผู้รับผิดชอบ</span>
-            <span className="pjt-p" role="columnheader">คืบหน้า</span>
+            {/* (said over the figures of each phase, so read out here only) */}
+            <span className="pjt-p" role="columnheader"><span className="sr-only">จริง</span></span>
+            <span className="pjt-q" role="columnheader"><span className="sr-only">แผน</span></span>
             <span className="pjt-w" role="columnheader"><span className="sr-only">วันที่</span></span>
             <span className="pjt-t" aria-hidden="true">
               {s.ticks.map((k) => k.label && <span key={k.at} style={{ left: `${k.at}%` }}>{k.year && <small>{k.year}</small>}{k.label}</span>)}
@@ -71,16 +73,18 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
 }
 
 function PhaseRows({ ph, ts, v, s, today, hold, now, open, onOpen, editor }: { ph: Phase; ts: Task[]; v: ProjectView; s: PlanScale; today: string; hold: boolean; now: boolean; open: string | null; onOpen?: (wbs: string | null) => void; editor: (t: Task) => ReactNode }) {
-  const pv = v.phases.find((x) => x.no === ph.no)!, ms = ts.map((t) => planMark(t, s, today, hold)), from = s.at(pv.from);
+  const pv = v.phases.find((x) => x.no === ph.no)!, ms = ts.map((t) => planMark(t, s, today, hold)), did = workDays(ph.tasks, today);
+  const line = (a: string, b: string) => ({ left: `${s.at(a)}%`, width: `${s.at(b) + 100 / s.days - s.at(a)}%` });
   return (
     <div className="pjt-ph" role="rowgroup">
       <div className="pjt-r pjt-h" role="row">
         <h3 role="rowheader" title={ph.name === ph.short ? undefined : ph.name}>{ph.no}. <Th>{ph.short}</Th></h3>
-        <span className="pjt-p" role="cell">{pct(pv.pct)}</span>
-        <span className="pjt-t" aria-hidden="true"><Lines s={s} now={now} /><i className="pjt-sp" style={css({ left: `${from}%`, width: `${s.at(pv.to) + 100 / s.days - from}%`, '--p': pv.pct })} /></span>
+        <span className="pjt-p" role="cell"><small>จริง</small> {pct(pv.pct)}</span>
+        <span className="pjt-q" role="cell"><small>แผน</small> {pct(planOf(ph.tasks, today))}</span>
+        <span className="pjt-t" aria-hidden="true"><Lines s={s} now={now} />{did && <i className="pjt-sp did" style={line(did.from, did.to)} />}<i className="pjt-sp" style={line(pv.from, pv.to)} /></span>
       </div>
       {ts.map((t, i) => {
-        const m = ms[i], is = open === t.wbs, end = m.left + m.width;
+        const m = ms[i], is = open === t.wbs, end = m.left + m.width, due = planNow(t, today), told = due > 0 || t.pr > 0; // (nothing to compare before its days)
         return (
           <Fragment key={t.wbs}>
             <div className={`pjt-r ${m.state}${onOpen ? ' ed' : ''}${is ? ' open' : ''}`} role="row" title={onOpen ? undefined : m.tip}>
@@ -89,16 +93,17 @@ function PhaseRows({ ph, ts, v, s, today, hold, now, open, onOpen, editor }: { p
                 {onOpen ? <button type="button" data-wbs={t.wbs} title={m.tip} aria-expanded={is} onClick={() => onOpen(is ? null : t.wbs)}><Th>{t.name}</Th></button> : <span><Th>{t.name}</Th></span>}
               </span>
               <span className="pjt-o" role="cell">{ownerOf(t.owner).name}</span>
-              <span className={'pjt-p' + (t.prSet ? ' put' : '')} role="cell">{pct(t.pr)}</span>
+              <span className={'pjt-p' + (t.prSet ? ' put' : '')} role="cell">{told && pct(t.pr)}</span>
+              <span className="pjt-q" role="cell">{told && pct(due)}</span>
               <span className={`pjt-w ${m.side}${m.dot ? ' dot' : ''}`} role="cell" style={css({ '--l': `${m.dot ? m.into : m.left}%`, '--r': `${m.dot ? m.into : end}%` })}><span>{m.when}{m.say && <b>{m.say}</b>}</span></span>
               <span className="pjt-t" aria-hidden="true">
                 <Lines s={s} now={now} />
                 <Flow prev={ms[i - 1]} m={m} next={ms[i + 1]} />
                 {m.plan && <i className="pjt-pl" style={{ left: `${m.plan.left}%`, width: `${m.plan.width}%` }} />}
-                <i className={'pjt-m' + (m.dot ? ' dot' : '')} style={css({ left: `${m.left + m.width / 2}%`, ...(m.dot ? {} : { width: `${m.width}%` }), '--p': m.pr })} />
+                <i className={'pjt-m' + (m.dot ? ' dot' : '')} style={css({ left: `${m.left + m.width / 2}%`, ...(m.dot ? {} : { width: `${m.width}%` }), '--p': m.fill })} />
               </span>
             </div>
-            {is && <div className="pjt-ed" role="row"><div role="cell" aria-colspan={4}>{editor(t)}</div></div>}
+            {is && <div className="pjt-ed" role="row"><div role="cell" aria-colspan={5}>{editor(t)}</div></div>}
           </Fragment>
         );
       })}

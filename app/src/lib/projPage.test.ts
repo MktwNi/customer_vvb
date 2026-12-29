@@ -118,6 +118,15 @@ describe('a task on the plan', () => {
     expect(going.left + going.width).toBeCloseTo(YEAR.at('2026-12-30'));
     expect(going.tip).toContain('จริง 26 ต.ค. ถึง 29 ธ.ค. (ยังไม่เสร็จ)');
   });
+  it('is deep over the days that are over, pale over those still to come', () => {
+    expect(mark(task('2026-10-05', '2026-10-09')).fill).toBe(1);
+    expect(mark(task('2027-02-01', '2027-04-30')).fill).toBe(0);
+    // on its plan's days: up to today, whatever share of the work someone put
+    const m = mark(task('2026-12-01', '2027-02-28', { pr: 0.1, prSet: true }));
+    expect(m.left + m.width * m.fill).toBeCloseTo(YEAR.at('2026-12-30'));
+    // on its real days, which end today
+    expect(mark(task('2026-10-19', '2027-01-29', { aStart: '2026-10-26', pr: 0.55, prSet: true })).fill).toBe(1);
+  });
   it('says what is late, and what is behind its plan by a figure someone put; nothing of a task that is done or to come', () => {
     expect(mark(task('2026-12-14', '2026-12-18', { pr: 0.4, prSet: true }))).toMatchObject({ state: 'late', say: 'เลยกำหนด 11 วัน' });
     expect(mark(task('2026-10-19', '2027-01-29', { pr: 0.55, prSet: true }))).toMatchObject({ state: 'going', say: 'ช้ากว่าแผน 15%' });
@@ -147,6 +156,71 @@ describe('a task on the plan', () => {
     expect(m.when).toBe('15 พ.ย. 71 ถึง 13 ม.ค. 72');
     expect(m.tip).toContain('แผน 15 พ.ย. 71 ถึง 13 ม.ค. 72');
     expect(mark(task('2027-02-01', '2027-02-02')).when).toBe('1 ถึง 2 ก.พ.');
+  });
+});
+
+describe('the work of the whole project, planned and real', () => {
+  const read = (p: Project) => { const s = P.planScale(p.phases, TODAY); return { s, w: P.workLines(p, s, TODAY), v: projectView(p, TODAY) }; };
+  const rises = (l: [number, number][]) => l.every(([x, y], i) => !i || (x > l[i - 1][0] && y >= l[i - 1][1]));
+  it('as planned from nothing to all of it, as done up to today: both through the figures the page says', () => {
+    const p = project('2026-10-05', { 1.3: { pr: 0 }, 1.4: { pr: 0 } }), { s, w, v } = read(p), now = s.at(TODAY) + 100 / s.days;
+    expect(w.plan[0]).toEqual([0, 0]);
+    expect(w.plan.at(-1)).toEqual([100, 100]);
+    expect(w.plan.find(([x]) => Math.abs(x - now) < 1e-6)![1]).toBeCloseTo(planProgress(p, TODAY) * 100);
+    expect(w.real[0]).toEqual([0, 0]);
+    expect(w.real.at(-1)![0]).toBeCloseTo(now);
+    expect(w.real.at(-1)![1]).toBeCloseTo(v.progress * 100);
+    expect(rises(w.plan) && rises(w.real)).toBe(true);
+    // a point at the end of each month, and today
+    expect(w.plan).toHaveLength(s.ticks.length + 2);
+  });
+  it('a task counts over the days it really took; on its plan where nobody said otherwise', () => {
+    const t = task('2026-10-01', '2026-10-31', { aStart: '2026-11-01', aEnd: '2026-11-30', pr: 1, prSet: true }), by = (d: string) => P.doneBy(t, d, TODAY);
+    expect(['2026-10-31', '2026-11-15', '2026-11-30', TODAY].map(by)).toEqual([0, 0.5, 1, 1]);
+    expect(P.doneBy(task('2026-10-01', '2026-10-10'), '2026-10-05', TODAY)).toBe(0.5);
+    expect(P.doneBy(task('2027-02-01', '2027-02-10'), TODAY, TODAY)).toBe(0);
+    // a figure put without its days: from the plan's first day; to today while the work goes on, to the plan's last day once it is done
+    expect(P.doneBy(task('2026-12-20', '2026-12-24', { pr: 0.4, prSet: true }), '2026-12-24', TODAY)).toBeCloseTo(0.2);
+    expect(P.doneBy(task('2026-12-20', '2026-12-24', { pr: 1, prSet: true }), '2026-12-24', TODAY)).toBe(1);
+    // nothing done, and done before its days came: nothing until today
+    expect(P.doneBy(task('2026-12-01', '2026-12-10', { pr: 0, prSet: true }), '2026-12-20', TODAY)).toBe(0);
+    expect([P.doneBy(task('2027-02-01', '2027-02-10', { pr: 1, prSet: true }), '2026-12-20', TODAY), P.doneBy(task('2027-02-01', '2027-02-10', { pr: 1, prSet: true }), TODAY, TODAY)]).toEqual([0, 1]);
+  });
+  it('one not begun has no line of work done; one whose plan is over ends with what is done', () => {
+    expect(read(project('2027-01-26')).w.real).toEqual([]);
+    const { w, v } = read(project('2026-01-05', { 5.4: { pr: 0.5 } }));
+    expect(w.real.at(-1)).toEqual([100, v.progress * 100]);
+    expect(read(project('2025-10-06')).w.real.at(-1)).toEqual([100, 100]);
+  });
+  it('a soft line through its points, which never leaves the room between two of them', () => {
+    const pts: [number, number][] = [[0, 0], [10, 16], [20, 17], [30, 17], [40, 80], [100, 100]], d = P.risePath(pts), n = d.match(/-?[\d.]+/g)!.map(Number);
+    expect(d).toMatch(/^M0 100C/);
+    expect((d.match(/C/g) || []).length).toBe(5);
+    pts.slice(1).forEach(([x, y], i) => {
+      const [x1, y1, x2, y2, x3, y3] = n.slice(2 + i * 6, 8 + i * 6), [x0, y0] = pts[i];
+      expect([x3, y3]).toEqual([x, 100 - y]);
+      for (const k of [y1, y2]) (expect(100 - k).toBeGreaterThanOrEqual(y0 - 1e-6), expect(100 - k).toBeLessThanOrEqual(y + 1e-6));
+      for (const k of [x1, x2]) (expect(k).toBeGreaterThanOrEqual(x0), expect(k).toBeLessThanOrEqual(x));
+    });
+    expect([P.risePath([[0, 0]]), P.risePath([])]).toEqual(['', '']);
+  });
+  it('is one line with the plan while the work is on it, also in a plan of years named by the half', () => {
+    const long = plan(...Array.from({ length: 24 }, (_, i) => { const d = `${2026 + Math.floor(i / 8)}-${String((i % 8) + 1).padStart(2, '0')}-05`; return task(d, d); }));
+    for (const p of [project('2026-10-05'), project('2026-01-26'), { ...project('2026-10-05'), phases: long }]) {
+      const { w } = read(p);
+      expect(P.risePath(w.plan).startsWith(P.risePath(w.real, w.next)), String(p.phases.length)).toBe(true);
+    }
+    // behind it, the line of the work ends below the other and goes no further than today
+    const { w } = read(project('2026-10-05', { 1.3: { pr: 0 } }));
+    expect(P.risePath(w.real, w.next).match(/C/g)).toHaveLength(w.real.length - 1);
+  });
+  it('a phase: what its plan says for today, and the days worked on it', () => {
+    const p = project('2026-10-05', { 2.1: { pr: 1, aStart: '2026-10-20', aEnd: '2026-10-21' }, 2.2: { pr: 0.3 } }), [one, two, three] = p.phases;
+    expect(P.planOf(one.tasks, TODAY)).toBe(1);
+    expect(P.planOf(two.tasks, TODAY)).toBeCloseTo(two.tasks.reduce((n, t) => n + planPct(t, TODAY), 0) / two.tasks.length);
+    expect(P.workDays(two.tasks, TODAY)).toEqual({ from: '2026-10-20', to: TODAY });
+    expect(P.workDays(one.tasks, TODAY)!.to < '2026-11-30').toBe(true);
+    expect(P.workDays(three.tasks, TODAY)).toBeNull();
   });
 });
 
