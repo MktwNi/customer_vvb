@@ -22,7 +22,7 @@ import {
   HOW_TH, PLAN_FIELDS, PLAN_MAX, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, paidDocs, planLines, planStart, stepOf, targetForStage, toPay,
   type CashLine, type CashSum, type Deal, type DealDoc, type DealLog, type DocKind, type PayLine, type PlanInput, type SalesFilter, type SalesState,
 } from './sales';
-import { HAND, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
+import { HAND, dayPut, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
 import { sameName } from './caps';
 import { isOwner } from './owners';
 import { svcText } from './jobs';
@@ -608,7 +608,7 @@ export function instOf(r: ChkRow, s?: SalesState): { text: string; sub: string }
 }
 
 /** History rows that change a received line (not the checks themselves). */
-const CHANGE_RE = /^(รับชำระ |ยกเลิกการรับ |ถือว่ารับครบ |แนบ|แก้ไขเอกสาร|ลบเอกสาร|เปลี่ยนไฟล์เอกสาร|แก้แผนชำระ|ตั้งแผนชำระ|ลบแผนชำระ|อัปเดต PAY)/;
+const CHANGE_RE = /^(รับชำระ |แก้วันรับ |ยกเลิกการรับ |ถือว่ารับครบ |แนบ|แก้ไขเอกสาร|ลบเอกสาร|เปลี่ยนไฟล์เอกสาร|แก้แผนชำระ|ตั้งแผนชำระ|ลบแผนชำระ|อัปเดต PAY)/;
 /** The newest history row of the deal after the check that changed money: who and when, for the note. */
 export function changedBy(s: SalesState, r: ChkRow, logs = logsByDeal(s)): DealLog | null {
   if (!r.rec) return null;
@@ -782,6 +782,13 @@ export const previewOf = {
   unpay: (s: SalesState, id: string, stage: string, of?: string): SalesState => {
     const l = s.pays[`${id}/${stage}`];
     return withLine(s, id, stage, l && lineBack(l, paidDocs(s, id, stage), NOBODY, of));
+  },
+  /** the day of one payment there put right (engine.setPaidDay) */
+  day: (s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState => {
+    const n = dayPut(s.pays[`${id}/${stage}`] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, of, d, NOBODY);
+    if (!n) return s;
+    const at = withLine(s, id, stage, n.line), k = `${id}/${n.doc?.id}`;
+    return { ...at, docs: n.doc ? { ...s.docs, [k]: n.doc } : s.docs, steps: n.step ? { ...s.steps, [`${id}/${stage}`]: n.step } : s.steps };
   },
   /**
    * a plan saved (engine.setPlan, the same rules): each listed stage takes its plan fields; on a deal's

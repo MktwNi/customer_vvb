@@ -4,9 +4,9 @@
  * installment, or an amount recorded by hand.
  */
 import { describe, expect, it } from 'vitest';
-import { editParts, handParts, handsNow, partsEdit, withHands } from './receipts';
+import { dayPut, editParts, handParts, handsNow, partsEdit, withHands } from './receipts';
 import {
-  basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, paidNote, planOf, receivedIn, receivedOf, toPay,
+  basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, paidDocs, paidNote, planOf, receivedIn, receivedOf, stepOf, toPay,
   type DealDoc, type HandPart, type PayLine, type SalesState,
 } from './sales';
 
@@ -77,6 +77,12 @@ describe('several payments: each on the day it came in', () => {
     // whichever was attached first: the step is the one's that filled it in
     const t = mk({ steps: { PAY1: ['2026-10-05', 'ใบเสร็จ | 60,000 บาท'] }, docs: [{ ...docs[0], auto: undefined }, { ...docs[1], auto: { stage: 'PAY1', n: 'ใบเสร็จ | 60,000 บาท', d: '2026-10-05' } }], pays: { PAY1: { amt: 100000 } } });
     expect(got(t)).toEqual([['2026-09-28', 40000], ['2026-10-05', 60000]]);
+  });
+  it('two that each filled the step in (one by an account that may not write there, or two people at once): the date is that of the one whose note stands there', () => {
+    const auto = (n: string, d: string) => ({ auto: { stage: 'PAY1', n, d } });
+    const docs = [{ id: 'a', amount: 40000, docDate: '2026-09-28', ...auto('ใบเสร็จ | 40,000 บาท', '2026-09-28') }, { id: 'b', amount: 60000, docDate: '2026-10-05', ...auto('ใบเสร็จ | 60,000 บาท', '2026-10-05') }];
+    expect(got(mk({ steps: { PAY1: ['2026-10-05', 'ใบเสร็จ | 60,000 บาท'] }, docs, pays: { PAY1: { amt: 100000 } } }))).toEqual([['2026-09-28', 40000], ['2026-10-05', 60000]]);
+    expect(got(mk({ steps: { PAY1: ['2026-09-29', 'ใบเสร็จ | 40,000 บาท'] }, docs, pays: { PAY1: { amt: 100000 } } }))).toEqual([['2026-09-29', 40000], ['2026-10-05', 60000]]);
   });
   it('a step with a note of one’s own: its date is the first receipt’s, as it was before the second came', () => {
     const a = { id: 'a', amount: 40000, docDate: '2026-09-28' }, b = { id: 'b', amount: 60000, docDate: '2026-10-05' };
@@ -308,6 +314,59 @@ describe('one more amount beside documents that took the place of the first (han
     const alone = paid(HANDED, [], ['2026-09-30', 'รับชำระแล้ว 40,000 บาท']);
     expect(handsNow(alone.l, [], alone.st, 'PAY1', TODAY)).toEqual(handParts(alone.l));
     expect(handsNow(L(), top.ds, top.st, 'PAY1', TODAY)).toEqual([]);
+  });
+});
+
+describe('the day of one payment put right (dayPut)', () => {
+  /** What is written, and the payments after it. */
+  const put = (s: SalesState, of: string, d: string) => {
+    const n = dayPut(s.pays['x/PAY1'] || null, paidDocs(s, 'x', 'PAY1'), stepOf(s, 'x', 'PAY1'), 'PAY1', TODAY, of, d, { at: '2026-10-20T03:00:00.000Z', by: 'ฝน' });
+    if (!n) return null;
+    if (n.line) s.pays['x/PAY1'] = n.line;
+    if (n.doc) s.docs['x/' + n.doc.id] = n.doc;
+    if (n.step) s.steps['x/PAY1'] = n.step;
+    return { wrote: Object.keys(n), days: days(s) };
+  };
+  const two = (a: Partial<DealDoc> = {}) => mk({
+    steps: { PAY1: ['2026-10-02', 'ใบเสร็จ'] },
+    docs: [{ id: 'a', amount: 40, docDate: '2026-10-02', ...a }, { id: 'b', amount: 60, docDate: '2026-10-09' }],
+    pays: { PAY1: { amt: 103, full: true, fullAt: 100 } },
+  });
+  it('a receipt that counts on its own day: that day', () => {
+    const s = two();
+    expect(put(s, 'b', '2026-10-07')).toEqual({ wrote: ['doc'], days: [['2026-10-02', 40, 'a'], ['2026-10-07', 60, 'b']] });
+    expect(s.docs['x/b']).toMatchObject({ docDate: '2026-10-07', amount: 60 });
+  });
+  it('the receipt whose day is the step’s date: both, and the step’s note stays', () => {
+    const s = two({ auto: { stage: 'PAY1', n: 'ใบเสร็จ', d: '2026-10-02' } });
+    expect(put(s, 'a', '2026-09-30')).toEqual({ wrote: ['doc', 'step'], days: [['2026-09-30', 40, 'a'], ['2026-10-09', 60, 'b']] });
+    expect(s.steps['x/PAY1']).toEqual({ d: '2026-09-30', n: 'ใบเสร็จ' });
+    expect(s.docs['x/a'].auto).toEqual({ stage: 'PAY1', n: 'ใบเสร็จ', d: '2026-09-30' });
+    // the only one of an installment paid in part
+    const one = mk({ steps: { PAY1: ['2026-10-02', 'ใบเสร็จ'] }, docs: [{ id: 'a', amount: 40, docDate: '2026-10-02' }], pays: { PAY1: { amt: 100 } } });
+    expect(put(one, 'a', '2026-09-30')).toEqual({ wrote: ['doc', 'step'], days: [['2026-09-30', 40, 'a']] });
+  });
+  it('money by hand, its receipt attached since or not: the day recorded, by whoever puts it right; the receipt keeps the day printed on it', () => {
+    const s = mk({
+      docs: [{ id: 'a', amount: 60, docDate: '2026-10-08' }],
+      pays: { PAY1: { amt: 100, rcv: '2026-10-05', got: 40, add: true, parts: [{ id: 'h', d: '2026-09-30', amt: 40, how: 'transfer', at: '', by: 'หมิว' }, { id: 'b', d: '2026-10-05', amt: 60, how: 'cheque', at: '', by: 'ปลา', doc: 'a' }] } },
+    });
+    expect(put(s, 'b', '2026-10-04')).toEqual({ wrote: ['line'], days: [['2026-09-30', 40, 'by hand'], ['2026-10-04', 60, 'a']] });
+    expect(s.docs['x/a'].docDate).toBe('2026-10-08');
+    expect(s.pays['x/PAY1'].parts![1]).toEqual({ id: 'b', d: '2026-10-04', amt: 60, how: 'cheque', at: '2026-10-20T03:00:00.000Z', by: 'ฝน', doc: 'a' });
+    expect(put(s, 'h', '2026-10-06')).toEqual({ wrote: ['line'], days: [['2026-10-04', 60, 'a'], ['2026-10-06', 40, 'by hand']] });
+  });
+  it('counted complete stays so', () => {
+    const s = two();
+    put(s, 'b', '2026-10-07');
+    expect(line(s)).toMatchObject({ status: 'paid', full: true });
+    const h = mk({ pays: { PAY1: { amt: 103, rcv: '2026-10-02', got: 100, full: true, fullAt: 100 } } });
+    expect(put(h, 'h', '2026-10-01')).toEqual({ wrote: ['line'], days: [['2026-10-01', 100, 'by hand']] });
+    expect(line(h)).toMatchObject({ status: 'paid', full: true });
+  });
+  it('one that is gone: nothing', () => {
+    expect(put(two(), 'gone', '2026-10-07')).toBeNull();
+    expect(put(two(), 'h', '2026-10-07')).toBeNull();
   });
 });
 

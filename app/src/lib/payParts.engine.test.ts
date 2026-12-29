@@ -254,6 +254,102 @@ describe('the receipt of one of several attached later', () => {
   });
 });
 
+describe('one of two receipts at an installment goes', () => {
+  const later = () => vi.setSystemTime(Date.now() + 1000);
+  const two = async () => {
+    const d = won(A), a = await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-10-02'));
+    later();
+    return { d, a, b: await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-09')) };
+  };
+  it('deleted, or no longer counted: the other stays on its own day, not on the day of the one that went', async () => {
+    const x = await two();
+    A.deleteDoc(x.d.id, x.a.id);
+    expect(days(A, x.d)).toEqual([['2026-10-09', 60000, 'doc']]);
+    expect(step(A, x.d)).toEqual({ d: '2026-10-09', n: 'ใบเสร็จ / ใบกำกับภาษี · 60,000 บาท' });
+    const y = await two();
+    A.updateDoc(y.d.id, y.a.id, { target: 'none' });
+    expect(days(A, y.d)).toEqual([['2026-10-09', 60000, 'doc']]);
+    const z = await two();
+    A.deleteDoc(z.d.id, z.b.id);
+    expect(days(A, z.d)).toEqual([['2026-10-02', 40000, 'doc']]);
+  });
+  it('where the step has a note of one’s own: the others stay on their days all the same', async () => {
+    const own = (d: Deal, day: string) => A.setStep(d.id, 'PAY1', { d: day, n: 'ลูกค้าโอนแล้ว' });
+    const x = await two();
+    own(x.d, '2026-10-02');
+    A.deleteDoc(x.d.id, x.a.id);
+    expect(days(A, x.d)).toEqual([['2026-10-09', 60000, 'doc']]);
+    expect(step(A, x.d).n).toBe('ลูกค้าโอนแล้ว');
+    const y = await two();
+    own(y.d, '2026-10-02');
+    A.updateDoc(y.d.id, y.a.id, { target: 'none' });
+    expect(days(A, y.d)).toEqual([['2026-10-09', 60000, 'doc']]);
+    const z = await two();
+    own(z.d, '2026-10-02');
+    later();
+    await A.attachDoc(z.d.id, pdf('a2.pdf'), receipt(41000, '2026-10-03', { replace: z.a.id }));
+    expect(days(A, z.d)).toEqual([['2026-10-03', 41000, 'doc'], ['2026-10-09', 60000, 'doc']]);
+    // money by hand that goes, a receipt beside it
+    const h = won(A);
+    A.markPaid(h.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+    own(h, '2026-09-30');
+    await A.attachDoc(h.id, pdf('b.pdf'), receipt(60000, '2026-10-09', { addHand: true }));
+    A.unmarkPaid(h.id, 'PAY1', 'h');
+    expect(days(A, h)).toEqual([['2026-10-09', 60000, 'doc']]);
+    await settle(A, B);
+    for (const d of [x.d, y.d, z.d, h]) expect(days(B, d)).toEqual(days(A, d));
+  });
+  it('replaced by a corrected one: the day stays, as with one receipt alone', async () => {
+    const { d, a } = await two();
+    A.setStep(d.id, 'PAY1', { d: '2026-10-01', n: step(A, d).n }); // the day put right by a person
+    await A.attachDoc(d.id, pdf('a2.pdf'), receipt(41000, '2026-10-02', { replace: a.id }));
+    expect(days(A, d)).toEqual([['2026-10-01', 41000, 'doc'], ['2026-10-09', 60000, 'doc']]);
+  });
+});
+
+describe('the day of a payment that has its document, put right (setPaidDay)', () => {
+  const two = async () => {
+    const d = won(A);
+    return { d, a: await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-10-02')), b: await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-09')) };
+  };
+  it('of two receipts: that one’s, whichever of them dated the step; the other stays; a teammate sees the same', async () => {
+    const { d, a, b } = await two(), note = step(A, d).n;
+    expect(A.setPaidDay(d.id, 'PAY1', b.id, '2026-10-07')).toBe(true);
+    expect(days(A, d)).toEqual([['2026-10-02', 40000, 'doc'], ['2026-10-07', 60000, 'doc']]);
+    expect(step(A, d)).toEqual({ d: '2026-10-02', n: note });
+    expect(A.setPaidDay(d.id, 'PAY1', a.id, '2026-09-30')).toBe(true);
+    expect(days(A, d)).toEqual([['2026-09-30', 40000, 'doc'], ['2026-10-07', 60000, 'doc']]);
+    expect(step(A, d)).toEqual({ d: '2026-09-30', n: note });
+    expect(history(A, d)).toContainEqual(['แก้วันรับ PAY1', '60,000 บาท · จาก 9 ต.ค. 2569 เป็น 7 ต.ค. 2569']);
+    await settle(A, B);
+    expect(days(B, d)).toEqual(days(A, d));
+    // the first receipt deleted later: the other still counts on the day put right
+    B.deleteDoc(d.id, a.id);
+    expect(days(B, d)).toEqual([['2026-10-07', 60000, 'doc']]);
+  });
+  it('of money recorded by hand whose receipt came later: the day recorded; the receipt keeps the day printed on it', async () => {
+    const d = twice(A), p2 = second(A, d);
+    const x = await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-06', { hand: [p2] }));
+    expect(A.setPaidDay(d.id, 'PAY1', p2, '2026-10-04')).toBe(true);
+    expect(days(A, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-04', 60000, 'doc']]);
+    expect(A.sales.docs[`${d.id}/${x.id}`].docDate).toBe('2026-10-06');
+    expect(handParts(pay(A, d))[1]).toMatchObject({ id: p2, amt: 60000, how: 'cheque', doc: x.id });
+  });
+  it('counted complete stays so: the money is the same', async () => {
+    const { d, b } = await two();
+    A.updatePayLine(d.id, 'PAY1', { amt: 103000 });
+    A.setPayFull(d.id, 'PAY1', true);
+    A.setPaidDay(d.id, 'PAY1', b.id, '2026-10-08');
+    expect(line(A, d)).toMatchObject({ status: 'paid', full: true, got: 100000 });
+  });
+  it('a payment that is gone, or a day still to come: nothing is written', async () => {
+    const { d, b } = await two(), was = structuredClone(A.sales.docs[`${d.id}/${b.id}`]);
+    expect(A.setPaidDay(d.id, 'PAY1', 'gone', '2026-10-07')).toBe(false);
+    expect(A.setPaidDay(d.id, 'PAY1', b.id, '2026-10-21')).toBe(false);
+    expect(A.sales.docs[`${d.id}/${b.id}`]).toEqual(was);
+  });
+});
+
 describe('"เลิกทำ" (undoPays)', () => {
   it('puts the amounts back one by one as they were', () => {
     const d = twice(A), before = { PAY1: structuredClone(pay(A, d)) }, p2 = second(A, d);

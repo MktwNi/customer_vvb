@@ -43,12 +43,12 @@ export const openParts = (l: PayLine | null, docs: DealDoc[]): HandPart[] => (ha
 
 /**
  * The document whose day the step's date is, of several payments at one PAY step: the one that filled the step in
- * (DealDoc.auto). With none, the first attached, whose day the step's date was before the others came; but not where that date
- * is the day of money recorded by hand beside it. Where documents took the place of the money recorded by hand, the one of its
- * amount.
+ * (DealDoc.auto; of two that meant to, the one whose note stands there). With none, the first attached, whose day the step's
+ * date was before the others came; but not where that date is the day of money recorded by hand beside it. Where documents took
+ * the place of the money recorded by hand, the one of its amount.
  */
 function dated(docs: DealDoc[], st: DealStep, stage: string, l: PayLine | null): DealDoc | null {
-  const filled = docs.find((x) => x.auto?.stage === stage);
+  const auto = docs.filter((x) => x.auto?.stage === stage), filled = auto.find((x) => x.auto!.n === st.n) || auto[0];
   if (filled || !l?.rcv) return filled || docs[0] || null;
   const ps = handParts(l), free = docs.filter((x) => !ps.some((z) => z.doc === x.id));
   if (handCounts(l, docs)) return st.n.startsWith(HAND_NOTE) || ps.some((x) => x.d === st.d) ? null : free[0] || null;
@@ -160,6 +160,20 @@ export function lineRecv(l: PayLine, docs: DealDoc[], st: DealStep, stage: strin
 export function lineBack(l: PayLine, docs: DealDoc[], by: Pick<HandPart, 'at' | 'by'>, of?: string): PayLine | null {
   const ps = handParts(l), rest = of === undefined ? [] : ps.filter((x) => x.id !== of);
   return of !== undefined && rest.length === ps.length ? null : withHands({ ...l, full: false, fullAt: null, ...by }, rest, (z) => docs.some((x) => x.id === z), l.add);
+}
+
+/**
+ * What puts the day of one payment right (`of`: its id): of money recorded by hand, also when its receipt came since, the
+ * line, on whose list that day is; else its document's own day, and the step's date too where the document counts on that
+ * (docDay). Null when the payment is gone.
+ */
+export function dayPut(l: PayLine | null, docs: DealDoc[], st: DealStep, stage: string, today: string, of: string, d: string, by: Pick<HandPart, 'at' | 'by'>): { line?: PayLine; doc?: DealDoc; step?: DealStep } | null {
+  const r = receiptsOf(l, docs, st, stage, today).find((x) => x.id === of), p = handParts(l).find((x) => x.id === of);
+  if (!r) return null;
+  if (l && p) return { line: lineRecv(l, docs, st, stage, today, { date: d, amount: p.amt, how: p.how, of }, by, '')! };
+  const x = r.doc!, doc: DealDoc = { ...x, docDate: d, ...(x.auto?.stage === stage ? { auto: { ...x.auto, d } } : {}) };
+  const counts = docDay(doc, docs.map((z) => (z === x ? doc : z)), st, stage, l, today);
+  return { doc, ...(counts === d ? {} : { step: { ...st, d } }) };
 }
 
 /** Of the amounts by hand `ps`, what a document showing `figs` (its amount first) is the receipt of: the one of such an amount,

@@ -1098,6 +1098,11 @@ describe('an installment paid on several days: a line for each day, checked by i
       expect(asked(previewOf.pay(s, 'w', 'PAY1', { date: '2026-10-08', amount: 1000, of: MORE }, T))).toEqual([]);
       expect(asked(previewOf.unpay(s, 'w', 'PAY1', 'h'))).toEqual(['2026-09-30 gone']);
       expect(asked(previewOf.unpay(s, 'w', 'PAY1'))).toEqual(['2026-09-30 gone', '2026-10-05 gone']);
+      // only its day put right
+      expect(asked(previewOf.day(s, 'w', 'PAY1', 'p2', '2026-10-04', T))).toEqual(['2026-10-05 changed']);
+      expect(asked(previewOf.day(s, 'w', 'PAY1', 'gone', '2026-10-04', T))).toEqual([]);
+      const x = two({ doc: { docDate: '2026-10-05', docNo: 'RC-1' } }), X = checked(got(x));
+      expect(guardHits(got(x, X), {}, { after: got(previewOf.day(x, 'w', 'PAY1', 'r1', '2026-10-03', T), X) }).map((h) => `${h.r.date} ${h.gone}`)).toEqual(['2026-10-05 false']);
       // one more beside a receipt that counts alone: nothing of it moves
       const r = two({ hand: { rcv: '', got: null, add: false }, step: ['2026-10-05', '-'] }), R = checked(got(r));
       expect(guardHits(got(r, R), {}, { after: got(previewOf.pay(r, 'w', 'PAY1', { date: '2026-10-08', amount: 1000, of: MORE }, T), R) })).toEqual([]);

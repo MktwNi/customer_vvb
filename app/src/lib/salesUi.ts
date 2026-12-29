@@ -340,14 +340,15 @@ export function diffText(P: Pick<PlanView, 'base' | 'diff'>) {
   return !P.diff ? 'เท่ากับ Forecast' : P.diff < 0 ? `น้อยกว่า Forecast ${fmtMoney(-P.diff)}` : `มากกว่า Forecast ${fmtMoney(P.diff)}`;
 }
 /** An installment's status: the word (a tinted chip for เลยกำหนด / ถึงกำหนด, else a dot + word) and the
- *  line under it ("รับ 19 ต.ค. | RC-2569-118", "รับเกินแผน 35,500", "78,000 จาก 80,250", "ครบกำหนด 11 ต.ค.", …). */
-export function lineStatusView(l: LineView, today: string): { kind: StatusKind | 'muted'; word: string; chip: boolean; sub: string } {
+ *  line under it ("รับ 19 ต.ค. | RC-2569-118", "รับเกินแผน 35,500", "78,000 จาก 80,250", "ครบกำหนด 11 ต.ค.", …). `listed`:
+ *  its payments stand under it (lib/planPays), so their days and papers are not said twice. */
+export function lineStatusView(l: LineView, today: string, listed = false): { kind: StatusKind | 'muted'; word: string; chip: boolean; sub: string } {
   const by = (kind: StatusKind | 'muted', word: string, sub: string, chip = false) => ({ kind, word, chip, sub });
   switch (l.status) {
     case 'paid':
       return by('ok', PAY_STATUS_TH.paid, [
-        rcvWords(l, dmTh) && 'รับ ' + rcvWords(l, dmTh),
-        l.doc ? 'จากเอกสาร ' + (l.doc.docNo || KIND_TH[l.doc.kind]) + (l.hand ? ' และบันทึกเอง' : '') : 'บันทึกเอง',
+        !listed && rcvWords(l, dmTh) && 'รับ ' + rcvWords(l, dmTh),
+        listed ? '' : l.doc ? 'จากเอกสาร ' + (l.doc.docNo || KIND_TH[l.doc.kind]) + (l.hand ? ' และบันทึกเอง' : '') : 'บันทึกเอง',
         l.got < l.amt ? fmtMoney(l.got) + ' (ถือว่าครบ)' : '',
         overPlan(l) ? 'รับเกินแผน ' + fmtMoney(overPlan(l)) : '',
       ].filter(Boolean).join(' | '));
