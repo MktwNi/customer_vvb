@@ -4,9 +4,10 @@
  * installment, or an amount recorded by hand.
  */
 import { describe, expect, it } from 'vitest';
+import { editParts, handParts, handsNow, partsEdit, withHands } from './receipts';
 import {
-  basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, planOf, receivedIn, receivedOf,
-  type DealDoc, type PayLine, type SalesState,
+  basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, paidNote, planOf, receivedIn, receivedOf, toPay,
+  type DealDoc, type HandPart, type PayLine, type SalesState,
 } from './sales';
 
 const TODAY = '2026-10-20';
@@ -171,5 +172,169 @@ describe('the filters and lists that read the same days', () => {
     }
     const ls = jointCashLines(s, [s.deals.m1], TODAY, true).filter((l) => l.kind === 'got');
     expect(ls.map((l) => [l.date, l.amt])).toEqual([['2026-09-30', 10000], ['2026-10-05', 15000]]);
+  });
+});
+
+const P = (id: string, d: string, amt: number, x: Partial<HandPart> = {}): HandPart => ({ id, d, amt, how: 'transfer', at: d + 'T03:00:00.000Z', by: 'หมิว', ...x });
+/** An installment of 100,000 paid by hand twice: 40,000 on 30 Sep and 60,000 on 5 Oct. */
+const TWO: Partial<PayLine> = { amt: 100000, due: '2026-09-30', rcv: '2026-10-05', got: 100000, parts: [P('h', '2026-09-30', 40000), P('p2', '2026-10-05', 60000, { how: 'cheque' })] };
+const NOTE: Record<string, [string, string]> = { PAY1: ['2026-10-05', 'รับชำระแล้ว 100,000 บาท'] };
+
+describe('money recorded by hand on several days (PayLine.parts)', () => {
+  it('each amount counts on its own day', () => {
+    const s = mk({ steps: NOTE, pays: { PAY1: TWO } });
+    expect(days(s)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+    expect(line(s).receipts.map((r) => r.id)).toEqual(['h', 'p2']);
+    expect(line(s)).toMatchObject({ got: 100000, hand: true, handGot: 100000, status: 'paid', left: 0, rcvDate: '2026-10-05' });
+    expect(got(s)).toEqual([['2026-09-30', 40000], ['2026-10-05', 60000]]);
+    expect(dealMoney(s, s.deals.x)).toMatchObject({ actual: 100000, hand: 100000 });
+    expect(receivedIn(s, [s.deals.x], { from: '2026-09-01', to: '2026-09-30' }, TODAY)).toBe(40000);
+  });
+  it('the receipt of one of them (HandPart.doc): that payment counts by the document, on the day it was recorded', () => {
+    const doc = { id: 'a', amount: 40000, docDate: '2026-10-08', at: '2026-10-08T03:00:00.000Z' };
+    const s = mk({ steps: NOTE, docs: [doc], pays: { PAY1: { ...TWO, got: 60000, add: true, parts: [{ ...TWO.parts![0], doc: 'a' }, TWO.parts![1]] } } });
+    expect(days(s)).toEqual([['2026-09-30', 40000, 'a'], ['2026-10-05', 60000, 'by hand']]);
+    expect(line(s).receipts.map((r) => r.id)).toEqual(['h', 'p2']);
+    expect(line(s)).toMatchObject({ got: 100000, hand: true, handGot: 60000 });
+    expect(dealMoney(s, s.deals.x)).toMatchObject({ actual: 100000, hand: 60000, acDocs: 1 });
+    // the figure of the receipt is the one that counts
+    s.docs['x/a'].amount = 38800;
+    expect(days(s)).toEqual([['2026-09-30', 38800, 'a'], ['2026-10-05', 60000, 'by hand']]);
+    // the receipt deleted, or no longer counted: the money recorded by hand counts again
+    s.docs['x/a'].target = 'none';
+    expect(days(s)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+    delete s.docs['x/a'];
+    expect(line(s)).toMatchObject({ got: 100000, handGot: 100000 });
+    expect(dealMoney(s, s.deals.x)).toMatchObject({ actual: 100000, hand: 100000 });
+  });
+  it('every one with its receipt: nothing by hand is left', () => {
+    const docs = [{ id: 'a', amount: 40000, docDate: '2026-09-30' }, { id: 'b', amount: 60000, docDate: '2026-10-06' }];
+    const s = mk({ steps: NOTE, docs, pays: { PAY1: { ...TWO, got: 0, add: true, parts: [{ ...TWO.parts![0], doc: 'a' }, { ...TWO.parts![1], doc: 'b' }] } } });
+    expect(days(s)).toEqual([['2026-09-30', 40000, 'a'], ['2026-10-05', 60000, 'b']]);
+    expect(line(s)).toMatchObject({ got: 100000, hand: false, handGot: 0 });
+    expect(dealMoney(s, s.deals.x)).toMatchObject({ actual: 100000, hand: 0 });
+  });
+  it('one receipt for both: its amount over their days, each as far as it goes, the last taking what is over', () => {
+    const tied = (amount: number) => mk({ steps: NOTE, docs: [{ id: 'a', amount, docDate: '2026-10-06' }], pays: { PAY1: { ...TWO, got: 0, add: true, parts: TWO.parts!.map((x) => ({ ...x, doc: 'a' })) } } });
+    expect(days(tied(100000))).toEqual([['2026-09-30', 40000, 'a'], ['2026-10-05', 60000, 'a']]);
+    expect(got(tied(100000))).toEqual([['2026-09-30', 40000], ['2026-10-05', 60000]]);
+    expect(days(tied(97000))).toEqual([['2026-09-30', 40000, 'a'], ['2026-10-05', 57000, 'a']]);
+    expect(days(tied(103000))).toEqual([['2026-09-30', 40000, 'a'], ['2026-10-05', 63000, 'a']]);
+    expect(days(tied(35000))).toEqual([['2026-09-30', 35000, 'a']]);
+    expect(line(tied(97000))).toMatchObject({ got: 97000, hand: false, handGot: 0 });
+  });
+  it('beside another receipt: the step’s date is that of the money by hand, the receipt counts on its own', () => {
+    const s = mk({ steps: { PAY1: ['2026-09-30', 'โอนเข้ากสิกร'] }, docs: [{ id: 'a', amount: 5000, docDate: '2026-10-08' }], pays: { PAY1: { ...TWO, amt: 105000, add: true } } });
+    expect(days(s)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand'], ['2026-10-08', 5000, 'a']]);
+  });
+  it('a receipt a page of an older build attached in their place (not kept on top): it alone counts', () => {
+    const s = mk({ steps: NOTE, docs: [{ id: 'a', amount: 100000, docDate: '2026-10-08' }], pays: { PAY1: TWO } });
+    expect(days(s)).toEqual([['2026-10-05', 100000, 'a']]);
+    expect(line(s)).toMatchObject({ got: 100000, hand: false, handGot: 0 });
+  });
+  it('a line an older build has written over since: what it says itself counts, not the amounts it did not know', () => {
+    const old = (p: Partial<PayLine>) => days(mk({ steps: NOTE, pays: { PAY1: { ...TWO, ...p } } }));
+    expect(old({ got: 90000 })).toEqual([['2026-10-05', 90000, 'by hand']]);
+    expect(old({ rcv: '2026-10-01' })).toEqual([['2026-10-01', 100000, 'by hand']]);
+    expect(old({ rcv: '', got: null })).toEqual([]);
+  });
+  it('to the satang', () => {
+    const s = mk({ steps: NOTE, pays: { PAY1: { amt: 100.3, rcv: '2026-10-05', got: 100.3, parts: [P('h', '2026-09-30', 0.1), P('p2', '2026-10-01', 0.2), P('p3', '2026-10-05', 100)] } } });
+    expect(line(s)).toMatchObject({ got: 100.3, handGot: 100.3, status: 'paid' });
+    expect(got(s)).toEqual([['2026-09-30', 0.1], ['2026-10-01', 0.2], ['2026-10-05', 100]]);
+  });
+  it('the note of the step tells all that was recorded by hand, also what has its receipt since', () => {
+    expect(paidNote(L(TWO))).toBe('รับชำระแล้ว 100,000 บาท'); // (paid in two ways: neither is named)
+    expect(paidNote(L({ ...TWO, got: 60000, parts: [{ ...TWO.parts![0], doc: 'a' }, { ...TWO.parts![1], how: 'transfer' }] }))).toBe('รับชำระแล้ว 100,000 บาท · โอน'); // (saved texts keep the dot)
+    expect(paidNote(L({ amt: 100, how: 'cash' }))).toBe('รับชำระแล้ว 100 บาท · เงินสด');
+  });
+});
+
+describe('PayLine.parts as stored', () => {
+  it('kept as they are; what cannot be read is left out', () => {
+    const p = toPay({ ...L(TWO), parts: [...TWO.parts!, null, { id: '', d: '2026-10-01', amt: 5 }, { id: 'x', d: 'เมื่อวาน', amt: 5 }, { id: 'y', d: '2026-10-01', amt: 'ห้า' }, { id: 'z', d: '2026-10-01', amt: -5 }, { ...TWO.parts![1], amt: 1 }] })!;
+    expect(p.parts).toEqual(TWO.parts);
+    expect(toPay({ ...L(TWO), parts: [{ ...TWO.parts![0], doc: 'a', how: 'gold', more: 1 }, TWO.parts![1]] })!.parts![0]).toEqual({ id: 'h', d: '2026-09-30', amt: 40000, how: '', at: '2026-09-30T03:00:00.000Z', by: 'หมิว', doc: 'a' });
+  });
+  it('a line without them stays as it was', () => {
+    expect(Object.keys(toPay(L({ amt: 5 }))!)).toEqual(Object.keys(L()));
+    expect('parts' in toPay({ ...L(), parts: 'x' })!).toBe(false);
+    expect('parts' in toPay({ ...L(), parts: [{ id: 'a/b', d: '2026-10-01', amt: 1 }] })!).toBe(false);
+  });
+});
+
+describe('writing the amounts by hand (withHands)', () => {
+  const none = () => false, all = () => true, [H, P2] = TWO.parts!;
+  it('several: the list, and beside it what a build that does not know it reads', () => {
+    expect(withHands(L({ ...TWO, rcv: '', got: null, parts: undefined }), [P2, H], none, false)).toEqual(L(TWO));
+    // one left: it keeps its own day, its way and who recorded it
+    expect(withHands(L(TWO), [P2], none, false)).toEqual(L({ ...TWO, got: 60000, parts: [P2] }));
+    // none left: nothing by hand
+    const none0 = withHands(L({ ...TWO, add: true }), [], none, true);
+    expect(none0).toEqual(L({ amt: 100000, due: '2026-09-30' }));
+    expect('parts' in none0).toBe(false);
+  });
+  it('what counts by its receipt is left out of the sum of the money by hand', () => {
+    const tied = [{ ...H, doc: 'a' }, P2];
+    expect(withHands(L({ amt: 100000 }), tied, (x) => x === 'a', true)).toMatchObject({ rcv: '2026-10-05', got: 60000, add: true, parts: tied });
+    expect(withHands(L({ amt: 100000 }), tied, none, true)).toMatchObject({ got: 100000 }); // (that receipt no longer counts)
+    expect(withHands(L({ amt: 100000 }), tied.map((x) => ({ ...x, doc: 'a' })), all, true)).toMatchObject({ got: 0 });
+    expect(withHands(L(), [{ ...H, doc: 'a' }], all, true)).toMatchObject({ rcv: '2026-09-30', got: 0, parts: [{ ...H, doc: 'a' }] });
+  });
+  it('and reads back as written', () => {
+    for (const has of [none, all, (x: string) => x === 'a'])
+      for (const ps of [[H], [P2], [H, P2], [{ ...H, doc: 'a' }], [{ ...H, doc: 'a' }, P2], [{ ...H, doc: 'a' }, { ...P2, doc: 'b' }]])
+        expect(handParts(toPay(JSON.parse(JSON.stringify(withHands(L(), ps, has, true)))))).toEqual(ps);
+  });
+});
+
+describe('one more amount beside documents that took the place of the first (handsNow)', () => {
+  const paid = (l: Partial<PayLine>, docs: (Partial<DealDoc> & { id: string })[], step: [string, string]) => {
+    const s = mk({ steps: { PAY1: step }, docs, pays: { PAY1: { amt: 100000, ...l } } });
+    return { ds: Object.values(s.docs), l: s.pays['x/PAY1'], st: s.steps['x/PAY1'] };
+  };
+  const HANDED: Partial<PayLine> = { rcv: '2026-09-30', got: 40000 };
+  it('the first is that document’s money, on the day the document has counted until now', () => {
+    const { ds, l, st } = paid(HANDED, [{ id: 'a', amount: 38800, docDate: '2026-10-03' }], ['2026-10-01', 'รับชำระแล้ว 40,000 บาท · โอน']);
+    expect(handsNow(l, ds, st, 'PAY1', TODAY)).toEqual([{ id: 'h', d: '2026-10-01', amt: 40000, how: 'transfer', at: l.at, by: l.by, doc: 'a' }]);
+  });
+  it('of several documents, the one that had taken its place', () => {
+    const { ds, l, st } = paid(HANDED, [{ id: 'a', amount: 60000, docDate: '2026-10-05' }, { id: 'b', amount: 40000, docDate: '2026-10-07' }], ['2026-09-30', 'รับชำระแล้ว 40,000 บาท']);
+    expect(handsNow(l, ds, st, 'PAY1', TODAY)).toMatchObject([{ id: 'h', d: '2026-09-30', doc: 'b' }]);
+  });
+  it('kept on top, with no document there, or nothing by hand: as they are', () => {
+    const top = paid({ ...HANDED, add: true }, [{ id: 'a', amount: 60000 }], ['2026-09-30', 'รับชำระแล้ว 40,000 บาท']);
+    expect(handsNow(top.l, top.ds, top.st, 'PAY1', TODAY)).toEqual(handParts(top.l));
+    const alone = paid(HANDED, [], ['2026-09-30', 'รับชำระแล้ว 40,000 บาท']);
+    expect(handsNow(alone.l, [], alone.st, 'PAY1', TODAY)).toEqual(handParts(alone.l));
+    expect(handsNow(L(), top.ds, top.st, 'PAY1', TODAY)).toEqual([]);
+  });
+});
+
+describe('two people at the same installment (partsEdit, editParts)', () => {
+  const [H, P2] = TWO.parts!, P3 = P('p3', '2026-10-09', 5000), at = '2026-10-10T03:00:00.000Z';
+  /** What the team has (`theirs`) after a change here from `was` to `now`. */
+  const both = (was: HandPart[], now: HandPart[], theirs: HandPart[]) => editParts(theirs, now, partsEdit(was, now));
+  it('each one’s new amount stays', () => {
+    expect(both([H], [H, P2], [H, P3])).toEqual([H, P3, P2]);
+    expect(both([], [H], [])).toEqual([H]);
+  });
+  it('the same money recorded by both counts once', () => {
+    const mine = { ...P2, id: 'mine', at, by: 'ปลา' };
+    expect(both([H], [H, mine], [H, P2])).toEqual([H, P2]);
+    expect(both([], [{ ...H, amt: 41000, at }], [H])).toEqual([{ ...H, amt: 41000, at }]); // (the first one recorded twice: the later stands)
+    // …but two equal amounts one person recorded are two
+    expect(both([H, P2], [H, P2, mine], [H, P2])).toEqual([H, P2, mine]);
+  });
+  it('an amount put right here and another there: both; the same one: what each changed', () => {
+    const day = { ...H, d: '2026-09-29', at }, amt = { ...P2, amt: 59000, at };
+    expect(both([H, P2], [day, P2], [H, amt])).toEqual([day, amt]);
+    expect(both([H], [day], [{ ...H, doc: 'a' }])).toEqual([{ ...day, doc: 'a' }]);
+    expect(both([{ ...H, doc: 'a' }], [H], [{ ...H, doc: 'a', d: '2026-09-28' }])).toEqual([{ ...H, d: '2026-09-28' }]);
+  });
+  it('one cancelled here goes; one they cancelled that was changed here is back as it was typed here', () => {
+    expect(both([H, P2], [H], [H, { ...P2, amt: 1 }, P3])).toEqual([H, P3]);
+    expect(both([H, P2], [H, { ...P2, amt: 59000 }], [H])).toEqual([H, { ...P2, amt: 59000 }]);
+    expect(both([H, P2], [H, P2], [H])).toEqual([H]);
   });
 });

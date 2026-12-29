@@ -12,6 +12,7 @@ import { toEvVal, type EvRecs } from './evStore';
 import type { ContactEdit, Crm, CustomCo, LogEntry, Person, StageKey, Task } from './types';
 import { intoValue, pcoValue, personKey, toPCo, toPInto, toPLink, toPerson, type PCo, type PInto, type PLink } from './people';
 import { PLAN_FIELDS, toAct, toCust, toDeal, toDoc, toJqm, toJqt, toLog, toPay, toStep, type SalesCfg, type SalesState } from './sales';
+import { editParts, handParts, sameParts, withHands } from './receipts';
 import { parseCaps, parseGrants, parseMyReq, type CapSet, type Grants, type MyReq } from './caps';
 import { mergedPeople, putPeople, readPeople } from './owners';
 import { parseMyNotify, parseNotifyCfg, parseNotifyFlag, toQtCheck, type MyNotify, type NotifyLive } from './notify';
@@ -936,6 +937,7 @@ export function rebaseOp(row: SyncRow, o: SyncOp): { drop: true } | { v: unknown
 /** A field of a teammate's record with a queued item-by-item edit of it (`fl`) done on it: a list, or a company's contacts.
  *  undefined: the edit cannot be done on what they have, so this browser's value goes there whole. */
 export function editField(k: string, f: string, theirs: Record<string, unknown>, e: ListEdit, mine: unknown): unknown {
+  if (k.startsWith('dpay/')) return undefined; // (the amounts by hand go with the day and the sum beside them: joined)
   if (k.startsWith('contact/')) return f === 'gone' ? applyListEdit(goneOf(theirs), e) : editedField(theirs, f as ContactField, e, mine);
   // (a job without ผู้ดูแลรอง has no such list: an empty one)
   const list = theirs[f] ?? (f === 'co' && k.startsWith('deal/') ? [] : undefined);
@@ -957,14 +959,23 @@ export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<s
   // a stage note always has a date: a note written here on a step a teammate cleared keeps ours
   if (o.k.startsWith('dstep/') && v.n && !v.d) v.d = mine.d;
   if (o.k.startsWith('contact/') && o.f?.includes('file')) withFile(v, theirs as unknown as ContactEdit, mine as unknown as ContactEdit);
-  return withPeople(o.k, o.f, theirs, mine, v, o.fl);
+  return joined(o.k, o.f, theirs, mine, v, o.fl);
 }
-/** A record put together from two changes (`v`: `mine`, with the fields `f` and their edits `fl`, on `theirs`), the people of
- *  a job put right when `f` names them (lib/owners.ts mergedPeople). */
-export function withPeople(k: string, f: string[] | undefined, theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>, fl: SyncOp['fl']) {
+/** A record put together from two changes (`v`: `mine`, with the fields `f` and their edits `fl`, on `theirs`), what goes
+ *  together put right where `f` names it: the people of a job (lib/owners.ts mergedPeople), the money by hand of a payment. */
+export function joined(k: string, f: string[] | undefined, theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>, fl: SyncOp['fl']) {
+  if (k.startsWith('dpay/')) return f?.includes('parts') ? withAmounts(theirs, mine, v, fl?.parts) : v;
   if (!k.startsWith('deal/') || !f?.some((x) => x === 'resp' || x === 'co')) return v;
   const moves = fl?.resp && { add: fl.resp.add, rm: [...fl.resp.rm, ...(fl.co?.rm || [])] };
   return putPeople(v, mergedPeople(readPeople(theirs), readPeople(mine), readPeople(v), moves));
+}
+/** A payment line from two changes: the teammate's amounts by hand with this browser's edits of them (lib/receipts.ts
+ *  editParts; none of its own: theirs), and what the line says beside them. As one side has it where it is that side's. */
+function withAmounts(theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>, e: ListEdit | undefined) {
+  const a = toPay(theirs)!, b = toPay(mine)!, was = handParts(a), own = handParts(b), ps = e ? editParts(was, own, e) : was;
+  const n = sameParts(ps, own) ? b : sameParts(ps, was) ? a : withHands(b, ps, () => true, false);
+  const { parts: _p, ...rest } = v;
+  return { ...rest, rcv: n.rcv, got: n.got, add: !!ps.length && (a.add || b.add || ps.some((x) => x.doc)), ...(n.parts ? { parts: n.parts } : {}) };
 }
 /** What a TGO file added, on a teammate's record of the company: where their numbers were found stays with them, and a
  *  record they changed by hand keeps that time, so the company page still says a person did (ContactEdit.file). */

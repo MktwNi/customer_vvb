@@ -31,7 +31,7 @@ import { SAVED_SEP, shown } from './sep';
 import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
 import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, splitNames, tidyPeople } from './owners';
-import { HAND_NOTE, byDay, docDay, receiptsOf, type DayPaid, type Receipt } from './receipts';
+import { HAND_NOTE, byDay, docDay, handParts, openParts, receiptsOf, type DayPaid, type Receipt } from './receipts';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -166,7 +166,23 @@ export interface PayLine {
   /** the hand receipt counts on top of the documents at its stage: part paid by hand, the rest with a
    *  receipt ("นับเพิ่ม"). Otherwise a document replaces the hand receipt. */
   add: boolean;
+  /** the amounts recorded by hand one by one, once there have been several or one has its receipt (lib/receipts.ts
+   *  handParts); absent: the one that `rcv` and `got` say. Beside them `rcv` is the last of their days and `got` the sum of
+   *  those without a receipt, so a build that does not know them still has the right total */
+  parts?: HandPart[];
   at: string; by: string;
+}
+/** One amount recorded by hand at an installment paid on several days. */
+export interface HandPart {
+  /** 'h' the first one recorded (receipts.ts HAND), else an id of its own */
+  id: string;
+  /** the day it came in */
+  d: string;
+  amt: number;
+  how: PayHow;
+  at: string; by: string;
+  /** the document attached as its receipt: while that counts at the installment, this money counts by it */
+  doc?: string;
 }
 export interface SalesState {
   cfg: SalesCfg;
@@ -307,12 +323,27 @@ export function toCust(v: unknown, id: number): CustomCo | null {
 }
 export const toStep = (v: unknown): DealStep | null => (v && typeof v === 'object' ? { d: iso((v as DealStep).d).slice(0, 10), n: str((v as DealStep).n, NOTE_MAX) } : null);
 const HOWS = ['', 'transfer', 'cheque', 'cash', 'other'];
+/** The most amounts by hand of one installment that are read (a cell of the team's sheet holds more). */
+const PARTS_MAX = 200;
+/** The amounts by hand of an installment (PayLine.parts) as this app can use them, or null without any. One that cannot be
+ *  read is left out. */
+function toParts(v: unknown): HandPart[] | null {
+  const out: HandPart[] = [];
+  for (const x of Array.isArray(v) ? v : []) {
+    if (!x || typeof x !== 'object' || out.length >= PARTS_MAX) continue;
+    const o = x as Record<string, unknown>, id = str(o.id, 60), d = iso(o.d).slice(0, 10), amt = num(o.amt), doc = str(o.doc, 60);
+    // (its id is part of a check's key, payCheck lineIds)
+    if (!/^[\w-]+$/.test(id) || !d || amt == null || amt < 0 || out.some((z) => z.id === id)) continue;
+    out.push({ id, d, amt, how: (HOWS.includes(o.how as string) ? o.how : '') as PayHow, at: iso(o.at), by: str(o.by, 100), ...(doc ? { doc } : {}) });
+  }
+  return out.length ? out : null;
+}
 /** An installment record as this app can use it, or null (not an object). Out-of-range numbers become
  *  null rather than failing the whole row. */
 export function toPay(v: unknown): PayLine | null {
   if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
   const o = v as Record<string, unknown>;
-  const amt = num(o.amt), got = num(o.got), pct = num(o.pct), rel = num(o.rel), fullAt = num(o.fullAt);
+  const amt = num(o.amt), got = num(o.got), pct = num(o.pct), rel = num(o.rel), fullAt = num(o.fullAt), parts = toParts(o.parts);
   return {
     amt: amt != null && amt >= 0 ? amt : null,
     pct: pct != null && pct >= 0 && pct <= 100 ? pct : null,
@@ -326,6 +357,7 @@ export function toPay(v: unknown): PayLine | null {
     full: o.full === true,
     fullAt: fullAt != null && fullAt >= 0 ? fullAt : null,
     add: o.add === true,
+    ...(parts ? { parts } : {}),
     at: iso(o.at),
     by: str(o.by, 100),
   };
@@ -497,8 +529,8 @@ export function dealMoney(s: SalesState, d: Deal) {
   const typed = d.forecast != null && (!latest || (d.fcAt || '') >= confirmedAt(latest));
   const fcDoc = typed ? undefined : latest;
   const acs = docs.filter((x) => x.target === 'actual' && x.amount != null);
-  const hands = (planLines(s, d) || []).filter((x) => x.line.rcv && (x.line.add || !acs.some((a) => a.stage === x.stage)));
-  const hand = hands.reduce((a, x) => a + (x.line.got ?? x.line.amt ?? 0), 0);
+  const hands = (planLines(s, d) || []).flatMap((x) => openParts(x.line, acs.filter((a) => a.stage === x.stage)));
+  const hand = hands.reduce((a, x) => a + x.amt, 0);
   return {
     forecast: fcDoc ? fcDoc.amount! : d.forecast,
     fcConfirmed: !!fcDoc,
@@ -1156,8 +1188,13 @@ export function planStart(s: SalesState, d: Deal, today: string): { lines: { sta
 /** The plan fields of an installment, as the editor types them (what was received is not among them). */
 export const PLAN_FIELDS = ['amt', 'pct', 'due', 'rel', 'how', 'howT', 'note'] as const;
 export type PlanInput = { stage: string } & Pick<PayLine, (typeof PLAN_FIELDS)[number]>;
-/** The stage note "รับเงินแล้ว" fills in (an empty one), so builds without the plan see the stage done too. */
-export const paidNote = (l: Pick<PayLine, 'amt' | 'got' | 'how'>) => `${HAND_NOTE}${fmtMoney(l.got ?? l.amt ?? 0)} บาท${l.how ? SAVED_SEP + HOW_TH[l.how] : ''}`;
+/** The stage note "รับเงินแล้ว" fills in (an empty one), so builds without the plan see the stage done too: all that was
+ *  recorded by hand, also what has its receipt since; how, when all of it came in one way. */
+export function paidNote(l: PayLine) {
+  const ps = handParts(l), amt = ps.length ? Math.round(ps.reduce((a, x) => a + x.amt, 0) * 100) / 100 : l.got ?? l.amt ?? 0;
+  const how = ps.length ? (ps.every((x) => x.how === ps[0].how) ? ps[0].how : '') : l.how;
+  return `${HAND_NOTE}${fmtMoney(amt)} บาท${how ? SAVED_SEP + HOW_TH[how] : ''}`;
+}
 
 /**
  * The tracker of a session that may not see money (no ดูยอดเงิน): the team script sent its amounts as
@@ -1233,8 +1270,8 @@ export interface LineView extends PlanEntry {
  *  ("นับเพิ่ม"), so a stage is never counted twice; several documents at one stage add up. */
 export function lineView(s: SalesState, d: Deal, x: PlanEntry, today: string): LineView {
   const docs = docsOf(s, d.id).filter((z) => z.stage === x.stage && z.target === 'actual' && z.amount != null);
-  const l = x.line, hand = !!l.rcv && (!docs.length || l.add);
-  const handGot = hand ? (l.got ?? l.amt ?? 0) : 0;
+  const l = x.line, open = openParts(l, docs), hand = open.length > 0;
+  const handGot = Math.round(open.reduce((a, z) => a + z.amt, 0) * 100) / 100;
   const got = Math.round((docs.reduce((a, z) => a + (z.amount || 0), 0) + handGot) * 100) / 100;
   const amt = l.amt ?? 0, res = dealResult(s, d), due = dueOf(l, wonDate(s, d));
   // granted for what had come in then: a receipt deleted or changed since opens the installment again
