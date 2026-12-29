@@ -218,8 +218,8 @@ export interface SalesState {
 export const emptyCfg = (): SalesCfg => ({ sections: DEFAULT_SECTIONS.slice(), sources: DEFAULT_SOURCES.slice(), services: DEFAULT_SERVICES.slice(), stages: DEFAULT_STAGES.slice() });
 export const emptySales = (): SalesState => ({ cfg: emptyCfg(), deals: {}, steps: {}, docs: {}, pays: {}, acts: {}, log: {}, gone: {}, undone: {} });
 
-/** Current Buddhist-era year as text. */
-export const beYear = (iso = new Date().toISOString()) => String(+iso.slice(0, 4) + 543);
+/** The Buddhist-era year of a day, as text; by itself this year's, where the browser is (in UTC the new year is hours away yet). */
+export const beYear = (day = todayISO()) => String(+day.slice(0, 4) + 543);
 /** The year a job is added in: the year picked in the Sales Tracker, else this year (never the current year
  *  while another is picked: a job added while looking at 2568 is a 2568 job). */
 export const jobYearOf = (picked: string, now = beYear()) => (/^\d{4}$/.test(picked) ? picked : now);
@@ -229,7 +229,7 @@ export const yearChangeWords = (year: string) => `เปลี่ยนปีข
 export function newDeal(p: Partial<Deal> & { id: string; client: string }, by: string, at = new Date().toISOString()): Deal {
   // (several names in one text, as an import or a typed field may give them: the main one and the others)
   return tidyPeople({
-    year: beYear(at), section: '', gid: null, contactName: '', phone: '', email: '', resp: '', referral: '', contactDate: '',
+    year: beYear(localDay(at)), section: '', gid: null, contactName: '', phone: '', email: '', resp: '', referral: '', contactDate: '',
     jobStatus: 'open', closedDate: '', forecast: null, actual: null, source: [], service: [], order: Date.parse(at) || 0,
     at, by, ...p,
   });
