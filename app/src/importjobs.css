@@ -1,0 +1,18 @@
+/* นำเข้างานจากไฟล์ (components/ImportJobs.tsx): the steps of the window, in the look of the update page's previews (.upd-*) */
+.ij{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ij .t-sec,.ij .t-meta{line-height:1.6;text-wrap:pretty}
+.ij .upd-sum>span{color:var(--ink)}
+.ij .ij-kinds>.t-sec{color:var(--ink-2)}
+.ij-kinds{gap:8px 20px}
+/* the file picked, and the way to another */
+.ij-file{display:flex;justify-content:space-between;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
+.ij-file>.t-name{min-width:0;overflow-wrap:anywhere}
+.ij-year{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap}
+.ij-year .sel-btn{width:112px}
+/* a decision: its box, its words, and under them what it is about */
+.ij-tick{align-items:flex-start}
+.ij-tick>input{flex:none;margin-top:2px}
+.ij-tick small{display:block}
+.ij-eg{max-width:460px}
+.ij .qt th,.ij .qt td{white-space:normal}
+.ij-undo{margin-right:auto}

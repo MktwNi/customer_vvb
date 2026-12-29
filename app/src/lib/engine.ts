@@ -6032,7 +6032,7 @@ export class GccEngine {
       plans += planned;
       filled += more;
       this.salesLog(
-        { id: '', client: '' }, 'นำเข้าจาก Sales Tracker เดิม',
+        { id: '', client: '' }, 'นำเข้างานจากไฟล์',
         [`ปี ${t.year}`, `เพิ่ม ${added} ราย`, t.clients.length > added && `ข้าม ${t.clients.length - added} รายที่มีอยู่แล้ว`, planned && `ตั้งแผนชำระ ${planned} ราย`, more && `เติมงวดให้รายที่มีอยู่แล้ว ${more} ราย`].filter(Boolean).join(SAVED_SEP),
       );
     });

@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { dtTh, fmtN, isoTh } from '../lib/format';
 import { cardJobs } from '../lib/inTurn';
 import { SHEET_FILE, workbookKind } from '../lib/registryXlsx';
 import { fileDay, nothingText, readTgoFile, type FilePlan, type FileRow, type TgoFile } from '../lib/tgoFile';
 import { certName, type TgoFileRec } from '../lib/tgoSync';
+import { Fold } from './Fold';
 import { Notice } from './ui';
 import { UpdSection } from './UpdSection';
 
@@ -12,16 +13,6 @@ const FIELDS = [['phone', 'เบอร์โทร'], ['email', 'อีเม�
 /** Each part on one line of its own width: a wrapped line never parts a label from its number. */
 const nb = (s: string) => s.replace(/ /g, '\u00a0');
 
-/** A list of the preview, folded, in a box that scrolls. */
-function Fold({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
-  return (
-    <details className="upd-more">
-      <summary className="lnk">{title}</summary>
-      {note && <p className="t-meta" style={{ margin: '8px 0 0' }}>{note}</p>}
-      <div role="list" aria-label={title} tabIndex={0} className="upd-list">{children}</div>
-    </details>
-  );
-}
 const CertRows = ({ rows }: { rows: FileRow[] }) =>
   rows.map(({ rowNo, it }) => (
     <div role="listitem" key={rowNo + it.id}>

@@ -1,0 +1,217 @@
+/**
+ * นำเข้างานจากไฟล์ (components/ImportJobs.tsx) as markup: picking a file, what a person reads before anything is saved
+ * (jobs, installments, the money as Cashflow will show it, the rows to look at), the two things they may decide, and the
+ * result. The figures come from the reader and the import's own rules, not from this test. Every company is made up.
+ */
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { AppProvider } from '../state';
+import { GccEngine, type ImportResult } from '../lib/engine';
+import { importLabel, importView, matchRows, previewOf, recordsOf, type ImpPlan } from '../lib/importJobs';
+import { emptySales, type SalesState } from '../lib/sales';
+import { openTrackerFile, readTracker, type Undated } from '../lib/trackerFile';
+import { ImportDone, ImportJobs, ImportPreview } from './ImportJobs';
+
+const TODAY = '2026-10-06', Y = '2569';
+const csv = (rows: string[][], name = 'งานขาย_2569.csv') => new File(['\ufeff' + rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\r\n')], name);
+const HEAD = ['NO.', 'ลูกค้า', 'FORECAST', 'ACTUAL', 'ผล', 'งวด 1 ยอดตามแผน', 'งวด 1 ครบกำหนด', 'งวด 1 วันที่รับ', 'งวด 2 ยอดตามแผน', 'งวด 2 ครบกำหนด'];
+/** The owner's example: 100,000 in two installments. */
+const TWO = ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100000', '', 'YES', '50000', '31/10/2569', '', '50000', '30/11/2569'];
+
+/** The text a person reads, tags off. */
+const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/[\s\u00a0]+/g, ' ').trim();
+const nothing = () => {};
+/** The preview of a file, as the window makes it. */
+async function preview(f: File, o: { S?: SalesState; undated?: Undated; fill?: boolean; year?: string; may?: boolean } = {}) {
+  const file = await openTrackerFile(f), year = o.year || file.yearHint || Y, fill = o.fill ?? true, S = o.S || emptySales();
+  const read = readTracker(file, year, S.cfg, TODAY, o.undated);
+  const plan: ImpPlan = previewOf(read, (data, x) => importView(S, data, { fill: x, today: TODAY, may: () => o.may ?? true }), fill);
+  const h = renderToStaticMarkup(
+    <ImportPreview file={file} year={year} years={['2568', '2569', '2570']} plan={plan} fill={fill} busy="" onYear={nothing} onWait={nothing} onFill={nothing} onAgain={nothing} onColumns={nothing} onGo={nothing} onClose={nothing} />,
+  );
+  return { h, t: text(h), plan, file };
+}
+/** A team that has the jobs of a file already, as an import left them. */
+async function having(rows: string[][], over: (S: SalesState) => void = () => {}) {
+  const S = emptySales();
+  readTracker(await openTrackerFile(csv(rows)), Y, S.cfg, TODAY).data.forEach((t) =>
+    matchRows(S, t).forEach((r, i) => {
+      const x = recordsOf(r, { by: 'เอ', at: '2026-10-01T00:00:00Z', gid: null, order: i, batch: 'b1', may: () => true });
+      S.deals[x.deal.id] = x.deal;
+      Object.entries(x.steps).forEach(([p, st]) => (S.steps[`${x.deal.id}/${p}`] = st));
+      Object.entries(x.pays).forEach(([p, l]) => (S.pays[`${x.deal.id}/${p}`] = l));
+    }),
+  );
+  over(S);
+  return S;
+}
+
+describe('picking a file', () => {
+  const h = renderToStaticMarkup(<AppProvider engine={new GccEngine()}><ImportJobs year={Y} onClose={nothing} /></AppProvider>), t = text(h);
+  it('one button to choose a file of the three kinds, and the form to fill in', () => {
+    expect(h).toContain('aria-label="นำเข้างานจากไฟล์"');
+    expect(t).toContain('เลือกไฟล์');
+    expect(h).toMatch(/<input[^>]*type="file"[^>]*accept="\.json,\.csv,\.xlsx"/);
+    expect(t).toContain('ดาวน์โหลดแบบฟอร์ม Excel');
+    expect(t).toContain('ยังไม่บันทึกอะไรจนกว่าจะกดนำเข้า');
+  });
+  it('says what each kind of file has of the installments: the backup has them already', () => {
+    expect(t).toMatch(/สำรองข้อมูล \(JSON\) .*ครบกำหนด.*ไม่ต้องเติม/);
+    expect(t).toMatch(/CSV หรือ Excel .*เฉพาะเงินที่รับแล้ว/);
+    expect(t).toMatch(/แบบฟอร์ม Excel .*งวด/);
+  });
+  it('shows, folded, what 100,000 in two installments looks like in a file and what comes of it', () => {
+    expect((h.match(/<details/g) || []).length).toBe(1);
+    expect(h).not.toMatch(/<details[^>]* open/);
+    expect(t).toContain('งวด 1 ยอดตามแผน งวด 1 ครบกำหนด งวด 2 ยอดตามแผน งวด 2 ครบกำหนด 50,000 31/10/2569 50,000 30/11/2569');
+    expect(t).toContain('ค้างรับ 100,000');
+  });
+});
+
+describe('before anything is saved', () => {
+  it('two installments with dates: the job, its plan and what will be owed', async () => {
+    const { t, h, plan } = await preview(csv([HEAD, TWO]));
+    expect(t).toContain('งานขาย_2569.csv');
+    expect(t).toContain('เพิ่มใหม่ 1 งาน');
+    expect(t).toContain('ปี 2569');
+    expect(t).toContain('ตั้งให้ 1 งาน');
+    expect(t).toContain('รวม 2 งวด');
+    expect(t).toContain('ค้างรับ 100,000 บาท');
+    expect(t).toContain('รับแล้ว 0 บาท');
+    expect(importLabel(plan, true)).toBe('นำเข้า 1 งาน');
+    expect(t).toContain('นำเข้า 1 งาน');
+    // nothing to decide, nothing to look at, nothing missing: none of it is on the page
+    expect(h).not.toContain('type="checkbox"');
+    expect(h).not.toContain('<details');
+    expect(t).not.toContain('มีอยู่แล้ว');
+    expect(t).not.toContain('เลยกำหนด');
+    expect(t).not.toContain('ไม่ได้อ่าน');
+  });
+  it('says how much of it is late and how much has no due date', async () => {
+    const { t } = await preview(csv([HEAD, TWO, ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', 'YES', '10000', '1/9/2569', '', '20000', '']]));
+    expect(t).toContain('ค้างรับ 130,000 บาท');
+    expect(t).toContain('เลยกำหนด 10,000');
+    expect(t).toContain('ยังไม่มีวันครบกำหนด 20,000');
+  });
+  it('installments of a job without a result are a sum of their own, owed once it is YES', async () => {
+    const { t } = await preview(csv([HEAD, TWO, ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', '', '30000', '31/12/2569', '', '', '']]));
+    expect(t).toContain('ค้างรับ 100,000 บาท');
+    expect(t).toMatch(/รอผลการขาย 30,000 บาท จาก 1 งาน/);
+    expect(t).toContain('เมื่อผลเป็น YES');
+  });
+  it('a file that says its year has no year to choose; one that does not, has', async () => {
+    const yearly = [['ปี', ...HEAD], ['2568', ...TWO]];
+    expect((await preview(csv(yearly))).h).not.toContain('aria-haspopup="listbox"');
+    expect((await preview(csv(yearly))).t).toContain('ปี 2568');
+    const { h, t } = await preview(csv([HEAD, TWO]));
+    expect(h).toContain('aria-haspopup="listbox"');
+    expect(t).toContain('ไฟล์นี้ไม่ได้บอกปี');
+  });
+  it('money without a day: one tick, on when the file dates other money, with how much it is about', async () => {
+    const rows = [HEAD, ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '50000', '50000', 'YES', '50000', '', '1/9/2569', '', ''], ['2', 'บริษัท ตัวอย่างสอง จำกัด', '8600', '8600', 'YES', '', '', '', '', '']];
+    const a = await preview(csv(rows));
+    expect((a.h.match(/type="checkbox"/g) || []).length).toBe(1);
+    expect(a.h).toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+    expect(a.t).toContain('เงินที่ไม่มีวันที่รับ ใส่ไว้ก่อน ยังไม่นับว่ารับแล้ว');
+    expect(a.t).toContain('1 งาน รวม 8,600 บาท');
+    expect(a.t).toContain('รับแล้ว 50,000 บาท');
+    expect(a.t).toContain('ค้างรับ 8,600 บาท');
+    const b = await preview(csv(rows), { undated: 'got' });
+    expect(b.h).not.toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+    expect(b.t).toContain('รับแล้ว 58,600 บาท');
+  });
+  it('a file that has no place for planned amounts and due dates: says so, and gives it back with them', async () => {
+    const { t } = await preview(csv([['NO.', 'POTENTIAL CLIENT', 'FORECAST', 'ACTUAL', 'CLOSED DEAL', 'PAY1'], ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000', '40,000', '[2026-09-01] YES', '[2026-09-02] 40,000']]));
+    expect(t).toContain('ไม่มียอดตามแผนกับวันครบกำหนด');
+    expect(t).toContain('ดาวน์โหลดไฟล์นี้พร้อมช่องงวดเงิน');
+    expect(t).toContain('ค้างรับ 60,000 บาท');
+  });
+  it('jobs already here are left as they are; those that can get installments are one tick', async () => {
+    const plain = [['NO.', 'ลูกค้า', 'FORECAST', 'ผล'], ['1', TWO[1], '100000', 'YES'], ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', 'YES']];
+    const S = await having(plain);
+    const a = await preview(csv([HEAD, TWO, ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', 'YES', '', '', '', '', ''], ['3', 'บริษัท ตัวอย่างสาม จำกัด', '5000', '', 'YES', '', '', '', '', '']]), { S });
+    expect(a.t).toContain('เพิ่มใหม่ 1 งาน');
+    expect(a.t).toContain('มีอยู่แล้ว 2 งาน');
+    expect(a.t).toContain('เติมงวดให้งานที่มีอยู่แล้ว 1 งาน');
+    expect(a.t).toContain('รวม 2 งวด');
+    expect((a.h.match(/type="checkbox"/g) || []).length).toBe(1);
+    expect(importLabel(a.plan, true)).toBe('นำเข้า 1 งาน');
+    // unticked it stays there to tick again
+    const b = await preview(csv([HEAD, TWO]), { S, fill: false });
+    expect(b.t).toContain('เติมงวดให้งานที่มีอยู่แล้ว 1 งาน');
+    expect(b.h).not.toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+  });
+  it('the button says what it does: only installments to fill in; nothing at all', async () => {
+    const S = await having([['NO.', 'ลูกค้า', 'FORECAST', 'ผล'], ['1', TWO[1], '100000', 'YES']]);
+    const a = await preview(csv([HEAD, TWO]), { S });
+    expect(importLabel(a.plan, true)).toBe('เติมงวดให้ 1 งาน');
+    expect(a.t).toContain('ยกเลิก เติมงวดให้ 1 งาน');
+    expect(importLabel(a.plan, false)).toBe('');
+    const all = await having([HEAD, TWO]);
+    const b = await preview(csv([HEAD, TWO]), { S: all });
+    expect(importLabel(b.plan, true)).toBe('');
+    expect(b.t).toContain('งานในไฟล์นี้มีอยู่ในระบบครบแล้ว');
+    expect(b.t).not.toMatch(/นำเข้า \d|เติมงวดให้/);
+    expect(b.t).toContain('เลือกไฟล์อื่น');
+  });
+  it('rows somebody should look at: folded, each with its number, its client and why', async () => {
+    const { h, t } = await preview(csv([HEAD, TWO, ['27', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', 'YES', '15000', 'สิ้นเดือน', '', '10000', '31/12/2569']]));
+    expect((h.match(/<details/g) || []).length).toBe(1);
+    expect(t).toContain('ดูงานที่ควรตรวจ 1 งาน');
+    expect(t).toContain('NO. 27 บริษัท ตัวอย่างสอง จำกัด');
+    expect(t).toContain('งวด 1 อ่านวันครบกำหนดไม่ได้ ("สิ้นเดือน")');
+    expect(t).toContain('รวมทุกงวด 25,000 ไม่เท่ากับ FORECAST 30,000');
+  });
+  it('columns it does not read are named, the first few of many', async () => {
+    const one = await preview(csv([[...HEAD, 'งวด 1 หมายเหตุ'], [...TWO, 'โอน']]));
+    expect(one.t).toContain('คอลัมน์ที่ไม่ได้อ่าน: งวด 1 หมายเหตุ');
+    const many = Array.from({ length: 9 }, (_, i) => 'ช่องของทีม ' + (i + 1));
+    const nine = await preview(csv([[...HEAD, ...many], [...TWO, ...many]]));
+    expect(nine.t).toContain('ช่องของทีม 6 และอีก 3 คอลัมน์');
+    expect(nine.t).not.toContain('ช่องของทีม 7');
+  });
+  it('an account that may not set installments is told so', async () => {
+    const { t } = await preview(csv([HEAD, TWO]), { may: false });
+    expect(t).toContain('บัญชีนี้ตั้งแผนชำระไม่ได้');
+    expect(t).not.toContain('ตั้งให้ 1 งาน');
+  });
+  it('no middle dot and no arrow in anything it says', async () => {
+    const { t } = await preview(csv([[...HEAD, 'งวด 1 หมายเหตุ'], [...TWO, 'โอน'], ['27', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '9', 'YES', '15000', 'x', 'y', '10000', '', '']]));
+    for (const c of [0xb7, 0x2190, 0x2192, 0x2713, 0x2715]) expect(t).not.toContain(String.fromCodePoint(c));
+  });
+});
+
+describe('after it', () => {
+  const r = (over: Partial<ImportResult> = {}): ImportResult => ({ deals: 221, skipped: 5, linked: 150, ambiguous: 0, inexact: 0, plans: 98, filled: 0, years: ['2569'], batch: 'b1', ...over });
+  const done = (over: Partial<ImportResult> = {}, o: { look?: ImpPlan['view']['look']; cash?: boolean } = {}) =>
+    renderToStaticMarkup(<ImportDone r={r(over)} look={o.look || []} cash={o.cash ?? true} onTable={nothing} onCash={nothing} onUndo={nothing} />);
+  it('says what came in, and leads to the table and to Cashflow', () => {
+    const t = text(done());
+    expect(t).toContain('เพิ่ม 221 งาน');
+    expect(t).toContain('ตั้งแผนชำระ 98 งาน');
+    expect(t).toContain('ข้าม 5 งานที่มีอยู่แล้ว');
+    expect(t).toContain('เชื่อมกับบริษัทในทะเบียน 150 งาน');
+    expect(t).toContain('ดูตารางปี 2569');
+    expect(t).toContain('ดู Cashflow');
+    expect(t).toContain('ยกเลิกการนำเข้านี้');
+    expect(text(done({}, { cash: false }))).not.toContain('Cashflow');
+  });
+  it('a table button for each year of the file', () => {
+    const t = text(done({ years: ['2568', '2569'] }));
+    expect(t).toContain('ดูตารางปี 2568');
+    expect(t).toContain('ดูตารางปี 2569');
+  });
+  it('installments given to jobs that were here can be undone too', () => {
+    const t = text(done({ deals: 0, skipped: 98, plans: 0, linked: 0, filled: 98 }));
+    expect(t).toContain('เติมงวดให้งานเดิม 98 งาน');
+    expect(t).not.toContain('เพิ่ม 0');
+    expect(t).not.toContain('เชื่อมกับบริษัทในทะเบียน');
+    expect(t).toContain('ยกเลิกการนำเข้านี้');
+  });
+  it('keeps the rows to look at, and says which clients need their company chosen', () => {
+    const h = done({ ambiguous: 3 }, { look: [{ no: '27', client: 'บริษัท ตัวอย่างสอง จำกัด', year: '2569', text: ['งวด 1 มีวันครบกำหนดแต่ไม่มียอด'] }] }), t = text(h);
+    expect(t).toContain('ดูงานที่ควรตรวจ 1 งาน');
+    expect(t).toContain('งวด 1 มีวันครบกำหนดแต่ไม่มียอด');
+    expect(t).toContain('3 งานมีบริษัทชื่อเดียวกันหลายแห่งในทะเบียน');
+  });
+});

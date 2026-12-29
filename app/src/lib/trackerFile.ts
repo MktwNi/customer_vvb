@@ -11,7 +11,7 @@
  * in ("[2026-02-10] 25,000 บาท") and says nothing of what was planned.
  *
  * What becomes of them (withPays) decides nothing for the owner: money is received only with a day it came in on (owner,
- * 29 Dec 2569: "ไม่ชัวใส่ไว้ก่อนยังไม่ต้องกดรับเงิน"), anything else waits to be received, unless the one who imports says
+ * 29 Dec 2569: what is not sure goes in, not as received yet), anything else waits, unless the one who imports says
  * it counts (Undated); what cannot be read stays empty and is named (TrackerClient.look); installments that say only what
  * came in become the plan when they cover the Forecast, else the job keeps no plan and shows its rest as owed, as every
  * job without one.

@@ -5,11 +5,13 @@
  * same functions, so what was shown is what is saved.
  */
 import { norm } from './core';
+import { fmtN } from './format';
 import { surelyOther } from './jobs';
 import {
   cashLines, countsActual, dealMoney, dealResult, docsOf, emptySales, fmtMoney, hasPlan, importId, importJobId, importKey, jointRole, newDeal, paidNote, stepOf, svcSig, toPay,
   type Deal, type DealStep, type PayLine, type SalesState, type TrackerClient, type TrackerData, type TrackerPay,
 } from './sales';
+import type { TrackerRead } from './trackerFile';
 
 /** A row and the job it is: `new`; `here` (`deal`), an earlier import made it; `gone`, the team deleted it since; `hand`,
  *  a job added by hand (or sent from the registry) that this row may be. */
@@ -186,3 +188,14 @@ export function importView(S: SalesState, data: TrackerData[], o: { fill: boolea
   v.notWon.sum = Math.round(v.notWon.sum * 100) / 100;
   return v;
 }
+
+/** What a file says and what importing it would do, for a person to read before saving (components/ImportJobs.tsx). `can`:
+ *  the jobs already here that could get the file's installments, whether or not they are to. */
+export interface ImpPlan { read: TrackerRead; view: ImportView; can: ImportView['fill'] }
+export function previewOf(read: TrackerRead, viewOf: (data: TrackerData[], fill: boolean) => ImportView, fill: boolean): ImpPlan {
+  const all = viewOf(read.data, true);
+  return { read, view: fill ? all : viewOf(read.data, false), can: all.fill };
+}
+/** What the import button does, in its own words; '' when there is nothing to do. */
+export const importLabel = (p: ImpPlan, fill: boolean) =>
+  p.view.add ? `นำเข้า ${fmtN(p.view.add)} งาน` : fill && p.can.jobs ? `เติมงวดให้ ${fmtN(p.can.jobs)} งาน` : '';

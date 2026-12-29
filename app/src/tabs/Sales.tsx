@@ -7,7 +7,7 @@ import {
   normSalesFilter, overdueDays, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivables, receivedIn, salesStats, stepCode, withActIndex, workTally,
   type BasisDate, type Deal, type DealSteps, type QuickView, type ResultF, type SalesFilter, type SalesState,
 } from '../lib/sales';
-import { BASIS_TH, acFig, actualSource, beYearInput, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView } from '../lib/salesUi';
+import { BASIS_TH, acFig, actualSource, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView } from '../lib/salesUi';
 import { rangeTh, resolveDate, type DateBasis } from '../lib/dateRange';
 import { pageOk, useMedia } from '../components/Sidebar';
 import { Kpi, Notice, PageHead, Status } from '../components/ui';
@@ -41,6 +41,7 @@ import { closedExportSub, closedLine, closedMeta, closedTabRows } from '../lib/w
 import { JointBand, JointCard, JointClosedRows, JointShare } from '../components/JointQt';
 // units (package dash): the หน่วยงาน filter's set-up link
 import { UnitsDialog } from '../components/UnitsDialog';
+import { ImportJobs } from '../components/ImportJobs';
 // เพิ่มลูกค้า → ส่งบริษัทที่ติดตามอยู่: บริษัทที่ติดตาม's list, at most TRACKER_MAX a send
 import { followRows } from '../lib/follow';
 import { followedBatch, followedMenuWords } from '../lib/bulk';
@@ -336,53 +337,12 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
   const work = open && closed ? e.workTally(closed.deals, { attr: closed.attr }) : null;
   const [lists, setLists] = useState(false);
   const [units, setUnits] = useState(false);
-  const [imp, setImp] = useState<{ msg: string; err?: boolean; years?: string[]; batch?: string; n?: number } | null>(null);
+  const [imp, setImp] = useState(false);
   // what was in เพิ่มลูกค้า's menu besides the form: the followed companies not in this year's table yet (counted while
   // the menu is open; one send takes at most TRACKER_MAX of them, lib/bulk.ts), a joint quotation
   const addMore = e.can('edit.deal');
   const notIn = open && addMore ? followRows(e, ui.slYear || beYear(), todayISO()).filter((r) => !r.deal).map((r) => r.c.id) : [];
   const batch = followedBatch(notIn), fw = followedMenuWords(notIn.length);
-  const fileRef = useRef<HTMLInputElement>(null);
-  /** The Buddhist-era year a JSON backup belongs to (it doesn't say): 25xx, or a 20xx year converted after a confirm. */
-  const askYear = (f: File): string | null => {
-    const m = /(25\d\d)/.exec(f.name);
-    let def = m ? m[1] : year;
-    for (;;) {
-      const ans = window.prompt('ไฟล์สำรองของ Sales Tracker เดิมไม่ได้บอกปี ข้อมูลนี้เป็นของปี พ.ศ. ใด? (เช่น 2569)', def);
-      if (ans == null || !ans.trim()) return null;
-      const y = beYearInput(ans);
-      if (y && !y.ce) return y.year;
-      if (y && window.confirm(`${y.ce} เป็นปี ค.ศ. นำเข้าเป็นปี พ.ศ. ${y.year} ใช่ไหม?`)) return y.year;
-      if (!y) window.alert(`"${ans.trim()}" ไม่ใช่ปี พ.ศ. ใส่ปี พ.ศ. 4 หลัก เช่น ${year}`);
-      def = y ? y.year : year;
-    }
-  };
-  const doImport = async (f: File) => {
-    let y = year;
-    if (f.name.toLowerCase().endsWith('.json')) {
-      const ans = askYear(f);
-      if (!ans) return;
-      y = ans;
-    }
-    setImp({ msg: 'กำลังนำเข้า…' });
-    try {
-      const r = await e.importTracker(f, y);
-      setImp({
-        years: r.years,
-        batch: r.deals ? r.batch : undefined,
-        n: r.deals,
-        msg: [
-          `เพิ่ม ${fmtN(r.deals)} รายการ (ปี ${r.years.join(', ')})`,
-          r.skipped ? `ข้าม ${fmtN(r.skipped)} รายการที่มีอยู่แล้ว (ไม่เขียนทับข้อมูลที่ทีมแก้ไว้)` : '',
-          `เชื่อมกับบริษัทในทะเบียน ${fmtN(r.linked)} ราย`,
-          r.ambiguous ? `${fmtN(r.ambiguous)} รายมีบริษัทชื่อเดียวกันหลายแห่ง ยังไม่ได้เชื่อม เปิดรายการแล้วเลือกบริษัทเอง` : '',
-          r.inexact ? `${fmtN(r.inexact)} รายการมีจำนวนเงินที่ไม่ใช่ตัวเลขล้วน (เช่น ช่วงราคา) ใช้ค่าต่ำสุด และเก็บข้อความเดิมไว้ในประวัติ ตรวจอีกครั้ง` : '',
-        ].filter(Boolean).join(' | '),
-      });
-    } catch (err) {
-      setImp({ msg: 'นำเข้าไม่สำเร็จ: ' + ((err as Error)?.message || err), err: true });
-    }
-  };
   return (
     <div {...wrap} className="sl-menuw">
       <button ref={btn} onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} aria-label="เพิ่มเติม" title="เพิ่มเติม" className="btn more">
@@ -423,41 +383,13 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
               <small>{deals.length < yearTotal ? `${fmtN(deals.length)} จาก ${fmtN(yearTotal)} รายการ ตามตัวกรอง` : `ทั้งตาราง ${fmtN(yearTotal)} รายการ | เปิดใน Excel`}</small>
             </button>
           )}
-          {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); fileRef.current?.click(); }}>นำเข้าจาก Sales Tracker เดิม<small>ไฟล์สำรอง JSON หรือ CSV / Excel</small></button>}
+          {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); setImp(true); }}>นำเข้างานจากไฟล์<small>Sales Tracker เดิม หรือแบบฟอร์ม Excel พร้อมงวดเงิน</small></button>}
           {e.can('set.lists') && <button role="menuitem" className="menu-i" onClick={() => { close(); setLists(true); }}>จัดการหมวด / SOURCE / บริการ</button>}
           {/* units and commission rates (package dash): for ตั้งค่าหน่วยงานและอัตราคอมมิชชั่น, where commission is private */}
           {e.can('set.units') && e.seesComm() && <button role="menuitem" className="menu-i" onClick={() => { close(); setUnits(true); }}>หน่วยงานและค่าคอมมิชชั่น<small>สัดส่วนรายได้และอัตรา %</small></button>}
         </div>
       )}
-      <input ref={fileRef} type="file" accept=".json,.csv,.xlsx" style={{ display: 'none' }} onChange={(ev) => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) doImport(f); }} />
-      {imp && (
-        <Modal title="นำเข้าจาก Sales Tracker เดิม" onClose={() => setImp(null)}>
-          <Notice kind={imp.err ? 'error' : 'ok'} role="status">{imp.msg}</Notice>
-          {imp.years && imp.years.some((y) => y !== year) && (
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {imp.years.filter((y) => y !== year).map((y) => (
-                <button key={y} onClick={() => { set({ slYear: y, slView: 'table' }); setImp(null); }} className="btn sm">ดูตารางปี {y}</button>
-              ))}
-            </div>
-          )}
-          {imp.batch && (
-            <button
-              onClick={() => {
-                if (!window.confirm(`ยกเลิกการนำเข้านี้? ${fmtN(imp.n || 0)} รายการที่เพิ่งนำเข้าจะถูกลบออกจาก Sales Tracker ของทั้งทีม (นำเข้าไฟล์ใหม่ได้ภายหลัง)`)) return;
-                const n = e.undoImport(imp.batch!);
-                setImp({ msg: `ยกเลิกการนำเข้าแล้ว ลบ ${fmtN(n)} รายการ` });
-              }}
-              className="btn sm"
-              style={{ alignSelf: 'flex-start' }}
-            >
-              ยกเลิกการนำเข้านี้
-            </button>
-          )}
-          <span className="t-meta" style={{ lineHeight: 1.6 }}>
-            ใช้ไฟล์ได้ 2 แบบ: ไฟล์ "สำรองข้อมูล (JSON)" จากเมนูเพิ่มเติมของ Sales Tracker เดิม หรือ Google Sheet ของ Sales Tracker เดิมที่ดาวน์โหลดเป็น CSV / Excel (เมนู ไฟล์ แล้วเลือก ดาวน์โหลด)
-          </span>
-        </Modal>
-      )}
+      {imp && <ImportJobs year={year} onClose={() => setImp(false)} />}
       {lists && <ListsModal onClose={() => setLists(false)} />}
       {units && <UnitsDialog onClose={() => setUnits(false)} />}
     </div>
