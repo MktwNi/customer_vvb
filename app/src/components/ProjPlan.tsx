@@ -28,10 +28,11 @@ function Bars({ b }: { b: PlanBars }) {
   };
   return <>{bar(b.plan, 'to')}{b.part !== undefined && bar(b.plan, 'is', b.part)}{bar(b.real, 'is')}{bar(b.under, 'un')}</>;
 }
-/** Where all the bars of a row begin and end, for the words beside them. */
+/** Where all the bars of a row begin and end, for the words beside them. (Never min() or max() of one thing alone: Chrome takes such
+ *  a one apart, and `100% - max(a + b)` came out as `100% - a + b`: words on a bar had no room at all.) */
 function ends(b: PlanBars) {
   const all = [b.plan, b.real, b.under].filter((x) => x !== undefined).map(place);
-  return css({ '--from': `min(${all.map((x) => x.l).join()})`, '--to': `max(${all.map((x) => `calc(${x.l} + ${x.w})`).join()})` });
+  return css({ '--from': `min(100%,${all.map((x) => x.l).join()})`, '--to': `max(0%,${all.map((x) => `calc(${x.l} + ${x.w})`).join()})` });
 }
 
 /** What every row has of the plan's time: a hair line where each name of it starts, and today. */
@@ -113,7 +114,7 @@ function PhaseRows({ ph, ts, v, s, today, hold, now, room, open, onOpen, editor 
                 {onOpen ? <button type="button" data-wbs={t.wbs} title={m.tip} aria-expanded={is} onClick={() => onOpen(is ? null : t.wbs)}><Th>{t.name}</Th></button> : <span><Th>{t.name}</Th></span>}
               </span>
               <span className="pjt-o" role="cell">{ownerOf(t.owner).name}</span>
-              <span className={'pjt-p' + (t.prSet ? ' put' : '')} role="cell">{told && pct(t.pr)}</span>
+              <span className={'pjt-p' + (t.prSet || t.pr > 0 ? ' put' : '')} role="cell">{told && pct(t.pr)}</span>
               <span className="pjt-q" role="cell">{told && pct(due)}</span>
               <span className={`pjt-w ${m.side}`} role="cell" style={ends(m.bars)}><span><span style={need(wide(m.when) + wide(m.say))}>{m.when}</span>{m.say && <b style={need(wide(m.say))}>{m.say}</b>}</span></span>
               <span className="pjt-t" aria-hidden="true">

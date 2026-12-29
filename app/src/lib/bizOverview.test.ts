@@ -120,6 +120,8 @@ describe('bizOverview', () => {
     expect(o.active.map((a) => a.key).sort()).toEqual(['d:dB', 'p:C', 'p:H', 'r:3']);
     const r3 = o.active.find((a) => a.key === 'r:3')!;
     expect(r3).toMatchObject({ line: 'train', sub: 'สมัคร 20 จาก 40 ที่นั่ง', due: '2026-12-20', late: false, pct: 0.5 });
+    // nobody has said yet how far a project is: nothing of it is done, not what its plan has by now, and that is late
+    expect(o.active.find((a) => a.key === 'p:C')).toMatchObject({ pct: 0, late: true, lateWord: 'เลยกำหนด', due: '2026-10-01' });
   });
 
   it('counts a project made without a job in one year: the one it ended in, or this one while it is open', () => {
@@ -227,7 +229,8 @@ describe('a joint quotation', () => {
     const x = (F = {}) => bizOverview({ sales: s, projects: [project('J', 'h', 'going', 90000)], runs: [] }, TODAY, { year: YEAR, ...F });
     // C's job (300,000) and J1 and J2 (90,000 between them) under way; D's job lost, J3 withdrew
     expect(x().lines.find((l) => l.key === 'consult')).toMatchObject({ doing: 3, done: 0, lost: 2, fc: 390000 });
-    expect(x().active.filter((a) => a.line === 'consult').map((a) => [a.key, a.jobs])).toEqual([['d:dC', 1], ['p:J', 2]]);
+    // (the project first: its plan has begun and nobody has said that anything of it is done, so it is late)
+    expect(x().active.filter((a) => a.line === 'consult').map((a) => [a.key, a.jobs])).toEqual([['p:J', 2], ['d:dC', 1]]);
     expect(x({ resp: { v: ['มกร'] } }).active.map((a) => [a.key, a.jobs])).toEqual([['p:J', 1]]);
   });
 

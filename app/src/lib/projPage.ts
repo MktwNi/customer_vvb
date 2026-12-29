@@ -68,7 +68,8 @@ export function planScale(phases: Phase[], today: string): PlanScale {
 export interface PlanBar { left: number; width: number; over: boolean }
 /** The bars of a row. Work still open: `plan`, the days it has, pale, and as much of it deep as is done (`part`, 0 to 1), so what
  *  goes as planned is deep up to today and what is behind stops short of today. Work that is done, or late and running on to
- *  today: `real`, the days it took, deep, and `under` it a thin one of its plan where the two are plainly apart. */
+ *  today: `real`, the days it took, deep, and `under` it a thin one of its plan where the two are plainly apart. (Late and not
+ *  begun as far as anyone has said: `plan` alone.) */
 export interface PlanBars { plan?: PlanBar; part?: number; real?: PlanBar; under?: PlanBar }
 /** A task on the plan's time. */
 export interface PlanMark {
@@ -76,10 +77,11 @@ export interface PlanMark {
   state: TaskState;
   /** its days in words: those of its plan, which say when it is due; once it is done, those it really took */
   when: string;
-  /** what is not as planned and still to be done: "เลยกำหนด 11 วัน", "ช้ากว่าแผน 20%" */
+  /** what is not as planned and still to be done: "เลยกำหนด 11 วัน", "ครบกำหนดวันนี้", "ช้ากว่าแผน 20%" */
   say: string;
-  /** where its words stand: right of its bars, left of them where there is no room, or on them where neither end has any */
-  side: 'l' | 'r' | 'on';
+  /** where its words stand: right of its bars, left of them where there is no room, or below them where neither side has any, not
+   *  even for `say` alone */
+  side: 'l' | 'r' | 'below';
   /** all of it, on pointing */
   tip: string;
 }
@@ -127,18 +129,20 @@ export function phaseBars(ph: Phase, v: { from: string; to: string; pct: number 
 /** … and those of a task, with its words. `room`: how much the time has, in em of these. */
 export function planMark(t: Task, s: PlanScale, today: string, hold: boolean, room = ROOM): PlanMark {
   const state = taskState(t, today, hold), a = actualSpan(t, today), late = state === 'late', now = nowAt(s, today), plan = barOf(s, t.start, t.end, today);
-  // what is late runs on to today; what nobody gave real days was done on those of its plan
-  const took = late ? barOf(s, a ? a.from : t.start, today, today) : state === 'done' ? (a ? barOf(s, a.from, a.to, today) : plan) : null;
+  // what is late runs on to today, once it has begun; what nobody gave real days was done on those of its plan
+  const took = late && (a || t.pr) ? barOf(s, a ? a.from : t.start, today, today) : state === 'done' ? (a ? barOf(s, a.from, a.to, today) : plan) : null;
   const bars: PlanBars = took ? tookBars(plan, took, now, room) : { plan, ...(t.pr > 0 ? { part: t.pr } : {}) };
   const pr = Math.round(t.pr * 100), due = Math.round((t.prPlan ?? t.pr) * 100), over = t.aEnd ? daysBetween(t.end, t.aEnd) : 0;
-  const say = late ? dueWords(t.end, today) : state === 'going' && t.prSet && pr < due && !hold ? `ช้ากว่าแผน ${due - pr}%` : '';
+  const say = hold || state === 'done' ? '' : late || t.end === today ? dueWords(t.end, today) : pr < due ? `ช้ากว่าแผน ${due - pr}%` : '';
   const span = (x: string, y: string) => spanShort(x, y, s.days >= YEARS_FROM ? today : undefined), when = a && state === 'done' ? span(a.from, a.to) : span(t.start, t.end);
-  const [left, end] = seen(now, room, bars.plan, bars.real, bars.under), right = 100 - end, need = ((wide(when) + wide(say) + 0.35) / room) * 100;
+  const [left, end] = seen(now, room, bars.plan, bars.real, bars.under), right = 100 - end;
+  // beside its bars: all its words, or at least what has to be said (the days go then, proj.css); else below them, never on them
+  const beside = (em: number) => { const n = ((em + 0.35) / room) * 100; return right >= n ? 'r' : left >= n ? 'l' : null; };
   return {
-    bars, state, when, say, side: right >= need ? 'r' : left >= need ? 'l' : end - left >= need ? 'on' : right >= left ? 'r' : 'l',
+    bars, state, when, say, side: beside(wide(when) + wide(say)) ?? (say ? beside(wide(say)) : null) ?? 'below',
     tip: [
       `${t.wbs} ${t.name}`, `แผน ${span(t.start, t.end)}`, a && `จริง ${span(a.from, a.to)}${t.aEnd ? '' : ' (ยังไม่เสร็จ)'}`,
-      over > 0 && `ช้ากว่าแผน ${fmtN(over)} วัน`, `คืบหน้า ${pr}% ${t.prSet ? 'ใส่เอง' : 'คิดจากวันตามแผน'}`,
+      over > 0 && `ช้ากว่าแผน ${fmtN(over)} วัน`, due > 0 && untold(t) ? 'ยังไม่มีใครใส่ผลจริง' : `คืบหน้า ${pr}%`,
     ].filter(Boolean).join(' | '),
   };
 }
@@ -146,6 +150,8 @@ export function planMark(t: Task, s: PlanScale, today: string, hold: boolean, ro
 // ---- the whole work, planned and real (owner, 29 Dec 2569: "ผู้บริหารต้องการเห็นเป็นผลงานรวม actual plan")
 
 const mean = (ts: Task[], f: (t: Task) => number) => (ts.length ? ts.reduce((n, t) => n + f(t), 0) / ts.length : 0);
+/** Nobody has said yet how far a task really is, nor on what days it was worked on: its 0% is none that was put. */
+export const untold = (t: Task) => !t.prSet && !t.aStart && !t.aEnd;
 /** How much of a task its plan has for today (0 to 1). */
 export const planNow = (t: Task, today: string) => t.prPlan ?? planPct(t, today);
 /** … and of some tasks together, as projectView() says how far they are. */
@@ -165,11 +171,10 @@ export function workDays(ts: Task[], today: string): { from: string; to: string 
   const w = ts.map((t) => worked(t, today)).filter((x) => x !== null);
   return w.length ? { from: w.map((x) => x.from).sort()[0], to: w.map((x) => x.to).sort().at(-1)! } : null;
 }
-/** How much of a task was done by the end of a day gone by (0 to 1): evenly over the days worked on it; as its plan has it
- *  where nobody said otherwise. On `today`, what the page says now. */
+/** How much of a task was done by the end of a day gone by (0 to 1): evenly over the days worked on it. On `today`, what the
+ *  page says now. */
 export function doneBy(t: Task, d: string, today: string): number {
   if (d >= today) return Math.min(1, t.pr);
-  if (!t.prSet && !t.aStart && !t.aEnd) return planPct(t, d);
   const w = worked(t, today);
   return !w || d < w.from ? 0 : d >= w.to ? Math.min(1, t.pr) : (Math.min(1, t.pr) * (daysBetween(w.from, d) + 1)) / (daysBetween(w.from, w.to) + 1);
 }
@@ -198,19 +203,19 @@ export function risePath(drawn: WorkPoint[], next?: WorkPoint): string {
   }).join('');
 }
 
-/** The project against its plan, in words: "ช้ากว่าแผน 4%", "เร็วกว่าแผน 19%", "ตามแผน"; none where there is nothing to say
- *  (on hold, done, or not begun and not due to). While nobody has said how far any task really is, the work is counted as its
- *  plan has it, and that is said, not "ตามแผน". */
+/** Is it a project under way of which nobody has said anything yet: no figure and no real day on any task? */
+export const allUntold = (p: Project) => p.status === 'going' && p.phases.every((ph) => ph.tasks.every(untold));
+/** The project against its plan, in words: "ช้ากว่าแผน 4%", "เร็วกว่าแผน 19%", "ตามแผน"; none where there is nothing to say (on
+ *  hold, done, not begun and not due to, or nobody has said anything and its plan has nothing done yet). */
 export function againstPlan(p: Project, v: ProjectView, today: string): string {
   if (p.status === 'hold' || p.status === 'done') return '';
-  if (p.status === 'going' && !p.phases.some((ph) => ph.tasks.some((t) => t.prSet || t.aStart || t.aEnd))) return 'ยังไม่มีใครใส่ผลจริง นับตามแผน';
   const is = Math.round(v.progress * 100), plan = Math.round(planProgress(p, today) * 100);
-  if (is === plan) return p.status === 'going' ? 'ตามแผน' : '';
+  if (is === plan) return p.status === 'going' && !allUntold(p) ? 'ตามแผน' : '';
   return is < plan ? `ช้ากว่าแผน ${plan - is}%` : `เร็วกว่าแผน ${is - plan}%`;
 }
 
 /** The days of the project from today, in words. */
-export function daysWords(p: Project, v: ProjectView, today: string): string {
+export function daysWords(p: Pick<Project, 'status'>, v: Pick<ProjectView, 'from' | 'to'>, today: string): string {
   if (p.status === 'done') return 'เสร็จครบทุกงาน';
   if (p.status === 'hold') return 'พักไว้';
   const toStart = daysBetween(today, v.from), left = daysBetween(today, v.to);

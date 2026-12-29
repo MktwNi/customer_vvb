@@ -171,6 +171,10 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 .csx-g-bar.todo em{color:#2F4F4B}
 .csx-g-dl{position:absolute;top:calc(50% + 11px);margin-left:-5px}
 .csx-g-dl.done{background:#4F38B8}
+.csx-g-track:has(>.csx-g-out){display:flex;align-items:center}
+.csx-g-out{position:sticky;left:0;right:0;z-index:1;padding:0 8px;background:var(--card);font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
+.csx-g-out.r{margin-left:auto}
+.csx-g-out.late{color:var(--bad)}
 .csx-g-today{position:absolute;top:34px;bottom:0;width:2px;margin-left:-1px;background:var(--bad);border-radius:2px;pointer-events:none}
 /* a system's rows on a shared time line (Master Plan, tabs/MasterPlan.tsx): its name above them, in its colour */
 .csx-g-grp{display:flex;align-items:flex-end;min-height:34px;padding-bottom:6px;border-bottom:1px solid var(--line);font-size:var(--fs-meta);font-weight:500;color:var(--cs)}
@@ -261,6 +265,9 @@ button.mpv-item,a.mpv-item{cursor:pointer}
   .mpv-gantt{--g-name:170px}
   .mpv-gantt .csx-g-name,.mpv-grp-n{position:sticky;left:0;z-index:2;background:var(--card)}
   .mpv-gantt .csx-g-name{padding-right:8px}
+  /* (the names stay in sight, and so do the words of a row without a bar, beside them) */
+  .mpv-tl .csx-gwrap{container-type:inline-size}
+  .mpv-gantt .csx-g-out{left:var(--g-name);max-width:calc(100cqw - var(--g-name));white-space:normal;text-wrap:balance}
 }
 /* งานของฉัน */
 .csx-who{display:flex;align-items:center;gap:10px;font-size:var(--fs-sec);color:var(--ink-2)}
@@ -405,10 +412,24 @@ button.csm-src{cursor:pointer}
 .cs-tr.one{padding:0 4px;height:48px}
 .cs-tr.one>span{flex-direction:row;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
 .cs-tr.one small{display:none}
+.cs-tr.one .cs-ph small{display:inline}
+.cs-tr.one .cs-ph-w{display:none}
 .cs-tr.one .cs-pr small{display:inline;flex:none;min-width:34px}
 .cs-tr.one .cs-name .lnk,.cs-tr.one .cs-nx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow-wrap:normal}
 .cs-tr.one .cs-nx b{font-weight:400;font-size:var(--fs-body)}
-.cs-tr.one .cs-nx .st{flex:none}
+/* (beside เลยกำหนด the task's name has room for a word at least, or it is left to the title: it goes to a line out of sight) */
+.cs-tr.one .cs-nx{flex-wrap:wrap;align-content:flex-start;gap:8px;height:24px}
+.cs-tr.one .cs-nx b{flex:1 1 5em;line-height:24px}
+.cs-tr.one .cs-nx .st{flex:none;line-height:24px}
+/* (where a row is a block of its own it is as high as its lines, and nothing of it is cut) */
+@media (max-width:900px){
+  .cs-tr.one{height:auto;padding:12px 4px}
+  .cs-tr.one .cs-ph-w{display:inline}
+  .cs-tr.one .cs-nx{height:auto;gap:2px 8px}
+  .cs-tr.one .cs-nx b{flex:0 1 auto;line-height:inherit}
+  .cs-tr.one .cs-nx .st{line-height:1.4}
+  .cs-tr.one .cs-name .lnk,.cs-tr.one .cs-nx b{white-space:normal;overflow-wrap:anywhere}
+}
 /* เปลี่ยนผู้รับผิดชอบ: the project's person and a handover of one person's unfinished tasks */
 .cs-who-note{color:var(--muted);font-size:var(--fs-meta)}
 .cs-ted-clr{font-size:var(--fs-meta)}
@@ -473,10 +494,13 @@ button.csm-src{cursor:pointer}
 .cs-tq .dfld-tx{left:9px;right:26px;font-size:var(--fs-sec)}
 .cs-tq .dfld>input::-webkit-calendar-picker-indicator{opacity:.4;margin-left:0;padding:2px}
 .cs-tq .cs-tq-w{min-width:150px;max-width:240px;padding:0 6px 0 9px}
-.cs-tq .seg{padding:2px}
-.cs-tq .seg>button{height:26px;padding:0 10px;font-size:var(--fs-sec)}
 .cs-tq .cs-ted-n{width:58px;padding:0 4px 0 8px}
 .cs-tq .cs-ted-ft{margin-top:2px}
+/* where two pairs a line would not stand side by side (the page's own room, not the window's): one pair a line, its name still on its left */
+@container pj (max-width:810px){
+  .cs-tq-g{grid-template-columns:auto minmax(0,1fr)}
+  .cs-tq-l:nth-child(4n+3){padding-left:0}
+}
 @media (max-width:600px){
   .cs-tq-g{grid-template-columns:minmax(0,1fr);gap:4px}
   .cs-tq-l,.cs-tq-l:nth-child(4n+3){padding:6px 0 0}

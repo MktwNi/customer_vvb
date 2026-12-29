@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { scrollTop, useApp, useEngineVersion } from '../state';
-import { SubBits } from '../components/Bits';
+import { Bits, SubBits } from '../components/Bits';
 import { Icon } from '../components/icons';
 import { NewProject, wonWaiting } from '../components/ConsultNew';
 import { ProjCards, ProjHead, ProjHero } from '../components/ProjTop';
@@ -152,7 +152,7 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
                   <span role="cell">{ownerOf(p.owner).name}</span>
                   <span role="cell"><Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status></span>
                   <span role="cell" className="cs-ph" title={v.phaseNow > v.phases.length ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${v.phases.length}`}>
-                    <small>{v.phaseNow > v.phases.length ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${v.phases.length}`}</small>
+                    <small>{v.phaseNow > v.phases.length ? 'ครบทุกช่วง' : <><span className="cs-ph-w">ช่วงที่ </span>{v.phaseNow} จาก {v.phases.length}</>}</small>
                   </span>
                   <span role="cell" className="cs-pr">
                     <small>{pctW(v.progress)}</small>
@@ -248,21 +248,20 @@ const daysTh = (s: string, e: string) => `${fmtN(daysBetween(s, e) + 1)} วั�
 
 /**
  * A task changed on the plan (owner, Dec 2569): its plan days, its actual days (แผนคู่จริง), who does it from the project
- * team, and its progress, which follows the plan's days until someone puts the real figure (0 to 100) because the work
- * is ahead or behind. Moved later or sooner, the tasks after it can move with it.
+ * team, and how much of it is done (0 to 100): none until someone says, with what its plan expects by today beside it.
+ * Moved later or sooner, the tasks after it can move with it.
  */
-function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; onClose: () => void }) {
+export function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; onClose: () => void }) {
   const { engine: e } = useApp();
   const today = todayISO();
   const [start, setStart] = useState(t.start);
   const [end, setEnd] = useState(t.end);
   const [owner, setOwner] = useState(t.owner);
-  const [put, setPut] = useState(!!t.prSet); // the real figure, or the plan's
-  const [pr, setPr] = useState(Math.round(t.pr * 100));
+  const [put, setPut] = useState<number | null>(t.prSet ? Math.round(t.pr * 100) : null); // the figure someone put
   const [aStart, setAStart] = useState(t.aStart || '');
   const [aEnd, setAEnd] = useState(t.aEnd || '');
   const [shift, setShift] = useState(true);
-  const plan = Math.round(planPct({ start, end }, today) * 100);
+  const pr = put ?? (aEnd && aEnd <= today ? 100 : 0), plan = Math.round(planPct({ start, end }, today) * 100);
   const delta = daysBetween(t.end, end);
   const later = p.phases.flatMap((ph) => ph.tasks).filter((x) => x.wbs !== t.wbs && x.start > t.end && x.pr < 1);
   const ok = start <= end && !(aStart && aEnd && aEnd < aStart);
@@ -270,22 +269,21 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
   // a figure put: the actual days it implies, unless already set (begun today; done today)
   const figure = (x: number) => {
     const v = Math.max(0, Math.min(100, Math.round(x) || 0));
-    setPr(v);
+    setPut(v);
     if (v > 0 && !aStart) setAStart(aEnd && aEnd < today ? aEnd : today);
     if (v >= 100 && !aEnd) setAEnd(aStart && aStart > today ? aStart : today);
   };
   // a finish day means the work is done
   const finished = (v: string) => {
     setAEnd(v);
-    if (v) (setPut(true), setPr(100));
+    if (v) setPut(100);
     if (v && aStart > v) setAStart(v);
   };
   const save = () => {
-    const ch: TaskChange[] = [{ wbs: t.wbs, pr: put ? pr / 100 : null, start, end, owner, aStart, aEnd }];
+    const ch: TaskChange[] = [{ wbs: t.wbs, pr: put == null ? null : put / 100, start, end, owner, aStart, aEnd }];
     if (shift && delta) later.forEach((x) => ch.push({ wbs: x.wbs, start: addDays(x.start, delta), end: addDays(x.end, delta) }));
     if (e.setTasks(pid, ch)) onClose();
   };
-  const behind = put && pr < plan;
   return (
     <div className="cs-ted cs-tq" role="group" aria-label={`แก้งาน ${t.wbs} ${t.name}`}>
       {/* minimal (owner: "ใหญ่รกไปหมด"): no title, the open row above is the task; small fields, each name on its left */}
@@ -315,23 +313,12 @@ function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t: Task; 
 
         <span className="cs-tq-l">ความคืบหน้า</span>
         <span className="cs-tq-c">
-          <Segmented
-            label="ความคืบหน้า"
-            value={put ? 'put' : 'plan'}
-            onChange={(v) => (setPut(v === 'put'), v === 'put' && !put && setPr(plan))}
-            options={[
-              { v: 'plan', label: `ตามแผน ${plan}%`, title: 'คำนวณจากวันตามแผน' },
-              { v: 'put', label: 'ใส่เอง', title: 'ใส่เองเมื่องานไม่เป็นไปตามแผน' },
-            ]}
-          />
-          {put && (
-            <span className="cs-ted-sl">
-              <input type="range" min={0} max={100} step={5} value={pr} onChange={(ev) => figure(+ev.target.value)} aria-label={`ความคืบหน้า ${t.wbs}`} />
-              <input className="fld cs-ted-n" type="number" inputMode="numeric" min={0} max={100} value={pr} onChange={(ev) => figure(+ev.target.value)} aria-label={`ความคืบหน้า ${t.wbs} เป็นตัวเลข`} />
-              <span>%</span>
-              <small className={behind ? 'cs-ted-behind' : 'cs-tq-n'}>{pr === plan ? 'เท่ากับแผน' : behind ? `ช้ากว่าแผน ${plan - pr}%` : `เร็วกว่าแผน ${pr - plan}%`}</small>
-            </span>
-          )}
+          <span className="cs-ted-sl">
+            <input type="range" min={0} max={100} step={5} value={pr} onChange={(ev) => figure(+ev.target.value)} aria-label={`ความคืบหน้า ${t.wbs}`} />
+            <input className="fld cs-ted-n" type="number" inputMode="numeric" min={0} max={100} value={pr} onChange={(ev) => figure(+ev.target.value)} aria-label={`ความคืบหน้า ${t.wbs} เป็นตัวเลข`} />
+            <span>%</span>
+            <small className="cs-tq-n"><Bits>{`แผนถึงวันนี้ ${plan}%`}{pr > 0 && pr < plan && <span className="cs-ted-behind">ช้ากว่าแผน {plan - pr}%</span>}{pr > plan && `เร็วกว่าแผน ${pr - plan}%`}</Bits></small>
+          </span>
         </span>
       </div>
       {delta !== 0 && later.length > 0 && (

@@ -10,8 +10,9 @@ import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
 import { dealMoney } from '../lib/sales';
 import { ownersShort } from '../lib/owners';
 import { projMoney } from '../lib/money';
+import { daysWords } from '../lib/projPage';
 import {
-  PR_STEPS, STATUS_TH, dashTodo, isBuiltin, templateList, tplRec, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, projectView, taskOwners, taskState, tasksOf,
+  PR_STEPS, STATUS_TH, dashTodo, isBuiltin, templateList, tplRec, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, phaseState, projectView, taskOwners, taskState, tasksOf,
   templateOf, weekLoad, type Project, type ProjStatus, type TaskAt, type TemplateId,
 } from '../lib/consult';
 
@@ -104,7 +105,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
                   <b className="csx-num">{pct(v.progress)}</b>
                 </button>
               );
-            }) : <p className="cs-empty">ยังไม่มีโครงการที่กำลังทำ โครงการเริ่มนับเป็นกำลังทำเมื่อมีงานแรกที่บันทึกความคืบหน้า</p>}
+            }) : <p className="cs-empty">ยังไม่มีโครงการที่กำลังทำ โครงการนับเป็นกำลังทำตั้งแต่วันเริ่มตามแผน หรือเมื่อมีงานแรกที่บันทึกความคืบหน้า</p>}
           </section>
         </div>
         <aside className="cs-side">
@@ -179,6 +180,12 @@ export const SpanPick = ({ value, onChange }: { value: GanttSpan; onChange: (v: 
   <Segmented label="ช่วงเวลา" value={value} onChange={onChange} options={[{ v: '3', label: '3 เดือน' }, { v: '6', label: '6 เดือน' }, { v: '12', label: '12 เดือน' }]} />
 );
 
+/** On a row of a time line that has none of its days in the months shown: where it stands, so that the row is not empty. */
+export function GanttOut({ of, v, W, today }: { of: Pick<Project, 'status'>; v: { from: string; to: string }; W: { from: string; to: string }; today: string }) {
+  const later = v.from >= W.to;
+  return later || v.to < W.from ? <small className={'csx-g-out' + (later ? ' r' : of.status === 'going' ? ' late' : '')}>{daysWords(of, v, today)}</small> : null;
+}
+
 /**
  * The projects on one time line (แผนงานรวม here, and Master Plan's, tabs/MasterPlan.tsx): a row a project, a bar a phase,
  * today's line, the deliverables. `group` names the rows' system above them, `after` adds rows of another system,
@@ -231,8 +238,8 @@ export function ProjTimeline({ projects, today, openP, span, heading, group, aft
                 {v.phases.map((ph) => {
                   const a = W.at(ph.from), b = W.at(addDays(ph.to, 1));
                   if (b <= 0 || a >= 1 || b - a <= 0) return null;
-                  const lateHere = p.status !== 'hold' && p.phases[ph.no - 1].tasks.some((t) => taskState(t, today) === 'late');
-                  const cls = lateHere ? 'late' : ph.state === 'done' ? 'done' : ph.state === 'now' && p.status === 'going' ? 'now' : 'todo';
+                  const lateHere = p.status !== 'hold' && p.phases[ph.no - 1].tasks.some((t) => taskState(t, today) === 'late'), st = phaseState(p, v, ph, today);
+                  const cls = lateHere ? 'late' : st === 'done' ? 'done' : st === 'now' && p.status === 'going' ? 'now' : 'todo';
                   return (
                     <span key={ph.no} className={'csx-g-bar ' + cls} style={{ left: `${a * 100}%`, width: `max(6px, ${(b - a) * 100}%)` }} title={`${ph.no}. ${ph.short} ${dmTh(ph.from)} ถึง ${dmTh(ph.to)}`}>
                       {b - a > 0.09 && <em>{ph.no}. {ph.short}</em>}
@@ -243,6 +250,7 @@ export function ProjTimeline({ projects, today, openP, span, heading, group, aft
                   const x = W.at(t.end);
                   return x > 0 && x < 1 ? <i key={t.wbs} className={'csx-g-dl' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${x * 100}%` }} title={`${t.wbs} ${t.name} ${dmTh(t.end)}`} aria-hidden="true" /> : null;
                 })}
+                <GanttOut of={p} v={v} W={W} today={today} />
               </span>
             </div>
           ))}
@@ -266,21 +274,21 @@ export function CsMine({ projects, today, openP }: { projects: Project[]; today:
   const [who, setWho] = useState(() => (owners.includes(me) ? me : owners.find((k) => ownerOf(k).group === 'gcc') || owners[0] || ''));
   const [f, setF] = useState<MineF>('all');
   // tasks marked done here: they leave the list, so they stay under เพิ่งทำเสร็จ to be put back
-  const [recent, setRecent] = useState<{ x: TaskAt; prev: number }[]>([]);
+  const [recent, setRecent] = useState<{ x: TaskAt; prev: number | null }[]>([]);
   const edit = e.can('cs.edit');
   const T = tasksOf(projects, who, today);
   const groups: [Exclude<MineF, 'all'>, string, TaskAt[]][] = [['late', 'เลยกำหนด', T.late], ['week', 'สัปดาห์นี้', T.week], ['next', 'ถัดไป', T.next]];
   const setPr = (x: TaskAt, v: number) => {
     if (!edit) return;
-    const prev = x.t.pr;
+    const prev = x.t.prSet ? x.t.pr : null; // (null: nobody had said)
     if (!e.setTaskProgress(x.p.id, x.t.wbs, v)) return;
     if (v >= 1) {
       setRecent((r) => [{ x, prev }, ...r.filter((y) => y.x.p.id !== x.p.id || y.x.t.wbs !== x.t.wbs)].slice(0, 5));
       set((s) => ({ slToast: { text: `บันทึกว่าเสร็จแล้ว: ${x.t.wbs} ${x.t.name}`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
     }
   };
-  const undo = (y: { x: TaskAt; prev: number }) => {
-    if (e.setTaskProgress(y.x.p.id, y.x.t.wbs, y.prev)) setRecent((r) => r.filter((z) => z !== y));
+  const undo = (y: { x: TaskAt; prev: number | null }) => {
+    if (e.setTask(y.x.p.id, y.x.t.wbs, { pr: y.prev })) setRecent((r) => r.filter((z) => z !== y));
   };
   return (
     <>

@@ -11,16 +11,19 @@ const planScale = (...a: Parameters<typeof P.planScale>) => { const s = P.planSc
 const planMark = (...a: Parameters<typeof P.planMark>) => { const m = P.planMark(...a); return { ...m, when: sp(m.when), tip: sp(m.tip) }; };
 
 const TODAY = '2026-12-29', AT = '2026-10-01T03:00:00.000Z';
-const task = (start: string, end: string, x: Partial<Task> = {}): Task => {
-  const prPlan = planPct({ start, end }, TODAY);
-  return { wbs: '1.1', name: 'งานตัวอย่าง', owner: 'ทดสอบ', start, end, pr: prPlan, prPlan, prSet: false, deliver: false, ...x };
-};
+/** A task of which nobody has said anything, but for what is given by hand; */
+const task = (start: string, end: string, x: Partial<Task> = {}): Task => ({ wbs: '1.1', name: 'งานตัวอย่าง', owner: 'ทดสอบ', start, end, pr: 0, prPlan: planPct({ start, end }, TODAY), prSet: false, deliver: false, ...x });
+/** … and one that is, as someone put it, just as far as its plan has it. */
+const onPlan = (start: string, end: string) => task(start, end, { pr: planPct({ start, end }, TODAY), prSet: true });
 const plan = (...ts: Task[]): Phase[] => [{ no: 1, name: 'ช่วงตัวอย่าง', short: 'ช่วง', tasks: ts.map((t, i) => ({ ...t, wbs: `1.${i + 1}` })) }];
 /** A project of the CFO plan from `start`, its tasks as given by hand. */
 const project = (start: string, prog: Record<string, Partial<TaskProg>> = {}, status: 'open' | 'hold' = 'open'): Project => {
   const r = { ...makeProject({ id: 'p1', name: 'โครงการตัวอย่าง', client: 'บริษัท ตัวอย่าง จำกัด', gid: null, deal: '', owner: 'ทดสอบ', tpl: 'cfo', start, budget: 0, at: AT, by: 'ทดสอบ' }), status };
   return recToProject(r, Object.fromEntries(Object.entries(prog).map(([wbs, p]) => [`p1/${wbs}`, { pr: 0, set: true, at: AT, by: 'ทดสอบ', ...p }])), TODAY);
 };
+/** … with every other task put just as far as its plan has it. */
+const planned = (start: string, prog: Record<string, Partial<TaskProg>> = {}, status?: 'open' | 'hold') =>
+  project(start, { ...Object.fromEntries(newPlan('cfo', start, 'cb').flatMap((ph) => ph.tasks).map((t) => [t.wbs, { pr: planPct(t, TODAY) }])), ...prog }, status);
 /** The time a plan of 10 months is drawn over, for the bars. */
 const YEAR = planScale(plan(task('2026-09-01', '2027-06-30')), TODAY);
 const mark = (t: Task, hold = false) => planMark(t, YEAR, TODAY, hold);
@@ -117,7 +120,7 @@ describe('a task on the plan', () => {
     expect(end(plan!)).toBeCloseTo(dayEnd('2027-04-30'));
     expect(none).toEqual({});
     // as planned: deep up to today
-    const on = mark(task('2026-10-19', '2027-01-29')).bars;
+    const on = mark(onPlan('2026-10-19', '2027-01-29')).bars;
     expect(end(on.plan!, on.part)).toBeCloseTo(dayEnd(TODAY), 0);
     // behind: short of today; ahead: past it
     const part = (pr: number, x: Partial<Task> = {}) => { const { bars, state } = mark(task('2026-10-19', '2027-01-29', { pr, prSet: true, ...x })); return { state, bars, to: end(bars.plan!, bars.part) }; };
@@ -127,19 +130,19 @@ describe('a task on the plan', () => {
     // the day it really began is no other bar: that is said on pointing
     expect(part(0.55, { aStart: '2026-10-26' }).bars).toEqual(part(0.55).bars);
     expect(mark(task('2026-10-19', '2027-01-29', { aStart: '2026-10-26', pr: 0.55, prSet: true }))).toMatchObject({ when: '19 ต.ค. ถึง 29 ม.ค.', tip: expect.stringContaining('จริง 26 ต.ค. ถึง 29 ธ.ค. (ยังไม่เสร็จ)') });
-    // nothing done, its days over: that is late, unless the project is on hold
-    expect(mark(task('2026-12-14', '2026-12-18', { pr: 0, prSet: true }), true).bars).not.toHaveProperty('part');
+    // nothing done: pale, whether that was said or not, also when its days are over and the project is on hold
+    for (const x of [{}, { prSet: true }]) for (const [start, end, hold] of [['2026-10-19', '2027-01-29', false], ['2026-12-14', '2026-12-18', true]] as const) expect(Object.keys(mark(task(start, end, x), hold).bars)).toEqual(['plan']);
   });
   it('done: deep on the days it really took, and its plan a thin one under it only where the two are plainly apart', () => {
     const { bars, ...over } = mark(task('2026-10-05', '2026-10-09', { aStart: '2026-10-05', aEnd: '2026-11-13', pr: 1, prSet: true }));
     expect(over).toMatchObject({ state: 'done', when: '5 ต.ค. ถึง 13 พ.ย.' });
-    expect(over.tip).toBe('1.1 งานตัวอย่าง | แผน 5 ถึง 9 ต.ค. | จริง 5 ต.ค. ถึง 13 พ.ย. | ช้ากว่าแผน 35 วัน | คืบหน้า 100% ใส่เอง');
+    expect(over.tip).toBe('1.1 งานตัวอย่าง | แผน 5 ถึง 9 ต.ค. | จริง 5 ต.ค. ถึง 13 พ.ย. | ช้ากว่าแผน 35 วัน | คืบหน้า 100%');
     expect(bars.plan).toBeUndefined();
     expect(end(bars.real!)).toBeCloseTo(dayEnd('2026-11-13'));
     expect(bars.under!.left).toBeCloseTo(YEAR.at('2026-10-05'));
     expect(bars.under!.width).toBeCloseTo((5 / YEAR.days) * 100);
     // a few days more or less, or no real days known: the one bar
-    for (const x of [{ aStart: '2026-10-06', aEnd: '2026-10-12', pr: 1, prSet: true }, {}]) expect(Object.keys(mark(task('2026-10-05', '2026-10-09', x)).bars)).toEqual(['real']);
+    for (const x of [{ aStart: '2026-10-06', aEnd: '2026-10-12', pr: 1, prSet: true }, { pr: 1, prSet: true }]) expect(Object.keys(mark(task('2026-10-05', '2026-10-09', x)).bars)).toEqual(['real']);
     // so too where a bar no longer than can be seen hides the difference: there is a week between them, and both are drawn as long
     expect(mark(task('2026-12-01', '2026-12-02', { aStart: '2026-12-01', aEnd: '2026-12-09', pr: 1, prSet: true })).bars).not.toHaveProperty('under');
   });
@@ -149,37 +152,65 @@ describe('a task on the plan', () => {
     expect(end(bars.real!)).toBeCloseTo(dayEnd(TODAY));
     expect(end(bars.under!)).toBeCloseTo(dayEnd('2026-11-20'));
     expect(mark(task('2026-11-02', '2026-11-20', { pr: 0.4, prSet: true })).bars.real!.left).toBeCloseTo(YEAR.at('2026-11-02'));
+    // begun, and nobody has said how much of it is done
+    expect(mark(task('2026-11-02', '2026-11-20', { aStart: '2026-11-09' })).bars).toEqual(bars);
+  });
+  it('late and not begun as far as anyone has said: the days of its plan alone, no work drawn that nobody told of', () => {
+    for (const x of [{}, { prSet: true }]) {
+      const { state, bars } = mark(task('2026-11-02', '2026-11-20', x));
+      expect([state, Object.keys(bars)]).toEqual(['late', ['plan']]);
+      expect([bars.plan!.left, end(bars.plan!)]).toEqual([expect.closeTo(YEAR.at('2026-11-02')), expect.closeTo(dayEnd('2026-11-20'))]);
+    }
   });
   it('knows which days are over: a bar drawn longer than they are, to be seen, then stops at today', () => {
-    expect(mark(task('2026-12-28', '2026-12-28')).bars.real!.over).toBe(true);
-    expect(mark(task('2026-12-28', '2026-12-29')).bars.real!.over).toBe(true);
+    expect(mark(onPlan('2026-12-28', '2026-12-28')).bars.real!.over).toBe(true);
+    expect(mark(onPlan('2026-12-28', '2026-12-29')).bars.real!.over).toBe(true);
     expect(mark(task('2026-12-28', '2026-12-30')).bars.plan!.over).toBe(false);
     // (today: the middle of its day)
     expect(P.nowAt(YEAR, TODAY)).toBeCloseTo((YEAR.at(TODAY) + dayEnd(TODAY)) / 2);
   });
-  it('says what is late, and what is behind its plan by a figure someone put; nothing of a task that is done or to come', () => {
-    expect(mark(task('2026-12-14', '2026-12-18', { pr: 0.4, prSet: true }))).toMatchObject({ state: 'late', say: 'เลยกำหนด 11 วัน' });
-    expect(mark(task('2026-10-19', '2027-01-29', { pr: 0.55, prSet: true }))).toMatchObject({ state: 'going', say: 'ช้ากว่าแผน 15%' });
-    expect(mark(task('2026-10-19', '2027-01-29', { pr: 0.9, prSet: true })).say).toBe('');
-    expect(mark(task('2026-10-19', '2027-01-29')).say).toBe(''); // (the plan's own figure is on the plan)
-    expect(mark(task('2026-10-05', '2026-10-09')).say).toBe('');
+  it('says what is late, and what is behind its plan, by the figure someone put or by none; nothing of a task that is done or to come', () => {
+    const put = (pr: number) => ({ pr, prSet: true });
+    for (const x of [put(0.4), put(0), {}]) expect(mark(task('2026-12-14', '2026-12-18', x))).toMatchObject({ state: 'late', say: 'เลยกำหนด 11 วัน' });
+    expect(mark(task('2026-10-19', '2027-01-29', put(0.55)))).toMatchObject({ state: 'going', say: 'ช้ากว่าแผน 15%' });
+    expect(mark(task('2026-10-19', '2027-01-29'))).toMatchObject({ state: 'todo', say: 'ช้ากว่าแผน 70%' });
+    expect(mark(task('2026-10-19', '2027-01-29', put(0.9))).say).toBe('');
+    expect(mark(onPlan('2026-10-19', '2027-01-29')).say).toBe('');
+    expect(mark(onPlan('2026-10-05', '2026-10-09')).say).toBe('');
     expect(mark(task('2027-02-01', '2027-02-02')).say).toBe('');
+    // on its last day: that it is due, however far it is
+    for (const x of [{}, put(0.9)]) expect(mark(task('2026-12-21', TODAY, x)).say).toBe('ครบกำหนดวันนี้');
+    expect(mark(onPlan('2026-12-21', TODAY)).say).toBe('');
     // on hold no task is late or behind
-    expect(mark(task('2026-12-14', '2026-12-18', { pr: 0.4, prSet: true }), true)).toMatchObject({ state: 'going', say: '' });
-    expect(mark(task('2026-12-14', '2026-12-18', { pr: 0, prSet: true }), true)).toMatchObject({ state: 'todo', say: '' });
+    expect(mark(task('2026-12-14', '2026-12-18', put(0.4)), true)).toMatchObject({ state: 'going', say: '' });
+    for (const x of [{}, put(0)]) for (const to of ['2026-12-18', TODAY, '2027-01-29']) expect(mark(task('2026-12-14', to, x), true)).toMatchObject({ state: 'todo', say: '' });
   });
-  it('has its words where there is room for them: right of its bars, else left of them, else on them', () => {
-    expect(mark(task('2026-09-07', '2026-09-09')).side).toBe('r');
+  it('tells on pointing at it that nobody has said anything of it yet, once its days have begun', () => {
+    const tip = (x: Partial<Task>, start = '2026-12-14') => mark(task(start, '2027-01-08', x)).tip.split(' | ').slice(2);
+    expect(tip({})).toEqual(['ยังไม่มีใครใส่ผลจริง']);
+    expect(tip({}, '2027-01-04')).toEqual(['คืบหน้า 0%']);
+    expect(tip({ prSet: true })).toEqual(['คืบหน้า 0%']);
+    expect(tip({ pr: 0.4, prSet: true })).toEqual(['คืบหน้า 40%']);
+    expect(tip({ aStart: '2026-12-15' })).toEqual(['จริง 15 ถึง 29 ธ.ค. (ยังไม่เสร็จ)', 'คืบหน้า 0%']);
+  });
+  it('has its words where there is room for them: right of its bars, else left of them, else below them', () => {
+    expect(mark(onPlan('2026-09-07', '2026-09-09')).side).toBe('r');
     expect(mark(task('2027-06-14', '2027-06-14')).side).toBe('l');
-    expect(mark(task('2026-10-05', '2027-06-14')).side).toBe('on');
+    expect(mark(onPlan('2026-10-05', '2027-06-14')).side).toBe('below');
     // more words need more room, and a wider screen has more
     const t = task('2027-02-22', '2027-03-31'), said = task('2026-12-20', '2027-03-20', { pr: 0.01, prSet: true });
     expect([mark(t).side, planMark(t, YEAR, TODAY, false, 40).side]).toEqual(['l', 'r']);
-    expect([planMark(task('2026-12-20', '2027-03-20'), YEAR, TODAY, false, 48).side, planMark(said, YEAR, TODAY, false, 48).side]).toEqual(['r', 'l']);
-    // no room anywhere: on the side that has more
-    const s = planScale(plan(task('2026-12-21', '2027-01-17')), TODAY);
-    expect(planMark(task('2026-12-25', '2027-01-12'), s, TODAY, false).side).toBe('on');
-    expect(planMark(task('2026-12-26', '2026-12-30', { pr: 0.1, prSet: true }), planScale(plan(task('2026-12-21', '2027-01-03')), TODAY), TODAY, false).side).toBe('l');
+    expect([planMark(onPlan('2026-12-20', '2027-03-20'), YEAR, TODAY, false, 48).side, planMark(said, YEAR, TODAY, false, 48).side]).toEqual(['r', 'l']);
+    // days and words too long for either side: beside the bar what is not as planned, which has to be said (the days go, proj.css), before both go below it
+    const long = task('2026-11-02', '2027-03-11'), both = P.wide('2 พ.ย. ถึง 11 มี.ค.') + P.wide('ช้ากว่าแผน 45%'), one = (from: string, to: string, room: number) => planMark(task(from, to), YEAR, TODAY, false, room);
+    expect(mark(long)).toMatchObject({ when: '2 พ.ย. ถึง 11 มี.ค.', say: 'ช้ากว่าแผน 45%' });
+    const end = YEAR.at('2027-03-12'), start = YEAR.at('2026-11-02'), fits = (room: number, em: number, part: number) => (room * part) / 100 > em + 0.35;
+    for (let room = 27; room < 90; room++) expect(planMark(long, YEAR, TODAY, false, room).side, String(room)).toBe(fits(room, both, 100 - end) ? 'r' : fits(room, both, start) ? 'l' : fits(room, P.wide('ช้ากว่าแผน 45%'), 100 - end) ? 'r' : fits(room, P.wide('ช้ากว่าแผน 45%'), start) ? 'l' : 'below');
+    expect([one('2026-09-07', '2027-06-14', 40).side, one('2026-09-07', '2027-01-29', 27).side]).toEqual(['below', 'r']);
+    // no room at either side: below, however short the bar
+    const s = planScale(plan(task('2026-12-21', '2027-01-17')), TODAY), w = planScale(plan(task('2026-12-21', '2027-01-03')), TODAY), some = { pr: 0.1, prSet: true };
+    expect(planMark(onPlan('2026-12-25', '2027-01-12'), s, TODAY, false).side).toBe('below');
+    expect([planMark(task('2026-12-26', '2026-12-30', some), w, TODAY, false).side, planMark(task('2026-12-24', '2027-01-01', some), w, TODAY, false).side]).toEqual(['l', 'below']);
   });
   it('knows how wide its words are, a little to spare: as measured in the page, in em of their size', () => {
     const measured = { '28 พ.ย.': 3.3, '14 ถึง 18 ธ.ค.': 6, '5 ต.ค. ถึง 27 พ.ย.': 7.6, '26 ต.ค. ถึง 29 ธ.ค.': 8.07, '15 พ.ย. 71 ถึง 13 ม.ค. 72': 11.02, 'เลยกำหนด 32 วัน': 7.23, 'เลยกำหนด 1,123 วัน': 8.7, 'ช้ากว่าแผน 15%': 6.89, 'ช้ากว่าแผน 100%': 7.49 };
@@ -199,7 +230,7 @@ describe('the work of the whole project, planned and real', () => {
   const read = (p: Project) => { const s = P.planScale(p.phases, TODAY); return { s, w: P.workLines(p, s, TODAY), v: projectView(p, TODAY) }; };
   const rises = (l: [number, number][]) => l.every(([x, y], i) => !i || (x > l[i - 1][0] && y >= l[i - 1][1]));
   it('as planned from nothing to all of it, as done up to today: both through the figures the page says', () => {
-    const p = project('2026-10-05', { 1.3: { pr: 0 }, 1.4: { pr: 0 } }), { s, w, v } = read(p), now = s.at(TODAY) + 100 / s.days;
+    const p = planned('2026-10-05', { 1.3: { pr: 0 }, 1.4: { pr: 0 } }), { s, w, v } = read(p), now = s.at(TODAY) + 100 / s.days;
     expect(w.plan[0]).toEqual([0, 0]);
     expect(w.plan.at(-1)).toEqual([100, 100]);
     expect(w.plan.find(([x]) => Math.abs(x - now) < 1e-6)![1]).toBeCloseTo(planProgress(p, TODAY) * 100);
@@ -210,11 +241,10 @@ describe('the work of the whole project, planned and real', () => {
     // a point at the end of each month, and today
     expect(w.plan).toHaveLength(s.ticks.length + 2);
   });
-  it('a task counts over the days it really took; on its plan where nobody said otherwise', () => {
+  it('a task counts over the days it really took, and not at all while nobody has said anything of it', () => {
     const t = task('2026-10-01', '2026-10-31', { aStart: '2026-11-01', aEnd: '2026-11-30', pr: 1, prSet: true }), by = (d: string) => P.doneBy(t, d, TODAY);
     expect(['2026-10-31', '2026-11-15', '2026-11-30', TODAY].map(by)).toEqual([0, 0.5, 1, 1]);
-    expect(P.doneBy(task('2026-10-01', '2026-10-10'), '2026-10-05', TODAY)).toBe(0.5);
-    expect(P.doneBy(task('2027-02-01', '2027-02-10'), TODAY, TODAY)).toBe(0);
+    for (const d of ['2026-10-05', '2026-10-10', TODAY]) expect(P.doneBy(task('2026-10-01', '2026-10-10'), d, TODAY), d).toBe(0);
     // a figure put without its days: from the plan's first day; to today while the work goes on, to the plan's last day once it is done
     expect(P.doneBy(task('2026-12-20', '2026-12-24', { pr: 0.4, prSet: true }), '2026-12-24', TODAY)).toBeCloseTo(0.2);
     expect(P.doneBy(task('2026-12-20', '2026-12-24', { pr: 1, prSet: true }), '2026-12-24', TODAY)).toBe(1);
@@ -224,9 +254,17 @@ describe('the work of the whole project, planned and real', () => {
   });
   it('one not begun has no line of work done; one whose plan is over ends with what is done', () => {
     expect(read(project('2027-01-26')).w.real).toEqual([]);
-    const { w, v } = read(project('2026-01-05', { 5.4: { pr: 0.5 } }));
+    const { w, v } = read(planned('2026-01-05', { 5.4: { pr: 0.5 } }));
     expect(w.real.at(-1)).toEqual([100, v.progress * 100]);
-    expect(read(project('2025-10-06')).w.real.at(-1)).toEqual([100, 100]);
+    expect(v.progress).toBeGreaterThan(0.9);
+    expect(read(planned('2025-10-06')).w.real.at(-1)).toEqual([100, 100]);
+  });
+  it('one of which nobody has said anything lies along the bottom, up to today, while its plan goes up (owner, 29 Dec 2569: 0%, not as planned)', () => {
+    const { s, w } = read(project('2026-10-05')), at = (l: P.WorkPoint[]) => l.map(([, y]) => y);
+    expect(w.real.at(-1)![0]).toBeCloseTo(s.at(TODAY) + 100 / s.days);
+    expect(new Set(at(w.real))).toEqual(new Set([0]));
+    expect(w.plan[w.real.length - 1][1]).toBeGreaterThan(20);
+    expect(at(read(project('2025-10-06')).w.real).at(-1)).toBe(0);
   });
   it('a soft line through its points, which never leaves the room between two of them', () => {
     const pts: [number, number][] = [[0, 0], [10, 16], [20, 17], [30, 17], [40, 80], [100, 100]], d = P.risePath(pts), n = d.match(/-?[\d.]+/g)!.map(Number);
@@ -241,22 +279,28 @@ describe('the work of the whole project, planned and real', () => {
     expect([P.risePath([[0, 0]]), P.risePath([])]).toEqual(['', '']);
   });
   it('is one line with the plan while the work is on it, also in a plan of years named by the half', () => {
-    const long = plan(...Array.from({ length: 24 }, (_, i) => { const d = `${2026 + Math.floor(i / 8)}-${String((i % 8) + 1).padStart(2, '0')}-05`; return task(d, d); }));
-    for (const p of [project('2026-10-05'), project('2026-01-26'), { ...project('2026-10-05'), phases: long }]) {
-      const { w } = read(p);
-      expect(P.risePath(w.plan).startsWith(P.risePath(w.real, w.next)), String(p.phases.length)).toBe(true);
+    const long = plan(...Array.from({ length: 24 }, (_, i) => { const d = `${2026 + Math.floor(i / 8)}-${String((i % 8) + 1).padStart(2, '0')}-05`; return onPlan(d, d); }));
+    for (const p of [planned('2026-10-05'), planned('2026-01-26'), { ...planned('2026-10-05'), phases: long }]) {
+      // (a figure is put in whole percents: the two are the same to the eye, not to the last digit)
+      const { w } = read(p), [is, plan] = [P.risePath(w.real, w.next), P.risePath(w.plan)].map((d) => d.match(/-?[\d.]+/g)!.map(Number));
+      expect(is).toHaveLength(2 + (w.real.length - 1) * 6);
+      expect(Math.max(...is.map((n, i) => Math.abs(n - plan[i]))), String(p.phases.length)).toBeLessThan(0.1);
     }
     // behind it, the line of the work ends below the other and goes no further than today
-    const { w } = read(project('2026-10-05', { 1.3: { pr: 0 } }));
-    expect(P.risePath(w.real, w.next).match(/C/g)).toHaveLength(w.real.length - 1);
+    const { w } = read(planned('2026-10-05', { 1.3: { pr: 0 } })), n = w.real.length - 1;
+    expect(P.risePath(w.real, w.next).match(/C/g)).toHaveLength(n);
+    expect(w.plan[n][1] - w.real[n][1]).toBeCloseTo(4);
   });
   it('a phase: what its plan says for today, and the days worked on it', () => {
-    const p = project('2026-10-05', { 2.1: { pr: 1, aStart: '2026-10-20', aEnd: '2026-10-21' }, 2.2: { pr: 0.3 } }), [one, two, three] = p.phases;
+    const prog = { 2.1: { pr: 1, aStart: '2026-10-20', aEnd: '2026-10-21' }, 2.2: { pr: 0.3 } }, p = planned('2026-10-05', prog), [one, two, three] = p.phases;
     expect(P.planOf(one.tasks, TODAY)).toBe(1);
     expect(P.planOf(two.tasks, TODAY)).toBeCloseTo(two.tasks.reduce((n, t) => n + planPct(t, TODAY), 0) / two.tasks.length);
     expect(P.workDays(two.tasks, TODAY)).toEqual({ from: '2026-10-20', to: TODAY });
     expect(P.workDays(one.tasks, TODAY)!.to < '2026-11-30').toBe(true);
     expect(P.workDays(three.tasks, TODAY)).toBeNull();
+    // nobody has said anything of its first phase: its plan says as much, no day was worked on it as far as is known
+    const [bare] = project('2026-10-05', prog).phases;
+    expect([P.planOf(bare.tasks, TODAY), P.workDays(bare.tasks, TODAY)]).toEqual([1, null]);
   });
 });
 
@@ -269,7 +313,7 @@ describe('a phase on the plan', () => {
   const put = (pr: number): Partial<Task> => ({ pr, prSet: true });
   const oct: [string, string] = ['2026-10-05', '2026-10-30'], now: [string, string] = ['2026-12-01', '2027-01-31'], mar: [string, string] = ['2027-03-01', '2027-03-31'];
   it('as planned: deep up to today, however its tasks lie in it', () => {
-    for (const ts of [[task(...oct), task(...now)], [task(...oct), task(...now), task(...mar)], [task(...oct), task(...mar)], [task('2026-12-29', '2027-02-28')]]) {
+    for (const ts of [[onPlan(...oct), onPlan(...now)], [onPlan(...oct), onPlan(...now), task(...mar)], [onPlan(...oct), task(...mar)], [onPlan('2026-12-29', '2027-02-28')]]) {
       const b = bars(...ts);
       expect(b.to, JSON.stringify(ts.map((t) => t.start))).toBeCloseTo(dayEnd(TODAY));
       expect(b.plan!.left).toBeCloseTo(YEAR.at(ts[0].start));
@@ -287,12 +331,11 @@ describe('a phase on the plan', () => {
     expect(bars(task(...oct, put(0.5))).to).toBeCloseTo(dayEnd('2026-10-17'));
   });
   it('of one task: as that task is', () => {
-    for (const t of [task(...now), task(...now, put(0.2)), task(...now, put(0.9))]) expect(bars(t).part!).toBeCloseTo(mark(t).bars.part!, 1);
+    for (const t of [onPlan(...now), task(...now, put(0.2)), task(...now, put(0.9))]) expect(bars(t).part!).toBeCloseTo(mark(t).bars.part!, 1);
   });
   it('nothing done: pale; all done: deep on the days it took, its plan under it where they are others', () => {
-    expect(Object.keys(bars(task(...mar)))).toEqual(['plan', 'to']);
-    expect(Object.keys(bars(task(...oct, put(0))))).toEqual(['plan', 'to']);
-    expect(Object.keys(bars(task(...oct)))).toEqual(['real', 'to']);
+    for (const t of [task(...mar), task(...oct), task(...now), task(...oct, put(0))]) expect(bars(t)).toEqual({ plan: expect.anything(), to: undefined });
+    expect(Object.keys(bars(onPlan(...oct)))).toEqual(['real', 'to']);
     const b = bars(task(...oct, { ...put(1), aStart: '2026-10-05', aEnd: '2026-12-04' }));
     expect(end(b.real!)).toBeCloseTo(dayEnd('2026-12-04'));
     expect(end(b.under!)).toBeCloseTo(dayEnd('2026-10-30'));
@@ -300,33 +343,46 @@ describe('a phase on the plan', () => {
 });
 
 describe('the project against its plan', () => {
+  const says = (p: Project) => againstPlan(p, projectView(p, TODAY), TODAY);
   it('begun: behind, ahead or on it, in whole percents', () => {
-    const on = project('2026-10-05', { 1.1: { pr: 1 } });
+    const on = planned('2026-10-05');
     expect(planProgress(on, TODAY)).toBeCloseTo(projectView(on, TODAY).progress);
-    expect(againstPlan(on, projectView(on, TODAY), TODAY)).toBe('ตามแผน');
-    const behind = project('2026-10-05', { 1.3: { pr: 0 }, 1.4: { pr: 0 } });
-    expect(againstPlan(behind, projectView(behind, TODAY), TODAY)).toBe('ช้ากว่าแผน 8%');
-    const ahead = project('2026-10-05', { 2.4: { pr: 1 }, 2.5: { pr: 1 } });
-    expect(againstPlan(ahead, projectView(ahead, TODAY), TODAY)).toBe('เร็วกว่าแผน 8%');
+    expect(says(on)).toBe('ตามแผน');
+    expect(says(planned('2026-10-05', { 1.3: { pr: 0 }, 1.4: { pr: 0 } }))).toBe('ช้ากว่าแผน 8%');
+    expect(says(planned('2026-10-05', { 2.4: { pr: 1 }, 2.5: { pr: 1 } }))).toBe('เร็วกว่าแผน 8%');
   });
-  it('while nobody has said how far any task is: that it only follows its plan', () => {
+  it('while nobody has said how far any task is: behind it by all that its plan has by now (owner, 29 Dec 2569: 0%, not as planned)', () => {
     const none = project('2026-10-05');
-    expect(planProgress(none, TODAY)).toBeCloseTo(projectView(none, TODAY).progress);
-    expect(againstPlan(none, projectView(none, TODAY), TODAY)).toBe('ยังไม่มีใครใส่ผลจริง นับตามแผน');
+    expect([none.status, projectView(none, TODAY).progress, P.allUntold(none)]).toEqual(['going', 0, true]);
+    expect(says(none)).toBe('ช้ากว่าแผน 22%');
+    // in its first days, when the plan has nothing done yet either: not "ตามแผน", of which nobody has said a word
+    const fresh = { ...none, phases: plan(task(TODAY, '2027-12-31')) };
+    expect(says(fresh)).toBe('');
+    expect(says({ ...fresh, phases: plan(task(TODAY, '2027-12-31', { prSet: true })) })).toBe('ตามแผน');
+  });
+  it('knows that nobody has said anything: no figure, a 0 is one too, and no real day; of a project under way only', () => {
+    expect([{ pr: 0 }, { pr: 0.3 }, { set: false, aStart: '2026-10-05' }, { set: false, aEnd: '2026-10-05' }].map((x) => P.allUntold(project('2026-10-05', { 1.2: x })))).toEqual([false, false, false, false]);
+    // a day moved or a task handed over says nothing of the work
+    expect(P.allUntold(project('2026-10-05', { 1.2: { set: false, end: '2026-10-08', start: '2026-10-05', owner: 'ทดสอบ' } }))).toBe(true);
+    expect([project('2027-01-26'), project('2026-10-05', {}, 'hold')].map(P.allUntold)).toEqual([false, false]);
   });
   it('says nothing of one not begun, on hold or done', () => {
-    for (const p of [project('2027-01-26'), project('2026-10-05', { 1.3: { pr: 0 } }, 'hold'), project('2025-10-06')]) expect(againstPlan(p, projectView(p, TODAY), TODAY), p.status).toBe('');
-    expect(project('2025-10-06').status).toBe('done');
+    for (const p of [project('2027-01-26'), project('2026-10-05', { 1.3: { pr: 0 } }, 'hold'), planned('2025-10-06')]) expect(says(p), p.status).toBe('');
+    expect(planned('2025-10-06').status).toBe('done');
+    // (its plan over and nobody has said anything: that is not done)
+    expect(says(project('2025-10-06'))).toBe('ช้ากว่าแผน 100%');
   });
   it('and its days from today', () => {
-    const says = (p: Project) => daysWords(p, projectView(p, TODAY), TODAY);
-    expect(says(project('2027-01-26'))).toBe('เริ่มในอีก 28 วัน');
-    expect(says(project('2026-10-05'))).toBe('เหลืออีก 172 วัน');
-    expect(says(project('2026-10-05', {}, 'hold'))).toBe('พักไว้');
-    expect(says(project('2025-10-06'))).toBe('เสร็จครบทุกงาน');
+    const days = (p: Project) => daysWords(p, projectView(p, TODAY), TODAY);
+    expect(days(project('2027-01-26'))).toBe('เริ่มในอีก 28 วัน');
+    expect(days(project('2026-10-05'))).toBe('เหลืออีก 172 วัน');
+    expect(days(project('2026-10-05', {}, 'hold'))).toBe('พักไว้');
+    expect(days(planned('2025-10-06'))).toBe('เสร็จครบทุกงาน');
     // the last day, and after it with work still open
-    expect(says(project('2026-04-16', { 5.4: { pr: 0.5 } }))).toBe('ครบกำหนดวันนี้');
-    expect(says(project('2026-04-06', { 5.4: { pr: 0.5 } }))).toBe('เลยวันเสร็จตามแผน 10 วัน');
+    for (const of of [project, planned]) {
+      expect(days(of('2026-04-16', { 5.4: { pr: 0.5 } }))).toBe('ครบกำหนดวันนี้');
+      expect(days(of('2026-04-06', { 5.4: { pr: 0.5 } }))).toBe('เลยวันเสร็จตามแผน 10 วัน');
+    }
   });
   it('the days of the built-in plan stand on the time drawn for it', () => {
     const phases = newPlan('cfo', '2026-10-05', 'cb'), s = planScale(phases, TODAY), all = phases.flatMap((p) => p.tasks).flatMap((t) => Object.values(planMark(t, s, TODAY, false).bars).filter((x) => typeof x === 'object'));

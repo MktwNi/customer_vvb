@@ -3687,7 +3687,7 @@ export class GccEngine {
       if ((aStart && !ISO.test(aStart)) || (aEnd && !ISO.test(aEnd)) || (aStart && aEnd && aEnd < aStart)) return false;
       const k = progKey(pid, c.wbs), old = this.cprog[k];
       const tpl = r.phases.flatMap((ph) => ph.tasks).find((x) => x.wbs === c.wbs)!;
-      // progress: a figure puts it; null gives it back to the plan; left out, it stays as it was
+      // progress: a figure puts it; null takes it away, as if nobody had said; left out, it stays as it was
       const set = c.pr === undefined ? prPut(old) : c.pr !== null;
       const pr = c.pr != null ? Math.min(1, Math.max(0, Math.round(c.pr * 100) / 100)) : set ? old!.pr : 0;
       const rec: TaskProg = { pr, set, at: new Date().toISOString(), by: this.me() };
