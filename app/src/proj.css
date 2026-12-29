@@ -64,7 +64,7 @@
 /* (names of the time, a spare one: with less room than a name needs it has no width at all) */
 .pj-w-x{--need:2.6em}
 .pj-w-x.wide{--need:4.1em}
-.pjt-hd .pjt-t{--need:3em}
+.pjt-hd .pjt-t{--need:2.85em}
 .pjt-hd .pjt-t.wide{--need:4.4em}
 .pj .pj-spare{max-width:calc((100%*var(--room) - var(--need))*99999);overflow:hidden}
 .pj-ps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));row-gap:22px;margin-top:26px}
