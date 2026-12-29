@@ -4,6 +4,8 @@
  * Tracker, its list of late installments, the tab ปิดงาน, and then page by page. Made-up companies and amounts;
  * react-dom/server, no DOM.
  */
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -226,5 +228,15 @@ describe('page by page', () => {
     expect(h).toContain('ทั้งปี 2569 80,000 แผนรับเงิน 133,000 เลยกำหนด 118,000');
     expect(h).toContain('ยังไม่กำหนดวันรับ 30,000 บาท');
     expect(h.match(/ค้างรับ [\d,]+/g)).toEqual(['ค้างรับ 163,000']);
+  });
+});
+
+describe('its cards on a phone', () => {
+  // (they were two columns of equal width: on most phones "บาท" fell under its sum, and at 320px the sum itself broke in two)
+  it('a sum is never broken nor parted from its unit: two cards stand side by side only while both sums fit', () => {
+    const css = readFileSync(join(__dirname, '..', 'index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const narrow = [...css.matchAll(/@media \(max-width:1100px\)\{((?:[^{}]*\{[^{}]*\})*)\}/g)].map((m) => m[1]).join('');
+    expect(narrow).toContain('.sl-kpis .kpi-v{white-space:nowrap;overflow-wrap:normal}');
+    expect(narrow).toContain('.sl-kpis{display:flex;flex-wrap:wrap}.sl-kpis>.kpi{flex:1 1 40%;min-width:auto}.sl-kpis>.kpi.hero{flex-basis:100%}');
   });
 });
