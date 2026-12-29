@@ -12,6 +12,7 @@ import { memoryStore } from '../lib/storage';
 import { STATUS_KEY, markRec } from '../lib/custStatus';
 import { emptySales, newDeal, type Deal } from '../lib/sales';
 import { Home } from '../tabs/Home';
+import { Bell } from './Bell';
 import { Sidebar } from './Sidebar';
 import { BottomBar } from './Sections';
 
@@ -33,9 +34,10 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
-function engine() {
+type Add = (id: string, p?: Partial<Deal>, day?: string) => void;
+function engine(more?: (add: Add) => void) {
   const e = new GccEngine(), s = emptySales();
-  const add = (id: string, p: Partial<Deal> = {}, day?: string) => {
+  const add: Add = (id, p = {}, day) => {
     s.deals[id] = newDeal({ id, client: 'Company ' + id, year: '2569', section: 'งานแสดงสินค้า', ...p }, 'ทดสอบ', LONG);
     if (day != null) s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: '' });
   };
@@ -46,13 +48,14 @@ function engine() {
   add('again', { jobStatus: 'closed', recontact: '2026-12-29' }); // a finished job to ask again, today
   add('later', { jobStatus: 'closed', recontact: '2027-03-01' });
   add('over', { jobStatus: 'closed' });
+  more?.(add);
   e.store = memoryStore();
   e.sales = s;
   // (the register of companies is not what is counted)
   vi.spyOn(e, 'ready', 'get').mockReturnValue(true);
   return e;
 }
-const draw = (of: ReactNode) => renderToStaticMarkup(<AppProvider engine={engine()}>{of}</AppProvider>).replace(/<!-- -->/g, '');
+const draw = (of: ReactNode, more?: (add: Add) => void) => renderToStaticMarkup(<AppProvider engine={engine(more)}>{of}</AppProvider>).replace(/<!-- -->/g, '');
 
 describe('how many customers are to be contacted now', () => {
   it('on the menu', () => {
@@ -68,6 +71,16 @@ describe('how many customers are to be contacted now', () => {
     at.ui = { slYear: '2567' };
     expect(draw(<Sidebar open docked mobile={false} onClose={() => {}} />)).toContain('ค้างติดตาม 2 ราย');
     expect(draw(<Home />).replace(/<[^>]+>/g, '')).toContain('2รายค้างติดตาม');
+  });
+});
+
+describe('the bell', () => {
+  it('of many to contact again shows five, and says how many more lines there are, in its own unit: one of them can be several customers', () => {
+    // (a joint quotation is one line here and several ราย in the tab; the bell counts รายการ on its button too)
+    at.ui = { bell: true };
+    const t = draw(<Bell />, (add) => ['20', '21', '22', '23', '24', '25', '26'].forEach((d) => add('w' + d, {}, '2026-12-' + d)));
+    expect(t.match(/class="nf-i"/g)).toHaveLength(5);
+    expect(t.replace(/<[^>]+>/g, '')).toContain('อีก 5 รายการ ดูในแท็บ Waiting');
   });
 });
 

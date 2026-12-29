@@ -231,7 +231,7 @@ export const trackerCapWord = (n: number, team: boolean) =>
   `ส่งเข้า Sales Tracker ได้ครั้งละไม่เกิน ${fmtN(TRACKER_MAX)} บริษัท ตอนนี้จะเพิ่ม ${fmtN(n)} แถว ตารางที่ยาวมากจะเปิดช้า${team ? 'สำหรับทุกคนในทีม' : ''} ` +
   'ติ๊กออกให้เหลือไม่เกินนี้ หรือกรองในหน้าค้นหาให้แคบลงแล้วส่งทีละชุด (ส่งออก CSV ได้)';
 /**
- * "Send every followed company" (บริษัทที่ติดตาม's ส่งเข้า Sales Tracker ทั้งหมด, the Sales Tracker's เพิ่มลูกค้า →
+ * "Send every followed company" (บริษัทที่ติดตาม's ส่งเข้า Sales Tracker ทั้งหมด, the Sales Tracker's ⋯ →
  * ส่งบริษัทที่ติดตามอยู่): `ids` are the followed companies not in the year's table yet, in the list's order
  * (what needs doing first). One send adds at most TRACKER_MAX rows, so past that the button sends the first
  * TRACKER_MAX and the dialog says how many are left (`more`) for the next press. Without it a followed list
@@ -249,7 +249,7 @@ export const followedSendWord = (n: number) =>
 export const followedSendTip = (n: number, year: string) =>
   `${fmtN(n)} บริษัทที่ยังไม่อยู่ในตารางปี ${year}` +
   (n > TRACKER_MAX ? ` ส่งได้ครั้งละไม่เกิน ${fmtN(TRACKER_MAX)} บริษัท ตามลำดับในรายการ แล้วกดอีกครั้งเพื่อส่งชุดถัดไป` : '');
-/** The Sales Tracker's เพิ่มลูกค้า menu item for them: its words and the line under them (one line in the
+/** The Sales Tracker's ⋯ menu item for them: its words and the line under them (one line in the
  *  menu; the dialog then says the cap and how many are left). */
 export const followedMenuWords = (n: number) =>
   n > TRACKER_MAX
@@ -260,9 +260,9 @@ export const followedMoreWord = (more: number) =>
   `ส่งได้ครั้งละไม่เกิน ${fmtN(TRACKER_MAX)} บริษัท อีก ${fmtN(more)} บริษัทที่ติดตามส่งได้ในครั้งถัดไป`;
 /** After such a batch is sent the dialog lands on the year's table: its note then says how many followed
  *  companies are still not in it (counted after the send, so one unticked in the dialog counts too) and where
- *  the next batch is (เพิ่มลูกค้า → ส่งบริษัทที่ติดตามอยู่). Nothing when none is left. */
+ *  the next batch is (⋯ → ส่งบริษัทที่ติดตามอยู่). Nothing when none is left. */
 export const followedLeftWord = (left: number, year: string) =>
-  left > 0 ? ` | อีก ${fmtN(left)} บริษัทที่ติดตามยังไม่อยู่ในตารางปี ${year} กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป` : '';
+  left > 0 ? ` | อีก ${fmtN(left)} บริษัทที่ติดตามยังไม่อยู่ในตารางปี ${year} กดปุ่มสามจุดข้าง “เพิ่มงาน” เพื่อส่งชุดถัดไป` : '';
 /** The ผู้รับผิดชอบ dialog's line under its title. */
 export const ownerSub = (n: number, team: boolean) => `ให้ ${fmtN(n)} บริษัทที่เลือก | ${team ? 'ทั้งทีมเห็นชื่อนี้ในหน้าบริษัท' : 'ชื่อนี้ขึ้นในหน้าบริษัท'} และใช้กรองได้`;
 /** The appointment dialog's warning for many: "จะสร้าง 2,228 นัดในแผนติดต่อของทีม". */

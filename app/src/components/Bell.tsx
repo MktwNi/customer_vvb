@@ -128,7 +128,7 @@ export function Bell() {
                 ))}
                 {g.more && (
                   <button type="button" className="lnk nf-act nf-more" onClick={() => (btn.current?.focus(), go('sales', { ...waitLink(today, g.more!.day, scope === 'team' ? '' : e.me()), bell: false, deal: null }))}>
-                    อีก {fmtN(g.more.n)} ราย ดูในแท็บ Waiting
+                    อีก {fmtN(g.more.n)} รายการ ดูในแท็บ Waiting
                   </button>
                 )}
               </div>
