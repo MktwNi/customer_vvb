@@ -132,7 +132,7 @@ export const dueMonths = (rows: OwedRow[]): { m: string; amt: number; jobs: numb
 export function dueOpts(rows: OwedRow[], picked: string, be: string): SelOpt[] {
   const K = owedSum(rows), ms = dueMonths(rows), dated = ms.length > 0;
   if (picked && !ms.some((x) => x.m === picked)) ms.push({ m: picked, amt: 0, jobs: 0 });
-  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(amt) || '0'} บาท` });
+  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(Math.round(amt)) || '0'} บาท` });
   return [
     opt('', `ทั้งปี ${be}`, K.owed, K.jobs),
     ...ms.sort((a, b) => a.m.localeCompare(b.m)).map((x) => opt(x.m, ymTh(x.m), x.amt, x.jobs)),

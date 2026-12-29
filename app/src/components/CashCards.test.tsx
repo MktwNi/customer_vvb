@@ -170,6 +170,15 @@ describe('ค้างรับ is one sum wherever the page says it (owner, 29 
     expect(plan('2571')).toContain('ปี 2569-2570 ค้างรับ 118,000');
     expect(rest('2571')).toBe('118,000');
   });
+  it('in the same figures: whole baht on the cards, over the list and for the other years; the satang are the jobs’ own', () => {
+    const t = tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 1000.6, due: '2026-12-20' }, PAY2: { amt: 500.4, due: '2027-02-01' } } }, b: { p: { forecast: 2000.7 } } });
+    const h = page(t), said = words(h), of70 = words(page(t, { slYear: '2570' }));
+    expect(words(cards(h)[0])).toContain('ค้างรับ 3,001');
+    expect(said).toContain('ค้างรับรายลูกค้า ปี 2569 3,001 บาท จาก 2 งาน | ปีอื่นอีก 500');
+    expect(said).toMatch(/Company A เลยกำหนด 9 วัน 1,000\.6 .*Company B ยังไม่กำหนดวันรับ 2,000\.7/);
+    expect(of70).toContain('ปี 2569 ค้างรับ 3,001');
+    expect(of70).toContain('ค้างรับรายลูกค้า ปี 2570 500 บาท จาก 1 งาน | ปีอื่นอีก 3,001');
+  });
   it('the big card’s = the plan + what has no date = the sum over the list of who owes, in every year', () => {
     for (const y of ['2569', '2570', '2571']) {
       const h = page(s(), { slYear: y }), [big, plan, und] = cards(h).map(words);

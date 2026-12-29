@@ -20,6 +20,8 @@ import { useMedia } from './Sidebar';
 import { Th } from './Th';
 
 const m0 = (n: number) => fmtMoney(Math.round(n * 100) / 100) || '0';
+/** What several jobs come to: in whole baht, as the cards say it. */
+const whole = (n: number) => fmtMoney(Math.round(n)) || '0';
 /** The tabs over the list: each kind in full, and where there is less room. */
 const TABS: { k: OwedKind | ''; word: string; short?: string }[] = [{ k: '', word: 'ทั้งหมด' }, { k: 'late', word: 'เลยกำหนด' }, { k: 'wait', word: 'รอชำระ' }, { k: 'undated', word: 'ยังไม่กำหนดวัน', short: 'ยังไม่มีวัน' }];
 const wordOf = (k: OwedKind | '', short?: boolean) => TABS.find((t) => t.k === k)![short ? 'short' : 'word'] || TABS.find((t) => t.k === k)!.word;
@@ -144,12 +146,12 @@ export function OwedPanel({ S, rows: every, year, onYear, today }: { S: SalesSta
         <div className="owp-tt">
           <h3 id="ow-t" tabIndex={-1}>ค้างรับรายลูกค้า <span>{month ? ymTh(month) : `ปี ${year}`}</span></h3>
           <Bits>
-            {due.length > 0 && <span>{m0(K.owed)} บาท จาก {fmtN(K.jobs)} งาน</span>}
+            {due.length > 0 && <span>{whole(K.owed)} บาท จาก {fmtN(K.jobs)} งาน</span>}
             {!mine.length && (others.length ? 'ไม่มียอดค้างรับในปีนี้' : 'ไม่มียอดค้างรับในปีนี้และปีอื่น')}
             {others.length > 0 && (
               <Select
-                variant="tool" className="owp-oy" label="ปีอื่นที่ยังค้างรับ" value="" shown={`ปีอื่นอีก ${m0(rest)}`} ariaLabel={`ปีอื่นอีก ${m0(rest)} บาท เลือกดูปีอื่น`} width={300}
-                options={others.map((y) => ({ v: y.year, label: `ปี ${y.year}`, sub: `${fmtN(y.jobs)} งาน` + (y.late > 0 ? ` | เลยกำหนด ${m0(y.late)}` : ''), n: `${m0(y.owed)} บาท` }))}
+                variant="tool" className="owp-oy" label="ปีอื่นที่ยังค้างรับ" value="" shown={`ปีอื่นอีก ${whole(rest)}`} ariaLabel={`ปีอื่นอีก ${whole(rest)} บาท เลือกดูปีอื่น`} width={300}
+                options={others.map((y) => ({ v: y.year, label: `ปี ${y.year}`, sub: `${fmtN(y.jobs)} งาน` + (y.late > 0 ? ` | เลยกำหนด ${whole(y.late)}` : ''), n: `${whole(y.owed)} บาท` }))}
                 onChange={(y) => (onYear(y), focus('h3'))}
               />
             )}
