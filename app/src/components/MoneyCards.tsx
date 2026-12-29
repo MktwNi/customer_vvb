@@ -7,7 +7,6 @@ import { KINDS, owedOf, type lastWon, type MoneyYear } from '../lib/money';
 import { baht, comingBars, dueSoon, owedBefore, risen, SOON_DAYS, type ComingBar } from '../lib/moneyCards';
 import { Bits } from './Bits';
 import { Small, Soft } from './CashCards';
-import { Icon } from './icons';
 
 const pct = (x: number) => `${+(x * 100).toFixed(3)}%`;
 
@@ -51,7 +50,6 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
         <div className="cfk-c big">
           <div className="cfk-w">
             <span className="cfk-l">มูลค่างานที่ได้ ปี {be}</span>
-            <span className="cfk-i" aria-hidden="true"><Icon name="briefcase" /></span>
             <span className="cfk-r"><span className="cfk-v" style={{ '--em': +figEm(value).toFixed(2) } as CSSProperties}>{value} <small>บาท</small></span></span>
             <span className="cfk-s">{T.jobs ? <Bits>{`${fmtN(T.jobs)} งาน`}{!T.value && 'ยังไม่ใส่มูลค่า'}</Bits> : 'ยังไม่มีงานที่ได้ในปีนี้'}</span>
           </div>
@@ -69,14 +67,14 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
             </div>
           )}
         </div>
-        <Small icon="download" label={`รับแล้ว ปี ${be}`} value={baht(T.got)} zero={!T.got} sub={Y.gotN ? `${fmtN(Y.gotN)} งวด` : 'ยังไม่มีเงินเข้าในปีนี้'}>
+        <Small label={`รับแล้ว ปี ${be}`} value={baht(T.got)} zero={!T.got} sub={Y.gotN ? `${fmtN(Y.gotN)} งวด` : 'ยังไม่มีเงินเข้าในปีนี้'}>
           {run.length > 0 && (
             <Soft cls="mo-run" sums={run} of={12} light={['#4B79E6', 0.3]} stops={[['#A9C1F6', 1], ['#1F5BD8', 1]]}>
               {(p) => run.map((_, i) => <i key={i} className="mo-up" style={p(i)} />)}
             </Soft>
           )}
         </Small>
-        <Small cls=" mo-owe" icon="alert" label={`ค้างรับ ปี ${be}`} value={baht(owed)} zero={!owed}
+        <Small label={`ค้างรับ ปี ${be}`} value={baht(owed)} zero={!owed}
           sub={
             <Bits>
               {T.late > 0 && <span className="t-bad">เลยกำหนด {baht(T.late)}</span>}
@@ -91,7 +89,7 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
             </div>
           )}
         </Small>
-        <Small icon="plan" label={`ถึงกำหนดใน ${SOON_DAYS} วัน`} value={baht(soon.sum)} zero={!soon.n}
+        <Small label={`ถึงกำหนดใน ${SOON_DAYS} วัน`} value={baht(soon.sum)} zero={!soon.n}
           sub={
             <Bits>
               {soon.n > 0 && `${fmtN(soon.n)} งวด`}
@@ -104,7 +102,7 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
           {bars.length > 0 && <Coming bars={bars} />}
         </Small>
         {exp && (
-          <Small cls=" net" icon="wallet" label="คงเหลือหลังหักค่าใช้จ่าย" value={baht(net)} zero={!net} sub={`ค่าใช้จ่ายที่จ่ายแล้ว ${baht(T.exp)}`}>
+          <Small cls=" net" label="คงเหลือหลังหักค่าใช้จ่าย" value={baht(net)} zero={!net} sub={`ค่าใช้จ่ายที่จ่ายแล้ว ${baht(T.exp)}`}>
             <div className="cfk-p">
               <span>{left == null ? 'ยังไม่มีเงินเข้าในปีนี้' : net < 0 ? 'จ่ายมากกว่าเงินที่รับ' : <>เหลือ <b>{left}%</b> ของเงินที่รับ</>}</span>
               {left != null && <i className="cfk-line" aria-hidden="true"><i style={{ width: `${Math.max(0, left)}%` }} /></i>}
