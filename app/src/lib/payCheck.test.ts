@@ -1061,6 +1061,16 @@ describe('an installment paid on several days: a line for each day, checked by i
     expect(from(two())).toEqual([]);
     expect(from(two({ doc: { docDate: '2026-09-25' } }))).toEqual(['2026-09-25 60000 added']);
   });
+  it('…and calls it one of the installment’s payments, or the installment where it is all of it', () => {
+    const one = two({ doc: null, hand: { add: false } });
+    const part = (s: SalesState, after: SalesState) => guardHits(got(s, checked(got(s))), {}, { after: got(after) }).map((h) => h.part);
+    expect(part(two(), noHand())).toEqual([true]);
+    expect(part(one, two({ doc: null, hand: { add: false, got: 39000 } }))).toEqual([false]);
+    // all of it now, one of two once saved
+    expect(part(one, two({ hand: { got: 39000 } }))).toEqual([true]);
+    const lines = (s: SalesState) => guardHits(got(s, checked(got(s))), {}, { lines: ['PAY1'] }).map((h) => h.part);
+    expect([lines(two()), lines(one)]).toEqual([[true, true], [false]]);
+  });
   it('…nor is a payment asked about that only stands beside it: its day does not move with the step’s date', () => {
     // two receipts, the first dated the step (engine holdDays keeps the other on its own day)
     const s = two({ hand: { rcv: '', got: null, add: false }, step: ['2026-09-30', 'ใบเสร็จ RC-0'], doc: { at: '2026-10-05T03:00:00.000Z' } });

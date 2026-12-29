@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion, type ToastAct } from '../state';
 import { todayISO } from '../lib/format';
-import { attachStage, stepCode, type Deal } from '../lib/sales';
+import { stepCode, type Deal } from '../lib/sales';
 import { receiveNow, recvOverText, recvPlan, recvToast, type AttachEntry } from '../lib/attachPlan';
-import { attachLines, previewOf } from '../lib/payCheck';
+import { attachAsk, attachLines, previewOf } from '../lib/payCheck';
 import { DOC_ACCEPT } from '../lib/teamFiles';
 import { prefs } from '../lib/storage';
 import { askPay } from './PayChk';
@@ -17,29 +17,30 @@ import { useSalesActs } from './SalesToast';
  * clicked within the click that asked for it (a browser opens a picker only then); it has no `capture`, so a
  * phone offers the camera and its files alike.
  */
-interface Cur { deal: string; entry: AttachEntry; file: File; n: number }
-let host: { pick: (deal: string, entry: AttachEntry) => void; show: (deal: string, entry: AttachEntry, file: File) => void } | null = null;
+interface Pick { deal: string; entry: AttachEntry; /** money accounting checked is asked about on saving (lib/payCheck attachAsk) */ late: boolean }
+interface Cur extends Pick { file: File; n: number }
+let host: { pick: (p: Pick) => void; show: (p: Pick, file: File) => void } | null = null;
 
 export function AttachHost() {
   const { engine: e } = useApp();
   useEngineVersion();
   const [cur, setCur] = useState<Cur | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  const pend = useRef<{ deal: string; entry: AttachEntry } | null>(null);
+  const pend = useRef<Pick | null>(null);
   const n = useRef(0);
   useEffect(() => {
     // the per-browser memory of the figure last confirmed ("รวม VAT / ก่อน VAT / หลังหัก") is gone: the amount
     // is what the customer pays, the same on every computer (lib/docAmount)
     prefs.del('gcc-doc-basis');
     const me = {
-      pick: (deal: string, entry: AttachEntry) => {
+      pick: (p: Pick) => {
         const el = input.current;
         if (!el) return;
-        pend.current = { deal, entry };
+        pend.current = p;
         el.value = ''; // the same file picked again still opens the dialog
         el.click();
       },
-      show: (deal: string, entry: AttachEntry, file: File) => setCur({ deal, entry, file, n: ++n.current }),
+      show: (p: Pick, file: File) => setCur({ ...p, file, n: ++n.current }),
     };
     host = me;
     return () => {
@@ -63,15 +64,15 @@ export function AttachHost() {
           if (f && p) setCur({ ...p, file: f, n: ++n.current });
         }}
       />
-      {cur && d && <DocAttach key={cur.n} deal={d} entry={cur.entry} file={cur.file} onClose={() => setCur(null)} />}
+      {cur && d && <DocAttach key={cur.n} deal={d} entry={cur.entry} file={cur.file} late={cur.late} onClose={() => setCur(null)} />}
     </>
   );
 }
 
 /**
  * `open(deal, entry)`: the picker straight from the click (after the pay guard's question, when accounting
- * checked that installment or its month is closed); `drop(deal, entry, file)`: a file dropped on a card or
- * the panel; `recv(deal, stage, typed?, o?)`: "รับเงินแล้ว (ไม่มีไฟล์)" in one tap — 'ask' when there is no
+ * checked that installment or its month is closed; the dialog asks it on saving where the installment holds
+ * several payments); `drop(deal, entry, file)`: a file dropped on a card or the panel; `recv(deal, stage, typed?, o?)`: "รับเงินแล้ว (ไม่มีไฟล์)" in one tap — 'ask' when there is no
  * amount to record and the caller asks for it in place (`o.inline`: the PAY card); else the plan's form
  * "แก้ยอด / วันที่" opens ('form': part paid already, or no planned amount); 'over' when the job's money
  * already makes up its plan (nothing recorded, a message says why); else 'done'.
@@ -79,14 +80,12 @@ export function AttachHost() {
 export function useAttach() {
   const { engine: e, set } = useApp();
   const acts = useSalesActs();
-  const guard = (d: Deal, entry: AttachEntry, run: () => void) => {
-    const S = e.sales;
-    const stage = entry.at === 'pay' ? entry.stage ?? (attachStage(S, d, { kind: 'receipt', target: 'actual' }, todayISO()) || undefined) : undefined;
-    const lines = entry.at === 'pay' ? attachLines(S, d.id, stage, 'receipt', 'actual') : [];
-    askPay(e, { d, lines, kind: 'attach', title: 'แนบเอกสาร' + (stage ? ' ' + stepCode(S, d, stage, todayISO()) : ''), verb: 'แนบเอกสาร', run });
+  const guard = (d: Deal, entry: AttachEntry, run: (p: Pick) => void) => {
+    const S = e.sales, a = attachAsk(S, d, entry, todayISO());
+    askPay(e, { d, lines: a.lines, kind: 'attach', title: 'แนบเอกสาร' + (a.stage ? ' ' + stepCode(S, d, a.stage, todayISO()) : ''), verb: 'แนบเอกสาร', run: () => run({ deal: d.id, entry, late: a.late }) });
   };
-  const open = (d: Deal, entry: AttachEntry) => guard(d, entry, () => host?.pick(d.id, entry));
-  const drop = (d: Deal, entry: AttachEntry, file: File) => guard(d, entry, () => host?.show(d.id, entry, file));
+  const open = (d: Deal, entry: AttachEntry) => guard(d, entry, (p) => host?.pick(p));
+  const drop = (d: Deal, entry: AttachEntry, file: File) => guard(d, entry, (p) => host?.show(p, file));
   const form = (d: Deal, stage: string) => set({ deal: d.id, dpPlan: `recv:${stage}`, slToast: null });
   const recv = (d: Deal, stage: string, typed?: number | null, o: { inline?: boolean } = {}): 'ask' | 'form' | 'over' | 'done' => {
     const today = todayISO(), S = e.sales;

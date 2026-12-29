@@ -192,7 +192,7 @@ describe('an opened job on the table', () => {
       expect(words(late)).toContain('งวด 1 40,000 ครบ 18 ธ.ค. | เลยมา 10 วัน');
       const part = stops(one({ steps: WON, pays: { PAY1: { rcv: '2026-12-01', got: 10000, due: '2027-01-15' } } })).PAY;
       expect(words(part)).toContain('10,000 จาก 40,000 | ครบ 15 ม.ค. | อีก 18 วัน');
-      expect(buttons(part).filter((b) => b !== 'แก้ไข')).toEqual(['[แนบใบเสร็จ]', 'ถือว่ารับครบ']);
+      expect(buttons(part).filter((b) => b !== 'แก้ไข')).toEqual(['[รับเงินเพิ่ม]', 'แนบใบเสร็จ', 'ถือว่ารับครบ']);
       const over = stops(one({ steps: WON, pays: { PAY1: { rcv: '2026-12-01', got: 45500 } } })).PAY;
       expect(words(over)).toContain('45,500 รับ 1 ธ.ค. | เกินแผน 5,500');
     });
@@ -299,6 +299,12 @@ describe('an opened job on the table', () => {
       expect(words(pane)).toContain('QUOTATION ส่งใบเสนอราคา');
       expect(buttons(pane)).toEqual(expect.arrayContaining(['แนบใบเสนอราคา', '[บันทึก]', 'ยกเลิก']));
       expect(buttons(h).filter((b) => b.startsWith('['))).toEqual(['[บันทึก]']);
+    });
+    it('records the money of an installment, or more of it where some came in', () => {
+      const pane = (rcv: Partial<PayLine>) => one({ steps: WON, pays: { PAY1: { due: '2027-01-15', ...rcv }, PAY2: {} } }, undefined, undefined, { slEdit: { id: 'a', stage: 'PAY1' } }).split('class="oj-pane')[1].split('class="oj-foot"')[0];
+      expect(buttons(pane({}))).toEqual(expect.arrayContaining(['รับเงินแล้ว', 'แนบใบเสร็จ']));
+      expect(buttons(pane({ rcv: '2026-12-01', got: 10000 }))).toEqual(expect.arrayContaining(['รับเงินเพิ่ม', 'แนบใบเสร็จ']));
+      expect(buttons(pane({ rcv: '2026-12-01', got: 10000 }))).not.toContain('รับเงินแล้ว');
     });
     it('names an older record by where it is stored', () => {
       const h = one({ steps: { CALL2: ['2026-12-10', 'เดิม'] } }, undefined, undefined, { slEdit: { id: 'a', stage: 'CALL2' } });
@@ -442,6 +448,8 @@ describe('an opened job on a phone', () => {
     it('says which installment, and how much', () => {
       const c = phone({ steps: WON, pays: { PAY1: { amt: 60000, rcv: '2026-12-01' }, PAY2: { amt: 36000, due: '2027-01-15' } } }, undefined, undefined, { slEdit: { id: 'a', stage: 'PAY2' } });
       expect(words(c.at)).toMatch(/^PAY2 ชำระงวดที่ 2 36,000 \| ครบ 15 ม\.ค\. \| อีก 18 วัน แนบใบเสร็จ รับเงินแล้ว \(ไม่มีไฟล์\) หรือบันทึกโน้ต/);
+      const part = phone({ steps: WON, pays: { PAY1: { amt: 60000, rcv: '2026-12-01', got: 20000 } } }, undefined, undefined, { slEdit: { id: 'a', stage: 'PAY1' } });
+      expect(buttons(part.at)).toEqual(expect.arrayContaining(['แนบใบเสร็จ', 'รับเงินเพิ่ม (ไม่มีไฟล์)']));
     });
     it('is a new contact over the foot', () => {
       const c = phone({ steps: { CONTACT: ['2026-12-15'] } }, undefined, SALES, { slEdit: { id: 'a', stage: '', act: 1 } });

@@ -8,6 +8,7 @@ import { ACT_TH, DEAL_STAGE, NOTE_MAX, QUOTE_STAGE, closeReady, dealMoney, dealR
 import { jobName } from '../lib/salesUi';
 import { followStep, stepMoved, type StepEd, type StepFields } from '../lib/stepEditor';
 import { qtView } from '../lib/quotes';
+import { recvWord } from '../lib/planPays';
 import { savedOf, shown } from '../lib/sep';
 import { previewOf } from '../lib/payCheck';
 import { askPay } from '../components/PayChk';
@@ -158,7 +159,7 @@ export function StepBar({ d, stage, code, name, kind, line, won }: { d: Deal; st
           onKeyDown={kd}
         />
         <span className="sl-ed-date"><DateChip value={ed.date} onChange={ed.setDate} label={`วันที่ ${code}`} /></span>
-        {line && won && line.status !== 'paid' && <button type="button" className="btn sm" onClick={other(() => tk.recv(d, stage))}>รับเงินแล้ว</button>}
+        {line && won && line.status !== 'paid' && <button type="button" className="btn sm" onClick={other(() => tk.recv(d, stage))}>{recvWord(line)}</button>}
         {stage === QUOTE_STAGE && !tk.ro && !jm && (qh ? (
           <button type="button" className="btn sm" onClick={other(() => tk.attach(d, { at: 'quote', revise: qh.doc.id }))}>แนบฉบับแก้ไข</button>
         ) : !hasDoc && <button type="button" className="btn sm" onClick={other(() => tk.attach(d, { at: 'quote' }))}>แนบใบเสนอราคา</button>)}
@@ -249,7 +250,7 @@ export function CardEditor({ d, stage, code, kind, line, won }: { d: Deal; stage
       ) : isMoney && (kind === 'quote' || won) && (
         <>
           <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.attach(d, kind === 'quote' ? { at: 'quote' } : { at: 'pay', stage }); }}>{kind === 'quote' ? 'แนบใบเสนอราคา' : 'แนบใบเสร็จ'}</button>
-          {line && line.status !== 'paid' && <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.recv(d, stage); }}>รับเงินแล้ว (ไม่มีไฟล์)</button>}
+          {line && line.status !== 'paid' && <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.recv(d, stage); }}>{recvWord(line)} (ไม่มีไฟล์)</button>}
           <span className="oj-or">หรือบันทึกโน้ต</span>
         </>
       )}

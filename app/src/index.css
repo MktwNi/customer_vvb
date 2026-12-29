@@ -1835,6 +1835,16 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-pr .c-stat small{white-space:normal}
 .sl-pr .c-note{grid-column:2/-1;flex-direction:row;justify-content:space-between;align-items:center;gap:10px;font-size:var(--fs-sec);color:var(--ink-2);flex-wrap:wrap}
 .sl-pr.s-draft .c-amt{color:var(--ink-2)}
+/* the payments of an installment paid more than once, or in part (components/PlanPays): a ledger's lines on its row's columns */
+.sl-pr .c-pays{grid-column:1/-1}
+.sl-pays{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.sl-pays>li{display:grid;grid-template-columns:72px 92px 116px minmax(0,1fr) auto;column-gap:14px;row-gap:6px;align-items:baseline;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
+.sl-pays .p-amt{grid-column:2;text-align:right;font-weight:400;font-variant-numeric:tabular-nums;color:var(--ink)}
+.sl-pays .p-day{white-space:nowrap}
+.sl-pays .p-acts{display:flex;gap:10px}
+.sl-pays .lnk{font-size:var(--fs-sec)}
+.sl-pays .mc-nbox{grid-column:2/-1}
+.sl-pays .sl-rf{margin:6px 0}
 @container plan (max-width:560px){
   .sl-pr{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
   .sl-pr.ph{display:none}
@@ -1843,6 +1853,11 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .sl-pr .c-how{grid-column:2;text-align:right;align-items:flex-end;color:var(--ink-2)}
   .sl-pr .c-stat{grid-column:1/-1;flex-direction:row;gap:8px;align-items:center;flex-wrap:wrap}
   .sl-pr .c-note{grid-column:1/-1}
+  .sl-pays{gap:10px}
+  .sl-pays>li{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
+  .sl-pays .p-day{grid-area:1/1}
+  .sl-pays .p-amt{grid-area:1/2}
+  .sl-pays .mc-nbox{grid-column:1/-1}
 }
 .sl-rf{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;background:var(--tint);border:1px solid var(--tint-line);border-radius:var(--r-inner);padding:14px 16px;margin-top:6px}
 .sl-rf-h{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
@@ -1857,6 +1872,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-rf-short label{display:inline-flex;gap:6px;align-items:center;cursor:pointer;color:var(--ink)}
 .sl-rf-a{display:flex;gap:12px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 .sl-rf-tip{margin-right:auto;font-size:var(--fs-sec);color:var(--ink-2)}
+.sl-rf-del{margin-right:auto}
 .sl-rf-tip .lnk{font-size:var(--fs-sec)}
 @container plan (max-width:560px){.sl-rf-g{grid-template-columns:1fr 1fr}.sl-rf-g>:first-child{grid-column:1/-1}}
 .sl-pq{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center;background:var(--tint);border-radius:var(--r-inner);padding:14px 16px}

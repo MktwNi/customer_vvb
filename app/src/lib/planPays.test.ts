@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { dealChecks } from './payCheck';
-import { fixOpen, formAt, isListed, planPays, recvAfter, recvForm } from './planPays';
+import { fixOpen, formAt, isListed, lastOpen, planPays, recvAfter, recvForm, recvWord } from './planPays';
 import { emptySales, newDeal, planOf, type DealDoc, type HandPart, type PayLine, type SalesState } from './sales';
-import { lineStatusView } from './salesUi';
+import { handText, lineStatusView } from './salesUi';
 
 const TODAY = '2026-12-29', AT = '2026-11-28T03:00:00.000Z';
 const L = (p: Partial<PayLine> = {}): PayLine => ({ amt: 100000, pct: null, due: '2026-12-10', rel: null, how: 'transfer', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: AT, by: 'มาลี', ...p });
@@ -29,6 +29,19 @@ describe('what the plan card has open (UIState.dpPlan)', () => {
     expect(formAt(fixOpen('PAY2', 'h'))).toEqual({ stage: 'PAY2', of: 'h' });
     expect(formAt('')).toBeNull();
     expect(formAt('edit')).toBeNull();
+  });
+});
+
+describe('the way in from elsewhere', () => {
+  it('"แก้ยอด / วันที่" of the message: the money by hand recorded last, else new money', () => {
+    const at = (s: SalesState) => lastOpen(line(s), 'PAY1');
+    expect([at(mk(one)), at(mk({})), lastOpen(undefined, 'PAY1')]).toEqual(['fix:h/PAY1', 'recv:PAY1', 'recv:PAY1']);
+    // recorded last, whatever day it came in; one whose receipt came since is not by hand any more
+    expect(at(mk({ ...two, parts: [{ ...two.parts[0], at: '2026-12-20T03:00:00.000Z' }, two.parts[1]] }))).toBe('fix:h/PAY1');
+    expect(at(mk({ ...two, got: 40000, add: true, parts: [two.parts[0], { ...two.parts[1], doc: 'r', at: '2026-12-20T03:00:00.000Z' }] }, [{ id: 'r', amount: 60000 }]))).toBe('fix:h/PAY1');
+  });
+  it('the button says whether some of it came in already', () => {
+    expect([recvWord(line(mk({}))), recvWord(line(mk(one)))]).toEqual(['รับเงินแล้ว', 'รับเงินเพิ่ม']);
   });
 });
 
@@ -74,6 +87,18 @@ describe('the words beside the state of an installment', () => {
   });
 });
 
+describe('the money by hand, said where the documents of its step show', () => {
+  const say = (pay: Partial<PayLine>, docs: (Partial<DealDoc> & { id: string })[] = []) => handText(line(mk(pay, docs))).replace(/\u00a0/g, ' ');
+  it('on top of the documents counted there, with each of its days', () => {
+    expect(say({ ...one, add: true }, [{ id: 'a', amount: 35000 }])).toBe('บันทึกรับเงินเองอีก 40,000 บาท | 28 พ.ย. 2569 | ยังไม่มีใบเสร็จ');
+    expect(say({ ...two, amt: 200000, add: true }, [{ id: 'a', amount: 35000 }])).toBe('บันทึกรับเงินเองอีก 100,000 บาท | 28 พ.ย. และ 5 ธ.ค. 2569 | ยังไม่มีใบเสร็จ');
+  });
+  it('the money itself where what is attached there does not count; nothing without any', () => {
+    expect(say(one, [{ id: 'a', amount: 35000, target: 'none' }])).toBe('รับเงิน 40,000 บาท บันทึกเอง | 28 พ.ย. 2569 | เอกสารที่แนบที่นี่ไม่ได้นับเป็นเงินรับ');
+    expect(say({}, [{ id: 'a', amount: 35000 }])).toBe('');
+  });
+});
+
 describe('the form: what it starts from', () => {
   const form = (s: SalesState, of = '') => {
     const { kind, d, amt, how, others } = recvForm(line(s), of, TODAY);
@@ -108,20 +133,20 @@ describe('the form: the installment once it is saved', () => {
     return recvAfter(l, recvForm(l, of, TODAY), amt);
   };
   it('one more: with what came in before', () => {
-    expect(after(mk(one), '', 60000)).toEqual({ got: 100000, short: 0, wht: null });
-    expect(after(mk(one), '', 50000)).toEqual({ got: 90000, short: 10000, wht: null });
-    expect(after(mk(one), '', 70000)).toEqual({ got: 110000, short: 0, wht: null });
+    expect(after(mk(one), '', 60000)).toEqual({ got: 100000, short: 0, over: 0, wht: null });
+    expect(after(mk(one), '', 50000)).toEqual({ got: 90000, short: 10000, over: 0, wht: null });
+    expect(after(mk(one), '', 70000)).toEqual({ got: 110000, short: 0, over: 10000, wht: null });
   });
   it('what is short of it as a whole may be the tax withheld, whichever payment lacks it', () => {
     const wht = Math.round((100000 / 1.07) * 0.03); // 3% of the amount before VAT
-    expect(after(mk(one), '', 60000 - wht)).toEqual({ got: 100000 - wht, short: wht, wht: 3 });
+    expect(after(mk(one), '', 60000 - wht)).toEqual({ got: 100000 - wht, short: wht, over: 0, wht: 3 });
   });
   it('one put right: in the place of what it was', () => {
-    expect(after(mk(two), 'b', 50000)).toEqual({ got: 90000, short: 10000, wht: null });
-    expect(after(mk(one), 'h', 45000)).toEqual({ got: 45000, short: 55000, wht: null });
+    expect(after(mk(two), 'b', 50000)).toEqual({ got: 90000, short: 10000, over: 0, wht: null });
+    expect(after(mk(one), 'h', 45000)).toEqual({ got: 45000, short: 55000, over: 0, wht: null });
   });
   it('the first: no amount typed is as planned; no plan, nothing short', () => {
-    expect(after(mk({}), '', null)).toEqual({ got: 100000, short: 0, wht: null });
-    expect(after(mk({ amt: null }), '', 5000)).toEqual({ got: 5000, short: 0, wht: null });
+    expect(after(mk({}), '', null)).toEqual({ got: 100000, short: 0, over: 0, wht: null });
+    expect(after(mk({ amt: null }), '', 5000)).toEqual({ got: 5000, short: 0, over: 0, wht: null });
   });
 });

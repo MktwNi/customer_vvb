@@ -133,9 +133,11 @@ export function usePayGuard(): { ask: (a: PayAsk) => void } {
   return { ask: (a) => askPay(e, a) };
 }
 
+/** What the question calls a received line: one payment of an installment paid more than once, or the installment. */
+const itOf = (h: GuardHit) => (h.part ? 'เงินก้อนนี้' : 'งวดนี้');
 /** What happens to one line, in words (screen 14b). */
-function hitWords(a: PayAsk, h: GuardHit): ReactNode {
-  const { r } = h;
+export function hitWords(a: PayAsk, h: GuardHit): ReactNode {
+  const { r } = h, it = itOf(h);
   const rec = !h.added && (r.state === 'ok' || r.state === 'back') ? r.rec : null;
   const who = rec?.by || 'บัญชี';
   const month = ymTh(h.ym);
@@ -145,7 +147,7 @@ function hitWords(a: PayAsk, h: GuardHit): ReactNode {
   const after = h.added
     ? 'บันทึกได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่'
     : dest
-      ? `แก้ได้ แต่ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด และ${h.out ? 'งวดนี้' : 'เงินนี้'}จะไปรอตรวจในเดือน${ymTh(dest)}`
+      ? `แก้ได้ แต่ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด และ${h.out ? it : 'เงินนี้'}จะไปรอตรวจในเดือน${ymTh(dest)}`
       : h.gone && !h.to
         ? 'แก้ได้ แต่ยอดของเดือนนั้นจะไม่เท่ากับตอนปิด'
         : 'แก้ได้ แต่เดือนนั้นจะมีรายการที่ต้องตรวจใหม่';
@@ -158,12 +160,12 @@ function hitWords(a: PayAsk, h: GuardHit): ReactNode {
   if (h.gone && h.to)
     return <>ถ้า{a.verb} เงินนี้จะย้ายไปนับที่ {whereOf(h.to)}{Math.abs(h.to.amt - r.amt) >= 0.005 ? ` ยอด ${fmtMoney(h.to.amt)} บาท` : ''}{h.to.date !== r.date ? ` รับ ${dayTh(h.to.date)}` : ''} และรอตรวจใหม่{rec ? <> |{orphan}</> : ''}{closeWords}</>;
   if (h.gone)
-    return <>ถ้า{a.verb} เงินงวดนี้จะไม่นับเป็นเงินเข้าแล้ว{rec ? <> และ {who} จะเห็นรายการนี้ว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือน{month} จนกว่าจะกดรับทราบ</> : ''}{closeWords}</>;
+    return <>ถ้า{a.verb} {h.part ? it : 'เงินงวดนี้'}จะไม่นับเป็นเงินเข้าแล้ว{rec ? <> และ {who} จะเห็นรายการนี้ว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือน{month} จนกว่าจะกดรับทราบ</> : ''}{closeWords}</>;
   if (a.kind === 'delete')
-    return <>ถ้าลบ ยอดหรือหลักฐานของงวดนี้จะเปลี่ยน{rec ? <> งวดนี้จะกลับเป็น “รอตรวจ” ให้ {who} ตรวจใหม่ (ถ้าไม่เหลือเงินรับ จะขึ้นว่า “ยกเลิกหลังตรวจ”)</> : ''}{closeWords}</>;
+    return <>ถ้าลบ ยอดหรือหลักฐานของ{it}จะเปลี่ยน{rec ? <> {it}จะกลับเป็น “รอตรวจ” ให้ {who} ตรวจใหม่ (ถ้าไม่เหลือเงินรับ จะขึ้นว่า “ยกเลิกหลังตรวจ”)</> : ''}{closeWords}</>;
   if (a.kind === 'attach')
-    return <>ถ้าแนบเอกสารที่นับยอดที่งวดนี้ ยอด วันที่รับ หรือหลักฐานของงวดนี้จะเปลี่ยน{rec ? <> งวดนี้จะกลับเป็น “รอตรวจ” และ {who} จะเห็นว่าเปลี่ยนอะไร</> : ''}{closeWords}</>;
-  return <>ถ้าแก้ ยอด วันที่รับ หรือหลักฐานของงวดนี้จะเปลี่ยน{rec ? <> งวดนี้จะกลับเป็น “รอตรวจ” และ {who} จะเห็นว่าเปลี่ยนอะไร</> : ''}{closeWords}</>;
+    return <>ถ้าแนบเอกสารที่นับยอดที่งวดนี้ ยอด วันที่รับ หรือหลักฐานของ{it}จะเปลี่ยน{rec ? <> {it}จะกลับเป็น “รอตรวจ” และ {who} จะเห็นว่าเปลี่ยนอะไร</> : ''}{closeWords}</>;
+  return <>ถ้าแก้ ยอด วันที่รับ หรือหลักฐานของ{it}จะเปลี่ยน{rec ? <> {it}จะกลับเป็น “รอตรวจ” และ {who} จะเห็นว่าเปลี่ยนอะไร</> : ''}{closeWords}</>;
 }
 
 /** The question, once on the page (App.tsx), over the deal panel and the table alike. */
@@ -188,7 +190,7 @@ export function PayGuardHost() {
           return (
             <div key={r.key + (h.added ? '+' : '')} className="mc-cf">
               <p>
-                {rec ? <>งวดนี้<b>{rec.s === 'ok' ? 'บัญชีตรวจแล้ว' : 'บัญชีส่งกลับแก้ไข'}</b> ({rec.by || 'บัญชี'} {dmTh(localDay(rec.at))}) | </> : null}
+                {rec ? <>{itOf(h)}<b>{rec.s === 'ok' ? 'บัญชีตรวจแล้ว' : 'บัญชีส่งกลับแก้ไข'}</b> ({rec.by || 'บัญชี'} {dmTh(localDay(rec.at))}) | </> : null}
                 {fmtMoney(r.amt)} บาท | รับ {dayTh(r.date)}
               </p>
               <div className="mc-nbox">

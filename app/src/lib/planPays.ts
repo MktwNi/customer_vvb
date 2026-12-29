@@ -8,6 +8,9 @@ import { whtRate, type HandPart, type LineView, type PayHow } from './sales';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
+/** The ways money comes in, as the forms offer them. */
+export const HOWS: PayHow[] = ['transfer', 'cheque', 'cash', 'other'];
+
 /** What the deal panel's plan card has open (UIState.dpPlan): the plan's editor, the form for money received at an installment
  *  ("recv:PAY1"), or for one payment there put right ("fix:<payment id>/PAY1"). */
 export type PlanOpen = '' | 'edit' | `recv:${string}` | `fix:${string}`;
@@ -18,6 +21,13 @@ export function formAt(v: PlanOpen): { stage: string; of: string } | null {
   const i = v.indexOf('/');
   return v.startsWith('fix:') && i > 0 ? { stage: v.slice(i + 1), of: v.slice(4, i) } : null;
 }
+/** The form "แก้ยอด / วันที่" of a message opens: of the money by hand recorded last at an installment, else of new money. */
+export function lastOpen(l: LineView | undefined, stage: string): PlanOpen {
+  const p = [...(l?.hands || [])].sort((a, b) => a.at.localeCompare(b.at)).pop();
+  return p ? fixOpen(stage, p.id) : `recv:${stage}`;
+}
+/** What the button says that records money received at an installment. */
+export const recvWord = (l: Pick<LineView, 'status'>) => (l.status === 'part' ? 'รับเงินเพิ่ม' : 'รับเงินแล้ว');
 
 /** One payment in the list. `hand`: it was recorded by hand (its receipt, `doc`, may have come since); `chk`: its day in the
  *  month check; `end`: the last payment of that day, where the check's note stands. */
@@ -45,8 +55,8 @@ export function recvForm(l: LineView, of: string, today: string): RecvForm {
   return { kind: 'first', d: today, amt: l.amt || null, how, others: 0, of: null };
 }
 /** The installment once the form is saved with this amount (null: as planned): what it has received, what that is short of the
- *  plan, and the withholding rate the shortfall matches. */
-export function recvAfter(l: LineView, f: RecvForm, amt: number | null): { got: number; short: number; wht: number | null } {
-  const got = r2(f.others + (amt ?? l.amt)), short = l.amt > 0 ? Math.max(0, r2(l.amt - got)) : 0;
-  return { got, short, wht: short > 0 ? whtRate(l.amt, got) : null };
+ *  plan or over it, and the withholding rate the shortfall matches. */
+export function recvAfter(l: LineView, f: RecvForm, amt: number | null): { got: number; short: number; over: number; wht: number | null } {
+  const got = r2(f.others + (amt ?? l.amt)), miss = l.amt > 0 ? r2(l.amt - got) : 0;
+  return { got, short: Math.max(0, miss), over: Math.max(0, -miss), wht: miss > 0 ? whtRate(l.amt, got) : null };
 }

@@ -298,10 +298,11 @@ export default function App() {
       )}
       {/* the Sales Tracker's messages and its closing question, over the table and the deal panel alike */}
       {ready && <SalesMessages />}
-      {/* the question before money accounting checked is changed (the panel, the table, the editors) */}
-      {ready && <PayGuardHost />}
       {/* one file picker and the attach dialog for every attach button (components/AttachProvider) */}
       {ready && <AttachHost />}
+      {/* the question before money accounting checked is changed (the panel, the table, the editors); after the attach
+          dialog, which asks it on saving: it stands over that dialog */}
+      {ready && <PayGuardHost />}
       {ready && ui.sel != null && (
         <ErrorBoundary resetKey={String(ui.sel)}>
           <CompanyDrawer />

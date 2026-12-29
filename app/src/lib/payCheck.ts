@@ -19,10 +19,12 @@
  *   on every record, the rest is this client's rule (plan.md §6).
  */
 import {
-  HOW_TH, PLAN_FIELDS, PLAN_MAX, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, othersHeld, paidDocs, planLines, planStart, stepOf, targetForStage, toPay, withDay,
+  HOW_TH, PLAN_FIELDS, PLAN_MAX, attachStage, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, othersHeld, paidDocs, planLines, planOf, planStart, stepOf, targetForStage, toPay, withDay,
   type CashLine, type CashSum, type Deal, type DealDoc, type DealLog, type DocKind, type PayLine, type PlanInput, type SalesFilter, type SalesState,
 } from './sales';
 import { HAND, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
+import { isListed } from './planPays';
+import type { AttachEntry } from './attachPlan';
 import { sameName } from './caps';
 import { isOwner } from './owners';
 import { svcText } from './jobs';
@@ -695,8 +697,8 @@ export const docLineId = (s: SalesState, doc: Pick<DealDoc, 'id' | 'deal' | 'sta
  *  closed one), `close` that month's close, `gone` it stops counting under its line ("ยกเลิกหลังตรวจ" once
  *  checked), `to` where that money counts instead when only its line id changes (a plan set on a deal
  *  without one), `out` the month a line of the closed month `ym` moves to ('' it stays), `added` new money
- *  landing in a closed month. */
-export interface GuardHit { r: ChkRow; ym: string; close: MonthClose | null; gone: boolean; added: boolean; out: string; to: ChkRow | null }
+ *  landing in a closed month; `part` it is one of the payments of an installment, now or once changed. */
+export interface GuardHit { r: ChkRow; ym: string; close: MonthClose | null; gone: boolean; part: boolean; added: boolean; out: string; to: ChkRow | null }
 /**
  * What to ask about before a change to a deal's money: its received lines the change touches that accounting
  * checked or sent back, or that are in (or land in) a closed month. `before`: the deal's rows now
@@ -717,6 +719,7 @@ export function guardHits(before: ChkRow[], closes: Record<string, MonthClose>, 
   };
   // lines the change creates (a new line id): where money that leaves its old line id may count now
   const kept = new Set(got.map(next)), fresh = (after || []).filter((a) => !kept.has(a));
+  const part = (r: ChkRow) => [got, after || []].some((l) => l.filter((x) => r.line?.src === 'plan' && x.line?.src === 'plan' && x.dealId === r.dealId && x.line.stage === r.line.stage).length > 1);
   for (const r of got) {
     let ym = r.ym, gone = false, moved = '', to: ChkRow | null = null;
     if (after) {
@@ -731,10 +734,10 @@ export function guardHits(before: ChkRow[], closes: Record<string, MonthClose>, 
       }
     } else if (!(by as { lines: string[] }).lines.includes(stageOfLine(r.lineId))) continue;
     const close = closes[ym] || null;
-    if (r.state === 'ok' || r.state === 'back' || close) out.push({ r, ym, close, gone, added: false, out: moved, to });
+    if (r.state === 'ok' || r.state === 'back' || close) out.push({ r, ym, close, gone, part: part(r), added: false, out: moved, to });
   }
   // new money landing in a closed month (not money that only moved to a new line id: said with its old line)
-  fresh.forEach((a) => closes[a.ym] && !out.some((h) => h.to?.key === a.key) && out.push({ r: a, ym: a.ym, close: closes[a.ym], gone: false, added: true, out: '', to: null }));
+  fresh.forEach((a) => closes[a.ym] && !out.some((h) => h.to?.key === a.key) && out.push({ r: a, ym: a.ym, close: closes[a.ym], gone: false, part: part(a), added: true, out: '', to: null }));
   return out;
 }
 /** An installment received on invoices only: every document counted at the stage is an invoice (an invoice
@@ -751,6 +754,17 @@ export function attachLines(s: SalesState, dealId: string, stage: string | undef
   const k = kind ?? (stage ? kindForStage(s.cfg, stage) : 'other');
   if ((target ?? targetForStage(s.cfg, stage || '', k)) !== 'actual') return [];
   return hasPlan(s, dealId) ? (stage ? [stage] : []) : ['typed'];
+}
+/**
+ * What is asked before a document is attached from a button (`entry`), and when. `lines`: the received lines it may change,
+ * asked about before the file is picked. `late`: the installment was paid more than once, or in part, so a file changes one
+ * payment there or adds one: it is asked on saving, about what the file really changes (AttachPlan.next).
+ */
+export function attachAsk(s: SalesState, d: Deal, entry: AttachEntry, today: string): { stage: string; lines: string[]; late: boolean } {
+  if (entry.at !== 'pay') return { stage: '', lines: [], late: false };
+  const stage = entry.stage ?? (attachStage(s, d, { kind: 'receipt', target: 'actual' }, today) || '');
+  const l = planOf(s, d, today)?.lines.find((x) => x.stage === stage), late = !!l && isListed(l);
+  return { stage, lines: late ? [] : attachLines(s, d.id, stage || undefined, 'receipt', 'actual'), late };
 }
 const NOBODY = { at: '', by: '' };
 const withLine = (s: SalesState, id: string, stage: string, l: PayLine | null | undefined, today: string, of?: string): SalesState => (l ? othersHeld(s, { ...s, pays: { ...s.pays, [`${id}/${stage}`]: l } }, id, stage, today, of) : s);

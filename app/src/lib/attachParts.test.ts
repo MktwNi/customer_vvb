@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { attachPlan, type AttachChoice, type AttachEntry } from './attachPlan';
 import type { DocFacts } from './docExtract';
 import { GccEngine } from './engine';
+import { attachAsk } from './payCheck';
 import { HAND, MORE, handParts } from './receipts';
 import { planOf, type DealDoc } from './sales';
 import { memoryStore } from './storage';
@@ -159,6 +160,22 @@ describe('an account that may attach documents but not record money on this job'
     expect(none.plan(none.facts(60000, '2026-10-06'), {}, undefined, false)).toMatchObject({ count: 'add', save: { target: 'actual' } });
     const one = job(100000, [['2026-09-30', 40000]]);
     expect(one.plan(one.facts(40000, '2026-10-06'), {}, undefined, false)).toMatchObject({ count: 'replace', save: { target: 'actual' }, notice: { tag: 'ใบเสร็จของเงินก้อนนี้' } });
+  });
+});
+
+describe('when the question about money accounting checked is asked', () => {
+  const ask = (j: ReturnType<typeof job>, entry: AttachEntry = { at: 'pay', stage: 'PAY1' }) => attachAsk(j.e.sales, j.e.sales.deals[j.d.id], entry, TODAY);
+  it('an installment received at once, or not yet: before a file is picked, about that installment', () => {
+    expect(ask(job(100000, [['2026-09-30', 100000]]))).toEqual({ stage: 'PAY1', lines: ['PAY1'], late: false });
+    expect(ask(job(100000, []))).toEqual({ stage: 'PAY1', lines: ['PAY1'], late: false });
+  });
+  it('one paid more than once, or in part: on saving, about the payment the file changes', () => {
+    expect(ask(job(100000, TWICE))).toEqual({ stage: 'PAY1', lines: [], late: true });
+    const j = job(100000, [['2026-09-30', 40000]]);
+    expect([ask(j), ask(j, { at: 'pay' })]).toEqual([{ stage: 'PAY1', lines: [], late: true }, { stage: 'PAY1', lines: [], late: true }]);
+  });
+  it('a quotation, or another paper: nothing', () => {
+    expect(ask(job(100000, TWICE), { at: 'quote' })).toEqual({ stage: '', lines: [], late: false });
   });
 });
 

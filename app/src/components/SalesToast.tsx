@@ -9,6 +9,7 @@ import { docById, qtSentView } from '../lib/notify';
 import { refollowIds, refollowWord, undoSentNote } from '../lib/bulk';
 import { planDayLink } from '../lib/planCal';
 import { recvUndoText, undoReceive } from '../lib/attachPlan';
+import { lastOpen } from '../lib/planPays';
 import { KEEP_HINT, KEEP_LABEL, RECONTACT_LABEL, keptLine, recontactErr, yearLater } from '../lib/recontact';
 import { DialogActions, Modal } from './Dialog';
 import { DateField } from './ui';
@@ -168,7 +169,7 @@ export function SalesMessages() {
     // "รับเงินแล้ว (ไม่มีไฟล์)" in one tap (lib/attachPlan receiveNow): its amount and date in the plan's form,
     // or taken back as it was before (the plan the tap set up, the amount it asked for) — unless the line
     // was changed since (a teammate's correction synced in): that is never undone over
-    if (a.act === 'recvEdit' && a.deal && a.k) return set({ deal: a.deal, dpPlan: `recv:${a.k}`, slToast: null });
+    if (a.act === 'recvEdit' && a.deal && a.k) return set({ deal: a.deal, dpPlan: lastOpen(planOf(e.sales, e.sales.deals[a.deal], todayISO())?.lines.find((l) => l.stage === a.k), a.k), slToast: null });
     if (a.act === 'recvUndo' && a.recv) {
       const u = a.recv, d = e.sales.deals[u.deal];
       if (!d) return set({ slToast: null });

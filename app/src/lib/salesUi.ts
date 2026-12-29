@@ -1,5 +1,5 @@
 /** Small pure helpers behind the Sales Tracker screens (no DOM, so they are unit-tested). */
-import { TH_M, addDays, daysBetween, dmTh, fmtN, localDay, todayISO } from './format';
+import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, localDay, todayISO } from './format';
 import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
   DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, noWaitDay, overdueDays, payState, quoteSent, statusWord, stepOf, waitOf,
@@ -7,7 +7,7 @@ import {
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
 import { nameNorm } from './caps';
-import { rcvWords } from './receipts';
+import { daysWords, rcvWords } from './receipts';
 import { ownersOf } from './owners';
 import { withSvc } from './jobs';
 import { ST_KIND, ST_WORD, type CustSt } from './custStatus';
@@ -365,6 +365,14 @@ export function lineStatusView(l: LineView, today: string, listed = false): { ki
     default:
       return by('muted', PAY_STATUS_TH.off, '');
   }
+}
+
+/** Money recorded by hand at an installment, said where the documents of its step show: on top of the ones counted there, or
+ *  the money itself when what is attached there does not count as money in; '' with none. */
+export function handText(l: LineView): string {
+  if (!(l.handGot > 0)) return '';
+  const n = l.docs.length > 0, what = n ? `บันทึกรับเงินเองอีก ${fmtMoney(l.handGot)} บาท` : `รับเงิน ${fmtMoney(l.handGot)} บาท บันทึกเอง`;
+  return [what, daysWords(l.hands.map((x) => x.d), isoTh), n ? 'ยังไม่มีใบเสร็จ' : 'เอกสารที่แนบที่นี่ไม่ได้นับเป็นเงินรับ'].filter(Boolean).join(' | ');
 }
 
 /**
