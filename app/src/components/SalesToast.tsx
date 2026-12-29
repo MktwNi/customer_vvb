@@ -15,6 +15,7 @@ import { DateField } from './ui';
 import { CycleDialog } from './CycleDialog';
 import { WonDialog } from './WonDocs';
 import { missingN } from '../lib/wonDocs';
+import { ST_WORD } from '../lib/custStatus';
 
 /**
  * What the Sales Tracker's own actions say, and closing a job (tracker spec §1): the table, the phone
@@ -25,6 +26,8 @@ export function useSalesActs() {
   const { engine: e, set } = useApp();
   /** One message at the bottom; `ms` 0 = it stays until acted on. */
   const say = (text: string, o: { acts?: ToastAct[]; ms?: number } = {}) => set((s) => ({ slToast: { text, acts: o.acts, ms: o.ms ?? 4000, n: (s.slToast?.n || 0) + 1 } }));
+  /** One more button on the message that is up (none up: nothing). */
+  const more = (a: ToastAct) => set((s) => (s.slToast ? { slToast: { ...s.slToast, acts: [...(s.slToast.acts || []), a] } } : {}));
   /** "รับชำระครบทุกงวดแล้ว ปิดงาน X เลยไหม?" with ปิดงาน / ไว้ก่อน; the deal's panel asks in its closing card too.
    *  A joint quotation is named by its payer and its quotation, with its companies: they close as one (its ปิดงาน
    *  opens the joint dialog), as the message after closing says. */
@@ -84,7 +87,7 @@ export function useSalesActs() {
       };
     });
   };
-  return { say, prompt, after, afterResult, close, closeNow };
+  return { say, more, prompt, after, afterResult, close, closeNow };
 }
 
 /**
@@ -173,6 +176,12 @@ export function SalesMessages() {
       set({ slPrompt: null });
       if (r.stale.length) return acts.say(recvUndoText(e.sales, d, u, r), { ms: 8000, acts: [{ label: 'แก้ยอด / วันที่', act: 'recvEdit', deal: u.deal, k: u.stage }] });
       return acts.say(recvUndoText(e.sales, d, u, r), { ms: 4000 });
+    }
+    // a status just picked (components/StatusPick.tsx): as it was before, unless somebody has changed it since
+    if (a.act === 'stUndo' && a.st) {
+      const u = a.st, d = e.sales.deals[u.id], ok = e.undoCustStatus(u);
+      set({ slPrompt: null });
+      return acts.say(ok ? `เลิกทำแล้ว | ${d ? jobName(d) : ''} ${u.from === u.to ? 'กลับเป็นแบบเดิม' : 'กลับเป็น ' + ST_WORD[u.from]}` : 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ', { ms: ok ? 4000 : 6000 });
     }
     if (a.act === 'undo' && a.deal) {
       e.updateDeal(a.deal, { jobStatus: 'open' });

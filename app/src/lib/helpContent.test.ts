@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CAP, scopeWord } from './caps';
+import { CUST_STS, ST_APART, ST_WORD } from './custStatus';
 import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
+import { RECON_AHEAD } from './notify';
+import { OVERDUE_DAYS, noWaitDay } from './sales';
+import { APART_SHOW } from './statusGroups';
 import { WHATS_NEW } from './whatsNew';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
@@ -87,6 +91,20 @@ describe('help search', () => {
     for (const q of ['ปีอื่นที่ยังค้างรับ', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 
+  it('finds the statuses by the words people use for them, and none of the words that went away', () => {
+    // "อาจจะต้องมี filter หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย อะไรแบบนั้น" (owner, 29 Dec 2569)
+    for (const q of ['waiting', 'กำลังพูดคุย', 'เสนอราคาแล้ว', 'สถานะลูกค้า', 'เปลี่ยนสถานะ', 'แบ่งกลุ่มลูกค้า', 'มีโอกาสซื้อ', 'กำลังติดตาม'])
+      expect(ids(searchHelp(q).topics)[0], q).toBe('sales-status');
+    expect(ids(searchHelp('waiting').faq)).toEqual(expect.arrayContaining(['waiting-money', 'overdue']));
+    // each of the six words is explained, in the picker's order
+    const tip = HELP_TOPICS.find((t) => t.id === 'sales-status')!.tips[0];
+    expect(CUST_STS.map((k) => tip.indexOf(ST_WORD[k] + ' คือ'))).toEqual([...CUST_STS.map((k) => tip.indexOf(ST_WORD[k] + ' คือ'))].sort((a, b) => a - b));
+    expect(CUST_STS.every((k) => tip.includes(ST_WORD[k] + ' คือ'))).toBe(true);
+    // the two views the boxes took the place of, and the folding buttons' old name
+    const all = [...HELP_TOPICS.flatMap((x) => [x.title, x.summary, ...x.steps, ...x.tips]), ...HELP_FAQ.flatMap((f) => [f.q, f.a])].join('\n');
+    for (const gone of ['“กำลังติดตาม”', 'ย่อทุกหมวด', 'ขยายทุกหมวด']) expect(all.includes(gone), gone).toBe(false);
+  });
+
   it('finds the profile picture and the greeting by the words people use for them', () => {
     for (const q of ['รูปโปรไฟล์', 'เปลี่ยนรูป', 'avatar', 'ลบพื้นหลัง']) expect(ids(searchHelp(q).topics)[0], q).toBe('profile-photo');
     expect(ids(searchHelp('คำทักทาย').topics)[0]).toBe('sign-in');
@@ -141,6 +159,28 @@ describe('help content', () => {
       ...QUICK_STARTS.flatMap((s) => [s.title, s.who, ...s.steps.map((x) => x.text)]),
     ];
     expect(all.filter((s) => GLYPH.test(s) || /(^|\s)\+ [฀-๿]/.test(s))).toEqual([]);
+  });
+});
+
+describe('the customers\' statuses in the help and the news', () => {
+  const topic = HELP_TOPICS.find((t) => t.id === 'sales-status')!, said = [...topic.steps, ...topic.tips].join('\n');
+  const news = WHATS_NEW.flatMap((r) => r.items), faq = (id: string) => HELP_FAQ.find((f) => f.id === id)!.a;
+  it('gives the days and rows the pages go by, and the words they show', () => {
+    expect(said).toContain(`ไม่ได้ติดต่อเกิน ${OVERDUE_DAYS} วัน`);
+    expect(said).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
+    expect(news.find((x) => x.title === 'Waiting มีวันติดต่อใหม่')!.text).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
+    expect(said).toContain(`แสดง ${APART_SHOW} แถวแรก`);
+    for (const w of ['ยังไม่ใส่วัน', noWaitDay({ state: 'used' }), 'ถึงวันติดต่อ']) expect(said).toContain(`“${w}”`);
+  });
+  it('names the four whose money counts in Forecast รวม, wherever it says so', () => {
+    const four = CUST_STS.filter((k) => !ST_APART.includes(k)).map((k) => ST_WORD[k]);
+    for (const text of [said, faq('waiting-money'), news.find((x) => x.title === 'Forecast รวมแยก Waiting')!.text]) expect(four.filter((w) => !text.includes(w))).toEqual([]);
+  });
+  it('says what a pick changes besides the status, and how long it can be taken back', () => {
+    expect(said).toMatch(/เอาผล YES หรือ NO เดิมออก/);
+    expect(said).toMatch(/บันทึกว่าติดต่อวันนี้/);
+    expect(said).toMatch(/บันทึกว่าส่งใบเสนอราคาวันนี้/);
+    expect(said).toMatch(/“เลิกทำ” ใช้ได้.*ยังไม่มีใครแก้/);
   });
 });
 

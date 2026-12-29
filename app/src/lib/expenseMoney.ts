@@ -125,7 +125,7 @@ type Keep = (deal: Deal | null, amt: number) => { amt: number; part?: number; ke
  */
 function keeper(s: SalesState, F: SalesFilterIn, today: string): Keep | null {
   const f = normSalesFilter(F);
-  if (!LIST_KEYS.some((k) => f[k]) && !f.q && !f.job && !f.result && !f.quick) return null;
+  if (!LIST_KEYS.some((k) => f[k]) && !f.q && !f.job && !f.result && !f.quick && !f.st) return null;
   const ids = new Set<string>();
   const base = { ...f, date: null, pay: undefined, money: undefined };
   new Set(Object.values(s.deals).map((d) => d.year)).forEach((y) => filterDeals(s, { ...base, year: y }, today).forEach((d) => ids.add(d.id)));

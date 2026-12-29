@@ -146,18 +146,18 @@ describe('list filters', () => {
     expect(ids(filterDeals(S, { year: '2569', resp: { v: ['เอ', 'บี'], not: true } }, T))).toEqual(['c']);
     expect(ids(filterDeals(S, { year: '2569', section: { v: ['(ไม่ระบุ)'] } }, T))).toEqual(['c']);
   });
-  it('date, lists, a quick view and the search together; the order stays the sections\' order', () => {
+  it('date, lists, the status and the search together; the order stays the sections\' order', () => {
     const x = deal({ id: 'x', resp: 'เอ', section: 'TGO', client: 'ไทยพลาสติก', contactDate: '2026-10-02' });
     const y = deal({ id: 'y', resp: 'เอ', section: 'Retention', client: 'ไทยเคมี', contactDate: '2026-10-03' });
     const z = deal({ id: 'z', resp: 'เอ', section: 'Retention', client: 'ไทยเหล็ก', contactDate: '2026-09-03' });
     const S = state([x, y, z], { 'x/CALL1': '2026-10-02', 'y/CALL1': '2026-10-03' });
-    const f = { year: '2569', resp: { v: ['เอ'] }, q: 'ไทย', quick: 'active' as const, date: { basis: 'contact' as const, preset: 'month' as const, from: '', to: '' } };
-    expect(ids(filterDeals(S, f, T))).toEqual(['y', 'x']); // Retention before TGO
+    const f = { year: '2569', resp: { v: ['เอ'] }, q: 'ไทย', st: 'talk' as const, date: { basis: 'contact' as const, preset: 'month' as const, from: '2026-10-01', to: '2026-10-31' } };
+    expect(ids(filterDeals(S, f, T))).toEqual(['y', 'x']); // Retention before TGO; z was contacted in September
   });
 });
 
 describe('counts in the filter row', () => {
-  it('an option\'s count ignores its own field and keeps every other filter and the quick view', () => {
+  it('an option\'s count ignores its own field and keeps every other filter, the quick view and the status', () => {
     const ds = [
       deal({ id: '1', resp: 'เอ', source: ['TGO'] }),
       deal({ id: '2', resp: 'บี', source: ['TGO'] }),
@@ -165,12 +165,12 @@ describe('counts in the filter row', () => {
       deal({ id: '4', resp: 'บี', source: ['TGO'], jobStatus: 'closed', closedDate: '2026-10-01' }),
     ];
     const S = state(ds, { '1/CALL1': '2026-10-01', '2/CALL1': '2026-10-01' });
-    const F = normSalesFilter({ year: '2569', resp: 'บี', source: 'TGO', quick: 'active' });
+    const F = normSalesFilter({ year: '2569', resp: 'บี', source: 'TGO', st: 'talk' });
     const fields = trackerFields(S, F, { yearDeals: ds, job: 'open', me: 'บี', today: T });
     const resp = fields.find((f) => f.key === 'resp')!, src = fields.find((f) => f.key === 'source')!;
     expect(resp.options.map((o) => [o.v, o.n, o.sub])).toEqual([['บี', 1, 'ฉัน'], ['เอ', 1, undefined]]);
     expect(src.options.find((o) => o.v === 'TGO')!.n).toBe(1); // deal 2 (deal 3 is Partner, deal 4 closed, deal 1 not บี)
-    expect(src.options.find((o) => o.v === 'Partner')!.n).toBe(0); // deal 3 has not started: not in กำลังติดตาม
+    expect(src.options.find((o) => o.v === 'Partner')!.n).toBe(0); // deal 3 has not started: not in กำลังพูดคุย
     expect(liveCount(S, F, 'resp', null, 'open', T)).toBe(2);
     expect(liveCount(S, F, 'resp', { v: ['เอ'] }, 'closed', T)).toBe(0);
     expect(trackerFields(S, F, { yearDeals: ds, job: 'open', me: '', today: T, dash: true }).some((f) => f.key === 'result')).toBe(false);

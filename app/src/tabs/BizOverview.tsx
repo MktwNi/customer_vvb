@@ -1,11 +1,13 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ACTIVE_MAX, allJobs, type BizActive, type BizCount, type BizGroup, type BizLineKey, type BizOverview } from '../lib/bizOverview';
 import { NONE } from '../lib/sales';
-import { shortName } from '../lib/salesUi';
+import { callWord, shortName } from '../lib/salesUi';
+import { ST_WORD } from '../lib/custStatus';
 import type { CashCard } from '../lib/cashUi';
 import type { ExecWeek } from '../lib/execSummary';
 import { dmTh, fmtN, isoTh } from '../lib/format';
 import { VVB_URL } from '../components/Systems';
+import { Bits } from '../components/Bits';
 import { Icon, type IconName } from '../components/icons';
 import { Kpi, PageHead, SectionHead } from '../components/ui';
 import { BizBoxes, baht, type BizFace } from './BizBoxes';
@@ -21,8 +23,8 @@ const ROWS = 3, LIST = 5;
 /** How many of the next appointments the page lists. */
 export const NEXT_MAX = LIST;
 
-/** The four states of a line in one bar, in the order of the figures above it: เสนอขาย, กำลังทำ, เสร็จแล้ว from light to
- *  dark, and ไม่ได้งาน as the bare track. */
+/** The states of a line in one bar, in the order of the figures above it: เสนอขาย, กำลังทำ, เสร็จแล้ว from light to dark,
+ *  and the two that stand apart, Waiting and ไม่ได้งาน, as the bare track. */
 function Stack({ c }: { c: BizCount }) {
   const t = allJobs(c) || 1;
   return (
@@ -54,9 +56,9 @@ function Row({ name, title, onOpen, end, bad, sub, bar }: { name: string; title?
 }
 /** A key figure's word, with its small line drawing as the Dashboard had them. */
 const Word = ({ icon, children }: { icon: IconName; children: ReactNode }) => <span className="bz-word"><Icon name={icon} size={16} />{children}</span>;
-/** Phrases read joined with " | ": in a phone's narrow card a short one goes to the next line whole, a long one may break, and
- *  a number stays with the word before it. */
-const Phrases = ({ t }: { t: string }) => <span>{t.replace(/ (?=\d)/g, '\u00a0').split(' | ').map((x, i, l) => <Fragment key={x}><span className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>{i < l.length - 1 && '\u00a0| '}</Fragment>)}</span>;
+/** Phrases read joined with " | ": in a phone's narrow card a short one goes to the next line whole, a long one may break,
+ *  and no bar is left at a line's end (components/Bits.tsx). */
+const Phrases = ({ t }: { t: string }) => <Bits>{t.replace(/ (?=\d)/g, '\u00a0').split(' | ').map((x) => <span key={x} className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>)}</Bits>;
 const Rest = ({ n, unit }: { n: number; unit: string }) => (n > 0 ? <span className="t-sec">และอีก {fmtN(n)} {unit}</span> : null);
 
 /** An appointment still to come, as the page lists it. */
@@ -120,12 +122,16 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
 
       <section className="kpis bz-kpis" aria-label="ตัวเลขหลัก">
         <Kpi label={<Word icon="briefcase">{o.filtered ? 'งานตามตัวกรอง' : `งานทั้งหมดปี ${o.year}`}</Word>} value={fmtN(allJobs(T))} unit="งาน" zero={!allJobs(T)}
-          foot={<><Phrases t={`เสนอขาย ${fmtN(T.sell)} | กำลังทำ ${fmtN(T.doing)}`} /><Phrases t={`เสร็จแล้ว ${fmtN(T.done)} | ไม่ได้งาน ${fmtN(T.lost)}`} /></>} />
+          foot={<><Phrases t={`เสนอขาย ${fmtN(T.sell)} | กำลังทำ ${fmtN(T.doing)} | เสร็จแล้ว ${fmtN(T.done)}`} /><Phrases t={`${ST_WORD.wait} ${fmtN(T.wait)} | ไม่ได้งาน ${fmtN(T.lost)}`} /></>} />
         <Kpi label={<Word icon="sales">ปิดการขายได้</Word>} value={X.won ? <span className="bz-win">{fmtN(X.won)}</span> : 0} unit="งาน" zero={!X.won}
           foot={canMoney && worked ? <><Phrases t={`ทำงานให้แล้ว ${fmtN(worked.n)}\u00a0บริษัท`} /><Phrases t={worked.sub} /></> : <Phrases t={`จากงานขายทั้งหมด ${fmtN(X.jobs)}\u00a0งาน`} />} />
         <Kpi label={<Word icon="plan">ค้างติดตาม</Word>} value={o.need ? <span className="bz-bad">{fmtN(o.need)}</span> : 0} unit="งาน" zero={!o.need}
-          foot={o.lateProjects > 0
-            ? <><Phrases t={`ไม่ได้ติดต่อเกิน 14\u00a0วัน ${fmtN(X.overdue)}\u00a0งาน`} /><Phrases t={`โครงการเลยกำหนด ${fmtN(o.lateProjects)}\u00a0งาน`} /></>
+          foot={X.due > 0 || o.lateProjects > 0
+            ? <>
+              <Phrases t={`ไม่ได้ติดต่อเกิน 14\u00a0วัน ${fmtN(X.overdue - X.due)}\u00a0งาน`} />
+              {X.due > 0 && <Phrases t={`ถึงวันติดต่อ ${fmtN(X.due)}\u00a0งาน`} />}
+              {o.lateProjects > 0 && <Phrases t={`โครงการเลยกำหนด ${fmtN(o.lateProjects)}\u00a0งาน`} />}
+            </>
             : <Phrases t={'ไม่ได้ติดต่อเกิน 14\u00a0วัน'} />} />
         {!canMoney ? worked && (
           <Kpi label={<Word icon="company">ทำงานให้แล้ว</Word>} value={fmtN(worked.n)} unit="บริษัท" zero={!worked.n} foot={worked.sub.split(' | ').map((x) => <span key={x}>{x}</span>)} />
@@ -151,6 +157,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
                   <Fig label="เสนอขาย" n={l.sell} />
                   <Fig label="กำลังทำ" n={l.doing} />
                   <Fig label="เสร็จแล้ว" n={l.done} />
+                  <Fig label={ST_WORD.wait} n={l.wait} />
                   <Fig label="ไม่ได้งาน" n={l.lost} />
                 </div>
                 <Stack c={l} />
@@ -194,7 +201,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
 
       <section className="card ex-card" aria-labelledby="bz-st-h">
         <SectionHead as="h3" id="bz-st-h" title="การขายแยกตามขั้นตอน" sub="งานจาก Sales Tracker นับที่ขั้นที่ไปถึงล่าสุด" />
-        <div className="bz-st" style={{ gridTemplateColumns: `repeat(${o.stages.length + 1}, minmax(0, 1fr))` }}>
+        <div className="bz-st" style={{ gridTemplateColumns: `repeat(${o.stages.length + 2}, minmax(0, 1fr))` }}>
           {o.stages.map((g, i) => (
             <div key={i}>
               <span className="t-meta">ขั้นที่ {i + 1}</span>
@@ -203,6 +210,12 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
               {canMoney && g.n > 0 && <span className="num t-sec">{g.pay ? (g.ac ? `รับแล้ว ${baht(g.ac)}` : 'ยังไม่มียอด') : g.fc ? `Forecast ${baht(g.fc)}` : 'ยังไม่มียอด'}</span>}
             </div>
           ))}
+          <div className="out">
+            <span className="t-meta">แยกไว้</span>
+            <span className="bz-st-l">{ST_WORD.wait}</span>
+            <b className={'num' + (T.wait ? '' : ' z')}>{fmtN(T.wait)}</b>
+            {canMoney && T.wait > 0 && <span className="num t-sec">{T.waitFc ? `Forecast ${baht(T.waitFc)}` : 'ยังไม่มียอด'}</span>}
+          </div>
           <div className="out">
             <span className="t-meta">ไม่ไปต่อ</span>
             <span className="bz-st-l">ไม่ได้งาน</span>
@@ -238,7 +251,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           <div className="bz-lh"><h3 id="bz-f-h">ต้องติดตาม</h3><span className="t-sec num">{X.overdue ? `ค้าง ${fmtN(X.overdue)} จาก ${fmtN(X.follow.length)} งาน` : `${fmtN(X.follow.length)} งาน`}</span></div>
           <div className="bz-act-l first one">
             {X.follow.slice(0, LIST).map((f) => (
-              <Row key={f.id} name={shortName(f.name)} title={f.name} onOpen={deal(f.id)} end={f.over != null ? `ค้าง ${fmtN(f.over)} วัน` : ''} bad={f.over != null}
+              <Row key={f.id} name={shortName(f.name)} title={f.name} onOpen={deal(f.id)} end={f.call ? callWord(f.call) : ''} bad={!!f.call}
                 sub={[f.svc, f.who, f.last ? `ติดต่อ ${dmTh(f.last)}` : 'ยังไม่ได้ติดต่อ'].filter(Boolean).join(' | ')} />
             ))}
             {!X.follow.length && <span className="t-sec">ไม่มีงานที่ต้องติดตาม</span>}
@@ -263,7 +276,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
         {o.filtered
           ? 'ใช้ตัวกรองอยู่ จึงนับเฉพาะงานใน Sales Tracker ที่ตรงตัวกรอง'
           : `นับจาก ${from.join(' ')}${last} แต่ละงานนับครั้งเดียว${canMoney ? ' ใบเสนอราคาร่วมนับเงินครั้งเดียวแล้วแบ่งให้แต่ละบริษัท' : ''}`}
-        {canMoney && ' | Forecast ไม่รวมงานที่ไม่ได้'}
+        {canMoney && ` | Forecast ไม่รวม ${ST_WORD.wait} และงานที่ไม่ได้`}
         {canMoney && paid && ' | ยอดเงินในการ์ดบริการ ขั้นตอน ที่มาของลูกค้า และงานที่ปิดได้ล่าสุด เป็นยอดรวมทุกงวดของแต่ละงาน ไม่ใช่เฉพาะงวดที่ตรงตัวกรอง'}
         {canMoney && proved && (proved.fc > 0 || proved.ac > 0) && ` | ยอดที่มีเอกสารยืนยันแล้ว Forecast ${baht(proved.fc)} Actual ${baht(proved.ac)}`}
         {hidden.length > 0 && ` | บัญชีนี้ยังไม่มีสิทธิ์ดู${hidden.join('และ')} จึงไม่ได้นับ`}

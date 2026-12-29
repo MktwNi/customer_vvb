@@ -4,13 +4,14 @@ import { daysBetween, dmTh, dtTh, fmtN, isoTh, localDay, todayISO } from '../lib
 import { CONFIG } from '../lib/constants';
 import {
   ACT_TH, attachStage, beYear, closeReady, dateMatch, dealMoney, dealResult, dealStatus, dealSteps, filterDeals, fmtMoney, lastContactInfo,
-  normSalesFilter, overdueDays, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivables, receivedIn, salesStats, stepCode, withActIndex, workTally,
+  normSalesFilter, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivables, receivedIn, salesStats, stepCode, withActIndex, workTally,
   type BasisDate, type Deal, type DealSteps, type QuickView, type ResultF, type SalesFilter, type SalesState,
 } from '../lib/sales';
-import { BASIS_TH, acFig, actualSource, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView } from '../lib/salesUi';
+import { BASIS_TH, acFig, actualSource, callWhy, callWord, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView } from '../lib/salesUi';
 import { rangeTh, resolveDate, type DateBasis } from '../lib/dateRange';
 import { pageOk, useMedia } from '../components/Sidebar';
 import { Kpi, Notice, PageHead, Status } from '../components/ui';
+import { Bits } from '../components/Bits';
 import { CoAvatar } from '../components/CoAvatar';
 import { Icon } from '../components/icons';
 import { Modal } from '../components/Dialog';
@@ -36,11 +37,18 @@ import { cashLines, cashYear, cashYears } from '../lib/sales';
 import { askPay } from '../components/PayChk';
 import { previewOf } from '../lib/payCheck';
 import { cashLensOf, lensSum, yearMoneyLabel } from '../lib/cashUi';
+// the customers' status (lib/custStatus.ts): Forecast รวม counts the first four, Waiting and ไม่ได้งาน stand apart; the
+// boxes over the table, its groups, and the word in a row that is pressed to change it
+import { ST_WORD } from '../lib/custStatus';
+import { callDue, countedFc, statusSums, type CallDue } from '../lib/sales';
+import { cutRows, groupCalls, groupKeyOf, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
+import { GroupMeta, GroupMore, GroupName, StatusBoxes, groupWord, sumWord } from './SalesStatus';
+import { StatusWord } from '../components/StatusPick';
 // joint quotations (package quotes, item 7): bands and member rows, counted once
 import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, moneySum, type QuoteF } from '../lib/sales';
 import { canMergeFrom, closedOrder, jointNo, jointRows, rowDeals, type JRow } from '../lib/joint';
 // the work count (jobs, companies worked for): the ปิดงาน tab's line and counter, its export
-import { closedExportSub, closedLine, closedMeta, closedTabRows } from '../lib/workUi';
+import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows } from '../lib/workUi';
 import { JointBand, JointCard, JointClosedRows, JointShare } from '../components/JointQt';
 // units (package dash): the หน่วยงาน filter's set-up link
 import { UnitsDialog } from '../components/UnitsDialog';
@@ -70,7 +78,7 @@ const toSlF = (F: SalesFilter): UIState['slF'] => {
   return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== '' && v !== null)) as UIState['slF'];
 };
 /** Anything that narrows the rows besides the quick view (the count and "ล้างทั้งหมด" show then). */
-const narrowed = (F: SalesFilter) => !!(F.date || F.resp || F.source || F.service || F.referral || F.section || F.result || F.quote || (F.q || '').trim() || F.quick === 'paylate');
+const narrowed = (F: SalesFilter) => !!(F.st || F.date || F.resp || F.source || F.service || F.referral || F.section || F.result || F.quote || (F.q || '').trim() || F.quick === 'paylate');
 /** The date filter in force (salesTk DateIn). */
 const dateIn = (F: SalesFilter, today: string): DateIn | null => (F.date ? { f: F.date, basis: F.date.basis, r: resolveDate(F.date, F.year, today) } : null);
 
@@ -88,8 +96,9 @@ export function Sales() {
   const fT: SalesFilter = lens ? { ...f, money: 'cash' } : f;
   // (the search reads the deal's contacts too: the people linked to it)
   const shown = filterDeals(S, fT, today, e.contactHay);
-  // the quick views are about open work: their counts come from the other filters, and the closed tab ignores them
-  const noQuick = f.quick || lens ? filterDeals(S, { ...fT, quick: '' }, today, e.contactHay) : shown;
+  // the quick views and the status are ways to look at the same customers: their counts and the KPI cards come from the other
+  // filters, and the closed tab ignores both
+  const noQuick = f.quick || f.st || lens ? filterDeals(S, { ...fT, quick: '', st: undefined }, today, e.contactHay) : shown;
   // the ปิดงาน tab's rows: the table's filters (not the lens nor a quick view), closed jobs only
   const closedRows = closedTabRows(S, f, today, e.contactHay);
   // not memoised: the engine changes S.deals in place (an import or a team sync can add a year)
@@ -124,7 +133,7 @@ export function Sales() {
     // four tabs fit a phone's row: the first reads "ตาราง" there
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
     ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
-    ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดยังนับในสรุปปี'],
+    ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดของงานที่ได้ยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
   ];
   // Cashflow is for an account that may see it (ดู Cashflow): without it the tab goes, and a remembered
@@ -455,8 +464,9 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
   const mine = !!me && !!F.resp && !F.resp.not && !F.resp.main && F.resp.v.length === 1 && sameName(F.resp.v[0], me);
   const quick = F.quick || '';
   const seg = quick === 'paylate' ? 'payment' : quick;
-  const views: [QuickView, string][] = [['', 'ทั้งหมด'], ['overdue', 'ค้างติดตาม'], ['notstarted', 'ยังไม่เริ่ม'], ['active', 'กำลังติดตาม'], ['payment', 'รอชำระเงิน'], ['ready', 'พร้อมปิดงาน']];
-  const pick = (q: QuickView) => up({ quick: q }, { slCollapsed: {} });
+  const views: [QuickView, string][] = [['', 'ทั้งหมด'], ['overdue', 'ค้างติดตาม'], ['payment', 'รอชำระเงิน'], ['ready', 'พร้อมปิดงาน']];
+  // (a quick view or a status box: one choice of what to look at, so what a count says is what a press shows)
+  const pick = (q: QuickView) => up({ quick: q, st: undefined }, { slCollapsed: {} });
   // the quick views' counts: one pass each over the rows, the contact records indexed once (ค้างติดตาม reads them);
   // พร้อมปิดงาน counts jobs (a joint quotation closes as one: once, lib/sales workTally)
   const cust = base ? customersOf(S, base) : [];
@@ -482,8 +492,8 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
       />
     </label>
   );
-  // the closed tab has no quick views: เฉพาะงวดเลยกำหนด is neither shown nor counted there
-  const on = narrowed(job === 'open' ? F : { ...F, quick: '' });
+  // the closed tab has no quick views and no statuses: neither is shown nor counted there
+  const on = narrowed(job === 'open' ? F : { ...F, quick: '', st: undefined });
   // the table counts companies (ราย), the ปิดงาน tab jobs (งาน): its counts are workTally's (lib/salesUi viewCount)
   const unit = job === 'open' ? 'ราย' : 'งาน';
   return (
@@ -501,7 +511,7 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
               const n = viewN[i];
               const od = (k === 'overdue' && n > 0) || (k === 'payment' && anyLate);
               return (
-                <button key={k || 'all'} type="button" aria-pressed={seg === k} onClick={() => pick(k)} title={k === 'ready' ? 'นับเป็นงาน ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน' : undefined}>
+                <button key={k || 'all'} type="button" aria-pressed={!F.st && seg === k} onClick={() => pick(k)} title={k === 'ready' ? 'นับเป็นงาน ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน' : undefined}>
                   {label}<span className={'n' + (od ? ' od' : '')}>{fmtN(n)}</span>
                 </button>
               );
@@ -531,7 +541,7 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
           />
           </>
         }
-        extra={job === 'open' && quick === 'paylate' ? <ReadChip text="เฉพาะงวดเลยกำหนด" onClear={() => pick('payment')} /> : undefined}
+        extra={job !== 'open' ? undefined : F.st ? <ReadChip text={'สถานะ ' + ST_WORD[F.st]} onClear={() => pick('')} /> : quick === 'paylate' ? <ReadChip text="เฉพาะงวดเลยกำหนด" onClear={() => pick('payment')} /> : undefined}
         anySet={on}
         // chips and the search go; the quick view stays (เฉพาะงวดเลยกำหนด goes back to รอชำระเงิน)
         onClearAll={() => set({ slF: job === 'open' ? { quick: quick === 'paylate' ? 'payment' : quick } : { quick: F.quick }, slCollapsed: {} })}
@@ -556,14 +566,15 @@ function NoMatch({ text }: { text: string }) {
 
 /** The KPI cards (design §7.1): the year's money (open and closed jobs: closing a paid job must not take
  *  its revenue out of the totals), what is still to be received, and the share of jobs won. They follow
- *  the filters (the date range too), not the quick view; money is each matching job's whole figure, and
+ *  the filters (the date range too), not the quick view nor the status picked; money is each matching job's whole figure, and
  *  the caption says the range. Only the footers of รับเงิน and ครบกำหนดชำระ count money inside the range. */
 function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: Deal[]; all: Deal[]; today: string; year: string; date: DateIn | null; attr: boolean }) {
   const { ui, set } = useApp();
   // a joint quotation once (under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter: the parts of its companies shown)
   const st = salesStats(S, all, today, attr);
   const rc = receivables(S, open, today, attr);
-  const { fcOpen, fcClosed } = moneySum(S, all, attr);
+  // Forecast รวม counts the first four statuses; what is Waiting is said beside it, apart
+  const fcOpen = countedFc(statusSums(S, open, today, attr)), apart = st.byStatus.wait;
   const m = (n: number) => fmtMoney(Math.round(n)) || '0';
   const pct = st.forecast > 0 ? Math.round((st.actual / st.forecast) * 100) : null;
   const words = date ? BASIS_TH[date.basis] : null;
@@ -573,7 +584,10 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
   const owed = date?.basis === 'due' ? owedIn(S, all, date.r, today, attr) : null;
   return (
     <div className="kpis sl-kpis">
-      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(fcClosed)}</b></>} />
+      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<>
+        <Bits><span className="bz-ph">งานเปิด <b>{m(fcOpen)}</b></span><span className="bz-ph">ปิดแล้ว <b>{m(st.forecast - fcOpen)}</b></span></Bits>
+        {apart.fc > 0 && <span className="sl-kpi-apart"><span className="bz-ph">{ST_WORD.wait} อีก <b>{m(apart.fc)}</b></span> <span className="bz-ph">แยกไว้ ไม่รวม</span></span>}
+      </>} />
       <Kpi
         label="Actual รวม"
         value={m(st.actual)}
@@ -597,7 +611,7 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
         foot={
           <span className="sl-kpi-two">
             {rc.late ? (
-              <button type="button" className="lnk sl-kpi-link" onClick={() => set({ slF: { ...ui.slF, quick: 'paylate' }, slCollapsed: {} })} title="ดูเฉพาะงานที่มีงวดเลยกำหนดรับเงิน">
+              <button type="button" className="lnk sl-kpi-link" onClick={() => set({ slF: { ...ui.slF, quick: 'paylate', st: undefined }, slCollapsed: {} })} title="ดูเฉพาะงานที่มีงวดเลยกำหนดรับเงิน">
                 เลยกำหนด <b>{m(rc.late)}</b>
               </button>
             ) : (
@@ -639,8 +653,14 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
   const trigger = useRef<HTMLElement | null>(null);
   const editSeq = useRef(0);
   // each section's rows: a joint quotation as a band at the top of its header's section with its members
-  // under it (lib/joint jointRows), then the other rows
-  const { secs: visible, rows: bySec } = jointRows(S, deals);
+  // under it (lib/joint jointRows), then the other rows; the customers who are Waiting, and those lost, in a group
+  // of their own after the sections (lib/statusGroups.ts)
+  const groups = statusGroups(S, jointRows(S, deals), today, F.st);
+  // those two are long lists that wait: their first rows, then "แสดงทั้งหมด", while the whole table is looked at
+  const whole = !F.st && !F.quick && !(F.q || '').trim();
+  const [allOf, setAllOf] = useState<Record<string, 1>>({});
+  const showAll = (key: string) => setAllOf((x) => (x[key] ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== key)) : { ...x, [key]: 1 }));
+  const rowsOf = (g: StGroup) => cutRows(g, !whole || !!allOf[g.key]);
   const [jqFold, setJqFold] = useState<Record<string, 1>>({});
   const foldJq = (id: string) => setJqFold((x) => (x[id] ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== id)) : { ...x, [id]: 1 }));
   // two rows of one company in the year that may be one job entered twice (the same service, or neither names
@@ -719,17 +739,30 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
     }
   }, []);
   // back on the table (or after closing a deal): the marked row is brought into view
+  const seeCur = () => document.querySelector('.sl-row[aria-current="true"], .sl-mc[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
   useEffect(() => {
-    if (cur && !ui.deal) cardRef.current?.parentElement?.querySelector('.sl-row[aria-current="true"], .sl-mc[aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
+    if (cur && !ui.deal) seeCur();
   }, [cur, ui.deal]);
-  // the open deal moved (its หมวด changed in the panel) into a folded section: that section unfolds
-  const openSec = ui.deal ? S.deals[ui.deal]?.section : undefined;
+  // the open deal moved (its หมวด or status changed in the panel) into a folded group: that group unfolds
+  const openD = ui.deal ? S.deals[ui.deal] : undefined, openKey = openD && groupKeyOf(S, openD, today);
   useEffect(() => {
-    if (openSec == null || !ui.slCollapsed[openSec]) return;
+    if (openKey == null || !ui.slCollapsed[openKey]) return;
     const c = { ...ui.slCollapsed };
-    delete c[openSec];
+    delete c[openKey];
     set({ slCollapsed: c });
-  }, [openSec]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [openKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // the job marked is past the first rows of a group shown short, just marked or moved there by its status: that group
+  // is shown whole (again short on the person's own word)
+  const past = whole && cur ? groups.find((g) => !allOf[g.key] && pastCut(g, cur))?.key : undefined;
+  const curKey = cur && S.deals[cur] ? groupKeyOf(S, S.deals[cur], today) : '', curWas = useRef('');
+  useEffect(() => {
+    const moved = curWas.current === cur;
+    curWas.current = cur || '';
+    if (!past) return;
+    setAllOf((x) => ({ ...x, [past]: 1 }));
+    // (one that only moved leaves the page where it is: the keyboard is on the row that took its place)
+    if (!ui.deal && !moved) requestAnimationFrame(seeCur);
+  }, [cur, curKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headH = () => parseFloat(getComputedStyle(cardRef.current || document.documentElement).getPropertyValue('--sl-head-h')) || 52;
   // a row's date popover or ⋯ menu closes once its row scrolls under the stuck headings and band: it
@@ -751,9 +784,9 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     return () => document.removeEventListener('scroll', onScroll, { capture: true });
   }, [menu, pop, mobile]); // eslint-disable-line react-hooks/exhaustive-deps
-  const allCol = visible.length > 0 && visible.every((x) => ui.slCollapsed[x]);
-  const toggleAll = () => set({ slCollapsed: allCol ? {} : { ...ui.slCollapsed, ...Object.fromEntries(visible.map((x) => [x, 1 as const])) } });
-  /** Fold or unfold a section. Folding from a stuck bar first brings the section's start up to where the
+  const allCol = groups.length > 0 && groups.every((g) => ui.slCollapsed[g.key]);
+  const toggleAll = () => set({ slCollapsed: allCol ? {} : { ...ui.slCollapsed, ...Object.fromEntries(groups.map((g) => [g.key, 1 as const])) } });
+  /** Fold or unfold a section (a group's key). Folding from a stuck bar first brings the section's start up to where the
    *  bar is stuck, so the bar stays put and the next section follows right under it. */
   const fold = (sec: string, el: HTMLElement) => {
     const col = !!ui.slCollapsed[sec];
@@ -780,7 +813,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
   const keepFocusInView = (ev: ReactFocusEvent<HTMLDivElement>) => {
     if (Date.now() - tabAt.current > 300) return;
     const t = ev.target as HTMLElement;
-    if (t.closest('thead, tr.sl-sec')) return;
+    if (t.closest('thead, tr.sl-sec') || insidePop(t)) return;
     const box = scroller();
     const cover = (box ? box.getBoundingClientRect().top : 0) + stickyTop() + headH() + 48 + 8;
     const top = t.getBoundingClientRect().top;
@@ -797,20 +830,22 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
     if (id) toggle(id, !mobile);
   };
 
-  /** A section's counts (its customers: plain rows and joint quotations' members) and money (plain rows and
+  /** A group's counts (its customers: plain rows and joint quotations' members) and money (plain rows and
    *  the joint quotations' headers, once; members carry none, but under a ผู้รับผิดชอบ / SOURCE / REFERRAL
-   *  filter a joint quotation counts the parts of its companies shown). */
+   *  filter a joint quotation counts the parts of its companies shown): of all its rows, shown or not. */
   const secSum = (rows: JRow[]) => {
     const list = rowDeals(rows), held = [...rows.flatMap((r) => (r.k === 'band' && r.inList ? [r.g.head] : [])), ...list];
-    let od = 0;
-    for (const d of list) if (overdueDays(S, d, today) != null) od++;
+    const calls = groupCalls(S, rows, today);
     // ready to close, in jobs: a joint quotation once (it closes as one)
     const rd = workTally(S, list.filter((d) => d.jobStatus === 'open' && closeReady(S, d, today))).jobs;
     let { fc, ac } = moneySum(S, held, attr);
     // the lens: the section's money in the year, and what of it came in
     if (cash) ({ fc, ac } = lensSum(cash, moneyHolds(S, held, attr).map((h) => h.d)));
-    return { n: list.length, od, rd, fc, ac };
+    return { n: list.length, ...calls, rd, fc, ac };
   };
+
+  /** A new customer goes into a หมวด, and starts at ยังไม่เริ่ม: not where only another status is looked at. */
+  const addable = (g: StGroup) => !ro && !g.st && (!F.st || F.st === 'new');
 
   // a year with no jobs of its own: in the lens "เงินเข้าตามปี" the other years' jobs with money in it are its
   // table; otherwise the empty card says so, and offers the lens when such money exists
@@ -833,11 +868,12 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
   return (
     <TkCtx.Provider value={tk}>
       {!money ? null : cash ? (
-        <CashKpiRow K={cash.K} year={ui.slYear} range={date} onLate={() => set({ slF: { ...ui.slF, quick: 'paylate' }, slCollapsed: {} })} />
+        <CashKpiRow K={cash.K} year={ui.slYear} range={date} onLate={() => set({ slF: { ...ui.slF, quick: 'paylate', st: undefined }, slCollapsed: {} })} />
       ) : (
         <Kpis S={S} open={base} all={all} today={today} year={ui.slYear} date={date} attr={attr} />
       )}
       <Toolbar S={S} F={F} yearDeals={facets} base={base} today={today} job="open" shown={customersOf(S, deals).length} total={openN} />
+      {base.length > 0 && <StatusBoxes S={S} base={base} today={today} attr={attr} money={money && !cash} pick={F.st} onPick={(st) => set({ slF: { ...ui.slF, st, quick: '' }, slCollapsed: {} })} />}
       {cash && <LensNote year={ui.slYear} range={cash.range} onBack={() => set({ slLens: 'deal' })} />}
       {!deals.length ? (
         <div className="card sl-empty-card">
@@ -855,31 +891,31 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
         </div>
       ) : mobile ? (
         <div className="sl-mlist" onClick={rowClick}>
-          {visible.length > 1 && (
+          {groups.length > 1 && (
             <div className="sl-mtools">
-              <span>{fmtN(visible.length)} หมวด</span>
-              <button type="button" className="lnk" onClick={toggleAll}>{allCol ? 'ขยายทุกหมวด' : 'ย่อทุกหมวด'}</button>
+              <span>{fmtN(groups.length)} กลุ่ม</span>
+              <button type="button" className="lnk" onClick={toggleAll}>{allCol ? 'ขยายทุกกลุ่ม' : 'ย่อทุกกลุ่ม'}</button>
             </div>
           )}
-          {visible.map((sec) => {
-            const list = bySec.get(sec)!;
+          {groups.map((g) => {
+            const { key: sec, name } = g, list = rowsOf(g);
             const col = !!ui.slCollapsed[sec];
-            const sum = secSum(list);
-            const name = sec || 'ไม่ระบุหมวด';
+            const sum = secSum(g.rows);
             return (
-              <section key={sec || '-'} className={'sl-mgroup' + (col ? ' closed' : '')} aria-label={'หมวด ' + name}>
+              <section key={sec || '-'} className={'sl-mgroup' + (col ? ' closed' : '')} aria-label={groupWord(g)}>
                 <div className="sl-msec">
-                  <div className="sl-msec-bar">
-                    <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + 'หมวด ' + name} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
+                  <div className={'sl-msec-bar' + (g.st ? ' apart' : '')}>
+                    <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
                     <span className="sl-s-tx">
-                      <span className="sl-sec-name">{name}</span>
-                      <SecMeta sum={sum} />
+                      <span className="sl-sec-name"><GroupName g={g} /></span>
+                      <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
                     </span>
-                    {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : 'Forecast'} <b>{fmtMoney(sum.fc) || '0'}</b></span>}
+                    {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
                 </div>
                 {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
-                {!col && !ro && <button type="button" className="lnk sl-m-add" onClick={() => addIn(e, set, sec, ui.slYear)}>เพิ่มลูกค้าในหมวด {name}</button>}
+                {!col && whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} phone />}
+                {!col && addable(g) && <button type="button" className="lnk sl-m-add" onClick={() => addIn(e, set, sec, ui.slYear)}>เพิ่มลูกค้าในหมวด {name}</button>}
               </section>
             );
           })}
@@ -897,7 +933,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                 <th className="k-name">
                   <span className="sl-th-name">
                     ลูกค้า
-                    {visible.length > 1 && <button type="button" className="lnk sl-allbtn" onClick={toggleAll}>{allCol ? 'ขยายทุกหมวด' : 'ย่อทุกหมวด'}</button>}
+                    {groups.length > 1 && <button type="button" className="lnk sl-allbtn" onClick={toggleAll}>{allCol ? 'ขยายทุกกลุ่ม' : 'ย่อทุกกลุ่ม'}</button>}
                   </span>
                 </th>
                 <th className="k-resp"><span className="sl-th2">ผู้รับ</span><span className="sl-th2">ผิดชอบ</span></th>
@@ -907,7 +943,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                   // the date the filter is about takes the column (its words in link blue)
                   <th className="k-last sl-th-basis" title={'วันที่ตามตัวกรอง: ' + BASIS_TH[date.basis].hint}>{BASIS_TH[date.basis].head}</th>
                 ) : (
-                  <th className="k-last" title="ติดต่อล่าสุด คือวันที่ติดต่อที่พิมพ์ไว้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า | เกิน 14 วันขึ้นว่า ค้าง">ติดต่อล่าสุด</th>
+                  <th className="k-last" title="ติดต่อล่าสุด คือวันที่ติดต่อที่พิมพ์ไว้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า | เกิน 14 วันขึ้นว่า ค้าง ลูกค้า Waiting ขึ้นว่า ถึงวันติดต่อ เมื่อถึงวันที่ตั้งไว้">ติดต่อล่าสุด</th>
                 )}
                 {/* one short line under it: "และ Actual" in its place once the Actual column folds into this one */}
                 {cash ? (
@@ -925,11 +961,10 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                 <th className="k-act"><span className="sr-only">เพิ่มเติม</span></th>
               </tr>
             </thead>
-            {visible.map((sec, gi) => {
-              const list = bySec.get(sec)!;
+            {groups.map((g, gi) => {
+              const { key: sec, name } = g, list = rowsOf(g), kind = g.st ? 'กลุ่มนี้' : 'หมวดนี้';
               const col = !!ui.slCollapsed[sec];
-              const sum = secSum(list);
-              const name = sec || 'ไม่ระบุหมวด';
+              const sum = secSum(g.rows);
               return (
                 <tbody key={sec || '-'} className={'sl-group' + (col ? ' closed' : '')}>
                   <tr className="sl-sgap" aria-hidden="true"><td colSpan={10} /></tr>
@@ -937,19 +972,19 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                     {/* named by the section name alone (not the whole bar) for the rows under it */}
                     <th scope="rowgroup" colSpan={6} aria-labelledby={'sl-sec-' + gi}>
                       <span className="sl-s-in">
-                        <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + 'หมวด ' + name} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
-                        <span className="sl-sec-name" id={'sl-sec-' + gi}>{name}</span>
-                        <SecMeta sum={sum} />
+                        <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
+                        <span className="sl-sec-name" id={'sl-sec-' + gi}><GroupName g={g} /></span>
+                        <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
                       </span>
                     </th>
                     <td className="k-m2" colSpan={2}>
                       <span className="sl-m2">
-                        <span className="k2-fc"><span className={'sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมเงินเข้า${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของหมวดนี้` : 'รวม Forecast ของหมวดนี้ (งานที่เปิด)'}>{sum.fc ? fmtMoney(sum.fc) : '—'}</span></span>
-                        <span className="k2-ac"><span className={'sl-s-sum' + (sum.ac ? '' : ' none')} title={cash ? `รวมที่รับแล้ว${cash.range ? 'ในช่วงนี้' : 'ในปี ' + ui.slYear} ของหมวดนี้` : 'รวม Actual ของหมวดนี้ (งานที่เปิด)'}>{sum.ac ? fmtMoney(sum.ac) : '—'}</span></span>
+                        <span className="k2-fc"><span className={'sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมเงินเข้า${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}>{sum.fc ? fmtMoney(sum.fc) : '—'}</span></span>
+                        <span className="k2-ac"><span className={'sl-s-sum' + (sum.ac ? '' : ' none')} title={cash ? `รวมที่รับแล้ว${cash.range ? 'ในช่วงนี้' : 'ในปี ' + ui.slYear} ของ${kind}` : `รวม Actual ของ${kind} (งานที่เปิด)`}>{sum.ac ? fmtMoney(sum.ac) : '—'}</span></span>
                       </span>
                     </td>
                     <td className="sl-s-add" colSpan={2}>
-                      {!ro && <button type="button" className="lnk sl-addbtn" onClick={() => addIn(e, set, sec, ui.slYear)} aria-label={'เพิ่มลูกค้าในหมวด ' + name}>เพิ่มในหมวดนี้</button>}
+                      {addable(g) && <button type="button" className="lnk sl-addbtn" onClick={() => addIn(e, set, sec, ui.slYear)} aria-label={'เพิ่มลูกค้าในหมวด ' + name}>เพิ่มในหมวดนี้</button>}
                     </td>
                   </tr>
                   {!col &&
@@ -962,6 +997,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                         </JointBand>
                       ),
                     )}
+                  {!col && whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} />}
                 </tbody>
               );
             })}
@@ -973,10 +1009,11 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
           <div className="sl-legend" aria-label="ความหมายของเครื่องหมายและป้าย">
             <StopLegend />
             <span><span className="st urgent em">ค้าง 15 วัน</span>ไม่ได้ติดต่อเกิน 14 วัน</span>
+            <span><span className="st urgent em">ถึงวันติดต่อ</span>ลูกค้า Waiting ที่ถึงวันที่ตั้งไว้แล้ว</span>
             <span><span className="st urgent em">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
           </div>
           <p className="sl-foot">
-            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
+            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | {!ro && 'กดที่สถานะเพื่อเปลี่ยนสถานะ | '}กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
           </p>
         </>
       )}
@@ -988,17 +1025,6 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
 function addIn(e: Engine, set: ReturnType<typeof useApp>['set'], sec: string, year: string) {
   const d = e.addDeal({ client: 'ลูกค้าใหม่', section: sec, year });
   set({ deal: d.id });
-}
-
-/** A section's counts: "4 ราย", "ค้าง 1" (red), "พร้อมปิด 1" (green) — words, no chips. */
-function SecMeta({ sum }: { sum: { n: number; od: number; rd: number } }) {
-  return (
-    <>
-      <span className="sl-s-n">{fmtN(sum.n)} ราย</span>
-      {sum.od > 0 && <span className="sl-s-od" title="ไม่ได้ติดต่อเกิน 14 วัน">ค้าง {fmtN(sum.od)}</span>}
-      {sum.rd > 0 && <span className="sl-s-rd" title="งานที่พร้อมปิด">พร้อมปิด {fmtN(sum.rd)}</span>}
-    </>
-  );
 }
 
 /** A deal's row, and when it is open: its steps (one child row each) and the closing row, framed together. */
@@ -1037,8 +1063,10 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
   const c = d.gid != null ? e.company(d.gid) : undefined;
   const cur = tk.cur === d.id;
   const name = shortName(d.client);
-  const isNew = !dealStatus(S, d).started && !!d.at && daysBetween(localDay(d.at), today) <= 7;
+  const isNew = !dealStatus(S, d, today).started && !!d.at && daysBetween(localDay(d.at), today) <= 7;
   const lc = lastContactInfo(S, d, today).date;
+  // to be contacted now: said in the ติดต่อล่าสุด column, or beside the name where that column is folded
+  const due = callDue(S, d, today, t);
   // the deal's contact: the person linked to it, else what was typed; none yet, nothing (the table is kept
   // short, owner's pick 2A, Dec 2569: the panel and the card say there is none)
   const ctName = e.dealContact(d).name;
@@ -1062,7 +1090,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
             {isNew && <span className="sl-tg">ใหม่</span>}
             {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
             <span className="sl-svc-in"><SvcText d={d} /></span>
-            <span className="sl-sub-last">| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
+            <span className={'sl-sub-last' + (lc ? '' : ' nc')}>| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
           </span>
         </span>
       </th>
@@ -1075,10 +1103,10 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
           {!open && <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />}
         </span>
       </td>
-      <td className="k-last">{tk.date && tk.date.basis !== 'contact' ? <BasisCell d={d} /> : <ContactCell d={d} t={t} />}</td>
+      <td className="k-last">{tk.date && tk.date.basis !== 'contact' ? <BasisCell d={d} /> : <ContactCell d={d} due={due} />}</td>
       <td className="k-fc"><MoneyFc d={d} /></td>
       <td className="k-ac"><MoneyAc d={d} t={t} /></td>
-      <td className="k-st"><StatusCell d={d} t={t} bare /></td>
+      <td className="k-st"><StatusCell d={d} t={t} due={due} /></td>
       <td className="k-act">{(!tk.ro || tk.e.canExp(d)) && <RowMenu d={d} />}</td>
     </tr>
   );
@@ -1153,21 +1181,20 @@ function NextPill({ d, card, v: v0 }: { d: Deal; card?: boolean; v?: NextStepVie
   );
 }
 
-/** ติดต่อล่าสุด: the date (a button that edits the typed contact date) and "7 วันก่อน", or the red
- *  "ค้าง 36 วัน" when the deal has gone more than 14 days without one. */
-function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
+/** ติดต่อล่าสุด: the date (a button that edits the typed contact date); in its place, in red, what is to be done now:
+ *  "ค้าง 36 วัน" when the deal has gone more than 14 days without one, "ถึงวันติดต่อ" for a Waiting customer whose day has
+ *  come (`due`; the date is in the title). While a date filter looks at contacts, the dates stay. */
+function ContactCell({ d, due }: { d: Deal; due: CallDue | null }) {
   const tk = useTk();
   const { e, S, today, ro } = tk;
   const { date, from, act } = lastContactInfo(S, d, today);
-  const od = overdueDays(S, d, today, t);
   const src = from === 'act' && act ? `จากบันทึกการติดต่อ (${ACT_TH[act.type]}${act.stage ? ' ที่ ' + actCode(S, act, today) : ''})` : from && from !== 'typed' ? `จากขั้น ${from}` : from === 'typed' ? 'วันที่ติดต่อที่พิมพ์ไว้' : '';
   const main = date ? dmTh(date) : '—';
   // a contact range on: the latest contact inside it, when that is not the last one ("ในช่วงนี้ 20 ก.ย. | CONTACT")
   const inR = tk.date?.basis === 'contact' ? dateMatch(S, d, tk.date.r, 'contact', today) : null;
   const other = inR && inR.d !== date ? inR : null;
-  const sub =
-    od != null ? <span className="sl-od" title="ไม่ได้ติดต่อเกิน 14 วัน">ค้าง {fmtN(od)} วัน</span>
-    : other ? (
+  // (the row is one line: the second one shows in the title, and here where there is room for it)
+  const sub = other ? (
       // two short lines (the column is narrow): the day in the range, then what it was, both whole
       <span className="sl-inrange">
         <span>ในช่วงนี้ {dmTh(other.d)}</span>
@@ -1175,6 +1202,8 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
       </span>
     )
     : <span className="sl-ago">{date ? agoTh(date, today) : 'ยังไม่ได้ติดต่อ'}</span>;
+  const urgent = due && tk.date?.basis !== 'contact', dueNote = due ? ` | ${callWord(due)}: ${callWhy(due)}` : '';
+  const shownDay = urgent ? <Status kind="urgent">{callWord(due)}</Status> : main;
   const rangeNote = other && tk.date ? ` | ติดต่อในช่วง ${rangeTh(tk.date.r)}: ${isoTh(other.d)} (${other.what})` : '';
   const open = tk.pop === d.id;
   const btn = useRef<HTMLButtonElement>(null);
@@ -1182,7 +1211,7 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
   useEffect(() => {
     if (open) box.current?.querySelector<HTMLElement>('.sl-datechip')?.focus();
   }, [open]);
-  if (ro) return <span className="sl-cdw"><span className="sl-cdate ro" title={`ติดต่อล่าสุด ${date ? isoTh(date) : 'ยังไม่มี'} ${src}${rangeNote}`}>{main}</span>{sub}</span>;
+  if (ro) return <span className="sl-cdw"><span className="sl-cdate ro" title={`ติดต่อล่าสุด ${date ? isoTh(date) : 'ยังไม่มี'} ${src}${rangeNote}${dueNote}`}>{shownDay}</span>{sub}</span>;
   const close = () => {
     tk.setPop('');
     btn.current?.focus();
@@ -1205,11 +1234,11 @@ function ContactCell({ d, t }: { d: Deal; t?: DealSteps }) {
         aria-haspopup="dialog"
         aria-expanded={open}
         data-cpop={d.id}
-        title={`ติดต่อล่าสุด ${date ? isoTh(date) + ' | ' + src : 'ยังไม่มี'}${rangeNote} กดเพื่อแก้วันที่ติดต่อ`}
-        aria-label={`ติดต่อล่าสุด ${date ? isoTh(date) : 'ยังไม่มี'}${src ? ' (' + src + ')' : ''} แก้วันที่ติดต่อ`}
+        title={`ติดต่อล่าสุด ${date ? isoTh(date) + ' | ' + src : 'ยังไม่มี'}${rangeNote}${dueNote} | กดเพื่อแก้วันที่ติดต่อ`}
+        aria-label={`${urgent ? callWord(due) + ' ' : ''}ติดต่อล่าสุด ${date ? isoTh(date) : 'ยังไม่มี'}${src ? ' (' + src + ')' : ''} แก้วันที่ติดต่อ`}
         onClick={() => tk.setPop(open ? '' : d.id)}
       >
-        {main}
+        {shownDay}
       </button>
       {sub}
       {open && (
@@ -1395,28 +1424,20 @@ function MoneyAc({ d, t }: { d: Deal; t?: DealSteps }) {
   );
 }
 
-/** สถานะ: dot + word and one grey line under it, or "ปิดงาน" when the job is ready to close. */
-/** `bare` (the table's row, owner's pick 2A): the status word alone, its line under it ("ล่าสุด QUOTATION") as the
- *  word's title; ปิดงาน stays, it is something to do. */
-function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?: boolean; t?: DealSteps }) {
+/** สถานะ: the customer's status, pressed to change it (components/StatusPick.tsx), then what a won job lacks, and ปิดงาน
+ *  when it is ready to close (something to do, so it stays on the row). Its second line ("ล่าสุด QUOTATION") is its title. */
+function StatusCell({ d, t, due }: { d: Deal; t: DealSteps; due: CallDue | null }) {
   const tk = useTk();
   const sv = statusView(tk.S, d, tk.today, t);
-  // the table's row (one line): gone more than 14 days without a contact is what needs doing, said here as ต้องรีบทำ
-  const od = bare ? overdueDays(tk.S, d, tk.today, t) : null;
+  // who is to be contacted now is said in the last contact's column; here where that column is folded away (a narrow
+  // table) or holds the dates a filter is about
+  const here = !!tk.date;
   return (
     <span className="sl-stw2">
-      {od != null ? (
-        <Status kind="urgent" chip title={`${sv.word}${sv.sub ? ' | ' + sv.sub : ''} | ไม่ได้ติดต่อเกิน 14 วัน`}>ค้าง {fmtN(od)} วัน</Status>
-      ) : (
-        <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
-      )}
+      <StatusWord d={d} ro={tk.ro} t={t} sv={sv} />
+      {due && <span className={'st urgent cst-due' + (here ? ' on' : '')} title={callWhy(due)}>{callWord(due)}</span>}
       <MissBadge d={d} />
-      {!compact &&
-        (sv.ready && !tk.ro ? (
-          <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>
-        ) : (
-          !bare && sv.sub && <span className="sl-st-sub" title={sv.sub}>{sv.sub}</span>
-        ))}
+      {sv.ready && !tk.ro && <button type="button" className="lnk sl-closeb" onClick={() => tk.acts.close(d.id)} title="ย้ายไปแท็บปิดงาน (เปิดกลับได้)">ปิดงาน</button>}
     </span>
   );
 }
@@ -1540,7 +1561,7 @@ function DealCard({ d }: { d: Deal }) {
   const t = dealSteps(S, d, today);
   const m = dealMoney(S, d);
   const lc = lastContactInfo(S, d, today).date;
-  const od = overdueDays(S, d, today, t);
+  const due = callDue(S, d, today, t);
   const sv = statusView(S, d, today, t);
   const nx = nextStepView(S, d, today, t);
   const P = planOf(S, d, today), won = t.result === 'YES';
@@ -1590,10 +1611,11 @@ function DealCard({ d }: { d: Deal }) {
             <RowSvc d={d} max={0} />
             {tk.cash && d.year !== tk.year && <span className="sl-tg">งานปี {d.year}</span>}
             <CardWhen d={d} lc={lc} />
-            {od != null && <span className="st urgent em">ค้าง {fmtN(od)} วัน</span>}
+            {/* (a Waiting customer's day that has come is said under its status) */}
+            {due?.why === 'late' && <span className="st urgent em">{callWord(due)}</span>}
           </span>
         </div>
-        <div className="sl-mc-st"><Status kind={sv.kind}>{sv.word}</Status></div>
+        <div className="sl-mc-st"><StatusWord d={d} ro={ro} look="card" t={t} sv={sv} /></div>
       </div>
       <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
@@ -1655,14 +1677,14 @@ function CardWhen({ d, lc }: { d: Deal; lc: string }) {
 /** Closed jobs of the year, with the same filters as the table (shown here too, so what is counted is what is listed). */
 function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: SalesFilter; deals: Deal[]; facets: Deal[]; total: number; today: string }) {
   const { engine: e, ui, set } = useApp();
-  const on = narrowed({ ...F, quick: '' }); // the quick views are about open work: not applied here
+  const on = narrowed({ ...F, quick: '', st: undefined }); // the quick views and the statuses are about open work: not applied here
   const date = dateIn(F, today);
   // another date than contacts or closing: the date the filter found, under ปิดเมื่อ
   const extra = date && date.basis !== 'contact' && date.basis !== 'closed' ? date : null;
   // a joint quotation's money counts once, on the header (under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter, the
   // parts of its companies shown)
   const attr = jointAttr(F);
-  const money = e.can('view.money') ? moneySum(S, deals, attr) : null;
+  const money = e.can('view.money') ? closedMoney(S, deals, today, attr) : null;
   // a joint quotation is one group (its band, then its closed companies): the groups first, then the
   // other rows in their order (mockup 14; the export follows it, closedCsv)
   const flat = closedOrder(S, deals);
@@ -1687,7 +1709,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
             <Fragment key={i}>{i > 0 && ' | '}{w}<b>{n}</b>{u}</Fragment>
           ))}
         </span>
-        <span className="t-meta">{closedMeta(t, which)}</span>
+        <span className="t-meta">{closedMeta(t, which, money?.lostFc)}</span>
       </p>
       <Toolbar S={S} F={F} yearDeals={facets} today={today} job="closed" shown={t.jobs} total={total} />
       <div className="card sl-list">

@@ -8,7 +8,7 @@ import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import {
   dealMoney, dealResult, dealStatus, decodeTrackerText, emptySales, filterDeals, fixPhone, htmlToText, importId, importJobId, importKey, isoDate, lastContact, looseMoney, matchSource, money, newDeal, overdueDays,
-  parseContact, parseCsv, parseTrackerJson, parseTrackerSheet, salesStats, DEFAULT_SECTIONS, DEFAULT_SOURCES, type Deal, type SalesState, type TrackerClient,
+  parseContact, parseCsv, parseTrackerJson, parseTrackerSheet, salesStats, trackerStatus, DEFAULT_SECTIONS, DEFAULT_SOURCES, type Deal, type SalesState, type TrackerClient,
 } from './sales';
 import { CUSTOM_ID_MIN, isLocalOnly } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
@@ -32,10 +32,9 @@ describe('sales tracker rules (same as the original tracker)', () => {
     const S = state([a, b, c], { 'a/CLOSED DEAL': { d: '2026-09-20', n: ' yes ' }, 'c/CALL1': { d: '2026-10-02', n: '' }, 'b/CLOSED DEAL': { d: '', n: 'รอผู้บริหาร' } });
     expect(dealResult(S, a)).toBe('YES');
     expect(dealResult(S, b)).toBe('WAIT');
-    expect(dealStatus(S, a).overall).toBe('ได้งาน'); // the result never says "ปิด": that is ปิดงาน
-    expect(dealStatus(S, b).overall).toBe('ปิดงาน');
-    expect(dealStatus(S, c).overall).toBe('กำลังดำเนินการ');
-    expect(dealStatus(S, deal()).overall).toBe('ยังไม่เริ่ม');
+    expect([a, b, c, deal()].map((d) => dealStatus(S, d).started)).toEqual([true, true, true, false]);
+    // the words of a line (lib/custStatus.ts); the result never says "ปิด": that is ปิดงาน
+    expect([a, b, c, deal()].map((d) => trackerStatus(S, d, '2026-10-06'))).toEqual(['ได้งาน', 'ปิดงาน | ขั้นล่าสุด CLOSE', 'กำลังพูดคุย | ขั้นล่าสุด CONTACT', 'ยังไม่เริ่ม']);
     expect(overdueDays(S, a, '2026-10-06')).toBe(16); // since its CLOSED DEAL stage date, 2026-09-20
     expect(overdueDays(S, a, '2026-09-25')).toBeNull(); // ≤ 14 days
     expect(overdueDays(S, b, '2026-12-01')).toBeNull(); // closed jobs are never overdue
@@ -70,8 +69,10 @@ describe('sales tracker rules (same as the original tracker)', () => {
     const ds = [deal({ id: '1', source: ['TGO'], resp: 'เอ', forecast: 100 }), deal({ id: '2', source: ['TGO'], resp: 'บี', forecast: 300 }), deal({ id: '3', source: ['Partner'], forecast: 50 }), deal({ id: '4' })];
     const S = state(ds, { '1/CLOSED DEAL': { d: '', n: 'YES' }, '2/CLOSED DEAL': { d: '', n: 'NO' }, '3/CLOSED DEAL': { d: '', n: 'YES' }, '1/CALL1': { d: '2026-10-01', n: '' } });
     const st = salesStats(S, ds, '2026-10-06');
-    expect(st).toMatchObject({ total: 4, yes: 2, no: 1, none: 1, decided: 3, winRate: 67, forecast: 450 });
-    expect(st.bySource.TGO).toEqual({ n: 2, forecast: 400, yes: 1, decided: 2 });
+    expect(st).toMatchObject({ total: 4, yes: 2, no: 1, none: 1, decided: 3, winRate: 67, forecast: 150 });
+    // (what a lost job asked for is no Forecast any more)
+    expect(st.byStatus.lost).toEqual({ n: 1, fc: 300 });
+    expect(st.bySource.TGO).toEqual({ n: 2, forecast: 100, yes: 1, decided: 2 });
     // the five steps (CALL1 counts at CONTACT; CLOSE is stored as CLOSED DEAL; PAY: an installment received)
     expect(st.stages.map((x) => [x.name, x.code, x.n])).toEqual([['CONTACT', 'CONTACT', 1], ['QUOTATION', 'QUOTATION', 0], ['FOLLOW', 'FOLLOW', 0], ['CLOSED DEAL', 'CLOSE', 3], ['PAY', 'PAY', 0]]);
     expect(st.byResp['(ไม่ระบุ)'].n).toBe(2);

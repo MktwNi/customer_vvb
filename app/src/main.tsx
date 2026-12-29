@@ -24,6 +24,8 @@ import './joint.css';
 import './steps.css';
 // an opened job of the Sales Tracker: its steps on one line (tabs/SalesOpen.tsx)
 import './openrow.css';
+// the customers' statuses: the boxes over the table, the word in a row and its picker (tabs/SalesStatus, components/StatusPick)
+import './status.css';
 // units, % contribution and commission: the commission's tables on สรุปผู้บริหาร, the deal panel's
 // สัดส่วนรายได้, the units dialog (lib/contrib.ts)
 import './units.css';

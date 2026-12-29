@@ -336,7 +336,7 @@ describe('the tracker CSV', () => {
     const csv = () => L.e.salesCsv([L.e.sales.deals[d.id]]);
     // no column before a new one moves: every column of the older layouts keeps its index
     const head = csv().split('\r\n')[0].split('","').map(unq);
-    expect(head.slice(-3)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'ผู้ดูแลรอง']);
+    expect(head.slice(-4)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'ผู้ดูแลรอง', 'รออะไรอยู่']);
     expect(cell(csv(), 'ติดต่อใหม่')).toBe('2027-10-22');
     L.e.updateDeal(d.id, { recontact: '' });
     expect(cell(csv(), 'ติดต่อใหม่')).toBe('');

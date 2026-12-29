@@ -13,7 +13,7 @@
  * Pure functions only (no DOM) so everything here is unit-tested.
  */
 import { norm } from './core';
-import { TH_M, addDays, daysBetween, localDay, pad, todayISO } from './format';
+import { TH_M, addDays, daysBetween, isoTh, localDay, pad, todayISO } from './format';
 import { ceOf, inRange, isDay, monthEnd, normDateF, resolveDate, type DateBasis, type DateF, type Range } from './dateRange';
 import type { NotifyCfg, QtCheck } from './notify';
 import type { MonthClose, PayCheck, PayChkCfg } from './payCheck';
@@ -28,6 +28,7 @@ import {
 } from './steps';
 export * from './steps';
 import { SAVED_SEP, shown } from './sep';
+import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
 import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, tidyPeople } from './owners';
 
@@ -516,8 +517,9 @@ export function dealMoney(s: SalesState, d: Deal) {
 
 const actOrder = (a: DealAct, b: DealAct) => b.d.localeCompare(a.d) || (b.at || '').localeCompare(a.at || '');
 /** While a pass over many deals runs (withActIndex): the contact records and documents by deal, the stages each
- *  payment plan has a line for, and each deal's steps once worked out (dealSteps, by deal and day); null otherwise. */
-let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; steps: Map<string, DealSteps> } | null = null;
+ *  payment plan has a line for, each company's joint quotation (jointHeadOf), and each deal's steps once worked out
+ *  (dealSteps, by deal and day); null otherwise. */
+let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; heads: Map<string, string>; steps: Map<string, DealSteps> } | null = null;
 /** A deal's contacts beyond the stages, newest first (by date, then when they were written). One scan of
  *  every record per call, unless a pass over many deals has indexed them (withActIndex). */
 export const actsOf = (s: SalesState, id: string): DealAct[] =>
@@ -525,8 +527,8 @@ export const actsOf = (s: SalesState, id: string): DealAct[] =>
 /**
  * Runs `fn` with the contact records, documents and payment plans indexed by deal, so a pass over many deals
  * (filterDeals, the filter row's counts, Cashflow, สรุปผู้บริหาร) reads each deal's records without scanning them all
- * again, and works out each deal's steps once. The index lives only for this synchronous call: the engine changes
- * `s.acts`, `s.docs` and `s.pays` in place, so nothing is kept between calls.
+ * again, finds its joint quotation at once, and works out each deal's steps once. The index lives only for this
+ * synchronous call: the engine changes `s.acts`, `s.docs`, `s.pays` and `s.jqm` in place, so nothing is kept between calls.
  */
 export function withActIndex<T>(s: SalesState, fn: () => T): T {
   if (ix && ix.s === s) return fn();
@@ -547,7 +549,7 @@ export function withActIndex<T>(s: SalesState, fn: () => T): T {
     else pays.set(id, [k.slice(i + 1)]);
   }
   const was = ix;
-  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, steps: new Map() };
+  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, heads: jointHeads(s), steps: new Map() };
   try {
     return fn();
   } finally {
@@ -625,50 +627,137 @@ export function lastContactInfo(s: SalesState, d: Deal, today: string): { date: 
 }
 export const lastContact = (s: SalesState, d: Deal, today: string) => lastContactAt(s, d, today).date;
 
-/** The CLOSED DEAL stage note decides the deal result: YES / NO / anything else = waiting. */
+/** What is written at CLOSE, as a result: YES, NO, or WAIT for any other note there ("รอ", "Waiting List" in an old file).
+ *  That WAIT is a free note and has nothing to do with the customer's status Waiting (custStatus). */
 export function dealResult(s: SalesState, d: Deal): 'YES' | 'NO' | 'WAIT' | '' {
   const v = stepOf(s, d.id, DEAL_STAGE).n.trim().toUpperCase();
   return v === 'YES' ? 'YES' : v === 'NO' ? 'NO' : v ? 'WAIT' : '';
 }
 
-/** The deal's result and status in words. `started`: something is recorded at one of its steps (an older stage
- *  read into one too), or a contact record (a call, an e-mail, a meeting) was made. */
-export function dealStatus(s: SalesState, d: Deal) {
-  const r = dealResult(s, d);
-  const started = stepKeys(s, d).some((p) => {
+/** The deal's result, and whether work on it has started: something is recorded at one of its steps (an older stage
+ *  read into one too), a contact record (a call, an e-mail, a meeting) was made, or a contact date is typed on it. Its
+ *  status in words: custStatus. */
+export const dealStatus = (s: SalesState, d: Deal, today = todayISO()) => ({ result: dealResult(s, d), started: startedAt(s, d, today) });
+
+/** Something is recorded at one of its steps (an older stage read into one too), a contact record was made, or a contact
+ *  date is typed on it (not one still to come). */
+function startedAt(s: SalesState, d: Pick<Deal, 'id' | 'contactDate'>, today: string): boolean {
+  return (!!d.contactDate && d.contactDate <= today) || stepKeys(s, d).some((p) => {
     const st = s.steps[`${d.id}/${p}`];
     return !!st && !!(st.d || st.n.trim());
   }) || actsOf(s, d.id).length > 0;
-  // the result never uses the word "ปิด": ปิดงาน is what moves a job to the ปิดงาน tab
-  const overall =
-    d.jobStatus === 'closed' ? 'ปิดงาน'
-    : r === 'YES' ? 'ได้งาน'
-    : r === 'NO' ? 'ไม่ได้งาน'
-    : r === 'WAIT' ? stepOf(s, d.id, DEAL_STAGE).n.trim()
-    : started ? 'กำลังดำเนินการ'
-    : 'ยังไม่เริ่ม';
-  return { result: r, overall, started };
 }
 
-/** Days since the last contact when an open deal has gone more than OVERDUE_DAYS without one; a
- *  deal nobody has contacted yet counts from the day it was added (so it isn't forgotten). Not for a
- *  deal ready to close (lost, or won and paid: it needs closing, not a call), nor for a won deal with a
+// ------------------------------------------------------------------ the customer's status (lib/custStatus.ts)
+
+/** The status mark a person left on a job (lib/custStatus.ts), null when there is none. */
+export const statusMark = (s: SalesState, d: Pick<Deal, 'id'>): StMark | null => markOf(s.steps[`${d.id}/${STATUS_KEY}`]);
+/** The day its newest quotation went out: the QUOTATION step's (not one planned ahead), or the day a quotation was
+ *  attached; '' when neither says. */
+function quotedOn(s: SalesState, d: Pick<Deal, 'id'>, today: string): string {
+  const x = s.steps[`${d.id}/${QUOTE_STAGE}`]?.d || '';
+  return docsOf(s, d.id).reduce((day, q) => {
+    const at = q.kind === 'quotation' && q.at ? localDay(q.at) : '';
+    return at > day ? at : day;
+  }, x <= today ? x : '');
+}
+/**
+ * The customer's status, one of six (lib/custStatus.ts), read from what is recorded. In this order:
+ * - its result: NO is ไม่ได้งาน, YES is ได้งาน; a job closed without a YES was not won either;
+ * - Waiting, when a person said so;
+ * - back to talking, when a person said so and no quotation went out on a later day;
+ * - เสนอราคาแล้ว once a quotation was sent (quoteSent), กำลังพูดคุย once anything is recorded, else ยังไม่เริ่ม.
+ * A free note at CLOSE ("รอ", "Waiting List" in an old file) is a note, not a status.
+ * A joint quotation has one status, its payer's row's, and its companies follow it: the payer's answer is theirs, and so
+ * is what a person says of the whole (a mark on the payer's row). Two things a company says for itself: NO (it withdrew),
+ * and YES while nothing was said of the whole yet. A contact with any of them is a contact about the quotation.
+ */
+export function custStatus(s: SalesState, d: Deal, today: string): CustSt {
+  const own = dealResult(s, d), p = payerDeal(s, d), r = p === d ? own : dealResult(s, p);
+  if (own === 'NO' || r === 'NO') return 'lost';
+  const m = p.jobStatus === 'closed' ? null : statusMark(s, p);
+  if (r === 'YES' || (own === 'YES' && !m)) return 'won';
+  if (p.jobStatus === 'closed') return 'lost';
+  if (m?.st === 'wait') return 'wait';
+  const sent = quoteSent(s, p, today);
+  if (m?.st === 'talk' && !(sent && quotedOn(s, p, today) > m.day)) return 'talk';
+  if (sent) return 'quoted';
+  return startedAt(s, p, today) || (jointOf(s, p)?.members || []).some((x) => startedAt(s, x.deal, today)) ? 'talk' : 'new';
+}
+/** The customer's answer where won and lost are counted (อัตราได้งาน, สรุปผู้บริหาร), so that they agree with the status: YES
+ *  is ได้งาน; NO is a NO of its own or its payer's; '' is none yet, or closed without one (dealResult reads the job's own
+ *  CLOSE alone). */
+export function custResult(s: SalesState, d: Deal, today: string): 'YES' | 'NO' | '' {
+  if (custStatus(s, d, today) === 'won') return 'YES';
+  return dealResult(s, d) === 'NO' || dealResult(s, payerDeal(s, d)) === 'NO' ? 'NO' : '';
+}
+/** The status as one word on the job itself (its panel, the export): a job closed without an answer is "ปิดงาน", nobody
+ *  having said that it was lost. */
+export const statusWord = (s: SalesState, d: Deal, today: string) => (d.jobStatus === 'closed' && !custResult(s, d, today) ? 'ปิดงาน' : ST_WORD[custStatus(s, d, today)]);
+
+/** A Waiting customer's day to contact again: none set yet, still ahead, due (come, and nobody has contacted them since),
+ *  or used (come, and somebody has: it needs a new day). */
+export interface WaitView { day: string; why: string; state: 'none' | 'ahead' | 'due' | 'used' }
+/** What stands in the day's place while a Waiting customer has none to come: none was set yet, or the one set was
+ *  answered. */
+export const noWaitDay = (w: Pick<WaitView, 'state'>) => (w.state === 'used' ? 'ยังไม่ใส่วันใหม่' : 'ยังไม่ใส่วันติดต่อ');
+/** The last contact about a job Waiting ('' none). A joint quotation waits as one, so a contact with its payer or with any
+ *  company still in it (not one that withdrew) is one about all of it. */
+function waitContact(s: SalesState, d: Deal, today: string): string {
+  const g = jointOf(s, d), rows = g ? [g.head, ...g.members.map((x) => x.deal).filter((x) => dealResult(s, x) !== 'NO')] : [d];
+  return rows.reduce((day, x) => {
+    const at = lastContact(s, x, today);
+    return at > day ? at : day;
+  }, '');
+}
+/** What a Waiting customer waits for, null for any other. A joint quotation's day is its payer's, answered for every
+ *  company by one contact (waitContact). */
+export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
+  if (custStatus(s, d, today) !== 'wait') return null;
+  const m = statusMark(s, payerDeal(s, d))!;
+  return { day: m.day, why: m.why, state: !m.day ? 'none' : m.day > today ? 'ahead' : waitContact(s, d, today) >= m.day ? 'used' : 'due' };
+}
+
+/** The open jobs Waiting for a day that is ahead, or has come with nobody having contacted them since (`due`): of every
+ *  year (the day is often in the next one), a joint quotation once, by its payer's row; the earliest day first. */
+export function waitDays(s: SalesState, today: string): { d: Deal; day: string; why: string; due: boolean }[] {
+  const all = Object.values(s.deals).filter((d) => d.jobStatus === 'open');
+  return withActIndex(s, () => all.flatMap((d) => {
+    const w = jointRole(s, d) !== 'member' ? waitOf(s, d, today) : null;
+    return w && (w.state === 'ahead' || w.state === 'due') ? [{ d, day: w.day, why: w.why, due: w.state === 'due' }] : [];
+  }))
+    .sort((a, b) => a.day.localeCompare(b.day) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
+}
+
+/** Why a customer is to be contacted now: nobody has for more than OVERDUE_DAYS (`late`: `n` days since the last
+ *  contact), or a Waiting customer's day has come (`day`: `n` days past it, 0 = today). */
+export interface CallDue { why: 'late' | 'day'; n: number }
+/** Whether a customer is to be contacted now ("ค้างติดตาม"), null when not.
+ *  An open deal is late when it has gone more than OVERDUE_DAYS without a contact; a
+ *  deal nobody has contacted yet counts from the day it was added (so it isn't forgotten). Not a
+ *  deal ready to close (lost, or won and paid: it needs closing, not a call), nor a won deal with a
  *  payment plan (followed by its due dates: "เลยกำหนด" on the installment). A joint quotation's header is
- *  not a customer (its members are followed up), and a won member is paid through it: won by its own result or, while it
- *  has none, by its payer's (closing the joint quotation records it on each: lib/joint jointFill). */
-export function overdueDays(s: SalesState, d: Deal, today: string, t?: DealSteps) {
+ *  not a customer (its members are followed up), and a won member is paid through it: won as its status says, by its
+ *  payer's result or its own (closing the joint quotation records it on each: lib/joint jointFill).
+ *  A Waiting customer is left alone until its day, and while it has none; once contacted since that day it is
+ *  followed as any other (a joint quotation from the last contact with any of its companies). */
+export function callDue(s: SalesState, d: Deal, today: string, t?: DealSteps): CallDue | null {
   if (d.jobStatus === 'closed') return null;
   const jr = jointRole(s, d);
   if (jr === 'header') return null;
+  const st = custStatus(s, d, today), w = waitOf(s, d, today);
+  if (w?.state === 'due') return { why: 'day', n: daysBetween(w.day, today) };
+  if (w && w.state !== 'used') return null;
   // (a company that withdrew from a joint quotation waits for it to close: nothing to follow up)
   // (a won job whose money is only counted twice is not one to call: payDone, not closeReady)
-  const r = dealResult(s, d), won = r === 'YES' || (r !== 'NO' && dealResult(s, payerDeal(s, d)) === 'YES');
-  if (r === 'NO' || payDone(s, d, today, t) || (won && (jr === 'member' || hasPlan(s, d.id)))) return null;
-  const lc = lastContact(s, d, today) || (d.at || '').slice(0, 10);
+  if (st === 'lost' || payDone(s, d, today, t) || (st === 'won' && (jr === 'member' || hasPlan(s, d.id)))) return null;
+  const lc = (w ? waitContact(s, d, today) : lastContact(s, d, today)) || localDay(d.at || '');
   if (!lc || lc > today) return null;
   const n = Math.floor((Date.parse(today + 'T00:00:00') - Date.parse(lc + 'T00:00:00')) / 864e5);
-  return isFinite(n) && n > OVERDUE_DAYS ? n : null;
+  return isFinite(n) && n > OVERDUE_DAYS ? { why: 'late', n } : null;
 }
+/** The days of callDue, null when nothing is to be done: what the counts of "ค้างติดตาม" ask. */
+export const overdueDays = (s: SalesState, d: Deal, today: string, t?: DealSteps): number | null => callDue(s, d, today, t)?.n ?? null;
 
 /** The code of the last step done (CONTACT, FOLLOW, CLOSE …), '' when none is. `t`: the deal's steps when the
  *  caller has them (a table row works them out once: dealSteps). */
@@ -1003,14 +1092,14 @@ export function docMismatch(x: Pick<DealDoc, 'amount' | 'detected' | 'kept'>): {
  *  "Forecast ที่พิมพ์ไว้", "ยอดที่รับ"); an English word is set off with a space, as everywhere in the app. */
 export const mismatchText = (doc: number, fig: number, what: string) => `ยอดในเอกสาร ${fmtMoney(doc)} บาท ไม่ตรงกับ${/^[A-Za-z]/.test(what) ? ' ' : ''}${what} ${fmtMoney(fig)} บาท (ต่าง ${fmtMoney(Math.abs(Math.round((doc - fig) * 100) / 100))})`;
 
-/** One line for a deal: its status, and the result when the job is closed ("ปิดงาน" alone doesn't say whether it was won), else the stage reached. */
+/** One line for a deal: its status (custStatus), and what goes with it: the installments received of a won job's plan,
+ *  the day a Waiting customer is contacted again, else the stage reached. A closed job is "ปิดงาน" with its result
+ *  (the word alone doesn't say whether it was won). */
 export function trackerStatus(S: SalesState, d: Deal, today = todayISO()) {
-  const st = dealStatus(S, d);
-  const res = st.result === 'YES' || st.result === 'NO' ? st.result : '';
-  const last = lastStage(S, d, today);
-  const plan = d.jobStatus === 'open' && res === 'YES' ? planOf(S, d, today) : null;
-  const overall = plan ? `ได้งาน | รับแล้ว ${plan.paidN}/${plan.n} งวด` : st.overall.length > 40 ? st.overall.slice(0, 40) + '…' : st.overall; // a waiting note can be long
-  return [overall, d.jobStatus === 'closed' && res ? 'ผล ' + res : '', !res && last ? 'ขั้นล่าสุด ' + last : ''].filter(Boolean).join(' | ');
+  const res = custResult(S, d, today), last = lastStage(S, d, today), stage = last ? 'ขั้นล่าสุด ' + last : '';
+  if (d.jobStatus === 'closed') return ['ปิดงาน', res ? 'ผล ' + res : stage].filter(Boolean).join(' | ');
+  const st = custStatus(S, d, today), w = waitOf(S, d, today), plan = st === 'won' ? planOf(S, d, today) : null;
+  return [ST_WORD[st], plan ? `รับแล้ว ${plan.paidN}/${plan.n} งวด` : w ? (w.state === 'ahead' || w.state === 'due' ? 'ติดต่อใหม่ ' + isoTh(w.day) : noWaitDay(w)) : st === 'won' || st === 'lost' ? '' : stage].filter(Boolean).join(' | ');
 }
 
 // ------------------------------------------------------------------ payment plan (dpay records)
@@ -1625,20 +1714,20 @@ export function countGuard(
 }
 
 /** Quick views of the table: what needs doing (combined with the other filters). `paylate` is reached
- *  from the KPI ค้างรับ ("เลยกำหนด"): won deals with an installment past its due date. */
-export type QuickView = '' | 'overdue' | 'notstarted' | 'active' | 'payment' | 'ready' | 'paylate';
+ *  from the KPI ค้างรับ ("เลยกำหนด"): won deals with an installment past its due date. (Where a customer stands is
+ *  the filter `st`.) */
+export type QuickView = '' | 'overdue' | 'payment' | 'ready' | 'paylate';
+const QUICKS: QuickView[] = ['', 'overdue', 'payment', 'ready', 'paylate'];
 export function quickMatch(s: SalesState, d: Deal, q: QuickView, today: string) {
   if (!q) return true;
   if (q === 'overdue') return overdueDays(s, d, today) != null;
   // (a joint quotation is ready as one: its header and its companies when its payer is, closeReady; the
   // view counts it once, workTally jobs)
   if (q === 'ready') return d.jobStatus === 'open' && closeReady(s, d, today);
-  const st = dealStatus(s, d);
-  if (q === 'notstarted') return !st.started;
-  if (q === 'active') return st.started && (st.result === '' || st.result === 'WAIT');
-  if (q === 'paylate') return st.result === 'YES' && !!payState(s, d, today).plan?.late.length;
+  if (dealResult(s, d) !== 'YES') return false;
+  if (q === 'paylate') return !!payState(s, d, today).plan?.late.length;
   // won, and an installment (a PAY stage, or a line of the plan) is still to be received
-  return st.result === 'YES' && payState(s, d, today).left.length > 0;
+  return payState(s, d, today).left.length > 0;
 }
 
 export type { DateBasis, DateF } from './dateRange';
@@ -1669,6 +1758,8 @@ export interface SalesFilter {
   /** หน่วยงาน (package dash): the units a deal's money goes to (lib/contrib.ts dealUnits; NONE = ยังไม่ระบุหน่วยงาน) */
   unit?: ListF;
   result?: ResultF; date?: DateF | null;
+  /** สถานะลูกค้า: one of the six (custStatus; the boxes over the table). About open work, as the quick views are. */
+  st?: CustSt;
   /** ใบเสนอราคา: sent (quoteSent) or not yet (the Sales Tracker's filter row; not สรุปผู้บริหาร's) */
   quote?: QuoteF;
   /** 'cash' (the table's lens "เงินเข้าตามปี", the Cashflow tab): a deal of another year counts in this one
@@ -1697,7 +1788,8 @@ const RESULTS: ResultF[] = ['', 'YES', 'NO', 'WAIT', 'EMPTY'];
 export function normSalesFilter(f: SalesFilterIn): SalesFilter {
   const out: SalesFilter = { year: f.year };
   if (f.q) out.q = f.q;
-  if (f.quick) out.quick = f.quick;
+  if (f.quick && QUICKS.includes(f.quick)) out.quick = f.quick;
+  if (f.st && CUST_STS.includes(f.st)) out.st = f.st;
   if (f.job) out.job = f.job;
   for (const k of LIST_KEYS) {
     const v = f[k];
@@ -1850,11 +1942,14 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       }
       if (f.quote && quoteSent(s, d, today) !== (f.quote === 'sent')) return false;
       if (f.quick && !quickMatch(s, d, f.quick, today)) return false;
+      if (f.st && custStatus(s, d, today) !== f.st) return false;
       if (range && !f.pay && !dateMatch(s, d, range, f.date!.basis, today)) return false;
       if (terms.length) {
         const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
         const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
-        const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
+        // (what a Waiting customer waits for, as its row says)
+        const why = statusMark(s, payer(d))?.why ? waitOf(s, d, today)?.why : '';
+        const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, why, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
         if (!terms.every((t) => hay.includes(t))) return false;
       }
       return true;
@@ -1922,17 +2017,17 @@ export type JointRole = 'plain' | 'header' | 'member';
 
 /** The joint quotation a deal is a member of: its header deal's id, or ''. A membership whose header deal
  *  is gone does not count; a deal listed in two (made on two devices at once) belongs to the newest. */
-export function jointHeadOf(s: SalesState, id: string): string {
-  let best = '', at = '';
+export const jointHeadOf = (s: SalesState, id: string): string => (ix && ix.s === s ? ix.heads : jointHeads(s, id)).get(id) || '';
+/** Each member's joint quotation (jointHeadOf's rule); of the deal `only`, when one is asked for. */
+function jointHeads(s: SalesState, only = ''): Map<string, string> {
+  const heads = new Map<string, string>(), at = new Map<string, string>();
   for (const [k, m] of Object.entries(s.jqm || {})) {
-    const i = k.indexOf('/');
-    if (k.slice(i + 1) !== id) continue;
-    const h = k.slice(0, i);
-    if (!s.deals[h] || h === id || (best && (m.at || '') <= at)) continue;
-    best = h;
-    at = m.at || '';
+    const i = k.indexOf('/'), id = k.slice(i + 1), h = k.slice(0, i);
+    if ((only && id !== only) || !s.deals[h] || h === id || (heads.has(id) && (m.at || '') <= at.get(id)!)) continue;
+    heads.set(id, h);
+    at.set(id, m.at || '');
   }
-  return best;
+  return heads;
 }
 /** header with `jqt/<id>`; member with a membership whose header deal exists (as the team script's
  *  jointRole_ reads it); else plain. */
@@ -2167,19 +2262,36 @@ export function holdOwners(s: SalesState, h: MoneyHold, amount: number): { deal:
   const o = moneyOwners(s, h.d, amount);
   return h.keep ? h.keep.map((i) => o[i]).filter(Boolean) : o;
 }
-/** The Forecast and Actual a list holds (a section's sums, the KPI footer's open / closed split, the
- *  closed tab), a joint quotation once (or its kept parts). */
+/** The Forecast and Actual a list holds, whatever the status of its jobs (a group's sums, one job's money), a joint
+ *  quotation once (or its kept parts). What of a Forecast counts in Forecast รวม: statusSums, countedFc. */
 export function moneySum(s: SalesState, deals: Deal[], attr = false) {
-  const r = { fc: 0, ac: 0, fcOpen: 0, fcClosed: 0 };
+  const r = { fc: 0, ac: 0 };
   for (const h of moneyHolds(s, deals, attr)) {
-    const m = dealMoney(s, h.d), fc = holdPart(s, h, m.forecast || 0);
-    r.fc += fc;
+    const m = dealMoney(s, h.d);
+    r.fc += holdPart(s, h, m.forecast || 0);
     r.ac += holdPart(s, h, m.actual || 0);
-    if (h.d.jobStatus === 'closed') r.fcClosed += fc;
-    else r.fcOpen += fc;
   }
   return r;
 }
+/** The customers of a status, and their Forecast. */
+export interface StSum { n: number; fc: number }
+export type StSums = Record<CustSt, StSum>;
+/**
+ * The customers of a list by status, and their Forecast: the boxes over the table, and the one rule behind every Forecast
+ * รวม (countedFc: the first four; Waiting and ไม่ได้งาน stand apart). A joint quotation's money counts once, split among its
+ * companies by their parts, each part under that company's status; while it has no company yet its payer's row, which is no
+ * customer, holds it. With `attr` only the parts of the companies listed (the comment above jointAttr).
+ */
+export function statusSums(s: SalesState, deals: Deal[], today: string, attr = false): StSums {
+  const by = Object.fromEntries(CUST_STS.map((k) => [k, { n: 0, fc: 0 }])) as StSums;
+  withActIndex(s, () => {
+    deals.forEach((d) => jointRole(s, d) !== 'header' && by[custStatus(s, d, today)].n++);
+    moneyHolds(s, deals, attr).forEach((h) => holdOwners(s, h, dealMoney(s, h.d).forecast || 0).forEach((o) => (by[custStatus(s, o.deal, today)].fc += o.amt)));
+  });
+  return by;
+}
+/** What counts in Forecast รวม. */
+export const countedFc = (by: StSums) => CUST_STS.reduce((a, k) => a + (ST_APART.includes(k) ? 0 : by[k].fc), 0);
 /** cashLines over what a list holds: with `attr` a joint quotation's lines carry only its kept members'
  *  parts (lines of no part are left out); without, cashLines as it is. */
 export function jointCashLines(s: SalesState, deals: Deal[], today: string, attr = false): CashLine[] {
@@ -2442,8 +2554,13 @@ export function receivables(s: SalesState, deals: Deal[], today: string, attr = 
 }
 
 export interface SalesStats extends Receivables {
+  /** `wait`: neither won nor lost, with a free note at CLOSE ("รอผล"), whatever the status; the customers who are Waiting
+   *  are `byStatus.wait`. `none`: nothing written there */
   total: number; yes: number; no: number; wait: number; none: number; decided: number; winRate: number;
+  /** `forecast` (and fcConfirmed, and every group's): Forecast รวม, without Waiting and ไม่ได้งาน (statusSums, whose sums by
+   *  status are in `byStatus`); `actual` is what came in, whatever the status */
   forecast: number; actual: number; achieved: number; fcConfirmed: number; acConfirmed: number;
+  byStatus: StSums;
   open: number; closed: number; overdue: number;
   bySource: Record<string, { n: number; forecast: number; yes: number; decided: number }>;
   byService: Record<string, number>;
@@ -2462,8 +2579,9 @@ export function salesStats(s: SalesState, deals: Deal[], today: string, attr = f
   return withActIndex(s, () => statsPass(s, deals, today, attr));
 }
 function statsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): SalesStats {
+  const byStatus = statusSums(s, deals, today, attr);
   const st: SalesStats = {
-    total: 0, yes: 0, no: 0, wait: 0, none: 0, decided: 0, winRate: 0, forecast: 0, actual: 0, achieved: 0, fcConfirmed: 0, acConfirmed: 0,
+    total: 0, yes: 0, no: 0, wait: 0, none: 0, decided: 0, winRate: 0, forecast: countedFc(byStatus), actual: 0, achieved: 0, fcConfirmed: 0, acConfirmed: 0, byStatus,
     open: 0, closed: 0, overdue: 0, bySource: {}, byService: {}, stages: teamSteps(s.cfg).map((x) => ({ name: x.id, code: x.code, th: x.th, n: 0 })), byResp: {}, byReferral: {},
     ...receivables(s, deals, today, attr),
   };
@@ -2479,26 +2597,25 @@ function statsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): 
   // the money: each deal once, a joint quotation once on its header (or the parts of its members in the
   // list, under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter), apportioned to its members' people
   moneyHolds(s, deals, attr).forEach((h) => {
-    const m = dealMoney(s, h.d);
-    const fc = m.forecast || 0, ac = m.actual || 0;
-    st.forecast += holdPart(s, h, fc);
+    const m = dealMoney(s, h.d), ac = m.actual || 0;
     st.actual += holdPart(s, h, ac);
-    if (m.fcConfirmed) st.fcConfirmed += holdPart(s, h, fc);
     // only what the documents back: money received by hand on other installments is not confirmed by one
     if (m.acConfirmed) st.acConfirmed += holdPart(s, h, ac - m.hand);
-    if (!h.g) money(h.d, fc, ac);
-    else {
-      const fcs = holdOwners(s, h, fc), acs = holdOwners(s, h, ac);
-      fcs.forEach((o, i) => money(o.deal, o.amt, acs[i].amt));
-    }
+    const acs = holdOwners(s, h, ac);
+    holdOwners(s, h, m.forecast || 0).forEach((o, i) => {
+      const fc = ST_APART.includes(custStatus(s, o.deal, today)) ? 0 : o.amt;
+      if (m.fcConfirmed) st.fcConfirmed += fc;
+      money(o.deal, fc, acs[i].amt);
+    });
   });
   deals.forEach((d) => {
     if (jointRole(s, d) === 'header') return;
-    const r = dealResult(s, d);
+    // (won and lost as the status has them, so the rate and the boxes over the table agree)
+    const r = custResult(s, d, today);
     st.total++;
     if (r === 'YES') st.yes++;
     else if (r === 'NO') st.no++;
-    else if (r === 'WAIT') st.wait++;
+    else if (dealResult(s, d) === 'WAIT') st.wait++;
     else st.none++;
     if (d.jobStatus === 'closed') st.closed++;
     else st.open++;
@@ -2506,7 +2623,7 @@ function statsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): 
     d.source.forEach((x) => {
       const b = src(x);
       b.n++;
-      if (r === 'YES' || r === 'NO') b.decided++;
+      if (r) b.decided++;
       if (r === 'YES') b.yes++;
     });
     // (the job's services: a joint quotation's company is sold under its quotation's, as the filter บริการ reads it)

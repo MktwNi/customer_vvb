@@ -3,6 +3,7 @@ import type { BizGroup, BizOverview, BizSales, BizWin } from '../lib/bizOverview
 import type { ExecWeek } from '../lib/execSummary';
 import { NONE } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
+import { ST_WORD } from '../lib/custStatus';
 import { dmTh, fmtN, shareTh } from '../lib/format';
 import { CoAvatar } from '../components/CoAvatar';
 import { Rhythm } from '../components/Rhythm';
@@ -100,10 +101,11 @@ function Received({ whole, ...sum }: { ac: number; fc: number; whole: boolean })
   );
 }
 
-/** How the sales ended: the win rate in words, every job by its result in one thin bar, and the latest jobs won. */
-function Results({ X, lost, canMoney, face, onOpen }: { X: BizSales; lost: number; canMoney: boolean; face?: (id: string) => BizFace; onOpen: (id: string) => void }) {
+/** How the sales ended: the win rate in words, every job in one thin bar (the ones that ended, then those without a result
+ *  yet: being sold, or Waiting), and the latest jobs won. */
+function Results({ X, lost, wait, canMoney, face, onOpen }: { X: BizSales; lost: number; wait: number; canMoney: boolean; face?: (id: string) => BizFace; onOpen: (id: string) => void }) {
   const decided = X.won + X.no, noResult = lost - X.no;
-  const parts = [['won', 'ปิดได้', X.won], ['no', 'ไม่ได้งาน', lost], ['wait', 'รอผล', X.jobs - X.won - lost]] as const;
+  const parts = [['won', 'ปิดได้', X.won], ['no', 'ไม่ได้งาน', lost], ['sell', 'เสนอขาย', X.jobs - X.won - lost - wait], ['wait', ST_WORD.wait, wait]] as const;
   // (the list's own head says that an amount is the money received; a Forecast says so itself)
   const sub = (w: BizWin) => [w.at && dmTh(w.at), w.svc, canMoney && w.amt ? `${w.fc ? 'Forecast\u00a0' : ''}${baht(w.amt)}` : w.who].filter(Boolean).join(' | ');
   return (
@@ -148,7 +150,7 @@ export function BizBoxes({ o, canMoney, whole = false, contacts, face, onOpen }:
       <Seller o={o} canMoney={canMoney} whole={whole} />
       {contacts && <Contacts weeks={contacts} />}
       {canMoney && <Received ac={o.total.ac} fc={o.total.fc} whole={whole} />}
-      <Results X={o.sales} lost={o.total.lost} canMoney={canMoney} face={face} onOpen={onOpen} />
+      <Results X={o.sales} lost={o.total.lost} wait={o.total.wait} canMoney={canMoney} face={face} onOpen={onOpen} />
     </div>
   );
 }
