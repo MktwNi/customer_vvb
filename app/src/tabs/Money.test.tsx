@@ -78,7 +78,7 @@ function page(s: SalesState, ui: Partial<UIState> = {}, phone: boolean | number 
   Object.assign(at, { ui: { mnTab: 'cash', slYear: YEAR, ...ui }, wide: typeof phone === 'number' ? phone : phone ? 390 : 1440, sets: [], lists: {} });
   return renderToStaticMarkup(<AppProvider engine={app(s, caps)}><Money /></AppProvider>).replace(/<!-- -->/g, '');
 }
-/** What stands beside the page's title: the years ภาพรวม offers as buttons, '' without; the one button of Cashflow's. */
+/** What stands beside the page's title: years as buttons in a row, '' without; the one button that opens the list of them. */
 const years = (h: string) => [...(/<div[^>]*aria-label="ปี"[\s\S]*?<\/div>/.exec(h)?.[0] || '').matchAll(/>ปี (\d{4})</g)].map((m) => m[1]).join(' ');
 const yearPill = (h: string) => {
   const b = /<button[^>]*class="sel-btn head[^>]*>[\s\S]*?<\/button>/.exec(h.slice(0, h.indexOf('role="tablist"') < 0 ? undefined : h.indexOf('role="tablist"')))?.[0] || '';
@@ -102,8 +102,8 @@ describe('the year of the page', () => {
   it('no list to open while there is only this year', () => {
     expect(yearPill(page(tracker({ a: due('2026-12-20') })))).toBe('');
   });
-  it('ภาพรวม keeps the years of its jobs', () => {
-    expect(years(page(tracker({ a: HALF, b: { p: { year: '2568', forecast: 1000 } } }), { mnTab: 'sum' }))).toBe('2569 2568');
+  it('ภาพรวม has the same button, and the same year', () => {
+    expect(yearPill(page(tracker({ a: HALF }), { mnTab: 'sum', slYear: '2570' }))).toBe('ปี 2570 (พ.ศ.) | listbox | ปี 2570');
   });
 });
 
