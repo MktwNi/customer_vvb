@@ -51,7 +51,7 @@ export function CommFold({ ctx, lines, year, cq, onCq, onSetup }: { ctx: UnitCtx
   );
 }
 
-function CommBody({ ctx, lines, year, cq, onCq, onSetup }: { ctx: UnitCtx; lines: CashLine[]; year: string; cq: CommPeriod; onCq: (q: CommPeriod) => void; onSetup?: () => void }) {
+export function CommBody({ ctx, lines, year, cq, onCq, onSetup }: { ctx: UnitCtx; lines: CashLine[]; year: string; cq: CommPeriod; onCq: (q: CommPeriod) => void; onSetup?: () => void }) {
   const [open, setOpen] = useState<Record<string, boolean>>({});
   const r = periodRange(year, cq);
   const c = contribIn(ctx, lines, r);
@@ -174,7 +174,7 @@ function CommBody({ ctx, lines, year, cq, onCq, onSetup }: { ctx: UnitCtx; lines
             </p>
           )}
           <div className="cm-how-f">
-            <span className="cm-how-s">ยอดตามเอกสาร รวม VAT นับตามวันที่รับเงิน</span>
+            <span className="cm-how-s">นับตามวันที่รับเงิน</span>
             {onSetup && <button type="button" className="lnk" onClick={onSetup}>ตั้งค่าหน่วยงาน</button>}
           </div>
         </div>
