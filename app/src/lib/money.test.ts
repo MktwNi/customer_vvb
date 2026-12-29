@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { emptySales, type Deal, type PayLine, type SalesState } from './sales';
-import { cashflowYears, jobKind, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
+import { cashKpis, cashYear, emptySales, normSalesFilter, type Deal, type PayLine, type SalesState } from './sales';
+import { fmtN } from './format';
+import { viewCashLines } from './joint';
+import { cashflowYears, cashYearOpts, jobKind, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
 import { makeProject } from './consult';
 
 const at = '2026-10-01T03:00:00.000Z';
@@ -116,15 +118,34 @@ describe('การเงินรวม', () => {
     expect(cashflowYears(s, '2569', today)).not.toContain('2570');
     expect(cashflowYears(s, '2569', today, { exp: true })[0]).toBe('2570');
   });
-  it('the years of Cashflow: of this year and the ones before it the four newest that hold anything, every later one, and the one on show', () => {
+  it('the years of Cashflow: every one that holds anything, however far back or ahead, and the one on show', () => {
     const s = state();
     ['2564', '2565', '2566', '2567'].forEach((y, i) => (s.deals['o' + i] = D('o' + i, y, ['CFO'], 1000)));
-    expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568', '2567', '2566']);
-    expect(cashflowYears(s, '2569', today, { shown: '2564' })).toEqual(['2570', '2569', '2568', '2567', '2566', '2564']);
-    expect(cashflowYears(s, '2569', today, { shown: '2568' })).toEqual(['2570', '2569', '2568', '2567', '2566']);
-    // a year with nothing in it is not offered, and an older one that holds something takes its place
+    s.pays!['w2/PAY3'] = P(1000, '2036-02-28');
+    expect(cashflowYears(s, '2569', today)).toEqual(['2579', '2570', '2569', '2568', '2567', '2566', '2565', '2564']);
+    // a year with nothing in it is not offered, unless it is the one on show (a link leads to any year)
     delete s.deals.o3;
-    expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568', '2566', '2565']);
+    expect(cashflowYears(s, '2569', today)).not.toContain('2567');
+    expect(cashflowYears(s, '2569', today, { shown: '2567' })).toEqual(['2579', '2570', '2569', '2568', '2567', '2566', '2565', '2564']);
+  });
+  it('the list of them says what comes in in each, through the page’s filter: the sum its card then shows', () => {
+    const s = state();
+    // (a bill of 2571 brings that year for those who see expenses; nothing comes in in it)
+    s.exp!['w1/x3'] = { c: 'ค่าเดินทาง', amt: 900, d: '2028-01-05', paid: '', by: 'x', at };
+    const total = (y: string, f = {}) => cashKpis(cashYear(viewCashLines(s, normSalesFilter({ year: y, ...f, money: 'cash' }), today), y), y, today).total;
+    const opts = cashYearOpts(s, '2569', today, { exp: true });
+    expect(opts.map((o) => [o.v, o.label, o.sub, o.n])).toEqual([
+      ['2571', 'ปี 2571', undefined, 'ไม่มีเงินเข้า'],
+      ['2570', 'ปี 2570', undefined, '47,500 บาท'],
+      ['2569', 'ปี 2569', 'ปีนี้', `${fmtN(total('2569'))} บาท`],
+      ['2568', 'ปี 2568', undefined, 'ไม่มีเงินเข้า'], // (its one job was paid in 2569)
+    ]);
+    const f = { service: { v: ['VVB'] } };
+    const some = cashYearOpts(s, '2569', today, { filter: f });
+    expect(some.map((o) => o.v)).toEqual(['2570', '2569', '2568']);
+    expect(some[0].n).toBe('ไม่มีเงินเข้า');
+    expect(some[1].n).toBe(`${fmtN(total('2569', f))} บาท`);
+    expect(total('2569', f)).toBeLessThan(total('2569'));
   });
   it("a project's money is its job's installments; one with no job has its own value only", () => {
     const s = state();

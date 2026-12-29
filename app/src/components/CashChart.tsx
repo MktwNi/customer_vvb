@@ -2,316 +2,186 @@ import { useId, useState, type CSSProperties } from 'react';
 import { netOf } from '../lib/expenseMoney';
 import { TH_M } from '../lib/format';
 import { cashTotal, fmtMoney, type CashSum } from '../lib/sales';
-import { MONTHS_TH, Q_TH, compactBaht, moneyTicks, slotsAt } from '../lib/cashUi';
-import { softLine } from '../lib/softLine';
-import { LineShade, VeilShade } from './SoftShades';
+import { MONTHS_TH, Q_TH, compactBaht, nowSlot } from '../lib/cashUi';
+import { softWave } from '../lib/softLine';
 
-/** The three parts of a bar, bottom up: received (brand), late (the reserved late colour), still to come
- *  (the light fill with a brand outline). */
-const PARTS: { k: 'got' | 'late' | 'wait'; label: string }[] = [
-  { k: 'got', label: 'รับแล้ว' },
-  { k: 'late', label: 'เลยกำหนด' },
-  { k: 'wait', label: 'รอรับ' },
-];
-/** The legend: the line first, then the parts of a bar. The colour is never the only cue (each part has its word, every
- *  bar its total, the list below). `out`: the money out under the base line too (job expenses, for those who see them). */
-export function CashKey({ out }: { out?: boolean }) {
-  return (
-    <div className="cf-key" aria-hidden="true">
-      <span><i className="cf-sw ln" />{out ? 'เงินเข้ารวม' : 'ยอดรวม'}</span>
-      {PARTS.map((p) => <span key={p.k}><i className={'cf-sw ' + p.k} />{p.label}</span>)}
-      {out && OUT_PARTS.map((p) => <span key={p.k}><i className={'cf-sw ' + p.cls} />{p.label}</span>)}
-    </div>
-  );
-}
 /** Money out of a slot (job expenses, lib/expenseMoney.ts): paid in it, and bills dated in it not paid yet. */
 export interface OutSum { paid: number; unpaid: number }
-/** The two parts of the money out, from the base line down: paid (the calm out colour), not paid yet (its
- *  light fill with an outline, as รอรับ). Never red: red is late money. */
-const OUT_PARTS: { k: keyof OutSum; cls: string; label: string }[] = [
-  { k: 'paid', cls: 'xpaid', label: 'เงินออก จ่ายแล้ว' },
-  { k: 'unpaid', cls: 'xdue', label: 'ค้างจ่าย' },
+interface Part { cls: string; label: string; v: number }
+/** What a slot's money in is made of: received (brand), late (the reserved late colour), still to come (hollow). */
+const inParts = (c: CashSum): Part[] => [
+  { cls: 'got', label: 'รับแล้ว', v: c.got },
+  { cls: 'late', label: 'เลยกำหนด', v: c.late },
+  { cls: 'wait', label: 'รอรับ', v: c.wait },
 ];
-const outTotal = (o: OutSum | undefined) => (o ? o.paid + o.unpaid : 0);
+/** And its money out: paid (the calm out colour), not paid yet (hollow, as รอรับ). Never red: red is late money. */
+const outParts = (o: OutSum): Part[] => [
+  { cls: 'xpaid', label: 'เงินออก จ่ายแล้ว', v: o.paid },
+  { cls: 'xdue', label: 'ค้างจ่าย', v: o.unpaid },
+];
+const NO_OUT: OutSum = { paid: 0, unpaid: 0 };
+const outTotal = (o: OutSum) => o.paid + o.unpaid;
+const some = (ps: Part[]) => ps.filter((p) => p.v);
+/** The one kind a slot's dot shows, what still needs an eye first: late, then to come, then received ('' no money). */
+const kindOf = (ps: Part[]) => (['late', 'wait', 'xdue'].find((k) => some(ps).some((p) => p.cls === k)) ?? some(ps)[0]?.cls ?? '');
 
-/** Said after the name of the slot today is in, for who can't see the dotted line. */
-const NOT_OVER = ' (ยังไม่จบ)';
+/** The legend: the dots the year has, and no other. The colour is never the only cue: what is late or still to come is said
+ *  under the month too, and every month's button says it all. */
+export function CashKey({ data, out }: { data: CashSum[]; out?: OutSum[] | null }) {
+  const all = [...data.flatMap(inParts), ...(out || []).flatMap(outParts)];
+  const has = [...inParts(data[0]), ...outParts(NO_OUT)].filter((k) => all.some((p) => p.cls === k.cls && p.v));
+  if (!has.length) return null;
+  return <div className="cf-key" aria-hidden="true">{has.map((p) => <span key={p.cls}><i className={'cf-sw ' + p.cls} />{p.label}</span>)}</div>;
+}
+
+/** Said after the name of the slot today is in. */
+const NOT_OVER = 'ยังไม่จบ';
 /** What a slot is called: "ตุลาคม 2569" / "ไตรมาส 4 | ต.ค.–ธ.ค. 2569". */
 export const slotName = (mode: 'm' | 'q', i: number, year: string) => (mode === 'm' ? `${MONTHS_TH[i]} ${year}` : `ไตรมาส ${i + 1} | ${Q_TH[i]} ${year}`);
-const TOP = 34, H = 172, FOOT = 54; // px of the row of figures over the axis' end, of the axis, and of the names under the plot
-const GAP = 2, LEAST = 3; // px a bar ends before its point of the line, and the least of a bar to see
+/** px: how high the largest sum stands on a computer and on a phone, how much the drawing may grow by for the money out, the
+ *  least it leaves either side, and the room over and under it for a dot. */
+const HIGH = 118, HIGH_P = 56, GROW = 110, GROW_P = 44, LEAST_IN = 24, LEAST_OUT = 14, EDGE = 14;
 
 const pct = (v: number) => `${+v.toFixed(3)}%`;
-/** How long a bar of `v` is, at `k` px a baht. */
-const barPx = (v: number, k: number) => Math.max(LEAST, Math.round(v * k) - GAP);
-/** The same on a phone, whose row is as long as `max`. */
-const barPc = (v: number, max: number) => (v > 0 ? { width: `max(${LEAST}px, ${pct((v / max) * 100)} - ${GAP}px)` } : undefined);
-/** A part of a bar. They share its length by their money (cashflow.css): the bar ends at its sum, however thin a part is. */
-const part = (cls: string, v: number) => (v ? <i key={cls} className={cls} style={{ flexGrow: v }} /> : null);
-
-/** A slot's figure over (or under) its bar. Twelve of them side by side need their room: in a chart too narrow for the
- *  longest, every one is in its short form, as on the axis (cashflow.css .f7 to .f12; figRoom). */
-const Fig = ({ v, out }: { v: number; out?: boolean }) => (
-  <span className={out ? 'cf-oval' : 'cf-val'} aria-hidden="true"><span>{fmtMoney(v)}</span><small>{compactBaht(v)}</small></span>
-);
-/** The class for it, by the longest figure: up to 400,000, up to 1,234,567, longer. Four quarters always have the room. */
+/** Whole baht: the satang are in the box of a month and in the lists. */
+const baht = (v: number) => fmtMoney(Math.round(v)) || '0';
+/** A figure, with its short form for a chart too narrow for the longest one (cashflow.css .f7 to .f10; figRoom). */
+const Fig = ({ v }: { v: number }) => <><span>{baht(v)}</span><small className="sh">{compactBaht(v)}</small></>;
+/** The class for it, by the longest sum: up to 999,999, up to 9,999,999, longer. Four quarters always have the room. */
 const figRoom = (mode: 'm' | 'q', sums: number[]) => {
-  const n = mode === 'm' ? Math.max(0, ...sums.map((v) => (v > 0 ? fmtMoney(v).length : 0))) : 0;
-  return n > 9 ? ' f12' : n > 7 ? ' f9' : n > 6 ? ' f7' : '';
+  const n = mode === 'm' ? Math.max(...sums.map((v) => baht(v).length)) : 0;
+  return n > 9 ? ' f10' : n > 7 ? ' f9' : n ? ' f7' : '';
+};
+
+/** The line's shade along the year, light to deep: money in is the brand, money out its own calm colour. */
+const SHADES = { in: [[157, 184, 242], [95, 136, 230], [31, 91, 216]], out: [[138, 207, 205], [61, 176, 174], [0, 148, 148]] };
+const shade = (ramp: number[][], t: number) => {
+  const at = Math.min(t, 0.999) * (ramp.length - 1), i = Math.floor(at), a = ramp[i], b = ramp[i + 1];
+  return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * (at - i))).join(' ')})`;
 };
 
 /**
- * The soft line of the contacts' chart, laid over the bars (owner, 29 Dec 2569: "เอามาใช้ควบคู่กัน ... วางทับๆกัน"; the pick of
- * two: it follows each slot's own sum). Two layers over one drawing: `veil`, what lies under the line, goes under the
- * bars; over them the line, whole through the slots that are over and dotted from there on, with a dot on every slot with
- * money and a full one on the slot today is in. It takes no pointer: the bars under it are the buttons. `top`: the sum at
- * the full height. `rows`: down a phone's rows, whose bars run to the right.
+ * The money of the slots as one soft wave (owner, 29 Dec 2569, of slim bars under a line: "เหมือนแท่งๆอะไรไม่รู้"; the pick of
+ * three: แบบ A คลื่นนุ่ม): one line through every sum, light to deep, which fades out where a slot has nothing and at both
+ * ends, the light under it, and a dot on every slot with money in the colour of its kind. A picture of the figures under it:
+ * it takes no pointer. `out`: the money out, whose drawing hangs from the floor (cashflow.css turns it).
  */
-function Soft({ sums, top, at, rows, veil, style }: { sums: number[]; top: number; at: { now: number; over: number }; rows?: boolean; veil?: boolean; style?: CSSProperties }) {
-  const id = useId();
-  if (!sums.some((v) => v > 0)) return null;
-  const s = softLine(sums, sums.length, { top, over: at.over, rows });
-  const view = { viewBox: rows ? `0 0 100 ${s.width}` : `0 0 ${s.width} 100`, preserveAspectRatio: 'none' };
-  if (veil)
-    return (
-      <div className="cf-veil" aria-hidden="true" style={style}>
-        <svg {...view}>
-          <defs><VeilShade id={id} s={s} rows={rows} /></defs>
-          <path d={s.area} fill={`url(#${id}d)`} mask={`url(#${id}m)`} />
-        </svg>
-      </div>
-    );
+function Wave({ sums, kinds, lit, high, out }: { sums: number[]; kinds: string[]; lit: (i: number) => boolean; high: number; out?: boolean }) {
+  const id = useId(), s = softWave(sums), n = sums.length, ramp = SHADES[out ? 'out' : 'in'], tint = out ? '#3DB0AE' : '#5B84E4';
+  const box = { width: s.width, height: 100 }, across = { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: s.width, y2: 0 };
   return (
-    <div className="cf-line" aria-hidden="true" style={style}>
-      <svg {...view}>
-        <defs><LineShade id={id} s={s} to={at.now < 0 ? sums.length - 1 : at.now} rows={rows} /></defs>
-        {s.line && <path className="ex-ln" d={s.line} stroke={`url(#${id}l)`} />}
-        {s.tail && <path className="ex-ln dots" d={s.tail} stroke={`url(#${id}l)`} />}
+    <div className={'cf-wv' + (out ? ' out' : '')} aria-hidden="true" style={{ height: high }}>
+      <svg viewBox={`0 0 ${s.width} 100`} preserveAspectRatio="none">
+        <defs>
+          <linearGradient id={`${id}l`} {...across}>
+            <stop offset="0" stopColor={shade(ramp, 0)} stopOpacity="0" />
+            {s.points.map((p, i) => <stop key={i} offset={+(p.x / s.width).toFixed(4)} stopColor={shade(ramp, i / (n - 1))} stopOpacity={sums[i] > 0 ? 1 : 0} />)}
+            <stop offset="1" stopColor={shade(ramp, 1)} stopOpacity="0" />
+          </linearGradient>
+          <linearGradient id={`${id}d`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100"><stop offset="0" stopColor={tint} stopOpacity=".3" /><stop offset="1" stopColor={tint} stopOpacity=".02" /></linearGradient>
+          <linearGradient id={`${id}s`} {...across}><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset={+(0.6 / n).toFixed(4)} stopColor="#fff" /><stop offset={+(1 - 0.6 / n).toFixed(4)} stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+          <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" {...box}><rect {...box} fill={`url(#${id}s)`} /></mask>
+        </defs>
+        <path d={s.area} fill={`url(#${id}d)`} mask={`url(#${id}m)`} />
+        <path className="cf-wl" d={s.line} stroke={`url(#${id}l)`} />
       </svg>
-      {s.points.map((p, i) =>
-        sums[i] > 0 || i === at.now ? (
-          <i key={i} className={'cf-dot' + (i === at.now ? ' now' : i >= at.over ? ' next' : '')} style={{ left: pct(rows ? p.x : (p.x / s.width) * 100), top: pct(rows ? (p.y / s.width) * 100 : p.y) }} />
-        ) : null,
-      )}
+      {s.points.map((p, i) => kinds[i] && <i key={i} className={`cf-dot ${kinds[i]}${lit(i) ? ' on' : ''}`} style={{ left: pct((p.x / s.width) * 100), top: pct(p.y) }} />)}
     </div>
   );
 }
-/** The names under the slots; the month today is in says that it is not over (its bar still grows). */
-const Names = ({ n, mode, now, style }: { n: number; mode: 'm' | 'q'; now: number; style?: CSSProperties }) => (
-  <div className="cf-xl" aria-hidden="true" style={style}>
-    {Array.from({ length: n }, (_, i) => {
-      const name = mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`, under = mode === 'q' ? Q_TH[i] : i === now ? 'ยังไม่จบ' : '';
-      return <span key={i}>{i === now ? <b>{name}</b> : name}{under && <small>{under}</small>}</span>;
-    })}
-  </div>
-);
-/** The name of a phone's row, which says the same under it. */
-const RowName = ({ mode, i, now }: { mode: 'm' | 'q'; i: number; now: number }) => <span>{mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`}{mode === 'm' && i === now && <small>ยังไม่จบ</small>}</span>;
-interface ChartProps { data: CashSum[]; mode: 'm' | 'q'; year: string; today: string; pick: number | null; onPick: (i: number | null) => void; phone: boolean }
+
+interface ChartProps {
+  data: CashSum[]; mode: 'm' | 'q'; year: string; today: string; pick: number | null; onPick: (i: number | null) => void; phone: boolean;
+  /** money out per slot (job expenses, for those who see them) */
+  out?: OutSum[] | null;
+}
 
 /**
- * Money by month (12 slots) or quarter (4) of one year, one y axis. Desktop: slim stacked columns under one
- * soft line through their sums, the figures in a row over the plot (none on an empty slot; the line crosses
- * none of them), hairlines with compact ticks, this month or quarter on a tint; a column is a button (it
- * picks that slot for the list below, and has a thin line around it then) whose hover or focus shows its parts.
- * Phones: one row per slot, a horizontal bar and the total, the same line running down through the ends of the bars.
+ * Money by month (12 slots) or quarter (4) of one year: the wave, and under it each slot's name and sum. Every slot is a
+ * button that opens it below. Computers: the button is the slot's whole column, the wave over it, and pointing at it or
+ * coming to it by the keyboard shows its parts to the satang in a box beside it. Phones: a small wave, and a row for every
+ * slot with money, the one today is in and the one picked.
+ * With money out its own wave hangs from the same floor, on the same scale: the money in keeps its height unless the money
+ * out needs more room than GROW, and neither side is ever too low for its line.
  */
-export function CashChart({ out, ...p }: ChartProps & { /** money out per slot (those who see job expenses) */ out?: OutSum[] | null }) {
-  const { data, mode, year, today, pick, onPick, phone } = p;
+export function CashChart({ data, out: given, mode, year, today, pick, onPick, phone }: ChartProps) {
   const [tip, setTip] = useState<number | null>(null);
-  if (out && out.some((o) => outTotal(o) > 0)) return <InOutChart {...p} out={out} />;
-  const at = slotsAt(mode, year, today), now = at.now, sums = data.map(cashTotal);
-  const max = Math.max(0, ...sums);
-  const words = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' | ');
-  const label = (c: CashSum, i: number) => `${slotName(mode, i, year)}${i === now ? NOT_OVER : ''}: ${cashTotal(c) ? `รวม ${fmtMoney(cashTotal(c))} บาท | ${words(c)}` : 'ไม่มีเงินเข้า'}`;
-  const toggle = (i: number) => onPick(pick === i ? null : i);
+  const out = given?.some((o) => outTotal(o) > 0) ? given : null;
+  const n = data.length, now = nowSlot(mode, year, today);
+  const slots = data.map((c, i) => {
+    const o = out?.[i] || NO_OUT, ins = some(inParts(c)), outs = some(outParts(o)), t = cashTotal(c), ot = outTotal(o);
+    const words = (ps: Part[]) => ps.map((p) => ` | ${p.label} ${fmtMoney(p.v)}`).join('');
+    const said = out
+      ? `${t ? `เงินเข้า ${fmtMoney(t)} บาท${words(ins)}` : 'ไม่มีเงินเข้า'} | ${ot ? `เงินออก ${fmtMoney(ot)} บาท${words(outs)}` : 'ไม่มีเงินออก'}`
+      : t ? `รวม ${fmtMoney(t)} บาท${words(ins)}` : 'ไม่มีเงินเข้า';
+    const cls = (i === now ? ' now' : '') + (pick === i ? ' pick' : '') + (t || ot ? '' : ' zero');
+    return { c, o, ins, outs, t, ot, cls, kind: kindOf(ins), oKind: kindOf(outs), label: `${slotName(mode, i, year)}${i === now ? ` (${NOT_OVER})` : ''}: ${said}` };
+  });
+  const maxIn = Math.max(...slots.map((s) => s.t)), maxOut = Math.max(...slots.map((s) => s.ot));
+  const full = phone ? HIGH_P : HIGH, k = Math.min(full / (maxIn || maxOut || 1), (full + (phone ? GROW_P : GROW)) / (maxIn + maxOut || 1));
+  const inH = maxIn > 0 ? Math.max(LEAST_IN, Math.round(maxIn * k)) : 0, outH = maxOut > 0 ? Math.max(LEAST_OUT, Math.round(maxOut * k)) : 0;
+  const group = { role: 'group', 'aria-label': `${out ? 'เงินเข้าและเงินออก' : 'เงินเข้า'}${mode === 'm' ? 'รายเดือน' : 'รายไตรมาส'} ปี ${year}` };
+  const lit = (i: number) => i === pick || i === tip;
+  const drawing = inH || outH ? (
+    <div className="cf-draw">
+      {inH > 0 && <Wave sums={slots.map((s) => s.t)} kinds={slots.map((s) => s.kind)} lit={lit} high={inH} />}
+      {outH > 0 && <Wave sums={slots.map((s) => s.ot)} kinds={slots.map((s) => s.oKind)} lit={lit} high={outH} out />}
+    </div>
+  ) : (
+    <p className="cf-none">ยังไม่มีเงินเข้าในปีนี้</p>
+  );
+  const button = (i: number) => ({ type: 'button' as const, 'aria-pressed': pick === i, 'aria-current': i === now ? ('date' as const) : undefined, 'aria-label': slots[i].label, onClick: () => onPick(pick === i ? null : i) });
+  /** What of a slot is late or still to come, in words (a slot that only waits says it by its dot); all of it late: the word alone. */
+  const notes = ({ ins, t, ot }: (typeof slots)[number]) => (
+    <>
+      {ins.map((p) => p.cls === 'late' || (p.cls === 'wait' && ins.length > 1) ? <em key={p.cls} className={p.cls}><span>{p.label}</span>{p.v !== t && <> <span><Fig v={p.v} /></span></>}</em> : null)}
+      {ot > 0 && <em className="xout"><span>ออก</span> <span><Fig v={ot} /></span></em>}
+    </>
+  );
+  const nameOf = (i: number) => (mode === 'm' ? TH_M[i] : `ไตรมาส ${i + 1}`);
+
   if (phone)
     return (
-      <div className={'cf-hb ' + mode} role="group" aria-label={(mode === 'm' ? 'เงินเข้ารายเดือน ปี ' : 'เงินเข้ารายไตรมาส ปี ') + year}>
-        <Soft sums={sums} top={max} at={at} rows veil />
-        {data.map((c, i) => {
-          const t = sums[i];
-          return (
-            <button key={i} type="button" className={'cf-hr' + (i === now ? ' now' : '') + (t ? '' : ' zero') + (pick === i ? ' pick' : '')} aria-pressed={pick === i} aria-current={i === now ? 'date' : undefined} aria-label={label(c, i)} onClick={() => toggle(i)}>
-              <RowName mode={mode} i={i} now={now} />
-              <span className="trk" aria-hidden="true" style={barPc(t, max)}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
-              <span>{t ? fmtMoney(t) : '—'}</span>
+      <div className={'cf-hb ' + mode}>
+        {drawing}
+        {(inH > 0 || outH > 0) && <div className="cf-hx" aria-hidden="true">{slots.map((_, i) => <span key={i}>{mode === 'q' ? Q_TH[i] : i % 3 === 0 || i === 11 ? TH_M[i] : ''}</span>)}</div>}
+        <div className="cf-rows" {...group}>
+          {slots.map((s, i) => mode === 'q' || s.t || s.ot || i === now || i === pick ? (
+            <button key={i} className={'cf-hr' + s.cls} {...button(i)}>
+              <i className={'cf-dot ' + (s.kind || s.oKind || 'none')} />
+              <span className="cf-n">{nameOf(i)}{i === now && <> <small>{NOT_OVER}</small></>}</span>
+              <span className="cf-v"> <b>{s.t ? baht(s.t) : '—'}</b> {notes(s)}</span>
             </button>
-          );
-        })}
-        <Soft sums={sums} top={max} at={at} rows />
+          ) : null)}
+        </div>
       </div>
     );
-  const { ticks, top } = moneyTicks(max);
-  const y = (v: number) => TOP + H - Math.round((v / top) * H);
-  const n = data.length, soft = { sums, top, at, style: { top: TOP, height: H } };
   return (
-    <div className={'cf-plot' + figRoom(mode, sums)} style={{ '--n': n, height: TOP + H + FOOT } as CSSProperties} onMouseLeave={() => setTip(null)}>
-      {ticks.map((t) => (
-        <span key={t}>
-          <span className={'cf-grid' + (t ? '' : ' base')} style={{ top: y(t) }} />
-          <span className="cf-yl" style={{ top: y(t) }} aria-hidden="true">{compactBaht(t)}</span>
-        </span>
-      ))}
-      <Soft {...soft} veil />
-      <div className="cf-cols" role="group" aria-label={(mode === 'm' ? 'เงินเข้ารายเดือน ปี ' : 'เงินเข้ารายไตรมาส ปี ') + year} style={{ height: TOP + H }}>
-        {data.map((c, i) => {
-          const t = sums[i];
-          return (
-            <div key={i} className="cf-colw">
-              <button
-                type="button"
-                className={'cf-col' + (i === now ? ' now' : '') + (pick === i ? ' pick' : '')}
-                aria-pressed={pick === i}
-                aria-current={i === now ? 'date' : undefined}
-                aria-label={label(c, i)}
-                onClick={() => toggle(i)}
-                onMouseEnter={() => setTip(i)}
-                onFocus={() => setTip(i)}
-                onBlur={() => setTip(null)}
-              >
-                {t > 0 && (
-                  <>
-                    <Fig v={t} />
-                    <span className="cf-stack" aria-hidden="true" style={{ height: barPx(t, H / top) }}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
-                  </>
-                )}
-              </button>
-              {tip === i && t > 0 && (
-                <div className={'cf-tip ' + (i < n / 2 ? 'r' : 'l')} role="tooltip">
-                  <span className="cf-tip-t">{slotName(mode, i, year)}</span>
-                  {PARTS.map((p) => c[p.k] ? <span key={p.k} className="cf-tip-r"><i className={'cf-sw ' + p.k} />{p.label}<b>{fmtMoney(c[p.k])}</b></span> : null)}
-                  <span className="cf-tip-r sum">รวม<b>{fmtMoney(t)}</b></span>
-                  <small>{c.n} รายการ | กดเพื่อดูเฉพาะช่วงนี้</small>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <Soft {...soft} />
-      <Names n={n} mode={mode} now={now} style={{ top: TOP + H + 12 }} />
-    </div>
-  );
-}
-
-const OUT_MAX = 110, OUT_LAB = 24; // px the plot grows by at most for the money out (past that both sides share H + OUT_MAX), and its label's room
-
-/**
- * The chart with money out (job expenses, for those who see them): one money axis through zero, the money
- * in as before above the base line (received, late, still to come) under its soft line, the money out under
- * it (paid, not paid yet), each column with its totals (the money in over the plot, the money out under its
- * bar). The scale is shared: the money in keeps its height unless the money out needs more room than
- * OUT_MAX; it is never too low for its line. Phones: one row per slot, the money in bar and under it a thinner money out bar, each with its
- * figure; the line runs down through the money in.
- */
-function InOutChart({ data, out, mode, year, today, pick, onPick, phone }: ChartProps & { out: OutSum[] }) {
-  const [tip, setTip] = useState<number | null>(null);
-  const at = slotsAt(mode, year, today), now = at.now, sums = data.map(cashTotal);
-  const maxIn = Math.max(0, ...sums), maxOut = Math.max(0, ...out.map(outTotal));
-  const inWords = (c: CashSum) => PARTS.filter((p) => c[p.k]).map((p) => `${p.label} ${fmtMoney(c[p.k])}`).join(' | ');
-  const outWords = (o: OutSum) => OUT_PARTS.filter((p) => o[p.k]).map((p) => `${p.label} ${fmtMoney(o[p.k])}`).join(' | ');
-  const label = (c: CashSum, o: OutSum, i: number) =>
-    `${slotName(mode, i, year)}${i === now ? NOT_OVER : ''}: ${cashTotal(c) ? `เงินเข้า ${fmtMoney(cashTotal(c))} บาท | ${inWords(c)}` : 'ไม่มีเงินเข้า'} | ${outTotal(o) ? `เงินออก ${fmtMoney(outTotal(o))} บาท | ${outWords(o)}` : 'ไม่มีเงินออก'}`;
-  const toggle = (i: number) => onPick(pick === i ? null : i);
-  const name = mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน ปี ' : 'เงินเข้าและเงินออกรายไตรมาส ปี ';
-  if (phone) {
-    const max = Math.max(maxIn, maxOut, 1);
-    return (
-      <div className={'cf-hb xo ' + mode} role="group" aria-label={name + year}>
-        <Soft sums={sums} top={max} at={at} rows veil />
-        {data.map((c, i) => {
-          const t = sums[i], o = out[i] || { paid: 0, unpaid: 0 }, ot = outTotal(o);
-          return (
-            <button key={i} type="button" className={'cf-hr xo' + (i === now ? ' now' : '') + (t || ot ? '' : ' zero') + (pick === i ? ' pick' : '')} aria-pressed={pick === i} aria-current={i === now ? 'date' : undefined} aria-label={label(c, o, i)} onClick={() => toggle(i)}>
-              <RowName mode={mode} i={i} now={now} />
-              <span className="trk" aria-hidden="true" style={barPc(t, max)}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
-              <span>{t ? fmtMoney(t) : '—'}</span>
-              <span className="trk xo-trk" aria-hidden="true" style={barPc(ot, max)}>{OUT_PARTS.map((p) => part(p.cls, o[p.k]))}</span>
-              <span className="xo-v">{ot ? 'ออก ' + fmtMoney(ot) : ''}</span>
+    <div className={'cf-plot' + figRoom(mode, slots.flatMap((s) => [s.t, s.ot]))} style={{ '--n': n, '--h': `${(inH || outH ? inH + outH : 40) + 2 * EDGE}px` } as CSSProperties} onMouseLeave={() => setTip(null)}>
+      <div className="cf-cols" {...group}>
+        {slots.map((s, i) => (
+          <div key={i} className="cf-colw">
+            <button className={'cf-col' + s.cls} {...button(i)} onMouseEnter={() => setTip(i)} onFocus={() => setTip(i)} onBlur={() => setTip(null)}>
+              <span className="cf-n">{nameOf(i)}</span>
+              {mode === 'q' && <> <small>{Q_TH[i]}</small></>}
+              {s.t > 0 && <> <b><Fig v={s.t} /></b></>}
+              {' '}{notes(s)}
+              {i === now && <> <small>{NOT_OVER}</small></>}
             </button>
-          );
-        })}
-        <Soft sums={sums} top={max} at={at} rows />
+            {tip === i && (s.t > 0 || s.ot > 0) && (
+              <div className={'cf-tip ' + (i < n / 2 ? 'r' : 'l')} role="tooltip">
+                <span className="cf-tip-t">{slotName(mode, i, year)}</span>
+                {s.ins.map((p) => <span key={p.cls} className="cf-tip-r"><i className={'cf-sw ' + p.cls} />{p.label}<b>{fmtMoney(p.v)}</b></span>)}
+                {s.ins.length > 1 && <span className="cf-tip-r sum">{out ? 'เงินเข้ารวม' : 'รวม'}<b>{fmtMoney(s.t)}</b></span>}
+                {s.outs.map((p) => <span key={p.cls} className="cf-tip-r"><i className={'cf-sw ' + p.cls} />{p.label}<b>{fmtMoney(p.v)}</b></span>)}
+                {out && (s.c.got > 0 || s.o.paid > 0) && <span className="cf-tip-r sum">คงเหลือสุทธิ<b>{fmtMoney(netOf(s.c.got, s.o.paid).net) || '0'}</b></span>}
+                <small>{out ? 'คงเหลือ = รับแล้ว − จ่ายแล้ว | ค้างจ่ายยังไม่หัก' : `${s.c.n} รายการ`} | กดเพื่อดูเฉพาะช่วงนี้</small>
+              </div>
+            )}
+          </div>
+        ))}
       </div>
-    );
-  }
-  // one axis: the step of the larger side, ticks on both sides of zero
-  const { ticks } = moneyTicks(Math.max(maxIn, maxOut));
-  const step = ticks[1] || 1;
-  const topIn = maxIn > 0 ? Math.max(maxIn, Math.floor(maxIn / step) * step) : 0;
-  const k = Math.min(topIn > 0 ? H / topIn : Infinity, (H + OUT_MAX) / (topIn + maxOut));
-  const inH = topIn > 0 ? Math.max(LEAST + GAP, Math.round(topIn * k)) : 0, outH = Math.round(maxOut * k); // never too low for the line
-  const base = TOP + inH, colH = base + outH + OUT_LAB; // the figures stay right over the plot, however low it is
-  const yIn = (v: number) => base - Math.round(v * k), yOut = (v: number) => base + Math.round(v * k);
-  const upTicks = ticks.filter((t) => t <= topIn), dnTicks = ticks.filter((t) => t > 0 && t <= maxOut);
-  const n = data.length, soft = { sums, top: topIn, at, style: { top: TOP, height: inH } };
-  return (
-    <div className={'cf-plot xo' + figRoom(mode, [...sums, ...out.map(outTotal)])} style={{ '--n': n, height: colH + FOOT } as CSSProperties} onMouseLeave={() => setTip(null)}>
-      {upTicks.map((t) => (
-        <span key={'u' + t}>
-          <span className={'cf-grid' + (t ? '' : ' base')} style={{ top: yIn(t) }} />
-          <span className="cf-yl" style={{ top: yIn(t) }} aria-hidden="true">{compactBaht(t)}</span>
-        </span>
-      ))}
-      {!upTicks.includes(0) && <span className="cf-grid base" style={{ top: base }} />}
-      {dnTicks.map((t) => (
-        <span key={'d' + t}>
-          <span className="cf-grid" style={{ top: yOut(t) }} />
-          <span className="cf-yl" style={{ top: yOut(t) }} aria-hidden="true">{'\u2212' + compactBaht(t)}</span>
-        </span>
-      ))}
-      <Soft {...soft} veil />
-      <div className="cf-cols" role="group" aria-label={name + year} style={{ height: colH }}>
-        {data.map((c, i) => {
-          const t = sums[i], o = out[i] || { paid: 0, unpaid: 0 }, ot = outTotal(o);
-          const net = netOf(c.got, o.paid);
-          return (
-            <div key={i} className="cf-colw">
-              <button
-                type="button"
-                className={'cf-col xo' + (i === now ? ' now' : '') + (pick === i ? ' pick' : '')}
-                aria-pressed={pick === i}
-                aria-current={i === now ? 'date' : undefined}
-                aria-label={label(c, o, i)}
-                onClick={() => toggle(i)}
-                onMouseEnter={() => setTip(i)}
-                onFocus={() => setTip(i)}
-                onBlur={() => setTip(null)}
-              >
-                <span className="cf-up" style={{ height: base }}>
-                  {t > 0 && (
-                    <>
-                      <Fig v={t} />
-                      <span className="cf-stack" aria-hidden="true" style={{ height: barPx(t, k) }}>{PARTS.map((p) => part(p.k, c[p.k]))}</span>
-                    </>
-                  )}
-                </span>
-                <span className="cf-dn" aria-hidden="true">
-                  {ot > 0 && (
-                    <>
-                      <span className="cf-ostack" style={{ height: barPx(ot, k) }}>{OUT_PARTS.map((p) => part(p.cls, o[p.k]))}</span>
-                      <Fig v={ot} out />
-                    </>
-                  )}
-                </span>
-              </button>
-              {tip === i && (t > 0 || ot > 0) && (
-                <div className={'cf-tip ' + (i < n / 2 ? 'r' : 'l')} role="tooltip">
-                  <span className="cf-tip-t">{slotName(mode, i, year)}</span>
-                  {PARTS.map((p) => c[p.k] ? <span key={p.k} className="cf-tip-r"><i className={'cf-sw ' + p.k} />{p.label}<b>{fmtMoney(c[p.k])}</b></span> : null)}
-                  <span className="cf-tip-r sum">เงินเข้ารวม<b>{fmtMoney(t)}</b></span>
-                  {OUT_PARTS.map((p) => o[p.k] ? <span key={p.k} className="cf-tip-r"><i className={'cf-sw ' + p.cls} />{p.label}<b>{fmtMoney(o[p.k])}</b></span> : null)}
-                  {c.got > 0 || o.paid > 0 ? <span className="cf-tip-r sum">คงเหลือสุทธิ<b>{fmtMoney(net.net) || '0'}</b></span> : null}
-                  <small>คงเหลือ = รับแล้ว − จ่ายแล้ว | ค้างจ่ายยังไม่หัก | กดเพื่อดูเฉพาะช่วงนี้</small>
-                </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-      <Soft {...soft} />
-      <Names n={n} mode={mode} now={now} style={{ top: colH + 12 }} />
+      {drawing}
     </div>
   );
 }
