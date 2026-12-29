@@ -332,6 +332,24 @@ describe('design system guard', () => {
     // (the mark of a result before its word: the line is the word's)
     expect(of('.st-w>span')).toMatch(/align-self:baseline/);
   });
+  it('the companies of a joint quotation hang on one thin grey line from the payer\'s name, wherever they are listed (owner, 29 Dec 2569: "ทำให้เป็นเหมือนเส้นข้างหน้าให้รู้หน่อยได้มั้ยครับว่านี้คือเคสรวมกัน")', () => {
+    const rules = FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src))), of = (sel: string) => rules.filter((r) => r.sel.split(',').some((x) => x.trim() === sel)).map((r) => r.body).join(';');
+    // from the row above down to each name, and on past every company but the last: no gap between two of them
+    expect(of('.tie::before')).toMatch(/top:0;[^}]*border-width:0 0 1\.5px 1\.5px/);
+    expect(of('.tie:not(.end)::after')).toMatch(/top:var\(--tie-y\);bottom:0;border-left:1\.5px solid var\(--tie\)/);
+    // grey, not a colour of the brand or of a status, and dark enough to be seen (3 to 1 on white)
+    const [r, g, b] = /--tie:#(\w\w)(\w\w)(\w\w)/.exec(of(':root'))!.slice(1).map((x) => parseInt(x, 16) / 255);
+    expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(0.12);
+    const lin = (x: number) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4);
+    expect(1.05 / (0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b) + 0.05)).toBeGreaterThan(3);
+    // where a company is opened in the table, straight down past its frame
+    expect(of('.tie.on::before')).toMatch(/height:100%;border-width:0 0 0 1\.5px/);
+    expect(of('.tie.on::after')).toMatch(/display:none/);
+    // nothing else parts the rows of one case: among the closed jobs, on a computer (cells) and on a phone (rows); in the table; on its card
+    for (const x of ['tr.jq-cband:not(.folded)', 'tr.jq-cm:not(.end)']) for (const sel of [`.sl-ltable ${x} td`, `.sl-ltable tbody ${x}`]) expect(of(sel), sel).toMatch(/border-bottom:0/);
+    expect(of('.sl-row.jq-m:not(.og)>*')).toMatch(/border-top:0/);
+    for (const sel of ['.jm-list', '.jm-r']) expect(of(sel), sel).not.toMatch(/border-(?:top|bottom):1px/);
+  });
   it('an amount beside a name in a list keeps its width: on the narrowest phone the name turns over, never the figure ("43,68" over "0")', () => {
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'cash-groups.css')!.src)), own = rules.filter((r) => r.sel === '.cg-m1>.cf-amt').map((r) => r.body).join(';');
     expect(own).toMatch(/flex:none/);

@@ -739,6 +739,7 @@ button.kpi{cursor:pointer}
   --band:#EEF0F5;     /* segmented-control track; bar track; a quiet grey box (never a group's head) */
   --tint-line:#B9C8F5;/* border of a hovered tile / applied filter tag */
   --line:#E6EBF5;     /* card border, header underline */
+  --tie:#7D8494;      /* the line that ties a joint quotation's companies to its payer (.tie) */
   --divider:#EEF1F8;  /* row hairlines, KPI footer rule */
   --field:#D5DCEB;    /* input and secondary-button border */
 
@@ -1581,39 +1582,52 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-list{padding:6px 16px 10px;min-width:0;container:sl-list/inline-size}
 .sl-list-empty{padding:16px 4px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
 .sl-ltable{width:100%;table-layout:fixed;border-collapse:collapse;font-size:var(--fs-body);color:var(--ink)}
-.sl-ltable col.w-sec{width:15%}.sl-ltable col.w-resp{width:12%}.sl-ltable col.w-res{width:112px}.sl-ltable col.w-m{width:118px}.sl-ltable col.w-dt{width:120px}.sl-ltable col.w-act{width:96px}
+.sl-ltable col.w-sec{width:11%}.sl-ltable col.w-resp{width:13%}.sl-ltable col.w-res{width:128px}.sl-ltable col.w-m{width:112px}.sl-ltable col.w-dt{width:120px}.sl-ltable col.w-act{width:104px}
 /* the company's whole name (owner: every company of a joint quotation listed): a long one takes a second line
    rather than being cut; below 1400px the หมวด, ผู้รับผิดชอบ and date columns give the names room */
 .sl-ltable .sl-nm-b{white-space:normal}
-@media (max-width:1400px){.sl-ltable col.w-sec{width:12%}.sl-ltable col.w-resp{width:10%}.sl-ltable col.w-dt{width:104px}}
+@media (max-width:1400px){.sl-ltable col.w-sec{width:10%}.sl-ltable col.w-resp{width:11%}.sl-ltable col.w-dt{width:112px}}
+@container sl-list (max-width:1100px){.sl-ltable col.w-sec{width:88px}.sl-ltable col.w-resp{width:104px}.sl-ltable col.w-res{width:108px}.sl-ltable col.w-m{width:104px}.sl-ltable col.w-act{width:100px}}
 .sl-ltable th{height:44px;font-size:var(--fs-meta);font-weight:400;color:var(--muted);text-align:left;border-bottom:2px solid var(--ink);padding:0 8px}
-.sl-ltable td{padding:10px 8px;border-bottom:1px solid var(--divider);vertical-align:baseline;overflow:hidden;text-overflow:ellipsis}
+.sl-ltable td{padding:12px 8px;border-bottom:1px solid var(--line);vertical-align:baseline;overflow:hidden;text-overflow:ellipsis}
 .sl-ltable tr:last-child td{border-bottom:0}
 .sl-ltable .r{text-align:right}
+/* (the days stand apart from the sums, which end where they begin) */
+.sl-ltable :is(td,th):nth-child(7){padding-left:20px}
 .sl-ltable tbody tr{transition:background-color .12s}
 @media (hover:hover){.sl-ltable tbody tr:hover{background:var(--tint)}}
 .sl-ltable tbody tr>*{--hv:var(--hv2)}
+.sl-cycle{font-size:var(--fs-sec)}
 .sl-reopen{font-size:var(--fs-sec);opacity:0}
 .sl-ltable tr:hover .sl-reopen,.sl-reopen:focus-visible{opacity:1}
 @media (hover:none){.sl-reopen{opacity:1}}
 @media (max-width:760px){.sl-list{padding:4px 10px 8px}}
 /* ปิดงาน in a narrow list (a phone, a tablet, a narrow window: below 860px the table's name column would be too
-   narrow to read, mockups m6 / m6b): each row two lines, the company's whole name over its result, the Forecast
-   at the right; no column heads, no หมวด / ผู้รับผิดชอบ / Actual / date. Reopening is in the row's panel (the
-   reopen cell goes). The joint quotation's band and companies: joint.css. */
+   narrow to read, mockups m6 / m6b): no column heads, no หมวด / ผู้รับผิดชอบ / Actual / date; the name and the line under it
+   at the left, the Forecast and how it ended at the right, as wide as the longest of them. Reopening is in the row's panel
+   (the reopen cell goes). A joint quotation's payer and companies: joint.css. */
 @container sl-list (max-width:860px){
   .sl-ltable .c-opt{display:none}
   .sl-ltable,.sl-ltable tbody{display:block;width:100%}
   .sl-ltable colgroup,.sl-ltable thead{display:none}
-  .sl-ltable tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n f" "r f";column-gap:12px;row-gap:4px;align-items:start;padding:12px 2px;border-bottom:1px solid var(--divider)}
+  .sl-ltable tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;grid-template-areas:"n f" "n r";column-gap:12px;row-gap:4px;align-items:baseline;padding:14px 2px;border-bottom:1px solid var(--line)}
   .sl-ltable tbody tr:last-child{border-bottom:0}
   .sl-ltable tbody tr>td{display:block;padding:0;border:0;height:auto;min-width:0}
   .sl-ltable tbody tr>td:last-child{display:none}
   .sl-ltable tbody tr>td:first-child{grid-area:n}
-  .sl-ltable tbody tr>td:nth-child(4){grid-area:r}
-  .sl-ltable tbody tr>td:nth-child(5){grid-area:f}
+  .sl-ltable tbody tr>td:nth-child(4){grid-area:r;align-self:start;justify-self:end;text-align:right}
+  .sl-ltable tbody tr>td:nth-child(5){grid-area:f;justify-self:end}
   .sl-ltable tbody .sl-nm-b{display:block;max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:left}
 }
+/* One case, its companies on a line (owner, 29 Dec 2569: "ทำให้เป็นเหมือนเส้นข้างหน้าให้รู้หน่อย…ว่านี้คือเคสรวมกัน"): each company's
+   place draws the part from the row above down to its name, and on to the next company; the last one ends it. `--tie-x` where
+   the line stands, `--tie-y` the middle of the name's first line, `--tie-w` how far it reaches to the name. */
+.tie{--tie-x:14px;--tie-y:17px;--tie-w:17px;position:relative}
+.tie::before{content:'';pointer-events:none;position:absolute;left:var(--tie-x);top:0;width:var(--tie-w);height:var(--tie-y);border:solid var(--tie);border-width:0 0 1.5px 1.5px}
+.tie:not(.end)::after{content:'';pointer-events:none;position:absolute;left:var(--tie-x);top:var(--tie-y);bottom:0;border-left:1.5px solid var(--tie)}
+/* (`on`: straight down, where no company stands) */
+.tie.on::before{height:100%;border-width:0 0 0 1.5px}
+.tie.on::after{display:none}
 /* the history search sits alone in the page's column: its own size, not the toolbar's flex basis */
 .sl-log-q{flex:none;align-self:flex-start;width:100%;max-width:360px;margin-left:0}
 .sl-log-day h3{margin:10px 0 4px;font-size:var(--fs-sec);font-weight:500;color:var(--ink-2)}

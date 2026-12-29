@@ -3,7 +3,6 @@
  * 24, 28, 40), weights 400 and 500 (design.guard.test.ts). */
 
 .sl-kept{display:block;margin-top:2px}
-.sl-cycle{margin-left:12px;font-size:var(--fs-sec)}
 
 /* closing a job (components/CloseJob.tsx): how it stands, then being reminded of its next one, or Waiting in its place */
 .cl{display:contents}

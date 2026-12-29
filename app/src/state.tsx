@@ -80,6 +80,8 @@ export interface UIState {
   /** Deals whose stages are open under their row; deals whose done stages are unfolded ("แสดง"); the
    *  one stage editor open in the table. This browser only, never synced. */
   slOpen: Record<string, 1>; slShowAll: Record<string, 1>;
+  /** The joint cases folded among the closed jobs: "what is searched for|its header's id", so a new search shows what it finds in them. */
+  slCaseFold: Record<string, 1>;
   /** The editor open in the table / phone card: a stage's date and note, or (`act`) a new contact record at that stage. */
   slEdit: { id: string; stage: string; act?: 1 } | null;
   /** The one message at the bottom of the screen (saved, "ปิดงานเลยไหม?", moved to ปิดงาน). */
@@ -176,7 +178,7 @@ const initial = (): UIState => {
     calM: '', calDay: '', plFeed: 'all', plStage: '', plOwner: '', perDay: 5, picked: {}, plLim: 60, plCust: '',
     plColor: s.plColor === 'type' ? 'type' : 'cust', plOnlyT: '', plTypes: [],
     ddF: 'pending', ddPage: 0,
-    mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slWait: '', slWaitKind: '', slWaitAt: '', slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
+    mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slWait: '', slWaitKind: '', slWaitAt: '', slCollapsed: {}, slOpen: {}, slShowAll: {}, slCaseFold: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
     slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slOwedM: '', slOwedTab: '', slOwedJob: '', slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
     person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', updAt: '', hideRelogin: false,

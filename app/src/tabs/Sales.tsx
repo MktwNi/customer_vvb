@@ -1049,7 +1049,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
                             <DealRows key={r.d.id} d={r.d} open={!!ui.slOpen[r.d.id]} />
                           ) : (
                             <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={attr} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
-                              {!jqFold[r.g.head.id] && r.shown.map((d) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm />)}
+                              {!jqFold[r.g.head.id] && r.shown.map((d, i) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm={i < r.shown.length - 1 ? 'tie' : 'tie end'} />)}
                             </JointBand>
                           ),
                         )}
@@ -1094,28 +1094,32 @@ function ForDeal({ d, children }: { d: Deal; children: ReactNode }) {
   return <TkCtx.Provider value={ro === tk.ro ? tk : { ...tk, ro }}>{children}</TkCtx.Provider>;
 }
 
-function DealRows(p: { d: Deal; open: boolean; jm?: boolean }) {
+/** `jm`: a company of a joint quotation, on the line from its payer's name (index.css .tie); "tie end": the last of them. */
+type OnTie = 'tie' | 'tie end';
+function DealRows(p: { d: Deal; open: boolean; jm?: OnTie }) {
   return (
     <ForDeal d={p.d}>
       <DealRowsIn {...p} />
     </ForDeal>
   );
 }
-function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: boolean }) {
+function DealRowsIn({ d, open, jm }: { d: Deal; open: boolean; jm?: OnTie }) {
   const { S, today } = useTk();
   // (the deal's steps, worked out once for the row and everything in it: dealSteps)
   const t = dealSteps(S, d, today);
+  // (opened, it stands in a frame of its own: the line runs down to it, and on from it to the next company)
+  const gap = (tie: boolean) => open && <tr className="sl-gap" aria-hidden="true"><td colSpan={10} className={tie ? 'tie on' : undefined} /></tr>;
   return (
     <>
-      {open && <tr className="sl-gap" aria-hidden="true"><td colSpan={10} /></tr>}
+      {gap(!!jm)}
       <DealRow d={d} open={open} t={t} jm={jm} />
       {open && <OpenJob d={d} t={t} />}
-      {open && <tr className="sl-gap" aria-hidden="true"><td colSpan={10} /></tr>}
+      {gap(jm === 'tie')}
     </>
   );
 }
 
-function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?: boolean }) {
+function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?: OnTie }) {
   const tk = useTk();
   const { e, S, today } = tk;
   const c = d.gid != null ? e.company(d.gid) : undefined;
@@ -1138,7 +1142,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
           <Chevron />
         </button>
       </td>
-      <th scope="row" className="k-name">
+      <th scope="row" className={'k-name' + (jm && !open ? ' ' + jm : '')}>
         <span className="sl-nmw">
           <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={26} />
           {/* one line (ตารางแบบ A, owner, Dec 2569): the name, then its tags; the services have a column of their
@@ -1712,6 +1716,11 @@ function cardWhen({ S, today, date }: ReturnType<typeof useTk>, d: Deal, lc: str
 
 // ------------------------------------------------------------------ closed + log
 
+/** An amount among the closed jobs: how it came about is its tip. The row says so only when its document has another one, or when it is counted twice. */
+const ClosedFig = ({ n, v }: { n: number | null; v: FigView }) => (
+  <span className="sl-mn" title={v.title || undefined}><b className={n == null ? 'none' : ''}>{n == null ? '—' : fmtMoney(n)}</b>{v.kind === 'warn' && <FigSub v={v} />}</span>
+);
+
 /** Closed jobs of the year, with the same filters as the table (shown here too, so what is counted is what is listed). */
 function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: SalesFilter; deals: Deal[]; facets: Deal[]; total: number; today: string }) {
   const { engine: e, ui, set } = useApp();
@@ -1730,6 +1739,13 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // companies won and closed, each once (workTally; the tab's counter, สรุปผู้บริหาร and the export count it so)
   const t = e.workTally(deals, { attr });
   const which = !on ? '' : date ? `ตามตัวกรอง | ${dateWords(date.f, date.r).field} ${dateWords(date.f, date.r).op} ${rangeTh(date.r)}` : 'ตามตัวกรอง';
+  // a joint case's companies are listed until its row folds them away; a new search lists them again, or what it found
+  // among them would not be in sight
+  const caseKey = (hid: string) => `${F.q || ''}|${hid}`;
+  const foldCase = (hid: string) => set((s) => {
+    const { [caseKey(hid)]: was, ...rest } = s.slCaseFold;
+    return { slCaseFold: was ? rest : { ...rest, [caseKey(hid)]: 1 } };
+  });
   // reopening a joint quotation is the whole group's: refused (said why) when the account may not edit one of its rows
   const reopen = (hid: string) => {
     const why = e.jointCloseBlock(hid, 'reopen');
@@ -1760,17 +1776,17 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
             </thead>
             <tbody>
               {flat.map((row) => {
-                if (row.k === 'band') return <JointClosedRows key={'jq' + row.g.head.id} b={row} attr={attr} onReopen={e.canDeal('edit.deal', row.g.head) ? () => reopen(row.g.head.id) : undefined} />;
+                if (row.k === 'band') return <JointClosedRows key={'jq' + row.g.head.id} b={row} attr={attr} folded={!!ui.slCaseFold[caseKey(row.g.head.id)]} onFold={() => foldCase(row.g.head.id)} onReopen={e.canDeal('edit.deal', row.g.head) ? () => reopen(row.g.head.id) : undefined} />;
                 const d = row.d;
                 const m = dealMoney(S, d), r = dealResult(S, d);
                 return (
                   <tr key={d.id}>
-                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
+                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
                     <td className="c-opt" title={ownersTitle(e, d) || undefined}><OwnerNames d={d} none="—" /></td>
                     <td>{r === 'YES' || r === 'NO' ? <StWord st={r === 'YES' ? 'won' : 'lost'}>{r === 'YES' ? ST_WORD.won : ST_WORD.lost}</StWord> : <span className="t-sec">ไม่ระบุผล</span>}</td>
-                    <td className="r"><span className="sl-mn"><b className={m.forecast == null ? 'none' : ''}>{m.forecast == null ? '—' : fmtMoney(m.forecast)}</b><FigSub v={fcFig(S, d)} /></span></td>
-                    <td className="r c-opt"><span className="sl-mn"><b className={m.actual == null ? 'none' : ''}>{m.actual == null ? '—' : fmtMoney(m.actual)}</b><FigSub v={acFig(S, d)} /></span></td>
+                    <td className="r"><ClosedFig n={m.forecast} v={fcFig(S, d)} /></td>
+                    <td className="r c-opt"><ClosedFig n={m.actual} v={acFig(S, d)} /></td>
                     <td className="c-opt t-sec">
                       {d.closedDate ? isoTh(d.closedDate) : '—'}
                       {extra && (() => {
@@ -1779,11 +1795,12 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                       })()}
                     </td>
                     <td className="r">
-                      {e.canDeal('edit.deal', d) && <button type="button" className="lnk sl-reopen" onClick={() => e.updateDeal(d.id, { jobStatus: 'open' })}>เปิดงานอีกครั้ง</button>}
-                      {/* as เปิดงานอีกครั้ง beside it: an account that may not edit the job sees no link (its reason is in the panel) */}
+                      {/* the link that is always there first, on the row's first line; an account that may not edit the job
+                          sees neither (its reason is in the panel) */}
                       {jointRole(S, d) === 'plain' && e.canDeal('edit.deal', d) && (
                         <button type="button" className="lnk sl-cycle" title="เปิดงานใหม่ของบริษัทนี้สำหรับปีที่เลือก" onClick={() => set({ cycleDlg: d.id })}>{CYCLE_LABEL}</button>
                       )}
+                      {e.canDeal('edit.deal', d) && <button type="button" className="lnk sl-reopen" onClick={() => e.updateDeal(d.id, { jobStatus: 'open' })}>เปิดงานอีกครั้ง</button>}
                     </td>
                   </tr>
                 );

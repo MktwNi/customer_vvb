@@ -105,10 +105,13 @@ describe('a joint quotation', () => {
     const table = line(show(() => <Sales />, { slView: 'table' }), 'jq-sub'), closed = line(show(() => <Sales />, { slView: 'closed' }, { sales: tracker(true) }), 'jq-sub');
     at.phone = true;
     const card = line(show(() => <Sales />, { slView: 'table' }), 'jm-s');
-    for (const x of [table, closed, card]) {
+    for (const x of [table, card]) {
       expect(x).toMatch(/^class="j[mq]-s(ub)?"[^>]*><span class="bits">/);
       expect(words('<i ' + x)).toMatch(/^ใบเสนอราคาร่วม \| CFP \| 2 บริษัท \| สมชาย \+1( \||$| )/);
     }
+    // (among the closed jobs the companies are counted first, and the people have a column of their own: below)
+    expect(closed).toMatch(/^class="jq-sub"[^>]*><span class="bits">/);
+    expect(words('<i ' + closed.split('</td>')[0])).toBe('ใบเสนอราคาร่วม 2 บริษัท | CFP');
   });
   it('among the closed jobs', () => {
     const h = show(() => <Sales />, { slView: 'closed' }, { sales: tracker(true) });
