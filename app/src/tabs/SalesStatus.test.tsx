@@ -123,6 +123,15 @@ const rowOf = (h: string, id: string) => new RegExp(`<tr class="sl-row[^>]*data-
 const status = (h: string, id: string) => /<td class="k-st">([\s\S]*?)<\/td>/.exec(rowOf(h, id))?.[1] || '';
 const pick = (st: CustSt) => ({ slF: { st } }) as Partial<UIState>;
 
+describe('the card Forecast รวม', () => {
+  /** Its small lines: the phrases that go to the next line whole. */
+  const small = (h: string) => [.../<div class="kpi hero">[\s\S]*?<\/div>/.exec(h)![0].matchAll(/<span class="bz-ph">([\s\S]*?)<\/span>/g)].map((m) => words(m[1]));
+  it('says what is Waiting apart, each phrase whole where a line has to break', () => {
+    expect(small(page(tracker(EVERY)))).toEqual(['งานเปิด 1,500', 'ปิดแล้ว 0', 'Waiting อีก 7,000', 'แยกไว้ ไม่รวม']);
+    expect(small(page(tracker({ a: { p: fc(100) } })))).toEqual(['งานเปิด 100', 'ปิดแล้ว 0']);
+  });
+});
+
 describe('the boxes over the table', () => {
   it('count every status and its Forecast, the two that stand apart in a card of their own', () => {
     expect(boxes(page(tracker(EVERY)))).toEqual({

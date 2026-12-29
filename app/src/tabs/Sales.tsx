@@ -11,6 +11,7 @@ import { BASIS_TH, acFig, actualSource, callWhy, callWord, fcFig, liveCount, mon
 import { rangeTh, resolveDate, type DateBasis } from '../lib/dateRange';
 import { pageOk, useMedia } from '../components/Sidebar';
 import { Kpi, Notice, PageHead, Status } from '../components/ui';
+import { Bits } from '../components/Bits';
 import { CoAvatar } from '../components/CoAvatar';
 import { Icon } from '../components/icons';
 import { Modal } from '../components/Dialog';
@@ -583,7 +584,10 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
   const owed = date?.basis === 'due' ? owedIn(S, all, date.r, today, attr) : null;
   return (
     <div className="kpis sl-kpis">
-      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<><span>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(st.forecast - fcOpen)}</b></span>{apart.fc > 0 && <span className="sl-kpi-apart">{ST_WORD.wait} อีก <b>{m(apart.fc)}</b> แยกไว้ ไม่รวม</span>}</>} />
+      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<>
+        <Bits><span className="bz-ph">งานเปิด <b>{m(fcOpen)}</b></span><span className="bz-ph">ปิดแล้ว <b>{m(st.forecast - fcOpen)}</b></span></Bits>
+        {apart.fc > 0 && <span className="sl-kpi-apart"><span className="bz-ph">{ST_WORD.wait} อีก <b>{m(apart.fc)}</b></span> <span className="bz-ph">แยกไว้ ไม่รวม</span></span>}
+      </>} />
       <Kpi
         label="Actual รวม"
         value={m(st.actual)}
