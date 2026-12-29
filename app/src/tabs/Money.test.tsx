@@ -152,9 +152,10 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
     expect(job(h)).toBe('ลูกค้า Company A หมวด Partner ผู้รับผิดชอบ ทดสอบ งวด 1/4 50,000 8 ธ.ค. 2569 รับแล้ว งวด 2/4 50,000 25 ธ.ค. 2569 เลยกำหนด 4 วัน งวด 3/4 40,000 29 ม.ค. 2570 อีก 31 วัน งวด 4/4 10,000 ยังไม่กำหนดวันรับ กำหนดวันครบกำหนด ยอดทั้งหมด 150,000 รับแล้ว 50,000 ค้างรับทั้งงาน 100,000 เปิดงาน');
     expect(panel(h)).toMatch(/class="owp-p"[^>]*><i style="width:33.333%"/);
   });
-  it('a name with a word its column would cut in two has a line of its own, a long one in smaller letters too', () => {
+  it('a name too long for its column shares its line with the number alone, a longer one in smaller letters too', () => {
     const cls = (client: string) => /<dl class="([^"]*)"/.exec(panel(page(tracker({ a: due('2026-12-20', 1000, { client }) }))))![1];
-    expect(['บริษัท ตัวอย่าง เอ จำกัด', 'ตัวอย่าง เอ็นไวรอนเมนทัล', 'มหาวิทยาลัยตัวอย่าง วิทยาเขตตัวอย่าง'].map(cls)).toEqual(['owp-w', 'owp-w own', 'owp-w own long']);
+    // (as one sees it: the vowels and marks over and under a letter take no room of their own)
+    expect(['บริษัท ตัวอย่าง เอ จำกัด', 'ร้านเบเกอรี่เฮ้าส์', 'ตัวอย่าง เอ็นไวรอนเมนทัล', 'มหาวิทยาลัยตัวอย่าง วิทยาเขตตัวอย่าง'].map(cls)).toEqual(['owp-w', 'owp-w', 'owp-w own', 'owp-w own long']);
   });
   it('one that owes all of it here says no more than that; money that came in without a day says so', () => {
     expect(job(page(tracker({ a: SOON })))).toContain('ยอดทั้งหมด 100,000 รับแล้ว 50,000 ค้างรับ 50,000 เปิดงาน');
@@ -167,13 +168,17 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
     expect(act({ p: { forecast: 80000 } })).toEqual(['ตั้งแผนชำระ', 'เปิดงาน']);
     expect(act(SOON, READS)).toEqual(['เปิดงาน']);
   });
-  it('the quotation: its number, of its file or typed, and the file to open for whoever may', () => {
+  // (owner, 29 Dec 2569, of the number: "สลับอันนี้ไปไว้ด้านซ้ายได้มั้ยครับ เอาชื่อองค์กรไว้ข้างหลัง")
+  it('the quotation: its number first and the customer after it, of its file or typed, and the file to open for whoever may', () => {
     const s = tracker({ a: SOON });
     s.steps['a/QUOTATION'] = { d: '2026-11-01', n: 'QT2026000001 ส่งแล้ว' };
-    expect(job(page(s))).toContain('Company A ใบเสนอราคา QT2026000001 หมวด Partner');
+    expect(job(page(s))).toMatch(/^ใบเสนอราคา QT2026000001 ลูกค้า Company A หมวด Partner ผู้รับผิดชอบ ทดสอบ งวด/);
+    expect(panel(page(s))).toContain('<dl class="owp-w qt">');
+    expect(job(page(s, {}, true))).toBe('');
+    expect(job(page(s, { slOwedJob: 'a' }, true))).toMatch(/^QT2026000001 \| หมวด Partner \| ผู้รับผิดชอบ ทดสอบ งวด/);
     expect(buttons(panel(page(s)))).not.toContain('เปิดไฟล์ใบเสนอราคา');
     s.docs['a/q1'] = { id: 'q1', deal: 'a', kind: 'quotation', name: 'q.pdf', mime: 'application/pdf', size: 1, fileId: '', docNo: 'QT2026000002', docDate: '2026-11-02', amount: 100000, target: 'forecast', detected: 100000, basis: 'total', stage: 'QUOTATION', at: AT, by: 'x' } as unknown as DealDoc;
-    expect(job(page(s))).toContain('ใบเสนอราคา QT2026000002');
+    expect(job(page(s))).toMatch(/^ใบเสนอราคา QT2026000002 ลูกค้า Company A /);
     expect(buttons(panel(page(s, {}, false, READS))).slice(-2)).toEqual(['เปิดไฟล์ใบเสนอราคา', 'เปิดงาน']);
     expect(buttons(panel(page(s, {}, false, READS.filter((k) => k !== 'docs.open'))))).not.toContain('เปิดไฟล์ใบเสนอราคา');
   });
