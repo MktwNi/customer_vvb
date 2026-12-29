@@ -20,7 +20,7 @@ import {
   attachStage, cashLines, closeReady, dealMoney, dealSteps, docsOf, dupCounted, overdueDays, owedNoPlan, payDone, payState, planOf, receivables, stepCode, stepOf,
   type Deal,
 } from './sales';
-import { acFig, closeConfirm, closingView, fcFig, statusView } from './salesUi';
+import { acFig, closeSays, closingView, fcFig, statusView } from './salesUi';
 import { trackWords } from '../components/StageTrack';
 import { teamSteps } from './steps';
 import { attachPlan, panelEntry, receiveNow, recvOverText, recvPlan, recvToast, recvUndoText, undoReceive, type AttachChoice, type AttachEntry } from './attachPlan';
@@ -403,7 +403,7 @@ describe('review of batch 7: one rule for what is owed, one tap on the rest, a d
     const cv = closingView(e.sales, deal(e, id), TODAY);
     expect(cv).toMatchObject({ state: 'dup', ready: false, hint: 'รอแก้ยอดนับซ้ำ', progress: null, lead: 'ได้งานแล้ว | ใบเสร็จ INV2026090004 นับซ้ำ 2 ครั้ง' });
     expect(cv.text).toBe('ได้งานแล้ว | ใบเสร็จ INV2026090004 นับซ้ำ 2 ครั้ง ให้นับครั้งเดียวก่อน แล้วระบบจะชวนให้ปิดงาน');
-    expect(closeConfirm(e.sales, deal(e, id), TODAY, 'ห้าขั้น')).toContain('ยอดนับซ้ำ');
+    expect(closeSays(e.sales, deal(e, id), TODAY, 'ห้าขั้น')).toContain('ยอดนับซ้ำ');
     // (not a job to call either: its money is in, only counted twice)
     expect(overdueDays(e.sales, deal(e, id), TODAY)).toBeNull();
     expect(payDone(e.sales, deal(e, id), TODAY)).toBe(true);

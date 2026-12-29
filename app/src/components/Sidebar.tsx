@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useApp, useEngineVersion, type Tab } from '../state';
 import { fmtN, isoTh, todayISO } from '../lib/format';
 import { Icon, type IconName } from './icons';
-import { overdueDays } from '../lib/sales';
+import { toCallN } from '../lib/waitList';
 import mark from '../assets/gcc-mark.png';
 import { useSlide } from './useSlide';
 import { RoleChip } from './Login';
@@ -161,14 +161,10 @@ export function Sidebar({ open, docked, mobile, onClose, sys = 'sales' }: { open
   const role = e.role();
   const s = e.session;
 
-  // the Sales Tracker's overdue follow-ups (red), and for whoever approves them the permission requests
+  // the Sales Tracker's customers to contact now (red), and for whoever approves them the permission requests
   // waiting (brand ink: information, not something late)
   const badges: Partial<Record<Tab, number>> = {};
-  if (ready) {
-    const today = todayISO();
-    const yearDeals = Object.values(e.sales.deals).filter((d) => d.year === ui.slYear);
-    badges.sales = yearDeals.filter((d) => overdueDays(e.sales, d, today) != null).length;
-  }
+  if (ready) badges.sales = toCallN(e.sales, ui.slYear, todayISO());
   if (s && e.can('set.users')) badges.users = s.rq || 0;
   // มีอะไรใหม่: "ใหม่" until this browser opens the newest round (lib/whatsNew.ts)
   const latest = latestNews(newsFor(SYSTEMS_ON));

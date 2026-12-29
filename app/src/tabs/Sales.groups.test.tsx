@@ -10,7 +10,6 @@ import { AppProvider, type UIState } from '../state';
 import { Sales } from './Sales';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
-import { STATUS_KEY, markRec } from '../lib/custStatus';
 import { emptySales, newDeal, setMoneyHidden, type Deal, type SalesState } from '../lib/sales';
 import type { CapId, CapSet } from '../lib/caps';
 import type { Session } from '../lib/teamSync';
@@ -38,7 +37,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Two หมวด and one customer who waits. */
+/** Two หมวด and one customer who said no. */
 function engine(caps?: CapId[], set?: (s: SalesState) => void) {
   const s = emptySales();
   s.pays = {};
@@ -48,9 +47,9 @@ function engine(caps?: CapId[], set?: (s: SalesState) => void) {
   add('a', { section: 'งานแสดงสินค้า', forecast: 100, actual: 40 });
   add('b', { section: 'งานแสดงสินค้า', forecast: 200 });
   add('c', { section: 'แนะนำต่อ' });
-  add('w', { section: 'แนะนำต่อ', forecast: 4000 });
-  s.steps['w/CONTACT'] = { d: '2026-10-01', n: 'คุยแล้ว' };
-  s.steps[`w/${STATUS_KEY}`] = markRec({ st: 'wait', day: '2027-03-29', why: '' });
+  add('x', { section: 'แนะนำต่อ', forecast: 4000 });
+  s.steps['x/CONTACT'] = { d: '2026-10-01', n: 'คุยแล้ว' };
+  s.steps['x/CLOSED DEAL'] = { d: '2026-10-01', n: 'NO' };
   set?.(s);
   if (caps && !caps.includes('view.money')) {
     Object.values(s.deals).forEach((d) => Object.assign(d, { forecast: null, actual: null }));
@@ -80,7 +79,7 @@ const headOf = (c: string) => c.slice(c.indexOf('<div class="sl-sec">')).split('
 describe('a group of the table', () => {
   it('is named by its heading, with a table of its rows by the same name', () => {
     const list = cards(page());
-    expect(list.map((c) => words(/<h3 class="sl-sec-name"[^>]*>([\s\S]*?)<\/h3>/.exec(headOf(c))![1]))).toEqual(['งานแสดงสินค้า', 'แนะนำต่อ', 'Waiting']);
+    expect(list.map((c) => words(/<h3 class="sl-sec-name"[^>]*>([\s\S]*?)<\/h3>/.exec(headOf(c))![1]))).toEqual(['งานแสดงสินค้า', 'แนะนำต่อ', 'ไม่ได้งาน']);
     for (const c of list) {
       const id = /<h3 class="sl-sec-name" id="([^"]+)"/.exec(c)![1];
       expect(c.split('>')[0]).toContain(`aria-labelledby="${id}"`);
@@ -90,11 +89,11 @@ describe('a group of the table', () => {
       expect(/<table[\s\S]*<\/table>/.exec(c)![0]).not.toContain('sl-sec-name');
     }
     expect(new Set(list.map((c) => /id="(sl-sec-[^"]+)"/.exec(c)![1])).size).toBe(3);
-    expect(list.map((c) => [...c.matchAll(/<tr class="sl-row[^>]*data-id="([^"]*)"/g)].map((m) => m[1]).join(' '))).toEqual(['a b', 'c', 'w']);
+    expect(list.map((c) => [...c.matchAll(/<tr class="sl-row[^>]*data-id="([^"]*)"/g)].map((m) => m[1]).join(' '))).toEqual(['a b', 'c', 'x']);
   });
   it('has the names of its columns for a reader; the eye reads them once, over them all', () => {
     // ("และ Actual" is there where the narrow table folds that column into this one: index.css .sl-th-ac2)
-    const NAMES = ['ขยาย', 'ลูกค้า', 'ผู้รับผิดชอบ', 'บริการ', 'ขั้นตอน | ถัดไป', 'ติดต่อล่าสุด', 'Forecast และ Actual', 'Actual', 'สถานะ', 'เพิ่มเติม'];
+    const NAMES = ['ขยาย', 'ลูกค้า', 'ผู้รับผิดชอบ', 'บริการ', 'ขั้นตอน | ถัดไป', 'ติดต่อล่าสุด', 'Forecast และ Actual', 'Actual', 'สถานะ | เอกสาร', 'เพิ่มเติม'];
     const h = page();
     for (const c of cards(h)) {
       const thead = /<thead[\s\S]*?<\/thead>/.exec(c)![0];
@@ -103,7 +102,7 @@ describe('a group of the table', () => {
       expect(c.match(/<col /g)).toHaveLength(NAMES.length);
     }
     const bar = /<div class="sl-head">([\s\S]*?)<\/div>/.exec(h)![1];
-    expect(seen(bar)).toMatch(/^ลูกค้า ย่อทุกกลุ่ม ผู้รับ ผิดชอบ บริการ ขั้นตอน \| ถัดไป ติดต่อล่าสุด Forecast .* Actual .* สถานะ$/);
+    expect(seen(bar)).toMatch(/^ลูกค้า ย่อทุกกลุ่ม ผู้รับ ผิดชอบ บริการ ขั้นตอน \| ถัดไป ติดต่อล่าสุด Forecast .* Actual .* สถานะ เอกสาร$/);
     // laid out in the columns of the tables under it, and no table of data itself
     expect(bar).toContain('role="presentation"');
     expect(bar).not.toMatch(/<th[ >]/);
@@ -111,11 +110,24 @@ describe('a group of the table', () => {
     expect(h.match(/class="sl-head"/g)).toHaveLength(1);
   });
   it('says in its head what each sum is: there is no column over it for a reader', () => {
-    const [a, b, w] = cards(page()).map(headOf);
+    const [a, b, x] = cards(page()).map(headOf);
     expect(words(a)).toBe('งานแสดงสินค้า 2 ราย Forecast 300 Actual 40 เพิ่มในหมวดนี้');
     expect(seen(a)).toBe('งานแสดงสินค้า 2 ราย 300 40 เพิ่มในหมวดนี้');
     expect(seen(b)).toBe('แนะนำต่อ 1 ราย — — เพิ่มในหมวดนี้');
-    expect(words(w)).toMatch(/ Forecast 4,000 Actual —$/);
+    expect(words(x)).toMatch(/ Forecast 4,000 Actual —$/);
+  });
+  it('has its sums in whole baht, as the boxes over the table and Forecast รวม have theirs', () => {
+    const satang = (s: SalesState) => {
+      s.deals.a.forecast = 100.45;
+      s.deals.a.actual = 40.6;
+      s.deals.b.forecast = 200.8;
+    };
+    const h = page({}, undefined, satang);
+    expect(seen(headOf(cards(h)[0]))).toBe('งานแสดงสินค้า 2 ราย 301 41 เพิ่มในหมวดนี้');
+    // (each figure they are made of stands in its row as it is)
+    expect(words(cards(h)[0])).toMatch(/100\.45[\s\S]*200\.8/);
+    at.phone = true;
+    expect(words(/<span class="sl-s-tot">([\s\S]*?)<\/span>/.exec(page({}, undefined, satang))![1])).toBe('Forecast 301');
   });
   it('is its head alone once folded', () => {
     const [a, b] = cards(page({ slCollapsed: { งานแสดงสินค้า: 1 } }));
@@ -162,7 +174,7 @@ describe('a row is plain words (owner, 29 Dec 2569: "ไม่เอาเหม
     expect(seen(after('a'))).toBe('CFO, CFP | 15 ธ.ค.');
     expect(words(after('a'))).toBe('บริการ CFO, CFP | ติดต่อล่าสุด 15 ธ.ค.');
     // no services: the day alone, no bar before it; never contacted: nothing
-    expect(seen(after('w'))).toBe('1 ต.ค.');
+    expect(seen(after('x'))).toBe('1 ต.ค.');
     expect(seen(after('b'))).toBe('');
   });
   it('on a phone no circle with a letter stands before a name, a customer\'s or a company\'s of a joint quotation', () => {
@@ -176,7 +188,7 @@ describe('a row is plain words (owner, 29 Dec 2569: "ไม่เอาเหม
     const line = (id: string) => new RegExp(`<article[^>]*data-id="${id}"[\\s\\S]*?<span class="sl-nm-s">([\\s\\S]*?)<\\/span><\\/div>`).exec(page({}, undefined, more))![1];
     expect(seen(line('a'))).toBe('CFO, CFP | ทดสอบ | ยังไม่ได้ติดต่อ');
     expect(seen(line('b'))).toBe('ทดสอบ | ยังไม่ได้ติดต่อ');
-    expect(seen(line('w'))).toMatch(/^ทดสอบ \| ติดต่อ 1 ต\.ค\./);
+    expect(seen(line('x'))).toMatch(/^ทดสอบ \| ติดต่อ 1 ต\.ค\./);
     expect(words(line('a').replaceAll('<i aria-hidden="true">|</i>', ''))).not.toContain('|');
   });
 });
@@ -185,7 +197,7 @@ describe('a group of the phone\'s list', () => {
   it('is a heading over its customers\' lines', () => {
     at.phone = true;
     const h = page(), list = h.split('<section class="sl-mgroup').slice(1).map((x) => x.split('</section>')[0]);
-    expect(list.map((c) => words(/<h3 class="sl-sec-name">([\s\S]*?)<\/h3>/.exec(c)![1]))).toEqual(['งานแสดงสินค้า', 'แนะนำต่อ', 'Waiting']);
+    expect(list.map((c) => words(/<h3 class="sl-sec-name">([\s\S]*?)<\/h3>/.exec(c)![1]))).toEqual(['งานแสดงสินค้า', 'แนะนำต่อ', 'ไม่ได้งาน']);
     expect(h).not.toContain('<table');
   });
 });

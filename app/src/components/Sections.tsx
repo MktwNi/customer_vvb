@@ -2,7 +2,7 @@ import { useApp, type Tab } from '../state';
 import { Icon, type IconName } from './icons';
 import { pageOk, TABS } from './Sidebar';
 import { fmtN, todayISO } from '../lib/format';
-import { overdueDays } from '../lib/sales';
+import { toCallN } from '../lib/waitList';
 import { SYSTEMS_ON } from '../lib/uat';
 import type { GccEngine } from '../lib/engine';
 import type { CsPage, EvPage, SysKey } from '../lib/systems';
@@ -66,9 +66,8 @@ interface BarItem { id: string; label: string; icon: IconName; on: boolean; open
  */
 export function BottomBar({ sys, menuOpen, onMenu }: { sys: SysKey; menuOpen: boolean; onMenu: () => void }) {
   const { engine: e, ui, go } = useApp();
-  // the Sales Tracker's overdue follow-ups, as on the menu
-  const today = todayISO();
-  const overdue = e.ready ? Object.values(e.sales.deals).filter((d) => d.year === ui.slYear && overdueDays(e.sales, d, today) != null).length : 0;
+  // the Sales Tracker's customers to contact now, as on the menu
+  const toCall = e.ready ? toCallN(e.sales, ui.slYear, todayISO()) : 0;
   const openSection = useOpenSection();
   const items: BarItem[] = [];
   const sec = (id: string, b = 0) => {
@@ -92,7 +91,7 @@ export function BottomBar({ sys, menuOpen, onMenu }: { sys: SysKey; menuOpen: bo
   } else if (sys === 'sales') {
     if (SYSTEMS_ON) page('home', 'หน้าแรก', 'home');
     else sec('ov');
-    sec('sales', overdue);
+    sec('sales', toCall);
     sec('cust');
     sec('plan');
   } else {

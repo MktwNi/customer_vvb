@@ -7,9 +7,9 @@
 /* ---------- the payer's line in the tracker table (a row of 10 cells, like a deal's) ---------- */
 .jq-band>*{height:60px;border-top:1px solid var(--line)}
 /* (its cells' first lines on one level: the name, the day it was sent, the sums, the status) */
-.sl-table .jq-band>*{vertical-align:baseline;padding-top:9px}
-.sl-table .jq-band>:is(.k-chev,.k-act){vertical-align:top;padding-top:6px}
-.sl-table .jq-band>.k-chev{padding-top:7px}
+.sl-table .jq-band>*{vertical-align:baseline;padding-top:4.5px}
+.sl-table .jq-band>:is(.k-chev,.k-act){vertical-align:top;padding-top:4px}
+.sl-table .jq-band>.k-chev{padding-top:6px}
 .jq-band:first-child>*,.sl-gap+.jq-band>*{border-top-color:transparent}
 .jq-band .sl-caret{margin:0 auto}
 .jq-band.folded .sl-caret svg{transform:rotate(-90deg)}
@@ -23,8 +23,6 @@
 .jq-sub{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5;max-width:100%}
 .jq-band .sl-mn small{color:var(--muted)}
 .jq-band .sl-mn small.bad{color:var(--bad)}.jq-band .sl-mn small.ok{color:var(--ok)}
-.jq-st{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-.jq-st small{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .jq-kdate{display:flex;flex-direction:column;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.45;white-space:nowrap}
 .jq-kdate small{font-size:var(--fs-meta);color:var(--muted)}
 /* its companies under it: their own rows, the names a step in (an open one stands in its own frame, its name over
@@ -168,12 +166,13 @@
 @media (max-width:520px){.jx-r{grid-template-columns:minmax(0,1fr) 96px 88px}.jx-by{padding-left:14px}}
 
 /* ---------- a phone: an entry as a job's (index.css .sl-mc), its companies listed a step in under it ---------- */
-.jm-h{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.jm-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
+.jm-ht{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 /* the payer (.co-name dense: a company's type), whole as a job's name is; its services and the quotation under it */
 .jm-nm{cursor:pointer;border:0;padding:0;background:none;line-height:1.4;text-align:left;max-width:100%;overflow-wrap:anywhere}
 .jm-s{font-size:var(--fs-sec);color:var(--ink-2)}
 .jm-money{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.jm-money .jq-st{padding-top:2px}
+.jm-money>:last-child:nth-child(odd){grid-column:1/-1}
 .jm-list{display:flex;flex-direction:column;margin-left:14px;border-top:1px solid var(--line)}
 .jm-r{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 0;font:inherit;text-align:left;color:var(--ink)}
 .jm-t{display:flex;flex-direction:column;min-width:0;line-height:1.4}

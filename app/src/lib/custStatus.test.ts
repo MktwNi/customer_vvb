@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
-import { CUST_STS, markOf, markRec, STATUS_KEY, ST_APART, ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type StMark } from './custStatus';
+import { CUST_STS, markOf, markRec, STATUS_KEY, ST_APART, ST_DESC, ST_PICKS, ST_WORD, WHY_MAX, type StMark } from './custStatus';
 import { callDue, countedFc, custResult, custStatus, emptySales, filterDeals, moneySum, newDeal, normSalesFilter, overdueDays, salesStats, statusSums, statusWord, trackerStatus, waitDays, waitOf, type Deal, type DealAct, type DealDoc, type SalesFilterIn, type SalesState } from './sales';
-import { liveCount, tableFilter } from './salesUi';
+import { liveCount, monthCounts, tableFilter, trackerFields } from './salesUi';
 import { closedTabRows, workCardRows } from './workUi';
 
 // (a day read off a time is the day in Thailand)
@@ -15,9 +15,9 @@ const doc = (id: string, dealId: string, at: string, p: Partial<DealDoc> = {}): 
 const act = (id: string, dealId: string, d: string): DealAct => ({ id, deal: dealId, type: 'call', d, t: '', note: '', stage: 'CONTACT', by: 'me', at: d + 'T03:00:00.000Z' }) as unknown as DealAct;
 
 describe('the six words', () => {
-  it('each has a word, a meaning and a mark; two stand apart; ยังไม่เริ่ม is never picked', () => {
-    expect(CUST_STS.map((k) => ST_WORD[k])).toEqual(['ยังไม่เริ่ม', 'กำลังพูดคุย', 'เสนอราคาแล้ว', 'ได้งาน', 'Waiting', 'ไม่ได้งาน']);
-    expect(CUST_STS.every((k) => ST_DESC[k] && ST_KIND[k])).toBe(true);
+  it('each has a word and a meaning; two stand apart; ยังไม่เริ่ม is never picked', () => {
+    expect(CUST_STS.map((k) => ST_WORD[k])).toEqual(['ยังไม่เริ่ม', 'กำลังคุย', 'เสนอราคา', 'ได้งาน', 'Waiting', 'ไม่ได้งาน']);
+    expect(CUST_STS.every((k) => ST_DESC[k])).toBe(true);
     expect(ST_APART).toEqual(['wait', 'lost']);
     expect(ST_PICKS).toEqual(CUST_STS.filter((k) => k !== 'new'));
   });
@@ -308,11 +308,27 @@ describe('the status as a filter', () => {
   it('is about open work: the ปิดงาน tab does not read it, the counts in the pickers do', () => {
     const s = S(), F = normSalesFilter({ year: '2569', st: 'wait' });
     expect(closedTabRows(s, F, T).map((d) => d.id).sort()).toEqual(['y', 'z']);
-    expect(liveCount(s, F, 'resp', null, 'open', T)).toBe(1);
+    expect(liveCount(s, normSalesFilter({ year: '2569', st: 'talk' }), 'resp', null, 'open', T)).toBe(1);
     expect(liveCount(s, F, 'resp', null, 'closed', T)).toBe(2);
     // สรุปผู้บริหาร has no such filter: what was worked for is not narrowed by one left over
     expect(workCardRows(s, F, T).some((d) => d.id === 'z')).toBe(true);
     expect(tableFilter(F)).toEqual({ st: 'wait' });
+  });
+});
+
+describe('the table without those Waiting', () => {
+  const S = () => state([deal('a'), deal('w', { source: ['งานแสดงสินค้า'] }), deal('v', { source: ['งานแสดงสินค้า'] })], { ['w/' + STATUS_KEY]: mark('wait', '2027-01-04') });
+  it('they have a tab of their own: neither its rows nor the counts of its filters have them', () => {
+    const s = S(), F = normSalesFilter({ year: '2569' });
+    expect(filterDeals(s, { year: '2569', job: 'open', noWait: true }, T).map((d) => d.id)).toEqual(['a', 'v']);
+    expect(liveCount(s, F, 'resp', null, 'open', T)).toBe(2);
+    expect(monthCounts(s, F, 'added', 2026, 'open', T).reduce((a, n) => a + n, 0)).toBe(2);
+    const source = trackerFields(s, F, { yearDeals: Object.values(s.deals), job: 'open', me: '', today: T }).find((f) => f.key === 'source')!;
+    expect(source.options.find((o) => o.v === 'งานแสดงสินค้า')?.n).toBe(1);
+  });
+  it('the other pages read every job of the year, as before', () => {
+    expect(filterDeals(S(), { year: '2569' }, T)).toHaveLength(3);
+    expect(liveCount(S(), normSalesFilter({ year: '2569' }), 'resp', null, '', T)).toBe(3);
   });
 });
 
@@ -321,7 +337,7 @@ describe('the one line of a job elsewhere', () => {
     const S = state([deal('a'), deal('b'), deal('c'), deal('d', { jobStatus: 'closed' })], {
       'a/QUOTATION': { d: '2026-12-21', n: '' }, ['b/' + STATUS_KEY]: mark('wait', '2027-01-04', 'รองบ'), ['c/' + STATUS_KEY]: mark('wait'), 'd/CLOSED DEAL': { d: T, n: 'YES' },
     });
-    expect(['a', 'b', 'c', 'd'].map((id) => trackerStatus(S, S.deals[id], T))).toEqual(['เสนอราคาแล้ว | ขั้นล่าสุด QUOTATION', 'Waiting | ติดต่อใหม่ 4 ม.ค. 2570', 'Waiting | ยังไม่ใส่วันติดต่อ', 'ปิดงาน | ผล YES']);
+    expect(['a', 'b', 'c', 'd'].map((id) => trackerStatus(S, S.deals[id], T))).toEqual(['เสนอราคา | ขั้นล่าสุด QUOTATION', 'Waiting | ติดต่อใหม่ 4 ม.ค. 2570', 'Waiting | ยังไม่ใส่วันติดต่อ', 'ปิดงาน | ผล YES']);
     // a day that was answered is not one to come
     S.steps['b/' + STATUS_KEY] = mark('wait', '2026-12-20');
     S.steps['b/CONTACT'] = { d: '2026-12-21', n: '' };
@@ -331,7 +347,7 @@ describe('the one line of a job elsewhere', () => {
     const S = state([deal('a'), deal('b', { jobStatus: 'closed' }), deal('c', { jobStatus: 'closed' }), deal('d', { jobStatus: 'closed' })], {
       'a/QUOTATION': { d: '2026-12-21', n: '' }, 'b/CLOSED DEAL': { d: T, n: 'YES' }, 'c/CLOSED DEAL': { d: T, n: 'no' }, 'd/CLOSED DEAL': { d: T, n: 'รอ' },
     });
-    expect(['a', 'b', 'c', 'd'].map((id) => statusWord(S, S.deals[id], T))).toEqual(['เสนอราคาแล้ว', 'ได้งาน', 'ไม่ได้งาน', 'ปิดงาน']);
+    expect(['a', 'b', 'c', 'd'].map((id) => statusWord(S, S.deals[id], T))).toEqual(['เสนอราคา', 'ได้งาน', 'ไม่ได้งาน', 'ปิดงาน']);
     expect(['a', 'b', 'c', 'd'].map((id) => custResult(S, S.deals[id], T))).toEqual(['', 'YES', 'NO', '']);
   });
 });

@@ -107,7 +107,7 @@ const pdf = (n = 'q.pdf') => new File([new Uint8Array([37, 80, 68, 70])], n, { t
 const quote = (e: GccEngine, id: string) => e.attachDoc(id, pdf(), { kind: 'quotation', amount: 1000, target: 'forecast', basis: 'total', detected: 1000, docNo: 'QT-1', docDate: '', stage: 'QUOTATION' });
 
 describe('what a pick records', () => {
-  it('กำลังพูดคุย and เสนอราคาแล้ว on a job with nothing: the step itself, dated today', () => {
+  it('กำลังคุย and เสนอราคา on a job with nothing: the step itself, dated today', () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข');
     expect(st(e, a)).toBe('new');
     // (the result and the mark, which decide a status, are always in it: "เลิกทำ" asks whether they stand as the pick left them)
@@ -115,7 +115,7 @@ describe('what a pick records', () => {
     expect([st(e, a), steps(e, a)]).toEqual(['talk', { CONTACT: { d: T, n: '' } }]);
     e.setCustStatus(b, 'quoted');
     expect([st(e, b), steps(e, b)]).toEqual(['quoted', { QUOTATION: { d: T, n: '' } }]);
-    expect(said(e, a)).toEqual(['จาก ยังไม่เริ่ม เป็น กำลังพูดคุย']);
+    expect(said(e, a)).toEqual(['จาก ยังไม่เริ่ม เป็น กำลังคุย']);
   });
   it('Waiting: the day and what it waits for, in one record; picking it again changes them', () => {
     const e = solo(), a = job(e);
@@ -127,7 +127,7 @@ describe('what a pick records', () => {
     expect(steps(e, a)[STATUS_KEY]).toEqual({ d: '2027-02-01', n: 'WAITING' });
     // the same again writes nothing
     expect(e.setCustStatus(a, 'wait', { day: '2027-02-01' })).toBeNull();
-    expect(said(e, a)).toEqual(['จาก ยังไม่เริ่ม เป็น กำลังพูดคุย', 'จาก กำลังพูดคุย เป็น Waiting | ติดต่อใหม่ 4 ม.ค. 2570 | รองบ ประมาณปีหน้า', 'Waiting | ติดต่อใหม่ 1 ก.พ. 2570']);
+    expect(said(e, a)).toEqual(['จาก ยังไม่เริ่ม เป็น กำลังคุย', 'จาก กำลังคุย เป็น Waiting | ติดต่อใหม่ 4 ม.ค. 2570 | รองบ ประมาณปีหน้า', 'Waiting | ติดต่อใหม่ 1 ก.พ. 2570']);
   });
   it('a day that is not one is not written', () => {
     const e = solo(), a = job(e);
@@ -236,7 +236,7 @@ describe('เลิกทำ', () => {
     expect(st(e, a)).toBe('talk');
     expect(e.undoCustStatus(u)).toBe(true);
     expect([st(e, a), steps(e, a)]).toEqual(['lost', before]);
-    expect(said(e, a)).toEqual(['จาก ไม่ได้งาน เป็น กำลังพูดคุย', 'เลิกทำ | กลับเป็น ไม่ได้งาน']);
+    expect(said(e, a)).toEqual(['จาก ไม่ได้งาน เป็น กำลังคุย', 'เลิกทำ | กลับเป็น ไม่ได้งาน']);
     // once
     expect(e.undoCustStatus(u)).toBe(false);
   });
@@ -359,7 +359,7 @@ describe('the CSV and the search', () => {
     const head = csv.split('\r\n')[0].split('","').map(unq);
     expect(head.slice(-4)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'ผู้ดูแลรอง', 'รออะไรอยู่']);
     e.setCustStatus(a, 'quoted');
-    expect(['สถานะ', 'ติดต่อใหม่', 'รออะไรอยู่'].map((k) => cell(e.salesCsv([e.sales.deals[a]]), k))).toEqual(['เสนอราคาแล้ว', '', '']);
+    expect(['สถานะ', 'ติดต่อใหม่', 'รออะไรอยู่'].map((k) => cell(e.salesCsv([e.sales.deals[a]]), k))).toEqual(['เสนอราคา', '', '']);
   });
   it('a job closed without an answer is ปิดงาน in both columns, with no space after it when no day was set', () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข'), c = job(e, 'ค');

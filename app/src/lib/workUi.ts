@@ -65,6 +65,11 @@ export function closedMeta(t: Pick<WorkTally, 'joint' | 'lost' | 'noResult'>, fi
 }
 /** The ปิดงาน export's menu line (its two count columns sum to these). */
 export const closedExportSub = (t: Pick<WorkTally, 'jobs' | 'worked'>) => `${fmtN(t.jobs)} งาน | ทำงานให้ ${fmtN(t.worked)} บริษัท | ตามตัวกรองของแท็บนี้`;
+/** The same line where the table is: the `n` jobs of the year its filters leave, of `total`. The file holds more than the
+ *  table shows (those who are Waiting and the closed jobs stand in tabs of their own), and says so. */
+export const tableExportSub = (n: number, total: number) => `${n < total ? `${fmtN(n)} จาก ${fmtN(total)} รายการ ตามตัวกรอง` : `ทั้งปี ${fmtN(total)} รายการ`} | รวม Waiting และงานที่ปิดแล้ว`;
+/** And of the tab Waiting: `n` customers. */
+export const waitExportSub = (n: number) => `${fmtN(n)} ราย ตามตัวกรองของแท็บนี้ | ของทุกปี`;
 
 /**
  * The closing dialog's count, under its companies: "ปิดแล้วนับเป็น 1 งาน | ทำงานให้ N บริษัท" (`worked`: the

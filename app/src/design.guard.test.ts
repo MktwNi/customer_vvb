@@ -325,6 +325,13 @@ describe('design system guard', () => {
     // a head's name on the line of its first sum, where the second stands under it
     expect(of('.sl-sec:has(.k2-ac:not(.none))')).toMatch(/align-items:baseline/);
   });
+  it('and so do those of the closed jobs; its columns stand over a dark line, as those of the table and of Waiting beside it do', () => {
+    const rules = cssRules(FILES.filter((f) => ['index.css', 'waiting.css', 'status.css'].includes(f.rel)).map((f) => noComments(f.src)).join('\n')), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.sl-ltable td')).toMatch(/vertical-align:baseline/);
+    for (const sel of ['.sl-ltable th', '.wt-r.hd']) expect(of(sel), sel).toMatch(/border-bottom:2px solid var\(--ink\)/);
+    // (the mark of a result before its word: the line is the word's)
+    expect(of('.st-w>span')).toMatch(/align-self:baseline/);
+  });
   it('an amount beside a name in a list keeps its width: on the narrowest phone the name turns over, never the figure ("43,68" over "0")', () => {
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'cash-groups.css')!.src)), own = rules.filter((r) => r.sel === '.cg-m1>.cf-amt').map((r) => r.body).join(';');
     expect(own).toMatch(/flex:none/);
@@ -351,11 +358,22 @@ describe('design system guard', () => {
     const help = readFileSync(join(SRC, 'lib/helpContent.ts'), 'utf8');
     expect(help).toMatch(/“ค้างรับรายลูกค้า” ใต้การ์ด [^']*กดชื่อลูกค้าเพื่อดูรายละเอียดด้านซ้าย/);
   });
+  it('the place pressed on the wave of Waiting has its name in the blue of a switch, as a month of Cashflow has; nothing is drawn round a place (owner, 29 Dec 2569, of the pale box there: "กรอบสีฟ้าๆข้างล่างไม่สวยเลย")', () => {
+    const css = (rel: string) => cssRules(noComments(FILES.find((f) => f.rel === rel)!.src)), rules = css('waiting.css');
+    const blue = (body = '') => /background:(linear-gradient\([^;]*\))/.exec(body)?.[1], of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.wt-s[aria-pressed=true] .nm')).toMatch(/color:#fff/);
+    expect(blue(of('.wt-s[aria-pressed=true] .nm'))).toBe(blue(css('cashflow.css').find((r) => r.sel.includes('.cf-col.pick .cf-n'))!.body));
+    // no ground and no line round a place in any state, also the two that are no month, on a phone too: what is lit is its name
+    const round = rules.filter((r) => r.sel.replace(/\([^()]*\)/g, '').split(',').some((x) => /\.wt-s(?![\w-])[^ ]*$/.test(x.trim()))).map((r) => r.body).join(';');
+    expect([...round.matchAll(/(?:^|;)(?:background|box-shadow|outline|border):([^;]*)/g)].map((m) => m[1]).filter((x) => !/^(none|0|transparent)$|Highlight/.test(x))).toEqual([]); // (forced colours show no ground: an outline there)
+    expect(of('.wt-s:not(:disabled,[aria-pressed=true]):hover .nm')).toMatch(/background:var\(--tint\)/);
+    expect(of('.wt-s:focus-visible .nm')).toMatch(/outline:2px solid/);
+  });
   it('the bar of a box that scrolls stands out from its track: 3 to 1 at least, also while it is held', () => {
     const css = (rel: string) => noComments(FILES.find((f) => f.rel === rel)!.src), line = /--line:(#[0-9A-F]{6})/i.exec(css('index.css'))![1];
     const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const boxes = ['owed.css', 'cash-cards.css', 'money.css'].flatMap((rel) => [...css(rel).matchAll(/([^{}]+)\{[^{}]*--track:([^;]+);--thumb:([^;]+);--thumb-on:([^;}]+)/g)].map(([, sel, track, ...on]) => ({ sel: sel.trim(), track: track === 'var(--line)' ? line : track, on })));
-    expect(boxes.map((b) => b.sel)).toEqual(['.owp', '.asm-l', '.cfk-us', '.mo-f']);
+    const boxes = ['owed.css', 'cash-cards.css', 'money.css', 'waiting.css'].flatMap((rel) => [...css(rel).matchAll(/([^{}]+)\{[^{}]*--track:([^;]+);--thumb:([^;]+);--thumb-on:([^;}]+)/g)].map(([, sel, track, ...on]) => ({ sel: sel.trim(), track: track === 'var(--line)' ? line : track, on })));
+    expect(boxes.map((b) => b.sel)).toEqual(['.owp', '.asm-l', '.cfk-us', '.mo-f', '.wt-list']);
     for (const b of boxes) for (const c of b.on) expect((lum(b.track) + 0.05) / (lum(c) + 0.05), `${b.sel} ${c} on ${b.track}`).toBeGreaterThanOrEqual(3);
   });
   it('on a phone each installment has room for its whole date and for how it stands ("30 เม.ย. 25…" at 390px)', () => {

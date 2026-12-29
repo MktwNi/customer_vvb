@@ -605,7 +605,7 @@ describe('links from the e-mails', () => {
   });
 });
 
-describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม)', () => {
+describe('the bell: finished jobs to be reminded of, and customers Waiting', () => {
   const kept = () => {
     const s = emptySales();
     deal(s, 'k1', 'บริษัท ก จำกัด', 'เอก', { jobStatus: 'closed', recontact: '2026-10-12' }); // today
@@ -628,7 +628,8 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
     ]);
     expect(g.n).toBe(2);
     expect(r.count).toBe(2);
-    expect(g.rows[0].sub).toBe(`งานปี 2569 | ติดต่อใหม่ ${dmTh('2026-10-02')} | หมิว`);
+    expect(g.rows[0].sub).toBe(`งานปี 2569 | เตือนต่องาน ${dmTh('2026-10-02')} | หมิว`);
+    expect(g.more).toBeUndefined();
   });
   it('a customer Waiting for its day is among them, the earliest first, with what it waits for', () => {
     const x = kept(), s = x.S;
@@ -656,6 +657,35 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
     // contacted since its day: it needs a new one, the bell is quiet
     s.steps['w1/CONTACT'] = { d: '2026-10-06', n: '' };
     expect(bellItems(x).groups.find((y) => y.kind === 'recon')!.rows.map((r) => r.key)).not.toContain('w:w1');
+  });
+  it('many of them: the five that have been due the longest, and how many more the tab Waiting holds; all of them counted', () => {
+    const x = kept(), s = x.S;
+    const put = (n: number, from: number, day: (i: number) => string) => {
+      for (let i = from; i < from + n; i++) {
+        deal(s, 'm' + i, `บริษัท ${i} จำกัด`, 'หมิว');
+        s.steps[`m${i}/${STATUS_KEY}`] = markRec({ st: 'wait', day: day(i), why: '' });
+      }
+    };
+    put(3, 0, () => '2026-10-14'); // with the three of kept(): six, all shown
+    const g = () => bellItems(x).groups.find((y) => y.kind === 'recon')!;
+    expect([g().rows.length, g().more]).toEqual([6, undefined]);
+    put(1500, 100, () => '2026-10-01');
+    expect(g().rows).toHaveLength(5);
+    expect(g().rows.every((r) => r.right.text === 'เลยกำหนด 11 วัน')).toBe(true);
+    // (as many as the link shows: of those due, not those of the coming week)
+    expect(g().more).toEqual({ n: 1497, day: '2026-10-01' });
+    expect(g().n).toBe(1502);
+    expect(bellItems(x).count).toBe(1502);
+  });
+  it('few due and many in the coming week: the rest of the week, at the day of the first one left out', () => {
+    const x = kept(), s = x.S;
+    for (let i = 0; i < 30; i++) {
+      deal(s, 'm' + i, `บริษัท ${i} จำกัด`, 'หมิว');
+      s.steps[`m${i}/${STATUS_KEY}`] = markRec({ st: 'wait', day: i < 3 ? '2026-10-13' : '2026-10-16', why: '' });
+    }
+    const g = bellItems(x).groups.find((y) => y.kind === 'recon')!;
+    expect([g.rows.map((r) => r.count), g.n]).toEqual([[true, true, false, false, false], 2]);
+    expect(g.more).toEqual({ n: 28, day: '2026-10-16' });
   });
   it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
     expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);

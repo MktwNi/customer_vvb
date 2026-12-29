@@ -1,4 +1,10 @@
 import { useEffect, useRef, type HTMLAttributes } from 'react';
+import { lessMotion } from './motion';
+
+/** How far the page goes for a turn of the wheel `by` over a box of which `under` px stand under the end of the window, the
+ *  page having `left` to go: a low window shows a few of the box's rows, and they would run by there with the rest of it out of
+ *  sight. 0: the turn is the box's own (upwards the browser hands it on by itself, at the box's top). */
+export const pageTurn = (by: number, under: number, left: number) => (by > 0 && under > 1 ? Math.min(by, Math.max(0, left)) : 0);
 
 /** Where a box that scrolls stands: something to scroll to, some of it above, some below; and the bar for it in % of its track.
  *  (In a card still closed it has no height, and a finger can pull it past either end) */
@@ -12,9 +18,10 @@ export function barOf(top: number, all: number, seen: number) {
  * draws of it (owed.css .scr): `data-long` with something to scroll to, `data-past` and `data-more` while some of it is above
  * or below; and for a touch screen, whose own bar is there only while a finger moves it, how long that bar is and where.
  * `cls`: of the box, which gives it its place, its colours and its rows; `still`: no line of it is a button, so that the keyboard
- * needs the box itself to scroll it.
+ * needs the box itself to scroll it; `pageFirst`: the wheel over it brings all of the box in sight before it moves its rows
+ * (pageTurn).
  */
-export function Scroller({ cls, still, children, ...p }: HTMLAttributes<HTMLDivElement> & { cls: string; still?: boolean }) {
+export function Scroller({ cls, still, pageFirst, children, ...p }: HTMLAttributes<HTMLDivElement> & { cls: string; still?: boolean; pageFirst?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!, out = el.parentElement!;
@@ -31,6 +38,23 @@ export function Scroller({ cls, still, children, ...p }: HTMLAttributes<HTMLDivE
     el.addEventListener('scroll', say, { passive: true });
     return () => (ro.disconnect(), el.removeEventListener('scroll', say));
   }, []);
+  useEffect(() => {
+    const el = box.current!, page = pageFirst && el.closest<HTMLElement>('#scroller');
+    if (!page) return;
+    let to = 0, last = 0;
+    const turn = (ev: WheelEvent) => {
+      const by = ev.deltaMode ? ev.deltaY * 20 : ev.deltaY, at = page.scrollTop, left = page.scrollHeight - page.clientHeight - at;
+      if (ev.ctrlKey || !pageTurn(by, el.getBoundingClientRect().bottom - page.getBoundingClientRect().bottom, left)) return;
+      ev.preventDefault();
+      // (a mouse's wheel turns by whole notches: they add up while the page is still gliding to the one before)
+      if (ev.timeStamp - last > 200) to = at;
+      last = ev.timeStamp;
+      to = Math.min(Math.max(to, at) + by, at + left);
+      page.scrollTo({ top: to, behavior: by > 60 && !lessMotion() ? 'smooth' : 'instant' });
+    };
+    el.addEventListener('wheel', turn, { passive: false });
+    return () => el.removeEventListener('wheel', turn);
+  }, [pageFirst]);
   const { 'aria-label': name, ...rest } = p, own = still ? { tabIndex: 0, role: 'group', 'aria-label': name } : {};
   return <div className={'scr ' + cls}><div className="scr-x" ref={box} {...own}><div {...(still ? rest : p)}>{children}</div></div><i className="scr-bar" aria-hidden="true" /></div>;
 }

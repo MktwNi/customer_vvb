@@ -44,7 +44,7 @@ describe('a job kept for a follow-up on หน้าแรก', () => {
       ['ติดต่อใหม่', 'บริษัท ข จำกัด', 'j2'],
       ['10:00', 'บริษัท x', ''],
     ]);
-    expect(items[1].sub).toBe('งานปี 2568 | ปิดแต่เก็บไว้ติดตาม');
+    expect(items[1].sub).toBe('งานปี 2568 | เตือนต่องาน');
   });
   it('a customer Waiting for that day is listed the same way, with what it waits for', () => {
     const kept = [{ id: 'j1', name: 'บริษัท ก จำกัด', year: '2569', date: '2027-01-05', wait: true, why: 'รองบปีหน้า' }, { id: 'j2', name: 'บริษัท ข จำกัด', year: '2569', date: '2027-01-05', wait: true, why: '' }];
@@ -52,5 +52,16 @@ describe('a job kept for a follow-up on หน้าแรก', () => {
       ['ติดต่อใหม่', 'บริษัท ก จำกัด', 'งานปี 2569 | Waiting | รองบปีหน้า', 'j1'],
       ['ติดต่อใหม่', 'บริษัท ข จำกัด', 'งานปี 2569 | Waiting', 'j2'],
     ]);
+  });
+  it('more than three of a day are one line, how many of each, which opens the tab Waiting instead of a job', () => {
+    const some = (n: number) => Array.from({ length: n }, (_, i) => ({ id: 'j' + i, name: `บริษัท ${i} จำกัด`, year: '2569', date: '2027-01-05', ...(i > 1 ? { wait: true, why: '' } : {}) }));
+    const app = T('x', '2027-01-05', '10:00');
+    expect(dayItems('2027-01-05', [app], [], who, kind, some(3)).map((x) => x.tm)).toEqual(['ติดต่อใหม่', 'ติดต่อใหม่', 'ติดต่อใหม่', '10:00']);
+    const items = dayItems('2027-01-05', [app], [], who, kind, some(1250));
+    expect(items.map((x) => [x.tm, x.t, x.sub, x.deal, !!x.wait])).toEqual([
+      ['ติดต่อใหม่', 'ลูกค้า 1,250 ราย', 'Waiting 1,248 | เตือนต่องาน 2', undefined, true],
+      ['10:00', 'บริษัท x', 'โทร', undefined, false],
+    ]);
+    expect(dayItems('2027-01-05', [], [], who, kind, some(9).slice(2))[0].sub).toBe('Waiting');
   });
 });

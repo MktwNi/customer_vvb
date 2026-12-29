@@ -549,10 +549,10 @@ describe('the money by quarter', () => {
 });
 
 describe('the Sales Tracker', () => {
-  it('has no Dashboard tab any more: four tabs, the table first', () => {
+  it('has no Dashboard tab any more: five tabs, the table first', () => {
     const h = html(<AppProvider engine={engine()}><Sales /></AppProvider>);
     const tabs = [...h.matchAll(/<button role="tab" aria-selected="(true|false)"[^>]*>(.*?)<\/button>/g)].map((m) => [m[1], words(m[2]).trim()]);
-    expect(tabs.map(([, t]) => t.replace(/\s*\d+$/, ''))).toEqual(['ตาราง ติดตาม', 'Cashflow', 'ปิดงาน', 'ประวัติ การแก้ไข']);
+    expect(tabs.map(([, t]) => t.replace(/\s*\d+$/, ''))).toEqual(['ตาราง ติดตาม', 'Waiting', 'Cashflow', 'ปิดงาน', 'ประวัติ การแก้ไข']);
     expect(tabs[0][0]).toBe('true');
     expect(h).not.toContain('Dashboard');
   });
