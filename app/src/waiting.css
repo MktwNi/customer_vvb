@@ -55,7 +55,7 @@
 /* ---- the names. Their box ends where the window does; in a low one it is as high as leaves the months in sight over it once
    the page is at its end (the wheel goes there first: components/Scroller.tsx pageFirst) */
 .wt-box{container:wtb/inline-size}
-.wt-list{--day:92px;--tail:80px 80px;--cols:var(--day) minmax(0,1.5fr) 108px minmax(0,1.2fr) 190px var(--tail);--above:635px;--over:0px;--room:max(240px,min(100dvh - 310px,480px));height:min(36px + var(--n)*var(--row),var(--room));--soft-up:0px;--soft-dn:64px;--track:#E9EFFC;--thumb:linear-gradient(#7FA5F6,#1F5BD8);--thumb-on:#1849C6}
+.wt-list{--day:92px;--tail:80px 80px;--cols:var(--day) minmax(0,1.5fr) 108px minmax(0,1.2fr) 190px var(--tail);--above:635px;--over:0px;--room:max(240px,min(100dvh - 310px,480px));height:min(36px + var(--n)*var(--row),var(--room));--soft-up:0px;--soft-dn:64px;--track:#D8E3FB;--thumb:#5479D6;--thumb-on:#3F62C4}
 @media (min-height:1000px){.wt-list{--room:min(100dvh - var(--above) - var(--over),860px)}}
 @container wt (max-width:966px){.wt-list{--above:677px}}
 /* (the bar of those being chosen is higher than the title it stands for) */

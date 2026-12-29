@@ -349,8 +349,8 @@ describe('design system guard', () => {
   it('the bar of a box that scrolls stands out from its track: 3 to 1 at least, also while it is held', () => {
     const css = (rel: string) => noComments(FILES.find((f) => f.rel === rel)!.src), line = /--line:(#[0-9A-F]{6})/i.exec(css('index.css'))![1];
     const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-    const boxes = ['owed.css', 'cash-cards.css', 'money.css'].flatMap((rel) => [...css(rel).matchAll(/([^{}]+)\{[^{}]*--track:([^;]+);--thumb:([^;]+);--thumb-on:([^;}]+)/g)].map(([, sel, track, ...on]) => ({ sel: sel.trim(), track: track === 'var(--line)' ? line : track, on })));
-    expect(boxes.map((b) => b.sel)).toEqual(['.owp', '.asm-l', '.cfk-us', '.mo-f']);
+    const boxes = ['owed.css', 'cash-cards.css', 'money.css', 'waiting.css'].flatMap((rel) => [...css(rel).matchAll(/([^{}]+)\{[^{}]*--track:([^;]+);--thumb:([^;]+);--thumb-on:([^;}]+)/g)].map(([, sel, track, ...on]) => ({ sel: sel.trim(), track: track === 'var(--line)' ? line : track, on })));
+    expect(boxes.map((b) => b.sel)).toEqual(['.owp', '.asm-l', '.cfk-us', '.mo-f', '.wt-list']);
     for (const b of boxes) for (const c of b.on) expect((lum(b.track) + 0.05) / (lum(c) + 0.05), `${b.sel} ${c} on ${b.track}`).toBeGreaterThanOrEqual(3);
   });
   it('on a phone each installment has room for its whole date and for how it stands ("30 เม.ย. 25…" at 390px)', () => {

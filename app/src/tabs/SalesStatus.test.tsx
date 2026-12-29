@@ -211,8 +211,8 @@ describe('the boxes over the table', () => {
     });
     at.phone = true;
     const money = (ui?: Partial<UIState>) => words(/<div class="jm-money">([\s\S]*?)<div class="jm-list">/.exec(page(s, ui))![1]);
-    expect(money({ slLens: 'cash' })).toMatch(/^รวมถ้ารับครบปี 2569 3,000 งวด 1\/2 รับแล้วในปี 2569 3,000 รับครบในปีนี้ สถานะ/);
-    expect(money()).toMatch(/^Forecast 5,000 นับครั้งเดียว สถานะ/);
+    expect(money({ slLens: 'cash' })).toMatch(/^รวมถ้ารับครบปี 2569 3,000 งวด 1\/2 รับแล้วในปี 2569 3,000 รับครบในปีนี้ ความคืบหน้า/);
+    expect(money()).toMatch(/^Forecast 5,000 นับครั้งเดียว ความคืบหน้า/);
   });
   it('are not there for a year without open jobs', () => {
     expect(page(tracker({ a: { p: fc(100, { jobStatus: 'closed', closedDate: '2026-12-01' }) } }))).not.toContain('class="cst"');
