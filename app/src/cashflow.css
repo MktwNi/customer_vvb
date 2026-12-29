@@ -51,19 +51,19 @@
 .cf-plot .cf-none{position:absolute;inset:0 0 auto;height:var(--h);display:grid;place-items:center;pointer-events:none}
 .cf-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .cf-colw{position:relative;display:flex;min-width:0}
-.cf-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--h) + 7px) 6px 9px;border:0;border-radius:14px;background:none;font:inherit;line-height:1.4;text-align:center;color:var(--ink);cursor:pointer}
-/* what is lit of a column is the box round its name and sums, the wave stays clear */
-.cf-col::before{content:'';position:absolute;z-index:-1;inset:var(--h) 1px 0;border-radius:14px;background:transparent;transition:background-color .12s}
-@media (hover:hover){.cf-col:hover::before{background:var(--tint)}}
-.cf-col.pick::before{background:var(--tint-2)}
-.cf-col.pick::before,.cf-hr.pick::before{box-shadow:inset 0 0 0 1.5px #5B84E4} /* the tints are close: a line tells the one picked */
-.cf-col:focus-visible{outline:none}
-.cf-col:focus-visible::before{box-shadow:inset 0 0 0 2px var(--brand)}
-@media (forced-colors:active){:is(.cf-col,.cf-hr).pick{outline:2px dashed Highlight;outline-offset:-2px}:is(.cf-col,.cf-hr):focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no shadows there */
-.cf-n{font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2);white-space:nowrap}
+.cf-col{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--h) + 6px) 6px 9px;border:0;background:none;font:inherit;line-height:1.4;text-align:center;color:var(--ink);cursor:pointer}
+/* a slot is told apart by its name alone, in a pill: the one pointed at, today's, and in the blue of a switch the one picked. Nothing
+   round the column (owner, 29 Dec 2569, of a pale box with a line there: "กรอบสีฟ้าๆข้างล่างไม่สวยเลย") */
+.cf-n{padding:1px 11px;border-radius:var(--r-pill);font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2);white-space:nowrap;transition:background-color .12s}
 :is(.cf-col,.cf-hr).zero .cf-n{color:var(--muted)}
-.cf-col.now .cf-n{padding:0 12px;border-radius:var(--r-pill);background:var(--tint-2);font-weight:500;color:var(--link)}
-.cf-col.now.pick .cf-n{background:var(--card)}
+.cf-col .cf-n{margin-bottom:2px}
+@media (hover:hover){.cf-col:hover .cf-n{background:var(--tint)}}
+.cf-col.now .cf-n{background:var(--tint-2);font-weight:500;color:var(--link)}
+.cf-hr.now .cf-n{font-weight:500;color:var(--ink)}
+.cf-col.pick .cf-n,.cf-hr.pick .cf-n{background:linear-gradient(110deg,#1F5BD8,#3F6FE0);color:#fff;font-weight:500}
+.cf-col:focus-visible{outline:none}
+.cf-col:focus-visible .cf-n{outline:2px solid var(--brand);outline-offset:2px}
+@media (forced-colors:active){:is(.cf-col,.cf-hr).pick{outline:2px dashed Highlight;outline-offset:-2px}:is(.cf-col,.cf-hr):focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no grounds there */
 :is(.cf-col,.cf-hr) :is(b,.cf-pl){font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 :is(.cf-col,.cf-hr) .cf-pl{font-weight:400;color:var(--ink-2)} /* only planned: never as strong as what is in */
 :is(.cf-col,.cf-hr) .cf-pl.late{color:var(--bad)}
@@ -71,7 +71,7 @@
 :is(.cf-col,.cf-hr) :is(em,small){font-style:normal;font-size:var(--fs-meta);line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
 :is(.cf-col,.cf-hr) em.late{color:var(--bad)}
 .cf-col em>span{display:inline-block;white-space:nowrap}
-/* twelve sums side by side: where the longest would touch the line round the month picked, all of them turn short (650K) */
+/* twelve sums side by side: where the longest two would come too near each other, all of them turn short (650K) */
 .cf-plot .sh{display:none;font-size:inherit;color:inherit}
 @container (max-width:761px){.cf-plot.f7 span:has(+.sh){display:none}.cf-plot.f7 .sh{display:inline}}
 @container (max-width:911px){.cf-plot.f9 span:has(+.sh){display:none}.cf-plot.f9 .sh{display:inline}}
@@ -89,18 +89,14 @@
 .cf-tip small{font-size:var(--fs-meta);color:var(--muted);line-height:1.45}
 
 /* the chart on a phone: a small wave, the names of some months under it, and a row for every month with money */
-.cf-hb{isolation:isolate;margin-top:4px}
+.cf-hb{margin-top:4px}
 .cf-hb .cf-draw{padding:12px 0 8px}
 .cf-hb .cf-none{padding:18px 0 14px}
 .cf-hx{display:flex;font-size:var(--fs-meta);line-height:1.5;color:var(--muted)}
 .cf-hx span{flex:1 1 0;min-width:0;display:flex;justify-content:center;white-space:nowrap}
 .cf-rows{display:flex;flex-direction:column;margin-top:8px;border-top:1px solid var(--divider)}
-.cf-hr{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 8px;border:0;border-bottom:1px solid var(--divider);background:none;font:inherit;line-height:1.4;text-align:left;cursor:pointer}
+.cf-hr{display:flex;align-items:center;gap:6px;min-height:44px;padding:5px 8px;border:0;border-bottom:1px solid var(--divider);background:none;font:inherit;line-height:1.4;text-align:left;cursor:pointer}
 .cf-hr:last-child{border-bottom:0}
-.cf-hr::before{content:'';position:absolute;z-index:-1;inset:2px 0;border-radius:10px}
-.cf-hr.pick::before{background:var(--tint-2)}
-.cf-hr.now .cf-n{font-weight:500;color:var(--ink)}
-.cf-hr .cf-n small{font-weight:400}
 .cf-hr .cf-v{margin-left:auto;text-align:right}
 .cf-hr em{display:block}
 .cf-hr.zero b{font-weight:400;color:var(--muted)}
