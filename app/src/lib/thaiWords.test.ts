@@ -25,6 +25,11 @@ describe('the words of a Thai text', () => {
     expect(cut('คุยแล้ว (ฝ่ายผลิต), โทรใหม่')).toBe('คุย/แล้ว/ /(ฝ่าย/ผลิต),/ /โทร/ใหม่');
     expect(cut('ลูกค้ารอผล...')).toBe('ลูกค้า/รอ/ผล...');
   });
+  it('never begins a line with letters that are not said (the dictionary: เม้น|ท์, สติ|กส์)', () => {
+    expect(cut('แมเนจเม้นท์')).toBe('แมเนจ/เม้นท์');
+    expect(cut('โลจิสติกส์')).toBe('โล/จิ/สติกส์');
+    expect(cut('พระสงฆ์')).toBe('พระ/สงฆ์'); // (said: a word of its own)
+  });
   it('leaves a run of Latin letters and digits in one piece', () => {
     expect(cut('ส่ง QT-2569/0012 แล้ว')).toBe('ส่ง/ /QT-2569/0012/ /แล้ว');
     expect(thaiWords('ดูที่ https://example.com/a-b?c=1 นะ')).toContain('https://example.com/a-b?c=1');

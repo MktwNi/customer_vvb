@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useApp, useEngineVersion } from '../state';
+import { useApp, useEngineVersion, type UIState } from '../state';
 import { todayISO } from '../lib/format';
 import { CYCLE_LABEL, cycleBlock, cycleDefault, cycleYears, nextYear } from '../lib/recontact';
 import { jobName, shortName } from '../lib/salesUi';
@@ -7,16 +7,23 @@ import type { JointCycle } from '../lib/joint';
 import { jointOf, jointRole, type Deal } from '../lib/sales';
 import { Bits } from './Bits';
 import { DialogActions, Modal } from './Dialog';
+import { Phrases } from './Th';
 
+/** (a number and what it counts stay on one line) */
+const cos = (n: number) => `${n}\u00a0บริษัท`;
 /** The companies of a joint quotation that do not simply go along into its next round of `year` (lib/joint.ts jointCycle), in words. */
 const notPlain = (c: JointCycle, year: string): { says: string; who: Deal[] }[] => {
   const used = c.go.filter((x) => x.row).map((x) => x.from);
   return [
-    { says: `ไม่รวมในใบใหม่ ${c.out.length} บริษัท เพราะถอนตัวจากใบเดิมแล้ว`, who: c.out },
-    { says: `ไม่รวมในใบใหม่ ${c.own.length} บริษัท เพราะมีงานปี ${year} ของตัวเองแล้ว เพิ่มเองได้ที่ “แก้ไขรายชื่อ” ของใบใหม่`, who: c.own },
-    { says: `ใช้แถวเดิมในปี ${year} ${used.length} บริษัท เพราะมีแถวอยู่แล้ว`, who: used },
+    { says: `ไม่รวมในใบใหม่ ${cos(c.out.length)} เพราะถอนตัวจากใบเดิมแล้ว`, who: c.out },
+    { says: `ไม่รวมในใบใหม่ ${cos(c.own.length)} เพราะมีงานปี ${year} ของตัวเองแล้ว เพิ่มเองได้ที่ “แก้ไขรายชื่อ” ของใบใหม่`, who: c.own },
+    { says: `ใช้แถวเดิม ${cos(used.length)} เพราะมีแถวของปี ${year} อยู่แล้ว`, who: used },
   ].filter((x) => x.who.length);
 };
+
+/** Where the new one leads: its page, in its year. The closed jobs do not have it, the table does; from the tab Waiting, the
+ *  names there wait to be gone on with. */
+export const cycleLands = (view: UIState['slView'], id: string, year: string) => ({ deal: id, slYear: year, slView: view === 'closed' ? ('table' as const) : view });
 
 /**
  * เปิดรอบใหม่ (lib/recontact.ts): a new job of a closed job's company, or a new joint quotation of a closed one's payer and
@@ -52,7 +59,7 @@ export function CycleDialog({ id }: { id: string }) {
       return;
     }
     set((s) => ({
-      cycleDlg: null, cycleMet: null, deal: n.id, slYear: sel,
+      cycleDlg: null, cycleMet: null, ...cycleLands(s.slView, n.id, sel),
       slToast: { text: `เปิดรอบใหม่ปี ${sel} แล้ว ${co ? `${co.go.length} บริษัท ใบเดิม` : 'งานเดิม'}ยังอยู่ที่เดิม${s.cycleMet ? ' พร้อมบันทึกการติดต่อวันนี้' : ''}`, ms: 5000, n: (s.slToast?.n || 0) + 1 },
     }));
   };
@@ -62,7 +69,7 @@ export function CycleDialog({ id }: { id: string }) {
       <form style={{ display: 'contents' }} onSubmit={(ev) => { ev.preventDefault(); go(); }}>
         {d && (
           <>
-            <p style={{ margin: 0, lineHeight: 1.6 }}>{g ? `เปิดใบเสนอราคาร่วมใบใหม่ของ “${shortName(d.client)}” ${co ? `กับ ${co.go.length} บริษัท ` : ''}สำหรับปีที่เลือก ใบเดิมยังอยู่ที่เดิม` : `เปิดงานใหม่ของ “${jobName(d)}” สำหรับปีที่เลือก งานเดิมยังอยู่ที่เดิม`}</p>
+            <p style={{ margin: 0, lineHeight: 1.6 }}><Phrases>{g ? `เปิดใบเสนอราคาร่วมใบใหม่ของ “${shortName(d.client)}” ${co ? `กับ ${cos(co.go.length)} ` : ''}สำหรับปีที่เลือก ใบเดิมยังอยู่ที่เดิม` : `เปิดงานใหม่ของ “${jobName(d)}” สำหรับปีที่เลือก งานเดิมยังอยู่ที่เดิม`}</Phrases></p>
             {years.length > 0 && (
               <fieldset className="cl-how">
                 <legend>ปีของรอบใหม่</legend>
@@ -79,10 +86,10 @@ export function CycleDialog({ id }: { id: string }) {
               </fieldset>
             )}
             {co && notPlain(co, sel).map((x) => (
-              <div key={x.says} className="cy-but"><p>{x.says}</p><Bits className="t-meta">{x.who.map((c) => shortName(c.client))}</Bits></div>
+              <div key={x.says} className="cy-but"><p><Phrases>{x.says}</Phrases></p><Bits className="t-meta">{x.who.map((c) => shortName(c.client))}</Bits></div>
             ))}
             <p className="t-meta" style={{ margin: 0, lineHeight: 1.6 }}>
-              คัดลอกมาให้: {g ? 'ผู้จ่าย บริษัท ผู้ติดต่อ เบอร์ อีเมล ผู้รับผิดชอบ ที่มา หมวด บริการ และสัดส่วนของแต่ละบริษัท' : 'บริษัท ผู้ติดต่อ เบอร์ อีเมล ผู้รับผิดชอบ ที่มา หมวด และบริการ'} ไม่คัดลอก: ขั้นตอน เอกสาร ใบเสนอราคา การชำระ แผน ค่าใช้จ่ายของงาน ยอดคาดการณ์ หรือผลการขาย
+              <Phrases>{`คัดลอกมาให้: ${g ? 'ผู้จ่าย บริษัท ผู้ติดต่อ เบอร์ อีเมล ผู้รับผิดชอบ ที่มา หมวด บริการ และสัดส่วนของแต่ละบริษัท' : 'บริษัท ผู้ติดต่อ เบอร์ อีเมล ผู้รับผิดชอบ ที่มา หมวด และบริการ'} ไม่คัดลอก: ขั้นตอน เอกสาร ใบเสนอราคา การชำระ แผน ค่าใช้จ่ายของงาน ยอดคาดการณ์ หรือผลการขาย`}</Phrases>
             </p>
             {why && <p role="alert" className="t-warn" style={{ margin: 0 }}>{why}</p>}
           </>

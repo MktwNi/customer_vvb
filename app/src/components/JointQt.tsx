@@ -39,6 +39,7 @@ import { DealSvcRow } from './DealSvc';
 import { Bits, SubBits } from './Bits';
 import { OwnerLink, OwnerNames, ownersBits } from './OwnerPick';
 import { Th } from './Th';
+import { Scroller } from './Scroller';
 import { ownersLine, ownersOf, ownersShort } from '../lib/owners';
 import { SvcWords, svcBit } from './SvcChips';
 import { svcText } from '../lib/jobs';
@@ -364,7 +365,8 @@ function rowSub(S: SalesState, d: Deal, fate: RowFate) {
 /**
  * "ปิดงานใบเสนอราคาร่วม?" (screen 13): it closes the header and every company at once, so it always asks. Every
  * company with its result and part, the total counted once, where the payer's payment stands. One that was won can be
- * reminded of its next round, as a single job can (CloseJob.tsx): once for all of it, at the payer.
+ * reminded of its next round, as a single job can (CloseJob.tsx): once for all of it, at the payer. More companies than a
+ * phone has room for scroll in a box of their own (joint.css .jx-list), so that what is asked and the button stay in sight.
  */
 export function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
   const { engine: e, set } = useApp();
@@ -394,6 +396,20 @@ export function JointClose({ hid, onClose }: { hid: string; onClose: () => void 
       slToast: n ? { text: `ย้าย ${jointLine(S, g, true)} และ ${fmtN(sum.open)} บริษัทไปแท็บปิดงานแล้ว` + (kept ? ` | ${keptLine(kept)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'jqUndo', deal: hid }] } : s.slToast,
     }));
   };
+  const list = 'บริษัทในใบเสนอราคานี้', cos = (
+    <>
+      <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span><span role="columnheader" className="r">{money ? 'ส่วนแบ่ง (บาท)' : ''}</span></div>
+      {sum.rows.map((x) => (
+        <div key={x.deal.id} className="jx-r" role="row">
+          <span role="cell"><Bits>{[<span key="n" className="co-name dense" title={x.deal.client}><Th>{shortName(x.deal.client)}</Th></span>, x.closed && <small key="c" className="t-meta">ปิดแล้ว</small>]}</Bits></span>
+          {/* a company without a result shows the one closing records for it: the payer's */}
+          <span role="cell" className="jx-res"><ResultWord r={x.after} />{x.by && <small className="jx-by">ตามผู้จ่าย</small>}</span>
+          <span role="cell" className="r">{money ? (x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>) : ''}</span>
+        </div>
+      ))}
+      {money && <div className="jx-r sum" role="row"><span role="cell" aria-colspan={2}>รวม นับครั้งเดียว</span><span role="cell" className="r">{m0(sum.total)}</span></div>}
+    </>
+  );
   return (
     <Modal title="ปิดงานใบเสนอราคาร่วม?" onClose={onClose} width={560} focus="dialog">
       {/* a form, so Enter confirms (display: contents keeps the dialog's layout) */}
@@ -401,20 +417,9 @@ export function JointClose({ hid, onClose }: { hid: string; onClose: () => void 
         {/* the organisation that hires and pays on top, the quotation under it (lib/joint jointHead) */}
         <p className="jx-p">
           <span className="co-name">{g.head.client}</span>
-          <small>{[jointHead(S, g).sub, v ? `ฉบับที่ ${v.n}` : ''].filter(Boolean).join(' | ')}</small>
+          <small><SubBits w={[jointHead(S, g).sub, v && `ฉบับที่ ${v.n}`]} /></small>
         </p>
-        <div className="jx-list" role="table" aria-label="บริษัทในใบเสนอราคานี้">
-          <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span><span role="columnheader" className="r">{money ? 'ส่วนแบ่ง (บาท)' : ''}</span></div>
-          {sum.rows.map((x) => (
-            <div key={x.deal.id} className="jx-r" role="row">
-              <span role="cell"><span className="co-name dense" title={x.deal.client}>{shortName(x.deal.client)}</span>{x.closed && <small className="t-meta"> | ปิดแล้ว</small>}</span>
-              {/* a company without a result shows the one closing records for it: the payer's */}
-              <span role="cell" className="jx-res"><ResultWord r={x.after} />{x.by && <small className="jx-by">ตามผู้จ่าย</small>}</span>
-              <span role="cell" className="r">{money ? (x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>) : ''}</span>
-            </div>
-          ))}
-          {money && <div className="jx-r sum" role="row"><span role="cell">รวม นับครั้งเดียว</span><span role="cell" /><span role="cell" className="r">{m0(sum.total)}</span></div>}
-        </div>
+        {sum.rows.length > 3 ? <Scroller cls="jx-list" still role="table" aria-label={list}>{cos}</Scroller> : <div className="jx-list" role="table" aria-label={list}>{cos}</div>}
         <p className="jx-n">
           {money && <>{sum.pay}<br /></>}
           <b>{count.count}</b>
@@ -867,7 +872,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                       {/* (paid in full by the payer, a company has nothing left but ปิดงาน: "ครบทุกขั้น" beside
                           "ทำแล้ว 2 จาก 6 ขั้น" would contradict itself when it skipped stages) */}
                       <span className="jp-nx" role="cell"><span>{nx.kind === 'done' ? (x.deal.jobStatus === 'closed' ? 'ปิดงานแล้ว' : 'พร้อมปิดงาน') : nx.code ? 'ถัดไป ' + nx.code : nx.hint}</span><small>ทำแล้ว {t.done} จาก {t.total} ขั้น</small></span>
-                      <span role="cell"><StWord st={sv.mark}>{sv.word}</StWord>{x.deal.jobStatus === 'closed' && <small className="t-meta"> | ปิดแล้ว</small>}</span>
+                      <span role="cell" className="jp-st"><Bits>{[<StWord key="s" st={sv.mark}>{sv.word}</StWord>, x.deal.jobStatus === 'closed' && <small key="c" className="t-meta">ปิดแล้ว</small>]}</Bits></span>
                     </div>
                   );
                 })}

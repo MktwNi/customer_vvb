@@ -6,7 +6,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider } from '../state';
-import { CycleDialog } from './CycleDialog';
+import { CycleDialog, cycleLands } from './CycleDialog';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { emptySales, newDeal, type Deal, type SalesState } from '../lib/sales';
@@ -44,6 +44,7 @@ function open(id: string, put: (s: SalesState) => void = () => {}, set: (e: GccE
   const h = renderToStaticMarkup(<AppProvider engine={e}><CycleDialog id={id} /></AppProvider>).replace(/<!-- -->/g, '');
   const go = /<button type="submit"[^>]*>/.exec(h)![0];
   return {
+    html: h,
     /** what it is going to make */
     says: words(/<p[^>]*>([\s\S]*?)<\/p>/.exec(h)![1]),
     /** the years, "*" the one picked, "-" those that are off */
@@ -58,7 +59,7 @@ function open(id: string, put: (s: SalesState) => void = () => {}, set: (e: GccE
 
 describe('the next round of a job of one company', () => {
   it('says what it makes, for next year unless another is picked', () => {
-    expect(open('x', (s) => void add(s, 'y', 'บริษัท อื่น จำกัด', { year: '2571' }))).toEqual({
+    expect(open('x', (s) => void add(s, 'y', 'บริษัท อื่น จำกัด', { year: '2571' }))).toMatchObject({
       says: 'เปิดงานใหม่ของ “ตัวอย่างเดี่ยว | CFP” สำหรับปีที่เลือก งานเดิมยังอยู่ที่เดิม',
       years: ['*ปี 2570 ปีถัดไป', 'ปี 2571'],
       but: [],
@@ -74,7 +75,7 @@ describe('the next round of a job of one company', () => {
 
 describe('the next round of a joint quotation', () => {
   it('says that it makes one for all its companies at once, and what goes along', () => {
-    expect(open('h')).toEqual({
+    expect(open('h')).toMatchObject({
       says: 'เปิดใบเสนอราคาร่วมใบใหม่ของ “สมาคมตัวอย่าง” กับ 3 บริษัท สำหรับปีที่เลือก ใบเดิมยังอยู่ที่เดิม',
       years: ['*ปี 2570 ปีถัดไป'],
       but: [],
@@ -93,9 +94,14 @@ describe('the next round of a joint quotation', () => {
     expect(v.but).toEqual([
       'ไม่รวมในใบใหม่ 1 บริษัท เพราะถอนตัวจากใบเดิมแล้ว ตัวอย่างหนึ่ง',
       'ไม่รวมในใบใหม่ 1 บริษัท เพราะมีงานปี 2570 ของตัวเองแล้ว เพิ่มเองได้ที่ “แก้ไขรายชื่อ” ของใบใหม่ ตัวอย่างสอง',
-      'ใช้แถวเดิมในปี 2570 1 บริษัท เพราะมีแถวอยู่แล้ว ตัวอย่างสาม',
+      'ใช้แถวเดิม 1 บริษัท เพราะมีแถวของปี 2570 อยู่แล้ว ตัวอย่างสาม',
     ]);
     expect(v.ready).toBe(true);
+  });
+  it('its lines end between its phrases, never inside one', () => {
+    const h = open('h', (s) => void add(s, 'n2', NAMES[1], { year: '2570', ...closed })).html;
+    // (a number and what it counts are one of them)
+    for (const x of ['2\u00a0บริษัท', 'ใบเดิมยังอยู่ที่เดิม', '1\u00a0บริษัท', '“แก้ไขรายชื่อ”', 'ยอดคาดการณ์']) expect(h, x).toContain(`<span class="th-ph">${x}</span>`);
   });
   it('a year that has it already is off, said why', () => {
     const made = (s: SalesState) => {
@@ -109,5 +115,12 @@ describe('the next round of a joint quotation', () => {
   it('an account that may not make one is told so, with the years still there to be picked', () => {
     const v = open('h', undefined, (e) => void (e.can = (c) => c !== 'edit.jqt'));
     expect(v).toMatchObject({ years: ['*ปี 2570 ปีถัดไป'], no: 'บัญชีของคุณสร้างใบเสนอราคาร่วมไม่ได้', ready: false });
+  });
+});
+
+describe('where a next round leads', () => {
+  it('to its page and its year; from the closed jobs, which do not have it, to the table; from the tab Waiting back to its names', () => {
+    expect(cycleLands('closed', 'n', '2570')).toEqual({ deal: 'n', slYear: '2570', slView: 'table' });
+    expect(cycleLands('wait', 'n', '2570')).toEqual({ deal: 'n', slYear: '2570', slView: 'wait' });
   });
 });
