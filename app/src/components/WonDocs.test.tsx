@@ -71,7 +71,7 @@ describe('the card in the panel', () => {
       'ผู้ติดต่อ: เบอร์โทรหรืออีเมล ยังไม่มี เพิ่มผู้ติดต่อ',
     ]);
   });
-  it('on a phone its line breaks between what is there and what is left, not inside either', () => {
+  it('a state is marked up as what is there and what is left, each a piece of its own for a line to break between', () => {
     const whole = (h: string) => h.split('<span class="wd-s">').slice(1).map((x) => words(x.split('</small>')[0]));
     expect(whole(card(engine()))).toEqual([`มีเลขที่ ${NO} แล้ว`, 'ยังไม่ได้แนบไฟล์', 'ยังไม่มี', 'ยังไม่มี']);
     const e = engine((s) => ((s.docs['a/q1'] = quote('a')), Object.assign(s.deals.a, { forecast: 80000, fcAt: '2026-12-02T03:00:00.000Z' })));
@@ -135,6 +135,29 @@ describe('the quotation\'s own form, where the amount is given', () => {
     const w = form({});
     expect(w).toContain('ยอดนี้เป็นรวม VAT | กด “อ่านค่าจากไฟล์อีกครั้ง”');
     expect(w).not.toContain('จะเป็น Forecast');
+  });
+  /** The form as it opens, its save, and what it says it saved. */
+  const opened = (e: GccEngine) => {
+    const said: (string | undefined)[] = [];
+    let el: React.ReactElement<{ onSubmit: (ev: unknown) => void }> | null = null;
+    const Probe = ({ d }: { d: Deal }) => ((el = QtForm({ d, doc: e.sales.docs['a/q1'], n: 1, onDone: (x) => void said.push(x) }) as typeof el), null);
+    html(e, (d) => <Probe d={d} />);
+    return { said, save: () => el!.props.onSubmit({ preventDefault: () => {} }) };
+  };
+  it('an amount a teammate gives while it is open stays, and is what the message says', () => {
+    const e = engine((s) => (s.docs['a/q1'] = quote('a', { amount: null, detected: null, target: 'none', basis: 'manual' })));
+    const f = opened(e);
+    e.updateDoc('a', 'q1', { amount: 62400 });
+    f.save();
+    expect(e.sales.docs['a/q1']).toMatchObject({ amount: 62400, target: 'forecast' });
+    expect(f.said).toEqual([`แก้ไขข้อมูลใบเสนอราคา ${NO} ฉบับที่ 1 แล้ว | Forecast 62,400 บาท`]);
+  });
+  it('deleted by a teammate while it is open: it does not say it was saved', () => {
+    const e = engine((s) => (s.docs['a/q1'] = quote('a')));
+    const f = opened(e);
+    delete e.sales.docs['a/q1'];
+    f.save();
+    expect(f.said).toEqual([]);
   });
 });
 

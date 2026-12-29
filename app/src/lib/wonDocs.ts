@@ -31,8 +31,10 @@ export interface WonDoc {
 
 /** A document's number typed in a note ("QT2026000001pay2 จ่ายวันที่ …" → "QT2026000001"), or the number a joint quotation's
  *  note names; '' without one. (four digits or more after the letters: "ส่ง QT 23/11" is a day, not a number) */
-const TYPED_NO = /(?:^|[^A-Za-z])([A-Za-z]{0,5}(?:QTN|QUO|QT|QO|INV|IV|BIL|BL|BN)[-./ ]?\d{4,}(?:[-/]\d+)*)/i;
-export const typedNo = (note: string) => noteNo(note) || TYPED_NO.exec(note)?.[1] || '';
+const TYPED_NO = /(?:^|[^A-Za-z])((?:GCC[-./ ]?)?(?:QTN|QUO|QT|QO|INV|IV|BIL|BL|BN)[-./ ]?\d{4,}(?:[-/]\d+)*)/gi;
+/** A day or a phone number written where a document's number goes ("QT 2026-11-23", "BL 0812345678"). */
+const DAY_OR_PHONE = /(?:^|\D)(?:\d{4}([-/])\d{1,2}\1\d{1,2}|\d{1,2}([-/])\d{1,2}\2\d{2,4}|0[2-9]\d{7,8})$/;
+export const typedNo = (note: string) => [noteNo(note), ...[...note.matchAll(TYPED_NO)].map((x) => x[1])].find((x) => /\d/.test(x) && !DAY_OR_PHONE.test(x)) || '';
 
 /** The quotation attached to a job: the version its card is about, else the newest one filed elsewhere (เอกสารอื่น). */
 const quotationOf = (s: SalesState, d: Deal) => qtView(s, d).head?.doc || docsOf(s, d.id).filter((x) => x.kind === 'quotation').pop();

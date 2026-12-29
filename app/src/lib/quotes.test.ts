@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dealMoney, emptySales, newDeal, salesStats, type DealDoc, type SalesState } from './sales';
-import { attachRevision, isQtVersion, qtDelText, qtDiffText, qtFigWords, qtPrev, qtRoText, qtVerLabel, qtVerShort, qtVerText, qtVersions, qtView, swapCheck, thList } from './quotes';
+import { attachRevision, isQtVersion, qtDelText, qtDiffText, qtEdits, qtFigWords, qtPrev, qtRoText, qtVerLabel, qtVerShort, qtVerText, qtVersions, qtView, swapCheck, thList } from './quotes';
 import type { DocFacts } from './docExtract';
 import { dmTh } from './format';
 import { HELP_TOPICS, searchHelp } from './helpContent';
@@ -102,6 +102,15 @@ describe('quotation versions', () => {
     expect(qtDelText(qtView(world([]).s, world([]).d), world([]).d)).toBe('');
   });
 
+  it('its form saves what was changed in it and nothing else, an amount with which figure it is', () => {
+    const was = world([{ id: 'v1', basis: 'manual', docDate: '2026-10-08' }]).s.docs['d1/v1'];
+    const f = { amount: null, basis: 'manual' as const, docNo: was.docNo, docDate: was.docDate, kind: was.kind };
+    expect(qtEdits(was, f)).toEqual({});
+    expect(qtEdits(was, { ...f, docNo: 'QT-2569-015' })).toEqual({ docNo: 'QT-2569-015' });
+    expect(qtEdits(was, { ...f, docDate: '2026-10-09', kind: 'other' })).toEqual({ docDate: '2026-10-09', kind: 'other' });
+    expect(qtEdits(was, { ...f, amount: 62400 })).toEqual({ amount: 62400, basis: 'manual' });
+    expect(qtEdits({ ...was, amount: 62400 }, { ...f, amount: 62400, basis: 'total' })).toEqual({ amount: 62400, basis: 'total' });
+  });
   it('words for the card, the phone and the table', () => {
     const { s, d } = world([
       { id: 'v1', amount: 192600, target: 'none', at: '2026-10-04T03:00:00.000Z', cAt: '2026-10-09T03:00:00.001Z', docDate: '2026-10-04' },
