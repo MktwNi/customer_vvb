@@ -3,7 +3,7 @@
  * filters, the search and the counts, where a job is everyone's who is on it, while its money is the main one's.
  */
 import { describe, expect, it } from 'vitest';
-import { emptySales, filterDeals, listValues, mainOnly, newDeal, NONE, normSalesFilter, salesStats, toDeal, type Deal, type SalesState } from './sales';
+import { emptySales, filterDeals, listValues, mainOnly, newDeal, NONE, normSalesFilter, salesStats, tidyJobs, toDeal, type Deal, type SalesFilterIn, type SalesState } from './sales';
 import { liveCount, tableFilter, trackerFields } from './salesUi';
 import { dealSig } from './bulk';
 
@@ -30,6 +30,21 @@ describe('a job whose people were typed as one text', () => {
   });
   it('drops what is not a name from the list', () => {
     expect(toDeal({ client: 'ก', resp: 'สมชาย', co: ['มาลี', 5, null, { a: 1 }, ' '] }, 'a')!.co).toEqual(['มาลี']);
+  });
+});
+
+describe('the jobs this browser kept (tidyJobs)', () => {
+  const kept = (p: object) => tidyJobs({ a: { ...deal('a'), ...p } as Deal }).a;
+  it('are read as the team\'s are: also one that an older build, which does not know ผู้ดูแลรอง, changed since', () => {
+    expect(kept({ resp: 'สมชาย, มาลี' })).toEqual(deal('a', { resp: 'สมชาย', co: ['มาลี'] }));
+    // it took the main one off, or made one of the others the main one, and left the list as it was
+    expect(kept({ resp: '', co: ['มาลี', 'วิชัย'] })).toEqual(deal('a', { resp: 'มาลี', co: ['วิชัย'] }));
+    expect(kept({ resp: 'มาลี', co: ['มาลี', 'วิชัย'] })).toEqual(deal('a', { resp: 'มาลี', co: ['วิชัย'] }));
+    for (const co of [[], ['สมชาย'], 'มาลี', [5]]) expect('co' in kept({ resp: 'สมชาย', co })).toBe(false);
+  });
+  it('and nothing is copied when there is nothing to put right', () => {
+    const ok = { a: deal('a', { resp: 'สมชาย', co: ['มาลี'] }), b: deal('b', { resp: 'ฝ่ายขาย/การตลาด' }), c: deal('c') };
+    expect(tidyJobs(ok)).toBe(ok);
   });
 });
 
@@ -66,11 +81,43 @@ describe('the person filter: everyone on the job', () => {
   });
 });
 
+describe('a person is the same one however a job spells the name (spaces, capitals), as the rights read it', () => {
+  const S = state([deal('a', { resp: 'Somchai J' }), deal('b', { resp: 'มาลี', co: ['somchai  j'] }), deal('c', { resp: 'มาลี' })]);
+  const yearDeals = filterDeals(S, { year: Y }, T);
+  const field = (F = {}, me = '') => trackerFields(S, { year: Y, ...F }, { yearDeals, job: 'open', me, today: T }).find((x) => x.key === 'resp')!;
+  it('the filter finds every job of that person', () => {
+    expect(ids(filterDeals(S, { year: Y, resp: { v: ['SOMCHAI J'] } }, T))).toEqual(['a', 'b']);
+    expect(ids(filterDeals(S, { year: Y, resp: { v: ['SOMCHAI J'], main: true } }, T))).toEqual(['a']);
+    expect(ids(filterDeals(S, { year: Y, resp: { v: ['SOMCHAI J'], not: true } }, T))).toEqual(['c']);
+  });
+  it('and lists them once: as picked, else as I am called, else as the first job has it', () => {
+    const list = (F = {}, me = '') => field(F, me).options.map((o) => [o.v, o.n, o.sub]);
+    expect(list()).toEqual([['มาลี', 2, undefined], ['Somchai J', 2, undefined]]);
+    expect(list({}, 'somchai J')).toEqual([['somchai J', 2, 'ฉัน'], ['มาลี', 2, undefined]]);
+    expect(list({ resp: { v: ['SOMCHAI J'] } }, 'somchai J')).toEqual([['SOMCHAI J', 2, 'ฉัน'], ['มาลี', 2, undefined]]);
+    for (const o of field().options) expect(liveCount(S, { year: Y }, 'resp', { v: [o.v] }, 'open', T)).toBe(o.n);
+    expect(field().only!.options.map((o) => [o.v, o.n])).toEqual([['มาลี', 2], ['Somchai J', 1]]);
+  });
+});
+
+describe('a filter kept from when a job had its people as one text', () => {
+  const v = (f: Omit<SalesFilterIn, 'year'>) => normSalesFilter({ year: Y, ...f });
+  it('is of each of them', () => {
+    expect(v({ resp: { v: ['สมชาย, มาลี', 'มาลี'], not: true } }).resp).toEqual({ v: ['สมชาย', 'มาลี'], not: true });
+    expect(v({ resp: 'สมชาย, มาลี' }).resp).toEqual({ v: ['สมชาย', 'มาลี'] });
+    expect(v({ resp: { v: [NONE] } }).resp).toEqual({ v: [NONE] });
+  });
+  it('and the other fields are left as they are', () => {
+    expect(v({ referral: { v: ['งานสัมมนา, บูท'] } }).referral).toEqual({ v: ['งานสัมมนา, บูท'] });
+  });
+});
+
 describe('สรุปผู้บริหาร filters by the main one, as it counts', () => {
   const S = state([deal('a', { resp: 'สมชาย', co: ['มาลี'], forecast: 100 }), deal('b', { resp: 'มาลี', forecast: 30 })]);
   const yearDeals = filterDeals(S, { year: Y }, T);
   it('a person\'s filtered figures equal that person\'s row of the whole', () => {
     const all = salesStats(S, yearDeals, T, true);
+    expect([all.forecast, all.byResp['สมชาย'].forecast, all.byResp['มาลี'].forecast]).toEqual([130, 100, 30]); // (job a once, for its main one)
     for (const who of ['สมชาย', 'มาลี']) {
       const one = salesStats(S, filterDeals(S, mainOnly({ year: Y, resp: { v: [who] } }), T), T, true);
       const row = all.byResp[who];

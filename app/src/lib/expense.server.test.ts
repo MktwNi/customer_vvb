@@ -684,7 +684,7 @@ describe('an expense\'s bill (docId exp_<expId>)', () => {
     expect([trashed(F2), trashed(F5), trashed(G)]).toEqual([false, false, false]);
     // its own deal's: live, deleted since, or of a deal deleted since that was its own
     for (const f of [F1, F3, F4, F6]) expect([f, call(s, own, 'delfile', { fileId: f })]).toEqual([f, expect.objectContaining({ ok: true })]);
-    expect([trashed(F1), trashed(F3), trashed(F4)]).toEqual([true, true, true]);
+    expect([trashed(F1), trashed(F3), trashed(F4), trashed(F6)]).toEqual([true, true, true, true]);
     // a bill no expense names yet: whoever records for every deal (or attaches documents) trashes it
     const loose = up(own, 'e9');
     expect(call(s, own, 'delfile', { fileId: loose }).error).toBe('forbidden');

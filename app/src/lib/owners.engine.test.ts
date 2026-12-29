@@ -107,6 +107,16 @@ describe('a job saved before ผู้ดูแลรอง, several names in on
     for (const e of [A, B]) expect(e.sales.deals.old1).toMatchObject({ resp: 'สมชาย', co: ['มาลี', 'วิชัย'], phone: '02-222-2222' });
   });
 
+  it('and so is one whose other fields two people change at once: it is saved in the new shape', async () => {
+    sim.post({ action: 'push', key: KEY, by: 'สมชาย', ops: [{ k: 'deal/old1', v: old('old1', 'สมชาย, มาลี') }] });
+    await syncAll();
+    await atOnce(
+      () => sim.post({ action: 'push', key: KEY, by: 'สมชาย', ops: [{ k: 'deal/old1', v: { ...old('old1', 'สมชาย, มาลี'), phone: '02-222-2222' } }] }),
+      () => B.updateDeal('old1', { email: 'a@example.com' }),
+    );
+    expect(inSheet('old1')).toMatchObject({ resp: 'สมชาย', co: ['มาลี'], phone: '02-222-2222', email: 'a@example.com' });
+  });
+
   it('kept in this browser: read the same when the page opens', async () => {
     const ls = new Map<string, string>();
     vi.stubGlobal('localStorage', { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, String(v)), removeItem: (k: string) => void ls.delete(k) });
@@ -165,6 +175,14 @@ describe('changing who looks after a job', () => {
     A.updateDeal(id, { resp: 'วิชัย', co: ['วิชัย'] });
     expect(Object.keys(A.sales.log).length).toBe(n);
   });
+
+  it('the main one named and nothing said of the others: one of them changes places with the old one', async () => {
+    const id = await job({ resp: 'สมชาย', co: ['มาลี', 'วิชัย'] });
+    A.updateDeal(id, { resp: 'วิชัย' });
+    expect(people(A, id)).toEqual(['วิชัย', ['มาลี', 'สมชาย']]);
+    A.updateDeal(id, { resp: 'สุดา' });
+    expect(people(A, id)).toEqual(['สุดา', ['มาลี', 'สมชาย']]);
+  });
 });
 
 describe('two people change it at the same time', () => {
@@ -190,6 +208,30 @@ describe('two people change it at the same time', () => {
       expect(e.sales.deals[id].resp).toBe('มาลี');
       expect([...e.sales.deals[id].co!].sort()).toEqual(['วิชัย', 'สมชาย'].sort());
     }
+  });
+
+  it('both pick someone who was not on the job: the later pick is the main one, the other one\'s is a ผู้ดูแลรอง', async () => {
+    const id = await job({ resp: 'สมชาย' });
+    await atOnce(() => A.updateDeal(id, { resp: 'มาลี' }), () => B.updateDeal(id, { resp: 'วิชัย' }));
+    for (const e of [A, B]) expect(people(e, id)).toEqual(['วิชัย', ['มาลี']]);
+    expect(inSheet(id)).toMatchObject({ resp: 'วิชัย', co: ['มาลี'] });
+    // a pick made with the other one on the screen takes their place, as always
+    A.updateDeal(id, { resp: 'สุดา' });
+    await syncAll();
+    for (const e of [A, B]) expect(people(e, id)).toEqual(['สุดา', ['มาลี']]);
+  });
+
+  it('one picks another main one, the other takes the old one off: the one picked looks after it', async () => {
+    const id = await job({ resp: 'สมชาย' });
+    await atOnce(() => A.updateDeal(id, { resp: 'มาลี' }), () => B.updateDeal(id, { resp: '' }));
+    for (const e of [A, B]) expect(people(e, id)).toEqual(['มาลี', []]);
+  });
+
+  it('nine others, and each adds one more: both are on it, though ten are the most to pick', async () => {
+    const nine = Array.from({ length: 9 }, (_, i) => 'คน ' + i), id = await job({ resp: 'สมชาย', co: nine });
+    await atOnce(() => A.updateDeal(id, { co: [...nine, 'มาลี'] }), () => B.updateDeal(id, { co: [...nine, 'วิชัย'] }));
+    for (const e of [A, B]) expect(people(e, id)).toEqual(['สมชาย', [...nine, 'มาลี', 'วิชัย']]);
+    expect(inSheet(id).co).toHaveLength(11);
   });
 
   it('one adds a person whom the other makes the main one: the main one is not one of the others too', async () => {
@@ -229,6 +271,35 @@ describe('two changes waiting in one browser', () => {
   });
 });
 
+describe('two tabs of one browser that each pick another main one before either is sent', () => {
+  const twoTabs = async () => {
+    const id = await job({ resp: 'สมชาย' }), T = mk(A.store);
+    expect(await T.teamConnect(URL, KEY)).toBe(true);
+    const wrote = (e: GccEngine) => (e as unknown as { pq: Promise<unknown> }).pq;
+    offline = true;
+    A.updateDeal(id, { resp: 'มาลี' });
+    await wrote(A);
+    vi.setSystemTime(Date.now() + 1000);
+    T.updateDeal(id, { resp: 'วิชัย' }); // this tab still shows สมชาย as the main one
+    await wrote(T);
+    offline = false;
+    return { id, T };
+  };
+  it('the later one is the main one, the other one a ผู้ดูแลรอง', async () => {
+    const { id, T } = await twoTabs();
+    for (const e of [T, A, B, T]) await e.teamSync();
+    for (const e of [A, B, T]) expect(people(e, id)).toEqual(['วิชัย', ['มาลี']]);
+    T.dispose();
+  });
+  it('and a teammate\'s change that comes first takes neither off', async () => {
+    const { id, T } = await twoTabs();
+    B.updateDeal(id, { phone: '02-444-4444' });
+    for (const e of [B, T, A, B, T]) await e.teamSync();
+    for (const e of [A, B, T]) expect(e.sales.deals[id]).toMatchObject({ resp: 'วิชัย', co: ['มาลี'], phone: '02-444-4444' });
+    T.dispose();
+  });
+});
+
 describe('what is made from a job has its people', () => {
   it('a new cycle', async () => {
     const id = await job({ resp: 'สมชาย', co: ['มาลี'], jobStatus: 'closed', closedDate: '2026-10-01' });
@@ -251,6 +322,18 @@ describe('what is made from a job has its people', () => {
     const from2 = await job({ client: 'บริษัท ต้นทางสอง จำกัด', resp: 'สมชาย', co: ['มาลี'] });
     const two = await A.createJoint({ ...spec, resp: 'วิชัย', members: [{ deal: from2, share: null, pct: null }] });
     expect(people(A, two.hid)).toEqual(['วิชัย', []]);
+  });
+});
+
+describe('เลิกทำ after companies were sent to the table', () => {
+  it('leaves the row that someone has been put on as ผู้ดูแลรอง since: that is a change like any other', () => {
+    const ids = A.B.companies.slice(0, 3).map((c) => c.id);
+    A.setOwners(ids, 'สมชาย');
+    const r = A.addDealsFromCompanies(ids, { year: '2569' });
+    A.updateDeal(r.ids[1], { co: ['มาลี'] });
+    expect(people(A, r.ids[1])).toEqual(['สมชาย', ['มาลี']]);
+    expect(A.undoSent(r.k)).toEqual({ removed: 2, kept: 1 });
+    expect(Object.keys(A.sales.deals)).toEqual([r.ids[1]]);
   });
 });
 

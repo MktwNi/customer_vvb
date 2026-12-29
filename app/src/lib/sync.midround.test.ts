@@ -8,8 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { json } from './registryXlsx.engine.helpers';
-import { memoryStore } from './storage';
-import type { Deal } from './sales';
+import { memoryStore, type KVStore } from './storage';
+import type { Deal, SalesState } from './sales';
 import type { RoundRaw } from './types';
 
 vi.setConfig({ testTimeout: 60000 });
@@ -17,12 +17,14 @@ const KEY = 'test-key-123';
 const URL = 'https://script.google.com/macros/s/m/exec';
 
 let sim: GasSim, A: GccEngine, B: GccEngine;
+/** What A's browser keeps. */
+let kept: KVStore;
 /** Runs once, at that moment of A's next round: when its queue has just been read, when the team's answer to the pull is
  *  there, or when the queue, put right by what was pulled, has just been written. */
 let atRead: (() => void) | null = null, atPull: (() => void) | null = null, atWrite: (() => void) | null = null, pulled = false;
 const turn = () => new Promise<void>((ok) => setImmediate(ok));
 
-const mk = (watched: boolean) => {
+const mk = (watched: boolean, disk = memoryStore()) => {
   const g = json('gcc.json'), c = json('gcc-certs.json');
   const rows = g.rows.slice(0, 60), ids = new Set(rows.map((r: unknown[]) => r[0]));
   const e = new GccEngine();
@@ -42,7 +44,7 @@ const mk = (watched: boolean) => {
     return r;
   };
   e.fileTransport = async (_u, body) => sim.post(body);
-  const store = memoryStore(), update = store.update.bind(store), get = store.get.bind(store);
+  const store = { ...disk }, update = store.update, get = store.get;
   store.get = (async (k: string) => {
     const out = await get(k);
     if (watched && atRead && /pend/i.test(k)) {
@@ -78,7 +80,7 @@ beforeEach(async () => {
   atRead = atPull = atWrite = null;
   pulled = false;
   sim = createGasSim({ teamKey: KEY });
-  A = mk(true);
+  A = mk(true, (kept = memoryStore()));
   B = mk(false);
   for (const e of [A, B]) expect(await e.teamConnect(URL, KEY)).toBe(true);
 });
@@ -117,6 +119,7 @@ describe('a change made while a round puts the team\'s records and the queue tog
     A.updateDeal(id, { resp: 'สมหญิง', co: ['ก้อง'] });
     atWrite = () => A.updateDeal(id, { resp: 'สมหญิง', co: ['ก้อง', 'มาลี'] });
     await A.teamSync();
+    expect(atWrite).toBeNull();
     const { co = [] } = D(A, id);
     A.updateDeal(id, { resp: 'ก้อง', co: co.map((x) => (x === 'ก้อง' ? 'สมหญิง' : x)) });
     await settle();
@@ -163,6 +166,26 @@ describe('a change made while a round puts the team\'s records and the queue tog
     for (const d of [D(A, id), D(B, id), inSheet(id)]) expect([who(d), d.forecast]).toEqual(['สมหญิง, ก้อง', 5000]);
   });
 
+  it('made in this browser\'s other tab: both tabs\' names reach the team, and are there when the page opens again', async () => {
+    for (const at of ['read', 'write'] as const) {
+      const [id] = await jobs();
+      const T = mk(false, kept); // the other tab: the same browser store
+      expect(await T.teamConnect(URL, KEY)).toBe(true);
+      B.updateDeal(id, { forecast: 5000 });
+      await B.teamSync();
+      A.updateDeal(id, { co: ['ก้อง'] });
+      const tick = () => T.updateDeal(id, { co: ['มาลี'] }); // (it does not show ก้อง yet)
+      if (at === 'read') atRead = tick;
+      else atWrite = tick;
+      await A.teamSync();
+      expect([atRead, atWrite]).toEqual([null, null]);
+      for (const e of [T, A, B, T]) await e.teamSync();
+      for (const d of [D(A, id), D(T, id), D(B, id), inSheet(id)]) expect([at, who(d).split(', ').sort(), d.resp, d.forecast]).toEqual([at, ['ก้อง', 'มาลี', 'สมหญิง'], 'สมหญิง', 5000]);
+      T.dispose();
+      expect(who((await kept.get<SalesState>('sales'))!.deals[id]).split(', ').sort()).toEqual(['ก้อง', 'มาลี', 'สมหญิง']);
+    }
+  });
+
   it('puts it together again, but sends a file to the bin once', async () => {
     const [id] = await jobs();
     const doc = { id: 'd1', kind: 'other', name: 'a.pdf', mime: 'application/pdf', size: 1, at: '2026-10-06T05:00:00Z', by: '', fileId: '' };
@@ -190,6 +213,7 @@ describe('a change made while a round puts the team\'s records and the queue tog
     A.updateDeal(id, { co: ['ก้อง'] });
     atWrite = () => A.updateDeal(id, { co: ['ก้อง', 'มาลี'] });
     await A.teamSync();
+    expect(atWrite).toBeNull();
     await settle();
     expect([D(A, id), D(B, id)]).toEqual([undefined, undefined]);
     expect(sim.post({ action: 'pull', since: 0, key: KEY }).rows!.filter((r) => r.k === 'deal/' + id).at(-1)!.del).toBe(true);

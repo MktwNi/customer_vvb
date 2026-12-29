@@ -27,7 +27,8 @@ import { BillsStuckNote, expMenuSub, openExp } from '../components/ExpCard';
 import { insidePop } from '../components/Pop';
 import { Select } from '../components/Select';
 import { OwnerNames, OwnerPick, ownersTitle, saveOwners } from '../components/OwnerPick';
-import { ownersOf, ownersShort } from '../lib/owners';
+import { sameName } from '../lib/caps';
+import { isOwner, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
 import { CashKpiRow, CashView, LensChip, LensMoney, LensNote } from './SalesCash';
@@ -519,7 +520,7 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
   const ver = useEngineVersion();
   const me = e.me();
   const up = (p: Partial<SalesFilter>, more?: Partial<UIState>) => set({ slF: toSlF({ ...F, ...p }), ...more });
-  const mine = !!me && !!F.resp && !F.resp.not && !F.resp.main && F.resp.v.length === 1 && F.resp.v[0] === me;
+  const mine = !!me && !!F.resp && !F.resp.not && !F.resp.main && F.resp.v.length === 1 && sameName(F.resp.v[0], me);
   const quick = F.quick || '';
   const seg = quick === 'paylate' ? 'payment' : quick;
   const views: [QuickView, string][] = [['', 'ทั้งหมด'], ['overdue', 'ค้างติดตาม'], ['notstarted', 'ยังไม่เริ่ม'], ['active', 'กำลังติดตาม'], ['payment', 'รอชำระเงิน'], ['ready', 'พร้อมปิดงาน']];
@@ -561,7 +562,7 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
             {/* the jobs of whoever is using this browser, as the ผู้ดูแลหลัก or a ผู้ดูแลรอง: ผู้รับผิดชอบ คือ (me), on top of any view */}
             {me && (
               <button type="button" aria-pressed={mine} onClick={() => up({ resp: mine ? undefined : { v: [me] } }, { slCollapsed: {} })} title={mine ? 'แสดงงานของทุกคน' : `เฉพาะงานที่ ${me} รับผิดชอบ`}>
-                ของฉัน<span className="n">{fmtN(cust.filter((d) => ownersOf(d).includes(me)).length)}</span>
+                ของฉัน<span className="n">{fmtN(cust.filter((d) => isOwner(d, me)).length)}</span>
               </button>
             )}
             {views.map(([k, label], i) => {

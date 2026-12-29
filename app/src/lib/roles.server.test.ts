@@ -351,7 +351,7 @@ describe('capabilities limited to the account\'s own work', () => {
   it('ผู้ดูแลรอง work on the job as its ผู้ดูแลหลัก does, also on one still holding the names as one text; who is on it stays the main one\'s to change', () => {
     const { s, admin, tok } = setup();
     const put = (k: string, v: unknown) => expect(call(s, admin, 'push', { ops: [{ k, v }] })).toMatchObject({ n: 1, denied: [] });
-    const may = (k: string, v: unknown) => Number(call(s, tok, 'push', { ops: [{ k, v }] }).n) === 1;
+    const may = (k: string, v: unknown) => Number(call(s, tok, 'push', { co: 1, ops: [{ k, v }] }).n) === 1;
     put('deal/h1', { title: 'ช่วยดู', resp: 'คุณบี', co: ['มาลี', ' สมชาย '] });
     put('deal/h2', { title: 'ชื่อรวมแบบเดิม', resp: 'บี.สมชาย,มาลี' }); // ("บี" is too short for the dot to part two names: lib/owners.ts)
     put('deal/h3', { title: 'ชื่อรวมแบบเดิม', resp: 'คุณบี, สมชาย' });
@@ -396,11 +396,33 @@ describe('capabilities limited to the account\'s own work', () => {
     expect(['d2', 'n1', 'n2'].map((id) => at(id)!.v)).toEqual([{ title: 'ง', resp: 'คุณบี' }, { title: 'จ', resp: 'คุณบี' }, { title: 'ฉ', resp: 'คุณบี' }]);
   });
 
+  it('from such a page too a ผู้ดูแลรอง works on the job, and one of them made the main one changes places with the old one', () => {
+    const { s, admin, tok } = setup();
+    const at = () => rowsOf(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k === 'deal/m1').at(-1)!.v;
+    const push = (t: string, v: unknown, extra = {}) => call(s, t, 'push', { ops: [{ k: 'deal/m1', v }], ...extra });
+    push(admin, { title: 'ก', resp: 'คุณบี', co: ['มาลี', 'สมชาย'] }, { co: 1 });
+    // the people of the job are what is stored, not what the page left out
+    expect(push(tok, { title: 'ข', resp: 'คุณบี' })).toMatchObject({ n: 1, denied: [] });
+    expect(at()).toEqual({ title: 'ข', resp: 'คุณบี', co: ['มาลี', 'สมชาย'] });
+    for (const resp of ['สมชาย', 'มาลี', 'วิชัย', '']) expect([resp, push(tok, { title: 'ข', resp }).denied]).toEqual([resp, ['deal/m1']]); // still not its to change
+    expect(push(admin, { title: 'ค', resp: 'มาลี' })).toMatchObject({ n: 1 });
+    expect(at()).toEqual({ title: 'ค', resp: 'มาลี', co: ['คุณบี', 'สมชาย'] });
+    // someone who was not on it takes the main one's place
+    expect(push(admin, { title: 'ง', resp: 'วิชัย' })).toMatchObject({ n: 1 });
+    expect(at()).toEqual({ title: 'ง', resp: 'วิชัย', co: ['คุณบี', 'สมชาย'] });
+    // several names typed there: the first is the main one
+    expect(push(admin, { title: 'จ', resp: 'สมชาย, สุดา' })).toMatchObject({ n: 1 });
+    expect(s.run('dealPeople_', at())).toEqual(['สมชาย', 'สุดา', 'คุณบี', 'วิชัย']);
+  });
+
   it('nobody hands itself a job and writes it in one push, as one of the others either', () => {
     const { s, admin } = setup();
     const tok = member(s, admin, 'kai', 'ไก่', role(s, admin, 'แก้ดีลทุกดีล แผนชำระงานตัวเอง', { ...ones(['view.sales', 'view.money', 'edit.deal']), 'edit.pay': 'own' }));
-    const r = call(s, tok, 'push', { ops: [{ k: 'deal/d2', v: { resp: 'คุณบี', co: ['ไก่'] } }, { k: 'dpay/d2/PAY1', v: { amt: 1 } }, { k: 'deal/d2', v: { resp: 'คุณบี' } }] });
+    const r = call(s, tok, 'push', { co: 1, ops: [{ k: 'deal/d2', v: { resp: 'คุณบี', co: ['ไก่'] } }, { k: 'dpay/d2/PAY1', v: { amt: 1 } }, { k: 'deal/d2', v: { resp: 'คุณบี' } }] });
     expect(r).toMatchObject({ n: 2, denied: ['dpay/d2/PAY1'] });
+    // it is off the job again, and still may not write there
+    expect(rowsOf(call(s, admin, 'pull', { since: 0 })).filter((x) => x.k === 'deal/d2').at(-1)!.v).toEqual({ resp: 'คุณบี' });
+    expect(call(s, tok, 'push', { co: 1, ops: [{ k: 'dpay/d2/PAY1', v: { amt: 1 } }] })).toMatchObject({ n: 0, denied: ['dpay/d2/PAY1'] });
   });
 
   it('a log entry or contact may be deleted only by whoever wrote it (the sheet\'s author column)', () => {

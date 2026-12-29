@@ -69,8 +69,9 @@ const labelOf = (f: FField, v?: FVal) => (v?.main && f.only?.label) || f.label;
 export const sentence = (f: FField, v: FVal) => `${labelOf(f, v)} ${opWord(f, v)} ${v.v.map((x) => chipWord(f, x)).join(', ')}`;
 /** The field's choices in their places, counted as the draft reads them (`main`: as the field's `only`). */
 export function optsOf(f: FField, main: boolean): FOpt[] {
-  const only = f.only;
-  return main && only ? f.options.map((o) => ({ ...o, n: only.options.find((x) => x.v === o.v)?.n ?? 0 })) : f.options;
+  if (!main || !f.only) return f.options;
+  const n = new Map(f.only.options.map((o) => [o.v, o.n]));
+  return f.options.map((o) => ({ ...o, n: n.get(o.v) ?? 0 }));
 }
 /** The draft's values after one row is pressed: a single choice takes that one alone, a list toggles it. ""
  *  is the "ทั้งหมด" row, which clears. */

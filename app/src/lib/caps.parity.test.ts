@@ -208,6 +208,7 @@ describe('the quotation check: the same fingerprint and the same rule on both si
 
 describe('who looks after a job: the same people, the same one first', () => {
   const both = (v: Record<string, unknown>) => [sim.run('dealPeople_', v), ownersOf(readPeople(v))];
+  const many = (n: number) => Array.from({ length: n }, (_, i) => 'คน' + (i + 1));
   it('the shapes the team\'s sheet holds: one name, names in one text, the main one and the others', () => {
     for (const [v, want] of [
       [{ resp: 'สมชาย' }, ['สมชาย']],
@@ -220,14 +221,31 @@ describe('who looks after a job: the same people, the same one first', () => {
       [{}, []],
       [{ resp: null, co: 'มาลี' }, []],
       [{ resp: 'สมชาย', co: ['สมชาย', 5, null, ' มาลี ', 'มาลี'] }, ['สมชาย', 'มาลี']],
+      [{ resp: 7, co: [['มาลี'], { n: 'มาลี' }, true, 'วิชัย'] }, ['วิชัย']],
     ] as const) expect([v, both(v)]).toEqual([v, [want, want]]);
+    for (const v of [null, undefined, '', 'สมชาย', []]) expect(sim.run('dealPeople_', v)).toEqual([]); // a deleted row, or no record
+  });
+  it('each of the marks that part names, and one person however the name is typed', () => {
+    for (const [v, want] of [
+      [{ resp: 'สมชาย;มาลี' }, ['สมชาย', 'มาลี']],
+      [{ resp: 'สมชาย\r\nมาลี\nวิชัย\rสุดา' }, ['สมชาย', 'มาลี', 'วิชัย', 'สุดา']],
+      [{ resp: 'สมชาย.สมหญิง;วิชัย' }, ['สมชาย', 'สมหญิง', 'วิชัย']],
+      [{ resp: 'สมชาย.สมหญิง\nวิชัย' }, ['สมชาย', 'สมหญิง', 'วิชัย']],
+      [{ resp: 'สมชาย.สมหญิง' }, ['สมชาย.สมหญิง']], // (no list: one name)
+      [{ resp: 'Somchai J', co: ['somchai  j', ' SOMCHAI J', 'มาลี'] }, ['Somchai J', 'มาลี']],
+    ] as const) expect([v, both(v)]).toEqual([v, [want, want]]);
+  });
+  it('more than the ten to pick stay, up to thirty', () => {
+    for (const n of [10, 11, 30]) expect(both({ resp: 'สมชาย', co: many(n) })).toEqual(Array(2).fill(['สมชาย', ...many(n)]));
+    expect(both({ resp: 'สมชาย', co: many(35) })).toEqual(Array(2).fill(['สมชาย', ...many(30)]));
+    expect(both({ resp: many(40).join(', ') })).toEqual(Array(2).fill(many(31)));
   });
   it('random texts and lists', () => {
     const R = rng(29), P = ['สมชาย', 'สมหญิง', 'มาลี', 'ดร.วิชัย', 'น.ส. สุดา', 'somchai.j', 'Mali  P', 'mali p', ' ', '', 'คุณ บี', 'ก'.repeat(130), 'ฝ่ายขาย/การตลาด', 'สมชาย & มาลี'];
-    const J = [',', ', ', ';', '\n', '.', ' ', ' . ', ',,'];
+    const J = [',', ', ', ';', '\n', '\r\n', '.', ' ', ' . ', ',,'];
     const text = () => Array.from({ length: 1 + Math.floor(R.next() * 5) }, () => R.pick(P)).reduce((a, b) => a + R.pick(J) + b);
     for (let i = 0; i < 500; i++) {
-      const v = { resp: text(), ...(R.chance(0.6) ? { co: Array.from({ length: Math.floor(R.next() * 14) }, (_, j) => (R.chance(0.3) ? text() : R.pick(P) + (R.chance(0.5) ? j : ''))) } : {}) };
+      const v = { resp: text(), ...(R.chance(0.6) ? { co: Array.from({ length: Math.floor(R.next() * (i % 5 ? 14 : 60)) }, (_, j) => (R.chance(0.3) ? text() : R.pick(P) + (R.chance(0.5) ? j : ''))) } : {}) };
       const [s, w] = both(v);
       expect(s, JSON.stringify(v)).toEqual(w);
     }

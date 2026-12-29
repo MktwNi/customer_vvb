@@ -279,6 +279,26 @@ describe('against the team script with configurable roles (Code.gs v4)', () => {
     expect(people(L, mine)).toEqual(['เอก', ['หมิว']]);
   });
 
+  it('there a job still holding its people as one text is no own-work account\'s: refused, the team\'s value is back, and it is said', async () => {
+    const { L, S } = await ownWork(V4);
+    const old = { client: 'บริษัท ชื่อรวม จำกัด', year: '2569', section: 'TGO', resp: 'เอก, หมิว', at: '2026-10-01T00:00:00Z', by: 'หมิว' };
+    sim.post({ action: 'push', cv: 5, tok: L.e.session!.tok, ops: [{ k: 'deal/old1', v: old }] });
+    await settle(L, S);
+    expect(people(S, 'old1')).toEqual(['เอก', ['หมิว']]);
+    S.e.teamNote = '';
+    S.e.updateDeal('old1', { phone: '02-000-0000' });
+    await settle(S);
+    expect(stored(L, 'deal/old1')!.v).toEqual(old);
+    expect([S.e.sales.deals.old1.phone, people(S, 'old1'), S.e.teamPendingN]).toEqual(['', ['เอก', ['หมิว']], 0]);
+    expect(S.e.teamNote).toContain('แก้ไม่ได้ จึงใช้ค่าของทีมแทน');
+    // once someone who may edit every job has saved it, in the new shape, it is its main one's
+    L.e.updateDeal('old1', { phone: '02-111-1111' });
+    await settle(L, S);
+    S.e.updateDeal('old1', { phone: '02-222-2222' });
+    await settle(S);
+    expect(stored(L, 'deal/old1')!.v).toMatchObject({ resp: 'เอก', co: ['หมิว'], phone: '02-222-2222' });
+  });
+
   it('a role that may record money but not edit deals: the receipt is saved, the automatic stage note is not', async () => {
     const L = await lead();
     const A = await member(L, 'fon', 'ฝน', 'sales');

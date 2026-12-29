@@ -3,7 +3,7 @@ import { useApp, useEngineVersion, useNarrow, type UIState } from '../state';
 import type { TeamDir, TeamUser } from '../lib/engine';
 import { USER_RE, normUser } from '../lib/auth';
 import { TeamSyncError, type Role } from '../lib/teamSync';
-import { hasWrite, roleLine, sameName, type RoleDef } from '../lib/caps';
+import { hasWrite, nameNorm, roleLine, sameName, type RoleDef } from '../lib/caps';
 import { reqWords } from '../lib/reqText';
 import { dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import { Notice } from '../components/ui';
@@ -197,8 +197,8 @@ export function Users() {
 
   // names used in the team's data that no account has yet (each needs one to keep its history); one
   // only on the team list (a partner, someone who left) can come off it instead
-  const taken = new Set(list.map((u) => u.name.trim().toLowerCase()));
-  const missing = users ? e.legacyNames().filter((x) => !taken.has(x.name.trim().toLowerCase())) : [];
+  const taken = new Set(list.map((u) => nameNorm(u.name)));
+  const missing = users ? e.legacyNames().filter((x) => !taken.has(nameNorm(x.name))) : [];
   const unlist = (name: string) =>
     setAsk({
       title: 'ลบออกจากรายชื่อ',

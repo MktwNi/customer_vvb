@@ -919,7 +919,9 @@ function push_(ops, actor, co) {
         rejected.push(k);
         continue;
       }
-      if (allowed ? !allowed(x) : k.indexOf('qchk/') === 0) {
+      let val = op.v;
+      if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
+      if (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0) {
         // not stored and uses no seq (qchk/ is written only by the qt_check action, also for the team code)
         (allowed ? denied : rejected).push(k);
         continue;
@@ -948,8 +950,6 @@ function push_(ops, actor, co) {
         refused[k] = cur[k];
         continue;
       }
-      let val = op.v;
-      if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
       if (stamp && !delR && val && typeof val === 'object' && !Array.isArray(val)) {
         // a contact-log entry (company log, deal history, a deal's contact record) always carries the
         // writer's own name (key order kept); a payment check, a month close or a job expense also the
@@ -2019,8 +2019,8 @@ function keyAccess_(caps, k, del) {
 }
 
 /**
- * The per-op check of push_ for an account: allowed(x) says whether its capabilities allow op x, and
- * allowed.done(x, value) is called for each op stored, so later ops of the same push see it (a new deal,
+ * The per-op check of push_ for an account: allowed(x, value) says whether its capabilities allow op x (value: a deal
+ * as it would be stored), and allowed.done(x, value) is called for each op stored, so later ops of the same push see it (a new deal,
  * then its steps). "Own work" is decided on the sheet: a deal record is the account's when its display name is one of
  * the deal's people (ผู้รับผิดชอบ, dealPeople_), a deal's steps, contacts and payments when it is one of that deal's,
  * and a log entry or contact when the account wrote its latest row. Of a deal's people, the ผู้ดูแลหลัก may change who
@@ -2042,16 +2042,15 @@ function opGate_(list, caps, name, docs) {
   });
   const cur = latest_(deals, keys, ids);
   const before = Object.assign({}, cur.who); // as stored before this push (allowed.done changes cur.who)
-  const allowed = (x) => {
+  const allowed = (x, val) => {
     if (x.r === 1 || !x.r) return x.r === 1;
     if (x.r === 'by') return !has_(cur.by, x.k) || sameName_(cur.by[x.k], name);
     const id = dealOf_(x.k);
     const who = has_(cur.who, id) ? cur.who[id] : null;
     if (x.r === 'resp') return who != null && isOne_(who, name) && (!has_(before, id) || before[id] == null || isOne_(before[id], name));
     // 'deal': the deal itself, the account's both before and after this change
-    const v = x.op.v;
-    if (!v || typeof v !== 'object') return false;
-    const next = dealPeople_(v);
+    if (!val || typeof val !== 'object') return false;
+    const next = dealPeople_(val);
     return isOne_(next, name) && (who == null || sameName_(who[0], name) || (isOne_(who, name) && who.join('\n') === next.join('\n')));
   };
   allowed.done = (x, val) => {
@@ -2221,31 +2220,37 @@ function has_(o, k) {
   return Object.prototype.hasOwnProperty.call(o, k);
 }
 
-/** The most ผู้ดูแลรอง a deal keeps. */
-const CO_MAX = 10;
+/** The most ผู้ดูแลรอง a deal keeps (the web app lets ten be picked; a merge of two people's picks, or a text, may hold more). */
+const CO_KEEP = 30;
 /**
  * Who looks after deal value `v`, each once: its ผู้ดูแลหลัก (resp) first, then its ผู้ดูแลรอง (co). A deal saved before
- * ผู้ดูแลรอง may hold several names in resp, as they were typed ("สมชาย, มาลี"; a dot between two Thai names in such a
- * list too): the first is the main one. The web app reads a deal the same way (lib/owners.ts; a test compares the two).
+ * ผู้ดูแลรอง may hold several names in resp, as they were typed: parted by a comma, a semicolon or a new line ("สมชาย, มาลี"),
+ * and in such a list also by a dot between two Thai names; the first is the main one. The web app reads a deal the same
+ * way (lib/owners.ts; a test compares the two).
  */
 function dealPeople_(v) {
   const out = [];
   if (!v || typeof v !== 'object') return out;
   [v.resp].concat(Array.isArray(v.co) ? v.co : []).forEach((x) => {
     if (typeof x !== 'string') return;
-    const s = /[,;\n]/.test(x) ? x.replace(/([\u0E00-\u0E7F]{4})\.(?=[\u0E00-\u0E7F]{4})/g, '$1,') : x;
-    s.split(/[,;\n]/).forEach((y) => {
+    const s = /[,;\r\n]/.test(x) ? x.replace(/([\u0E00-\u0E7F]{4})\.(?=[\u0E00-\u0E7F]{4})/g, '$1,') : x;
+    s.split(/[,;\r\n]/).forEach((y) => {
       const n = y.trim().slice(0, 100);
-      if (n && out.length <= CO_MAX && !isOne_(out, n)) out.push(n);
+      if (n && out.length <= CO_KEEP && !isOne_(out, n)) out.push(n);
     });
   });
   return out;
 }
 
-/** A job as a page from before ผู้ดูแลรอง sends it (v), with those its row in the sheet has (was: rowOut_). */
+/**
+ * A job as a page from before ผู้ดูแลรอง sends it (v), with those its row in the sheet has (was: rowOut_). One of them
+ * made the main one there changes places with the old one, as on a page that knows them (lib/owners.ts withMain).
+ */
 function keepCo_(v, was) {
-  const co = !was.del && was.v && typeof was.v === 'object' && Array.isArray(was.v.co) ? was.v.co : [];
-  return co.length && v && typeof v === 'object' && !Array.isArray(v) && !has_(v, 'co') ? Object.assign({}, v, { co: co }) : v;
+  const old = !was.del && was.v && typeof was.v === 'object' ? was.v : {};
+  if (!Array.isArray(old.co) || !old.co.length || !v || typeof v !== 'object' || Array.isArray(v) || has_(v, 'co')) return v;
+  const main = dealPeople_({ resp: v.resp })[0];
+  return Object.assign({}, v, { co: old.co.map((x) => (sameName_(x, main) ? old.resp : x)) });
 }
 
 /** Is `name` one of these names (sameName_)? */

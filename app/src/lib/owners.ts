@@ -1,5 +1,5 @@
 /**
- * ใครดูแลงาน: a job of the Sales Tracker has one ผู้ดูแลหลัก (`Deal.resp`, one name) and any number of
+ * ใครดูแลงาน: a job of the Sales Tracker has one ผู้ดูแลหลัก (`Deal.resp`, one name) and up to ten
  * ผู้ดูแลรอง (`Deal.co`), "ผู้รับผิดชอบ" being the word for both (owner, 29 Dec 2569: "ผู้ดูแลหลักกับผู้ดูแลรอง").
  *
  * - The job is in "ของฉัน", the person filter, the search, the bell and the e-mails of everyone on it.
@@ -17,13 +17,14 @@ import { nameNorm, sameName } from './caps';
 export interface People { resp: string; co?: readonly string[] }
 export interface Owners { resp: string; co: string[] }
 
-/** The most ผู้ดูแลรอง a job keeps, and the longest name (what the table's names are cut to). */
-export const CO_MAX = 10;
+/** The most ผู้ดูแลรอง to pick, and the most a job keeps: more, so that two people who each add one at the same time (or a
+ *  text with many names) lose nobody. The longest name: what the table's names are cut to. */
+export const CO_MAX = 10, CO_KEEP = 30;
 const NAME_MAX = 100;
 
-const LIST = /[,;\n]/;
-/** A dot typed for a comma: between two Thai words long enough to be names ("ดร.", "น.ส." and name.surname in Latin
- *  letters stay whole). Read so only in a text that is a list already (it has a comma). */
+const LIST = /[,;\r\n]/;
+/** A dot typed for a comma, as in one of the team's jobs ("name.name,name"): between two Thai words long enough to be names
+ *  ("ดร.", "น.ส." and name.surname in Latin letters stay whole), and only in a text that is a list already (LIST). */
 const DOT = /([\u0E00-\u0E7F]{4})\.(?=[\u0E00-\u0E7F]{4})/g;
 /** Whether a text holds more than one name's worth: worth taking apart. */
 export const isNameList = (s: unknown): s is string => typeof s === 'string' && LIST.test(s);
@@ -40,12 +41,14 @@ export function splitNames(text: string): string[] {
   const s = LIST.test(text) ? text.replace(DOT, '$1,') : text;
   return once(s.split(LIST).map((x) => x.trim().slice(0, NAME_MAX)));
 }
+/** The names of several texts, each once. */
+export const namesOf = (texts: readonly string[]) => once(texts.flatMap(splitNames));
 
 /** The people of a job from what a record or a form holds: the first name is the main one, the rest of that text and
  *  `co` the others. */
 export function ownersFrom(resp: string, co: readonly string[] = []): Owners {
-  const [main = '', ...rest] = once([...splitNames(resp), ...co.flatMap(splitNames)]);
-  return { resp: main, co: rest.slice(0, CO_MAX) };
+  const [main = '', ...rest] = namesOf([resp, ...co]);
+  return { resp: main, co: rest.slice(0, CO_KEEP) };
 }
 /** The people of a record from elsewhere (the team's sheet, a file, what this browser kept): what is no name is left out. */
 export const readPeople = (o: { resp?: unknown; co?: unknown }): Owners =>
@@ -73,18 +76,18 @@ export function withMain(d: People, name: string): Owners {
   else co.splice(i, 1);
   return { resp: main, co };
 }
-/** The job's people with `name` added to its ผู้ดูแลรอง, or taken off them. */
+/** The job's people with `name` added to its ผู้ดูแลรอง (up to CO_MAX), or taken off them. */
 export function withCo(d: People, name: string): Owners {
-  const co = [...(d.co || [])];
-  if (sameName(name, d.resp)) return { resp: d.resp, co };
-  return ownersFrom(d.resp, co.some((x) => sameName(x, name)) ? co.filter((x) => !sameName(x, name)) : [...co, name]);
+  const co = [...(d.co || [])], on = co.some((x) => sameName(x, name));
+  if (sameName(name, d.resp) || (!on && co.length >= CO_MAX)) return { resp: d.resp, co };
+  return ownersFrom(d.resp, on ? co.filter((x) => !sameName(x, name)) : [...co, name]);
 }
 
 /** The names to pick from: the team in its order, then whoever else a job names (an import brings people who are not in the
  *  team's list), by name; a person once. */
 export function peopleNames(team: readonly string[], jobs: readonly People[]): string[] {
   const names = once(team.map((x) => x.trim()));
-  return once([...names, ...jobs.flatMap(ownersOf).sort((a, b) => a.localeCompare(b, 'th'))]);
+  return once([...names, ...once(jobs.flatMap(ownersOf)).sort((a, b) => a.localeCompare(b, 'th'))]);
 }
 /** What a change of the main one did to the others too: two people changed places ("มาลี เป็นผู้ดูแลหลัก | สมชาย เป็น
  *  ผู้ดูแลรองแทน"), or one of the others stepped up for a main one taken off; '' for any other change. */
@@ -95,13 +98,16 @@ export function swapWords(was: People, now: People): string {
 
 /** The same people, the same one the main one? */
 export const samePeople = (a: People, b: People) => ownersText(a) === ownersText(b);
+/** Whom this browser's own change made the main one (`add`: two of its tabs may each have picked one), and whom it took off
+ *  the job or out of their place (`rm`). */
+export interface OwnerMoves { add: readonly string[]; rm: readonly string[] }
 /** The people of a job two browsers changed before they heard of each other: `v`, the team's (`theirs`) with this
- *  browser's change put on it (teamSync withFields). When both picked a new main one the later pick stands, and the
- *  other one's pick stays on the job if this browser had them on it (`mine`): two people changing places with the
- *  same main one must not take the third off the job. */
-export function mergedPeople(theirs: Owners, mine: Owners, v: Owners): Owners {
-  const out = !!theirs.resp && !isOwner(v, theirs.resp) && isOwner({ resp: '', co: mine.co }, theirs.resp);
-  return ownersFrom(v.resp, out ? [...v.co, theirs.resp] : v.co);
+ *  browser's change put on it (teamSync withFields). When both picked a new main one the later pick stands, and the other
+ *  one's stays on the job as a ผู้ดูแลรอง, unless this browser saw them there and took them off (`moves`): nobody whom one
+ *  of the two put on the job is lost. A change kept by a build that did not say so leaves what it had on it (`mine`). */
+export function mergedPeople(theirs: Owners, mine: Owners, v: Owners, moves?: OwnerMoves): Owners {
+  const stays = (x: string) => (moves ? !moves.rm.some((r) => sameName(r, x)) : isOwner({ resp: '', co: mine.co }, x));
+  return ownersFrom(v.resp, [...v.co, ...[theirs.resp, ...(moves?.add || [])].filter(stays)]);
 }
 
 /** Why someone on a job cannot sign in to see it (engine noAcct): no account yet, or one that is switched off; '' = they can. */

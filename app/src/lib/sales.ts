@@ -28,7 +28,8 @@ import {
 } from './steps';
 export * from './steps';
 import { SAVED_SEP, shown } from './sep';
-import { isNameList, ownersFrom, ownersOf, tidyPeople } from './owners';
+import { sameName } from './caps';
+import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, tidyPeople } from './owners';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -260,10 +261,15 @@ export function toDeal(v: unknown, id: string): Deal | null {
   if (typeof o.from === 'string' && o.from) d.from = o.from.slice(0, 60);
   return d;
 }
-/** The jobs this browser kept, their people read as toDeal reads the team's (kept from before ผู้ดูแลรอง). */
+/** The jobs this browser kept, their people read as toDeal reads the team's: kept from before ผู้ดูแลรอง, or changed since by
+ *  a build from before them (it leaves the list as it was). Nothing is copied when they are as they should be. */
 export function tidyJobs(deals: Record<string, Deal>): Record<string, Deal> {
-  const old = Object.entries(deals).filter(([, d]) => isNameList(d.resp));
-  return old.length ? { ...deals, ...Object.fromEntries(old.map(([id, d]) => [id, tidyPeople(d)])) } : deals;
+  const put = Object.entries(deals).flatMap(([id, d]) => {
+    if (d.co === undefined && !isNameList(d.resp)) return [];
+    const n = putPeople(d, readPeople(d));
+    return JSON.stringify([n.resp, n.co]) === JSON.stringify([d.resp, d.co]) ? [] : [[id, n] as const];
+  });
+  return put.length ? { ...deals, ...Object.fromEntries(put) } : deals;
 }
 const KINDS = ['quotation', 'invoice', 'receipt', 'other'];
 const TARGETS = ['forecast', 'actual', 'none'];
@@ -1685,7 +1691,8 @@ const RESULTS: ResultF[] = ['', 'YES', 'NO', 'WAIT', 'EMPTY'];
 
 /** Filters in one shape, whatever came in: a string list value becomes `{v:[x]}` ('' and [] none, no
  *  duplicates); the retired month ('01'–'12', with an optional day) becomes a contact range in the year;
- *  the date is checked (dateRange normDateF). */
+ *  the date is checked (dateRange normDateF). A person picked when a job still had its people as one text is those
+ *  people (lib/owners.ts), each once. */
 export function normSalesFilter(f: SalesFilterIn): SalesFilter {
   const out: SalesFilter = { year: f.year };
   if (f.q) out.q = f.q;
@@ -1695,7 +1702,7 @@ export function normSalesFilter(f: SalesFilterIn): SalesFilter {
     const v = f[k];
     const list = typeof v === 'string' ? (v ? [v] : []) : v && Array.isArray(v.v) ? [...new Set(v.v.filter((x) => typeof x === 'string'))] : [];
     const o = typeof v === 'object' ? v : undefined;
-    if (list.length) out[k] = { v: list, ...(o?.not ? { not: true as const } : {}), ...(o?.main && k === 'resp' ? { main: true as const } : {}) };
+    if (list.length) out[k] = { v: k === 'resp' ? namesOf(list) : list, ...(o?.not ? { not: true as const } : {}), ...(o?.main && k === 'resp' ? { main: true as const } : {}) };
   }
   if (f.result && RESULTS.includes(f.result)) out.result = f.result;
   if (f.quote && QUOTES.includes(f.quote)) out.quote = f.quote;
@@ -1729,8 +1736,9 @@ export function listValues(d: Deal, k: ListKey, s?: SalesState, main = false): s
   if (k === 'resp' && !main && d.co?.length) return ownersOf(d);
   return [d[k] || NONE];
 }
+/** (a person by name as the rights read it, caps.ts sameName) */
 export function listMatch(d: Deal, k: ListKey, f: ListF, s?: SalesState): boolean {
-  const vs = listValues(d, k, s, !!f.main), hit = f.v.some((x) => vs.includes(x));
+  const vs = listValues(d, k, s, !!f.main), hit = f.v.some((x) => vs.includes(x) || (k === 'resp' && vs.some((v) => sameName(v, x))));
   return f.not ? !hit : hit;
 }
 

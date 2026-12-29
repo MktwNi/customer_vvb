@@ -6,6 +6,8 @@ import {
   type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
+import { nameNorm } from './caps';
+import { ownersOf } from './owners';
 import { withSvc } from './jobs';
 
 /**
@@ -137,15 +139,23 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
     by.forEach((l, v) => m.set(v, viewCount(S, l, job, f(v))));
     return m;
   };
+  const chosen = (k: ListKey) => F[k]?.v || [];
+  /** (a person is one choice however the jobs spell the name: as picked, else as I am called, else as the first job has it) */
+  const spelt = new Map<string, string>();
+  [...chosen('resp'), me, ...yearDeals.flatMap(ownersOf)].forEach((x) => x && !spelt.has(nameNorm(x)) && spelt.set(nameNorm(x), x));
+  const as = (x: string) => spelt.get(nameNorm(x)) ?? x;
+  const values = (d: Deal, k: ListKey, main: boolean) => (k === 'resp' ? listValues(d, k, S, main).map(as) : listValues(d, k, S, main));
+  /** the rows every other filter leaves, once for a field */
+  const left = new Map<ListKey, Deal[]>();
+  const rowsOf = (k: ListKey, f: SalesFilter) => left.get(k) || left.set(k, filterDeals(S, f, today, hay)).get(k)!;
   /** (`main`: ผู้รับผิดชอบ as the ผู้ดูแลหลัก alone) */
   const counts = (k: ListKey, main = false) => {
-    const f = { ...viewOf(F, job), [k]: undefined }, rows = filterDeals(S, f, today, hay);
+    const f = { ...viewOf(F, job), [k]: undefined }, rows = rowsOf(k, f);
     // (a joint quotation's member counts in its header's หมวด, where its row is drawn and filtered)
-    return tally(job === 'closed' ? rows : customersOf(S, rows), (d) => listValues(k === 'section' ? payerDeal(S, d) : d, k, S, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
+    return tally(job === 'closed' ? rows : customersOf(S, rows), (d) => values(k === 'section' ? payerDeal(S, d) : d, k, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
   };
-  const used = (k: ListKey, main = false) => new Set(yearDeals.flatMap((d) => listValues(d, k, S, main)));
+  const used = (k: ListKey, main = false) => new Set(yearDeals.flatMap((d) => values(d, k, main)));
   const opt = (v: string, n: Map<string, number>, sub?: string): FOpt => ({ v, label: v === NONE ? 'ไม่ระบุ' : v, n: n.get(v) || 0, sub });
-  const chosen = (k: ListKey) => F[k]?.v || [];
   /** configured values first (in their order), then any other value the deals use or the filter holds; empty last */
   const ordered = (k: ListKey, cfg: string[]) => {
     const n = counts(k), seen = used(k), extra = [...seen, ...chosen(k)].filter((v) => !cfg.includes(v) && v !== NONE);
@@ -163,8 +173,8 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
   const only = !ctx.main && (!!F.resp?.main || yearDeals.some((d) => d.co?.length));
   const fields: FField[] = [
     {
-      key: 'resp', label: ctx.main ? MAIN_TH : 'ผู้รับผิดชอบ', kind: 'multi', ops: true, people: true, pinned: true, rest: 'ทุกคน', options: busiest('resp', me || undefined, ctx.main),
-      ...(only && { only: { label: MAIN_TH, tick: 'เฉพาะ' + MAIN_TH, options: busiest('resp', me || undefined, true) } }),
+      key: 'resp', label: ctx.main ? MAIN_TH : 'ผู้รับผิดชอบ', kind: 'multi', ops: true, people: true, pinned: true, rest: 'ทุกคน', options: busiest('resp', me ? as(me) : undefined, ctx.main),
+      ...(only && { only: { label: MAIN_TH, tick: 'เฉพาะ' + MAIN_TH, options: busiest('resp', me ? as(me) : undefined, true) } }),
     },
     { key: 'source', label: 'SOURCE', hint: 'ช่องทางที่ได้ลูกค้า', kind: 'multi', ops: true, options: ordered('source', S.cfg.sources) },
     { key: 'service', label: 'บริการ', hint: 'บริการของงาน เช่น CFO CFP T-VER', kind: 'multi', ops: true, options: ordered('service', S.cfg.services) },

@@ -306,7 +306,7 @@ export function isLocalOnly(k: string, v?: unknown) {
 export type TeamMark = 1 | 2 | 3;
 export const TEAM_NAME = 1, TEAM_ON = 2, TEAM_OFF = 3;
 /** What the team's list says of a name on it. */
-export const teamMark = (C: Crm, name: string): TeamMark => (C.acc?.[name] === undefined ? TEAM_NAME : C.acc[name] ? TEAM_ON : TEAM_OFF);
+export const teamMark = (C: Crm, name: string): TeamMark => (C.acc?.[name] === 1 ? TEAM_ON : C.acc?.[name] === 0 ? TEAM_OFF : TEAM_NAME);
 /** Puts a name on the team's list with that said of it, or (0) takes it off. */
 export function putTeam(C: Crm, name: string, mark: TeamMark | 0) {
   if (!mark) C.team = C.team.filter((x) => x !== name);
@@ -889,6 +889,9 @@ const sameValue = (a: unknown, b: unknown): boolean => {
   const x = a as Record<string, unknown>, y = b as Record<string, unknown>, ks = Object.keys(x);
   return ks.length === Object.keys(y).length && ks.every((k) => k in y && sameValue(x[k], y[k]));
 };
+/** A queued field change that was made on a copy from before row `seq` of the sheet, as another tab of this browser may
+ *  have: what the team changed since goes under its fields (withFields). */
+export const behind = (o: SyncOp, seq: number) => !!o.f && !o.nx && !o.del && o.base === undefined && o.seen != null && o.seen < seq;
 /** Records whose value is an object of fields that people edit separately. */
 const MERGED = /^(?:(deal|ddoc|cust|contact|task|dstep|dpay|dexp|person|jqt|jqm|tgo)\/|scfg\/unit\.)/;
 /**
@@ -942,8 +945,8 @@ export function editField(k: string, f: string, theirs: Record<string, unknown>,
  *  those additions and removals applied to what the teammate has instead. */
 export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<string, unknown> {
   const mine = o.v as Record<string, unknown>;
-  // (a teammate's job that still has its people as one text is taken apart first)
-  if (namesPeople(o.k, o.f)) theirs = putPeople(theirs, readPeople(theirs));
+  // (a teammate's job that still has its people as one text is taken apart, whatever this change is of)
+  if (o.k.startsWith('deal/')) theirs = putPeople(theirs, readPeople(theirs));
   const v: Record<string, unknown> = { ...theirs };
   (o.f || []).forEach((f) => {
     const e = o.fl?.[f], x = e && editField(o.k, f, theirs, e, mine[f]);
@@ -954,13 +957,15 @@ export function withFields(theirs: Record<string, unknown>, o: SyncOp): Record<s
   // a stage note always has a date: a note written here on a step a teammate cleared keeps ours
   if (o.k.startsWith('dstep/') && v.n && !v.d) v.d = mine.d;
   if (o.k.startsWith('contact/') && o.f?.includes('file')) withFile(v, theirs as unknown as ContactEdit, mine as unknown as ContactEdit);
-  return withPeople(o.k, o.f, theirs, mine, v);
+  return withPeople(o.k, o.f, theirs, mine, v, o.fl);
 }
-const namesPeople = (k: string, f: string[] | undefined) => k.startsWith('deal/') && !!f?.some((x) => x === 'resp' || x === 'co');
-/** A record put together from two changes (`v`: `mine` on `theirs`), the people of a job put right when `f` names them
- *  (lib/owners.ts mergedPeople). */
-export const withPeople = (k: string, f: string[] | undefined, theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>) =>
-  namesPeople(k, f) ? putPeople(v, mergedPeople(readPeople(theirs), readPeople(mine), readPeople(v))) : v;
+/** A record put together from two changes (`v`: `mine`, with the fields `f` and their edits `fl`, on `theirs`), the people of
+ *  a job put right when `f` names them (lib/owners.ts mergedPeople). */
+export function withPeople(k: string, f: string[] | undefined, theirs: Record<string, unknown>, mine: Record<string, unknown>, v: Record<string, unknown>, fl: SyncOp['fl']) {
+  if (!k.startsWith('deal/') || !f?.some((x) => x === 'resp' || x === 'co')) return v;
+  const moves = fl?.resp && { add: fl.resp.add, rm: [...fl.resp.rm, ...(fl.co?.rm || [])] };
+  return putPeople(v, mergedPeople(readPeople(theirs), readPeople(mine), readPeople(v), moves));
+}
 /** What a TGO file added, on a teammate's record of the company: where their numbers were found stays with them, and a
  *  record they changed by hand keeps that time, so the company page still says a person did (ContactEdit.file). */
 function withFile(v: Record<string, unknown>, theirs: ContactEdit, mine: ContactEdit) {

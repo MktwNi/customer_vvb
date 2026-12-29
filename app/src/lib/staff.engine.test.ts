@@ -10,7 +10,7 @@ import { DAILY_USER } from './constants';
 import { json } from './registryXlsx.engine.helpers';
 import { isOwner } from './owners';
 import { memoryStore } from './storage';
-import { call, type Role } from './teamSync';
+import { call, TEAM_NAME, teamMark, type Role } from './teamSync';
 import type { RoundRaw } from './types';
 
 vi.setConfig({ testTimeout: 30000 });
@@ -132,6 +132,27 @@ describe('whom work can be given to', () => {
     expect([L.e.staff, L.e.noAcct('เอม'), L.e.noAcct('เอมอร')]).toEqual([['หัวหน้า', 'เอมอร'], 'none', '']);
   });
 
+  it('a name put on the list again keeps what is known of its account', async () => {
+    const L = await lead();
+    await member(L, 'aem', 'เอ');
+    await member(L, 'bee', 'บี');
+    await L.e.adminUpdate('bee', { on: 0 });
+    for (const n of ['เอ', 'บี']) L.e.addTeam(n);
+    expect([L.e.staff, L.e.noAcct('เอ'), L.e.noAcct('บี')]).toEqual([['หัวหน้า', 'เอ'], '', 'off']);
+    // the only account of all that is known: still not everyone on the list
+    const one = await lead();
+    one.e.addTeam('คนเก่า');
+    one.e.addTeam('หัวหน้า');
+    expect(one.e.staff).toEqual(['หัวหน้า']);
+  });
+
+  it('a name that is also a word of the language the page is written in has no account either', async () => {
+    const L = await lead();
+    L.e.addTeam('constructor');
+    expect([L.e.staff, L.e.noAcct('constructor')]).toEqual([['หัวหน้า'], 'none']);
+    expect(teamMark(L.e.crm, 'constructor')).toBe(TEAM_NAME);
+  });
+
   it('the robot that reads TGO\'s file is nobody to give work to', async () => {
     const L = await lead();
     await L.e.adminCreate({ u: DAILY_USER, name: 'ไฟล์ อบก.', role: 'viewer' });
@@ -186,6 +207,28 @@ describe('a team whose list was written before this', () => {
     expect(sim.sheet()!.rows.filter((r) => r[1] === 'team/เอ').map((r) => r[2]).at(-1)).toBe('2');
   });
 
+  it('no answer to that question: asked again with the next rounds, three times in all', async () => {
+    const L = await lead();
+    await member(L, 'aem', 'เอ');
+    await asBefore(L, 'หัวหน้า', 'เอ', 'คนเก่า');
+    L.e.dispose();
+    const again = async (fails: number) => {
+      const P = page('L', L.store), to = P.e.transport, asked = () => P.sent.filter((x) => x === 'users').length;
+      P.e.transport = async (u, body) => {
+        const r = await to(u, body);
+        if (body.action === 'users' && fails-- > 0) throw new TypeError('Failed to fetch');
+        return r;
+      };
+      expect(await P.e.teamOpen(URL)).toBe('accounts');
+      await P.e.teamLogin('lead', 'lead-pass-123', true);
+      for (let i = 0; i < 3; i++) await settle(P);
+      P.e.dispose();
+      return { staff: P.e.staff, asked: asked() };
+    };
+    expect(await again(9)).toEqual({ staff: ['หัวหน้า', 'เอ', 'คนเก่า'], asked: 3 });
+    expect(await again(1)).toEqual({ staff: ['หัวหน้า', 'เอ'], asked: 2 });
+  });
+
   it('an answer without the accounts changes nothing', async () => {
     const L = await lead();
     await member(L, 'aem', 'เอ');
@@ -206,5 +249,12 @@ describe('the names in the team\'s data without an account', () => {
     expect(L.e.legacyNames().filter((x) => x.name !== 'หัวหน้า')).toEqual([
       { name: 'กานดา', jobs: 2, cos: 0 }, { name: 'อารี', jobs: 1, cos: 1 }, { name: 'คนเก่า', jobs: 0, cos: 0 },
     ]);
+  });
+  it('one person whatever the spaces and capitals of the name, as it stands first', async () => {
+    const L = await lead();
+    L.e.addTeam('Somchai J');
+    L.e.addDeal({ client: 'บริษัท หนึ่ง', year: '2569', section: 'Partner', resp: 'somchai  j' });
+    L.e.addDeal({ client: 'บริษัท สอง', year: '2569', section: 'Partner', resp: 'กานดา', co: ['SOMCHAI J'] });
+    expect(L.e.legacyNames().filter((x) => x.name !== 'หัวหน้า')).toEqual([{ name: 'Somchai J', jobs: 2, cos: 0 }, { name: 'กานดา', jobs: 1, cos: 0 }]);
   });
 });

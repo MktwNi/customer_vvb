@@ -32,7 +32,7 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 // one person, several companies (person/<pid>/co/<gid>) and records merged into one (person/<gone>/into/<keep>)
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
-  CUSTOM_ID_MIN, LOCAL_ID_MIN, TEAM_NAME, TEAM_OFF, TEAM_ON, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, withPeople, noEffects, opId, putTeam, rebaseOp, teamMark, uniqueTaskIds, type ListEdit,
+  CUSTOM_ID_MIN, LOCAL_ID_MIN, TEAM_NAME, TEAM_OFF, TEAM_ON, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, behind, editField, withFields, withPeople, noEffects, opId, putTeam, rebaseOp, teamMark, uniqueTaskIds, type ListEdit,
   parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamMark, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
@@ -53,7 +53,7 @@ import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fi
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
-import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, type NoAcct, type People } from './owners';
+import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, withMain, type NoAcct, type People } from './owners';
 import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
@@ -1792,8 +1792,9 @@ export class GccEngine {
     this.crm.log[id] = (this.crm.log[id] || []).filter((x) => x !== l);
     this.saveCrm();
   }
-  /** Puts a name on the team's list; `mark`: that it is the name of an account, and whether that is on. */
-  addTeam(name: string, mark: TeamMark = TEAM_NAME) {
+  /** Puts a name on the team's list; `mark`: that it is the name of an account, and whether that is on (not given: what is
+   *  known of it stays). */
+  addTeam(name: string, mark: TeamMark = teamMark(this.crm, name)) {
     if (!this.can('set.users')) return this.deny();
     const C = this.crm;
     if (name && (!C.team.includes(name) || teamMark(C, name) !== mark)) {
@@ -1813,9 +1814,9 @@ export class GccEngine {
    *  "ตั้งเป็นต้องมีสิทก่อนถึงจะมีชื่อ"). The whole team list where nobody signs in, and while no admin's browser has told yet
    *  who has one (noteAccounts). Who is on a job already stays on it, account or not. */
   get staff(): string[] {
-    const { team, acc } = this.crm, me = this.session?.name;
+    const C = this.crm, { team } = C, me = this.session?.name;
     if (!me) return team;
-    const on = acc ? team.filter((x) => acc[x]) : team;
+    const on = C.acc ? team.filter((x) => teamMark(C, x) === TEAM_ON) : team;
     return on.some((x) => sameName(x, me)) ? on : [...on, me];
   }
   /** Why the person of this name cannot sign in and see what is given to them: no account yet, or one that is switched off.
@@ -1838,15 +1839,16 @@ export class GccEngine {
     const news = [...is].filter(([n, m]) => !C.team.includes(n) || teamMark(C, n) !== m);
     if (news.length) this.batchOps(() => news.forEach(([n, m]) => this.addTeam(n, m)));
   }
-  /** An admin's page that finds a name on the list with nothing told of it (or nobody told of at all) asks for the accounts,
-   *  once: a list from before this, an account made by a page of a build before this. */
+  /** An admin's page that finds a name on the list with nothing told of it (or nobody told of at all) asks for the accounts:
+   *  a list from before this, an account made by a page of a build before this. Once, and where no answer comes again with
+   *  the next rounds, three times in all. */
   private askAccounts() {
-    const C = this.crm;
-    if (this.accAsked || !this.session || !this.can('set.users') || (C.acc && C.team.every((n) => teamMark(C, n) !== TEAM_NAME))) return;
-    this.accAsked = true;
-    this.adminDir().catch(() => {});
+    const C = this.crm, left = this.accTries - 1;
+    if (left < 0 || !this.session || !this.can('set.users') || (C.acc && C.team.every((n) => teamMark(C, n) !== TEAM_NAME))) return;
+    this.accTries = 0;
+    this.adminDir().catch(() => void (this.accTries = left));
   }
-  private accAsked = false;
+  private accTries = 3;
   /** Save the contact form. Only what was changed in it is written, against the values the form opened with (`init`): a
    *  field nobody touched there keeps a teammate's change made meanwhile, and in the phone and e-mail texts the numbers and
    *  addresses put in or taken out here are put in or taken out of what the company has now (a TGO file may have added to
@@ -4030,8 +4032,8 @@ export class GccEngine {
     // a joint quotation and its companies share a year (package quotes): moveJointYear
     if (!opt.keepJoint && patch.year != null && patch.year !== d.year && jointRole(this.sales, d) !== 'plain') return this.moveJointYear(d, patch);
     // who looks after it (lib/owners.ts): naming the main one may move one of the others, and the other way round
-    const who = 'resp' in patch || 'co' in patch;
-    const n: Deal = who ? tidyPeople({ ...d, ...patch, id }) : { ...d, ...patch, id };
+    const who = 'resp' in patch || 'co' in patch, all: Deal = { ...d, ...patch, id };
+    const n = who ? putPeople(all, 'co' in patch ? ownersFrom(all.resp, all.co) : withMain(d, all.resp)) : all;
     if (who && !samePeople(d, n) && !this.canOwners(d)) return this.deny();
     // A forecast typed now is newer than any quotation this browser has seen — also when its clock is
     // behind the attacher's, and when it equals a figure typed earlier that the quotation hides.
@@ -4055,6 +4057,8 @@ export class GccEngine {
       const a = d[k] || [], b = n[k] || [];
       fl[k] = { add: b.filter((x) => !a.includes(x)), rm: a.filter((x) => !b.includes(x)) };
     });
+    // the main one: whom this change put there and whom it saw there, for one a teammate picks meanwhile (lib/owners.ts mergedPeople)
+    if (changed.includes('resp')) fl.resp = { add: [n.resp].filter(Boolean), rm: [d.resp].filter(Boolean) };
     // the date is sent with a closing or a reopening even when this browser shows none: the team's may still be there
     const dated = closing || reopening || n.recontact !== d.recontact;
     this.putDeal(n, [...new Set([...changed, ...(['fcAt', 'closedDate'] as const).filter((k) => n[k] !== d[k]), ...(dated ? ['recontact' as const] : [])])], Object.keys(fl).length ? fl : undefined);
@@ -6563,7 +6567,7 @@ export class GccEngine {
               const both = p.f!.includes(x) ? editField(k, x, pv, e, v[x]) : undefined;
               if (both !== undefined) v[x] = both;
             });
-            o.v = withPeople(k, f, pv, o.v as Record<string, unknown>, v);
+            o.v = withPeople(k, f, pv, o.v as Record<string, unknown>, v, o.fl);
           }
           const fl = f && mergeFieldLists(p, o.f, o.fl);
           if (f) o.f = f;
@@ -6674,7 +6678,8 @@ export class GccEngine {
     this.pq = p.catch(() => {});
     return p;
   }
-  /** Waits until every change made here is in the stored queue, those made during the wait too. */
+  /** Waits until every change made here has been written to the stored queue, those made during the wait too. (One whose
+   *  write failed is kept in `unsaved`, which every round takes along.) */
   private async queued() {
     for (let q: Promise<unknown> | null = null; q !== this.pq; ) await (q = this.pq);
   }
@@ -7266,7 +7271,7 @@ export class GccEngine {
       // A field change queued by another tab of this browser was made on that tab's copy, which may be
       // older than this tab's: what this tab pulled since (not pulled again now) goes under its fields.
       this.pending.forEach((o, k) => {
-        if (lastRow.has(k) || !o.f || o.nx || o.del || o.base !== undefined || o.seen == null || o.seen >= cfg.seq || dropped.includes(o)) return;
+        if (lastRow.has(k) || !behind(o, cfg.seq) || dropped.includes(o)) return;
         const cur = this.localRecord(k);
         if (!cur) {
           // deleted by a teammate in a row this tab already pulled: the deletion wins over an edit
@@ -7425,11 +7430,18 @@ export class GccEngine {
         },
       );
       if (!live()) return;
+      const here = new Set([...this.pending.values()].map((o) => o.id));
       this.pending = this.withUnsaved(new Map((left || [...this.pending.values()].filter((o) => !done(o)).map(instead)).map((o) => [o.k, o])));
       // the team's records as the refused creates found them (a record still queued keeps its own change, as a pull does)
       this.applyRows(applied.concat(dropped.filter((x) => !this.pending.has(x.k))));
+      // what another tab of this browser queued meanwhile, on a copy older than this tab's, is not sent over what a teammate
+      // changed since: another round puts the two together first (above)
+      if ([...this.pending.values()].some((o) => !here.has(o.id) && behind(o, since))) {
+        this.teamAgain = true;
+        break;
+      }
     }
-    if (seeding && !cfg.seeded && sg === this.seedGen && live()) {
+    if (seeding && !cfg.seeded && sg === this.seedGen && live() && !this.pending.size) {
       cfg.seeded = true; // everything local was pushed from memory
       this.saveTeamCfg(cfg);
     }
@@ -8917,11 +8929,11 @@ export class GccEngine {
   legacyNames() {
     const n = new Map<string, { name: string; jobs: number; cos: number }>();
     const add = (x: unknown, k?: 'jobs' | 'cos') => {
-      const name = String(x || '').trim();
+      const name = String(x || '').trim(), key = nameNorm(name); // (one person however it is typed: as it stands first)
       if (!name) return;
-      const r = n.get(name) || { name, jobs: 0, cos: 0 };
+      const r = n.get(key) || { name, jobs: 0, cos: 0 };
       if (k) r[k]++;
-      n.set(name, r);
+      n.set(key, r);
     };
     this.crm.team.forEach((x) => add(x));
     Object.values(this.crm.owners).forEach((x) => add(x, 'cos'));
