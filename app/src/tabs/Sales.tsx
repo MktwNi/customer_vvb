@@ -1083,7 +1083,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
             {isNew && <span className="sl-tg">ใหม่</span>}
             {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
             <span className="sl-svc-in"><SvcText d={d} /></span>
-            <span className="sl-sub-last">| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
+            <span className={'sl-sub-last' + (lc ? '' : ' nc')}>| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
           </span>
         </span>
       </th>

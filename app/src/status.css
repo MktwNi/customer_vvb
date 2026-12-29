@@ -71,6 +71,10 @@
 .cst-b.pill>svg{color:var(--ink-2)}
 .cst-card>small{font-size:var(--fs-meta);color:var(--muted);text-align:right;line-height:1.4}
 .cst-card>small.bad,.jq-st small.bad{color:var(--bad)}
+/* (the pill is wider than the plain word it took the place of: a customer's services wrap, every one shown; on the
+   narrowest phone the mark before the name gives way) */
+.sl-mc .sl-nm-s>.svts.js{flex:0 1 auto}
+@media (max-width:340px){.sl-mc-h>.co-ava{display:none}}
 /* at the head of a job's page: under its label like the figures beside it, what a customer waits for on two lines */
 .dp-strip .cst-b{padding:0 6px;color:var(--ink-2)}
 .dp-strip small.cst-why{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -84,7 +88,12 @@
 .cst-due{display:none;font-size:var(--fs-sec);gap:4px}
 .cst-due.on{display:inline-flex}
 @container sl-box (max-width:820px){.cst-due{display:inline-flex}}
+/* the status with the day beside it, whole at every width ("Waiting ถึง เม.ย. 2571" is the longest); the step line
+   beside it gives most of the room */
+.sl-table{--w-st:166px;--w-stage:172px}
 @container sl-box (min-width:1070px){.sl-table{--w-last:98px;--w-st:172px;--w-stage:176px}}
+/* (where the last contact stands beside the name, only a day does: "ยังไม่ได้ติดต่อ" left the name two letters) */
+.sl-table .sl-nm.one>.sl-sub-last.nc{display:none}
 
 /* ---- the picker: the five a person can pick, what Waiting needs under it, what the pick does at its foot */
 .pop.cst-pop{padding:8px;overflow:hidden}
