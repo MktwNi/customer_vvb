@@ -724,7 +724,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
     multi: (d) => (perCo.get(d.id) || 1) > 1,
   };
 
-  // the section bars stick right under the column headings: their height (fonts, zoom) sets the offset
+  // a group's head sticks right under the columns' names: their height (fonts, zoom) sets the offset
   const headObs = useRef<ResizeObserver | null>(null);
   const theadRef = useCallback((el: HTMLTableSectionElement | null) => {
     headObs.current?.disconnect();
@@ -764,8 +764,11 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
     if (!ui.deal && !moved) requestAnimationFrame(seeCur);
   }, [cur, curKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const headH = () => parseFloat(getComputedStyle(cardRef.current || document.documentElement).getPropertyValue('--sl-head-h')) || 52;
-  // a row's date popover or ⋯ menu closes once its row scrolls under the stuck headings and band: it
+  const px = (name: string, or: number) => parseFloat(getComputedStyle(cardRef.current || document.documentElement).getPropertyValue(name)) || or;
+  const headH = () => px('--sl-head-h', 44);
+  /** What stays at the top of the table while its rows go by: the columns' names, and under them the head of a group. */
+  const coverH = () => headH() + px('--sl-sec-h', 58);
+  // a row's date popover or ⋯ menu closes once its row scrolls under the stuck names and head: it
   // would paint over them (the headings never show a row's content). The keyboard stays on its button.
   useEffect(() => {
     if (!menu && !pop) return;
@@ -773,7 +776,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
       const btn = document.querySelector<HTMLElement>(menu ? `.sl-more[aria-expanded="true"]` : `[data-cpop="${CSS.escape(pop)}"]`);
       if (!btn) return;
       const box = scroller();
-      const line = (box ? box.getBoundingClientRect().top : 0) + stickyTop() + (mobile ? 0 : headH() + 48);
+      const line = (box ? box.getBoundingClientRect().top : 0) + stickyTop() + (mobile ? 0 : coverH());
       if (btn.getBoundingClientRect().bottom > line) return;
       const inside = !!document.activeElement?.closest('.sl-menu, .sl-pop');
       setMenu('');
@@ -790,7 +793,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
    *  bar is stuck, so the bar stays put and the next section follows right under it. */
   const fold = (sec: string, el: HTMLElement) => {
     const col = !!ui.slCollapsed[sec];
-    const grp = el.closest<HTMLElement>('tbody.sl-group, section.sl-mgroup');
+    const grp = el.closest<HTMLElement>('.sl-group, .sl-mgroup');
     if (!col && grp) {
       const box = scroller();
       const line = (box ? box.getBoundingClientRect().top : 0) + stickyTop() + (mobile ? 0 : headH()) - 1;
@@ -813,9 +816,9 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
   const keepFocusInView = (ev: ReactFocusEvent<HTMLDivElement>) => {
     if (Date.now() - tabAt.current > 300) return;
     const t = ev.target as HTMLElement;
-    if (t.closest('thead, tr.sl-sec') || insidePop(t)) return;
+    if (t.closest('.sl-head, .sl-sec') || insidePop(t)) return;
     const box = scroller();
-    const cover = (box ? box.getBoundingClientRect().top : 0) + stickyTop() + headH() + 48 + 8;
+    const cover = (box ? box.getBoundingClientRect().top : 0) + stickyTop() + coverH() + 8;
     const top = t.getBoundingClientRect().top;
     if (top < cover) (box ? (box.scrollTop -= cover - top) : window.scrollBy(0, top - cover));
   };
@@ -846,6 +849,43 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
 
   /** A new customer goes into a หมวด, and starts at ยังไม่เริ่ม: not where only another status is looked at. */
   const addable = (g: StGroup) => !ro && !g.st && (!F.st || F.st === 'new');
+
+  // the table's ten columns: as wide in every group's card as in the line of names over the cards. `w`: the name a reader is
+  // told; `see`: how it stands in that line (nothing over the fold's mark and the ⋯ menu)
+  const inYear = cash ? (cash.range ? ' เฉพาะในช่วงที่เลือก' : '') : '';
+  const cols: { k: string; w: ReactNode; see?: ReactNode; cls?: string; title?: string }[] = [
+    { k: 'chev', w: 'ขยาย' },
+    {
+      k: 'name',
+      w: 'ลูกค้า',
+      see: (
+        <span className="sl-th-name">
+          ลูกค้า
+          {groups.length > 1 && <button type="button" className="lnk sl-allbtn" onClick={toggleAll}>{allCol ? 'ขยายทุกกลุ่ม' : 'ย่อทุกกลุ่ม'}</button>}
+        </span>
+      ),
+    },
+    { k: 'resp', w: 'ผู้รับผิดชอบ', see: <><span className="sl-th2">ผู้รับ</span><span className="sl-th2">ผิดชอบ</span></> },
+    { k: 'src', w: 'บริการ', see: 'บริการ' },
+    { k: 'stage', w: 'ขั้นตอน | ถัดไป', see: 'ขั้นตอน | ถัดไป' },
+    date && date.basis !== 'contact'
+      ? // the date the filter is about takes the column (its words in link blue)
+        { k: 'last', w: BASIS_TH[date.basis].head, see: BASIS_TH[date.basis].head, cls: ' sl-th-basis', title: 'วันที่ตามตัวกรอง: ' + BASIS_TH[date.basis].hint }
+      : { k: 'last', w: 'ติดต่อล่าสุด', see: 'ติดต่อล่าสุด', title: 'ติดต่อล่าสุด คือวันที่ติดต่อที่พิมพ์ไว้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า | เกิน 14 วันขึ้นว่า ค้าง ลูกค้า Waiting ขึ้นว่า ถึงวันติดต่อ เมื่อถึงวันที่ตั้งไว้' },
+    // one short line under it: "และ Actual" in its place once the Actual column folds into this one
+    ...(cash
+      ? [
+          { k: 'fc', w: <>เงินเข้าปี {ui.slYear}<small className="sl-th-ac2"> และรับแล้ว</small></>, see: <>เงินเข้าปี {ui.slYear}<small className="sl-th-fc">{cash.range ? 'งวดในช่วงนี้' : 'งวดในปีนี้'}</small><small className="sl-th-ac2">และรับแล้ว</small></>, title: `ยอดของงวดที่รับหรือครบกำหนดในปี ${ui.slYear}${inYear}` },
+          { k: 'ac', w: 'รับแล้ว', see: <>รับแล้ว<small>{cash.range ? 'ในช่วงนี้' : `ในปี ${ui.slYear}`}</small></>, title: `ยอดที่รับแล้วในปี ${ui.slYear}${inYear}` },
+        ]
+      : [
+          { k: 'fc', w: <>Forecast<small className="sl-th-ac2"> และ Actual</small></>, see: <>Forecast<small className="sl-th-fc">จาก QUOTATION</small><small className="sl-th-ac2">และ Actual</small></>, title: 'Forecast คือยอดในใบเสนอราคาที่แนบที่ขั้น QUOTATION (หรือยอดที่พิมพ์เอง)' },
+          { k: 'ac', w: 'Actual', see: <>Actual<small>{actualSource()}</small></>, title: 'Actual คือยอดใบแจ้งหนี้ / ใบเสร็จที่แนบที่ขั้น PAY ของแต่ละงวดรวมกัน' },
+        ]),
+    { k: 'st', w: 'สถานะ', see: 'สถานะ' },
+    { k: 'act', w: 'เพิ่มเติม' },
+  ];
+  const colgroup = <colgroup>{cols.map((c) => <col key={c.k} className={'w-' + c.k} />)}</colgroup>;
 
   // a year with no jobs of its own: in the lens "เงินเข้าตามปี" the other years' jobs with money in it are its
   // table; otherwise the empty card says so, and offers the lens when such money exists
@@ -906,10 +946,10 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                 <div className="sl-msec">
                   <div className={'sl-msec-bar' + (g.st ? ' apart' : '')}>
                     <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
-                    <span className="sl-s-tx">
-                      <span className="sl-sec-name"><GroupName g={g} /></span>
+                    <div className="sl-s-tx">
+                      <h3 className="sl-sec-name"><GroupName g={g} /></h3>
                       <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
-                    </span>
+                    </div>
                     {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
                 </div>
@@ -921,87 +961,65 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
           })}
         </div>
       ) : (
-        <div className="sl-card" ref={cardRef} onFocus={keepFocusInView} onClick={rowClick}>
-          <table className={'sl-table' + (money ? '' : ' sl-nomoney')} aria-label={`Sales Tracker ปี ${ui.slYear} งานที่ยังเปิด`}>
-            <colgroup>
-              <col className="w-chev" /><col className="w-name" /><col className="w-resp" /><col className="w-src" /><col className="w-stage" />
-              <col className="w-last" /><col className="w-fc" /><col className="w-ac" /><col className="w-st" /><col className="w-act" />
-            </colgroup>
-            <thead ref={theadRef}>
-              <tr>
-                <th className="k-chev"><span className="sr-only">ขยาย</span></th>
-                <th className="k-name">
-                  <span className="sl-th-name">
-                    ลูกค้า
-                    {groups.length > 1 && <button type="button" className="lnk sl-allbtn" onClick={toggleAll}>{allCol ? 'ขยายทุกกลุ่ม' : 'ย่อทุกกลุ่ม'}</button>}
-                  </span>
-                </th>
-                <th className="k-resp"><span className="sl-th2">ผู้รับ</span><span className="sl-th2">ผิดชอบ</span></th>
-                <th className="k-src">บริการ</th>
-                <th className="k-stage">ขั้นตอน | ถัดไป</th>
-                {date && date.basis !== 'contact' ? (
-                  // the date the filter is about takes the column (its words in link blue)
-                  <th className="k-last sl-th-basis" title={'วันที่ตามตัวกรอง: ' + BASIS_TH[date.basis].hint}>{BASIS_TH[date.basis].head}</th>
-                ) : (
-                  <th className="k-last" title="ติดต่อล่าสุด คือวันที่ติดต่อที่พิมพ์ไว้ วันที่ของขั้นตอนล่าสุด หรือการติดต่อที่บันทึกไว้ แล้วแต่วันไหนใหม่กว่า | เกิน 14 วันขึ้นว่า ค้าง ลูกค้า Waiting ขึ้นว่า ถึงวันติดต่อ เมื่อถึงวันที่ตั้งไว้">ติดต่อล่าสุด</th>
-                )}
-                {/* one short line under it: "และ Actual" in its place once the Actual column folds into this one */}
-                {cash ? (
-                  <>
-                    <th className="k-fc" title={`ยอดของงวดที่รับหรือครบกำหนดในปี ${ui.slYear}${cash.range ? ' เฉพาะในช่วงที่เลือก' : ''}`}>เงินเข้าปี {ui.slYear}<small className="sl-th-fc">{cash.range ? 'งวดในช่วงนี้' : 'งวดในปีนี้'}</small><small className="sl-th-ac2">และรับแล้ว</small></th>
-                    <th className="k-ac" title={`ยอดที่รับแล้วในปี ${ui.slYear}${cash.range ? ' เฉพาะในช่วงที่เลือก' : ''}`}>รับแล้ว<small>{cash.range ? 'ในช่วงนี้' : `ในปี ${ui.slYear}`}</small></th>
-                  </>
-                ) : (
-                  <>
-                    <th className="k-fc" title="Forecast คือยอดในใบเสนอราคาที่แนบที่ขั้น QUOTATION (หรือยอดที่พิมพ์เอง)">Forecast<small className="sl-th-fc">จาก QUOTATION</small><small className="sl-th-ac2">และ Actual</small></th>
-                    <th className="k-ac" title="Actual คือยอดใบแจ้งหนี้ / ใบเสร็จที่แนบที่ขั้น PAY ของแต่ละงวดรวมกัน">Actual<small>{actualSource()}</small></th>
-                  </>
-                )}
-                <th className="k-st">สถานะ</th>
-                <th className="k-act"><span className="sr-only">เพิ่มเติม</span></th>
-              </tr>
-            </thead>
+        // (the list, no card itself: each group is one)
+        <div className="sl-card" role="group" aria-label={`Sales Tracker ปี ${ui.slYear} งานที่ยังเปิด`} ref={cardRef} onFocus={keepFocusInView} onClick={rowClick}>
+          <div className={'sl-cols' + (money ? '' : ' sl-nomoney')}>
+            {/* the columns' names once, over all the cards: for the eye (each card's table names its columns for a reader) */}
+            <div className="sl-head">
+              <table className="sl-table" role="presentation">
+                {colgroup}
+                <thead ref={theadRef}>
+                  <tr>{cols.map((c) => <td key={c.k} className={'k-' + c.k + (c.cls || '')} title={c.title}>{c.see}</td>)}</tr>
+                </thead>
+              </table>
+            </div>
             {groups.map((g, gi) => {
-              const { key: sec, name } = g, list = rowsOf(g), kind = g.st ? 'กลุ่มนี้' : 'หมวดนี้';
+              const { key: sec, name } = g, list = rowsOf(g), kind = g.st ? 'กลุ่มนี้' : 'หมวดนี้', id = 'sl-sec-' + gi;
               const col = !!ui.slCollapsed[sec];
               const sum = secSum(g.rows);
               return (
-                <tbody key={sec || '-'} className={'sl-group' + (col ? ' closed' : '')}>
-                  <tr className="sl-sgap" aria-hidden="true"><td colSpan={10} /></tr>
-                  <tr className="sl-sec">
-                    {/* named by the section name alone (not the whole bar) for the rows under it */}
-                    <th scope="rowgroup" colSpan={6} aria-labelledby={'sl-sec-' + gi}>
-                      <span className="sl-s-in">
-                        <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
-                        <span className="sl-sec-name" id={'sl-sec-' + gi}><GroupName g={g} /></span>
-                        <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
-                      </span>
-                    </th>
-                    <td className="k-m2" colSpan={2}>
+                <section key={sec || '-'} className={'sl-group' + (col ? ' closed' : '')} aria-labelledby={id}>
+                  <div className="sl-sec">
+                    <div className="sl-s-in">
+                      <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
+                      <h3 className="sl-sec-name" id={id}><GroupName g={g} /></h3>
+                      <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
+                    </div>
+                    {/* its sums, under the names Forecast and Actual */}
+                    {money && (
                       <span className="sl-m2">
-                        <span className="k2-fc"><span className={'sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมเงินเข้า${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}>{sum.fc ? fmtMoney(sum.fc) : '—'}</span></span>
-                        <span className="k2-ac"><span className={'sl-s-sum' + (sum.ac ? '' : ' none')} title={cash ? `รวมที่รับแล้ว${cash.range ? 'ในช่วงนี้' : 'ในปี ' + ui.slYear} ของ${kind}` : `รวม Actual ของ${kind} (งานที่เปิด)`}>{sum.ac ? fmtMoney(sum.ac) : '—'}</span></span>
+                        <span className={'k2-fc sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมเงินเข้า${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}><span className="sr-only">{cash ? 'เงินเข้า' : 'Forecast'} </span>{sum.fc ? fmtMoney(sum.fc) : '—'}</span>
+                        <span className={'k2-ac sl-s-sum' + (sum.ac ? '' : ' none')} title={cash ? `รวมที่รับแล้ว${cash.range ? 'ในช่วงนี้' : 'ในปี ' + ui.slYear} ของ${kind}` : `รวม Actual ของ${kind} (งานที่เปิด)`}><span className="sr-only">{cash ? 'รับแล้ว' : 'Actual'} </span>{sum.ac ? fmtMoney(sum.ac) : '—'}</span>
                       </span>
-                    </td>
-                    <td className="sl-s-add" colSpan={2}>
-                      {addable(g) && <button type="button" className="lnk sl-addbtn" onClick={() => addIn(e, set, sec, ui.slYear)} aria-label={'เพิ่มลูกค้าในหมวด ' + name}>เพิ่มในหมวดนี้</button>}
-                    </td>
-                  </tr>
-                  {!col &&
-                    list.map((r) =>
-                      r.k === 'deal' ? (
-                        <DealRows key={r.d.id} d={r.d} open={!!ui.slOpen[r.d.id]} />
-                      ) : (
-                        <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={attr} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
-                          {!jqFold[r.g.head.id] && r.shown.map((d) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm />)}
-                        </JointBand>
-                      ),
                     )}
-                  {!col && whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} />}
-                </tbody>
+                    <span className="sl-s-add">
+                      {addable(g) && <button type="button" className="lnk sl-addbtn" onClick={() => addIn(e, set, sec, ui.slYear)} aria-label={'เพิ่มลูกค้าในหมวด ' + name}>เพิ่มในหมวดนี้</button>}
+                    </span>
+                  </div>
+                  {!col && (
+                    <table className="sl-table" aria-labelledby={id}>
+                      {colgroup}
+                      <thead className="sl-names">
+                        <tr>{cols.map((c) => <th key={c.k} scope="col" className={'k-' + c.k}><span className="sr-only">{c.w}</span></th>)}</tr>
+                      </thead>
+                      <tbody>
+                        {list.map((r) =>
+                          r.k === 'deal' ? (
+                            <DealRows key={r.d.id} d={r.d} open={!!ui.slOpen[r.d.id]} />
+                          ) : (
+                            <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={attr} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
+                              {!jqFold[r.g.head.id] && r.shown.map((d) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm />)}
+                            </JointBand>
+                          ),
+                        )}
+                        {whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} />}
+                      </tbody>
+                    </table>
+                  )}
+                </section>
               );
             })}
-          </table>
+          </div>
         </div>
       )}
       {!mobile && (

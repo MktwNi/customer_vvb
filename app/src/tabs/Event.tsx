@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { scrollTop, useApp, useEngineVersion } from '../state';
+import { Bits } from '../components/Bits';
 import { Icon } from '../components/icons';
 import { Kpi, Segmented, Status, type StatusKind } from '../components/ui';
 import { commitFocus, isTopDialog, useDialog } from '../components/useDialog';
@@ -1199,44 +1200,65 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
   );
 }
 
+/** A run's plan phase by phase, each phase a card of its own on the page's ground and the columns' names once over them all
+ *  (owner, 29 Dec 2569, of a band of colour between the groups of a list: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย"). `rows`: a row's
+ *  four cells; a phone sets them on two lines (event.css .ev-parts). */
+function Phases({ title, id, sub, cols, list }: { title: string; id: string; sub: string; cols: string[]; list: { name: string; n: string; rows: ReactNode[][] }[] }) {
+  return (
+    <section className="ev-parts" aria-labelledby={id}>
+      <div className="ev-sec">
+        <h2 id={id}>{title}</h2>
+        <span className="ev-sec-sub">{sub}</span>
+      </div>
+      <div className="ev-names" aria-hidden="true">{cols.map((c) => <span key={c}>{c}</span>)}</div>
+      {list.map((ph, i) => {
+        const pid = `${id}-${i + 1}`;
+        return (
+          <section key={ph.name} className="card ev-part" aria-labelledby={pid}>
+            <h3 className="ev-grp" id={pid}>{ph.name} <small>{ph.n}</small></h3>
+            <table className="ev-tbl" aria-labelledby={pid}>
+              <thead><tr>{cols.map((c) => <th key={c} scope="col"><span className="sr-only">{c}</span></th>)}</tr></thead>
+              <tbody>{ph.rows.map((r, k) => <tr key={k}>{r.map((x, m) => <td key={m}>{x}</td>)}</tr>)}</tbody>
+            </table>
+          </section>
+        );
+      })}
+    </section>
+  );
+}
+
 function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; today: string; real?: boolean; canEdit?: boolean }) {
   const { engine: e } = useApp();
   const plan0 = r.budget.reduce((n, b) => n + b.plan, 0), act = r.budget.reduce((n, b) => n + b.actual, 0);
   const hold = plan.status === 'hold';
   const tick = real && canEdit;
   const list = (
-      <Card title="Checklist ของรุ่น" id="ev-check" sub={`จากแม่แบบแผนงานรุ่น วันครบกำหนดคิดจากวันอบรม เปลี่ยนวันอบรมแล้ววันของทุกงานเลื่อนตาม${tick ? ' | ติ๊กช่องเมื่องานเสร็จ' : ''}`} flush>
-        <div className="ev-tw">
-          <table className="ev-tbl">
-            <thead><tr><th>งาน</th><th>ครบกำหนด</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead>
-            {plan.phases.map((ph) => (
-              <tbody key={ph.no}>
-                <tr className="ev-grp"><td colSpan={4}>{ph.no}. {ph.name}</td></tr>
-                {ph.tasks.map((t) => {
-                  const st = taskState(t, today, hold);
-                  return (
-                    <tr key={t.wbs}>
-                      <td><span className="ev-wbs">{t.wbs}</span> {t.name}{t.deliver && <small className="ev-t2">ส่งมอบให้ผู้เรียน</small>}</td>
-                      <td>{tWords(t.end, r.start, r.end)}<i className="ev-bar"> | </i>{dmTh(t.end)}<small className="ev-t2">{st === 'done' ? '' : dueWords(t.end, today)}</small></td>
-                      <td>{t.owner}</td>
-                      <td>
-                        {tick ? (
-                          <label className="ev-tick">
-                            <input type="checkbox" checked={t.pr >= 1} onChange={(ev) => e.setRunStep(r.id, t.wbs, ev.target.checked ? 1 : 0)} aria-label={`${t.wbs} ${t.name} เสร็จแล้ว`} />
-                            <Status kind={TASK_KIND[st]}>{st === 'going' ? `${pct(t.pr, 1)}%` : TASK_TH[st]}</Status>
-                          </label>
-                        ) : (
-                          <Status kind={TASK_KIND[st]}>{st === 'going' ? `${pct(t.pr, 1)}%` : TASK_TH[st]}</Status>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      </Card>
+    <Phases
+      title="Checklist ของรุ่น"
+      id="ev-check"
+      sub={`จากแม่แบบแผนงานรุ่น วันครบกำหนดคิดจากวันอบรม เปลี่ยนวันอบรมแล้ววันของทุกงานเลื่อนตาม${tick ? ' | ติ๊กช่องเมื่องานเสร็จ' : ''}`}
+      cols={['งาน', 'ครบกำหนด', 'ผู้รับผิดชอบ', 'สถานะ']}
+      list={plan.phases.map((ph) => ({
+        name: `${ph.no}. ${ph.name}`,
+        n: `เสร็จ ${ph.tasks.filter((t) => t.pr >= 1).length} จาก ${ph.tasks.length}`,
+        rows: ph.tasks.map((t) => {
+          const st = taskState(t, today, hold), word = <Status kind={TASK_KIND[st]}>{st === 'going' ? `${pct(t.pr, 1)}%` : TASK_TH[st]}</Status>;
+          return [
+            <><span className="ev-wbs">{t.wbs}</span> {t.name}{t.deliver && <small className="ev-t2">ส่งมอบให้ผู้เรียน</small>}</>,
+            <Bits className="ev-due">{tWords(t.end, r.start, r.end)}{dmTh(t.end)}{st !== 'done' && <small>{dueWords(t.end, today)}</small>}</Bits>,
+            t.owner,
+            tick ? (
+              <label className="ev-tick">
+                <input type="checkbox" checked={t.pr >= 1} onChange={(ev) => e.setRunStep(r.id, t.wbs, ev.target.checked ? 1 : 0)} aria-label={`${t.wbs} ${t.name} เสร็จแล้ว`} />
+                {word}
+              </label>
+            ) : (
+              word
+            ),
+          ];
+        }),
+      }))}
+    />
   );
   if (real) return list;
   return (
@@ -2193,26 +2215,22 @@ function Courses({ goPage }: Ctx) {
           </Card>
         ))}
       </div>
-      <Card title="แม่แบบแผนงานรุ่น" id="ev-tpl" sub="ใช้กับทุกรุ่น | T-60 คือ 60 วันก่อนวันอบรม | แผนนี้ขึ้นใน Master Plan ของทุกรุ่น" flush>
-        <div className="ev-tw">
-          <table className="ev-tbl">
-            <thead><tr><th>งาน</th><th>เริ่ม</th><th>ใช้เวลา</th><th>ผู้รับผิดชอบ</th></tr></thead>
-            {RUN_PLAN.map((ph, i) => (
-              <tbody key={ph.name}>
-                <tr className="ev-grp"><td colSpan={4}>{i + 1}. {ph.name}</td></tr>
-                {ph.steps.map((st) => (
-                  <tr key={st.wbs}>
-                    <td><span className="ev-wbs">{st.wbs}</span> {st.name}</td>
-                    <td>{st.day === 0 && !st.after ? 'วันอบรม' : st.after ? `T+${st.day} หลังวันสุดท้าย` : `T${st.day}`}</td>
-                    <td>{st.days ? `${st.days} วัน` : 'ทุกวันอบรม'}</td>
-                    <td>{st.owner}</td>
-                  </tr>
-                ))}
-              </tbody>
-            ))}
-          </table>
-        </div>
-      </Card>
+      <Phases
+        title="แม่แบบแผนงานรุ่น"
+        id="ev-tpl"
+        sub="ใช้กับทุกรุ่น | T-60 คือ 60 วันก่อนวันอบรม | แผนนี้ขึ้นใน Master Plan ของทุกรุ่น"
+        cols={['งาน', 'เริ่ม', 'ใช้เวลา', 'ผู้รับผิดชอบ']}
+        list={RUN_PLAN.map((ph, i) => ({
+          name: `${i + 1}. ${ph.name}`,
+          n: `${ph.steps.length} งาน`,
+          rows: ph.steps.map((st) => [
+            <><span className="ev-wbs">{st.wbs}</span> {st.name}</>,
+            st.day === 0 && !st.after ? 'วันอบรม' : st.after ? `T+${st.day} หลังวันสุดท้าย` : `T${st.day}`,
+            st.days ? `${st.days} วัน` : 'ทุกวันอบรม',
+            st.owner,
+          ]),
+        }))}
+      />
     </>
   );
 }
