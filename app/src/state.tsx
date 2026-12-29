@@ -148,7 +148,7 @@ export interface ToastAct {
   label: string;
   act: 'close' | 'dismiss' | 'closedTab' | 'undo' | 'plan' | 'qtUndo' | 'jqUndo' | 'payUndo' | 'expUndo' | 'notify' | 'goTrack' | 'goSales' | 'goPlan' | 'sendUndo' | 'recvEdit' | 'recvUndo' | 'refollow' | 'stUndo' | 'waitUndo' | 'goWait';
   deal?: string; primary?: boolean; /** qtUndo: the document (`deal/docId`); sendUndo: the send (engine.lastSent.k); recvEdit / recvUndo: the installment */ k?: string;
-  /** recvUndo: what the one tap changed, put back as it was (lib/attachPlan undoReceive) */
+  /** recvUndo: what the one tap changed, put back as it was (lib/attachPlan undoReceive); recvEdit: whose money is to be put right */
   recv?: RecvUndo;
   /** stUndo: what a status pick wrote, put back as it was (engine undoCustStatus) */
   st?: StUndo;

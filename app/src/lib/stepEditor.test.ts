@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, newDeal, type DealDoc, type PayLine, type SalesState } from './sales';
-import { followStep, startDay, stepAt, stepFollow, stepMoved, stepTyped, type StepEd, type StepFields } from './stepEditor';
+import { followStep, stepToSave, startDay, stepAt, stepMoved, stepTyped, type StepAt, type StepEd, type StepFields } from './stepEditor';
 
 const TODAY = '2026-10-12';
 // the phone card's and the table row's rule: the stage's note, its date (today when it has none, or a later one)
@@ -28,26 +28,37 @@ describe('an open stage editor when the stage changes', () => {
 
   it('typed in, the editor\'s own action: what was typed stays and saving does not ask', () => {
     const ed = { ...open(V2.d, V2.n), note: 'ส่งอีเมลให้คุณสมชายแล้ว' };
-    expect(stepFollow(ed.init, EDITED, true, true)).toBe('rebase');
     const next = followStep(ed, EDITED, fields, true);
     expect(next).toEqual({ init: EDITED, note: 'ส่งอีเมลให้คุณสมชายแล้ว', date: V2.d });
     expect(stepMoved(next.init, EDITED)).toBe(false);
     // a changed date is typed in as well
     const dated = { ...open(V2.d, V2.n), date: '2026-10-07' };
-    expect(followStep(dated, EDITED, fields, true)).toEqual({ init: EDITED, note: V2.n, date: '2026-10-07' });
+    expect(followStep(dated, EDITED, fields, true)).toEqual({ init: EDITED, note: EDITED.n, date: '2026-10-07' });
   });
 
   it('typed in, someone else changed it: what was typed stays and saving asks', () => {
     const ed = { ...open(V2.d, V2.n), note: 'ส่งอีเมลแล้ว' };
-    expect(stepFollow(ed.init, EDITED, true)).toBe('keep');
     const next = followStep(ed, EDITED, fields);
     expect(next).toBe(ed);
     expect(stepMoved(next.init, EDITED)).toBe(true);
+    expect(stepToSave(ed, EDITED, fields)).toEqual({ ...ed, ask: 'มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"ใบเสนอราคา QT-A | 88,000 บาท"\n\nบันทึกของคุณทับหรือไม่?' });
+  });
+
+  it('a field left alone is the stage’s as it is now, and only what is typed over somebody’s change is asked about (GPT P6-03)', () => {
+    const live = { d: '2026-10-09', n: V2.n }, ed = { ...open(V2.d, V2.n), note: 'ส่งอีเมลแล้ว' };
+    // they moved its date, a note was typed here: both stay
+    const next = followStep(ed, live, fields);
+    expect([next.note, next.date, stepMoved(next.init, live)]).toEqual(['ส่งอีเมลแล้ว', '2026-10-09', false]);
+    // their note, a date picked here: the same
+    const dated = followStep({ ...open(V2.d, V2.n), date: '2026-10-07' }, EDITED, fields);
+    expect([dated.note, dated.date, stepMoved(dated.init, EDITED)]).toEqual([EDITED.n, '2026-10-07', false]);
+    // both changed the note: asked, however often it follows, the date still theirs
+    const both = followStep(followStep(ed, EDITED, fields), { ...EDITED, d: '2026-10-11' }, fields);
+    expect([both.note, both.date, stepMoved(both.init, { ...EDITED, d: '2026-10-11' })]).toEqual(['ส่งอีเมลแล้ว', '2026-10-11', true]);
   });
 
   it('nothing changed: the same object (a React state update with it does nothing)', () => {
     const ed = open(V2.d, V2.n);
-    expect(stepFollow(ed.init, { ...V2 }, false)).toBe('same');
     expect(followStep(ed, { ...V2 }, fields, true)).toBe(ed);
     // only the date moved (a planned date became the document's): followed as well
     expect(followStep(ed, { d: '2026-10-08', n: V2.n }, fields)).toEqual({ init: { d: '2026-10-08', n: V2.n }, note: V2.n, date: '2026-10-08' });
@@ -97,5 +108,25 @@ describe('at a PAY step where money came in', () => {
     const live = at(job(['2026-09-27', 'ใบเสร็จ 40,000 บาท'], ['2026-09-27', 40000]));
     expect(stepTyped(ed, rule)).toBe(false);
     expect(followStep(ed, live, rule)).toEqual({ init: live, note: 'ใบเสร็จ 40,000 บาท', date: '2026-09-27' });
+  });
+  it('a note typed meanwhile takes the day of that receipt: saving it moves no money to today (GPT P6-03, P2-18)', () => {
+    const before = at(job(null)), ed: StepEd = { init: before, ...rule(before), note: 'ลูกค้าโอนแล้ว' };
+    // attached from the editor itself, or by a teammate; by an account that may not write in the step, it stays empty
+    const by = (step: [string, string] | null, own: boolean) => {
+      const live = at(job(step, ['2026-09-27', 40000])), x = followStep(ed, live, rule, own);
+      return [x.note, x.date, stepMoved(x.init, live)];
+    };
+    expect(by(['2026-09-27', 'ใบเสร็จ 40,000 บาท'], true)).toEqual(['ลูกค้าโอนแล้ว', '2026-09-27', false]);
+    expect(by(null, true)).toEqual(['ลูกค้าโอนแล้ว', '2026-09-27', false]);
+    expect(by(null, false)).toEqual(['ลูกค้าโอนแล้ว', '2026-09-27', false]);
+  });
+  it('a day picked while money came in there: saving would move that money, so it asks (GPT P2-18)', () => {
+    const before = at(job(null)), live = at(job(null, ['2026-09-27', 40000])), ed: StepEd = { init: before, note: 'โทรตาม', date: '2026-10-10' };
+    const x = followStep(ed, live, rule);
+    expect([x.note, x.date, stepMoved(x.init, live)]).toEqual(['โทรตาม', '2026-10-10', true]);
+    expect(stepToSave(ed, live, rule).ask).toBe('มีเงินเข้าที่ขั้นนี้ระหว่างที่เปิดอยู่ (รับ 27 ก.ย. 2569)\n\nบันทึกแล้ววันรับจะเป็น 10 ต.ค. 2569 บันทึกหรือไม่?');
+    // nothing to ask: the same day picked, that money cancelled, or a day picked for money that was there all along
+    const ask = (init: StepAt, now: StepAt, date: string) => stepToSave({ init, note: 'โทรตาม', date }, now, rule).ask;
+    expect([ask(before, live, '2026-09-27'), ask(live, before, '2026-10-10'), ask(live, live, '2026-10-10')]).toEqual(['', '', '']);
   });
 });

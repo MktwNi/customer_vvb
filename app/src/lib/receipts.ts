@@ -23,6 +23,15 @@ const near = (a: number, b: number) => Math.abs(a - b) < 0.005;
 const sum = (xs: { amt: number }[]) => r2(xs.reduce((a, x) => a + x.amt, 0));
 const soonest = (a: { d: string }, b: { d: string }) => a.d.localeCompare(b.d);
 
+/** With more receipts than this among the amounts of an installment, only the range their sums lie in is looked at (goes). */
+const MANY = 12;
+/** Whether `got` is what the amounts `ps` leave by hand: those without a receipt, and all of any receipt that did not count
+ *  when the line was written (one receipt counts for every amount it is of, or for none). */
+function goes(ps: HandPart[], got: number): boolean {
+  const open = sum(ps.filter((x) => !x.doc)), docs = [...new Set(ps.flatMap((x) => x.doc || []))];
+  if (docs.length > MANY) return got > open - 0.005 && got < sum(ps) + 0.005;
+  return docs.reduce((all, doc) => [...all, ...all.map((x) => x + sum(ps.filter((z) => z.doc === doc)))], [open]).some((x) => near(x, got));
+}
 /**
  * The amounts recorded by hand at an installment: one by one where the line has them so (PayLine.parts), else the one the line
  * says itself; [] with none. A list that no longer goes with the line is not read: a build that does not know it has written
@@ -30,9 +39,8 @@ const soonest = (a: { d: string }, b: { d: string }) => a.d.localeCompare(b.d);
  */
 export function handParts(l: PayLine | null): HandPart[] {
   if (!l?.rcv) return [];
-  const ps = [...(l.parts || [])].sort(soonest), open = sum(ps.filter((x) => !x.doc));
-  // (what has a receipt is in `got` or not, as that document counted when the line was written)
-  if (ps.length && ps[ps.length - 1].d === l.rcv && l.got != null && l.got > open - 0.005 && l.got < sum(ps) + 0.005) return ps;
+  const ps = [...(l.parts || [])].sort(soonest);
+  if (ps.length && ps[ps.length - 1].d === l.rcv && l.got != null && goes(ps, l.got)) return ps;
   return [{ id: HAND, d: l.rcv, amt: l.got ?? l.amt ?? 0, how: l.how, at: l.at, by: l.by }];
 }
 
@@ -42,19 +50,23 @@ const handCounts = (l: PayLine | null, docs: DealDoc[]) => !!l?.rcv && (!docs.le
 export const openParts = (l: PayLine | null, docs: DealDoc[]): HandPart[] => (handCounts(l, docs) ? handParts(l).filter((x) => !docs.some((z) => z.id === x.doc)) : []);
 
 /**
- * The document whose day the step's date is, of several payments at one PAY step: the one that filled the step in
- * (DealDoc.auto; of two that meant to, the one whose note stands there). With none, the first attached, whose day the step's
- * date was before the others came; but not where that date is the day of money recorded by hand beside it. Where documents took
- * the place of the money recorded by hand, the one of its amount.
+ * The document whose day the step's date is, of several payments at one PAY step: the one whose note stands there (DealDoc.auto).
+ * Not where that date is the day of money recorded by hand beside them (its note, or its day): none; where documents took the
+ * place of that money, the one of its amount. Else the one that filled the step in, or meant to, under a note of one's own; with
+ * none, the first attached, whose day the step's date was before the others came.
  */
 function dated(docs: DealDoc[], st: DealStep, stage: string, l: PayLine | null): DealDoc | null {
-  const auto = docs.filter((x) => x.auto?.stage === stage), filled = auto.find((x) => x.auto!.n === st.n) || auto[0];
-  if (filled || !l?.rcv) return filled || docs[0] || null;
-  const ps = handParts(l), free = docs.filter((x) => !ps.some((z) => z.doc === x.id));
-  if (handCounts(l, docs)) return st.n.startsWith(HAND_NOTE) || ps.some((x) => x.d === st.d) ? null : free[0] || null;
-  return free.find((x) => near(x.amount || 0, l.got ?? l.amt ?? 0)) || free[0] || null;
+  const auto = docs.filter((x) => x.auto?.stage === stage), wrote = auto.find((x) => x.auto!.n === st.n);
+  if (wrote || !l?.rcv) return wrote || auto[0] || docs[0] || null;
+  const ps = handParts(l), free = docs.filter((x) => !ps.some((z) => z.doc === x.id)), its = st.n.startsWith(HAND_NOTE) || ps.some((x) => x.d === st.d);
+  if (handCounts(l, docs)) return its ? null : auto[0] || free[0] || null;
+  const same = free.find((x) => near(x.amount || 0, l.got ?? l.amt ?? 0));
+  return (its && same) || auto[0] || same || free[0] || null;
 }
 
+/** The step's date as a day money came in: '' while it is still to come, and where it tells of money by hand that is there no
+ *  more (cancelled by an account that may not write in the step: its note stays). */
+export const stepTells = (st: DealStep, l: PayLine | null, today: string): string => (st.d && st.d <= today && (l?.rcv || !st.n.startsWith(HAND_NOTE)) ? st.d : '');
 /**
  * The day the money of a document counted at a PAY step came in (`docs`: all counted there, oldest first; `l`: its
  * installment, null without a plan). The only payment there counts on the step's date, which a person may have put right, else
@@ -62,7 +74,7 @@ function dated(docs: DealDoc[], st: DealStep, stage: string, l: PayLine | null):
  * the day printed on them, or the day they were attached while the printed one is still to come.
  */
 export function docDay(x: DealDoc, docs: DealDoc[], st: DealStep, stage: string, l: PayLine | null, today: string): string {
-  const step = st.d && st.d <= today ? st.d : '', paid = docs.filter((z) => z.amount), came = localDay(x.at);
+  const step = stepTells(st, l, today), paid = docs.filter((z) => z.amount), came = localDay(x.at);
   // (one only previewed, sales.ts withDoc, is attached today)
   const at = came > today ? today : came;
   if (paid.length + openParts(l, docs).filter((z) => z.amt).length < 2) return step || x.docDate || at;
@@ -70,11 +82,12 @@ export function docDay(x: DealDoc, docs: DealDoc[], st: DealStep, stage: string,
   return x.docDate && x.docDate <= today ? x.docDate : at;
 }
 
-/** A document that is the receipt of money recorded by hand (`ps`, soonest first): its amount on the days recorded, each as far
- *  as it goes, the last taking what is over. */
+/** A document that is the receipt of money recorded by hand (`ps`): its amount on the days recorded, each as far as it goes, the
+ *  last taking what is over. In the order they were recorded (HAND first, the ids after it begin with the time): a day put right
+ *  moves no money from one to another. */
 function shared(x: DealDoc, ps: HandPart[]): Receipt[] {
   let left = x.amount || 0;
-  return ps.map((p, i) => {
+  return [...ps].sort((a, b) => (a.id < b.id ? -1 : 1)).map((p, i) => {
     const amt = i < ps.length - 1 ? Math.min(p.amt, left) : left;
     left = r2(left - amt);
     return { id: p.id, d: p.d, amt, doc: x };
@@ -153,7 +166,7 @@ export function lineRecv(l: PayLine, docs: DealDoc[], st: DealStep, stage: strin
     const { parts: _was, ...line } = l;
     return { ...line, rcv: d, got: r.amount, how: r.how ?? l.how, add: r.of === MORE ? docs.length > 0 : r.add ?? l.add, ...by };
   }
-  const part = { ...old, id: old?.id ?? id, d, amt: r.amount ?? 0, how: r.how ?? old?.how ?? l.how, ...by };
+  const part = { ...old, id: old?.id ?? id, d, amt: r.amount ?? l.amt ?? 0, how: r.how ?? old?.how ?? l.how, ...by };
   return withHands({ ...l, ...by }, [...ps.filter((x) => x !== old), part], (z) => docs.some((x) => x.id === z), l.add || docs.length > 0);
 }
 /** The line once its money by hand, or one amount of it (`of`), is cancelled; null when that one is gone already. */
@@ -162,44 +175,55 @@ export function lineBack(l: PayLine, docs: DealDoc[], by: Pick<HandPart, 'at' | 
   return of !== undefined && rest.length === ps.length ? null : withHands({ ...l, full: false, fullAt: null, ...by }, rest, (z) => docs.some((x) => x.id === z), l.add);
 }
 
+/** What a day put right writes: the installment's line, a document, the step; each only where something in it changes. */
+export interface DayPut { line?: PayLine; doc?: DealDoc; step?: DealStep }
 /**
  * What puts the day of one payment right (`of`: its id): of money recorded by hand, also when its receipt came since, the
  * line, on whose list that day is; else its document's own day, and the step's date too where the document counts on that
  * (docDay). Null when the payment is gone.
  */
-export function dayPut(l: PayLine | null, docs: DealDoc[], st: DealStep, stage: string, today: string, of: string, d: string, by: Pick<HandPart, 'at' | 'by'>): { line?: PayLine; doc?: DealDoc; step?: DealStep } | null {
+export function dayPut(l: PayLine | null, docs: DealDoc[], st: DealStep, stage: string, today: string, of: string, d: string, by: Pick<HandPart, 'at' | 'by'>): DayPut | null {
   const r = receiptsOf(l, docs, st, stage, today).find((x) => x.id === of), p = handParts(l).find((x) => x.id === of);
   if (!r) return null;
   if (l && p) return { line: lineRecv(l, docs, st, stage, today, { date: d, amount: p.amt, how: p.how, of }, by, '')! };
-  const x = r.doc!, doc: DealDoc = { ...x, docDate: d, ...(x.auto?.stage === stage ? { auto: { ...x.auto, d } } : {}) };
-  const counts = docDay(doc, docs.map((z) => (z === x ? doc : z)), st, stage, l, today);
-  return { doc, ...(counts === d ? {} : { step: { ...st, d } }) };
+  const x = r.doc!, auto = x.auto?.stage === stage ? { auto: { ...x.auto, d } } : {}, same = x.docDate === d && (!auto.auto || x.auto!.d === d);
+  const doc: DealDoc = same ? x : { ...x, docDate: d, ...auto }, counts = docDay(doc, docs.map((z) => (z === x ? doc : z)), st, stage, l, today);
+  return { ...(same ? {} : { doc }), ...(counts === d ? {} : { step: { ...st, d } }) };
 }
 
-/** Of the amounts by hand `ps`, what a document showing `figs` (its amount first) is the receipt of: the one of such an amount,
- *  of several the one nearest the document's day, else all of them together; [] none. */
+/** Of the amounts by hand `ps`, what a document showing `figs` (its amount first) is the receipt of: for each figure in turn the
+ *  one of such an amount, of several the one nearest the document's day, else all of them together; [] none. */
 export function handOf(ps: HandPart[], figs: number[], docDate: string): HandPart[] {
   const far = (p: HandPart) => (docDate ? Math.abs(daysBetween(p.d, docDate)) : 0), all = sum(ps);
   for (const f of figs) {
     const one = ps.filter((p) => p.amt > 0 && near(p.amt, f)).sort((a, b) => far(a) - far(b))[0];
     if (one) return [one];
+    if (ps.length > 1 && near(f, all)) return ps;
   }
-  return ps.length > 1 && figs.some((f) => near(f, all)) ? ps : [];
+  return [];
+}
+/** Which of them a document of `amt`, no figure of which is of any, stands nearest to: one, or all of them together. */
+export function handNear(ps: HandPart[], amt: number): HandPart[] {
+  const off = (a: number) => Math.abs(amt - a) / a, one = [...ps].sort((a, b) => off(a.amt) - off(b.amt))[0];
+  return off(sum(ps)) < off(one.amt) ? ps : [one];
 }
 /**
  * The line of an installment once the document `x` is attached there as money received, null when it stays as it is (`docs`:
- * those counted there until now). `hand`: the amounts by hand it is the receipt of; the one it takes the place of (`replace`)
- * passes on those it was the receipt of. The only money there, with no document yet, needs no such tie: the document takes its
- * place, unless both count (`addHand`).
+ * those counted there until now). `hand`: the amounts by hand it is the receipt of; the documents it takes the place of
+ * (`replace`, and `drop`, more copies of it) pass on those they were the receipts of. Where no document counts yet it is the
+ * receipt of all the money by hand, unless both count (`addHand`). That money keeps the days recorded; the only one there needs
+ * nothing written for it while its step tells that day.
  */
-export function lineWith(l: PayLine, docs: DealDoc[], st: DealStep, stage: string, today: string, x: { id: string; hand?: string[]; replace?: string; addHand?: boolean }): PayLine | null {
+export function lineWith(l: PayLine, docs: DealDoc[], st: DealStep, stage: string, today: string, x: { id: string; hand?: string[]; replace?: string; drop?: string[]; addHand?: boolean }): PayLine | null {
   if (!l.rcv) return null;
-  const ps = handsNow(l, docs, st, stage, today), its = (p: HandPart) => !!x.hand?.includes(p.id) || (!!p.doc && p.doc === x.replace);
-  if ((docs.length || l.parts) && ps.some(its)) {
-    const has = (id: string) => id === x.id || (id !== x.replace && docs.some((z) => z.id === id));
-    return withHands(l, ps.map((p) => (its(p) ? { ...p, doc: x.id } : p)), has, true);
-  }
-  const add = !!x.addHand || (docs.length > 0 && l.add);
+  const ps = handsNow(l, docs, st, stage, today), gone = [x.replace, ...(x.drop || [])], all = !docs.length && !x.addHand && !x.hand?.length;
+  const its = (p: HandPart) => all || !!x.hand?.includes(p.id) || (!!p.doc && gone.includes(p.doc)), has = (id: string) => id === x.id || (!gone.includes(id) && docs.some((z) => z.id === id));
+  const told = !docs.length && !l.parts && !!st.n.trim() && st.d === l.rcv, any = ps.some(its);
+  if (any && !told) return withHands(l, ps.map((p) => (its(p) ? { ...p, doc: x.id } : p)), has, true);
+  // (the amount it was the receipt of cancelled since: beside the others)
+  const add = !any && (!!x.addHand || !!x.hand?.length || (docs.length > 0 && l.add));
+  // (beside documents that had taken the place of the money by hand: it stays theirs)
+  if (add && !l.add && docs.length) return withHands(l, ps, has, true);
   return add === l.add ? null : { ...l, add };
 }
 
@@ -215,23 +239,36 @@ export function partsEdit(was: HandPart[], now: HandPart[]): ListEdit {
   const a = was.map(said), b = now.map(said);
   return { add: b.filter((x) => !a.includes(x)), rm: a.filter((x) => !b.includes(x)) };
 }
+/** The amounts by hand (`now`) as they were before that change of them. */
+export const partsBefore = (now: HandPart[], e: ListEdit | undefined): HandPart[] => (e ? [...now.filter((x) => !e.add.includes(said(x))), ...e.rm.map(heard)] : now);
 /**
- * The amounts by hand a teammate has (`theirs`) with a change made here on another copy put on them (`mine`: the amounts
- * here after it): one changed here gets what was changed in it, one cancelled here goes, and one recorded here is added,
- * unless they have recorded the same money meanwhile (the same day and amount, not known here).
+ * The amounts by hand a teammate has (`theirs`) with a change made here on another copy put on them (`mine`: the amounts here
+ * after it; `plan`: what the installment is to bring).
+ * - Put right here: it gets what was changed in it. Cancelled by one of the two and put right by the other: it stays.
+ * - Recorded here: it is added, unless they have recorded the same money meanwhile (the same day and amount, not known here).
+ * - The first of the installment, recorded by both at once: two payments, while the plan has room for both; else they are two
+ *   accounts of the same money, and what was recorded last stands (what has its receipt stays).
  */
-export function editParts(theirs: HandPart[], mine: HandPart[], e: ListEdit): HandPart[] {
-  const was = e.rm.map(heard), now = e.add.map(heard);
-  const out = theirs.filter((t) => now.some((x) => x.id === t.id) || !was.some((x) => x.id === t.id));
-  now.forEach((x) => {
-    const i = out.findIndex((t) => t.id === x.id), old = was.find((w) => w.id === x.id);
-    if (i < 0) {
-      if (old || !out.some((t) => t.d === x.d && near(t.amt, x.amt) && !mine.some((m) => m.id === t.id))) out.push(x);
-    } else if (!old) out[i] = x;
-    else {
-      const { doc, ...n } = { ...out[i], ...Object.fromEntries(Object.entries(x).filter(([k, v]) => v !== old[k as keyof HandPart])) } as HandPart;
-      out[i] = doc && !(old.doc && !x.doc) ? { ...n, doc } : n;
-    }
+export function editParts(theirs: HandPart[], mine: HandPart[], e: ListEdit, plan: number | null): HandPart[] {
+  const was = e.rm.map(heard), now = e.add.map(heard), old = (x: HandPart) => was.find((w) => w.id === x.id);
+  const out = theirs.filter((t) => now.some((x) => x.id === t.id) || !e.rm.includes(said(t)));
+  const anew = now.filter((x) => !old(x)), unknown = out.filter((t) => !mine.some((m) => m.id === t.id) || anew.some((x) => x.id === t.id));
+  const more = anew.filter((x) => {
+    const i = unknown.findIndex((t) => t.d === x.d && near(t.amt, x.amt));
+    if (i >= 0) unknown.splice(i, 1);
+    return i < 0;
   });
-  return out;
+  const first = more.findIndex((x) => out.some((t) => t.id === x.id)), last = (ps: HandPart[]) => ps.map((p) => p.at).sort().pop() || '';
+  if (first >= 0) {
+    if (plan && sum([...out, ...more]) > plan * 1.01 + 0.005) return out.some((t) => t.doc) || last(out) > last(anew) ? out : anew;
+    more[first] = { ...more[first], id: HAND + (more[first].at.replace(/\D/g, '') || '0') };
+  }
+  now.forEach((x) => {
+    const i = out.findIndex((t) => t.id === x.id), w = old(x);
+    if (!w) return;
+    if (i < 0) return void out.push(x);
+    const { doc, ...n } = { ...out[i], ...Object.fromEntries(Object.entries(x).filter(([k, v]) => v !== w[k as keyof HandPart])) } as HandPart;
+    out[i] = doc && !(w.doc && !x.doc) ? { ...n, doc } : n;
+  });
+  return [...out, ...more];
 }

@@ -4,8 +4,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import { dealChecks } from './payCheck';
-import { fixOpen, formAt, isListed, lastOpen, planPays, recvAfter, recvForm, recvWord } from './planPays';
-import { emptySales, newDeal, planOf, type DealDoc, type HandPart, type PayLine, type SalesState } from './sales';
+import { asShown, fixOpen, formAt, formOf, isListed, lastOpen, planPays, recvAfter, recvForm, recvNow, recvWord, sameRecv, type RecvTyped } from './planPays';
+import { dealMoney, emptySales, newDeal, planOf, type DealDoc, type HandPart, type PayLine, type SalesState } from './sales';
 import { handText, lineStatusView } from './salesUi';
 
 const TODAY = '2026-12-29', AT = '2026-11-28T03:00:00.000Z';
@@ -32,6 +32,19 @@ describe('what the plan card has open (UIState.dpPlan)', () => {
   });
 });
 
+describe('which installment shows the form', () => {
+  const lost = mk(two);
+  lost.steps['x/CLOSED DEAL'] = { d: '2026-12-20', n: 'NO' };
+  it('the one it was opened at, while money may be recorded there and the payment to put right is there', () => {
+    const l = line(mk(two));
+    expect([formOf(l, formAt('recv:PAY1'), true), formOf(l, formAt('fix:b/PAY1'), true)]).toEqual(['', 'b']);
+    expect([formOf(l, formAt('fix:gone/PAY1'), true), formOf(l, formAt('recv:PAY2'), true), formOf(l, null, true)]).toEqual([null, null, null]);
+  });
+  it('not at a job that is not won any more, or for an account that may not (GPT P6-14)', () => {
+    expect([formOf(line(lost), formAt('recv:PAY1'), true), formOf(line(mk(two)), formAt('recv:PAY1'), false)]).toEqual([null, null]);
+  });
+});
+
 describe('the way in from elsewhere', () => {
   it('"แก้ยอด / วันที่" of the message: the money by hand recorded last, else new money', () => {
     const at = (s: SalesState) => lastOpen(line(s), 'PAY1');
@@ -39,6 +52,16 @@ describe('the way in from elsewhere', () => {
     // recorded last, whatever day it came in; one whose receipt came since is not by hand any more
     expect(at(mk({ ...two, parts: [{ ...two.parts[0], at: '2026-12-20T03:00:00.000Z' }, two.parts[1]] }))).toBe('fix:h/PAY1');
     expect(at(mk({ ...two, got: 40000, add: true, parts: [two.parts[0], { ...two.parts[1], doc: 'r', at: '2026-12-20T03:00:00.000Z' }] }, [{ id: 'r', amount: 60000 }]))).toBe('fix:h/PAY1');
+  });
+  it('…the very money the message is about while it is there, though a teammate has recorded more since (GPT P6-08)', () => {
+    const later = '2026-12-20T03:00:00.000Z', l = line(mk({ ...two, parts: [two.parts[0], { ...two.parts[1], at: later }] }));
+    expect([lastOpen(l, 'PAY1', two.parts[0]), lastOpen(l, 'PAY1', P('gone', '', 1, { at: '2026-01-01T03:00:00.000Z' }))]).toEqual(['fix:h/PAY1', 'fix:b/PAY1']);
+    // put right by a teammate since: still that one. The first of an installment, recorded by both at once: the one of them
+    // that got another id when they were put together (receipts editParts) is known by when it was recorded
+    expect([lastOpen(l, 'PAY1', { ...two.parts[0], at: '2026-01-01T03:00:00.000Z' }), lastOpen(l, 'PAY1', { ...two.parts[0], at: later })]).toEqual(['fix:h/PAY1', 'fix:b/PAY1']);
+    // its receipt came since: only its day is still to put right, in the same form
+    const paid = line(mk({ rcv: '2026-11-28', got: 0, add: true, parts: [P('h', '2026-11-28', 40000, { doc: 'r' })] }, [{ id: 'r', amount: 40000 }]));
+    expect(lastOpen(paid, 'PAY1', P('h', '2026-11-28', 40000))).toBe('fix:h/PAY1');
   });
   it('the button says whether some of it came in already', () => {
     expect([recvWord(line(mk({}))), recvWord(line(mk(one)))]).toEqual(['รับเงินแล้ว', 'รับเงินเพิ่ม']);
@@ -148,5 +171,65 @@ describe('the form: the installment once it is saved', () => {
   it('the first: no amount typed is as planned; no plan, nothing short', () => {
     expect(after(mk({}), '', null)).toEqual({ got: 100000, short: 0, over: 0, wht: null });
     expect(after(mk({ amt: null }), '', 5000)).toEqual({ got: 5000, short: 0, over: 0, wht: null });
+  });
+});
+
+describe('the form while it is open: what is typed, on the installment as it is now', () => {
+  const at = (s: SalesState, of = '', t: RecvTyped = {}) => recvNow(line(s), of, t, dealMoney(s, s.deals.x), TODAY);
+  const WHT = Math.round((100000 / 1.07) * 0.03); // 3% of the amount before VAT
+  it('what nobody touched follows the installment: a teammate’s change of it is not written back (GPT P6-05, P6-13)', () => {
+    // the way put right here while a teammate put the amount right
+    expect(at(mk({ ...one, got: 45000 }), 'h', { how: 'cash' })).toMatchObject({ kind: 'fix', date: '2026-11-28', text: '45,000', sum: 45000, how: 'cash', ok: true });
+    // one more, while a teammate records 30,000: what is left now is proposed; an amount typed stays
+    expect(at(mk(one))).toMatchObject({ kind: 'more', text: '60,000', sum: 60000 });
+    const more = mk({ rcv: '2026-12-05', got: 70000, parts: [P('h', '2026-11-28', 40000), P('b', '2026-12-05', 30000)] });
+    expect(at(more)).toMatchObject({ text: '30,000', sum: 30000, over: '' });
+    expect(at(more, '', { amt: '60,000' })).toMatchObject({ text: '60,000', sum: 60000, over: 'รวมแล้วรับ 130,000 บาท เกินแผน 30,000 บาท' });
+  });
+  it('an amount emptied, or none, is not saved, and never as planned (GPT P6-04, P6-12)', () => {
+    for (const s of [mk({}), mk(one)])
+      for (const amt of ['', '0', '0.001', '  ']) expect(at(s, s.pays['x/PAY1'].rcv ? 'h' : '', { amt })).toMatchObject({ sum: 0, ok: false, bad: 'พิมพ์ยอดที่รับ เช่น 53,500' });
+    expect(at(mk({}), '', { amt: '5-6 หมื่น' })).toMatchObject({ sum: 0, ok: false, bad: 'อ่านยอดไม่ได้ พิมพ์ตัวเลขเดียว เช่น 53,500' });
+    // nothing planned, nothing typed yet: nothing to save, and nothing to blame
+    expect(at(mk({ amt: null }))).toMatchObject({ text: '', ok: false, bad: '' });
+    expect(at(mk({}), '', { date: '2026-12-30' })).toMatchObject({ ok: false, late: true });
+  });
+  it('counted complete stays chosen only for the sum it was granted for (GPT P6-02)', () => {
+    const s = mk({ rcv: '2026-11-28', got: 97500, full: true, fullAt: 97500 }), full = (t: RecvTyped) => at(s, 'h', t).full;
+    expect([full({}), full({ date: '2026-11-20' }), full({ amt: '50,000' }), full({ amt: '100,000' })]).toEqual([true, true, false, false]);
+    // short by the tax withheld: chosen as before
+    expect(full({ amt: String(100000 - WHT) })).toBe(true);
+    // what a person chose is for the shortfall they saw: another amount is asked anew
+    expect(full({ amt: '96,000', full: { on: true, short: 4000 } })).toBe(true);
+    expect(full({ amt: '60,000', full: { on: true, short: 4000 } })).toBe(false);
+    expect(full({ full: { on: false, short: 2500 } })).toBe(false);
+  });
+  it('past the plan is said for a first or only payment too; past the Forecast with what to do (GPT P6-11)', () => {
+    const s = mk({});
+    s.deals.x.forecast = 150000;
+    expect(at(s, '', { amt: '101,000' }).over).toBe('รับ 101,000 บาท เกินแผน 1,000 บาท');
+    expect(at(s, '', { amt: '100,000' }).over).toBe('');
+    expect(at(s, '', { amt: '200,000' }).over).toContain('ตรวจยอดก่อนบันทึก');
+    // nothing planned: only the Forecast is there to pass
+    const none = mk({ amt: null });
+    none.deals.x.forecast = 150000;
+    expect(at(none, '', { amt: '101,000' }).over).toBe('');
+  });
+  it('a payment with its document: its day alone, whatever was typed before the document came', () => {
+    const s = mk({ ...one, add: true }, [{ id: 'a', amount: 35000, docDate: '2026-12-05' }]);
+    expect(at(s, 'a', { amt: '', date: '2026-12-04' })).toMatchObject({ kind: 'day', date: '2026-12-04', sum: 35000, ok: true, bad: '', over: '', short: 0 });
+  });
+  it('what is saved after a question is what the form showed when it was pressed', () => {
+    const was = at(mk(one)), later = mk({ rcv: '2026-12-05', got: 70000, parts: [P('h', '2026-11-28', 40000), P('b', '2026-12-05', 30000)] });
+    expect([sameRecv(was, at(mk(one))), sameRecv(was, at(later)), sameRecv(at(mk(one), '', { amt: '60,000' }), at(later, '', { amt: '60,000' }))]).toEqual([true, false, false]);
+  });
+});
+
+describe('a payment to cancel, as it was shown', () => {
+  it('still so, changed since, or gone', () => {
+    const x = line(mk(one)).receipts[0];
+    expect([asShown(line(mk(one)), x), asShown(line(mk({ ...one, got: 45000 })), x), asShown(line(mk({})), x), asShown(undefined, x)]).toEqual(['', 'เงินก้อนนี้เพิ่งมีคนแก้ ตรวจแล้วลองอีกครั้ง', 'เงินก้อนนี้ถูกลบไปแล้ว', 'เงินก้อนนี้ถูกลบไปแล้ว']);
+    // its receipt came meanwhile: it is not money by hand alone any more
+    expect(asShown(line(mk(one, [{ id: 'a', amount: 40000, docDate: '2026-11-28' }])), x)).toBe('เงินก้อนนี้ถูกลบไปแล้ว');
   });
 });

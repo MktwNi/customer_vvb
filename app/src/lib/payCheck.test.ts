@@ -11,7 +11,7 @@ import {
   PAYCHK_CFG0, afterClose, barOf, basisWord, canClose, canConfirm, canReturn, canTick, canUndo, carriedLate, changeWords, chipOf, chkCounts, chkFileName, chkMatch, chkRows, chkSheets, closeRecord,
   closeStateOf, dealChecks, docLineId, docWord, evidenceWord, fpDiff, instOf, isChkF, lineIdOf, lineLabel, noteOf, parsePayChkCfg, planCheckWords, recordersOf, logsByDeal, sameFp, splitKey, sumRows, sumTotal, toMonthClose, toPayCheck,
   waitingElsewhere, yearCheck, ymOf, ymTh, type ChkRow, type PayCheck,
-  attachLines, cashCheckRows, guardHits, invoiceOnly, pageKeep, payBackBell, previewOf, returnedTo, teamMonth,
+  attachLines, cashCheckRows, guardHits, saidOf, unsaid, invoiceOnly, pageKeep, payBackBell, previewOf, returnedTo, teamMonth,
   PREVIEW_HEAD, canReclose, closeDrift, driftWords, movedOut, movedTo, sheetLines, sheetPreview, whereOf, type MonthClose,
 } from './payCheck';
 import { MORE } from './receipts';
@@ -295,6 +295,11 @@ describe('who may check (the self-check)', () => {
     log(t, 'c1', 'รับชำระ PAY1', 'ปลา', '2026-06-30T08:00:00.000Z');
     expect(byKey(rowsOf(t), 'c1/PAY1').by).toEqual(['ปลา']);
   });
+  it('a plan of one that got more installments since: whoever recorded PAY1 while it was the only one is still its recorder (GPT P4-13)', () => {
+    const s = world({ g1: { d: { forecast: 100000 }, steps: YES('2026-09-01'), pays: { PAY1: { amt: 60000, rcv: '2026-10-01', by: 'เอก' }, PAY2: { amt: 40000, rcv: '2026-10-02', by: 'เอก' } } } });
+    log(s, 'g1', 'รับชำระ PAY', 'ฝน', '2026-10-01T03:00:00.000Z');
+    expect(rowsOf(s).filter((r) => r.kind === 'got').map((r) => [r.lineId, r.by])).toEqual([['PAY1', ['ฝน']], ['PAY2', ['เอก']]]);
+  });
   it('a document\'s attacher; a typed Actual\'s editor; both a hand receipt and a receipt of the same day', () => {
     const s = demo();
     s.docs['demo3/rc3'] = doc({ id: 'rc3', deal: 'demo3', amount: 125000, stage: 'PAY1', by: 'มกร' });
@@ -363,6 +368,21 @@ describe('the filter and the words', () => {
     const n = sp(noteOf(s, r)!);
     expect(n.head).toBe('เปลี่ยนหลังตรวจ | ปลา แก้เมื่อ 10 ต.ค. (แนบใบเสร็จ / ใบกำกับภาษี)');
     expect(n.body).toBe('วันที่รับจาก 14 ส.ค. 2569 เป็น 15 ส.ค. 2569 | แนบใบเสร็จ RC-2569-047 | ฝน ตรวจไว้เมื่อ 2 ก.ย. ที่ยอด 120,000 บาท ยอดไม่เปลี่ยน');
+  });
+  it('…of that installment, not whoever changed another one of the job later (GPT P4-16)', () => {
+    const s = demo();
+    s.pchk = { 'c1/PAY1': rec({ amt: 120000, d: '2026-06-29', at: '2026-07-02T03:00:00.000Z' }), 'c1/PAY2': rec({ amt: 120000, d: '2026-08-14', at: '2026-08-14T03:00:00.000Z' }) };
+    log(s, 'c1', 'แก้วันรับ PAY1', 'ก', '2026-07-05T03:00:00.000Z');
+    log(s, 'c1', 'รับชำระ PAY2', 'ข', '2026-08-15T03:00:00.000Z');
+    log(s, 'c1', 'อัปเดต PAY3', 'ค', '2026-08-16T03:00:00.000Z');
+    const head = (k: string) => sp(noteOf(s, byKey(rowsOf(s), k))!.head);
+    expect([head('c1/PAY1'), head('c1/PAY2')]).toEqual(['เปลี่ยนหลังตรวจ | ก แก้เมื่อ 5 ก.ค. (แก้วันรับ PAY1)', 'เปลี่ยนหลังตรวจ | ข แก้เมื่อ 15 ส.ค. (รับชำระ PAY2)']);
+    // nothing in the history says so of this one: nobody is named
+    s.log = Object.fromEntries(Object.entries(s.log).filter(([, x]) => x.by !== 'ก'));
+    expect(head('c1/PAY1')).toBe('เปลี่ยนหลังตรวจ');
+    // (a plan of one is "PAY" in the history, also once it has more installments)
+    log(s, 'c1', 'แก้วันรับ PAY', 'ง', '2026-07-06T03:00:00.000Z');
+    expect(head('c1/PAY1')).toBe('เปลี่ยนหลังตรวจ | ง แก้เมื่อ 6 ก.ค. (แก้วันรับ PAY)');
   });
 });
 
@@ -647,6 +667,31 @@ describe('the question before a checked line changes (review: several paths chan
     const mv = hitsOf(s, 'c1', { after: previewOf.pay(s, 'c1', 'PAY2', { date: '2026-09-02', amount: null }, T) }, sep);
     expect(mv.map((x) => [x.r.key, x.ym])).toEqual([['c1/PAY2', '2026-09']]);
   });
+  it('a file attached: what it changes is asked about on saving, unless it was before the file was picked (GPT P4-08)', () => {
+    const s = demo(), sep = { '2026-09': { by: 'ฝน', at: '2026-10-01T03:00:00.000Z', n: 1, amt: 107000 } };
+    const after = (id: string, docDate: string, amount: number, replace?: string) => ({ after: withDoc(s, s.deals[id], { kind: 'receipt', amount, target: 'actual', docDate, stage: 'PAY1', replace }, T) });
+    // ไทยออยล์ PAY1, nothing there yet: nothing to ask before, and its receipt is of the closed September
+    const none = saidOf(hitsOf(s, 'w2', { lines: attachLines(s, 'w2', 'PAY1') }, sep));
+    expect(none).toEqual([]);
+    const w2 = (day: string) => unsaid(hitsOf(s, 'w2', after('w2', day, 80250), sep), none);
+    expect([w2('2026-09-15'), w2('2026-10-08')]).toEqual([true, false]);
+    // a receipt of August accounting checked, asked about before: a corrected one in its place, or one more beside it
+    s.deals.k = newDeal({ id: 'k', client: 'บริษัท เค', year: '2569', forecast: 90000 }, 'หมิว', '2026-01-05T03:00:00.000Z');
+    s.steps['k/CLOSED DEAL'] = { d: '2026-07-01', n: 'YES' };
+    s.steps['k/PAY1'] = { d: '2026-08-10', n: 'ใบเสร็จ RC-1' };
+    s.pays['k/PAY1'] = L({ amt: 90000 });
+    s.docs['k/r1'] = doc({ id: 'r1', deal: 'k', amount: 90000, docNo: 'RC-1', docDate: '2026-08-10', at: '2026-08-10T03:00:00.000Z', auto: { stage: 'PAY1', n: 'ใบเสร็จ RC-1', d: '2026-08-10' } });
+    s.pchk = { 'k/PAY1': rec({ amt: 90000, d: '2026-08-10', f: 'r1' }) };
+    const said = saidOf(hitsOf(s, 'k', { lines: attachLines(s, 'k', 'PAY1') }, sep));
+    expect(said).toHaveLength(1);
+    const k = (...x: [string, number, string?]) => unsaid(hitsOf(s, 'k', after('k', ...x), sep), said);
+    expect([k('2026-08-11', 91000, 'r1'), k('2026-09-02', 5000)]).toEqual([false, true]);
+    // a typed Actual of an open month whose money, on its receipt, is of the closed one
+    s.pchk = { 'c4/typed': rec({ amt: 95000, d: '2026-04-20' }) };
+    s.steps['c4/PAY1'] = { d: '2026-04-20', n: '-' };
+    const c4 = { after: withDoc(s, s.deals.c4, { kind: 'receipt', amount: 95000, target: 'actual', docDate: '2026-09-02', stage: 'PAY2' }, T) };
+    expect(hitsOf(s, 'c4', c4, sep).map((h) => [h.r.key, h.gone, h.to?.date, h.ym, !!h.close])).toEqual([['c4/typed', true, '2026-09-02', '2026-09', true]]);
+  });
 });
 
 describe('the bell: money sent back to whoever recorded it', () => {
@@ -696,6 +741,9 @@ describe('a closed month that loses a line (review 2: a line moved out of it lef
     // a line edited inside the closed month: no move
     const inside = previewOf.step(s, 'a', 'PAY1', { d: '2026-09-29', n: 'รับงวด 1' });
     expect(guardHits(dealChecks(s, s.deals.a, s.pchk!, PAYCHK_CFG0.since, T), closes, { after: dealChecks(inside, inside.deals.a, s.pchk!, PAYCHK_CFG0.since, T) }).map((x) => x.out)).toEqual(['']);
+    // the month it goes to closed too: both closes are said (GPT P4-10)
+    const oct = { by: 'ฝน', at: '2026-11-02T03:00:00.000Z', n: 0, amt: 0 }, to = (c: Record<string, MonthClose>) => guardHits(dealChecks(s, s.deals.a, s.pchk!, PAYCHK_CFG0.since, T), c, { after: dealChecks(after, after.deals.a, s.pchk!, PAYCHK_CFG0.since, T) }).map((x) => x.into);
+    expect([to(closes), to({ ...closes, '2026-10': oct })]).toEqual([[null], [oct]]);
   });
   it('after the move September is flagged (the old count said nothing), with the line counted as moved out', () => {
     const { s, closes } = sepClosed();
@@ -1112,6 +1160,53 @@ describe('an installment paid on several days: a line for each day, checked by i
     it('one cancelled after its check: its check is left behind, the other was never checked', () => {
       const C = checked([got(hands())[1]]);
       expect(say(rowsOf(hands([PARTS[0]]), C).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-09-30 40000 wait', 'orphan 2026-10-05 60000 ok']);
+    });
+    it('a check stays with the payment it names, when another takes over its day and amount (GPT P4-01)', () => {
+      const same = { ...PARTS[1], amt: 40000 }, C = checked([got(hands([PARTS[0], same]))[0]]);
+      const rows = got(hands([{ ...PARTS[0], d: '2026-09-29' }, { ...same, d: '2026-09-30' }]), C);
+      expect(say(rows)).toEqual(['got 2026-09-29 40000 changed', 'got 2026-09-30 40000 wait']);
+      expect(new Set(rows.map((r) => r.key)).size).toBe(2);
+    });
+    it('…and one never checked does not take over the check of one cancelled: not for the same amount, nor for coming in later (GPT P4-14)', () => {
+      const same = { ...PARTS[1], amt: 40000 }, left = (C: Record<string, PayCheck>) => rowsOf(hands([same]), C).filter((r) => r.kind !== 'owed');
+      const both = left(checked([got(hands([PARTS[0], same]))[0]]));
+      expect(say(both)).toEqual(['orphan 2026-09-30 40000 ok', 'got 2026-10-05 40000 wait']);
+      // checked while it was the only one there
+      const first = left(checked(got(two({ doc: null, hand: { add: false } })), at('2026-10-01')));
+      expect(say(first)).toEqual(['orphan 2026-09-30 40000 ok', 'got 2026-10-05 40000 wait']);
+      expect([both, first].map((rows) => new Set(rows.map((r) => r.key)).size)).toEqual([2, 2]);
+    });
+    it('…and no two payments share one key, whichever came and went before (GPT P4-01)', () => {
+      // 30 Sep: 40,000 by hand and a receipt of 60,000, checked as one; 5 Oct: another receipt
+      const day = (hand: Partial<PayLine>) => {
+        const s = two({ doc: { docDate: '2026-09-30' }, hand, step: ['2026-09-30', 'ใบเสร็จ RC-1'] });
+        s.docs['w/r1'].auto = { stage: 'PAY1', n: 'ใบเสร็จ RC-1', d: '2026-09-30' };
+        s.docs['w/r2'] = doc({ id: 'r2', deal: 'w', amount: 5000, docNo: 'RC-2', docDate: '2026-10-05', at: at('2026-10-05') });
+        return s;
+      };
+      const C = checked([got(day({}))[0]]);
+      expect(Object.keys(C)).toEqual(['w/PAY1~h']);
+      // the money by hand cancelled, and what is left of the day checked again under its key
+      const none = { rcv: '', got: null, add: false }, again = checked([got(day(none), C)[0]], at('2026-10-08'));
+      expect([Object.keys(again), say(got(day(none), again))]).toEqual([['w/PAY1~h'], ['got 2026-09-30 60000 ok', 'got 2026-10-05 5000 wait']]);
+      // other money recorded by hand since
+      const rows = got(day({ rcv: '2026-10-10', got: 7000, add: true, at: at('2026-10-10') }), again);
+      expect(say(rows)).toEqual(['got 2026-09-30 60000 ok', 'got 2026-10-05 5000 wait', 'got 2026-10-10 7000 wait']);
+      expect(new Set(rows.map((r) => r.key)).size).toBe(3);
+      // that one checked too: each its own, also once both are put right
+      const all = { ...again, ...checked([rows[2]], at('2026-10-11')) }, moved = day({ rcv: '2026-10-11', got: 7000, add: true, at: at('2026-10-12') });
+      moved.docs['w/r1'].amount = 61000;
+      expect(say(got(moved, all))).toEqual(['got 2026-09-30 61000 changed', 'got 2026-10-05 5000 wait', 'got 2026-10-11 7000 changed']);
+    });
+    it('a corrected receipt attached in the place of the only one: the same installment, changed', () => {
+      const paid = (id: string, no: string, amount: number, day: string) => two({ hand: { rcv: '', got: null, add: false }, step: [day, 'ใบเสร็จ ' + no], doc: { id, amount, docNo: no, docDate: day, at: at(day) } });
+      const C = checked(got(paid('r1', 'RC-1', 100000, '2026-10-05')));
+      expect(say(rowsOf(paid('r2', 'RC-2', 99000, '2026-10-07'), C).filter((r) => r.kind !== 'owed'))).toEqual(['got 2026-10-07 99000 changed']);
+    });
+    it('both on one receipt: whoever recorded each is still its recorder beside who attached it (GPT P4-04)', () => {
+      const rows = got(hands(PARTS.map((x) => ({ ...x, doc: 'r1' })), { by: 'เอก' }));
+      expect(rows.map((r) => r.by)).toEqual([['เอก', 'หมิว'], ['เอก', 'ปลา']]);
+      expect([canTick(rows[0], 'หมิว'), canTick(rows[0], 'ปลา'), canTick(rows[1], 'ปลา')]).toEqual([false, true, false]);
     });
     it('both on one receipt, corrected after they were checked: each keeps its own check', () => {
       const tied = (a: number, b: number) => hands([{ ...PARTS[0], amt: a, doc: 'r1' }, { ...PARTS[1], amt: b, doc: 'r1' }], {});

@@ -116,6 +116,32 @@ describe('the payments under an installment', () => {
     expect(c.pays.map((p) => p[0])).toEqual(['40,000 รับ 28 พ.ย. 2569 โอน | ตรวจแล้ว ฝน 9 ธ.ค.', '60,000 รับ 8 ธ.ค. 2569 โอน | รอตรวจ']);
     expect(c.list).not.toContain('chip');
   });
+  it('an account that may record money but not attach files is offered no attaching, which would be refused (GPT P6-10)', async () => {
+    const j = job([['2026-11-28', 40000]]);
+    j.e.can = (c: CapId) => c !== 'docs.up';
+    const c = first(j.e, j.d);
+    expect(c.pays[0][1]).toEqual(['แก้ไข']);
+    expect(c.acts).toEqual(['รับเงินเพิ่ม', 'ถือว่ารับครบ']);
+    const none = job([]);
+    none.e.can = (x: CapId) => x !== 'docs.up';
+    expect(first(none.e, none.d).acts).toEqual(['รับเงินแล้ว']);
+  });
+  it('counted complete on an invoice only: taken back there too, beside its receipt (GPT P6-15)', async () => {
+    const j = job([]);
+    await j.paper('IV-1', 97000, '2026-12-08', { kind: 'invoice' });
+    j.e.setPayFull(j.d.id, 'PAY1', true);
+    const c = first(j.e, j.d);
+    expect(c.row).toContain('97,000 (ถือว่าครบ)');
+    expect(c.acts).toEqual(['แนบใบเสร็จ', 'ยกเลิกถือว่าครบ']);
+  });
+  it('the only payment left keeps its own check, though its line in the check is not the installment’s first (GPT P4-15)', () => {
+    const j = job([['2026-11-28', 40000], ['2026-12-08', 100000]]), id = j.id(1);
+    j.e.unmarkPaid(j.d.id, 'PAY1', 'h');
+    j.e.sales.pchk = { [`${j.d.id}/PAY1~${id}`]: { s: 'back', by: 'ฝน', at: '2026-12-09T03:00:00.000Z', amt: 100000, d: '2026-12-08', f: '', note: 'ขอใบเสร็จ' } };
+    const c = first(j.e, j.d);
+    expect(c.list).toBe('');
+    expect(c.row).toContain('ขอใบเสร็จ');
+  });
   it('an account that may only look: the list without a button', () => {
     const j = job([['2026-11-28', 40000]]);
     j.e.can = (c: CapId) => c.startsWith('view.');
@@ -151,6 +177,17 @@ describe('the form of one payment', () => {
     const j = job([['2026-12-08', 100000]]), h = form(j, j.id(0));
     expect(words(h)).toContain('แก้เงินที่รับ PAY1 รับแล้ว 100,000 จาก 100,000 บาท');
     expect(words(h)).toMatch(/มีใบเสร็จ\? บันทึกแล้วแนบใบเสร็จ ยกเลิก บันทึก$/);
+  });
+  it('short of the plan and over the job’s Forecast at once: each said by itself, and the amount’s box names both to a screen reader', () => {
+    const j = job([['2026-12-08', 90000]]);
+    j.e.updateDeal(j.d.id, { forecast: 60000 });
+    const h = form(j, j.id(0)), ids = [...h.matchAll(/ id="([^"]*)"/g)].map((m) => m[1]);
+    const by = (/<input[^>]*class="fld num"[^>]*aria-describedby="([^"]*)"/.exec(h)?.[1] ?? '').split(' ');
+    const at = (id: string) => words(new RegExp(`id="${id}"[^>]*>([^<]*(?:<(?!/p|/span)[^<]*)*)`).exec(h)?.[1] ?? '');
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(by.map(at)).toEqual([expect.stringContaining('เกิน Forecast'), expect.stringContaining('รับน้อยกว่าแผน 10,000 บาท')]);
+    // nothing to say: the box names nothing
+    expect(/<input[^>]*class="fld num"[^>]*>/.exec(form(job([])))![0]).not.toContain('aria-describedby');
   });
   it('a payment with its document: only its day', async () => {
     const j = job([['2026-11-28', 40000]]), x = await j.paper('RC-0118', 30000, '2026-12-05', { addHand: true }), h = form(j, x.id);

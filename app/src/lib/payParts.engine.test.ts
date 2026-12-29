@@ -5,10 +5,13 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
+import { docFormNote, receiveNow, undoReceive } from './attachPlan';
 import { GccEngine } from './engine';
+import { previewOf } from './payCheck';
 import { MORE, handParts } from './receipts';
-import { closeReady, dealMoney, planOf, stepOf, toPay, type Deal, type DealDoc, type PlanInput } from './sales';
+import { closeReady, dealMoney, dealSteps, paysAt, planOf, stepOf, toPay, type Deal, type DealDoc, type PlanInput } from './sales';
 import { memoryStore } from './storage';
+import { isAutoNote } from '../tabs/salesTk';
 import type { Dataset } from './types';
 
 vi.setConfig({ testTimeout: 30000 });
@@ -21,12 +24,12 @@ beforeAll(() => {
 });
 afterAll(() => vi.useRealTimers());
 
-function mk(name: string) {
+function mk(name: string, store = memoryStore()) {
   const e = new GccEngine();
   e.base = structuredClone(BASE);
   e.R = [];
   e.ref = TODAY;
-  e.store = memoryStore();
+  e.store = store;
   (e as unknown as { me: () => string }).me = () => name;
   e.rebuild();
   e.loading = false;
@@ -64,6 +67,8 @@ const line = (e: GccEngine, d: Deal) => planOf(e.sales, e.sales.deals[d.id], TOD
 const days = (e: GccEngine, d: Deal) => line(e, d).receipts.map((r) => [r.d, r.amt, r.doc ? 'doc' : 'by hand']);
 const pay = (e: GccEngine, d: Deal) => e.sales.pays[d.id + '/PAY1'];
 const step = (e: GccEngine, d: Deal) => stepOf(e.sales, d.id, 'PAY1');
+/** `e` as an account that holds these rights only (everyone's work). */
+const may = (e: GccEngine, ...caps: string[]) => ((e as unknown as { myCaps: () => unknown }).myCaps = () => Object.fromEntries(['view.sales', 'view.money', ...caps].map((c) => [c, 'all'])));
 const history = (e: GccEngine, d: Deal) => Object.values(e.sales.log).filter((x) => x.deal === d.id && /PAY1/.test(x.action)).map((x) => [x.action, x.detail]);
 function sheet(k: string): unknown {
   const r = sim.post({ action: 'pull', key: KEY, since: 0 }).rows!.filter((x) => x.k === k), l = r[r.length - 1];
@@ -221,6 +226,62 @@ describe('the receipt of one of several attached later', () => {
     expect(line(A, d).receipts.map((r) => [r.d, r.amt, r.doc?.id])).toEqual([['2026-09-30', 40000, undefined], ['2026-10-05', 59000, c.id]]);
     expect(pay(A, d)).toMatchObject({ got: 40000, add: true });
   });
+  describe('kept as evidence first, then counted from its card', () => {
+    /** `amount` attached without counting, then counted; what the form's note and the question about checked money saw. */
+    const count = async (d: Deal, amount: number, day = '2026-10-06') => {
+      const x = await A.attachDoc(d.id, pdf('e.pdf'), { ...receipt(amount, day), target: 'none' }), was = days(A, d);
+      const after = days({ sales: previewOf.doc(A.sales, d.id, x.id, { target: 'actual' }, TODAY) } as GccEngine, d), said = docFormNote(A.sales, d, x, { kind: 'receipt', target: 'actual', amount })!.text;
+      A.updateDoc(d.id, x.id, { target: 'actual' });
+      expect(after).toEqual(days(A, d));
+      return { was, said, x };
+    };
+    it('of one of the two, or of both: that money counts by it, the other stays (GPT P2-03, P5-09)', async () => {
+      const d = twice(A), one = await count(d, 60000);
+      expect(one.was).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+      expect(one.said).toContain('Actual ยังเป็น 100,000 บาท');
+      expect(days(A, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'doc']]);
+      expect(step(A, d)).toEqual({ d: '2026-10-05', n: 'รับชำระแล้ว 100,000 บาท' });
+      expect(pay(A, d)).toMatchObject({ got: 40000, add: true });
+      A.updateDoc(d.id, one.x.id, { target: 'none' });
+      expect(days(A, d)).toEqual(one.was);
+      const f = twice(A);
+      await count(f, 100000);
+      expect(days(A, f)).toEqual([['2026-09-30', 40000, 'doc'], ['2026-10-05', 60000, 'doc']]);
+    });
+    it('of another amount: in the place of the nearest; of the rest of the installment: beside what is there', async () => {
+      const d = twice(A);
+      await count(d, 58000);
+      expect(days(A, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 58000, 'doc']]);
+      const f = won(A);
+      A.markPaid(f.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+      expect((await count(f, 60000, '2026-10-05')).said).toContain('Actual จาก 40,000 เป็น 100,000 บาท');
+      expect(days(A, f)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'doc']]);
+      expect(step(A, f)).toEqual({ d: '2026-09-30', n: 'รับชำระแล้ว 40,000 บาท · โอน' });
+    });
+    it('of the only one: in its place, on the day on the receipt, as before', async () => {
+      const d = won(A);
+      A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 100000 });
+      await count(d, 100000);
+      expect(days(A, d)).toEqual([['2026-10-06', 100000, 'doc']]);
+      expect(step(A, d).d).toBe('2026-10-06');
+    });
+    it('by an account that may not record money: refused where the money by hand would have to follow, and it is said', async () => {
+      const d = twice(A), x = await A.attachDoc(d.id, pdf('e.pdf'), { ...receipt(60000, '2026-10-06'), target: 'none' }), was = JSON.stringify(A.sales);
+      may(A, 'docs.up', 'edit.deal');
+      A.updateDoc(d.id, x.id, { target: 'actual' });
+      expect(JSON.stringify(A.sales)).toBe(was);
+      expect(A.teamNote).toBe('ขั้น PAY1 มีเงินที่บันทึกรับไว้เอง | บัญชีของคุณแก้การรับเงินของงานนี้ไม่ได้ จึงยังไม่นับใบนี้');
+      expect(docFormNote(A.sales, d, x, { kind: 'receipt', target: 'actual', amount: 60000 }, false)).toEqual({ text: A.teamNote, warn: true, off: true });
+      expect(docFormNote(A.sales, d, x, { kind: 'receipt', target: 'none', amount: 60000 }, false)).toBeNull();
+    });
+  });
+  it('its file changed by an account that may not record money: refused before anything is stored, as it would count twice (GPT P2-02)', async () => {
+    const d = twice(A), a = await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-06', { hand: [second(A, d)] })), was = JSON.stringify(A.sales);
+    may(A, 'docs.up', 'edit.deal');
+    await expect(A.replaceDocFile(d.id, a.id, pdf('b2.pdf'))).rejects.toThrow('ใบนี้เป็นใบเสร็จของเงินที่บันทึกรับไว้ที่ขั้น PAY1 | บัญชีของคุณแก้การรับเงินของงานนี้ไม่ได้ จึงเปลี่ยนไฟล์ไม่ได้');
+    expect(JSON.stringify(A.sales)).toBe(was);
+    expect(days(A, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'doc']]);
+  });
   it('one receipt for all of them', async () => {
     const d = twice(A);
     await A.attachDoc(d.id, pdf('ab.pdf'), receipt(100000, '2026-10-06', { hand: ['h', second(A, d)] }));
@@ -372,6 +433,153 @@ describe('"เลิกทำ" (undoPays)', () => {
     const after = { PAY1: { ...structuredClone(pay(A, d)), parts: before.PAY1.parts } };
     expect(A.undoPays(d.id, { before: { PAY1: { ...before.PAY1, amt: 1 } }, after })).toEqual({ stale: ['PAY1'] });
   });
+  it('not once a receipt has come for that money, though nothing is written on its line: the installment stays received (GPT P5-17)', async () => {
+    const d = won(A), x = receiveNow(A, d.id, 'PAY1', TODAY)!;
+    const l = structuredClone(pay(A, d)), doc = await A.attachDoc(d.id, pdf('a.pdf'), receipt(100000, TODAY));
+    expect(pay(A, d)).toEqual(l);
+    expect(undoReceive(A, x.undo)).toEqual({ stale: ['PAY1'] });
+    expect(days(A, d)).toEqual([[TODAY, 100000, 'doc']]);
+    // the receipt deleted again: it is as the tap left it
+    A.deleteDoc(d.id, doc.id);
+    expect(undoReceive(A, x.undo)).toEqual({ stale: [] });
+    expect(days(A, d)).toEqual([]);
+  });
+  it('where one tap set up the plan too: a receipt attached there since keeps both (GPT P5-17)', async () => {
+    const d = A.addDeal({ client: 'บริษัท ทดสอบ จำกัด', year: '2569', forecast: 90000 })!;
+    A.setStep(d.id, 'CLOSED DEAL', { d: '2026-09-01', n: 'YES' });
+    const x = receiveNow(A, d.id, 'PAY1', TODAY)!;
+    expect(x).toMatchObject({ madePlan: true, amount: 90000 });
+    await A.attachDoc(d.id, pdf('a.pdf'), { ...receipt(90000, TODAY), stage: x.stage });
+    expect(undoReceive(A, x.undo)).toEqual({ stale: [x.stage] });
+    expect(planOf(A.sales, A.sales.deals[d.id], TODAY)?.lines).toHaveLength(1);
+  });
+});
+
+describe('an account that may record money and attach documents, but not write in the job’s steps', () => {
+  const HELD = 'วันรับของเงินก้อนอื่นในงวดนี้จะเปลี่ยนตาม และบัญชีของคุณแก้ส่วนนั้นไม่ได้ จึงยังไม่บันทึก | ให้ผู้ที่แก้งานนี้ได้ทำแทน';
+  /** 40,000 by hand on 30 Sep, a receipt of 60,000 of 5 Oct beside it; `note`: typed at the step by a person. */
+  async function both(note = '') {
+    const d = won(A);
+    A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+    if (note) A.setStep(d.id, 'PAY1', { d: '2026-09-30', n: note });
+    const x = await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-05', { addHand: true }));
+    expect(days(A, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'doc']]);
+    return { d, x };
+  }
+  /** What `act` changed: nothing, and why. */
+  const refused = (act: () => unknown) => {
+    const was = JSON.stringify(A.sales);
+    A.teamNote = '';
+    act();
+    expect(JSON.stringify(A.sales)).toBe(was);
+    expect(A.teamNote).toBe(HELD);
+  };
+  it('money by hand cancelled: the receipt beside it keeps its day (GPT P2-11)', async () => {
+    const { d } = await both();
+    may(A, 'edit.pay', 'docs.up');
+    A.unmarkPaid(d.id, 'PAY1', 'h');
+    expect(step(A, d).d).toBe('2026-09-30'); // (not this account's to change)
+    expect(days(A, d)).toEqual([['2026-10-05', 60000, 'doc']]);
+  });
+  it('…under a note a person typed: the step’s date would be the receipt’s day, so nothing is done, and it says why', async () => {
+    const { d } = await both('ลูกค้าโอนแล้ว');
+    may(A, 'edit.pay', 'docs.up');
+    refused(() => A.unmarkPaid(d.id, 'PAY1', 'h'));
+    expect(A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 41000, of: 'h' })).toBe(false); // (the note and its date stay)
+    expect(days(A, d)[0]).toEqual(['2026-09-30', 41000, 'by hand']);
+    may(A, 'edit.pay', 'edit.deal'); // (no document needs to change for it)
+    A.unmarkPaid(d.id, 'PAY1', 'h');
+    expect(days(A, d)).toEqual([['2026-10-05', 60000, 'doc']]);
+    expect(step(A, d)).toEqual({ d: '2026-10-05', n: 'ลูกค้าโอนแล้ว' });
+  });
+  it('one tap that would move the day of money there: nothing is recorded, nor a plan left behind for it (GPT P6-09)', async () => {
+    const d = A.addDeal({ client: 'บริษัท ทดสอบ จำกัด', year: '2569', forecast: 100000 })!;
+    A.setStep(d.id, 'CLOSED DEAL', { d: '2026-09-01', n: 'YES' });
+    await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-10-02'));
+    A.setStep(d.id, 'PAY1', { d: TODAY, n: 'ลูกค้าโอนแล้ว' }); // the day put right by a person: today
+    const rest = dealSteps(A.sales, A.sales.deals[d.id], TODAY).steps.find((v) => v.rest)!.id, was = JSON.stringify([A.sales.pays, A.sales.docs, A.sales.steps]);
+    may(A, 'edit.pay');
+    A.teamNote = '';
+    expect(receiveNow(A, d.id, rest, TODAY)).toBeNull();
+    expect(A.teamNote).toBe(HELD);
+    expect(JSON.stringify([A.sales.pays, A.sales.docs, A.sales.steps])).toBe(was);
+    // an account that may write there too: recorded, and the receipt stays on its day
+    may(A, 'edit.pay', 'edit.deal', 'docs.up');
+    expect(receiveNow(A, d.id, rest, TODAY)).toMatchObject({ amount: 60000, madePlan: true });
+    expect(paysAt(A.sales, d.id, 'PAY1', TODAY).map((r) => [r.d, r.amt])).toEqual([[TODAY, 60000], [TODAY, 40000]]);
+  });
+  it('a receipt deleted, or not counted any more, whose day the step’s date is: the other would move there', async () => {
+    const d = won(A), a = await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-09-30')), b = await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-05'));
+    const two = [['2026-09-30', 40000, 'doc'], ['2026-10-05', 60000, 'doc']];
+    expect(days(A, d)).toEqual(two);
+    may(A, 'edit.pay', 'docs.up');
+    refused(() => A.deleteDoc(d.id, a.id));
+    refused(() => A.updateDoc(d.id, a.id, { target: 'none' }));
+    A.deleteDoc(d.id, b.id); // (the other one: nothing moves)
+    expect(days(A, d)).toEqual([two[0]]);
+  });
+  it('its money by hand and the receipt after it at a step nobody has filled in: the step gets the day recorded (GPT P1-05)', async () => {
+    const d = won(A);
+    may(A, 'edit.pay', 'docs.up');
+    A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+    expect(step(A, d)).toEqual({ d: '', n: '' });
+    may(A, 'edit.pay', 'docs.up', 'edit.deal');
+    await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-10-05'));
+    expect(days(A, d)).toEqual([['2026-09-30', 40000, 'doc']]);
+    expect(step(A, d).d).toBe('2026-09-30');
+  });
+  it('a receipt attached: refused in words where the money by hand would have to change; the day only planned at the step stays (GPT P5-10, P5-19)', async () => {
+    const d = twice(A), x = receipt(60000, '2026-10-06', { hand: [second(A, d)] });
+    may(A, 'docs.up', 'edit.deal');
+    const was = JSON.stringify(A.sales);
+    await expect(A.attachDoc(d.id, pdf('a.pdf'), x)).rejects.toThrow('ขั้น PAY1 มีเงินที่บันทึกรับไว้เอง | บัญชีของคุณแก้การรับเงินของงานนี้ไม่ได้ จึงยังไม่นับใบนี้');
+    expect(JSON.stringify(A.sales)).toBe(was);
+    may(A, 'edit.pay', 'docs.up', 'edit.deal');
+    const f = won(A);
+    A.setStep(f.id, 'PAY1', { d: '2026-12-01', n: 'นัดรับเช็ค' });
+    may(A, 'docs.up');
+    A.teamNote = '';
+    await A.attachDoc(f.id, pdf('a.pdf'), receipt(100000, '2026-10-05'));
+    expect(days(A, f)).toEqual([['2026-10-05', 100000, 'doc']]);
+    expect([step(A, f), A.teamNote]).toEqual([{ d: '2026-12-01', n: 'นัดรับเช็ค' }, '']);
+  });
+  it('a note typed at the step while the file is being stored: it stays (GPT P2-16)', async () => {
+    const d = won(A), store = A.store;
+    A.store = { ...store, set: async (k: string, v: unknown) => {
+      A.store = store; // (the file, stored first)
+      A.setStep(d.id, 'PAY1', { d: '2026-10-03', n: 'ลูกค้าโอนแล้ว' });
+      return store.set(k, v);
+    } };
+    await A.attachDoc(d.id, pdf('a.pdf'), receipt(100000, '2026-10-05'));
+    expect(step(A, d)).toEqual({ d: '2026-10-03', n: 'ลูกค้าโอนแล้ว' });
+  });
+  it('that right taken away while the file is being stored: the same words, and the file goes again', async () => {
+    const d = twice(A), p2 = second(A, d), store = A.store, a = await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-06', { hand: [p2] })), files = async () => (await A.store.keys('')).filter((k) => /blob|doc/i.test(k)).sort();
+    const lose = (caps: string[]) => (A.store = { ...store, set: async (k: string, v: unknown) => {
+      A.store = store;
+      await store.set(k, v);
+      may(A, ...caps);
+    } });
+    await vi.waitFor(() => expect(A.sales.docs[`${d.id}/${a.id}`].fileId).not.toBe('')); // (the first one, in the team's Drive)
+    const was = [JSON.stringify(A.sales), await files()];
+    lose(['docs.up', 'edit.deal']);
+    await expect(A.replaceDocFile(d.id, a.id, pdf('b2.pdf'))).rejects.toThrow('จึงเปลี่ยนไฟล์ไม่ได้');
+    may(A, 'docs.up', 'edit.deal', 'edit.pay');
+    lose(['docs.up', 'edit.deal']);
+    await expect(A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-10-06', { hand: ['h'] }))).rejects.toThrow('จึงยังไม่นับใบนี้');
+    await tick();
+    expect([JSON.stringify(A.sales), await files()]).toEqual(was);
+  });
+  it('one that may not change documents: no document is changed for it, nor may it change or delete one', async () => {
+    const { d, x } = await both();
+    may(A, 'edit.pay', 'edit.deal');
+    const was = JSON.stringify(A.sales.docs);
+    A.updateDoc(d.id, x.id, { target: 'none' });
+    A.deleteDoc(d.id, x.id);
+    A.unmarkPaid(d.id, 'PAY1', 'h');
+    expect(JSON.stringify(A.sales.docs)).toBe(was);
+    expect(days(A, d)).toEqual([['2026-10-05', 60000, 'doc']]);
+  });
 });
 
 describe('two people at the same installment at once', () => {
@@ -408,6 +616,22 @@ describe('two people at the same installment at once', () => {
       expect(pay(e, d)).toMatchObject({ got: 40000, add: true });
     }
   });
+  it('one deletes a receipt, the other puts the other amount right: both, and so the sum beside them for a build that does not know them (GPT P2-08)', async () => {
+    for (const [first, then] of [[A, B], [B, A]]) {
+      const d = twice(A), p2 = second(A, d);
+      await A.attachDoc(d.id, pdf('a.pdf'), receipt(60000, '2026-10-06', { hand: [p2] }));
+      await settle(A, B);
+      expect(pay(B, d).got).toBe(40000);
+      A.deleteDoc(d.id, Object.values(A.sales.docs).find((x) => x.deal === d.id)!.id);
+      B.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 45000, of: 'h' });
+      await settle(first, then, first);
+      for (const e of [A, B]) {
+        expect(days(e, d)).toEqual([['2026-09-30', 45000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+        expect(pay(e, d).got).toBe(105000);
+      }
+      expect(toPay(sheet(`dpay/${d.id}/PAY1`))).toMatchObject({ rcv: '2026-10-05', got: 105000 });
+    }
+  });
   it('one cancels an amount, the other edits the plan: both', async () => {
     const d = twice(A), p2 = second(A, d);
     await settle(A, B);
@@ -429,6 +653,94 @@ describe('two people at the same installment at once', () => {
       expect(days(e, d)).toEqual([['2026-10-06', 100000, 'by hand']]);
       expect(pay(e, d)).toMatchObject({ got: null });
       expect('parts' in pay(e, d)).toBe(false);
+    }
+  });
+  it('the first of an installment recorded by both, two payments of it: both count, each on its day (GPT P2-01)', async () => {
+    const d = won(A);
+    await settle(A, B);
+    A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+    B.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 60000 });
+    await settle(A, B, A);
+    for (const e of [A, B]) {
+      expect(days(e, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+      expect(pay(e, d)).toMatchObject({ rcv: '2026-10-05', got: 100000 });
+    }
+  });
+  /** `e` can receive and not send, until the function it gives is called. */
+  const deaf = (e: GccEngine) => {
+    const send = e.transport;
+    e.transport = async (u, body) => {
+      if (body.action === 'push') throw new TypeError('Failed to fetch');
+      return send(u, body);
+    };
+    return () => void (e.transport = send);
+  };
+  it('the note filled in at the step is the system’s whatever sum it says: the next change puts it right (GPT P2-19)', async () => {
+    const d = won(A);
+    A.markPaid(d.id, 'PAY1', { date: '2026-09-28', amount: 40000 });
+    await settle(A, B);
+    A.markPaid(d.id, 'PAY1', { date: '2026-10-01', amount: 25000, of: MORE });
+    B.markPaid(d.id, 'PAY1', { date: '2026-10-02', amount: 15000, of: MORE });
+    await settle(A, B);
+    // both amounts count; each had written the sum it knew, so one of the two stands there
+    expect(line(A, d).got).toBe(80000);
+    const n = step(A, d).n;
+    expect(['รับชำระแล้ว 65,000 บาท · โอน', 'รับชำระแล้ว 55,000 บาท · โอน']).toContain(n);
+    // no page shows it as what a person wrote, and it follows the money from the next change on
+    expect(isAutoNote(A.sales, A.sales.deals[d.id], 'PAY1')).toBe(true);
+    A.markPaid(d.id, 'PAY1', { date: '2026-10-08', amount: 20000, how: 'cash', of: MORE });
+    expect(step(A, d).n).toBe('รับชำระแล้ว 100,000 บาท');
+    // a note of one's own stays, also one that begins the same
+    for (const own of ['โทรตามแล้ว', 'รับชำระแล้ว 100,000 บาท รอใบเสร็จ']) {
+      A.setStep(d.id, 'PAY1', { d: '2026-10-08', n: own });
+      A.markPaid(d.id, 'PAY1', { date: '2026-10-08', amount: 100, how: 'cash', of: MORE });
+      expect(step(A, d).n).toBe(own);
+      expect(isAutoNote(A.sales, A.sales.deals[d.id], 'PAY1')).toBe(false);
+    }
+  });
+  it('the same money recorded by both, put together twice before it is sent: still once (GPT P2-04)', async () => {
+    const d = won(A), two = [['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']];
+    A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+    await settle(A, B);
+    const back = deaf(A);
+    A.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 60000, of: MORE });
+    B.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 60000, of: MORE });
+    await settle(B, A);
+    expect(days(A, d)).toEqual(two);
+    B.updatePayLine(d.id, 'PAY1', { note: 'โอนเข้ากสิกร' });
+    await settle(B, A);
+    expect(days(A, d)).toEqual(two);
+    back();
+    await settle(A, B, A);
+    for (const e of [A, B]) expect([pay(e, d).note, days(e, d)]).toEqual(['โอนเข้ากสิกร', two]);
+  });
+  it('…also in two tabs of one browser', async () => {
+    const store = memoryStore(), T1 = mk('เอ', store), T2 = mk('เอ', store), two = [['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']];
+    expect(await T1.teamConnect(URL, KEY)).toBe(true);
+    const d = won(T1);
+    T1.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 40000 });
+    await settle(T1, B);
+    expect(await T2.teamConnect(URL, KEY)).toBe(true);
+    await settle(T2);
+    const back = [deaf(T1), deaf(T2)];
+    T1.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 60000, of: MORE });
+    await settle(T1);
+    T2.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 60000, of: MORE });
+    await settle(T2);
+    B.updatePayLine(d.id, 'PAY1', { note: 'โอนเข้ากสิกร' });
+    await settle(B, T2, T1);
+    back.forEach((f) => f());
+    await settle(T2, T1, B, T1, T2);
+    for (const e of [T1, T2, B]) expect([pay(e, d).note, days(e, d)]).toEqual(['โอนเข้ากสิกร', two]);
+  });
+  it('one cancels an amount while the other puts it right: it stays as put right (GPT P2-05, P2-06)', async () => {
+    for (const first of ['cancel', 'change'] as const) {
+      const d = twice(A), p2 = second(A, d);
+      await settle(A, B);
+      A.unmarkPaid(d.id, 'PAY1', p2);
+      B.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 55000, of: p2 });
+      await (first === 'cancel' ? settle(A, B, A) : settle(B, A, B));
+      for (const e of [A, B]) expect(days(e, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 55000, 'by hand']]);
     }
   });
   it('changes made one after the other before they are sent go out as one', async () => {
