@@ -1,7 +1,7 @@
 /** What ภาพรวม of การเงินรวม draws and says beside its sums (lib/moneyCards.ts). Made-up jobs and amounts. */
 import { describe, expect, it } from 'vitest';
-import { comingBars, dueSoon, servicesWords, waveScale } from './moneyCards';
-import { moneyYear, NO_SVC, OWN_SVC } from './money';
+import { baht, brief, comingBars, dueSoon, partsOf, risen, servicesWords } from './moneyCards';
+import { NO_SVC, OWN_SVC } from './money';
 import { cashLines, emptySales, newDeal, type PayLine, type SalesState } from './sales';
 
 const TODAY = '2026-12-29', AT = '2026-10-01T03:00:00.000Z';
@@ -54,10 +54,26 @@ describe('the services named under a kind of job', () => {
   });
 });
 
-describe('the lines of the kinds', () => {
-  it('stand on one scale: the largest month of any kind, with what is still to come in it', () => {
-    const s = tracker([[100, '2026-03-01', '2026-03-01'], [40, '2026-12-30'], [90, '2026-12-10', '2026-12-10']]);
-    expect(waveScale(moneyYear(s, [], '2569', TODAY).kinds)).toBe(130);
-    expect(waveScale(moneyYear(emptySales(), [], '2569', TODAY).kinds)).toBe(0);
+describe('received so far, month by month', () => {
+  const months = [5, 0, 7, 0, 0, 0, 0, 0, 0, 0, 0, 1].map((got) => ({ got }));
+  it('up to the month today is in; all twelve of a year that is over, none of one to come', () => {
+    expect(risen(months, '2569', '2026-04-15')).toEqual([5, 5, 12, 12]);
+    expect(risen(months, '2568', '2026-04-15')).toEqual([5, 5, 12, 12, 12, 12, 12, 12, 12, 12, 12, 13]);
+    expect(risen(months, '2570', '2026-04-15')).toEqual([]);
   });
+});
+
+it('what money is made of, in Cashflow’s words and order: received, late, still to come; what there is none of is left out', () => {
+  expect(partsOf({ got: 5, owed: 12, late: 4 })).toEqual([['รับแล้ว', 5], ['เลยกำหนด', 4], ['รอรับ', 8]]);
+  expect(partsOf({ got: 0, owed: 4, late: 4 })).toEqual([['เลยกำหนด', 4]]);
+  expect(partsOf({ got: 0, owed: 0, late: 0 })).toEqual([]);
+});
+
+it('a sum as short as it stands over a column', () => {
+  expect([992729, 85723, 1441874, 12500000, 350, 0.4].map(brief)).toEqual(['993K', '86K', '1.4M', '12.5M', '350', '0']);
+  expect([999499, 999500, 999.4, 999.5].map(brief)).toEqual(['999K', '1M', '999', '1K']);
+});
+
+it('whole baht, and never a nought with a sign', () => {
+  expect([1234567.5, 0, -0.4, -1500.2].map(baht)).toEqual(['1,234,568', '0', '0', '-1,500']);
 });

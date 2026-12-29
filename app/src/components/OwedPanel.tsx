@@ -32,7 +32,7 @@ const standOf = (l: CashLine, today: string, short: boolean) =>
 /** The jobs in a box of their own that scrolls (owner, 29 Dec 2569: "ใช้เป็นแบบ scoll bar แทนได้มั้ยเพื่อให้เลื่อนไม่ต้องกดแสดงทั้งหมด").
  *  What the css draws of it (owed.css): `data-long` with something to scroll to, `data-past` and `data-more` while some of it is
  *  above or below; and for a touch screen, whose own bar is there only while a finger moves it, how long that bar is and where. */
-function Scroller({ children, ...p }: HTMLAttributes<HTMLDivElement>) {
+export function Scroller({ children, ...p }: HTMLAttributes<HTMLDivElement>) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!, out = el.parentElement!;

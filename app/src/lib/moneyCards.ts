@@ -1,17 +1,25 @@
 /**
  * What ภาพรวม of การเงินรวม draws and says beside its sums (components/MoneyCards.tsx, MoneyKinds.tsx): what is due soon and when the
- * rest comes in, the services of a kind of job in one line, the scale its lines share. Pure: lib/money.ts's year in, figures out.
+ * rest comes in, what has come in so far, the services of a kind of job in one line, a sum in few figures. Pure: lib/money.ts's
+ * year in, figures out.
  */
 import { dueBars, type DueBar } from './cashCards';
-import { addDays } from './format';
-import { KINDS, NO_SVC, OWN_SVC, type MoneyYear, type SvcSum } from './money';
+import { nowSlot } from './cashUi';
+import { addDays, fmtN } from './format';
+import { NO_SVC, OWN_SVC, type InSum, type SvcSum } from './money';
 import { beOf, type CashLine } from './sales';
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+/** Whole baht, as the page says every sum: the satang are in the lists of the jobs. */
+export const baht = (n: number) => fmtN(Math.round(n) || 0);
+/** A sum over a column of the chart, three figures at most: "993K", "1.4M". */
+export const brief = (n: number) => (n >= 999500 ? `${+(n / 1e6).toFixed(1)}M` : n >= 999.5 ? `${Math.round(n / 1e3)}K` : String(Math.round(n)));
 
 /** Days ahead that count as soon. */
 export const SOON_DAYS = 30;
 /** Money due: how many amounts, their sum, and the first day of it ('' for none). */
 export interface Due { n: number; sum: number; day: string }
-const dueOf = (ls: CashLine[]): Due => ({ n: ls.length, sum: Math.round(ls.reduce((a, l) => a + l.amt, 0) * 100) / 100, day: ls.map((l) => l.due).sort()[0] || '' });
+const dueOf = (ls: CashLine[]): Due => ({ n: ls.length, sum: r2(ls.reduce((a, l) => a + l.amt, 0)), day: ls.map((l) => l.due).sort()[0] || '' });
 /** Dated and not late. */
 const toCome = (owed: CashLine[], today: string) => owed.filter((l) => l.due >= today && l.status !== 'late');
 const isSoon = (l: CashLine, today: string) => l.due <= addDays(today, SOON_DAYS);
@@ -39,5 +47,13 @@ export function servicesWords(svc: SvcSum[]): string {
   return names.slice(0, NAMED).join(', ') + (names.length > NAMED ? ` และอีก ${names.length - NAMED}` : '');
 }
 
-/** The top of the lines of all kinds: the largest month of any of them, received and still to come (0: a year with no money). */
-export const waveScale = (kinds: MoneyYear['kinds']) => Math.max(...KINDS.flatMap(({ k }) => kinds[k].months.map((m) => m.got + m.owed)));
+/** Received so far at the end of each month of the year `be`: up to the one today is in, all of a year that is over, none of one to come. */
+export function risen(months: Pick<InSum, 'got'>[], be: string, today: string): number[] {
+  const over = be === beOf(today) ? nowSlot('m', be, today) + 1 : be < beOf(today) ? 12 : 0;
+  let all = 0;
+  return months.slice(0, over).map((m) => (all = r2(all + m.got)));
+}
+
+/** What a sum of money is made of, in Cashflow's words and order; what there is none of is left out. */
+export const partsOf = ({ got, owed, late }: InSum): [string, number][] =>
+  ([['รับแล้ว', got], ['เลยกำหนด', late], ['รอรับ', r2(owed - late)]] as [string, number][]).filter(([, sum]) => sum > 0);

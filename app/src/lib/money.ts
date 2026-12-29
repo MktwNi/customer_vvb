@@ -15,10 +15,10 @@ import { isVvb } from './svcType';
  * dated in it, from jobs of any year); a job's value in the year of the job.
  */
 export type JobKind = 'cs' | 'vv' | 'tr';
-export const KINDS: { k: JobKind; name: string; color: string }[] = [
-  { k: 'cs', name: 'งานที่ปรึกษา', color: '#0D9488' }, // (the chart's teal: #0F766E reads grey beside the others)
-  { k: 'vv', name: 'งานทวนสอบ', color: '#B45309' },
-  { k: 'tr', name: 'อบรมและอื่น ๆ', color: '#1F5BD8' },
+export const KINDS: { k: JobKind; name: string }[] = [
+  { k: 'cs', name: 'งานที่ปรึกษา' },
+  { k: 'vv', name: 'งานทวนสอบ' },
+  { k: 'tr', name: 'อบรมและอื่น ๆ' },
 ];
 export const KIND_RULE = 'แบ่งจากบริการของงานใน Sales Tracker: VVB, VVB-CFO, VVB-CFP และ VVB-T-VER เป็นงานทวนสอบ, Course Training และงานที่ไม่ได้ระบุบริการเป็นอบรมและอื่น ๆ, บริการอื่นทั้งหมดและงานที่เป็นโครงการที่ปรึกษาเป็นงานที่ปรึกษา';
 
@@ -50,7 +50,7 @@ export interface SvcSum { name: string; jobs: number; value: number; got: number
 /** The row of a job that lists no service, and of a consulting project typed in with no job. */
 export const NO_SVC = 'ไม่ระบุบริการ';
 export const OWN_SVC = 'โครงการที่กรอกเองในงานที่ปรึกษา';
-/** What each kind holds (the ? beside แยกตามประเภทงาน), in KIND_RULE's words. */
+/** What each kind holds (the ? beside เงินเข้ารายไตรมาส), in KIND_RULE's words. */
 export const KIND_HOLDS: Record<JobKind, string> = {
   cs: 'CFO, CFP, T-VER, LESS และบริการอื่นทั้งหมด รวมงานที่เปิดเป็นโครงการที่ปรึกษา และโครงการที่กรอกเอง',
   vv: 'VVB-CFO, VVB-CFP, VVB-T-VER (และงาน VVB เดิม)',

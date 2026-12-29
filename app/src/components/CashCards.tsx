@@ -18,7 +18,7 @@ const at = (x: number, of: number) => `${+((x / of) * 100).toFixed(3)}%`;
 // ------------------------------------------------------------------ what they draw (pictures of the figures beside them)
 
 /** A soft line over its own light, stretched over its box; `stops`: the shades of the line from its start to its end. */
-function Soft({ cls, sums, of = sums.length, light, stops, children }: { cls: string; sums: number[]; /** the places there are: a line of fewer sums stops where they do */ of?: number; light: [string, number]; stops: [string, number][]; children: (at: (i: number) => CSSProperties) => ReactNode }) {
+export function Soft({ cls, sums, of = sums.length, light, stops, children }: { cls: string; sums: number[]; /** the places there are: a line of fewer sums stops where they do */ of?: number; light: [string, number]; stops: [string, number][]; children: (at: (i: number) => CSSProperties) => ReactNode }) {
   const id = useId(), s = softWave(sums);
   return (
     <div className={cls} style={{ '--w': at(sums.length, of) } as CSSProperties} aria-hidden="true">
@@ -54,7 +54,7 @@ function Bars({ bars }: { bars: DueBar[] }) {
 // ------------------------------------------------------------------ the cards
 
 /** One of the small ones. `press`: the whole card is the button (it lies under the words, so a link can stand among them). */
-function Small({ cls = '', icon, label, value, zero, aside, sub, press, children }: { cls?: string; icon: IconName; label: string; value: string; zero?: boolean; aside?: ReactNode; sub: ReactNode; press?: { on: boolean; word: string; go: () => void } | false; children?: ReactNode }) {
+export function Small({ cls = '', icon, label, value, zero, aside, sub, press, children }: { cls?: string; icon: IconName; label: string; value: string; zero?: boolean; aside?: ReactNode; sub: ReactNode; press?: { on: boolean; word: string; go: () => void } | false; children?: ReactNode }) {
   return (
     <div className={'cfk-c' + cls + (press && press.on ? ' on' : '')}>
       {press && <button type="button" className="cfk-hit" aria-pressed={press.on} aria-label={`${label} ${value} บาท | ${press.word}`} title={press.word} onClick={press.go} />}
