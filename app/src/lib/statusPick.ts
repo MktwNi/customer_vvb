@@ -3,9 +3,9 @@
  * worked out before anything is written so that the picker can say it first; the days it offers for Waiting; and what the
  * pick does to Forecast รวม. Pure (no engine, no DOM).
  */
-import { addMonths, nextWork } from './format';
+import { addMonths, fmtN, nextWork } from './format';
 import { CONTACT_STEP } from './steps';
-import { STATUS_KEY, ST_APART, ST_WORD, markRec, sameStep, type CustSt, type StUndo } from './custStatus';
+import { STATUS_KEY, ST_APART, ST_WORD, markRec, sameStep, type CustSt, type StUndo, type WaitUndo } from './custStatus';
 import { waitDay } from './salesUi';
 import { DEAL_STAGE, QUOTE_STAGE, custStatus, dealResult, jointOf, stepOf, type Deal, type DealStep, type SalesState } from './sales';
 
@@ -84,6 +84,23 @@ export function savedSays(name: string, from: CustSt, to: CustSt, was: { day: st
   const newDay = was?.day !== now.day, newWhy = (was?.why || '').trim() !== now.why.trim();
   const what = [newDay && `วันติดต่อใหม่ ${day} `, newWhy && 'เรื่องที่รอ'].filter(Boolean).join('และ');
   return `บันทึก${what}แล้ว | ${name}`;
+}
+
+/** What the tab Waiting says once a contact made today is saved with what comes after it. `year`: the job's, when it goes
+ *  back to the table of another year than the one shown. */
+export const contactSays = (name: string, to: CustSt, day: string, today: string, year = '') =>
+  [`ติดต่อ ${name} แล้ว`, to === 'wait' ? 'ติดต่อใหม่ ' + waitDay(day, today) : 'เปลี่ยนเป็น ' + ST_WORD[to], year && 'อยู่ในตารางปี ' + year].filter(Boolean).join(' | ');
+/** The same of a closed job kept to be asked again (`day` '': no more), `met`: contacted just now. */
+export function remindSays(name: string, day: string, today: string, met: boolean): string {
+  if (met) return `ติดต่อ ${name} แล้ว | ${day ? 'เตือนอีกครั้ง ' + waitDay(day, today) : 'ไม่ต้องเตือนต่องานแล้ว'}`;
+  return day ? `จะเตือนต่องาน ${name} วันที่ ${waitDay(day, today)}` : `ไม่เตือนต่องาน ${name} แล้ว`;
+}
+/** What is said once it is taken back (engine undoWait): `n` of them went back as they were. */
+export function undoneSays(u: WaitUndo, n: number, name: string): string {
+  const all = Math.max(1, u.st.length + u.kept.length);
+  if (!n) return 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ';
+  if (n < all) return `เลิกทำแล้ว ${fmtN(n)} ราย | อีก ${fmtN(all - n)} รายมีการแก้หลังจากนั้น จึงไม่ได้ย้อนกลับ`;
+  return `เลิกทำแล้ว | ${all > 1 ? 'ทุกราย' : name + ' '}กลับเป็นแบบเดิม`;
 }
 
 /** Days offered for "จะติดต่อใหม่เมื่อไร", each on a working day; ต้นปีหน้า is the first one after New Year. A day two of

@@ -16,6 +16,7 @@ import { CycleDialog } from './CycleDialog';
 import { WonDialog } from './WonDocs';
 import { missingN } from '../lib/wonDocs';
 import { ST_WORD } from '../lib/custStatus';
+import { undoneSays } from '../lib/statusPick';
 
 /**
  * What the Sales Tracker's own actions say, and closing a job (tracker spec §1): the table, the phone
@@ -182,6 +183,12 @@ export function SalesMessages() {
       const u = a.st, d = e.sales.deals[u.id], ok = e.undoCustStatus(u);
       set({ slPrompt: null });
       return acts.say(ok ? `เลิกทำแล้ว | ${d ? jobName(d) : ''} ${u.from === u.to ? 'กลับเป็นแบบเดิม' : 'กลับเป็น ' + ST_WORD[u.from]}` : 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ', { ms: ok ? 4000 : 6000 });
+    }
+    // the same of the tab Waiting (tabs/SalesWait.tsx): a contact with what came after it, a day for one customer or several
+    if (a.act === 'waitUndo' && a.wait) {
+      const u = a.wait, d = e.sales.deals[(u.st[0] || u.kept[0])?.id || u.act?.deal || ''], n = e.undoWait(u);
+      set({ slPrompt: null });
+      return acts.say(undoneSays(u, n, d ? jobName(d) : ''), { ms: n ? 4000 : 6000 });
     }
     if (a.act === 'undo' && a.deal) {
       e.updateDeal(a.deal, { jobStatus: 'open' });

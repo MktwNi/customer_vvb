@@ -44,6 +44,9 @@ import { callDue, countedFc, statusSums, type CallDue } from '../lib/sales';
 import { cutRows, groupCalls, groupKeyOf, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
 import { GroupMeta, GroupMore, GroupName, StatusBoxes, groupWord, sumWord } from './SalesStatus';
 import { StatusWord } from '../components/StatusPick';
+// the tab Waiting: the customers to contact again, by when (lib/waitList.ts)
+import { waitDeals, waitN } from '../lib/waitList';
+import { WaitView } from './SalesWait';
 // joint quotations (package quotes, item 7): bands and member rows, counted once
 import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, moneySum, type QuoteF } from '../lib/sales';
 import { canMergeFrom, closedOrder, jointNo, jointRows, rowDeals, type JRow } from '../lib/joint';
@@ -84,7 +87,7 @@ const dateIn = (F: SalesFilter, today: string): DateIn | null => (F.date ? { f: 
 
 export function Sales() {
   const { engine: e, ui, set, go } = useApp();
-  useEngineVersion();
+  const ver = useEngineVersion();
   const S = e.sales;
   const year = ui.slYear;
   const today = todayISO();
@@ -128,10 +131,12 @@ export function Sales() {
   const openN = customersOf(S, tableYear).filter((d) => d.jobStatus === 'open').length;
   // the ปิดงาน tab counts jobs: a joint quotation is one job however many companies it has (workTally)
   const closedN = e.workTally(closedTabRows(S, { year }, today)).jobs;
+  const waits = useMemo(() => waitDeals(S, today), [ver, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const [said, setSaid] = useState('');
   const tabs: [typeof v, ReactNode, number | null, string?][] = [
-    // four tabs fit a phone's row: the first reads "ตาราง" there
+    // they fit a phone's row: the first reads "ตาราง" there, and only the one that is open says how many (index.css .utabs)
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
+    ['wait', 'Waiting', waitN(S, waits, today), 'ลูกค้าที่คาดว่ามีโอกาสซื้อ เรียงตามวันที่จะติดต่อใหม่ | ของทุกปี'],
     ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
     ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดของงานที่ได้ยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
@@ -141,6 +146,7 @@ export function Sales() {
   const cashOk = e.can('view.cash');
   if (!cashOk) tabs.splice(tabs.findIndex(([k]) => k === 'cash'), 1);
   const view = v === 'cash' && (!cashOk || cashMoved) ? 'table' : v;
+  const waitHint = <><b>Waiting แยกยอดไว้</b> ไม่นับใน Forecast รวม | รวมลูกค้าของทุกปี</>;
 
   return (
     <>
@@ -150,8 +156,8 @@ export function Sales() {
         right={
           <div className="sl-ph-r">
             {/* the year picks the table (and สรุปผู้บริหาร, ปิดงาน and history follow it); a date range goes
-                back to the whole year, the other filters stay */}
-            <Select
+                back to the whole year, the other filters stay. The tab Waiting is of every year: none is picked over it */}
+            {view !== 'wait' && <Select
               variant="head"
               value={year}
               shown={`ปี ${year}`}
@@ -166,7 +172,7 @@ export function Sales() {
                 set({ slYear: y, slF: toSlF({ ...f, date: null }), slCollapsed: {} });
                 setSaid(f.date ? `ช่วงเวลากลับเป็นทั้งปี ${y}` : '');
               }}
-            />
+            />}
             {e.can('edit.deal') && <AddJob />}
             {/* on the ปิดงาน tab it exports that tab's list (its jobs and companies, closedCsv) */}
             <MoreMenu year={year} deals={[...shown.filter((d) => d.jobStatus === 'open'), ...closedRows]} closed={view === 'closed' ? { deals: closedRows, attr: jointAttr(f) } : undefined} />
@@ -199,6 +205,8 @@ export function Sales() {
             <b>เงินเข้าตามปี</b>
             <span className="sl-long"> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</span>
           </span>
+        ) : view === 'wait' ? (
+          <span className="sl-close-hint">{waitHint}</span>
         ) : (
           <span className="sl-close-hint">
             <b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b>
@@ -207,9 +215,10 @@ export function Sales() {
         )}
       </div>
       <p className="sl-m-hint">
-        {view === 'cash' ? <><b>เงินเข้าตามปี</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
+        {view === 'cash' ? <><b>เงินเข้าตามปี</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : view === 'wait' ? waitHint : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
       </p>
       {view === 'table' && <TableView e={e} S={S} F={fT} deals={shown.filter((d) => d.jobStatus === 'open')} base={noQuick.filter((d) => d.jobStatus === 'open')} all={noQuick} facets={tableYear} today={today} openN={openN} />}
+      {view === 'wait' && <WaitView all={waits} today={today} />}
       {view === 'cash' && <CashView S={S} today={today} year={ui.slYear} />}
       {view === 'closed' && <ClosedView S={S} F={f} deals={closedRows} facets={yearDeals} total={closedN} today={today} />}
       {view === 'log' && <LogView S={S} year={year} />}

@@ -5,8 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
-import { emptySales, newDeal, type Deal, type SalesState } from './sales';
-import { dayGroups, openKey, slotOf, waitFilter, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
+import { emptySales, newDeal, normSalesFilter, type Deal, type SalesState } from './sales';
+import { trackerFields } from './salesUi';
+import { custN, dayGroups, holdSlot, noteOf, openKey, rowsN, slotOf, waitDeals, waitFilter, waitN, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
 
 const T = '2026-12-29';
 interface Job { p?: Partial<Deal>; day?: string; why?: string; steps?: Record<string, [string, string?]>; kept?: string }
@@ -134,5 +135,83 @@ describe('the filters of the table that the list follows', () => {
   });
   it('the table’s date, result, quick view and status are not the list’s', () => {
     expect(of({ quick: 'overdue', st: 'won', result: 'YES', quote: 'sent', date: { basis: 'contact', preset: 'custom', from: '2020-01-01', to: '2020-01-02' } })).toBe('a b k');
+  });
+});
+
+describe('how many are Waiting, without their rows', () => {
+  it('as the rows count them: a joint quotation by its companies, itself while it has none; no kept job', () => {
+    const s = state({ a: { day: '' }, b: { day: T }, h: { day: '2027-01-05' }, m: {}, n: {}, bare: { day: '' }, k: { kept: '2027-01-06' } }, { h: ['m', 'n'], bare: [] });
+    const all = waitDeals(s, T), waiting = all.filter((d) => d.jobStatus === 'open');
+    expect([waitN(s, all, T), rowsN(waitRows(s, waiting, T))]).toEqual([5, 5]);
+  });
+  it('of any of them: a joint quotation found by its payer alone is all of it that waits', () => {
+    const s = state({ a: { day: '' }, h: { day: '2027-01-05' }, m: {}, n: {}, out: { steps: { 'CLOSED DEAL': ['2026-12-20', 'NO'] } }, k: { kept: '2027-01-06' } }, { h: ['m', 'n', 'out'] });
+    const counts = [['a'], ['h'], ['m'], ['h', 'm'], ['m', 'n'], ['a', 'h', 'n', 'k']].map((ids) => ids.map((id) => s.deals[id])).map((l) => [custN(s, l, T), rowsN(waitRows(s, l, T))]);
+    expect(counts).toEqual([[1, 1], [2, 2], [1, 1], [1, 1], [2, 2], [3, 3]]);
+  });
+});
+
+describe('the choices of its filters', () => {
+  const s = state({
+    a: { day: '', p: { resp: 'มาลี', year: '2568', service: ['CFO'] } }, b: { day: T, p: { resp: 'สมชาย', co: ['มาลี'] } }, h: { day: '2027-01-05', p: { resp: 'วิภา' } },
+    m: { p: { resp: 'มาลี' } }, n: { p: { resp: 'สมชาย', service: ['CFO'] } }, talk: { p: { resp: 'มาลี', service: ['CFP'] }, steps: { CONTACT: ['2026-12-20'] } },
+  }, { h: ['m', 'n'] });
+  const all = waitDeals(s, T);
+  const fields = (f = {}) => trackerFields(s, normSalesFilter({ year: '2569', quick: 'ready', st: 'won', ...f }), {
+    yearDeals: all, job: 'open', me: '', today: T, own: { rows: (x) => waitFilter(s, x, T, undefined, all), n: (l) => custN(s, l, T) },
+  });
+  const said = (key: string, f = {}) => fields(f).find((x) => x.key === key)!.options.filter((o) => o.n).map((o) => [o.v, o.n]);
+  it('count the customers of every year that one picked leaves, whatever the table looks at', () => {
+    expect(said('resp')).toEqual([['มาลี', 3], ['วิภา', 2], ['สมชาย', 2]]);
+    for (const [v, n] of said('resp')) expect(rowsN(waitRows(s, waitFilter(s, { resp: { v: [v as string] } }, T), T))).toBe(n);
+  });
+  it('follow the other filters and the search', () => {
+    expect(said('service', { resp: { v: ['สมชาย'] } })).toEqual([['CFO', 1], ['(ไม่ระบุ)', 1]]);
+    expect(said('resp', { q: 'บริษัท a' })).toEqual([['มาลี', 1]]);
+  });
+  it('nothing about a result or a quotation: they are of work under way', () => {
+    expect(fields().map((x) => x.key)).toEqual(['resp', 'source', 'service', 'referral', 'section']);
+  });
+});
+
+describe('which place of the wave stays open', () => {
+  const of = (...ids: string[]) => waitSlots(rowsOf(state({ due: { day: T }, jan: { day: '2027-01-04' }, none: { day: '' } })).filter((r) => ids.includes(r.d.id)), T);
+  const all = of('due', 'jan', 'none');
+  it('the one it opens on, until another is pressed', () => {
+    const a = holdSlot(null, 'x', '', all);
+    expect([a.key, holdSlot(a, 'x', '2027-01', all).key]).toEqual(['due', '2027-01']);
+  });
+  it('its last one done, it does not jump to another', () => {
+    const a = holdSlot(null, 'x', '', all), b = holdSlot(a, 'x', '2027-01', all);
+    expect([holdSlot(a, 'x', '', of('jan', 'none')).key, holdSlot(b, 'x', '2027-01', of('none')).key]).toEqual(['due', '2027-01']);
+  });
+  it('a new filter that leaves nobody in it opens where there is somebody, and back again without it', () => {
+    const a = holdSlot(null, 'x', '2027-01', all), b = holdSlot(a, 'y', '2027-01', of('none')), c = holdSlot(b, 'x', '2027-01', all);
+    expect([a.key, b.key, c.key]).toEqual(['2027-01', 'none', '2027-01']);
+  });
+  it('nobody there yet (the team’s data has not come): nothing is held', () => {
+    const a = holdSlot(null, 'x', '', of());
+    expect(holdSlot(a, 'x', '', of('none')).key).toBe('none');
+  });
+});
+
+describe('the last thing noted of a customer', () => {
+  const s = state({
+    met: { day: '', steps: { CONTACT: ['2026-12-10', 'ส่งข้อมูลให้แล้ว'], FOLLOW: ['2026-12-18', ' ขอคุยกับโรงงานก่อน '] } },
+    called: { day: '', steps: { FOLLOW: ['2026-12-18', 'ขอคุยกับโรงงานก่อน'] } },
+    file: { day: '', steps: { CONTACT: ['', 'โทรครั้งแรก'], FOLLOW: ['', 'รอผู้บริหาร'] } },
+    paid: { day: '', steps: { CONTACT: ['2026-12-01', 'คุยแล้ว'], 'CLOSED DEAL': ['2026-12-05', 'ยังไม่ตัดสินใจ'], PAY1: ['2026-12-06', 'มัดจำ'] } },
+    dry: { day: '', steps: { CONTACT: ['2026-12-01'] } },
+  });
+  s.acts!['called/1'] = { id: '1', deal: 'called', d: '2026-12-20', type: 'call', note: 'โทรแล้ว ให้โทรอีกที', stage: '', pid: '', by: 'me', at: '2026-12-20T03:00:00.000Z' };
+  const of = (id: string) => noteOf(s, s.deals[id], T);
+  it('the newest, of its steps and its contacts', () => {
+    expect([of('met'), of('called')]).toEqual([{ d: '2026-12-18', n: 'ขอคุยกับโรงงานก่อน' }, { d: '2026-12-20', n: 'โทรแล้ว ให้โทรอีกที' }]);
+  });
+  it('without days (a file’s): the latest step’s', () => {
+    expect(of('file')).toEqual({ d: '', n: 'รอผู้บริหาร' });
+  });
+  it('not its result nor its payments; nothing where nothing is written', () => {
+    expect([of('paid'), of('dry')]).toEqual([{ d: '2026-12-01', n: 'คุยแล้ว' }, null]);
   });
 });

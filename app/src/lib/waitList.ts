@@ -10,8 +10,8 @@
  */
 import { TH_M, addMonths, daysBetween, dmTh, isoTh } from './format';
 import {
-  LIST_KEYS, custStatus, dealResult, jointOf, jointRole, listMatch, normSalesFilter, payerDeal, searchOf, waitOf, withActIndex,
-  type Deal, type JointGroup, type SalesFilter, type SalesState,
+  LIST_KEYS, custStatus, dealResult, dealSteps, jointOf, jointRole, listMatch, normSalesFilter, payerDeal, searchOf, waitOf, withActIndex,
+  type Deal, type DealStep, type JointGroup, type SalesFilter, type SalesState,
 } from './sales';
 import { recontactOf } from './recontact';
 
@@ -42,6 +42,21 @@ const isAgain = (s: SalesState, d: Deal) => d.jobStatus === 'closed' && !!recont
 export const waitDeals = (s: SalesState, today: string): Deal[] =>
   withActIndex(s, () => Object.values(s.deals).filter((d) => (d.jobStatus === 'open' ? custStatus(s, d, today) === 'wait' : isAgain(s, d))));
 
+/** How many customers these jobs stand for, as their rows count them (rowsN of waitRows, without the rows): a joint
+ *  quotation by the companies listed; found by its payer alone, by all of it that waits. */
+export function custN(s: SalesState, deals: readonly Deal[], today: string): number {
+  const by = new Map<Deal, number>();
+  for (const x of deals) {
+    const d = payerDeal(s, x);
+    by.set(d, (by.get(d) || 0) + (x !== d || jointRole(s, d) !== 'header' ? 1 : 0));
+  }
+  return [...by].reduce((a, [d, n]) => a + Math.max(1, n || waiting(s, jointOf(s, d), today).length), 0);
+}
+/** The companies of a joint quotation that wait. */
+const waiting = (s: SalesState, g: JointGroup | null, today: string) => (g?.members || []).map((m) => m.deal).filter((d) => custStatus(s, d, today) === 'wait');
+/** The customers Waiting among these: the number on the tab. */
+export const waitN = (s: SalesState, deals: readonly Deal[], today: string) => custN(s, deals.filter((d) => d.jobStatus === 'open'), today);
+
 /** Those that the table's lists (ผู้รับผิดชอบ, บริการ …) and its search leave. Its date, result, quick view and status are
  *  about work under way: not read here. `hay`: what else the search reads for a job. */
 export function waitFilter(s: SalesState, f: Partial<Omit<SalesFilter, 'year'>>, today: string, hay?: (d: Deal) => string, all = waitDeals(s, today)): Deal[] {
@@ -71,7 +86,7 @@ export function waitRows(s: SalesState, deals: readonly Deal[], today: string): 
       if (x !== d || !r.g) r.deals.push(x);
     }
     // (found by its payer alone, a joint quotation is there whole)
-    by.forEach((r) => r.g && !r.deals.length && (r.deals = r.g.members.map((m) => m.deal).filter((m) => custStatus(s, m, today) === 'wait')));
+    by.forEach((r) => r.g && !r.deals.length && (r.deals = waiting(s, r.g, today)));
     return [...by.values()].sort((a, b) => (a.day || '9').localeCompare(b.day || '9') || byName(a.d.client, b.d.client) || a.d.id.localeCompare(b.d.id));
   });
 }
@@ -119,6 +134,17 @@ export function slotOf(w: WaitSlots, key: string): WaitSlot {
   return all.find((x) => x.key === key) || all.find((x) => x.key === open)!;
 }
 
+/** Which place of the wave is open (`key`, '' while nobody is in any), and what that was worked out for: the filters (`at`)
+ *  and the one pressed (`want`). */
+export interface HeldSlot { at: string; want: string; key: string }
+/** The one pressed, else the one the tab opens on; filters that leave nobody in it open one that has somebody. Worked out
+ *  again only for other filters or another press: whoever works through a list to its end is not moved to another month. */
+export function holdSlot(was: HeldSlot | null, at: string, want: string, w: WaitSlots): HeldSlot {
+  if (was?.key && was.at === at && was.want === want) return was;
+  const some = slotsOf(w).filter((x) => x.rows.length);
+  return { at, want, key: (some.find((x) => x.key === want) || some[0])?.key || '' };
+}
+
 /** The rows of a list, one day after another: a day is said once, before its rows. Each without a day stands by itself, as
  *  each has its own to be set. `at`: the place of its first row in the list. */
 export function dayGroups(rows: readonly WaitRow[]): { day: string; at: number; rows: WaitRow[] }[] {
@@ -141,3 +167,13 @@ export function whenOf(day: string, today: string): { text: string; tone: 'late'
 }
 /** What a row waits for: what a person wrote, or of a kept job the work it may bring again. */
 export const whatFor = (r: WaitRow) => (r.again ? (r.won ? `ต่องาน | ได้งานปี ${r.d.year}` : `ปิดงานปี ${r.d.year}`) : r.why.trim());
+
+/** The last thing noted of a job, for a row where nobody wrote what it waits for: its contacts and its steps' notes, the
+ *  newest first; those without a day (a file's) after them, the latest step's first. Not its result nor its payments. */
+export function noteOf(s: SalesState, d: Deal, today: string): DealStep | null {
+  const { steps, other } = dealSteps(s, d, today);
+  const said = steps.filter((x) => x.kind !== 'pay' && x.kind !== 'close').reverse().flatMap((x) => [...x.entries.map((y) => (y.act ? { d: y.d, n: y.act.note } : y.step!)), x.own]);
+  return [...said, ...other.acts.map((a) => ({ d: a.d, n: a.note }))]
+    .map((x) => ({ d: x.d, n: x.n.trim() }))
+    .reduce<DealStep | null>((m, x) => (x.n && (!m || x.d > m.d) ? x : m), null);
+}

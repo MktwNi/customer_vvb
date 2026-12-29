@@ -102,8 +102,13 @@ const MAIN_TH = 'ผู้ดูแลหลัก';
 /** What trackerFields reads besides the filters; `units`: the หน่วยงาน field's units (id, name, retired) when the
  *  account sees the revenue split (package dash), else no such field; `hay`: what else the search reads for a deal
  *  (the table's: the people linked to it), so the counts follow the search as the rows do; `main`: the person is the
- *  ผู้ดูแลหลัก alone and the field says so (สรุปผู้บริหาร, with sales mainOnly). */
-export interface FieldsCtx { yearDeals: Deal[]; job: ViewJob; me: string; today: string; dash?: boolean; main?: boolean; units?: { id: string; n: string; off?: boolean }[]; hay?: (d: Deal) => string }
+ *  ผู้ดูแลหลัก alone and the field says so (สรุปผู้บริหาร, with sales mainOnly); `own`: a list with rules of its own (the
+ *  tab Waiting: lib/waitList.ts), its rows under some filters and how many customers those are; it is not of work under
+ *  way, so it has no ผลการขาย and no ใบเสนอราคา. */
+export interface FieldsCtx {
+  yearDeals: Deal[]; job: ViewJob; me: string; today: string; dash?: boolean; main?: boolean; units?: { id: string; n: string; off?: boolean }[]; hay?: (d: Deal) => string;
+  own?: { rows: (f: SalesFilter) => Deal[]; n: (rows: Deal[]) => number };
+}
 /**
  * The tracker's filter fields with their choices and counts (filters spec §6.3). A count is how many rows
  * of the view pass every other filter and have that value (a deal counts once under each of its SOURCE
@@ -118,12 +123,12 @@ export function trackerFields(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FF
   return withActIndex(S, () => fieldsOf(S, F, ctx));
 }
 function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
-  const { yearDeals, job, me, today, hay } = ctx;
+  const { yearDeals, job, me, today, hay, own } = ctx;
   /** each value's rows, counted as the view counts them (viewCount, under the filters with that value picked) */
   const tally = (rows: Deal[], valuesOf: (d: Deal) => string[], f: (v: string) => SalesFilter) => {
     const by = new Map<string, Deal[]>(), m = new Map<string, number>();
     rows.forEach((d) => valuesOf(d).forEach((v) => (by.get(v) || by.set(v, []).get(v)!).push(d)));
-    by.forEach((l, v) => m.set(v, viewCount(S, l, job, f(v))));
+    by.forEach((l, v) => m.set(v, own ? own.n(l) : viewCount(S, l, job, f(v))));
     return m;
   };
   const chosen = (k: ListKey) => F[k]?.v || [];
@@ -134,12 +139,12 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
   const values = (d: Deal, k: ListKey, main: boolean) => (k === 'resp' ? listValues(d, k, S, main).map(as) : listValues(d, k, S, main));
   /** the rows every other filter leaves, once for a field */
   const left = new Map<ListKey, Deal[]>();
-  const rowsOf = (k: ListKey, f: SalesFilter) => left.get(k) || left.set(k, filterDeals(S, f, today, hay)).get(k)!;
+  const rowsOf = (k: ListKey, f: SalesFilter) => left.get(k) || left.set(k, own ? own.rows(f) : filterDeals(S, f, today, hay)).get(k)!;
   /** (`main`: ผู้รับผิดชอบ as the ผู้ดูแลหลัก alone) */
   const counts = (k: ListKey, main = false) => {
     const f = { ...viewOf(F, job), [k]: undefined }, rows = rowsOf(k, f);
     // (a joint quotation's member counts in its header's หมวด, where its row is drawn and filtered)
-    return tally(job === 'closed' ? rows : customersOf(S, rows), (d) => values(k === 'section' ? payerDeal(S, d) : d, k, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
+    return tally(own || job === 'closed' ? rows : customersOf(S, rows), (d) => values(k === 'section' ? payerDeal(S, d) : d, k, main), (v) => ({ ...f, [k]: { v: [v], ...(main ? { main: true as const } : {}) } }));
   };
   const used = (k: ListKey, main = false) => new Set(yearDeals.flatMap((d) => values(d, k, main)));
   const opt = (v: string, n: Map<string, number>, sub?: string): FOpt => ({ v, label: v === NONE ? 'ไม่ระบุ' : v, n: n.get(v) || 0, sub });
@@ -186,7 +191,7 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
       options: [...vs.map((v) => ({ v, label: names.get(v) || 'หน่วยงานที่ลบแล้ว', n: n.get(v) || 0 })), ...(seen.has(NONE) || chosen('unit').includes(NONE) ? [{ v: NONE, label: 'ยังไม่ระบุหน่วยงาน', chip: 'ยังไม่ระบุหน่วยงาน', n: n.get(NONE) || 0 }] : [])],
     });
   }
-  if (!ctx.dash) {
+  if (!ctx.dash && !own) {
     const f = { ...viewOf(F, job), result: '' as const }, rows = filterDeals(S, f, today, hay);
     const n = tally(job === 'closed' ? rows : customersOf(S, rows), (d) => [dealResult(S, d) || 'EMPTY'], (v) => ({ ...f, result: v as ResultF }));
     fields.push({ key: 'result', label: 'ผลการขาย', hint: 'ได้งาน / ไม่ได้งาน / รอผล', kind: 'single', all: 'ทั้งหมด', options: RESULT_OPTS.map((o) => ({ ...o, n: n.get(o.v) || 0 })) });

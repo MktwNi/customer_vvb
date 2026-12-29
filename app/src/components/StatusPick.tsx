@@ -95,6 +95,31 @@ export function StatusHead({ d, ro, rest, keep }: { d: Deal; ro: boolean; rest: 
   );
 }
 
+/** When a customer is contacted again: days that are often meant, or one from the calendar. None is chosen for anyone.
+ *  `date`: what the calendar's day is, for a screen reader. */
+export function WhenChips({ label, day, onDay, today, date }: { label: string; day: string; onDay: (day: string) => void; today: string; date: string }) {
+  const id = useId();
+  return (
+    <>
+      <span className="cst-lab" id={id}>{label}</span>
+      <span className="cst-chips" role="group" aria-labelledby={id}>
+        {waitChips(today).map((x) => <button key={x.label} type="button" className="cst-chip" aria-pressed={day === x.day} onClick={() => onDay(x.day)} title={isoTh(x.day)}>{x.label}</button>)}
+        <DateChip value={day} onChange={onDay} label={date} empty="เลือกวันที่" />
+      </span>
+    </>
+  );
+}
+/** What a Waiting customer waits for. */
+export function WhyField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const id = useId() + 'why';
+  return (
+    <>
+      <label className="cst-lab" htmlFor={id}>รออะไรอยู่ (ไม่ใส่ก็ได้)</label>
+      <input id={id} className="fld" value={value} maxLength={WHY_MAX} onChange={(ev) => onChange(ev.target.value)} placeholder="เช่น รองบประมาณปีหน้า" autoComplete="off" />
+    </>
+  );
+}
+
 /** Every status on the page that can be pressed, in order. */
 const words = () => [...document.querySelectorAll<HTMLElement>('[data-cst]')];
 /** The box over the table that is pressed, or the first: where the keyboard goes when no row is left to press. */
@@ -155,13 +180,8 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
               </label>
               {k === 'wait' && to === k && (
                 <div className="cst-wait">
-                  <span className="cst-lab" id={uid + 'when'}>จะติดต่อใหม่เมื่อไร</span>
-                  <span className="cst-chips" role="group" aria-labelledby={uid + 'when'}>
-                    {waitChips(today).map((x) => <button key={x.label} type="button" className="cst-chip" aria-pressed={day === x.day} onClick={() => setDay(x.day)} title={isoTh(x.day)}>{x.label}</button>)}
-                    <DateChip value={day} onChange={setDay} label="วันที่จะติดต่อใหม่" empty="เลือกวันที่" />
-                  </span>
-                  <label className="cst-lab" htmlFor={uid + 'why'}>รออะไรอยู่ (ไม่ใส่ก็ได้)</label>
-                  <input id={uid + 'why'} className="fld" value={why} maxLength={WHY_MAX} onChange={(ev) => setWhy(ev.target.value)} placeholder="เช่น รองบประมาณปีหน้า" autoComplete="off" />
+                  <WhenChips label="จะติดต่อใหม่เมื่อไร" day={day} onDay={setDay} today={today} date="วันที่จะติดต่อใหม่" />
+                  <WhyField value={why} onChange={setWhy} />
                   <span className="cst-hint">ระบบจะไม่ขึ้นว่าค้าง จนกว่าจะถึงวันที่ใส่ไว้</span>
                 </div>
               )}
