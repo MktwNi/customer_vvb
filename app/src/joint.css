@@ -1,7 +1,7 @@
 /* Joint quotations (ใบเสนอราคาร่วม, package quotes item 7): the table's band and member rows (.jq-*), the
    create / members dialog (.jc-*), the panel (.jp-*), the closing dialog (.jx-*), the ปิดงาน list (.jq-c*),
    the phone card (.jm-*) and a member's own panel (.jq-mb). App tokens only; weights 400/500, sizes on the
-   scale. The payer's line leads and its companies stand a step in under it: that, and their grey shares, say
+   scale. The payer's line leads and its companies hang on a thin grey line under it: that, and their grey shares, say
    "these rows belong together" (no tinted box, no coloured edge: owner, Dec 2569, "มันดูเป็น ai เกินไป"). */
 
 /* ---------- the payer's line in the tracker table (a row of 10 cells, like a deal's) ---------- */
@@ -25,32 +25,42 @@
 .jq-band .sl-mn small.bad{color:var(--bad)}.jq-band .sl-mn small.ok{color:var(--ok)}
 .jq-kdate{display:flex;flex-direction:column;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.45;white-space:nowrap}
 .jq-kdate small{font-size:var(--fs-meta);color:var(--muted)}
-/* its companies under it: their own rows, the names a step in (an open one stands in its own frame, its name over
-   its steps as any deal's) */
-.sl-row.jq-m:not(.og)>.k-name{padding-left:28px}
+/* its companies under it, on the line from its name (index.css .tie): their own rows, with nothing else between them (an open one
+   stands in its own frame, its name over its steps as any deal's; the line runs past it) */
+.sl-row.jq-m:not(.og)>*{border-top:0}
+.sl-table .k-name.tie{--tie-y:20px;padding-left:40px}
+.sl-gap>.tie{--tie-x:calc(var(--w-chev) + 14px)}
 .jq-sh b.share{font-weight:400;color:var(--muted)}
 .jq-sh small{color:var(--muted)}
 
-/* ---------- ปิดงาน: the payer's line and its closed companies, a step in ---------- */
-.sl-ltable tr.jq-cband>*{height:60px}
-.sl-ltable tr.jq-cm>:first-child{padding-left:28px}
+/* ---------- ปิดงาน: the payer's row, then its closed companies on a line from its name (index.css .tie) ---------- */
+/* (one case: nothing else parts its rows, and the thin line of any row stands under the last of them) */
+.sl-ltable tr.jq-cband:not(.folded) td,.sl-ltable tr.jq-cm:not(.end) td{border-bottom:0}
+.sl-ltable tr.jq-cband:not(.folded) td{padding-bottom:6px}
+/* (its names and words turn over, none is cut: the ring of a focused button stays whole) */
+.sl-ltable :is(.jq-cband,.jq-cm) td:first-child{overflow:visible}
+.sl-ltable tr.jq-cm td{padding-block:7px}
+.sl-ltable tr.jq-cm.end td{padding-bottom:16px}
+.sl-ltable tr.jq-cm .tie{padding-left:40px}
+/* a company of the case: a plain name, quieter than the payer's over it; its part and what it differs in are quiet too */
+.jq-cn{display:block;cursor:pointer;border:0;padding:0;background:none;font:inherit;line-height:1.45;color:var(--ink);text-align:left;max-width:100%;overflow-wrap:anywhere}
+.sl-ltable tr.jq-cm :is(.own-n1,.own-n2,td.c-opt){color:var(--ink-2)}
 .sl-ltable tr.jq-cm .sl-mn b.share{font-weight:400;color:var(--muted)}
-.jq-res{font-size:var(--fs-sec);color:var(--ink-2)}
-/* (the payer's name wraps here as the list's company names do) */
-.sl-ltable tr.jq-cband .jq-nm{white-space:normal}
-/* on a phone (mockups m6 / m6b; index.css lays the rows out in two lines): the payer's line is a head of two lines
-   (its name across, then its results and the Forecast), its companies a step in under it. In a list below 860px,
-   as index.css. */
+.jq-res{display:block;font-size:var(--fs-meta);color:var(--muted)}
+/* "ใบเสนอราคาร่วม 11 บริษัท", the button that folds them away */
+.jq-fold{cursor:pointer;border:0;padding:3px 0;margin:-3px 0;font:inherit;color:inherit;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.jq-fold svg{flex:none;transition:transform .15s}
+.jq-fold[aria-expanded=true] svg{transform:rotate(180deg)}
+@media (prefers-reduced-motion:reduce){.jq-fold svg{transition:none}}
 @container sl-list (max-width:860px){
-  .sl-ltable tbody tr.jq-cband{grid-template-areas:"n n" "r f";row-gap:8px}
-  .sl-ltable tbody tr.jq-cband>*{height:auto}
-  .sl-ltable tbody tr.jq-cband>td:nth-child(2){grid-area:r;align-self:center}
-  .sl-ltable tbody tr.jq-cband>td:nth-child(3){grid-area:f}
-  .sl-ltable tbody tr.jq-cband .jq-nm{white-space:normal}
-  .sl-ltable tbody tr.jq-cm{padding-left:22px}
-  .sl-ltable tbody tr.jq-cm>:first-child{padding-left:0}
+  .sl-ltable tbody tr.jq-cband:not(.folded),.sl-ltable tbody tr.jq-cm:not(.end){border-bottom:0}
+  .sl-ltable tbody tr:is(.jq-cband,.jq-cm,.jq-cm.end)>td{padding:0}
+  .sl-ltable tbody tr.jq-cband:not(.folded){padding-bottom:6px}
+  /* (the line is as high as the row, whose cells are not: it is drawn on the row) */
+  .sl-ltable tbody tr.jq-cm{position:relative;padding:11px 2px 11px 34px}
+  .sl-ltable tbody tr.jq-cm.end{padding-bottom:18px}
+  .sl-ltable tbody tr.jq-cm>.tie{--tie-x:8px;--tie-y:21px;--tie-w:16px;position:static}
 }
-
 /* ---------- a member's own panel: where it belongs ---------- */
 .jq-mb{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
 .jq-mb .lnk{font-size:var(--fs-sec)}
@@ -165,7 +175,7 @@
 .jx-n b{font-weight:500;color:var(--ink)}
 @media (max-width:520px){.jx-r{grid-template-columns:minmax(0,1fr) 96px 88px}.jx-by{padding-left:14px}}
 
-/* ---------- a phone: an entry as a job's (index.css .sl-mc), its companies listed a step in under it ---------- */
+/* ---------- a phone: an entry as a job's (index.css .sl-mc), its companies under it on the line from its name ---------- */
 .jm-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}
 .jm-ht{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 /* the payer (.co-name dense: a company's type), whole as a job's name is; its services and the quotation under it */
@@ -173,8 +183,8 @@
 .jm-s{font-size:var(--fs-sec);color:var(--ink-2)}
 .jm-money{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .jm-money>:last-child:nth-child(odd){grid-column:1/-1}
-.jm-list{display:flex;flex-direction:column;margin-left:14px;border-top:1px solid var(--line)}
-.jm-r{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 0;font:inherit;text-align:left;color:var(--ink)}
+.jm-list{display:flex;flex-direction:column}
+.jm-r{--tie-x:6px;--tie-y:20px;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:baseline;border:0;background:transparent;padding:10px 0 10px 32px;font:inherit;text-align:left;color:var(--ink)}
 .jm-t{display:flex;flex-direction:column;min-width:0;line-height:1.4}
 .jm-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jm-t small,.jm-a small{font-size:var(--fs-meta);color:var(--muted)}
