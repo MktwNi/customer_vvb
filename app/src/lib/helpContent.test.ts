@@ -91,9 +91,29 @@ describe('help search', () => {
     for (const q of ['ปีอื่นที่ยังค้างรับ', 'ปีอื่นอีก', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
   it('says where the card ยังไม่กำหนดวันรับ leads, and what else is on it', () => {
-    const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, card = steps.find((x) => x.startsWith('การ์ด “ค้างรับในปีนี้”'))!;
+    const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, card = steps.find((x) => x.startsWith('การ์ด “ยังไม่กำหนดวันรับ”'))!;
     expect(card).toContain('กด “กำหนดวันรับ” เพื่อดูทุกงานที่ยังไม่มีวันใน “ค้างรับรายลูกค้า”');
+    expect(card).toContain('เลื่อนดูในการ์ดได้เลย');
     expect(card).toContain('รับแล้วแต่ไม่มีวันที่');
+  });
+  it('claims nothing of VAT for the money in: the sums are as typed, most after tax withheld (owner, 29 Dec 2569)', () => {
+    const say = (id: string) => ((t) => [...t.steps, ...(t.tips || [])].join(' '))(HELP_TOPICS.find((t) => t.id === id)!);
+    expect(say('sales-cashflow')).not.toMatch(/VAT/);
+    // the bills are with it
+    for (const id of ['exp-cashflow', 'sales-expense-left']) for (const m of say(id).matchAll(/([^ ]*) ?\(?(?:ยอดตามเอกสาร )?\(?รวม VAT/g)) expect(m[1], id).toMatch(/บิล/);
+  });
+  it('tells money that has come in from money that is only planned, in the words of the page', () => {
+    // "มันไม่ควรเป็นเงินเข้ามั้ยอ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ" (owner, 29 Dec 2569)
+    const t = HELP_TOPICS.find((x) => x.id === 'sales-cashflow')!, all = [t.summary, ...t.steps, ...t.tips].join(' ');
+    expect(t.steps.find((x) => x.startsWith('การ์ดใหญ่ “เงินเข้าปี …”'))).toMatch(/นับเฉพาะเงินที่รับแล้ว.*การ์ด “แผนรับเงินปี …” คือเงินที่ยังไม่ได้รับ/);
+    // one sum wherever the page says ค้างรับ ("ทำไมยอดค้างรับไม่เท่ากันอ่ะครับ")
+    expect(t.tips.find((x) => x.startsWith('“ค้างรับ”'))).toContain('แผนรับเงิน บวกเงินที่ยังไม่กำหนดวันรับ');
+    const cash = WHATS_NEW.find((r) => r.id === '2026-12-29')!.items.filter((i) => i.area === 'Cashflow').map((i) => i.title + ' ' + i.text).join(' ');
+    expect(cash).toMatch(/เงินเข้า.*นับเฉพาะเงินที่รับแล้ว.*แผนรับเงิน/);
+    // the cards and the drawings that went away
+    const out = HELP_TOPICS.find((x) => x.id === 'exp-cashflow')!;
+    for (const said of [all, cash, [out.summary, ...out.steps, ...out.tips].join(' ')]) expect(said).not.toMatch(/เงินเข้าทั้งปี|ค้างรับในปีนี้|แท่ง|ยอดรวมของแต่ละเดือน|สะสม/);
+    for (const q of ['แผนรับเงิน', 'เงินที่ยังไม่ได้รับ', 'ค้างรับไม่เท่ากัน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 
   it('finds the statuses by the words people use for them, and none of the words that went away', () => {

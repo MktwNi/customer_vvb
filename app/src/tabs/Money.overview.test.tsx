@@ -148,7 +148,9 @@ describe('the big card', () => {
   const big = (h: string) => cards(h)[0];
   const parts = (h: string) => [...(/<div class="mo-line"[\s\S]*?<\/div>/.exec(big(h))?.[0] || '').matchAll(/flex:([\d.]+)/g)].map((m) => +m[1]);
   it('its sum is fitted to its room, and one line under it shows how much of it each kind is', () => {
-    expect(big(page(ABC()))).toMatch(/--em:3.89/);
+    // (as wide as "12,000,000" is; one below a million is set no larger than a million)
+    expect(big(page(tracker({ b: { ...B, p: { ...B.p, forecast: 12000000 } } })))).toMatch(/--em:5.38/);
+    expect(big(page(ABC()))).toMatch(/--em:4.6"/);
     expect(parts(page(ABC()))).toEqual([100000, 60000, 8000]);
     // a kind with no value has its tile, no part of the line
     const h = page(tracker({ b: B }));
@@ -171,17 +173,17 @@ describe('รับแล้ว', () => {
   const got = (h: string) => cards(h)[1];
   it('what has come in so far, a dot a month up to the one today is in', () => {
     on('2026-10-20');
-    expect(got(page(ABC())).match(/class="cfk-dot"/g)).toHaveLength(10);
+    expect(got(page(ABC())).match(/class="mo-up"/g)).toHaveLength(10);
   });
   it('a year with nothing in yet says so and draws nothing', () => {
     const h = page(ABC(), { slYear: '2570' });
     expect(words(got(h))).toBe('รับแล้ว ปี 2570 0 บาท ยังไม่มีเงินเข้าในปีนี้');
-    expect(got(h)).not.toContain('cfk-run');
+    expect(got(h)).not.toContain('mo-run');
   });
   it('money marked as received on a day still to come (a slip of the year): said, with no line to draw yet', () => {
     const h = page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2027-02-01', rcv: '2027-02-01' } } } }), { slYear: '2570' });
     expect(words(got(h))).toBe('รับแล้ว ปี 2570 9,000 บาท 1 งวด');
-    expect(got(h)).not.toContain('cfk-run');
+    expect(got(h)).not.toContain('mo-run');
   });
 });
 

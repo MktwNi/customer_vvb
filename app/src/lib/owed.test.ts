@@ -230,6 +230,10 @@ describe('the money of one month (owner, 29 Dec 2569: "เดี่ยวต้�
   });
   /** What "เดือนที่ครบกำหนด" offers on the page of a year. */
   const offer = (S: SalesState, year: string, picked = '') => dueOpts(inYear(rowsOf(S), year), picked, year);
+  it('its sums are in whole baht, as the cards and the chart over it say them', () => {
+    const S = tracker({ a: { p: { forecast: 1000.6 }, pays: { PAY1: P(1000.6, '2027-02-10') } }, b: { p: { forecast: 2000.7 }, pays: { PAY1: P(2000.7, '2027-02-20') } } });
+    expect(offer(S, '2570').map((o) => o.n)).toEqual(['3,001 บาท', '3,001 บาท']);
+  });
   it('the choices: the whole year, then each of its months in words, with their money and jobs', () => {
     expect(offer(s(), '2570')).toEqual([
       { v: '', label: 'ทั้งปี 2570', sub: '3 งาน', n: '125,000 บาท' },

@@ -6,7 +6,7 @@ import { baht } from '../lib/moneyCards';
 import { PAY_SLOT, type Deal } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { CoAvatar } from './CoAvatar';
-import { Scroller } from './OwedPanel';
+import { Scroller } from './Scroller';
 import { Th } from './Th';
 
 /** When an amount is due, in the words of Cashflow's list. */
@@ -45,7 +45,7 @@ export function MoneyFollow({ Y, today, onCash, onJob }: { Y: MoneyYear; today: 
         </div>
         {onCash && all.length > 0 && <button type="button" className="btn xs" onClick={onCash}>ดูใน Cashflow</button>}
       </div>
-      {all.length > 0 && <Scroller>{all.map(line)}</Scroller>}
+      {all.length > 0 && <Scroller cls="mo-l">{all.map(line)}</Scroller>}
     </section>
   );
 }

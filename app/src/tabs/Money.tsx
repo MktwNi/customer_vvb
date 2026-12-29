@@ -51,11 +51,11 @@ export function Money() {
           <p>
             {sum
               ? 'มูลค่านับตามปีของงาน | เงินเข้านับตามวันที่รับ'
-              : 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน'}
+              : 'เงินเข้านับเฉพาะเงินที่รับแล้ว | เงินที่ยังไม่รับแยกไว้เป็นแผนรับเงิน'}
           </p>
         </div>
         <div className="mn-h-r">
-          {years.length > 1 && <Select variant="head" value={be} shown={`ปี ${be}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${be} (พ.ศ.)`} width={240} search={false} options={years} onChange={(y) => set({ slYear: y })} />}
+          {years.length > 1 && <Select variant="head" value={be} shown={`ปี ${be}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${be} (พ.ศ.)`} width={290} search={false} options={years} onChange={(y) => set({ slYear: y })} />}
           {!sum && (
             <button type="button" className="btn" onClick={() => set({ slCashCsv: true })}>
               ส่งออก CSV
@@ -68,7 +68,7 @@ export function Money() {
           <button role="tab" aria-selected={tab === 'sum'} onClick={() => set({ mnTab: 'sum' })}>
             <span>ภาพรวม</span>
           </button>
-          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด">
+          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าและแผนรับเงินของแต่ละปี">
             <span>Cashflow</span>
           </button>
         </div>

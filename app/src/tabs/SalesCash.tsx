@@ -14,10 +14,10 @@ import { Kpi } from '../components/ui';
 import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
 import { CashCards } from '../components/CashCards';
-import { CashChart, CashKey } from '../components/CashChart';
+import { CashChart, CashKey, chartTitle } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
 import { OwedPanel } from '../components/OwedPanel';
-import { ofEveryYear, owedRows } from '../lib/owed';
+import { ofEveryYear, otherYears, owedRows } from '../lib/owed';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
 // joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
 import { customersOf, dealMoney, jobServices, jointAttr } from '../lib/sales';
@@ -176,7 +176,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
       <CashCards
         K={K}
         Y={Y}
-        owed={owes.flatMap((r) => r.lines)}
+        others={otherYears(owes, year)}
         X={XK}
         year={year}
         today={today}
@@ -203,8 +203,8 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
-            <h3 className="cf-t" id="cf-chart-t">{anyOut ? (mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน' : 'เงินเข้าและเงินออกรายไตรมาส') : mode === 'm' ? 'เงินเข้ารายเดือน' : 'เงินเข้ารายไตรมาส'} | ปี {year}</h3>
-            <span className="cf-s">รับแล้วนับตามวันที่รับเงิน | ที่ยังไม่รับนับตามวันครบกำหนด{anyOut ? ' | เงินออกคือคลื่นด้านล่าง นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
+            <h3 className="cf-t" id="cf-chart-t">{chartTitle(chart.data, chart.out, mode)} | ปี {year}</h3>
+            <span className="cf-s">เงินเข้านับตามวันที่รับเงิน | แผนรับเงินนับตามวันครบกำหนด{anyOut ? ' | เงินออกคือคลื่นด้านล่าง นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
             {!phone && <CashKey {...chart} />}
           </div>
           <div className="seg" role="group" aria-label="ช่วงของกราฟ">
@@ -218,8 +218,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           {anyOut
             ? `เงินเข้านับเฉพาะงานที่ได้งานแล้ว${phone ? '' : ' (YES) รวมงานที่ปิดแล้ว'} | เงินออกนับค่าใช้จ่ายของทุกงาน${phone ? '' : ' ได้งานหรือไม่ก็ตาม'}`
             : `นับเฉพาะงานที่ได้งานแล้ว${phone ? '' : ' (YES) รวมงานที่ปิดแล้ว'}`}
-          {phone ? ' | ยอดรวม VAT | ' : ' | ยอดตามเอกสาร รวม VAT | '}
-          {pickHint(mode, phone)}
+          {' | ' + pickHint(mode, phone)}
         </div>
       </section>
       {side === 'out' && xo ? (
@@ -306,7 +305,7 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
             {undIn && undOut ? (
               <span>
                 รวมรายการที่ยังไม่มีวันที่
-                <small>เงินเข้า “ยังไม่กำหนดวันรับ” {undInWords} | บิลที่ยังไม่ระบุวันที่ {undOutWords} | {undWhere}</small>
+                <small>เงินที่ยังไม่กำหนดวันรับ {undInWords} | บิลที่ยังไม่ระบุวันที่ {undOutWords} | {undWhere}</small>
               </span>
             ) : undOut ? (
               <span>
@@ -335,7 +334,8 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
           )}
         </div>
         <p className="cf-dnote">
-          {mode === 'lines' ? `ในไฟล์มีคอลัมน์ ปีของงาน หมวด ผู้รับผิดชอบ${fl === 'in' ? '' : ' รายละเอียดค่าใช้จ่าย'} และเลขใบเสนอราคาด้วย | ` : ''}ยอดรวม VAT ตามเอกสาร{fl === 'in' ? '' : ' (ค่าใช้จ่ายตามบิล) | จ่ายแล้วนับตามวันที่จ่าย ค้างจ่ายตามวันที่บิล'} | วันที่แบบ 2026-04-20 ให้ Excel เรียงได้
+          {fl !== 'out' && (mode === 'lines' ? 'มีทั้งเงินที่รับแล้วและแผนรับเงิน ดูที่คอลัมน์สถานะ | ' : 'แผนรับเงินคือคอลัมน์เลยกำหนดกับรอรับ ยังไม่ใช่เงินที่เข้าแล้ว | ')}
+          {mode === 'lines' ? `ในไฟล์มีคอลัมน์ ปีของงาน หมวด ผู้รับผิดชอบ${fl === 'in' ? '' : ' รายละเอียดค่าใช้จ่าย'} และเลขใบเสนอราคาด้วย | ` : ''}{fl === 'in' ? '' : 'ค่าใช้จ่ายเป็นยอดตามบิล รวม VAT | จ่ายแล้วนับตามวันที่จ่าย ค้างจ่ายตามวันที่บิล | '}วันที่แบบ 2026-04-20 ให้ Excel เรียงได้
         </p>
         <div className="dlg-act">
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>

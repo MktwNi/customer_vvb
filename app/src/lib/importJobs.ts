@@ -116,7 +116,7 @@ export function recordsOf(r: ImportRow, o: { by: string; at: string; gid: number
   const deal = newDeal(
     {
       id: r.id, client: c.client || c.contactName || 'ลูกค้า', year: r.year, section: c.section, gid: o.gid, contactName: c.contactName, phone: c.phone, email: c.email,
-      resp: c.resp, referral: c.referral, contactDate: c.contactDate, jobStatus: c.jobStatus, closedDate: c.closedDate, forecast: c.forecast, actual: c.actual,
+      resp: c.resp, co: c.co, referral: c.referral, contactDate: c.contactDate, jobStatus: c.jobStatus, closedDate: c.closedDate, forecast: c.forecast, actual: c.actual,
       source: c.source, service: c.service, order: o.order, imp: o.batch,
     },
     o.by, o.at,
@@ -156,6 +156,8 @@ export function fillOf(S: SalesState, r: ImportRow, o: { by: string; at: string 
 export interface ImportView {
   /** jobs to add, and rows left out: the job is here, or the team deleted it since */
   add: number; here: number; gone: number;
+  /** jobs to add that somebody looks after beside their ผู้ดูแลหลัก */
+  shared: number;
   /** jobs to add with money said to be received that nothing dates, and how much of it (TrackerRead.wait: what becomes of it) */
   noDay: { jobs: number; sum: number };
   /** jobs to add that get a payment plan, its installments, and jobs whose installments this account may not set */
@@ -172,7 +174,7 @@ export interface ImportView {
 }
 /** `may`: whether this account may set the installments of a job it adds; `mayFill`: of one that is here. */
 export function importView(S: SalesState, data: TrackerData[], o: { fill: boolean; today: string; may: (d: Deal) => boolean; mayFill: (d: Deal) => boolean }): ImportView {
-  const v: ImportView = { add: 0, here: 0, gone: 0, noDay: { jobs: 0, sum: 0 }, plans: 0, lines: 0, noPay: 0, fill: { jobs: 0, lines: 0 }, got: 0, owed: 0, late: 0, undated: 0, notWon: { jobs: 0, sum: 0 }, look: [] };
+  const v: ImportView = { add: 0, here: 0, gone: 0, shared: 0, noDay: { jobs: 0, sum: 0 }, plans: 0, lines: 0, noPay: 0, fill: { jobs: 0, lines: 0 }, got: 0, owed: 0, late: 0, undated: 0, notWon: { jobs: 0, sum: 0 }, look: [] };
   const N: SalesState = { ...emptySales(), cfg: S.cfg }, by = { by: '', at: new Date().toISOString() };
   data.forEach((t) =>
     matchRows(S, t).forEach((r) => {
@@ -190,6 +192,7 @@ export function importView(S: SalesState, data: TrackerData[], o: { fill: boolea
       }
       const x = recordsOf(r, { ...by, gid: null, order: 0, batch: '', may: o.may }), L = Object.values(x.pays);
       v.add++;
+      if (x.deal.co) v.shared++;
       if (r.c.noDay) (v.noDay.jobs++, (v.noDay.sum += r.c.noDay));
       if (L.length) (v.plans++, (v.lines += L.length));
       else if (r.c.pays) v.noPay++;

@@ -1,4 +1,4 @@
-import { beOf, cashLines, cashTotal, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
+import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
 import { fmtN } from './format';
 import { viewCashLines } from './joint';
 import { expLines, expYear } from './expenseMoney';
@@ -179,11 +179,13 @@ export function cashflowYears(s: SalesState, now: string, today: string, o: { sh
   return [...new Set([...moneyYears(s, now), ...money, ...(o.shown ? [o.shown] : [])])].sort().reverse();
 }
 /** The list of them behind one button of the page's head: in a row they would only grow (owner, 29 Dec 2569: "ถ้ามี 10
- *  ปีข้างหน้ามันจะยาวมากๆ"). Each says what comes in in it through the page's `filter`: the sum of its card เงินเข้าทั้งปี. */
+ *  ปีข้างหน้ามันจะยาวมากๆ"). Each says what has come in in it through the page's `filter`, and under its name what is only a
+ *  plan: the sums of its cards เงินเข้า and แผนรับเงิน. */
 export function cashYearOpts(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; filter?: Omit<SalesFilter, 'year'> } = {}) {
   return cashflowYears(s, now, today, o).map((y) => {
-    const sum = Math.round(cashTotal(cashYear(viewCashLines(s, normSalesFilter({ year: y, ...o.filter, money: 'cash' }), today), y).totals));
-    return { v: y, label: `ปี ${y}`, sub: y === now ? 'ปีนี้' : undefined, n: sum ? `${fmtN(sum)} บาท` : 'ไม่มีเงินเข้า' };
+    const T = cashYear(viewCashLines(s, normSalesFilter({ year: y, ...o.filter, money: 'cash' }), today), y).totals;
+    const got = Math.round(T.got), plan = Math.round(T.late + T.wait);
+    return { v: y, label: `ปี ${y}`, sub: [y === now && 'ปีนี้', plan > 0 && `แผนรับเงิน ${fmtN(plan)}`].filter(Boolean).join(' | ') || undefined, n: got ? `${fmtN(got)} บาท` : plan ? 'ยังไม่มีเงินเข้า' : 'ไม่มีเงินเข้า' };
   });
 }
 

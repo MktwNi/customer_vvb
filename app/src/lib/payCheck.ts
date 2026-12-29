@@ -828,7 +828,7 @@ export function chkSheets(s: SalesState, rows: ChkRow[], months: MonthRow[], owe
       checkWord(r), held ? r.rec!.by : '', held ? dateCell(localDay(r.rec!.at)) : null, r.state === 'back' ? r.rec!.note || '' : '', svc(d),
     ];
   };
-  const sumHead = ['เดือน', 'เข้าแล้ว (บาท)', 'รอรับ (บาท)', 'เลยกำหนด (บาท)', 'รวม (บาท)', 'รายการเข้าแล้ว', 'บัญชีตรวจแล้ว (รายการ)', 'บัญชีตรวจแล้ว (บาท)', 'รอตรวจ (รายการ)', 'ส่งกลับแก้ไข (รายการ)', 'ยกเลิกหลังตรวจ (รายการ)', 'ปิดเดือน', 'ปิดโดย', 'วันที่ปิด'];
+  const sumHead = ['เดือน', 'เข้าแล้ว (บาท)', 'รอรับ (บาท)', 'เลยกำหนด (บาท)', 'รวมถ้ารับครบ (บาท)', 'รายการเข้าแล้ว', 'บัญชีตรวจแล้ว (รายการ)', 'บัญชีตรวจแล้ว (บาท)', 'รอตรวจ (รายการ)', 'ส่งกลับแก้ไข (รายการ)', 'ยกเลิกหลังตรวจ (รายการ)', 'ปิดเดือน', 'ปิดโดย', 'วันที่ปิด'];
   const sumLine = (label: string, c: ChkSum, m: MonthRow | null): XCell[] => [
     label, c.got, c.owed, c.late, sumTotal(c), c.gotN, c.ok, c.okAmt, c.wait + c.changed, c.back, c.orphans,
     m ? closeWord(m) : '', m?.close?.by || '', m?.close ? dateCell(localDay(m.close.at)) : null,

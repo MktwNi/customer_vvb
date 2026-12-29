@@ -1,6 +1,6 @@
 /** What ภาพรวม of การเงินรวม draws and says beside its sums (lib/moneyCards.ts). Made-up jobs and amounts. */
 import { describe, expect, it } from 'vitest';
-import { baht, brief, comingBars, dueSoon, partsOf, risen, servicesWords } from './moneyCards';
+import { baht, brief, comingBars, dueSoon, owedBefore, partsOf, risen, servicesWords } from './moneyCards';
 import { NO_SVC, OWN_SVC } from './money';
 import { cashLines, emptySales, newDeal, type PayLine, type SalesState } from './sales';
 
@@ -38,6 +38,34 @@ describe('ถึงกำหนดใน 30 วัน', () => {
     ]);
     expect(comingBars(owed(tracker([[100, '2026-12-28'], [500, '']])), TODAY)).toEqual([]);
   });
+
+  /** The bars of installments of 10 baht due on these days, as "name sum"; "_" for a bar without a name. */
+  const bars = (days: string[], today = TODAY) => comingBars(owed(tracker(days.map((d) => [10, d])), today), today);
+  const said = (days: string[], today?: string) => bars(days, today).map((b) => `${b.label || '_'} ${b.amt}`);
+  it('never more bars than the card has the room to name: the years far off are one, else the whole of next year is', () => {
+    const far = ['2026-12-30', ...Array.from({ length: 10 }, (_, i) => `${2027 + i}-02-01`)];
+    expect(said(far)).toEqual(['ธ.ค. 10', 'ก.พ. 10', '2571 10', '2572 10', '2573 10', '2574 10', '2575+ 50']);
+    expect(bars(far).at(-1)!.name).toBe('ปี 2575 เป็นต้นไป');
+    expect(said(['2026-12-30', ...Array.from({ length: 8 }, (_, i) => `2027-0${i + 1}-01`), '2028-01-01'])).toEqual(['ธ.ค. 10', '2570 80', '2571 10']);
+  });
+  it('money due in most months of this year: all twelve in their places, a name every third, and the years after', () => {
+    const days = [1, 2, 3, 4, 5, 6, 7, 9].map((m) => `2027-0${m}-10`).concat('2028-03-01', '2029-03-01', '2030-03-01');
+    expect(said(days, '2027-01-02')).toEqual(['ม.ค. 10', '_ 10', '_ 10', 'เม.ย. 10', '_ 10', '_ 10', 'ก.ค. 10', '_ 0', '_ 10', 'ต.ค. 0', '_ 0', '_ 0', '2571 10', '2572+ 20']);
+    expect(bars(days, '2027-01-02')[1].name).toBe('กุมภาพันธ์ 2570');
+  });
+  it('no money is lost: the bars add up to all that is still to come', () => {
+    for (let k = 1; k < 40; k += 3) {
+      const days = Array.from({ length: k }, (_, i) => `${2026 + ((i * 7) % 5)}-${String(((i * 5) % 12) + 1).padStart(2, '0')}-30`.replace('-02-30', '-02-28'));
+      expect(bars(days).reduce((a, b) => a + b.amt, 0)).toBe(10 * days.filter((d) => d >= TODAY).length);
+    }
+  });
+});
+
+it('what the years before still owe, and which they are; what has no date is of no year', () => {
+  const lines = owed(tracker([[1, '2024-05-01'], [2, '2025-05-01'], [4, '2026-12-01'], [8, '2027-01-01'], [32, '']]));
+  expect(owedBefore(lines, '2570')).toEqual({ sum: 7, years: ['2567', '2568', '2569'] });
+  expect(owedBefore(lines, '2568')).toEqual({ sum: 1, years: ['2567'] });
+  expect(owedBefore(lines, '2567')).toEqual({ sum: 0, years: [] });
 });
 
 describe('the services named under a kind of job', () => {

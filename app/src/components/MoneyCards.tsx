@@ -1,10 +1,10 @@
 import type { CSSProperties } from 'react';
-import { figEm, owedAround } from '../lib/cashCards';
+import { figEm } from '../lib/cashCards';
 import { dayTh } from '../lib/cashUi';
 import { netOf } from '../lib/expenseMoney';
 import { fmtN } from '../lib/format';
 import { KINDS, owedOf, type lastWon, type MoneyYear } from '../lib/money';
-import { baht, comingBars, dueSoon, risen, SOON_DAYS, type SoonBar } from '../lib/moneyCards';
+import { baht, comingBars, dueSoon, owedBefore, risen, SOON_DAYS, type ComingBar } from '../lib/moneyCards';
 import { Bits } from './Bits';
 import { Small, Soft } from './CashCards';
 import { Icon } from './icons';
@@ -16,12 +16,12 @@ const Line = ({ parts }: { parts: [string, number][] }) => (
   <div className="mo-line" aria-hidden="true">{parts.map(([cls, sum]) => sum > 0 && <i key={cls} className={cls} style={{ flex: sum }} />)}</div>
 );
 
-/** When the plan brings the money still to come, in the slim bars of Cashflow's cards; what of a bar is due soon in the deeper blue. */
-function Coming({ bars }: { bars: SoonBar[] }) {
+/** When the plan brings the money still to come, in slim bars; what of a bar is due soon in the deeper blue. */
+function Coming({ bars }: { bars: ComingBar[] }) {
   const top = Math.max(...bars.map((b) => b.amt));
   const said = bars.filter((b) => b.amt > 0).map((b) => `${b.name} ${baht(b.amt)}${b.soon > 0 && b.soon < b.amt ? ` ใน ${SOON_DAYS} วัน ${baht(b.soon)}` : ''}`).join(' | ');
   return (
-    <div className={'cfk-bars' + (bars.length > 7 ? ' many' : '')} role="img" aria-label={`แผนรับเงินที่จะถึงกำหนด: ${said}`}>
+    <div className={'mo-bars' + (bars.length > 7 ? ' many' : '')} role="img" aria-label={`แผนรับเงินที่จะถึงกำหนด: ${said}`}>
       {bars.map((b) => (
         <span key={b.name} className={b.year && 'y'}>
           <i style={{ height: b.amt ? `max(8px,${pct(b.amt / top)})` : 0 }}>{b.soon > 0 && <i style={{ height: pct(b.soon / b.amt) }} />}</i>
@@ -42,7 +42,7 @@ function Coming({ bars }: { bars: SoonBar[] }) {
 export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; before: ReturnType<typeof lastWon>; today: string; exp: boolean; goYear: (y: string) => void }) {
   const { be, total: T, kinds: K } = Y, value = baht(T.value);
   const run = T.got > 0 ? risen(T.months, be, today) : [];
-  const owed = owedOf(T), old = owedAround(Y.owed, be), last = old.years.at(-1);
+  const owed = owedOf(T), old = owedBefore(Y.owed, be), last = old.years.at(-1);
   const { soon, next } = dueSoon(Y.owed, today), bars = comingBars(Y.owed, today);
   const { net, pct: left } = netOf(T.got, T.exp);
   return (
@@ -71,16 +71,16 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
         </div>
         <Small icon="download" label={`รับแล้ว ปี ${be}`} value={baht(T.got)} zero={!T.got} sub={Y.gotN ? `${fmtN(Y.gotN)} งวด` : 'ยังไม่มีเงินเข้าในปีนี้'}>
           {run.length > 0 && (
-            <Soft cls="cfk-run" sums={run} of={12} light={['#4B79E6', 0.3]} stops={[['#A9C1F6', 1], ['#1F5BD8', 1]]}>
-              {(p) => run.map((_, i) => <i key={i} className="cfk-dot" style={p(i)} />)}
+            <Soft cls="mo-run" sums={run} of={12} light={['#4B79E6', 0.3]} stops={[['#A9C1F6', 1], ['#1F5BD8', 1]]}>
+              {(p) => run.map((_, i) => <i key={i} className="mo-up" style={p(i)} />)}
             </Soft>
           )}
         </Small>
-        <Small cls=" owed" icon="alert" label={`ค้างรับ ปี ${be}`} value={baht(owed)} zero={!owed}
+        <Small cls=" mo-owe" icon="alert" label={`ค้างรับ ปี ${be}`} value={baht(owed)} zero={!owed}
           sub={
             <Bits>
               {T.late > 0 && <span className="t-bad">เลยกำหนด {baht(T.late)}</span>}
-              {last && <span className="t-bad"><button type="button" className="lnk" onClick={() => goYear(last)}>ปี {old.years.length > 1 ? old.years[0] + '-' : ''}{last} ยังค้าง <b>{baht(old.before)}</b></button></span>}
+              {last && <span className="t-bad"><button type="button" className="lnk" onClick={() => goYear(last)}>ปี {old.years.length > 1 ? old.years[0] + '-' : ''}{last} ยังค้าง <b>{baht(old.sum)}</b></button></span>}
               {!T.late && !last && (owed ? 'ยังไม่มีงวดที่เลยกำหนด' : 'ไม่มียอดค้างรับในปีนี้')}
             </Bits>
           }>

@@ -139,6 +139,11 @@ describe('before anything is saved', () => {
     expect(t).not.toContain('เลยกำหนด');
     expect(t).not.toContain('ไม่ได้อ่าน');
   });
+  it('how many jobs come with ผู้ดูแลรอง, where any does', async () => {
+    const people = (co: string) => csv([[...HEAD, 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง'], [...TWO, 'สมชาย', co]]);
+    expect((await preview(people('มาลี, วิชัย'))).t).toContain('ผู้ดูแลรอง ใส่ให้ 1 งาน');
+    expect((await preview(people(''))).t).not.toContain('ผู้ดูแลรอง');
+  });
   it('says how much of it is late and how much has no due date', async () => {
     const { t } = await preview(csv([HEAD, TWO, ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', 'YES', '10000', '1/9/2569', '', '20000', '']]));
     expect(t).toContain('ค้างรับ 130,000 บาท');

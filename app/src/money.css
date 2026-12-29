@@ -38,9 +38,21 @@
 .mo-prev button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .mo .cfk-c:not(.big):has(.cfk-p){display:flex;flex-direction:column;padding-bottom:20px}
 .mo .cfk-c:not(.big) .cfk-p{position:static;margin-top:auto;padding-top:12px}
-/* what is to come is a plan: pale, and only what is due soon in the blue of the month */
-.mo .cfk-bars>span>i{background:linear-gradient(#9DB8F3,#DCE6FB)}
-.mo .cfk-bars i i{background:linear-gradient(#1F5BD8,#7FA2EE)}
+.mo .three .cfk-c:last-child{grid-column:span 2}
+.mo-owe .cfk-i{background:#FCEBE4;color:var(--bad)}
+/* received: the sum so far, a dot a month */
+.mo-run{position:absolute;z-index:-1;left:0;bottom:9px;width:var(--w);height:56px;pointer-events:none}
+.mo-run svg{display:block;width:100%;height:100%;overflow:visible}
+.mo-run .cf-wl{stroke-width:2.4}
+.mo-up{position:absolute;width:8.5px;height:8.5px;margin:-4.25px;border-radius:50%;background:var(--card);box-shadow:inset 0 0 0 2px var(--brand)}
+/* what is to come, and when: a plan, so pale, and only what is due soon in the blue of the month */
+.mo-bars{position:absolute;z-index:-1;inset:auto 8px 10px;height:62px;display:flex;pointer-events:none}
+.mo-bars>span{flex:0 1 47px;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px}
+.mo-bars>span>i{position:relative;overflow:hidden;width:14px;border-radius:4.5px;background:linear-gradient(#9DB8F3,#DCE6FB)}
+.mo-bars i i{position:absolute;inset:auto 0 0;background:linear-gradient(#1F5BD8,#7FA2EE)}
+.mo-bars em{flex:none;height:17px;font-size:var(--fs-meta);line-height:17px;font-style:normal;white-space:nowrap;color:var(--ink-2)}
+.mo-bars.many>span>i{width:9px;border-radius:3px}
+.mo-bars.many>.y{flex:none;width:37px}
 
 /* below them: the quarters, and what to chase as wide as a card over it */
 .mo-w{container:mo/inline-size;min-width:0}
@@ -106,17 +118,12 @@
 .mo-sv p{margin:6px 0;color:var(--muted)}
 .mo-sv .btn{margin-top:10px}
 
-/* what to chase: the list scrolls in its box (.owp-l, components/OwedPanel.tsx), its bar in the colours of this one */
-.mo-f{--track:rgb(31 91 216/.09);--thumb:#9DB4E6;display:flex;flex-direction:column;gap:14px;min-width:0;padding:22px 14px 14px;border:1px solid #D8E4FC;border-radius:26px;background:linear-gradient(180deg,#EAF1FF,#F3F7FF 46%,#EEF4FF);box-shadow:var(--sh-card);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+/* what to chase: the list scrolls in its box (components/Scroller.tsx, owed.css .scr), its bar in the colours of this one */
+.mo-f{--track:rgb(31 91 216/.09);--thumb:#9DB4E6;--thumb-on:#7E9BE2;display:flex;flex-direction:column;gap:14px;min-width:0;padding:22px 14px 14px;border:1px solid #D8E4FC;border-radius:26px;background:linear-gradient(180deg,#EAF1FF,#F3F7FF 46%,#EEF4FF);box-shadow:var(--sh-card);print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .mo-f .mo-h{padding:0 8px 0 12px}
 .mo-f .btn{background:var(--card)}
-.mo-f .owp-l{flex:1;min-height:344px}
-.mo-f .owp-x{position:absolute;inset:0;max-height:none}
-.mo-f .owp-x::-webkit-scrollbar-track{background:var(--track)}
-.mo-f .owp-x::-webkit-scrollbar-thumb{background:var(--thumb)}
-.mo-f .owp-bar{background:var(--track)!important}
-.mo-f .owp-bar::before{background:var(--thumb)}
-@supports not selector(::-webkit-scrollbar){.mo-f .owp-x{scrollbar-color:var(--thumb) var(--track)}}
+.mo-l{--soft-up:20px;--soft-dn:36px;flex:1;min-height:344px}
+.mo-l .scr-x>div{gap:8px}
 .mo-fr{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:11px;width:100%;min-height:62px;padding:9px 16px 9px 11px;border:0;border-radius:18px;background:var(--card);box-shadow:0 1px 2px rgb(20 32 80/.05);color:inherit;font:inherit;text-align:left;transition:background-color .12s}
 button.mo-fr{cursor:pointer}
 @media (hover:hover){button.mo-fr:hover{background:var(--tint)}}
@@ -133,14 +140,23 @@ button.mo-fr{cursor:pointer}
 @container cfk (max-width:1039.98px){.mo .cfk-g{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @container mo (max-width:1039.98px){
   .mo-two{grid-template-columns:minmax(0,1fr)}
-  .mo-f .owp-l{flex:none;min-height:0}
-  .mo-f .owp-x{position:relative;inset:auto;max-height:372px}
+  .mo-l{flex:none;min-height:0}
+  .mo-l .scr-x{position:relative;inset:auto;max-height:372px}
 }
 /* a phone: the sums of the columns are under them and in the tip, which lies over the chart */
 @container cfk (max-width:619.98px){
   .mo .cfk-g{grid-template-columns:minmax(0,1fr)}
   .mo .cfk-c.big{padding-bottom:18px}
   .mo .cfk-c:not(.big):has(.cfk-p){padding-bottom:16px}
+  .mo .three .cfk-c:last-child{grid-column:auto}
+  .cfk-c:has(.mo-run,.mo-bars)>.cfk-w{min-height:84px;padding-right:42%;align-content:center}
+  .mo-run{left:60%;bottom:10px;width:calc(var(--w)*.4)}
+  .mo-up{width:7px;height:7px;margin:-3.5px;box-shadow:inset 0 0 0 1.7px var(--brand)}
+  .mo-bars{inset:auto var(--x) 18px auto;width:37%;height:46px;justify-content:flex-end;gap:6%}
+  .mo-bars>span{flex:0 1 12px}
+  .mo-bars>span>i{width:100%}
+  .mo-bars.many{gap:2.5%}.mo-bars.many>:is(span,.y){flex:0 1 6px}
+  .mo-bars em{display:none}
   .mo-of{gap:12px;padding-top:18px}
   .big .mo-line{height:12px}
   .mo-of ul{gap:7px}
@@ -182,14 +198,15 @@ button.mo-fr{cursor:pointer}
 /* the reader's own few colours: what was told apart by its ground gets a line round it, a kind and a part keep their colour */
 @media (forced-colors:active){
   .mo-of li,.mo-prev,.mo-prev button,.mo-f,.mo-fr{border:1px solid CanvasText}
-  .mo-dot,.mo-line i,.mo-col i{forced-color-adjust:none}
+  .mo-dot,.mo-line i,.mo-col i,.mo-run,.mo-bars{forced-color-adjust:none}
   .big .k-tr{--k:CanvasText}
   .mo-q.on{outline:1px solid Highlight;outline-offset:-1px}
 }
 /* on paper the whole list, and nothing to scroll */
 @media print{
   .mo-two{grid-template-columns:minmax(0,1fr)}
-  .mo-f .owp-l{min-height:0}
-  .mo-f .owp-x{position:static;max-height:none;overflow:visible}
+  .mo-l{min-height:0}
+  .mo-l .scr-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
+  .mo-l .scr-bar{display:none}
   .mo-fr,.mo-kr,.mo-card{break-inside:avoid}
 }

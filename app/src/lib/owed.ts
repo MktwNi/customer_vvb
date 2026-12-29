@@ -95,7 +95,7 @@ const only = (rows: OwedRow[], keep: (l: CashLine) => boolean): OwedRow[] =>
   rows.map((r) => ({ ...r, lines: r.lines.filter(keep) })).filter((r) => r.lines.length).map((r) => ({ ...r, owed: sum(r.lines) })).sort(bySoonest);
 
 /** The year an amount still to come is in: the one it is due in; without a due date the one of its job, as the cards count
- *  ค้างรับในปีนี้ and ยังไม่กำหนดวันรับ. */
+ *  แผนรับเงิน and ยังไม่กำหนดวันรับ. */
 const yearOf = (l: CashLine) => beOf(l.date) || l.dealYear;
 
 /** The rows with what is in one year alone, the year picked over the page (owner, 29 Dec 2569: "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570"). */
@@ -132,7 +132,7 @@ export const dueMonths = (rows: OwedRow[]): { m: string; amt: number; jobs: numb
 export function dueOpts(rows: OwedRow[], picked: string, be: string): SelOpt[] {
   const K = owedSum(rows), ms = dueMonths(rows), dated = ms.length > 0;
   if (picked && !ms.some((x) => x.m === picked)) ms.push({ m: picked, amt: 0, jobs: 0 });
-  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(amt) || '0'} บาท` });
+  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(Math.round(amt)) || '0'} บาท` });
   return [
     opt('', `ทั้งปี ${be}`, K.owed, K.jobs),
     ...ms.sort((a, b) => a.m.localeCompare(b.m)).map((x) => opt(x.m, ymTh(x.m), x.amt, x.jobs)),
