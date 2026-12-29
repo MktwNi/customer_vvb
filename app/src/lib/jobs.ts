@@ -211,6 +211,12 @@ export function jobCoKey(d: Pick<Deal, 'gid' | 'client'>, canon: (gid: number) =
   if (d.gid != null) return 'g' + canon(d.gid);
   return placeholderName(d.client) ? '' : 'n' + norm(d.client);
 }
+/** Are two rows one company's: linked to the same registry company or, where one of them has no link, of the same name (never
+ *  a placeholder name). Two companies of one name, each linked to its own, are two. */
+export function sameCo(a: Pick<Deal, 'gid' | 'client'>, b: Pick<Deal, 'gid' | 'client'>, canon: (gid: number) => number = (g) => g): boolean {
+  if (a.gid != null && b.gid != null) return canon(a.gid) === canon(b.gid);
+  return !placeholderName(a.client) && norm(a.client) === norm(b.client);
+}
 /** Each row's quotation numbers (empty numbers left out) and whether it has a quotation at all. */
 function quotesOf(s: SalesState, id: string): { any: boolean; nos: Set<string> } {
   const qs = docsOf(s, id).filter((x) => x.kind === 'quotation');

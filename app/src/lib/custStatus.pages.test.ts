@@ -149,7 +149,7 @@ describe('the same customers on every page', () => {
     step(e, wait('ติดต่อแล้ว', '2026-12-20'), 'CONTACT', '2026-12-21');
     step(e, wait('ได้งานแล้ว', '2026-12-20'), 'CLOSED DEAL', '2026-12-21', 'YES');
     wait('ปิดแล้ว', '2026-12-20', { jobStatus: 'closed' });
-    // a joint quotation: the bell tells of its payer once, the plan and the overview of the companies to call
+    // a joint quotation: the bell tells of its payer, in one line that counts the companies to call; the plan and the overview of each of them
     const p = add(e, 'ผู้จ่าย'), [a, b, c] = ['ร่วม ก', 'ร่วม ข', 'ร่วม ค'].map((x) => add(e, x));
     join(e, p, [a, b, c]);
     step(e, c, 'CLOSED DEAL', '2026-12-01', 'NO');
@@ -161,7 +161,7 @@ describe('the same customers on every page', () => {
     expect(waitRows(S, waitDeals(S, T), T).filter((r) => r.day && r.day <= T).flatMap((r) => r.deals.map((d) => d.id)).sort()).toEqual(due);
     const bell = bellItems({ S, tasks: [], owners: {}, coName: () => '', me: '', caps: null, live: null, checks: {}, cfg: NOTIFY_CFG0, scope: 'team', today: T }).groups.find((g) => g.kind === 'recon')!;
     expect(bell.rows.filter((r) => r.count).flatMap((r) => companies(r.go.deal!)).sort()).toEqual(due);
-    expect(bell.n).toBe(4);
+    expect([bell.n, bell.rows.filter((r) => r.count).length]).toEqual([due.length, due.length - 1]);
     const plan = planRows({ company: () => undefined, watch: [], tasks: [], owners: {}, stages: {}, sales: S, year: YEAR, today: T });
     expect(plan.filter((r) => r.due).flatMap((r) => r.jobs.map((j) => j.deal.id)).sort()).toEqual(due);
     // (these two are of the year picked: last year's job is on the list of its own year)

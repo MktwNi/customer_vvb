@@ -89,6 +89,18 @@ describe('a joint quotation that is closed and kept (one day, on its payer\'s ro
     expect(dueN(due, waitDeals(due, T), T)).toBe(2);
     expect(see(rowsOf(kept('')))).toBe('w');
   });
+  it('a hundred of them: who is in which is read a few times in all, never once more for each company', () => {
+    const jobs: Record<string, Job> = {}, joint: Record<string, string[]> = {};
+    for (let h = 0; h < 100; h++) {
+      joint['h' + h] = [0, 1, 2, 3, 4].map((i) => `m${h}x${i}`);
+      ['h' + h, ...joint['h' + h]].forEach((id) => (jobs[id] = { p: shut, steps: YES, ...(id === 'h' + h && { kept: '2027-01-03' }) }));
+    }
+    const s = state(jobs, joint);
+    let reads = 0;
+    s.jqm = new Proxy(s.jqm!, { ownKeys: (t) => (reads++, Reflect.ownKeys(t)) });
+    expect(rowsN(rowsOf(s))).toBe(500);
+    expect(reads).toBeLessThan(10);
+  });
 });
 
 describe('the wave: what is due, a year of months, what is after them, and those without a day', () => {

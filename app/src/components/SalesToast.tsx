@@ -83,9 +83,13 @@ export function useSalesActs() {
     set({ slConfirm: id, slPrompt: null, slToast: null });
   };
   /** Move the job to the ปิดงาน tab; `keep`: the day to be reminded of its next one ('' none). Nothing is written over what
-   *  somebody has done with it while the question was open. */
+   *  somebody has done with it while the question was open: put into a joint quotation, it closes with all of it (`close`). */
   const closeNow = (id: string, keep = '') => {
-    const d = e.sales.deals[id], was = d?.jobStatus;
+    const d = e.sales.deals[id], was = d?.jobStatus, hid = was === 'open' ? jointCloseOf(e.sales, d) : '';
+    if (hid) {
+      set({ slConfirm: null, slPrompt: null, jqDlg: { k: 'close', hid } });
+      return say(`ยังไม่ได้ปิดงาน | ${jobName(d)} อยู่ในใบเสนอราคาร่วมแล้ว ซึ่งปิดพร้อมกันทั้งใบ`, { ms: 9000 });
+    }
     if (was === 'open' && e.canDeal('edit.deal', d)) e.updateDeal(id, keep ? { jobStatus: 'closed', recontact: keep } : { jobStatus: 'closed' });
     if (was !== 'open' || e.sales.deals[id].jobStatus !== 'closed') {
       set({ slConfirm: null, slPrompt: null });

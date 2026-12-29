@@ -254,6 +254,24 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     expect([keptDeals(A), keptDeals(B)]).toEqual([[], []]);
   });
 
+  it('a contact linked from ผู้ติดต่อ goes along, on every browser; the old job keeps it', async () => {
+    const L = await lead();
+    const A = await member(L, 'aem', 'เอ', 'sales');
+    const [c1] = companies(L);
+    const pid = A.e.addPerson({ name: 'คุณมาลี', gid: c1.id, pos: 'ผู้จัดการ', phone: '081-333-4444' });
+    A.e.addPerson({ name: 'คุณอีกคน', gid: c1.id });
+    const old = A.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO', service: ['CFO'], resp: 'เอ' });
+    expect(A.e.linkPerson(old.id, pid)).toBe(true);
+    A.e.updateDeal(old.id, { jobStatus: 'closed', recontact: '2027-10-22' });
+    const n = A.e.newCycle(old.id, '2570')!;
+    await settle(A, L);
+    for (const t of [A, L]) {
+      expect(t.e.dealPeople(n.id).map((p) => p.id)).toEqual([pid]);
+      expect(t.e.dealContact(t.e.sales.deals[n.id])).toMatchObject({ name: 'คุณมาลี', phone: '081-333-4444' });
+      expect(t.e.dealPeople(old.id).map((p) => p.id)).toEqual([pid]);
+    }
+  });
+
   it('refused, with nothing written: an open job, a year that is not later or not one', async () => {
     const L = await lead();
     const [c1, c2] = companies(L);
@@ -285,6 +303,9 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     L.e.addDeal({ gid: c1.id, year: '2572', section: 'TGO', service: ['CFO'] });
     expect(L.e.newCycle(old.id, '2572')).toBeNull();
     expect(Object.values(L.e.sales.deals).filter((x) => x.year === '2572')).toHaveLength(1);
+    // typed by name, with no link to the registry, it is that company's still
+    L.e.addDeal({ client: c1.name, gid: null, year: '2573', section: 'TGO', service: ['CFO'] });
+    expect(L.e.cycleTaken(L.e.sales.deals[old.id], '2573')).toBe('บริษัทนี้มีงานปี 2573 แล้ว');
   });
 
   it('a viewer cannot start a new cycle: nothing changes here and nothing is sent', async () => {

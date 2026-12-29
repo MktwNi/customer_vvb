@@ -13,7 +13,7 @@ import {
 import { isQtVersion, qtVersions, qtView } from './quotes';
 import { ownersShort } from './owners';
 import { shortName } from './salesUi';
-import { jobCoKey, maySame } from './jobs';
+import { sameCo, surelyOther } from './jobs';
 import { cycleIdOf, recontactOf } from './recontact';
 
 /** A company to put in a joint quotation: an existing row (`deal`, reused), or a new row for a registry
@@ -35,15 +35,19 @@ export interface JointNew {
 /** The note a joint quotation writes at a member's empty QUOTATION stage; recognised by its exact text
  *  (taken back when the member leaves, or the joint quotation is cancelled). */
 export const jointNote = (docNo: string) => `ใบเสนอราคาร่วม${docNo ? ' ' + docNo : ''}`;
-/** A QUOTATION note a joint quotation wrote (with any quotation number: the quotation may have been revised
- *  since); a note anyone typed is never one. */
-export const isJointNote = (n: string) => /^ใบเสนอราคาร่วม(?: \S+)?$/.test(n.trim());
-
+/** A QUOTATION note a joint quotation wrote at a company, by its words alone: with any quotation number (the quotation may have
+ *  been revised since), or none. What follows must read as a number, a digit in it and no Thai letters: a note somebody typed
+ *  ("ใบเสนอราคาร่วม ร่าง") is theirs. */
+export const isJointNote = (n: string) => /^ใบเสนอราคาร่วม(?: (?=\S*[0-9\u0e50-\u0e59])[^\s\u0e01-\u0e4e]+)?$/.test(n.trim());
 /** The number in a note a joint quotation wrote ("ใบเสนอราคาร่วม QT-2569-052" → "QT-2569-052"); '' for any other. */
 export const noteNo = (n: string) => /^ใบเสนอราคาร่วม (\S+)$/.exec(n.trim())?.[1] || '';
 /** The joint quotation's number: the quotation in use (else the newest version); before its file is attached,
  *  the number typed when it was made (its header's QUOTATION note, engine.createJoint); '' without either. */
 export const jointNo = (s: SalesState, g: JointGroup) => qtView(s, g.head).head?.doc.docNo || noteNo(stepOf(s, g.head.id, QUOTE_STAGE).n);
+/** Is `n` the note joint quotation `g` writes at QUOTATION: as isJointNote knows it, or with a number of its own, whatever that
+ *  looks like: the one it has now, or an earlier version's ("QT-2569-052 R1"). */
+export const wroteNote = (s: SalesState, g: JointGroup, n: string) =>
+  isJointNote(n) || [jointNo(s, g), ...qtVersions(s, g.head).map((x) => x.docNo)].some((no) => n.trim() === jointNote(no));
 /** A short name for the job: "CFP มหาวิทยาลัย…พระนครเหนือ (มจพ)" → "CFP มจพ" (the payer's long name gives way
  *  to the abbreviation in brackets; every other word of the title stays: "CFP 4 บริษัท (มจพ)" → "CFP 4 บริษัท
  *  มจพ"); a title without brackets as it is; none: the payer's short name. */
@@ -409,46 +413,57 @@ export function closeSummary(s: SalesState, g: JointGroup, today: string) {
   return { rows, total: m.forecast, pay, fill: f.r, worked, n: g.members.filter((x) => x.deal.jobStatus === 'open').length + (g.head.jobStatus === 'open' ? 1 : 0), open: g.members.filter((x) => x.deal.jobStatus === 'open').length };
 }
 
+/**
+ * Did company `d` withdraw from joint quotation `g`: it said NO by itself while the quotation went on. Nobody withdrew from a
+ * quotation lost as a whole: the payer said no (then a NO may only be the payer's, recorded at the closing, jointFill), or
+ * every company did and the payer has said nothing. (Its money goes by jointParts, which asks the companies alone.)
+ */
+export function withdrew(s: SalesState, g: JointGroup, d: Deal): boolean {
+  const r = dealResult(s, g.head);
+  return dealResult(s, d) === 'NO' && r !== 'NO' && (r === 'YES' || g.members.some((x) => dealResult(s, x.deal) !== 'NO'));
+}
 /** The day a closed job is to be asked again on: its own (lib/recontact.ts recontactOf), or, of a company that stayed in a joint
  *  quotation, its payer's, which is for all of them. '' for none. */
 export function againDay(s: SalesState, d: Deal): string {
-  const p = payerDeal(s, d), day = d.jobStatus === 'closed' ? recontactOf(s, p) : '';
-  return day && p !== d && shareOf(s, d)?.out ? '' : day;
+  const p = payerDeal(s, d), day = d.jobStatus === 'closed' ? recontactOf(s, p) : '', g = day && p !== d ? jointOf(s, d) : null;
+  return g && withdrew(s, g, d) ? '' : day;
 }
 
 /** A company of a joint quotation's next round (jointCycle): its row until now, the row of the new year it goes on (null: a
- *  new one), and its part in % (null: nobody had typed one, an equal split again). */
+ *  new one), and its part in % (null: nobody who goes had typed one, an equal split again). */
 export interface CycleCo { from: Deal; row: Deal | null; pct: number | null }
 export interface JointCycle { go: CycleCo[]; out: Deal[]; own: Deal[] }
 /**
  * The next round of joint quotation `g` in `year` (เปิดรอบใหม่, engine newCycle): the companies that go along, in their order;
- * `out`: those that had withdrawn, and stay behind; `own`: those left out for a job of that year that may be this very work
- * (lib/jobs.ts maySame) and stands by itself: it has a quotation, money or a plan of its own, is closed, is in another joint
- * quotation, or is not this account's to change (`may`). A row with none of that is the one its company goes on. Parts
- * somebody typed go along as the % they were, of those who go (the baht were the old quotation's), and make 100.
+ * `out`: those that had withdrawn, and stay behind; `own`: those left out for a row of that year that may be this very work
+ * (of the company, linked or by its name, lib/jobs.ts sameCo; not surely another service, surelyOther) and stands by itself:
+ * it has a quotation, money or a plan of its own, is closed, is in another joint quotation, or is not this account's to
+ * change (`may`). A row with none of that is the one its company goes on; the row an earlier try of this round made
+ * (cycleIdOf) before any other, and for no other company. Parts somebody typed go along as the % they were, of those who go
+ * (the baht were the old quotation's), and make 100.
  */
 export function jointCycle(s: SalesState, g: JointGroup, year: string, o: { canon?: (gid: number) => number; may?: (d: Deal) => boolean } = {}): JointCycle {
   return withActIndex(s, () => {
-    const mine = new Set(g.members.map((x) => x.deal)), used = new Set<Deal>();
+    const mine = new Set(g.members.map((x) => x.deal)), made = new Set(g.members.map((x) => cycleIdOf(x.deal.id, year))), used = new Set<Deal>();
     const rows = Object.values(s.deals).filter((d) => d.year === year && !mine.has(d) && jointRole(s, d) !== 'header');
-    const go: (CycleCo & { w: number })[] = [], out: Deal[] = [], own: Deal[] = [], parts = jointParts(s, g), gone = memberShares(s, g);
-    g.members.forEach(({ deal: from }, i) => {
-      if (gone[i].out) return void out.push(from);
-      const id = cycleIdOf(from.id, year), k = jobCoKey(from, o.canon), svc = jobServices(s, from);
-      const there = rows.filter((d) => !used.has(d) && (d.id === id || (!!k && jobCoKey(d, o.canon) === k && maySame(svc, jobServices(s, d)))));
-      const row = there.find((d) => rowFate(s, d, '', o.may) === 'reuse') || null;
-      if (!row && there.length) return void own.push(from);
+    const [out, stay] = [true, false].map((x) => g.members.filter((m) => withdrew(s, g, m.deal) === x));
+    const go: (CycleCo & { m: JointMember; w: number })[] = [], own: Deal[] = [], w = jointWeights(stay.map((x) => x.m), jointBase(s, g));
+    stay.forEach(({ deal: from, m }, i) => {
+      const id = cycleIdOf(from.id, year), svc = jobServices(s, from);
+      const there = rows.filter((d) => d.id === id || (!made.has(d.id) && !used.has(d) && sameCo(from, d, o.canon) && !surelyOther(svc, jobServices(s, d))));
+      if (there.some((d) => rowFate(s, d, '', o.may) !== 'reuse')) return void own.push(from);
+      const row = there.find((d) => d.id === id) || there[0] || null;
       if (row) used.add(row);
-      go.push({ from, row, pct: null, w: parts[i] });
+      go.push({ from, row, pct: null, m, w: w[i] });
     });
-    if (g.members.some((x) => x.m.share != null || x.m.pct != null)) {
+    if (go.some((x) => x.m.share != null || x.m.pct != null)) {
       const sum = go.reduce((a, x) => a + x.w, 0);
       go.forEach((x) => (x.pct = sum ? Math.round((x.w / sum) * 1e4) / 100 : null));
-      const most = go.reduce<CycleCo | null>((m, x) => (!m || (x.pct || 0) > (m.pct || 0) ? x : m), null);
+      const most = go.reduce<CycleCo | null>((a, x) => (!a || (x.pct || 0) > (a.pct || 0) ? x : a), null);
       // (what the rounding leaves over goes to the largest)
       if (sum && most) most.pct = Math.round((most.pct! + 100 - go.reduce((a, x) => a + x.pct!, 0)) * 100) / 100;
     }
-    return { go: go.map(({ w: _w, ...x }) => x), out, own };
+    return { go: go.map(({ from, row, pct }) => ({ from, row, pct })), out: out.map((x) => x.deal), own };
   });
 }
 

@@ -25,12 +25,12 @@ export function KeptDate({ d }: { d: Deal }) {
     else acts.unsaved();
   };
   return (
-    <div className="kept-date">
+    <div className="kept-date" tabIndex={-1}>
       <span>{AGAIN_WORD}</span>
       <DateField
         value={d.recontact || ''}
         label={AGAIN_DAY}
-        placeholder="ยังไม่ได้ตั้งวันเตือน"
+        placeholder="เลือกวัน"
         min={today}
         onChange={(v) => {
           if (!v) return;
@@ -39,7 +39,8 @@ export function KeptDate({ d }: { d: Deal }) {
           if (!m && v !== d.recontact) save(v);
         }}
       />
-      <button type="button" className="quiet xs" disabled={!d.recontact} onClick={() => (setErr(''), save(''))}>ไม่ต้องเตือน</button>
+      {/* it goes with the day it takes away: the focus stays in this row */}
+      {d.recontact && <button type="button" className="quiet xs" onClick={(ev) => (ev.currentTarget.parentElement?.focus(), setErr(''), save(''))}>ไม่ต้องเตือน</button>}
       {err && <small role="alert" className="t-warn">{err}</small>}
     </div>
   );

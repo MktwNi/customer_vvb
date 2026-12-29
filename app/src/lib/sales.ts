@@ -559,7 +559,7 @@ const actOrder = (a: DealAct, b: DealAct) => b.d.localeCompare(a.d) || (b.at || 
 /** While a pass over many deals runs (withActIndex): the contact records and documents by deal, the stages each
  *  payment plan has a line for, each company's joint quotation (jointHeadOf), and each deal's steps once worked out
  *  (dealSteps, by deal and day); null otherwise. */
-let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; heads: Map<string, string>; steps: Map<string, DealSteps> } | null = null;
+let ix: { s: SalesState; acts: Map<string, DealAct[]>; docs: Map<string, DealDoc[]>; pays: Map<string, string[]>; heads: Map<string, string>; mems: Map<string, JointMem[]>; steps: Map<string, DealSteps> } | null = null;
 /** A deal's contacts beyond the stages, newest first (by date, then when they were written). One scan of
  *  every record per call, unless a pass over many deals has indexed them (withActIndex). */
 export const actsOf = (s: SalesState, id: string): DealAct[] =>
@@ -589,7 +589,7 @@ export function withActIndex<T>(s: SalesState, fn: () => T): T {
     else pays.set(id, [k.slice(i + 1)]);
   }
   const was = ix;
-  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, heads: jointHeads(s), steps: new Map() };
+  ix = { s, acts: group(Object.values(s.acts || {}), actOrder), docs: group(Object.values(s.docs), atOrder), pays, heads: jointHeads(s), mems: jointMems(s), steps: new Map() };
   try {
     return fn();
   } finally {
@@ -2191,6 +2191,19 @@ function jointHeads(s: SalesState, only = ''): Map<string, string> {
   }
   return heads;
 }
+/** Each joint quotation's memberships as they stand, the company's deal and its part, by the header's id; of the header
+ *  `only`, when one is asked for. (jointOf says which of them count.) */
+type JointMem = [id: string, m: JointMember];
+function jointMems(s: SalesState, only = ''): Map<string, JointMem[]> {
+  const mems = new Map<string, JointMem[]>();
+  for (const [k, m] of Object.entries(s.jqm || {})) {
+    const i = k.indexOf('/'), h = k.slice(0, i), l = mems.get(h);
+    if (only && h !== only) continue;
+    if (l) l.push([k.slice(i + 1), m]);
+    else mems.set(h, [[k.slice(i + 1), m]]);
+  }
+  return mems;
+}
 /** header with `jqt/<id>`; member with a membership whose header deal exists (as the team script's
  *  jointRole_ reads it); else plain. */
 export function jointRole(s: SalesState, d: Pick<Deal, 'id'>): JointRole {
@@ -2206,10 +2219,8 @@ export function jointOf(s: SalesState, d: Pick<Deal, 'id'>): JointGroup | null {
   const head = hid ? s.deals[hid] : undefined;
   if (!head) return null;
   const qt = s.jqt?.[hid] || { title: '', at: '', by: '' };
-  const pre = hid + '/';
-  const members = Object.entries(s.jqm || {})
-    .filter(([k]) => k.startsWith(pre))
-    .map(([k, m]) => ({ deal: s.deals[k.slice(pre.length)], m }))
+  const members = ((ix && ix.s === s ? ix.mems : jointMems(s, hid)).get(hid) || [])
+    .map(([id, m]) => ({ deal: s.deals[id], m }))
     .filter((x) => !!x.deal && !s.jqt?.[x.deal.id] && jointHeadOf(s, x.deal.id) === hid)
     .sort((a, b) => (a.m.at || '').localeCompare(b.m.at || '') || a.deal.client.localeCompare(b.deal.client, 'th'));
   return { head, qt, members };

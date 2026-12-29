@@ -153,12 +153,12 @@ describe('the new job\'s id: one per old job and year, the same on every browser
     expect(isCycleJob({ id: 'job-2', year: '2570', from: 'job-1' })).toBe(false);
   });
 
-  it('one stays in its year, and says how to undo one started in the wrong year: the job deleted, or the joint quotation cancelled and its companies\' rows deleted', () => {
+  it('one stays in its year, and says how to undo one started in the wrong year: the job deleted, or the joint quotation cancelled and the rows made with it deleted, not one that was there before', () => {
     const s = emptySales(), cy = (from: string) => ({ id: cycleIdOf(from, '2570'), year: '2570', from });
     const one = deal(s, cy('a').id, cy('a')), head = deal(s, cy('b').id, cy('b')), co = deal(s, cy('c').id, cy('c'));
     joint(s, head.id, [co.id]);
     expect(cycleStuck(s, one)).toBe('งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบลบงานนี้ แล้วเปิดรอบใหม่ในปีที่ถูกต้อง');
-    for (const d of [head, co]) expect(cycleStuck(s, d)).toBe('งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบยกเลิกใบเสนอราคาร่วมนี้และลบแถวของแต่ละบริษัท แล้วเปิดรอบใหม่ในปีที่ถูกต้อง');
+    for (const d of [head, co]) expect(cycleStuck(s, d)).toBe('งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบยกเลิกใบเสนอราคาร่วมนี้ และลบเฉพาะแถวที่สร้างพร้อมใบนี้ แล้วเปิดรอบใหม่ในปีที่ถูกต้อง');
     expect(cycleStuck(s, deal(s, 'plain'))).toBe('');
   });
 });

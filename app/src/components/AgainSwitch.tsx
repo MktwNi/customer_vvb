@@ -6,10 +6,11 @@ import { DateField } from './ui';
 /**
  * What closing a won job asks besides (CloseJob.tsx; a joint quotation's in JointQt.tsx JointClose): to be reminded of its next
  * round (lib/recontact.ts), a year on unless another day is picked. `ask`: there is something to ask it of. `has`: what next
- * year has of it already, in words (engine cycleTaken): nothing to be reminded of then, unless the person says so.
+ * year has of it already, in words (engine cycleTaken): nothing to be reminded of then, unless the person says so. Until the
+ * person switches it, it goes by what next year has now, also when the team's work changes that meanwhile.
  */
 export function useAgain(ask: boolean, has: string, today: string) {
-  const [on, setOn] = useState(!has), [date, setDate] = useState(() => yearLater(today));
+  const [own, setOn] = useState<boolean | null>(null), on = own ?? !has, [date, setDate] = useState(() => yearLater(today));
   return { ask, has, today, on, setOn, date, setDate, /** the day to keep ('' none) */ day: ask && on ? date : '', err: ask && on ? recontactErr(date, today) : '' };
 }
 

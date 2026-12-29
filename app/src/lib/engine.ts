@@ -56,7 +56,7 @@ import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type JointRole, type WorkOpts, type WorkTally } from './sales';
 import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, withMain, type NoAcct, type People } from './owners';
-import { againDay, canMergeFrom, closedCsvRows, csvRows, isJointNote, jointCycle, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type CsvRow, type JointCycle, type JointNew, type JointPick } from './joint';
+import { againDay, canMergeFrom, closedCsvRows, csvRows, jointCycle, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, withdrew, wroteNote, type ClosedCsvRow, type CsvRow, type JointCycle, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
   type MailPerson, type MyNotify, type NotifyCfg, type NotifyLive, type NotifyStatus, type QtCheck, type QtCheckView, type QtSent, type QtSentCtx, type Scope,
@@ -69,7 +69,7 @@ import { UNDO_SEND_MS, dealSig, taskDates } from './bulk';
 // บริษัทที่ติดตาม: a follow on any id of a company is the company's
 import { followIdsOf } from './follow';
 // several jobs of one company in a year, told apart by their services
-import { clashSvc, companyCount, jobCoKey, maySame, sendState, svcClean, svcText } from './jobs';
+import { clashSvc, companyCount, maySame, sameCo, sendState, svcClean, svcText } from './jobs';
 // jobs from a file: the old Sales Tracker's, or the form
 import { fillOf, importView, keptOf, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
 import { openTrackerFile, readTracker, type TrackerFile, type Undated } from './trackerFile';
@@ -159,6 +159,9 @@ export interface ImportResult { deals: number; skipped: number; gone: number; li
 export interface ImportUndone { deals: number; filled: number; kept: number }
 /** The installments an import gave a job already here, and its steps before and after (undoImport). */
 interface ImportFill { id: string; pays: JobRecords['pays']; steps: Record<string, [DealStep, DealStep]> }
+/** What closing a joint quotation recorded for its companies (fillJoint): each one's result until then (`prev`, null = none),
+ *  the one written (`v`), and its company's move in แผนติดต่อ that came with it (`stages`). */
+interface JointFilled { prev: Record<string, DealStep | null>; v: DealStep; stages: Record<string, StUndo['stage']> }
 
 /** An expense's bill kept in this browser (GccEngine.billKey). */
 interface BillBlob { name: string; mime: string; data: ArrayBuffer; by: string; fid?: string }
@@ -4146,11 +4149,12 @@ export class GccEngine {
   }
   /**
    * เปิดรอบใหม่ (lib/recontact.ts): a new job of a closed job's company, for `year` (a later one): the
-   * company, its contact, who looks after it, the section, sources and services are copied, nothing of the work.
+   * company, its contacts, who looks after it, the section, sources and services are copied, nothing of the work.
    * The old job is not changed beyond its history line and the day it was kept until (`recontact`): this is what that day
    * was for, so it leaves the tab Waiting. `met`: the contact it came of, made today, saved with it on the old job.
    * A joint quotation's (`id` its payer's row) is a joint quotation again, of the same name, with the companies still in it
-   * (lib/joint.ts jointCycle), each on a new row or on the one it has in that year: all of it in one push.
+   * (lib/joint.ts jointCycle), each on a new row or on the one it has in that year: one batch here, however many rounds
+   * of the sync it takes.
    * Refused (null, and nothing is written) for an account that may not edit the job (edit.deal on its own work, as
    * closing it: said), for a year already taken (cycleYearBlock: said) or a joint quotation it may not make (cycleDeny:
    * said), and, as no screen offers them, for a job still open, a company of a joint quotation, or a year that is not
@@ -4172,7 +4176,11 @@ export class GccEngine {
     const g = this.jointHeaded(old), go = g ? this.jointNext(g, year).go : [], logs = cycleLogs(old.year, year);
     // the new job, its marks and the history lines have the same ids on every browser (lib/recontact.ts): browsers that
     // start the same cycle before they sync write the same records, create-only, so it is one job and each line once
-    const add = (d: Deal) => this.addDeal({ ...cycleFields(d, year) }, logs.next, { fixed: { id: cycleIdOf(d.id, year), log: cycleLogIdOf(d.id, year, 'next') } });
+    const add = (d: Deal) => {
+      const n = this.addDeal({ ...cycleFields(d, year) }, logs.next, { fixed: { id: cycleIdOf(d.id, year), log: cycleLogIdOf(d.id, year, 'next') } });
+      this.carryContacts(d.id, n);
+      return n;
+    };
     return this.bulk(() => {
       if (met) this.addAct(id, met);
       const n = add(old);
@@ -4185,7 +4193,10 @@ export class GccEngine {
           const row = x.row || add(x.from), m = { share: null, pct: x.pct, at: new Date(t0 + i).toISOString(), by };
           J[`${n.id}/${row.id}`] = m;
           this.op(keyOf.jqm(n.id, row.id), { ...m }, once);
-          if (x.row) this.salesLog(row, 'เข้าร่วมใบเสนอราคาร่วม', [g.qt.title, logs.next].join(SAVED_SEP), cycleLogIdOf(x.from.id, year, 'next'));
+          if (!x.row) return;
+          // (a row that is there already keeps the contact it has, linked or typed)
+          if (!this.dealPeople(row.id).length && !typedAny(row, row.gid != null ? this.company(row.gid) : undefined)) this.carryContacts(x.from.id, row);
+          this.salesLog(row, 'เข้าร่วมใบเสนอราคาร่วม', [g.qt.title, logs.next].join(SAVED_SEP), cycleLogIdOf(x.from.id, year, 'next'));
         });
       }
       this.salesLog(old, logs.old, g ? `${go.length} บริษัท` : '', cycleLogIdOf(old.id, year, 'old'));
@@ -4202,20 +4213,20 @@ export class GccEngine {
   }
   /**
    * What `year` already has, so that a new cycle of `old` may not start in it ('' when it may), in a few words. A job of
-   * one company: a job of that company that may be the same (lib/jobs.ts maySame: a service in common, or neither names
-   * one); a joint quotation's header is not a job of the company, and a placeholder name is no company (jobCoKey ''). A
-   * joint quotation: another one of the same payer that may be the same work, with one of its companies; or every company
-   * has a job of its own.
+   * one company: a job of that company (linked, or by its name: lib/jobs.ts sameCo) that may be the same (maySame: a
+   * service in common, or neither names one); a joint quotation's header is not a job of the company. A joint quotation:
+   * another one of the same payer that may be the same work, with one of its companies; or every company has a job of its
+   * own.
    */
   cycleTaken(old: Deal, year: string): string {
-    const S = this.sales, canon = (g: number) => this.canonical(g), k = jobCoKey(old, canon), g = this.jointHeaded(old);
+    const S = this.sales, canon = (g: number) => this.canonical(g), g = this.jointHeaded(old);
     // the job this cycle would make is already here (a cycle of this job for the year, whatever its services are now)
     const made = !!S.deals[cycleIdOf(old.id, year)], svc = jobServices(S, old);
     const same = (role: (r: JointRole) => boolean) =>
-      made || !k ? [] : Object.values(S.deals).filter((d) => d.id !== old.id && d.year === year && role(jointRole(S, d)) && jobCoKey(d, canon) === k && maySame(svc, jobServices(S, d)));
+      made ? [] : Object.values(S.deals).filter((d) => d.id !== old.id && d.year === year && role(jointRole(S, d)) && sameCo(old, d, canon) && maySame(svc, jobServices(S, d)));
     if (!g) return made || same((r) => r !== 'header').length ? `บริษัทนี้มีงานปี ${year} แล้ว` : '';
-    const cos = new Set(g.members.map((x) => jobCoKey(x.deal, canon)).filter(Boolean));
-    if (made || same((r) => r === 'header').some((h) => jointOf(S, h)?.members.some((x) => cos.has(jobCoKey(x.deal, canon))))) return `มีใบเสนอราคาร่วมปี ${year} แล้ว`;
+    const shared = (h: Deal) => jointOf(S, h)?.members.some((x) => g.members.some((m) => sameCo(m.deal, x.deal, canon)));
+    if (made || same((r) => r === 'header').some(shared)) return `มีใบเสนอราคาร่วมปี ${year} แล้ว`;
     const c = this.jointNext(g, year);
     return c.go.length ? '' : c.own.length ? `ทุกบริษัทมีงานปี ${year} แล้ว` : 'ใบนี้ไม่มีบริษัทที่จะไปต่อ';
   }
@@ -4267,7 +4278,7 @@ export class GccEngine {
     // a result recorded: the company's stage in แผนติดต่อ follows it (lib/wonDocs.ts)
     if (stage === DEAL_STAGE && (n === 'YES' || n === 'NO') && cur.n !== n) this.resultStage(d, n);
     if (stage === QUOTE_STAGE && date > cur.d && date <= todayISO()) this.endTalking(id, date);
-    if (stage === QUOTE_STAGE && this.sales.jqt?.[id]) this.quoteJoint(id);
+    if (stage === QUOTE_STAGE && this.sales.jqt?.[id]) this.quoteJoint(id, cur);
     let filled = 0;
     if (!auto && stage === DEAL_STAGE && d.jobStatus === 'closed' && this.sales.jqt?.[id]) {
       const g = jointOf(this.sales, d);
@@ -4299,15 +4310,27 @@ export class GccEngine {
     this.setStage(gid, now);
     return { gid, was, now };
   }
+  /** Where job `d`'s company stands in แผนติดต่อ, as `write` (a result) moves it, for an undo; undefined when it stays. */
+  private stageMoved(d: Deal, write: () => void): StUndo['stage'] {
+    const gid = d.gid, at = () => (gid == null ? 'none' : this.crm.stages[gid] || 'none'), was = at();
+    write();
+    return gid != null && at() !== was ? { gid, was, now: at() } : undefined;
+  }
+  /** That move taken back, once the result is: unless somebody has set another stage since, or another job of the company
+   *  has been won. */
+  private stageBack(d: Deal, m: StUndo['stage']) {
+    if (m && this.can('edit.cust') && this.crm.stages[m.gid] === m.now && !this.wonElsewhere(d)) this.setStage(m.gid, m.was);
+  }
   /** One step record written whole, or taken away (null): what a status pick writes is one fact, so a teammate's pick
    *  made meanwhile replaces it or is replaced by it, and is never mixed into it (one's day with the other's reason).
    *  `base`: the record as it stands here, for a write that is only meant for that (an undo): what a teammate has made of
    *  it since stays, also when it is not seen here yet (SyncOp.base). */
   private putStep(id: string, k: string, v: DealStep | null, base?: DealStep | null) {
+    const was = stepOf(this.sales, id, k);
     if (v) this.sales.steps[`${id}/${k}`] = { ...v };
     else delete this.sales.steps[`${id}/${k}`];
     this.op(keyOf.dstep(id, k), v ? { ...v } : undefined, v ? { base, f: ['d', 'n'] } : { base });
-    if (k === QUOTE_STAGE && this.sales.jqt?.[id]) this.quoteJoint(id);
+    if (k === QUOTE_STAGE && this.sales.jqt?.[id]) this.quoteJoint(id, was);
   }
   /** "Back to talking" is over once a quotation goes out again, on `day`. One sent on a later day says so by its date
    *  (custStatus); one sent on the very day the mark was made has only this to say it. (An earlier day is the old
@@ -4358,11 +4381,9 @@ export class GccEngine {
   pickResult(id: string, to: 'won' | 'lost'): StUndo | null {
     const S = this.sales, today = todayISO(), d = this.pickable(id), from = d && custStatus(S, d, today);
     if (!d || !from || from === to) return null;
-    const gid = d.gid, stage = () => (gid == null ? 'none' : this.crm.stages[gid] || 'none');
-    const was = this.stepAt(id, DEAL_STAGE), at = stage();
-    this.setStep(id, DEAL_STAGE, { d: today, n: to === 'won' ? 'YES' : 'NO' });
+    const was = this.stepAt(id, DEAL_STAGE), stage = this.stageMoved(d, () => this.setStep(id, DEAL_STAGE, { d: today, n: to === 'won' ? 'YES' : 'NO' }));
     const u = this.pickUndo(id, from, to, [{ k: DEAL_STAGE, was, now: this.stepAt(id, DEAL_STAGE) }]);
-    if (gid != null && stage() !== at) u.stage = { gid, was: at, now: stage() };
+    if (stage) u.stage = stage;
     return u;
   }
   /** Take a status pick back (its message's "เลิกทำ"): every record as it was before, unless somebody has changed one of
@@ -4377,7 +4398,7 @@ export class GccEngine {
     }
     this.batchOps(() => {
       u.rec.forEach((r) => sameStep(r.was, r.now) || this.putStep(u.id, r.k, r.was, r.now));
-      if (u.stage && this.can('edit.cust') && this.crm.stages[u.stage.gid] === u.stage.now && !this.wonElsewhere(d)) this.setStage(u.stage.gid, u.stage.was);
+      this.stageBack(d, u.stage);
       // (as it reads now: a contact noted since has them talked to, whatever they were before)
       this.salesLog(d, 'เปลี่ยนสถานะ', ['เลิกทำ', 'กลับเป็น ' + ST_WORD[custStatus(S, d, today)]].join(SAVED_SEP));
     });
@@ -5066,11 +5087,12 @@ export class GccEngine {
     return '';
   }
   /** Members join header `h` (a pick's row, or a new row when it has a job of its own, or is not in the
-   *  table): a membership each, in the order picked; an empty QUOTATION stage noted, but for a joint quotation
-   *  that has not gone out yet (`sent` false: a new round's), whose companies are noted when it does (quoteJoint). */
+   *  table): a membership each, in the order picked; an empty QUOTATION stage noted, but for a company that has said no
+   *  by itself (lib/joint withdrew), and for a joint quotation that has not gone out yet (`sent` false: a new round's),
+   *  whose companies are noted when it does (quoteJoint). */
   private joinMembers(h: Deal, picks: JointPick[], docNo: string, docDate: string, title: string, sent = true) {
     const S = this.sales, today = todayISO(), t0 = Date.now(), by = this.me();
-    const J = S.jqm || (S.jqm = {});
+    const J = S.jqm || (S.jqm = {}), joined: Deal[] = [];
     picks.forEach((x, i) => {
       let d = x.deal ? S.deals[x.deal] : undefined;
       const fate = d ? this.jointFate(d, h.id) : 'new';
@@ -5092,24 +5114,30 @@ export class GccEngine {
       const m = { share: x.share, pct: x.pct, at: new Date(t0 + i).toISOString(), by };
       J[`${h.id}/${d.id}`] = m;
       this.op(keyOf.jqm(h.id, d.id), { ...m });
-      // QUOTATION is done for every member by the joint quotation (a note of the row's own stays)
-      const st = stepOf(S, d.id, QUOTE_STAGE);
-      if (sent && !st.d && !st.n.trim()) this.setStep(d.id, QUOTE_STAGE, { d: docDate && docDate <= today ? docDate : today, n: jointNote(docNo) }, true, true);
       this.salesLog(d, 'เข้าร่วมใบเสนอราคาร่วม', [title, docNo].filter(Boolean).join(SAVED_SEP));
+      joined.push(d);
+    });
+    // QUOTATION is done for every member by the joint quotation (a note of the row's own stays), once all of them are in it:
+    // it takes them all to say who withdrew
+    const g = sent ? jointOf(S, h) : null;
+    joined.forEach((d) => {
+      const st = stepOf(S, d.id, QUOTE_STAGE);
+      if (g && !st.d && !st.n.trim() && !withdrew(S, g, d)) this.setStep(d.id, QUOTE_STAGE, { d: docDate && docDate <= today ? docDate : today, n: jointNote(docNo) }, true, true);
     });
   }
   /** A company's QUOTATION is the joint quotation's: once that has gone out (the payer's QUOTATION, on a day up to today)
-   *  each company's empty one is noted on that day, as joinMembers notes a company that joins later; taken back (the
-   *  payer's is empty again), those notes go. A person's own words stay, a company that withdrew is left as it is, and a
-   *  day booked ahead has sent nothing. */
-  private quoteJoint(hid: string) {
+   *  each company's empty one is noted on that day, as joinMembers notes a company that joins later, and one noted on the
+   *  payer's day until now (`was`) follows it to another day or number. It has not gone out after all (the payer's is empty
+   *  again, or a day booked ahead): those notes go. A person's own words or day stay, and a company that withdrew is left
+   *  as it is. */
+  private quoteJoint(hid: string, was: DealStep) {
     const S = this.sales, g = jointOf(S, { id: hid }), h = stepOf(S, hid, QUOTE_STAGE), sent = !!h.d && h.d <= todayISO();
-    if (!g || (!sent && (h.d || h.n.trim()))) return;
+    if (!g) return;
     const now = sent ? { d: h.d, n: jointNote(jointNo(S, g)) } : { d: '', n: '' };
     this.bulk(() =>
       g.members.forEach(({ deal: d }) => {
-        const st = stepOf(S, d.id, QUOTE_STAGE);
-        if (sent ? !st.d && !st.n.trim() && dealResult(S, d) !== 'NO' : isJointNote(st.n)) this.setStep(d.id, QUOTE_STAGE, now, true, true);
+        const st = stepOf(S, d.id, QUOTE_STAGE), ours = wroteNote(S, g, st.n);
+        if (sent ? !withdrew(S, g, d) && (ours ? st.d === was.d : !st.d && !st.n.trim()) : ours) this.setStep(d.id, QUOTE_STAGE, now, true, true);
       }),
     );
   }
@@ -5225,7 +5253,7 @@ export class GccEngine {
       this.op('jqm/' + k);
     }
     const st = stepOf(S, d.id, QUOTE_STAGE);
-    if (isJointNote(st.n)) this.setStep(d.id, QUOTE_STAGE, { d: '', n: '' }, true, true);
+    if (wroteNote(S, g, st.n)) this.setStep(d.id, QUOTE_STAGE, { d: '', n: '' }, true, true);
     this.salesLog(d, 'ออกจากใบเสนอราคาร่วม', g.qt.title);
   }
   /** The joint quotation's name (jqt.title), field by field. */
@@ -5244,44 +5272,45 @@ export class GccEngine {
   /**
    * Why this account may not close (`how` 'close') or reopen joint quotation `hid` ('' = it may): it closes
    * and reopens as one, so every row it would change (the header and companies to move, the companies whose
-   * result closing records) must be one this account may edit; else the group would be left split. Names
-   * the row and its owner, as jointYearBlock does.
+   * result closing records) must be one this account may edit; else the group would be left split.
    */
   jointCloseBlock(hid: string, how: 'close' | 'reopen' = 'close'): string {
     const S = this.sales, g = jointOf(S, { id: hid });
     if (!g) return '';
     const st = how === 'close' ? 'open' : 'closed', fill = how === 'close' ? new Set(jointFill(S, g).ids) : new Set<string>();
-    const rows = [g.head, ...g.members.map((x) => x.deal)].filter((d) => d.jobStatus === st || fill.has(d.id));
-    const x = rows.find((d) => !this.canDeal('edit.deal', d));
+    return this.jointRowsBlock(hid, [g.head, ...g.members.map((x) => x.deal)].filter((d) => d.jobStatus === st || fill.has(d.id)), how);
+  }
+  /** The first of `rows` this account may not edit, as why joint quotation `hid` neither closes nor reopens ('' = it may
+   *  edit them all). Names the row and its owner, as jointYearBlock does. */
+  private jointRowsBlock(hid: string, rows: Deal[], how: 'close' | 'reopen'): string {
+    const x = rows.find((d) => !this.canDeal('edit.deal', d)), verb = how === 'close' ? 'ปิดงาน' : 'เปิดงานอีกครั้ง';
     if (!x) return '';
-    const verb = how === 'close' ? 'ปิดงาน' : 'เปิดงานอีกครั้ง';
     return x.id === hid
       ? `${verb}ไม่ได้: ใบเสนอราคาร่วมนี้เป็นงานของ ${x.resp || 'คนอื่น'} บัญชีของคุณแก้ไขแถวนั้นไม่ได้`
       : `${verb}ไม่ได้: ${x.client} เป็นงานของ ${x.resp || 'คนอื่น'} บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ใบเสนอราคาร่วม${how === 'close' ? 'ปิด' : 'เปิดกลับ'}พร้อมกันทั้งใบ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้า${verb}`;
   }
   /** The last joint quotation this browser closed, for the message's "เลิกทำ" (undoCloseJoint): the rows it
-   *  closed, the day it was kept until, and each company's result before the payer's was recorded for it
-   *  (`prev`, null = none) and what was written (`v`). */
-  private jointUndo: { hid: string; closed: string[]; day: string; prev: Record<string, DealStep | null>; v: DealStep } | null = null;
+   *  closed, the day it was kept until, and what fillJoint did. */
+  private jointUndo: ({ hid: string; closed: string[]; day: string } & JointFilled) | null = null;
   /**
    * The payer's result (YES or NO) recorded for the companies of joint quotation `g` that have none (lib/joint
    * jointFill: a NO stays NO), dated as the payer's (else `today`), quietly. Written as a document's note is
    * (setStep auto): only over what this browser saw, so a result a teammate saved meanwhile wins (rebaseOp).
    * Existing records only (dstep/<member>/CLOSED DEAL, as the panel's YES writes). Returns what each had.
    */
-  private fillJoint(g: JointGroup, today: string): { prev: Record<string, DealStep | null>; v: DealStep } {
-    const S = this.sales, f = jointFill(S, g), v = { d: f.d || today, n: f.r }, prev: Record<string, DealStep | null> = {};
-    if (!f.r) return { prev, v };
+  private fillJoint(g: JointGroup, today: string): JointFilled {
+    const S = this.sales, f = jointFill(S, g), v = { d: f.d || today, n: f.r }, prev: JointFilled['prev'] = {}, stages: JointFilled['stages'] = {};
+    if (!f.r) return { prev, v, stages };
     f.ids.forEach((id) => {
       const d = S.deals[id];
       if (!d || !this.canDeal('edit.deal', d)) return;
       const cur = S.steps[`${id}/${DEAL_STAGE}`];
       prev[id] = cur ? { ...cur } : null;
-      this.setStep(id, DEAL_STAGE, v, true, true);
+      stages[id] = this.stageMoved(d, () => this.setStep(id, DEAL_STAGE, v, true, true));
     });
     const n = Object.keys(prev).length;
     if (n) this.salesLog(g.head, 'บันทึกผล', `${f.r === 'YES' ? 'ได้งาน' : 'ไม่ได้งาน'} ${n} บริษัทตามผู้จ่าย`);
-    return { prev, v };
+    return { prev, v, stages };
   }
   /**
    * "ปิดงานทั้ง N บริษัท": the joint quotation closes as one, in one batch: the companies without a result get
@@ -5313,33 +5342,29 @@ export class GccEngine {
     return closed.length;
   }
   /** "เลิกทำ" right after closing joint quotation `hid` here: the rows that closing moved come back, and each
-   *  company's result is put back as it was, unless it was changed since (by anyone). Somebody has given it another
-   *  day to be reminded on since: it stays closed, said why (teamNote). Without that record (another close since, a
-   *  reload): reopenJoint. Returns how many rows came back. */
+   *  company's result is put back as it was, with its stage in แผนติดต่อ, unless it was changed since (by anyone). All
+   *  of it or nothing, said why (teamNote): somebody has given it another day to be reminded on since, or a row it
+   *  would change is no longer this account's to edit; it can be pressed again then. All of it open again already:
+   *  the results stay, as after reopenJoint. Without that record (another close since, a reload): reopenJoint.
+   *  Returns how many rows came back. */
   undoCloseJoint(hid: string): number {
-    const u = this.jointUndo;
+    const u = this.jointUndo, S = this.sales, h = S.deals[hid];
     if (!u || u.hid !== hid) return this.reopenJoint(hid);
-    this.jointUndo = null;
-    const S = this.sales, h = S.deals[hid];
-    if (h?.jobStatus === 'closed' && recontactOf(S, h) !== u.day) {
-      this.teamNote = 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ';
+    const closed = u.closed.map((id) => S.deals[id]).filter((d) => d?.jobStatus === 'closed');
+    const filled = closed.length ? Object.keys(u.prev).map((id) => S.deals[id]).filter((d) => d && sameStep(stepOf(S, d.id, DEAL_STAGE), u.v)) : [];
+    const why = h?.jobStatus === 'closed' && recontactOf(S, h) !== u.day ? 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ' : this.jointRowsBlock(hid, [...closed, ...filled], 'reopen');
+    if (why) {
+      this.teamNote = why;
       this.emit();
       return 0;
     }
-    let n = 0;
+    this.jointUndo = null;
     this.batchOps(() => {
-      u.closed.forEach((id) => {
-        const d = S.deals[id];
-        if (!d || d.jobStatus !== 'closed' || !this.canDeal('edit.deal', d)) return;
-        this.updateDeal(id, { jobStatus: 'open' });
-        n++;
-      });
-      Object.entries(u.prev).forEach(([id, p]) => {
-        const cur = stepOf(S, id, DEAL_STAGE);
-        if (cur.d === u.v.d && cur.n === u.v.n) this.setStep(id, DEAL_STAGE, p || { d: '', n: '' }, true, true);
-      });
+      closed.forEach((d) => this.updateDeal(d.id, { jobStatus: 'open' }));
+      filled.forEach((d) => this.setStep(d.id, DEAL_STAGE, u.prev[d.id] || { d: '', n: '' }, true, true));
+      filled.forEach((d) => this.stageBack(d, u.stages[d.id]));
     });
-    return n;
+    return closed.length;
   }
   /** Back from ปิดงาน as one: the header and every company of it that is closed (also one closed on another
    *  day, such as alone by an older build), so the group is never left split; the results recorded stay.
@@ -5400,7 +5425,7 @@ export class GccEngine {
     this.batchOps(() => {
       g.members.forEach((x) => {
         const st = stepOf(S, x.deal.id, QUOTE_STAGE);
-        if (isJointNote(st.n)) this.setStep(x.deal.id, QUOTE_STAGE, { d: '', n: '' }, true, true);
+        if (wroteNote(S, g, st.n)) this.setStep(x.deal.id, QUOTE_STAGE, { d: '', n: '' }, true, true);
       });
       this.deleteDealNow(g.head, 'ยกเลิกใบเสนอราคาร่วม');
     });
@@ -5495,7 +5520,8 @@ export class GccEngine {
     // at an installment only a counted payment completes it: a contract filed there is evidence, not money
     const st = stage && (!isPayAt(S, dealId, stage) || countsActual(doc)) ? stepOf(S, dealId, stage) : null;
     // (a joint quotation made without its file noted its QUOTATION for it: the file takes that note over)
-    const noted = !!st?.n.trim() && !(isQtVersion(doc) && isJointNote(st.n) && jointRole(S, d) === 'header');
+    const g = isQtVersion(doc) ? this.jointHeaded(d) : null;
+    const noted = !!st?.n.trim() && !(g && wroteNote(S, g, st.n));
     if (st && !noted) doc.auto = { stage, n: this.autoNote(doc), d: ad };
     // a revised quotation: the versions before it
     const revising = info.revise != null && isQtVersion(doc) && doc.target === 'forecast';
@@ -6863,7 +6889,9 @@ export class GccEngine {
       else if (nxPrev && opt.f) {
         // a person's edit of an import row not shared yet: if the team has that row, their record wins
         // except for the fields edited here (rebaseOp), so the edit isn't lost
+        // (and one made again after the team deleted it stands with what was edited in it here since: SyncOp.revive)
         o.nx = true;
+        if (prev!.revive) o.revive = true;
         o.f = [...new Set([...(mp?.f || []), ...opt.f])]; // and queueOps adds the stored import row's
         const fl = mergeFieldLists(mp, opt.f, opt.fl);
         if (fl) o.fl = fl;

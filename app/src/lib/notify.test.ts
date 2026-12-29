@@ -708,6 +708,16 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     s.jqm = { 'h/m1': { share: null, pct: null, at: '1', by: 'me' }, 'h/m2': { share: null, pct: null, at: '2', by: 'me' } };
     const of = (me: string) => bellItems({ ...x, me, caps: SALES, scope: 'mine' }).groups.find((y) => y.kind === 'recon')?.rows.map((r) => r.key);
     expect([of('หมิว'), of('เอก'), of('โบว์'), of('คนอื่น')]).toEqual([['r:k2', 'w:h'], ['w:h', 'r:k1', 'r:k3'], ['w:h'], undefined]);
+    // counted by its companies, as the tab Waiting, the menu and หน้าแรก count it; the line says how many they are
+    const g = () => bellItems(x).groups.find((y) => y.kind === 'recon')!;
+    expect(g().rows.find((r) => r.key === 'w:h')!.sub).toBe(`งานปี 2569 | 2 บริษัท | Waiting | ติดต่อใหม่ ${dmTh('2026-10-11')} | หมิว`);
+    expect([g().rows.length, g().n, bellItems(x).count]).toEqual([4, 4, 4]);
+    // and among those left out, whether due or of the coming week
+    const wait = (id: string, day: string) => (s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: '' }));
+    for (let i = 0; i < 5; i++) deal(s, 'n' + i, `บริษัท ${i} จำกัด`, 'หมิว'), wait('n' + i, '2026-10-01');
+    expect([g().rows.length, g().n, g().more]).toEqual([5, 9, { due: 4, ahead: 1, day: s.deals.k2.recontact }]);
+    wait('h', '2026-10-16');
+    expect([g().n, g().more]).toEqual([7, { due: 2, ahead: 3, day: s.deals.k2.recontact }]);
   });
   it('one that is closed and kept is one line too, told to whoever looks after it or a company that stayed in it', () => {
     const x = kept(), s = x.S;

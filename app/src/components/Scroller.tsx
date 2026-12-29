@@ -22,7 +22,7 @@ export function barOf(top: number, all: number, seen: number) {
  * draws of it (owed.css .scr): `data-long` with something to scroll to, `data-past` and `data-more` while some of it is above
  * or below; and for a touch screen, whose own bar is there only while a finger moves it, how long that bar is and where.
  * `cls`: of the box, which gives it its place, its colours and its rows; `still`: no line of it is a button, so that the keyboard
- * needs the box itself to scroll it; `pageFirst`: the wheel over it brings all of the box in sight before it moves its rows
+ * needs the box itself to scroll it, by the list's name (the list, where it has a role of its own, keeps it too); `pageFirst`: the wheel over it brings all of the box in sight before it moves its rows
  * (pageTurn).
  */
 export function Scroller({ cls, still, pageFirst, children, ...p }: HTMLAttributes<HTMLDivElement> & { cls: string; still?: boolean; pageFirst?: boolean }) {
@@ -61,5 +61,5 @@ export function Scroller({ cls, still, pageFirst, children, ...p }: HTMLAttribut
     return () => el.removeEventListener('wheel', turn);
   }, [pageFirst]);
   const { 'aria-label': name, ...rest } = p, own = still ? { tabIndex: 0, role: 'group', 'aria-label': name } : {};
-  return <div className={'scr ' + cls}><div className="scr-x" ref={box} {...own}><div {...(still ? rest : p)}>{children}</div></div><i className="scr-bar" aria-hidden="true" /></div>;
+  return <div className={'scr ' + cls}><div className="scr-x" ref={box} {...own}><div {...(still && !p.role ? rest : p)}>{children}</div></div><i className="scr-bar" aria-hidden="true" /></div>;
 }

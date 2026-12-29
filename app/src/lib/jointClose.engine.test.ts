@@ -271,6 +271,26 @@ describe('"เลิกทำ" right after closing', () => {
     expect(res(B.sales, ids)).toEqual(Array(5).fill(''));
     expect(status(B.sales, [hid, ...ids])).toEqual(Array(6).fill('open'));
   });
+
+  it('the companies\' stages in แผนติดต่อ go back with their results, but for one somebody has set since and one that another job of the company has won', async () => {
+    const [A] = await team();
+    const cs = A.B.companies.slice(0, 4), stages = () => cs.map((c) => A.crm.stages[c.id] || 'none');
+    const ms = cs.map((c) => deal(A, c.name, { gid: c.id })), other = deal(A, cs[3].name, { gid: cs[3].id, year: '2568' });
+    A.setStage(cs[0].id, 'proposal');
+    later();
+    const { hid } = await A.createJoint({
+      title: 'CFP 4 บริษัท', payer: PAYER, payerGid: null, year: '2569', section: 'Event Exhibition', resp: 'หมิว', service: ['CFP'],
+      total: 1000000, docNo: 'QT-2569-099', docDate: '2026-10-01', members: ms.map((d) => ({ deal: d.id, share: null, pct: null })),
+    });
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    expect(A.closeJoint(hid)).toBe(5);
+    expect(stages()).toEqual(['won', 'won', 'won', 'won']);
+    A.setStage(cs[1].id, 'interested');
+    A.setStep(other.id, CD, { d: '2026-10-10', n: 'YES' });
+    expect(A.undoCloseJoint(hid)).toBe(5);
+    expect(res(A.sales, ms.map((d) => d.id))).toEqual(['', '', '', '']);
+    expect(stages()).toEqual(['proposal', 'interested', 'none', 'won']);
+  });
 });
 
 describe('closed with a day to be reminded of its next round', () => {
@@ -342,8 +362,14 @@ describe('closed with a day to be reminded of its next round', () => {
     await settle(B, A);
     expect(A.undoCloseJoint(hid)).toBe(0);
     expect(A.teamNote).toBe('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ');
+    // (pressed again it is refused again: the whole group never comes back over the new day)
+    expect(A.undoCloseJoint(hid)).toBe(0);
     expect(status(A.sales, [hid, ...ids])).toEqual(Array(6).fill('closed'));
     expect(days(A, [hid])).toEqual(['2027-06-01']);
+    // the day is back as it was: so is the way back
+    A.setAgain(hid, DAY);
+    expect(A.undoCloseJoint(hid)).toBe(6);
+    expect(res(A.sales, ids)).toEqual(Array(5).fill(''));
   });
 });
 
@@ -501,6 +527,54 @@ describe('its next round (เปิดรอบใหม่)', () => {
     expect(A.newCycle(ids[0], '2575')).toBeNull();
   });
 
+  it('a payer or a company linked to the registry since is the same one still', async () => {
+    const [A] = await team();
+    const { hid, ids } = await won(A, null), [c1, c2] = A.B.companies;
+    await A.createJoint({ title: 'ทำเอง', payer: PAYER, payerGid: null, year: '2570', section: 'Event Exhibition', resp: 'หมิว', service: ['CFP'], total: 1000, docNo: 'QT-1', docDate: '2026-10-01', members: [{ name: NAMES[0], share: null, pct: null }] });
+    A.updateDeal(hid, { gid: c1.id });
+    A.updateDeal(ids[0], { gid: c2.id });
+    expect(A.sales.deals[hid]).toMatchObject({ client: PAYER, gid: c1.id });
+    expect(A.cycleTaken(A.sales.deals[hid], '2570')).toBe('มีใบเสนอราคาร่วมปี 2570 แล้ว');
+  });
+
+  it('the contacts go along, those linked from ผู้ติดต่อ too; a row of that year keeps a contact it has, linked or typed', async () => {
+    const [A, B] = await team();
+    const { hid, ids } = await won(A, null);
+    const link = (id: string, name: string) => A.linkPerson(id, A.addPerson({ name, phone: '081-000-0000' }), { dealCompany: false });
+    [hid, ...ids.slice(0, 4)].forEach((id, i) => expect(link(id, ['คุณผู้จ่าย', 'คุณหนึ่ง', 'คุณสอง', 'คุณสาม', 'คุณสี่'][i])).toBe(true));
+    // rows of 2570 three of them have already: one with a contact linked, one with none, one with a contact typed
+    const [linked] = [1, 2, 3].map((i) => deal(A, NAMES[i], { year: '2570', service: ['CFP'], ...(i === 3 ? { contactName: 'คุณพิมพ์เอง' } : {}) }));
+    link(linked.id, 'คุณคนใหม่');
+    later();
+    const h = A.newCycle(hid, '2570')!;
+    await settle(A, B);
+    for (const e of [A, B]) {
+      const who = (id: string) => e.dealPeople(id).map((p) => p.name);
+      expect(who(h.id)).toEqual(['คุณผู้จ่าย']);
+      expect(group(e, h.id).members.map((x) => who(x.deal.id))).toEqual([['คุณหนึ่ง'], ['คุณคนใหม่'], ['คุณสาม'], [], []]);
+      expect(who(ids[0])).toEqual(['คุณหนึ่ง']);
+    }
+  });
+
+  it('deleted by a teammate, who has not been heard of yet, and a row edited before anything is sent: all of it is there for everyone', async () => {
+    const [A, B] = await team();
+    const { hid } = await won(A, B);
+    const first = A.newCycle(hid, '2570')!, rows = group(A, first.id).members.map((x) => x.deal.id);
+    await settle(A);
+    A.cancelJoint(first.id);
+    rows.forEach((id) => A.deleteDeal(id));
+    await settle(A);
+    later();
+    const h = B.newCycle(hid, '2570')!;
+    B.updateDeal(rows[0], { phone: '02-111-1111' });
+    B.updateDeal(h.id, { phone: '02-222-2222' });
+    await settle(B, A);
+    for (const e of [A, B]) {
+      expect(group(e, h.id)?.members.map((x) => x.deal.id)).toEqual(rows);
+      expect([rows[0], h.id].map((id) => e.sales.deals[id].phone)).toEqual(['02-111-1111', '02-222-2222']);
+    }
+  });
+
   it('two browsers ask for it before they hear of each other: one joint quotation, each company in it once, one line in each history', async () => {
     const [A, B] = await team();
     const { hid } = await won(A, B);
@@ -591,6 +665,25 @@ describe('an account that may not edit one of its rows (own work only)', () => {
     expect(S.teamNote).toBe(`เปิดงานอีกครั้งไม่ได้: ${NAMES[2]} เป็นงานของ หมิว บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ใบเสนอราคาร่วมเปิดกลับพร้อมกันทั้งใบ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้าเปิดงานอีกครั้ง`);
     expect(status(S.sales, [hid, ...ids])).toEqual(Array(6).fill('closed'));
     expect(jointOf(S.sales, { id: hid })!.members).toHaveLength(5);
+  });
+
+  it('"เลิกทำ" is for all of it or none: a row that has become somebody else\'s since is named and nothing moves; back in their hands, it is undone', async () => {
+    const { L, S } = await accounts();
+    const { hid, ids } = await made(L, null, { resp: 'เอก', owners: Array(5).fill('เอก') });
+    L.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    await settle(L, S);
+    expect(S.closeJoint(hid)).toBe(6);
+    await settle(S, L);
+    L.updateDeal(ids[2], { resp: 'หมิว' });
+    await settle(L, S);
+    expect(S.undoCloseJoint(hid)).toBe(0);
+    expect(S.teamNote).toBe(`เปิดงานอีกครั้งไม่ได้: ${NAMES[2]} เป็นงานของ หมิว บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ใบเสนอราคาร่วมเปิดกลับพร้อมกันทั้งใบ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้าเปิดงานอีกครั้ง`);
+    expect([status(S.sales, [hid, ...ids]), res(S.sales, ids), S.teamPendingN]).toEqual([Array(6).fill('closed'), Array(5).fill('YES'), 0]);
+    L.updateDeal(ids[2], { resp: 'เอก' });
+    await settle(L, S);
+    expect(S.undoCloseJoint(hid)).toBe(6);
+    await settle(S, L);
+    expect([status(L.sales, [hid, ...ids]), res(L.sales, ids)]).toEqual([Array(6).fill('open'), Array(5).fill('')]);
   });
 
   it('its next round is refused the same way, naming the company and whose it is; not for one that had withdrawn; nor without the right to make joint quotations', async () => {
