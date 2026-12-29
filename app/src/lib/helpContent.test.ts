@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CAP } from './caps';
-import { CUST_STS, ST_WORD } from './custStatus';
+import { CUST_STS, ST_APART, ST_WORD } from './custStatus';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
+import { RECON_AHEAD } from './notify';
+import { OVERDUE_DAYS, noWaitDay } from './sales';
+import { APART_SHOW } from './statusGroups';
+import { WHATS_NEW } from './whatsNew';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
 
@@ -138,6 +142,28 @@ describe('help content', () => {
       ...QUICK_STARTS.flatMap((s) => [s.title, s.who, ...s.steps.map((x) => x.text)]),
     ];
     expect(all.filter((s) => GLYPH.test(s) || /(^|\s)\+ [฀-๿]/.test(s))).toEqual([]);
+  });
+});
+
+describe('the customers\' statuses in the help and the news', () => {
+  const topic = HELP_TOPICS.find((t) => t.id === 'sales-status')!, said = [...topic.steps, ...topic.tips].join('\n');
+  const news = WHATS_NEW.flatMap((r) => r.items), faq = (id: string) => HELP_FAQ.find((f) => f.id === id)!.a;
+  it('gives the days and rows the pages go by, and the words they show', () => {
+    expect(said).toContain(`ไม่ได้ติดต่อเกิน ${OVERDUE_DAYS} วัน`);
+    expect(said).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
+    expect(news.find((x) => x.title === 'Waiting มีวันติดต่อใหม่')!.text).toContain(`กระดิ่งบอกล่วงหน้า ${RECON_AHEAD} วัน`);
+    expect(said).toContain(`แสดง ${APART_SHOW} แถวแรก`);
+    for (const w of ['ยังไม่ใส่วัน', noWaitDay({ state: 'used' }), 'ถึงวันติดต่อ']) expect(said).toContain(`“${w}”`);
+  });
+  it('names the four whose money counts in Forecast รวม, wherever it says so', () => {
+    const four = CUST_STS.filter((k) => !ST_APART.includes(k)).map((k) => ST_WORD[k]);
+    for (const text of [said, faq('waiting-money'), news.find((x) => x.title === 'Forecast รวมแยก Waiting')!.text]) expect(four.filter((w) => !text.includes(w))).toEqual([]);
+  });
+  it('says what a pick changes besides the status, and how long it can be taken back', () => {
+    expect(said).toMatch(/เอาผล YES หรือ NO เดิมออก/);
+    expect(said).toMatch(/บันทึกว่าติดต่อวันนี้/);
+    expect(said).toMatch(/บันทึกว่าส่งใบเสนอราคาวันนี้/);
+    expect(said).toMatch(/“เลิกทำ” ใช้ได้.*ยังไม่มีใครแก้/);
   });
 });
 
