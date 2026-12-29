@@ -28,6 +28,7 @@ import {
 } from './steps';
 export * from './steps';
 import { SAVED_SEP, shown } from './sep';
+import { ST_APART, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -615,10 +616,7 @@ export function dealResult(s: SalesState, d: Deal): 'YES' | 'NO' | 'WAIT' | '' {
  *  read into one too), or a contact record (a call, an e-mail, a meeting) was made. */
 export function dealStatus(s: SalesState, d: Deal) {
   const r = dealResult(s, d);
-  const started = stepKeys(s, d).some((p) => {
-    const st = s.steps[`${d.id}/${p}`];
-    return !!st && !!(st.d || st.n.trim());
-  }) || actsOf(s, d.id).length > 0;
+  const started = startedAt(s, d);
   // the result never uses the word "ปิด": ปิดงาน is what moves a job to the ปิดงาน tab
   const overall =
     d.jobStatus === 'closed' ? 'ปิดงาน'
@@ -630,16 +628,85 @@ export function dealStatus(s: SalesState, d: Deal) {
   return { result: r, overall, started };
 }
 
-/** Days since the last contact when an open deal has gone more than OVERDUE_DAYS without one; a
- *  deal nobody has contacted yet counts from the day it was added (so it isn't forgotten). Not for a
- *  deal ready to close (lost, or won and paid: it needs closing, not a call), nor for a won deal with a
+/** Something is recorded at one of its steps (an older stage read into one too), or a contact record was made. */
+function startedAt(s: SalesState, d: Pick<Deal, 'id'>): boolean {
+  return stepKeys(s, d).some((p) => {
+    const st = s.steps[`${d.id}/${p}`];
+    return !!st && !!(st.d || st.n.trim());
+  }) || actsOf(s, d.id).length > 0;
+}
+
+// ------------------------------------------------------------------ the customer's status (lib/custStatus.ts)
+
+/** The status mark a person left on a job (Waiting, or back to talking), null when there is none. */
+export const statusMark = (s: SalesState, d: Pick<Deal, 'id'>): StMark | null => markOf(s.steps[`${d.id}/${STATUS_KEY}`]);
+/** The day its newest quotation went out: the QUOTATION step's (not one planned ahead), or the day a quotation was
+ *  attached; '' when neither says. */
+function quotedOn(s: SalesState, d: Pick<Deal, 'id'>, today: string): string {
+  const x = s.steps[`${d.id}/${QUOTE_STAGE}`]?.d || '';
+  return docsOf(s, d.id).reduce((day, q) => {
+    const at = q.kind === 'quotation' && q.at ? localDay(q.at) : '';
+    return at > day ? at : day;
+  }, x <= today ? x : '');
+}
+/**
+ * The customer's status, one of six (lib/custStatus.ts), read from what is recorded. In this order:
+ * - its result: NO is ไม่ได้งาน, YES is ได้งาน; a job closed without a YES was not won either;
+ * - Waiting, when a person said so;
+ * - back to talking, when a person said so and no quotation went out on a later day;
+ * - เสนอราคาแล้ว once a quotation was sent (quoteSent), กำลังพูดคุย once anything is recorded, else ยังไม่เริ่ม.
+ * A free note at CLOSE ("รอ", "Waiting List" in an old file) is a note, not a status.
+ * A joint quotation has one status, its payer's row's: its companies follow it, but for one with a result of its own
+ * (NO: it withdrew). A contact with any of them is a contact about the quotation.
+ */
+export function custStatus(s: SalesState, d: Deal, today: string): CustSt {
+  const own = dealResult(s, d);
+  if (own === 'NO') return 'lost';
+  const p = payerDeal(s, d), r = p === d ? own : dealResult(s, p);
+  if (own === 'YES' || r === 'YES') return 'won';
+  if (r === 'NO' || p.jobStatus === 'closed') return 'lost';
+  const m = statusMark(s, p);
+  if (m?.st === 'wait') return 'wait';
+  const sent = quoteSent(s, p, today);
+  if (m?.st === 'talk' && !(sent && quotedOn(s, p, today) > m.day)) return 'talk';
+  if (sent) return 'quoted';
+  return startedAt(s, p) || (jointOf(s, p)?.members || []).some((x) => startedAt(s, x.deal)) ? 'talk' : 'new';
+}
+/** Does its money count in Forecast รวม (the first four statuses, open or closed): the one rule of every page. A joint
+ *  quotation's money is its payer's, so its status is the payer's, whatever one company said by itself. */
+export const inForecast = (s: SalesState, d: Deal, today: string): boolean => !ST_APART.includes(custStatus(s, payerDeal(s, d), today));
+
+/** A Waiting customer's day to contact again: none set yet, still ahead, due (come, and nobody has contacted them since),
+ *  or used (come, and somebody has: it needs a new day). */
+export interface WaitView { day: string; why: string; state: 'none' | 'ahead' | 'due' | 'used' }
+/** What a Waiting customer waits for, null for any other. A joint quotation's day is its payer's; a contact with the
+ *  payer answers it for every company, one with a company for that company (and for the quotation's own row). */
+export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
+  if (custStatus(s, d, today) !== 'wait') return null;
+  const p = payerDeal(s, d), m = statusMark(s, p)!;
+  const called = () => [d, p, ...(p === d ? jointOf(s, d)?.members.map((x) => x.deal) || [] : [])].some((x) => lastContact(s, x, today) >= m.day);
+  return { day: m.day, why: m.why, state: !m.day ? 'none' : m.day > today ? 'ahead' : called() ? 'used' : 'due' };
+}
+
+/** Why a customer is to be contacted now: nobody has for more than OVERDUE_DAYS (`late`: `n` days since the last
+ *  contact), or a Waiting customer's day has come (`day`: `n` days past it, 0 = today). */
+export interface CallDue { why: 'late' | 'day'; n: number }
+/** Whether a customer is to be contacted now ("ค้างติดตาม"), null when not.
+ *  An open deal is late when it has gone more than OVERDUE_DAYS without a contact; a
+ *  deal nobody has contacted yet counts from the day it was added (so it isn't forgotten). Not a
+ *  deal ready to close (lost, or won and paid: it needs closing, not a call), nor a won deal with a
  *  payment plan (followed by its due dates: "เลยกำหนด" on the installment). A joint quotation's header is
  *  not a customer (its members are followed up), and a won member is paid through it: won by its own result or, while it
- *  has none, by its payer's (closing the joint quotation records it on each: lib/joint jointFill). */
-export function overdueDays(s: SalesState, d: Deal, today: string, t?: DealSteps) {
+ *  has none, by its payer's (closing the joint quotation records it on each: lib/joint jointFill).
+ *  A Waiting customer is left alone until its day, and while it has none; once contacted since that day it is
+ *  followed as any other. */
+export function callDue(s: SalesState, d: Deal, today: string, t?: DealSteps): CallDue | null {
   if (d.jobStatus === 'closed') return null;
   const jr = jointRole(s, d);
   if (jr === 'header') return null;
+  const w = waitOf(s, d, today);
+  if (w?.state === 'due') return { why: 'day', n: daysBetween(w.day, today) };
+  if (w && w.state !== 'used') return null;
   // (a company that withdrew from a joint quotation waits for it to close: nothing to follow up)
   // (a won job whose money is only counted twice is not one to call: payDone, not closeReady)
   const r = dealResult(s, d), won = r === 'YES' || (r !== 'NO' && dealResult(s, payerDeal(s, d)) === 'YES');
@@ -647,8 +714,10 @@ export function overdueDays(s: SalesState, d: Deal, today: string, t?: DealSteps
   const lc = lastContact(s, d, today) || (d.at || '').slice(0, 10);
   if (!lc || lc > today) return null;
   const n = Math.floor((Date.parse(today + 'T00:00:00') - Date.parse(lc + 'T00:00:00')) / 864e5);
-  return isFinite(n) && n > OVERDUE_DAYS ? n : null;
+  return isFinite(n) && n > OVERDUE_DAYS ? { why: 'late', n } : null;
 }
+/** The days of callDue, null when nothing is to be done: what the counts of "ค้างติดตาม" ask. */
+export const overdueDays = (s: SalesState, d: Deal, today: string, t?: DealSteps): number | null => callDue(s, d, today, t)?.n ?? null;
 
 /** The code of the last step done (CONTACT, FOLLOW, CLOSE …), '' when none is. `t`: the deal's steps when the
  *  caller has them (a table row works them out once: dealSteps). */
