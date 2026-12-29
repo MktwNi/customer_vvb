@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { DialogActions, Modal } from './Dialog';
+import { Th } from './Th';
+import { lessMotion } from './motion';
 import { DateField } from './ui';
 import { dmTh, isoTh, todayISO } from '../lib/format';
 import { jobName } from '../lib/salesUi';
-import { missingN, workDaysAfter, type WonDoc } from '../lib/wonDocs';
+import { missingN, missingWords, workDaysAfter, type WonDoc } from '../lib/wonDocs';
 import type { AttachEntry } from '../lib/attachPlan';
 import type { Deal } from '../lib/sales';
 
@@ -14,26 +16,56 @@ import type { Deal } from '../lib/sales';
  * appointment to collect them (C).
  */
 
-/** Add what is missing, where it is added: the quotation, the plan, a contact person. */
-function useFix(d: Deal, attach?: (e: AttachEntry) => void) {
+/** A document's own card further down the job's panel (QtCard, or one under เอกสารอื่น): it has what is left to do. */
+function showDoc(id: string) {
+  const card = document.querySelector<HTMLElement>(`.dp [data-doc="${CSS.escape(id)}"]`);
+  card?.scrollIntoView({ block: 'center', behavior: lessMotion() ? 'auto' : 'smooth' });
+  card?.querySelector('button')?.focus({ preventScroll: true });
+}
+
+/** See to what is missing, where that is done: the quotation (attached, or its card shown once its file is there), the
+ *  plan, a contact person. A joint quotation's quotation and plan are its payer's, so those open the payer's job. */
+export function useFix(d: Deal, attach?: (e: AttachEntry) => void) {
   const { engine: e, set } = useApp();
-  return (k: WonDoc['k']): (() => void) | null => {
-    if (k === 'quote') return attach && e.canQuote(d) ? () => attach({ at: 'quote' }) : null;
-    if (k === 'plan') return e.canDeal('edit.pay', d) ? () => set({ deal: d.id, dpPlan: 'edit', wonDlg: null }) : null;
+  return (x: WonDoc): (() => void) | null => {
+    const on = e.sales.deals[x.on] || d;
+    if (x.k === 'quote') {
+      if (!e.canQuote(on)) return null;
+      if (x.on !== d.id) return () => set({ deal: x.on, wonDlg: null });
+      return attach ? () => (x.doc ? showDoc(x.doc) : attach({ at: 'quote' })) : null;
+    }
+    if (x.k === 'plan') return e.canDeal('edit.pay', on) ? () => set({ deal: x.on, dpPlan: 'edit', wonDlg: null }) : null;
     return e.can('edit.cust') ? () => set({ deal: d.id, addPerson: { ...(d.gid != null ? { gid: d.gid } : { company: d.client }), deal: d.id, main: true }, wonDlg: null }) : null;
   };
 }
 
-function DocList({ docs, fix }: { docs: WonDoc[]; fix?: (k: WonDoc['k']) => (() => void) | null }) {
+/** A state says what is there, then what is left ("มีเลขที่ … แล้ว ยังไม่ได้แนบไฟล์"): each stays whole, so a line too short
+ *  for both breaks between them. */
+function Say({ children }: { children: string }) {
+  return (
+    <small>
+      {children.split(/ (?=ยังไม่|แต่)/).map((x, i) => (
+        <Fragment key={i}>
+          {i > 0 && ' '}
+          <span className="wd-s"><Th>{x}</Th></span>
+        </Fragment>
+      ))}
+    </small>
+  );
+}
+
+function DocList({ docs, fix }: { docs: WonDoc[]; fix?: (x: WonDoc) => (() => void) | null }) {
   return (
     <ul className="wd-list">
       {docs.map((x) => {
-        const f = !x.ok && fix ? fix(x.k) : null;
+        const f = !x.ok && fix ? fix(x) : null;
         return (
           <li key={x.k} className={x.ok ? 'ok' : 'miss'}>
             <i aria-hidden="true" />
-            <span>{x.label}</span>
-            <small>{x.ok ? 'มีแล้ว' : 'ยังไม่มี'}</small>
+            <span className="wd-t">
+              <span><Th>{x.label}</Th></span>
+              <Say>{x.say}</Say>
+            </span>
             {f && <button type="button" className="lnk" onClick={f}>{x.fix}</button>}
           </li>
         );
@@ -64,9 +96,9 @@ export function WonDocsCard({ d, attach }: { d: Deal; attach: (e: AttachEntry) =
 /** "ขาด N" on a won job's row (the Sales Tracker), opening its panel. */
 export function MissBadge({ d }: { d: Deal }) {
   const { engine: e, set } = useApp();
-  const n = missingN(e.wonDocsOf(d));
-  if (!n) return null;
-  const words = (e.wonDocsOf(d) || []).filter((x) => !x.ok).map((x) => x.label).join(', ');
+  const docs = e.wonDocsOf(d), n = missingN(docs);
+  if (!docs || !n) return null;
+  const words = missingWords(docs);
   return (
     <button type="button" className="wd-badge st urgent em" onClick={() => set({ deal: d.id })} title={`ยังขาด: ${words}`} aria-label={`งานที่ได้ยังขาด ${n} อย่าง: ${words}`}>
       ขาด {n}

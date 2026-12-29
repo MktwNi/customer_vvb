@@ -188,6 +188,48 @@ describe('a revised quotation (แนบฉบับแก้ไข)', () => {
   });
 });
 
+// the card of a won job says "แนบไฟล์แล้ว ยังไม่ระบุยอด" and leads here (lib/wonDocs): giving the amount must be enough
+describe('a quotation attached without an amount (แนบไว้ก่อน ยังไม่นับยอด)', () => {
+  it('is the Forecast once its amount is typed, over one typed before it; its number or date alone changes nothing', async () => {
+    const [A, B] = await team();
+    const d = deal(A);
+    A.updateDeal(d.id, { forecast: 60000 });
+    later();
+    const v1 = await A.attachDoc(d.id, pdf('q1.pdf'), qt(null));
+    expect(docOf(A, d.id, v1.id)).toMatchObject({ amount: null, target: 'none' });
+    later();
+    A.updateDoc(d.id, v1.id, { amount: null, basis: 'manual', docNo: 'QT-A', docDate: '2026-10-08', kind: 'quotation' });
+    expect(dealMoney(A.sales, A.sales.deals[d.id])).toMatchObject({ forecast: 60000, fcConfirmed: false });
+    later();
+    A.updateDoc(d.id, v1.id, { amount: 62400, basis: 'manual', docNo: 'QT-A', docDate: '2026-10-08', kind: 'quotation' });
+    expect(docOf(A, d.id, v1.id)).toMatchObject({ amount: 62400, detected: 62400, target: 'forecast' });
+    expect(dealMoney(A.sales, A.sales.deals[d.id])).toMatchObject({ forecast: 62400, fcConfirmed: true });
+    expect(step(A, d.id).n).toBe('ใบเสนอราคา QT-A · 62,400 บาท');
+    await settle(A, B);
+    expect(dealMoney(B.sales, B.sales.deals[d.id])).toMatchObject({ forecast: 62400, fcConfirmed: true });
+    A.dispose();
+    B.dispose();
+  });
+  it('not when it is made another type, or a newer version has taken its place', async () => {
+    const [A] = await team();
+    const d = deal(A);
+    const v1 = await A.attachDoc(d.id, pdf('q1.pdf'), qt(null));
+    later();
+    A.updateDoc(d.id, v1.id, { amount: 5000, kind: 'other' });
+    expect(docOf(A, d.id, v1.id).target).toBe('none');
+    const e = deal(A);
+    const w1 = await A.attachDoc(e.id, pdf('w1.pdf'), qt(null));
+    later();
+    const w2 = await A.attachDoc(e.id, pdf('w2.pdf'), qt(90000));
+    later();
+    // (the form was open on the first while the second was attached elsewhere)
+    A.updateDoc(e.id, w1.id, { amount: 80000 });
+    expect(docOf(A, e.id, w1.id)).toMatchObject({ amount: 80000, target: 'none' });
+    expect(dealMoney(A.sales, A.sales.deals[e.id]).fcDoc!.id).toBe(w2.id);
+    A.dispose();
+  });
+});
+
 describe('deleting a version', () => {
   it('the one in use: the version before it is the Forecast again and takes the note back; the last one: the typed Forecast', async () => {
     const [A, B] = await team();
