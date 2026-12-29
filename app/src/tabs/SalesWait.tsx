@@ -51,7 +51,11 @@ export function WaitView({ all, today }: { all: Deal[]; today: string }) {
   const at = [f, kind, today].join(' ');
   const [held, setHeld] = useState<HeldSlot | null>(null), now = holdSlot(held, at, ui.slWait, w);
   if (!held || held.at !== now.at || held.want !== now.want || held.key !== now.key) setHeld(now);
-  const open = slotOf(w, now.key), go = (key: string) => set({ slWait: key });
+  // (said to `held` too: the place pressed before, emptied by a filter and filled again since, is no other press to the state)
+  const open = slotOf(w, now.key), go = (key: string) => {
+    setHeld({ at, want: key, key });
+    set({ slWait: key });
+  };
   // opened for one customer (a message's "ดูแท็บ Waiting"): the list begins where they stand, until another one is asked for
   const asked = JSON.stringify([ui.slF, kind, ui.slWait]), [seek, setSeek] = useState({ id: ui.slWaitAt, asked });
   if (ui.slWaitAt && (ui.slWaitAt !== seek.id || asked !== seek.asked)) setSeek({ id: ui.slWaitAt, asked });
@@ -223,7 +227,7 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
   const saveMany = (day: string) => {
     const u = e.setWaitDay(chosen.map((r) => r.d.id), day), did = new Set([...(u?.st || []), ...(u?.kept || [])].map((x) => x.id));
     if (u) acts.say(`ใส่วันติดต่อใหม่ ${waitDay(day, today)} ให้ ${fmtN(rowsN(chosen.filter((r) => did.has(r.d.id))))} รายแล้ว`, { ms: 9000, acts: [{ label: 'เลิกทำ', act: 'waitUndo', wait: u }] });
-    else acts.say('ทุกรายที่เลือกมีวันติดต่อใหม่เป็นวันนี้อยู่แล้ว');
+    else acts.say(`ทุกรายที่เลือกมีวันติดต่อใหม่เป็น ${waitDay(day, today)} อยู่แล้ว`);
     endMany();
   };
   // ---- one row's popover: it goes when its row is scrolled out of the box

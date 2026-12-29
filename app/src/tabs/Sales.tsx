@@ -200,7 +200,7 @@ export function Sales() {
       <div className="sl-tabbar">
         <div role="tablist" aria-label="Sales Tracker" className="utabs">
           {tabs.map(([k, label, n, title]) => (
-            <button key={k} role="tab" aria-selected={view === k} aria-label={k === 'wait' && waitDue ? `${ST_WORD.wait} ${fmtN(waitTotal)} ราย ถึงวันติดต่อ ${fmtN(waitDue)} ราย` : undefined} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
+            <button key={k} role="tab" aria-selected={view === k} aria-label={k === 'wait' && waitDue ? `${ST_WORD.wait} ${fmtN(waitTotal)} ราย ถึงวันติดต่อ ${fmtN(waitDue)} ราย` : undefined} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k, slWait: '' }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
               <span>{label}</span>
               {n != null && <span className="n">{fmtN(n)}</span>}
               {/* (as ค้างติดตาม over the table is red: they are not in the table to be counted there) */}

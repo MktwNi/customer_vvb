@@ -16,7 +16,7 @@ import { WonDialog } from './WonDocs';
 import { missingN } from '../lib/wonDocs';
 import { ST_WORD } from '../lib/custStatus';
 import { movedSays, standingOf, undoneSays, type Standing } from '../lib/statusPick';
-import { waitLink } from '../lib/waitList';
+import { leftBy, waitLink } from '../lib/waitList';
 
 /**
  * What the Sales Tracker's own actions say, and closing a job (tracker spec §1): the table, the phone
@@ -149,7 +149,10 @@ export function SalesMessages() {
     if (a.act === 'refollow' && a.ids) return acts.say(refollowWord(refollowIds(e, a.ids)), { ms: 4000 });
     // a send just made, taken back (engine.undoSent: within 10 minutes, rows nobody has worked on since)
     if (a.act === 'sendUndo' && a.k) return acts.say(undoSentNote(e.undoSent(a.k)), { ms: 6000 });
-    if (a.act === 'goWait') return go('sales', { ...waitLink(todayISO(), a.day), slWaitAt: a.deal || '', last: { ...ui.last, deal: a.deal }, slToast: null, sel: null, deal: null });
+    if (a.act === 'goWait') {
+      const today = todayISO(), id = a.deal || '';
+      return go('sales', { ...waitLink(today, a.day), ...(leftBy(e.sales, id, ui.slF, today, e.contactHay) && { slF: ui.slF }), slWaitAt: id, last: { ...ui.last, deal: id }, slToast: null, sel: null, deal: null });
+    }
     if (a.act === 'goSales') return go('sales', { slView: 'table', ...(a.year ? { slYear: a.year } : {}), slToast: null, sel: null });
     if (a.act === 'goPlan') return go('plan', { ...(a.day ? planDayLink(a.day) : {}), slToast: null, sel: null });
     if (a.act === 'plan' && a.deal) return set({ deal: a.deal, dpPlan: 'edit', slToast: null });

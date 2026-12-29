@@ -163,6 +163,12 @@ export const placeOf = (day: string, today: string, end = endOf(today)) => (!day
 /** The tab, opened from another page at a day: everyone in it (or `who`'s), whatever the table was filtered by, so that whom
  *  the link spoke of is there. */
 export const waitLink = (today: string, day = '', who = '') => ({ slView: 'wait' as const, slWait: placeOf(day, today), slWaitKind: '' as const, slF: who ? { resp: { v: [who] } } : {} });
+/** Do these filters leave this customer in the tab? Opened for one, it keeps them then: whoever works through their own
+ *  customers goes on with those. A company of a joint quotation is there with its payer. */
+export function leftBy(s: SalesState, id: string, f: Partial<Omit<SalesFilter, 'year'>>, today: string, hay?: (d: Deal) => string): boolean {
+  const d = s.deals[id];
+  return !!d && waitFilter(s, f, today, hay, rowsOf(s, [d], today).flatMap(rowJobs)).length > 0;
+}
 
 export function waitSlots(rows: readonly WaitRow[], today: string): WaitSlots {
   const at = new Map<string, WaitRow[]>(), first = today.slice(0, 7) + '-01', end = endOf(today);
