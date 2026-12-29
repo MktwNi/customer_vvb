@@ -1,4 +1,4 @@
-import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, wholeBaht, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
+import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, owedNoPlan, planOf, wholeBaht, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
 import { viewCashLines } from './joint';
 import { askedRows, yearsIn } from './owed';
 import { expLines, expYear } from './expenseMoney';
@@ -202,7 +202,9 @@ export interface ProjMoney {
   value: number;
   /** the job's installments, null without a plan */
   lines: LineView[] | null;
-  got: number; left: number; late: number;
+  got: number;
+  /** still owed, as Cashflow counts it: without a plan the Forecast less what came in; the part past its day */
+  left: number; late: number;
   /** installments due within a week, or late */
   dueSoon: LineView[];
 }
@@ -216,7 +218,7 @@ export function projMoney(s: SalesState, p: Pick<ProjRec, 'deal' | 'budget'>, to
     value: m.forecast ?? m.actual ?? p.budget,
     lines,
     got: plan ? plan.got : m.actual ?? 0,
-    left: plan ? plan.left : 0,
+    left: plan ? plan.left : owedNoPlan(s, d, today)?.owed ?? 0,
     late: plan ? r2(plan.late.reduce((a, l) => a + l.left, 0)) : 0,
     dueSoon: (lines || []).filter((l) => l.status === 'late' || l.status === 'due'),
   };

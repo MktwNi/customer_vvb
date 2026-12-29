@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cashKpis, cashYear, emptySales, normSalesFilter, type Deal, type PayLine, type SalesState } from './sales';
+import { cashKpis, cashLines, cashYear, emptySales, normSalesFilter, type Deal, type PayLine, type SalesState } from './sales';
 import { fmtN, TH_M } from './format';
 import { viewCashLines } from './joint';
 import { cashflowYears, cashYearOpts, jobKind, KINDS, lastWon, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
@@ -224,5 +224,15 @@ describe('การเงินรวม', () => {
     expect([y.late, y.dueSoon.map((l) => l.stage)]).toEqual([47500, ['PAY1']]);
     const z = projMoney(s, proj('p3', '', 80000), today);
     expect([z.deal, z.value, z.lines]).toEqual([null, 80000, null]);
+  });
+  it('…one whose job has no installments yet owes what Cashflow says that job does, with no due date', () => {
+    const s = state();
+    const of = (id: string) => { const x = projMoney(s, proj('p1', id, 1), today); return [x.lines, x.got, x.left, x.late]; };
+    const owed = () => cashLines(s, [s.deals.w6], today).filter((l) => l.kind === 'owed').reduce((a, l) => a + l.amt, 0);
+    expect([of('w6'), owed()]).toEqual([[null, 0, 88000, 0], 88000]);
+    s.deals.w6 = { ...s.deals.w6, actual: 30000 };
+    expect([of('w6'), owed()]).toEqual([[null, 30000, 58000, 0], 58000]);
+    // a job that was lost owes nothing
+    expect(of('lost')).toEqual([null, 0, 0, 0]);
   });
 });

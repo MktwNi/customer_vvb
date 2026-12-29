@@ -3,9 +3,9 @@
  * บอกด้วย", "ยอดที่ค้างรับเป็นของใครบ้าง ทำตารางตรงนั้นให้หน่อย"). Made-up companies and amounts.
  */
 import { describe, expect, it } from 'vitest';
-import { cashKpis, cashLines, cashRecon, cashYear, emptySales, filterDeals, newDeal, normSalesFilter, receivables, type Deal, type DealDoc, type PayLine, type SalesState } from './sales';
+import { cashKpis, cashLines, cashRecon, cashYear, emptySales, filterDeals, jointCashLines, newDeal, normSalesFilter, receivables, type Deal, type DealDoc, type PayLine, type SalesState } from './sales';
 import { viewCashLines } from './joint';
-import { askedRows, dueIn, dueMonths, dueOpts, inYear, kindOf, ofEveryYear, ofKind, otherYears, owedRows, owedSum } from './owed';
+import { askedRows, dueIn, dueMonths, dueOpts, inYear, kindOf, lateClosed, ofEveryYear, ofKind, otherYears, owedRows, owedSum } from './owed';
 import { STATUS_KEY, markRec } from './custStatus';
 
 const T = '2026-12-29', AT = '2026-10-01T03:00:00.000Z';
@@ -369,8 +369,28 @@ describe('the sum under the title', () => {
     expect(cards.reduce((a, k) => a + k.late, 0)).toBe(sum.late);
     expect(cards.reduce((a, k) => a + k.undated, 0)).toBe(sum.undated);
     expect(cards.reduce((a, k) => a + k.gotNoDay, 0)).toBe(9000);
-    // and the Sales Tracker's KPI, which leaves closed jobs out
-    expect(receivables(S, all(S), T).receivable).toBe(sum.owed - sum.closed);
+    // and the Sales Tracker's card, closed jobs in it
+    expect(receivables(S, all(S), T)).toMatchObject({ receivable: sum.owed, late: sum.late });
+  });
+});
+
+describe('what is late on closed jobs, which the Sales Tracker’s table does not list', () => {
+  const SHUT = { jobStatus: 'closed' as const, closedDate: '2026-10-13' };
+  const lines = (jobs: Record<string, Job>) => { const s = tracker(jobs); return jointCashLines(s, all(s), T); };
+  it('each of them once with all that is late, the most money first; not what is to come, has no date, came in, or is of an open job', () => {
+    const got = lateClosed(lines({
+      two: { p: { forecast: 35000, ...SHUT }, pays: { PAY1: P(10000, '2026-04-13'), PAY2: P(5000, '2026-05-13'), PAY3: P(20000, '2027-01-13') } },
+      most: { p: { forecast: 90000, ...SHUT }, pays: { PAY1: P(20000, '2026-03-01', { rcv: '2026-03-01' }), PAY2: P(70000, '2026-04-13') } },
+      noday: { p: { forecast: 80000, ...SHUT } },
+      open: { p: { forecast: 60000 }, pays: { PAY1: P(60000, '2026-04-13') } },
+      lost: { p: { forecast: 50000, ...SHUT }, res: 'NO', pays: { PAY1: P(50000, '2026-04-13') } },
+    }));
+    expect(got.map((r) => [r.deal.id, r.amt])).toEqual([['most', 70000], ['two', 15000]]);
+  });
+  it('due today is not late yet; of the same money, by name', () => {
+    const one = (due: string): Job => ({ p: { forecast: 1000, ...SHUT }, pays: { PAY1: P(1000, due) } });
+    expect(lateClosed(lines({ b: one('2026-12-28'), today: one(T), a: one('2026-12-01') })).map((r) => r.deal.id)).toEqual(['a', 'b']);
+    expect(lateClosed([])).toEqual([]);
   });
 });
 

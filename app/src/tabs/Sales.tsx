@@ -4,7 +4,7 @@ import { daysBetween, dmTh, dtTh, fmtN, isoTh, localDay, todayISO } from '../lib
 import { CONFIG } from '../lib/constants';
 import {
   ACT_TH, attachStage, beYear, closeReady, dateMatch, dealMoney, dealResult, dealStatus, dealSteps, filterDeals, fmtMoney, lastContactInfo,
-  normSalesFilter, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivables, receivedIn, salesStats, stepCode, withActIndex, workTally,
+  normSalesFilter, owedIn, owedNoPlan, parseAmount, payState, planOf, quickMatch, receivedIn, salesStats, stepCode, withActIndex, workTally,
   type BasisDate, type Deal, type DealSteps, type QuickView, type ResultF, type SalesFilter, type SalesState,
 } from '../lib/sales';
 import { BASIS_TH, acFig, actualSource, callWhy, callWord, fcFig, liveCount, monthCounts, nextStepView, shortName, statusView, trackerFields, yearOptions, type FigView, type NextStepView, type StatusView } from '../lib/salesUi';
@@ -34,7 +34,9 @@ import { isOwner, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
 import { CashKpiRow, CashView, LensCells, LensChip, LensMoney, LensNote } from './SalesCash';
-import { cashLines, cashYear, cashYears } from '../lib/sales';
+import { cashLines, cashYear, cashYears, jointCashLines } from '../lib/sales';
+import { owedRows } from '../lib/owed';
+import { LateClosed, OwesLine } from './SalesOwed';
 import { askPay } from '../components/PayChk';
 import { previewOf } from '../lib/payCheck';
 import { cashLensOf, lensSum, yearMoneyLabel } from '../lib/cashUi';
@@ -586,15 +588,14 @@ function NoMatch({ text }: { text: string }) {
   );
 }
 
-/** The KPI cards (design §7.1): the year's money (open and closed jobs: closing a paid job must not take
- *  its revenue out of the totals), what is still to be received, and the share of jobs won. They follow
+/** The KPI cards (design §7.1): the year's money (open and closed jobs: closing a job must take neither its revenue nor
+ *  what it still owes out of the totals), what is still to be received, and the share of jobs won. They follow
  *  the filters (the date range too), not the quick view nor the status picked; money is each matching job's whole figure, and
  *  the caption says the range. Only the footers of รับเงิน and ครบกำหนดชำระ count money inside the range. */
 function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: Deal[]; all: Deal[]; today: string; year: string; date: DateIn | null; attr: boolean }) {
   const { ui, set } = useApp();
   // a joint quotation once (under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter: the parts of its companies shown)
   const st = salesStats(S, all, today, attr);
-  const rc = receivables(S, open, today, attr);
   // Forecast รวม counts the first four statuses; what is Waiting is said beside it, apart
   const fcOpen = countedFc(statusSums(S, open, today, attr)), apart = st.byStatus.wait;
   const m = (n: number) => fmtMoney(Math.round(n)) || '0';
@@ -626,20 +627,22 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
         }
       />
       <Kpi
-        label="ค้างรับ"
-        value={m(rc.receivable)}
+        // (the jobs' own, whichever year it is due: Cashflow's ค้างรับ is what is to come in in the year)
+        label={`ค้างรับของงานปี ${year}`}
+        title={`เงินที่งานปี ${year} ยังไม่ได้รับ ไม่ว่าครบกำหนดปีไหน รวมงานที่ปิดแล้ว`}
+        value={m(st.receivable)}
         unit="บาท"
-        zero={!rc.receivable}
+        zero={!st.receivable}
         foot={
           <span className="sl-kpi-two">
-            {rc.late ? (
+            {st.late ? (
               <button type="button" className="lnk sl-kpi-link" onClick={() => set({ slF: { ...ui.slF, quick: 'paylate', st: undefined }, slCollapsed: {} })} title="ดูเฉพาะงานที่มีงวดเลยกำหนดรับเงิน">
-                เลยกำหนด <b>{m(rc.late)}</b>
+                เลยกำหนด <b>{m(st.late)}</b>
               </button>
             ) : (
               <span>ไม่มีงวดเลยกำหนด</span>
             )}
-            {owed != null ? <span>ค้างในช่วงนี้ <b>{m(owed)}</b></span> : <span>ถึงกำหนดเดือนนี้ {m(rc.dueMonth)}</span>}
+            {owed != null ? <span>ค้างในช่วงนี้ <b>{m(owed)}</b></span> : <span>ถึงกำหนดเดือนนี้ {m(st.dueMonth)}</span>}
           </span>
         }
       />
@@ -682,6 +685,9 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
   const groups = statusGroups(S, jointRows(S, deals), today, F.st);
   // the customers who are Waiting are not among them: the way to their tab, where they were looked for
   const sign = waitSign(S, F, today, e.contactHay, waits), toWaits = () => set({ slView: 'wait', slWait: sign?.due ? 'due' : '', slWaitKind: '' });
+  // nor are the closed jobs, some of which owe an installment past its day: said over the list of those, the same money as the cards
+  const lateOf = money && F.quick === 'paylate' ? (cash ? [...cash.inYear.values()].flat() : jointCashLines(S, all, today, attr)) : [];
+  const lateClosed = <LateClosed lines={lateOf} more={deals.length > 0} />;
   // those lost are a long list nobody works through: its first rows, then "แสดงทั้งหมด", while the whole table is looked at
   const whole = !F.st && !F.quick && !(F.q || '').trim();
   const [allOf, setAllOf] = useState<Record<string, 1>>({});
@@ -951,6 +957,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
       {base.length > 0 && <StatusBoxes S={S} base={base} today={today} attr={attr} money={money && !cash} pick={F.st} onPick={(st) => set({ slF: { ...ui.slF, st, quick: '' }, slCollapsed: {} })} onWait={toWaits} />}
       {cash && <LensNote year={ui.slYear} range={cash.range} onBack={() => set({ slLens: 'deal' })} />}
       {sign && deals.length > 0 && <WaitSign sign={sign} year={ui.slYear} onGo={toWaits} />}
+      {deals.length > 0 && lateClosed}
       {!deals.length ? (
         <div className="card sl-empty-card">
           {date?.basis === 'closed' ? (
@@ -963,6 +970,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
             <>
               <NoMatch text="ไม่พบงานที่ยังเปิดตามตัวกรองนี้" />
               {sign && <WaitSign sign={sign} year={ui.slYear} onGo={toWaits} />}
+              {lateClosed}
             </>
           ) : base.length > 0 ? (
             <WaitSign sign={null} year={ui.slYear} onGo={toWaits} />
@@ -1732,6 +1740,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // parts of its companies shown)
   const attr = jointAttr(F);
   const money = e.can('view.money') ? closedMoney(S, deals, today, attr) : null;
+  const owes = new Map(money ? owedRows(S, deals, today, attr).map((r) => [r.deal.id, r]) : []);
   // a joint quotation is one group (its band, then its closed companies): the groups first, then the
   // other rows in their order (mockup 14; the export follows it, closedCsv)
   const flat = closedOrder(S, deals);
@@ -1781,7 +1790,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                 const m = dealMoney(S, d), r = dealResult(S, d);
                 return (
                   <tr key={d.id}>
-                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
+                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{owes.has(d.id) && <OwesLine r={owes.get(d.id)!} />}{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
                     <td className="c-opt" title={ownersTitle(e, d) || undefined}><OwnerNames d={d} none="—" /></td>
                     <td>{r === 'YES' || r === 'NO' ? <StWord st={r === 'YES' ? 'won' : 'lost'}>{r === 'YES' ? ST_WORD.won : ST_WORD.lost}</StWord> : <span className="t-sec">ไม่ระบุผล</span>}</td>
