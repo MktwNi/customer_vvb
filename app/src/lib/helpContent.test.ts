@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CAP } from './caps';
+import { CAP, scopeWord } from './caps';
 import { CUST_STS, ST_APART, ST_WORD } from './custStatus';
+import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 import { RECON_AHEAD } from './notify';
 import { OVERDUE_DAYS, noWaitDay } from './sales';
@@ -60,6 +61,8 @@ describe('help search', () => {
     expect(searchHelp('ลบลูกค้า').topics[0].id).toBe('sales-panel');
     expect(ids(searchHelp('VAT').topics)).toEqual(expect.arrayContaining(['sales-attach', 'sales-partial']));
     expect(searchHelp('Esc').topics.length).toBeGreaterThan(0);
+    // who looks after a job (owner, 29 Dec 2569: "ผู้ดูแลหลักกับผู้ดูแลรอง")
+    for (const q of ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง', 'ผู้รับผิดชอบหลายคน']) expect(searchHelp(q).topics[0]?.id).toBe('sales-owner');
     // "ถ้าอยากเลือก 2 จังหวัด ทำยังไง ถ้าอยากเลือกหลายอุตสาหกรรมทำยังไง" (owner, Dec 2569)
     for (const q of ['หลายจังหวัด', '2 จังหวัด', 'หลายอุตสาหกรรม', 'เลือกหลายจังหวัด']) expect(ids(searchHelp(q).topics)[0]).toBe('search');
   });
@@ -71,7 +74,21 @@ describe('help search', () => {
     // a month picked cuts ค้างรับ alone; and a pick left on is why a job is not in the table
     const step = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps.find((x) => x.startsWith('ดูค้างรับทีละเดือน'))!;
     expect(step).toContain('ยอดทั้งหมดกับรับแล้วยังเป็นของทั้งงาน');
-    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูว่าปุ่มเดือนเป็น “ทุกเดือน”');
+    expect(step).toContain('เลือก “ทั้งปี” เพื่อกลับไปดูทั้งหมด');
+    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูปีที่เลือกไว้ ดูว่าปุ่มเดือนเป็น “ทั้งปี”');
+  });
+
+  it('says that the table of who still owes is of the year picked, and where the money of the other years is', () => {
+    // "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570" (owner, 29 Dec 2569)
+    const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, faq = HELP_FAQ.find((f) => f.id === 'who-owes')!.a;
+    // (and why a job of another year is in it)
+    expect(steps.find((x) => x.startsWith('ตาราง “ค้างรับรายลูกค้า” เปลี่ยนตามปีที่เลือก'))).toContain('งานของปีอื่นที่มีงวดในปีนั้นมีคำว่า “งานปี 2569” ใต้ชื่อลูกค้า');
+    const news = (title: string) => WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === title)!.text, table = news('ตารางค้างรับรายลูกค้า');
+    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/ปีอื่นที่ยังค้างรับ/);
+    for (const said of [steps.join(' '), faq, table, news('เลือกเดือนในตารางค้างรับ')]) expect(said).not.toMatch(/รวมทุกปี|“ทุกเดือน”/);
+    // the day it shows is the last one money came in, not each of them
+    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/รับล่าสุด/);
+    for (const q of ['ปีอื่นที่ยังค้างรับ', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 
   it('finds the statuses by the words people use for them, and none of the words that went away', () => {
@@ -207,5 +224,27 @@ describe('the Update page in the help (owner, 28 Dec 2569: two ways in, both by 
     expect(searchHelp('ไฟล์ประจำวัน').topics[0].id).toBe('tgo-file');
     expect(searchHelp('แก้ใบรับรอง').topics[0].id).toBe('cert-sheet');
     expect(searchHelp('รอตรวจ').topics[0].id).toBe('tgo-queue');
+  });
+});
+
+describe('ผู้ดูแลหลัก and ผู้ดูแลรอง in the help (owner, 29 Dec 2569)', () => {
+  const tips = (id: string) => HELP_TOPICS.find((t) => t.id === id)!;
+  const words = (id: string) => [...tips(id).steps, ...tips(id).tips].join(' ');
+  it('says how many can be picked, and what stands under a name that cannot sign in, as the picker does', () => {
+    expect(words('sales-owner')).toContain(`ไม่เกิน ${CO_MAX} คน`);
+    for (const w of Object.values(NO_ACCT)) expect(words('sales-owner'), w).toContain(`“${w}”`);
+  });
+  it('says when nobody can be picked, that someone new takes the old one\'s place, and what an account must be to be offered', () => {
+    for (const w of ['“ไม่ระบุ” เลือกได้เมื่อไม่มีผู้ดูแลรองแล้ว', 'แทนคนเดิม', 'เปิดใช้งานอยู่', 'เปิดบัญชีที่ปิดไว้']) expect(words('sales-owner'), w).toContain(w);
+  });
+  it('says what waits for the team\'s script: the e-mails to a ผู้ดูแลรอง, and what counts as one\'s own work', () => {
+    for (const id of ['sales-owner', 'role-editor']) expect(words(id), id).toContain('สคริปต์ของทีมรุ่นตั้งแต่ 29 ธ.ค. 2569');
+    expect(tips('role-editor').tips.find((t) => t.includes('ยกเว้นการเปลี่ยนรายชื่อผู้ดูแล'))).toContain(`สิทธิ์ที่ตั้งเป็น “${scopeWord('edit.deal', 'own')}”`);
+  });
+  it('does not say that a job with one name nobody has mails no one, nor that every page shows the same sum for a person', () => {
+    expect(words('notify-admin')).not.toContain('ไม่มีใครได้อีเมล');
+    const t = HELP_TOPICS.flatMap((x) => x.tips).find((x) => x.includes('ส่วนของ … บริษัท'))!;
+    expect(t).not.toContain('ตัวเลขจึงตรงกันทุกหน้า');
+    expect(t).toContain('ติ๊ก “เฉพาะผู้ดูแลหลัก”');
   });
 });

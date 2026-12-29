@@ -213,6 +213,10 @@ const PATHS = {
       <path d="M6.5 9.5h.01M17.5 14.5h.01" />
     </>
   ),
+  // the sign of the baht: the money of a year (components/CashCards.tsx)
+  baht: <path d="M8.5 6.5h4.700a2.75 2.75 0 0 1 0 5.5H8.5zM8.5 12h5.400a2.75 2.75 0 0 1 0 5.5H8.5zM11.5 4v2.5M11.5 17.5V20" />,
+  // a wallet: what is left of the money received (the same)
+  wallet: <path d="M4 8.5h13.5A2.5 2.5 0 0 1 20 11v6.5a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 17.5zM4 8.5 15 4.5v4M16 14.25h.01" />,
   // a building: a company
   company: (
     <>

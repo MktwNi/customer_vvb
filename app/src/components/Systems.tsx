@@ -50,6 +50,8 @@ const GUIDE: Partial<Record<SysId, string>> = { consult: 'อัปเดตส�
 export const scriptGuide = (k: SysId) => `${CONFIG.teamGuideUrl}${GUIDE[k] ? '#' + GUIDE[k] : ''}`;
 /** The section for a script that may still send job expenses to others than the admins and whoever checks quotations. */
 export const EXP_GUIDE = `${CONFIG.teamGuideUrl}#อัปเดตสคริปต์-ค่าใช้จ่ายของงาน`;
+/** The section for a script that does not know ผู้ดูแลรอง. */
+export const CO_GUIDE = `${CONFIG.teamGuideUrl}#อัปเดตสคริปต์-ผู้ดูแลรอง`;
 export const OLD_SCRIPT = 'สคริปต์ทีมยังไม่รู้จักระบบนี้ | ดูวิธีอัปเดต';
 /**
  * The systems the team script is too old for, as an admin sees them (the same rule as OLD_SCRIPT): [] for any other

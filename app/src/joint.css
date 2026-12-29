@@ -16,7 +16,7 @@
 /* the payer's line: the name gives way (cut short) before the services' chips */
 .jq-l1{display:flex;align-items:center;gap:8px;min-width:0;max-width:100%}
 .jq-l1 .jq-nm{min-width:0}
-.jq-sub{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.jq-sub{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5;max-width:100%}
 .jq-band .sl-mn small{color:var(--muted)}
 .jq-band .sl-mn small.bad{color:var(--bad)}.jq-band .sl-mn small.ok{color:var(--ok)}
 .jq-st{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
@@ -44,7 +44,7 @@
   .sl-ltable tbody tr.jq-cband>*{height:auto}
   .sl-ltable tbody tr.jq-cband>td:nth-child(2){grid-area:r;align-self:center}
   .sl-ltable tbody tr.jq-cband>td:nth-child(3){grid-area:f}
-  .sl-ltable tbody tr.jq-cband :is(.jq-nm,.jq-sub){white-space:normal}
+  .sl-ltable tbody tr.jq-cband .jq-nm{white-space:normal}
   .sl-ltable tbody tr.jq-cm{padding-left:22px}
   .sl-ltable tbody tr.jq-cm>:first-child{padding-left:0}
 }

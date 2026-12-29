@@ -8,6 +8,7 @@ import { wonWaiting } from '../components/ConsultNew';
 import { ProgressLine } from '../components/ProgressLine';
 import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh } from '../lib/format';
 import { dealMoney } from '../lib/sales';
+import { ownersShort } from '../lib/owners';
 import { projMoney } from '../lib/money';
 import {
   PR_STEPS, STATUS_TH, dashTodo, isBuiltin, templateList, tplRec, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, projectView, taskOwners, taskState, tasksOf,
@@ -115,7 +116,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
                 const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
                 return (
                   <div className="csx-won" key={d.id}>
-                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), d.resp, money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' | ')}</small></span>
+                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), money && v ? `${fmtN(Math.round(v))} บาท` : '', ownersShort(d)].filter(Boolean).join(' | ')}</small></span>
                     {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
                   </div>
                 );

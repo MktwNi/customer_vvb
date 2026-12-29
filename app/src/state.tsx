@@ -58,7 +58,7 @@ export interface UIState {
    *  (its month or quarter; null = the whole year), the card picked (the list shows only that money), and
    *  its own filter row. This browser only, never synced. */
   slLens: 'deal' | 'cash'; slCashMode: 'm' | 'q'; slCashPick: number | null; slCashShow: '' | 'got' | 'owed' | 'late' | 'undated'; slCashF: Omit<SalesFilter, 'year'>;
-  /** The month ค้างรับรายลูกค้า shows, by due date (lib/owed.ts dueIn): "2027-02", UNSET what has none, '' every month. */
+  /** The month of slYear that ค้างรับรายลูกค้า shows, by due date (lib/owed.ts dueIn): "2027-02", UNSET what has none, '' the whole year. */
   slOwedM: string;
   /** The Cashflow CSV dialog is open (from its list or the ⋯ menu). */
   slCashCsv: boolean;
@@ -230,9 +230,11 @@ export function AppProvider({ engine, children }: { engine: GccEngine; children:
         // another year of the tracker (the year picker, ส่งเข้า Sales Tracker, an import's "ดูตารางปี"): a date
         // range goes back to the whole year, the other filters stay (filters spec §7.6)
         if (n.slYear !== s.slYear) n.slF = withoutDate(n.slF);
-        // a picked month or quarter of Cashflow is about the old year
+        // a picked month or quarter of Cashflow is about the old year (owner, 29 Dec 2569, of the table of what is owed:
+        // "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570")
         if (n.slYear !== s.slYear && !('slCashPick' in patch)) n.slCashPick = null;
         if (n.slYear !== s.slYear && !('slChkM' in patch)) n.slChkM = null;
+        if (n.slYear !== s.slYear && !('slOwedM' in patch)) n.slOwedM = '';
         return n;
       }),
     [engine],

@@ -1327,6 +1327,20 @@ describe('notifyTick: the weekday digest "สรุปวันนี้"', () =
     expect(digest(t, 'ek')!.htmlBody).toContain('เบทาโกร');
   });
 
+  it('own work is every job one is on: ผู้ดูแลรอง get its instalments and steps too, the row names everyone; an old job\'s one text is its names', () => {
+    const t = demo();
+    push(t.s, t.lead, [
+      deal('d2', { client: 'บริษัท เบทาโกร ฟู้ด จำกัด', resp: 'มินท์', co: ['เอก'] }), // เอก is one of the others now
+      deal('d5', { client: 'บริษัท ซากิโนมิยะ ประเทศไทย จำกัด', resp: 'หัวหน้า, เอก' }), // saved before ผู้ดูแลรอง
+    ]);
+    at(95 * MIN);
+    tick(t.s);
+    const m = digest(t, 'ek')!;
+    expect(m.subject).toBe('สรุปวันนี้ จ. 12 ต.ค.: งวดเงิน 4 | นัดหมาย 3');
+    expect(m.htmlBody).toContain('| มินท์, เอก</');
+    expect(m.htmlBody).toContain('| หัวหน้า, เอก</');
+  });
+
   it('late instalments: every day, Mondays and the first late day, or the first late day only', () => {
     const t = demo();
     const late = (mode: string, day: number) => {

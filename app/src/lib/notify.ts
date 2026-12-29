@@ -21,6 +21,7 @@ import { withSvc } from './jobs';
 import { TT } from './constants';
 import { addDays, daysBetween, dmTh, localDay, pad } from './format';
 import { BUILTIN, can, resolveCaps, sameName, type CapId, type CapSet, type Grants } from './caps';
+import { isOwner, ownersOf, ownersShort } from './owners';
 import type { Task } from './types';
 import { recontactOf } from './recontact';
 
@@ -705,9 +706,9 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
   if (x.back?.length && may('view.sales') && may('view.money')) add('pchk', x.back);
   if (x.xback?.length && may('view.sales') && may('view.money') && may('view.exp')) add('xchk', x.xback);
 
-  // instalments late or due within the team's window (the deal's ผู้รับผิดชอบ, or everyone's)
+  // instalments late or due within the team's window (of the deals this person looks after, as the main one or not, or everyone's)
   if (may('view.sales') && may('view.money')) {
-    const deals = Object.values(S.deals).filter((d: Deal) => team || sameName(d.resp, me));
+    const deals = Object.values(S.deals).filter((d: Deal) => team || isOwner(d, me));
     add('pay', payDue(S, deals, '', addDays(today, cfg.pre), today).map(({ deal: d, line: l }) => {
       const late = l.lateDays > 0;
       const amt = l.left > 0 ? l.left : l.amt;
@@ -715,7 +716,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         key: `p:${d.id}/${l.stage}`,
         kind: 'pay',
         title: bellName(S, d),
-        sub: [l.code, amt ? fmtMoney(amt) + ' บาท' : '', 'ครบกำหนด ' + dmTh(l.due), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
+        sub: [l.code, amt ? fmtMoney(amt) + ' บาท' : '', 'ครบกำหนด ' + dmTh(l.due), team ? ownersShort(d) : ''].filter(Boolean).join(' | '),
         right: late ? { text: `เลยกำหนด ${l.lateDays} วัน`, chip: 'bad' } : { text: l.due === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.due)} วัน`, chip: 'warn' },
         count: true,
         go: { deal: d.id },
@@ -745,8 +746,8 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
   }
 
   // jobs closed and kept for a follow-up (ปิดแต่เก็บไว้ติดตาม, lib/recontact.ts), and customers Waiting for a day (lib/sales
-  // waitDays), whose date to contact again has come (counted) or comes within RECON_AHEAD days (shown): the job's
-  // ผู้รับผิดชอบ, or everyone's; the earliest first. A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner,
+  // waitDays), whose date to contact again has come (counted) or comes within RECON_AHEAD days (shown): whoever looks
+  // after the job, or everyone's; the earliest first. A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner,
   // Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   if (may('view.sales')) {
     const until = addDays(today, RECON_AHEAD);
@@ -756,7 +757,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
       ...waitDays(S, today).map((w) => ({ d: w.d, date: w.day, why: w.why })),
     ];
     const soon = all
-      .filter(({ d, date }) => date && date <= until && (team || sameName(d.resp, me)))
+      .filter(({ d, date }) => date && date <= until && (team || isOwner(d, me)))
       .sort((a, b) => a.date.localeCompare(b.date) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
     add('recon', soon.map(({ d, date, why }) => {
       const due = date <= today, word = why == null ? 'ถึงกำหนดวันนี้' : 'ถึงวันติดต่อ';
@@ -764,7 +765,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
         key: (why == null ? 'r:' : 'w:') + d.id,
         kind: 'recon',
         title: bellName(S, d),
-        sub: [`งานปี ${d.year}`, why == null ? '' : ST_WORD.wait, 'ติดต่อใหม่ ' + dmTh(date), short(why || ''), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
+        sub: [`งานปี ${d.year}`, why == null ? '' : ST_WORD.wait, 'ติดต่อใหม่ ' + dmTh(date), short(why || ''), team ? ownersShort(d) : ''].filter(Boolean).join(' | '),
         right: due ? { text: date === today ? word : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
         count: due,
         go: { deal: d.id },
@@ -774,7 +775,7 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
   return { groups, count: groups.reduce((a, g) => a + g.n, 0) };
 }
 
-/** The names in ผู้รับผิดชอบ (deals still open) and owner/<gid> (companies with an appointment still to
+/** The names in ผู้รับผิดชอบ, each one of a job's (deals still open) and owner/<gid> (companies with an appointment still to
  *  do) that match no account, with how many of those each has: nobody gets their e-mail. */
 export function unmatchedNames(s: SalesState, tasks: Task[], owners: Record<string, string>, accounts: string[]): { name: string; n: number }[] {
   const m = new Map<string, { name: string; n: number }>();
@@ -786,7 +787,7 @@ export function unmatchedNames(s: SalesState, tasks: Task[], owners: Record<stri
     cur.n++;
     m.set(key, cur);
   };
-  Object.values(s.deals).forEach((d) => d.jobStatus !== 'closed' && bump(d.resp || ''));
+  Object.values(s.deals).forEach((d) => d.jobStatus !== 'closed' && ownersOf(d).forEach(bump));
   tasks.forEach((t) => !t.done && bump(owners[String(t.gid)] || ''));
   return [...m.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'th'));
 }

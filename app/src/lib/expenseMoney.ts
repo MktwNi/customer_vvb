@@ -28,14 +28,13 @@ import { lineParts, unitsOf, contribIn, type UnitCtx } from './contrib';
 import { inRange, type Range } from './dateRange';
 import { TH_M, dmTh, isoTh, localDay } from './format';
 import { Q_TH } from './cashUi';
-import { sameName } from './caps';
 import { svcText } from './jobs';
 /** The services a job's line is sold under, for the บริการ column: the caller passes lib/sales.ts jobServices (a
  *  joint quotation's company under its quotation's, as the screens and the Cashflow export say); else its own. */
 type SvcOf = (d: Deal) => readonly string[];
 const ownSvc: SvcOf = (d) => d.service;
 import {
-  fpDiff, sameFp, splitKey, sumRows, ymTh,
+  fpDiff, mineToFix, sameFp, splitKey, sumRows, ymTh,
   type ChkRow, type ChkState, type ChkSum, type FpDiff, type MonthClose, type MonthRow, type PayCheck, type PayFp, type PaySt,
 } from './payCheck';
 import { QT_WORD, type BellRow } from './notify';
@@ -202,18 +201,6 @@ export function netOf(got: number, paid: number): { net: number; pct: number | n
 }
 /** "65%" ('—' when nothing was received). */
 export const pctWord = (p: number | null) => (p == null ? '—' : `${p}%`);
-/**
- * The bar under คงเหลือสุทธิ: the paid expenses' share of the money received and what is left, from the one
- * rounded figure the card prints (left = netOf's pct, the expenses' share 100 − it), so the two never read
- * 65% beside 64%; `exW` / `leftW` the bar's parts (0–100: spending more than came in fills it with the
- * expenses). null when nothing was received.
- */
-export function netSplit(got: number, paid: number): { ex: number; left: number; exW: number; leftW: number } | null {
-  const { pct } = netOf(got, paid);
-  if (pct == null) return null;
-  const w = (n: number) => Math.min(100, Math.max(0, n));
-  return { ex: 100 - pct, left: pct, exW: w(100 - pct), leftW: w(pct) };
-}
 
 /** A period's money in and out side by side: received, paid out, still unpaid, and what is left. */
 export interface NetRow { got: number; paid: number; unpaid: number; net: number; pct: number | null }
@@ -537,7 +524,7 @@ export const expGuardText = (title: string, g: { head: string; body: string }, v
 /** Expenses accounting sent back that are this person's to fix (they recorded it, or the job is theirs). */
 export function expReturnedTo(rows: XRow[], me: string): XRow[] {
   if (!me.trim()) return [];
-  return rows.filter((r) => r.kind === 'got' && r.state === 'back' && (r.by.some((b) => sameName(b, me)) || sameName(r.deal?.resp, me))).sort((a, b) => (b.rec?.at || '').localeCompare(a.rec?.at || ''));
+  return rows.filter((r) => r.kind === 'got' && r.state === 'back' && mineToFix(r, me)).sort((a, b) => (b.rec?.at || '').localeCompare(a.rec?.at || ''));
 }
 
 /** The bell's group "ค่าใช้จ่ายที่บัญชีส่งกลับ": this person's expenses accounting sent back (they recorded it, or

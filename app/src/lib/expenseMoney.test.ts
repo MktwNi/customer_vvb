@@ -10,7 +10,7 @@ import { cashLines, cashYear, emptySales, newDeal, type Deal, type PayLine, type
 import type { JobExp } from './expense';
 import {
   NO_CAT, X_CHK_F, asCashLine, bothCsvRows, carriedOwed, expBackBell, catKey, dealExpChecks, expByCat, expByDeal, expByPerson, expByUnit, expChangeWords, expCheckRows, expChkRows, expCsvRows, expFp, expIn, expKpis,
-  expGoneCheckWords, expGuard, expGuardText, expLines, expNoteOf, expOwners, expPageKeep, expRecorders, expReturnedTo, expSheets, expTeamMonth, expView, expWhat, expYear, isXChkF, netMonths, netOf, netQuarters, netSplit, pctWord, rowWhat, topCats,
+  expGoneCheckWords, expGuard, expGuardText, expLines, expNoteOf, expOwners, expPageKeep, expRecorders, expReturnedTo, expSheets, expTeamMonth, expView, expWhat, expYear, isXChkF, netMonths, netOf, netQuarters, pctWord, rowWhat, topCats,
   unitNets, xCheckWord, xMoneyWord, xSheetLines, xSheetPreview, type XRow,
 } from './expenseMoney';
 import { canClose, canConfirm, canReturn, canTick, chipOf, chkMatch, closeRecord, sumRows, yearCheck, type PayCheck } from './payCheck';
@@ -109,20 +109,8 @@ describe('expense lines', () => {
     expect([K.paid, K.paidN, K.unpaid, K.unpaidN, K.lastPaid, K.net, K.pct, K.deals]).toEqual([41000, 4, 6000, 1, '2026-10-06', 159000, 80, 3]);
   });
 
-  it('the bar under คงเหลือสุทธิ reads the card\'s one rounded figure: never 65% beside 64% on a .5', () => {
-    // 64.5% left: rounding each part on its own read "เหลือ 65%" beside "คงเหลือ 64%"
-    expect(netOf(100000, 35500).pct).toBe(65);
-    expect(netSplit(100000, 35500)).toEqual({ ex: 35, left: 65, exW: 35, leftW: 65 });
-    // the reviewer's year: 747,000 received, 115,785 paid (84.5% left)
-    expect(netSplit(747000, 115785)).toMatchObject({ ex: 15, left: 85 });
-    expect(netSplit(747000, 115785)!.left).toBe(netOf(747000, 115785).pct);
-    for (const [g, p] of [[100000, 35000], [3, 1], [7, 5], [1000, 0], [200000, 41000], [999, 998.5]]) {
-      const b = netSplit(g, p)!;
-      expect([b.left, b.ex + b.left, b.exW + b.leftW]).toEqual([netOf(g, p).pct, 100, 100]);
-    }
-    // spent more than came in: the words say so (−50%), the bar is all expenses
-    expect(netSplit(1000, 1500)).toEqual({ ex: 150, left: -50, exW: 100, leftW: 0 });
-    expect(netSplit(0, 500)).toBeNull();
+  it('what is left of the money received, in whole percent: below nothing once more is paid than came in', () => {
+    expect([netOf(100000, 35500), netOf(747000, 115785), netOf(1000, 1500), netOf(0, 500)].map((x) => x.pct)).toEqual([65, 85, -50, null]);
   });
 });
 
@@ -268,6 +256,8 @@ describe('the month check of money out', () => {
     expect(expReturnedTo(rows, 'หมิว').map((r) => r.key)).toEqual(['jh/h1']);
     expect(expReturnedTo(rows, 'ปลา')).toEqual([]);
     expect(expReturnedTo(rows, '')).toEqual([]);
+    // …or one of its ผู้ดูแลรอง
+    expect(expReturnedTo(rows.map((r) => ({ ...r, deal: r.deal && { ...r.deal, co: ['ปลา'] } })), 'ปลา').map((r) => r.key)).toEqual(['jh/h1']);
   });
 
   it('orphans: a checked expense deleted or no longer paid, until acknowledged; before the first month checked none', () => {

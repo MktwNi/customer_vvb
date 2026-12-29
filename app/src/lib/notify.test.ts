@@ -243,6 +243,18 @@ describe('the bell', () => {
     expect(empty).toEqual({ groups: [], count: 0 });
   });
 
+  it('a job with ผู้ดูแลรอง tells everyone on it; the team reads the main one and how many more', () => {
+    const { s, base } = team();
+    s.deals.dC.co = ['มกร', 'ปลา'];
+    const pays = (me: string) => bellItems({ ...base, me, caps: SALES, scope: 'mine' }).groups.find((g) => g.kind === 'pay')?.rows.map((x) => x.go.deal);
+    expect(pays('เอก')).toEqual(['dC']);
+    expect(pays('มกร')).toEqual(['dC', 'dE']);
+    expect(pays('ปลา')).toEqual(['dC']);
+    expect(pays('ฝน')).toBeUndefined();
+    const all = bellItems(base).groups.find((g) => g.kind === 'pay')!.rows;
+    expect(all.map((x) => x.sub.split(' | ').pop())).toEqual(['เอก\u00a0+2', 'มกร']);
+  });
+
   it('before the script has notifications: payments and appointments only; no accounts: no checks, everything else', () => {
     const { base } = team();
     expect(bellItems({ ...base, live: null }).groups.map((g) => g.kind)).toEqual(['pay', 'appt']);
@@ -563,6 +575,13 @@ describe('names that match no account', () => {
       { name: 'คุณบี', n: 2 },
       { name: 'คุณเอ', n: 2 },
     ]);
+    // a ผู้ดูแลรอง gets the same e-mails: each name on a job by itself
+    s.deals.d.co = ['คุณดี', 'หมิว'];
+    expect(unmatchedNames(s, tasks, { 1: 'คุณเอ' }, ['เอก', 'mew', 'หมิว'])).toEqual([
+      { name: 'คุณบี', n: 2 },
+      { name: 'คุณเอ', n: 2 },
+      { name: 'คุณดี', n: 1 },
+    ]);
   });
 });
 
@@ -641,5 +660,11 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
   it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
     expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);
     expect(bellItems({ ...kept(), caps: { 'view.plan': 'all' } }).groups.some((x) => x.kind === 'recon')).toBe(false);
+  });
+  it('a ผู้ดูแลรอง is told too', () => {
+    const b = kept();
+    b.S.deals.k1.co = ['หมิว'];
+    expect(bellItems({ ...b, caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k2', 'k1']);
+    expect(bellItems(b).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.sub.split(' | ').pop())).toEqual(['หมิว', 'เอก\u00a0+1', 'เอก']);
   });
 });

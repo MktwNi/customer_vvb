@@ -657,6 +657,8 @@ describe('the bell: money sent back to whoever recorded it', () => {
     expect(returnedTo(s, s.pchk, since, 'คุณเอ', T).map((r) => r.key)).toEqual(['c2/typed']); // ผู้รับผิดชอบ
     expect(returnedTo(s, s.pchk, since, 'ปลา', T)).toEqual([]);
     expect(returnedTo(s, s.pchk, since, '', T)).toEqual([]);
+    s.deals.c2 = { ...s.deals.c2, co: ['ปลา'] }; // a ผู้ดูแลรอง
+    expect(returnedTo(s, s.pchk, since, 'ปลา', T).map((r) => r.key)).toEqual(['c2/typed']);
     const rows = payBackBell(returnedTo(s, s.pchk, since, 'มกร', T));
     expect(rows).toEqual([{ key: 'b:c2/typed', kind: 'pchk', title: 'พฤกษา โฮลดิ้ง', sub: 'รับที่ PAY ส่วนที่เหลือ | พิมพ์เอง | 180,000 บาท | ฝน ส่งกลับให้แก้: ยอดไม่ตรงกับบัญชีธนาคาร', right: { text: 'ส่งกลับแก้ไข', chip: '' }, count: true, go: { deal: 'c2' } }]);
     const base = { S: s, tasks: [], owners: {}, coName: () => '', me: 'มกร', live: null, checks: {}, cfg: NOTIFY_CFG0, scope: 'mine' as const, today: T, back: rows };

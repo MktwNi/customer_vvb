@@ -6,17 +6,16 @@ import { dealMoney, fmtMoney, jobServices, type SalesState } from '../lib/sales'
 import { JobSvc } from './SvcChips';
 import { MONTHS_TH, dayTh } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
-import { sameName } from '../lib/caps';
 import {
-  canConfirm, canReclose, canReturn, canTick, canUndo, chipOf, chkMatch, isSelf, isWaiting, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh,
+  canConfirm, canReclose, canReturn, canTick, canUndo, chipOf, chkMatch, isSelf, isWaiting, mineToFix, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh,
   type ChkRow, type MonthRow,
 } from '../lib/payCheck';
-import { NO_CAT, X_CHK_F, carriedOwed, expNoteOf, netOf, netSplit, pctWord, rowWhat, type ExpKpis, type ExpLine, type XChkF, type XRow } from '../lib/expenseMoney';
+import { NO_CAT, X_CHK_F, carriedOwed, expNoteOf, netOf, pctWord, rowWhat, type ExpLine, type XChkF, type XRow } from '../lib/expenseMoney';
 import { CoAvatar } from './CoAvatar';
 import { DialogActions, Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Select } from './Select';
-import { Kpi, Status } from './ui';
+import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
 import { Band, ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
 // a joint quotation's money-out line named as its money-in line is: "ใบเสนอราคาร่วม QT-… | 4 บริษัท"
@@ -25,11 +24,13 @@ import { ProgressLine } from './ProgressLine';
 import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
+import { ownersLine, ownersShort } from '../lib/owners';
+import { SubBits } from './Bits';
 
 /**
  * Job expenses in the Cashflow tab, for those who see them (ดูค่าใช้จ่ายและกำไรของงาน; lib/expenseMoney.ts does
- * the work): the cards "จ่ายแล้ว", "ค้างจ่าย" and "คงเหลือสุทธิ" under the money in, the switch เงินเข้า / เงินออก
- * of the month check, and its out side: a month (or the year) of paid expenses with their check, the bills
+ * the work; the year's sums stand in the cards at the top, components/CashCards.tsx): the switch เงินเข้า /
+ * เงินออก of the month check, and its out side: a month (or the year) of paid expenses with their check, the bills
  * not paid yet, closing the month's money out, and the year table of the out side. The check works as the
  * income's (the same rows, chips, rules and words): holders of ตรวจยืนยันรับเงิน tick, confirm, send back with a
  * note, undo, acknowledge an expense cancelled after its check, and close; the recorder of an expense can't
@@ -41,54 +42,6 @@ const MONTH_IDX = Array.from({ length: 12 }, (_, i) => i);
 
 /** Whether this account sees job expenses (the team script sends them only then). */
 export const seesExp = (e: Pick<GccEngine, 'can'>) => e.can('view.money') && e.can('view.exp');
-
-// ------------------------------------------------------------------ the cards
-
-/**
- * The money out of the year under the Cashflow cards: paid (on the paid date), still to pay (bills dated in
- * the year), and what is left of the money received once the paid expenses are taken off (with a bar of
- * the two parts, each named). The first two open the out side of the month check.
- */
-export function ExpKpiRow({ K, year, onOpen }: { K: ExpKpis; year: string; onOpen: (f: XChkF) => void }) {
-  // one rounded figure: the text's "เหลือ 65%" and the bar's "คงเหลือ 65%" are the same number
-  const B = netSplit(K.got, K.paid);
-  return (
-    <div className="kpis sl-kpis xo-kpis" role="group" aria-label={`เงินออกและคงเหลือ ปี ${year}`}>
-      <Kpi
-        label="จ่ายแล้ว"
-        value={m0(K.paid)}
-        unit="บาท"
-        zero={!K.paid}
-        onClick={() => onOpen('all')}
-        title="ดูค่าใช้จ่ายที่จ่ายแล้วในส่วนตรวจเงินออก"
-        foot={K.paidN ? `ค่าใช้จ่าย ${fmtN(K.paidN)} รายการ | ${fmtN(K.deals)} งาน | ล่าสุด ${dmTh(K.lastPaid)}` : `ยังไม่มีค่าใช้จ่ายที่จ่ายในปี ${year}`}
-      />
-      <Kpi
-        label="ค้างจ่าย"
-        value={m0(K.unpaid)}
-        unit="บาท"
-        zero={!K.unpaid}
-        onClick={K.unpaidN ? () => onOpen('owed') : undefined}
-        title={K.unpaidN ? 'ดูบิลที่ยังไม่ได้จ่าย' : undefined}
-        foot={K.unpaidN ? `${fmtN(K.unpaidN)} รายการ | นับตามวันที่บิล ไม่รวมในยอดจ่ายแล้ว` : 'ไม่มีบิลค้างจ่าย'}
-      />
-      <div className="kpi xo-net">
-        <span className="kpi-l">คงเหลือสุทธิ | ปี {year}</span>
-        <span className={'kpi-v' + (K.got || K.paid ? '' : ' zero')}>{m0(K.net)}<small>บาท</small></span>
-        <span className="kpi-f">
-          <span className="xo-net-w">รับแล้ว {m0(K.got)} − จ่ายแล้ว {m0(K.paid)} | เหลือ <b>{pctWord(K.pct)}</b> ของเงินที่รับ</span>
-          {B && (
-            <span className="xo-bar" role="img" aria-label={`ค่าใช้จ่าย ${pctWord(B.ex)} | คงเหลือ ${pctWord(B.left)} ของเงินที่รับแล้ว`}>
-              <i className="ex" style={{ flex: `${B.exW} 1 0` }} />
-              <i className="nt" style={{ flex: `${B.leftW} 1 0` }} />
-            </span>
-          )}
-          {B && <span className="xo-bar-k" aria-hidden="true"><span><i className="ex" />ค่าใช้จ่าย {pctWord(B.ex)}</span><span><i className="nt" />คงเหลือ {pctWord(B.left)}</span></span>}
-        </span>
-      </div>
-    </div>
-  );
-}
 
 // ------------------------------------------------------------------ the switch
 
@@ -456,7 +409,7 @@ function XName({ S, r }: { S: SalesState; r: XRow }) {
           {d ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={`${d.client} เปิดรายละเอียด`}>{name}</button> : <span className="cf-nm-b co-name dense">{name}</span>}
           {d && <JobSvc svc={jobServices(S, d)} none={false} />}
         </span>
-        <SubLine w={[...sub, d?.resp || ''].filter(Boolean)} wrap={!!j} />
+        <SubLine w={[...sub, d ? ownersShort(d) : ''].filter(Boolean)} wrap={!!j} />
       </span>
     </span>
   );
@@ -506,8 +459,6 @@ function StatusCell({ r, today, ctl }: { r: XRow; today: string; ctl: Ctl }) {
   );
 }
 
-/** Whose expense it is to fix: the recorder (or, unknown, the job's ผู้รับผิดชอบ). */
-const mineToFix = (r: XRow, me: string) => !!me && (r.by.some((b) => sameName(b, me)) || sameName(r.deal?.resp, me));
 function NoteBox({ r, ctl }: { r: XRow; ctl: Ctl }) {
   const { set } = useApp();
   const note = expNoteOf(r);
@@ -595,7 +546,7 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: XRow; onClose: () =
     <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small>{[dealMoney(S, d).fcDoc?.docNo, d.section, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}</small></dd>
+        <dd><span>{d.client}</span><small><SubBits w={[dealMoney(S, d).fcDoc?.docNo, d.section, ownersLine(d)]} /></small></dd>
         <dt>ค่าใช้จ่าย</dt>
         <dd><span>{x ? x.c || NO_CAT : '—'}</span>{x?.n && <small>{x.n}</small>}</dd>
         <dt>ยอด</dt>

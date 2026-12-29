@@ -26,6 +26,8 @@
  *     ev: 1 = this script keeps คอร์สอบรม (evrun/, ev.view / ev.edit) and answers self check-in (ci_*)
  *     evc: 1 = it also hands an attendee their certificate after the run (ci_cert); scripts before it send no evc
  *     xq: 1 = job expenses go only to the admins and whoever checks quotations; scripts before it send no xq
+ *     co: 1 = a deal's ผู้ดูแลรอง (co) count as its people like its ผู้ดูแลหลัก (resp): own work, the digest; scripts
+ *     before it know resp only and send no co
  *     notify = { on: 1 | 0, since: 'yyyy-mm-dd' | '', now: 1 | 0 }: on = setupNotify() has installed the e-mail trigger;
  *     since = the go-live day (quotations confirmed before it need no check); now = a push mails a new quotation's
  *     checkers itself (scripts before this one: no now). Scripts before notifications send no notify.
@@ -112,10 +114,12 @@
  *   { action: 'pull', key, since, limit?, xp? } -> { ok, seq, rows: Row[], more }
  *     xp: 1 = the build knows job expenses; without it a month-check row of an expense (dchk/<deal>/exp.<id>)
  *     comes as a deletion, since builds before expenses would list it as a cancelled income check.
- *   { action: 'push', key, ops: Op[] }          -> { ok, seq, n, rejected: string[] }   (+ denied: string[] and qt with tok:
+ *   { action: 'push', key, ops: Op[], co? }     -> { ok, seq, n, rejected: string[] }   (+ denied: string[] and qt with tok:
  *                                                 what the push did about the quotations it stored, see "E-mail" below)
  *                                                 (+ rows: Row[] for each nx op refused, and for each tgo/ write or deletion that would change a
  *                                                 decision a teammate made: the live record as the sheet holds it)
+ *     co: 1 = the build knows a job's ผู้ดูแลรอง; without it a job sent without them keeps those the sheet has (a page
+ *     left open on an older build would take them off it).
  *     dep (optional, a key or a list of keys): the op is stored only when one of those rows is an accepted tgo/ record
  *     (a company made for certificates); otherwise it is refused and listed in rejected, not stored.
  *   { action: 'upload', key, docId, name, mime, data }  -> { ok, fileId, size }   (data = base64)
@@ -162,7 +166,7 @@
  * and the time in dchk/, mclose/ and dexp/, and in a ddoc/ value by = whoever attached the document (the
  * account for a new one, else the attacher stored with it). pull strips money without view.money and commission without view.comm.
  * Job expenses (ค่าใช้จ่ายของงาน): dexp/<dealId>/<expId> = { c, n?, amt, d, paid?, file?: { id, name, mime, size },
- * by, at } (edit.exp; own work = the deal's resp before the push and at the op, as dpay/), their history rows
+ * by, at } (edit.exp; own work = the deal's people before the push and at the op, as dpay/), their history rows
  * dlog/exp.<id> (edit.exp or pay.check), the month check of an expense dchk/<dealId>/exp.<expId> (pay.check,
  * d = the paid date, f = the bill's file id) and of a month's expenses mclose/<YYYY-MM>/out = { by, at, n, amt }
  * (pay.check). Only the admins and whoever checks quotations see and record them: view.exp and edit.exp come with
@@ -325,9 +329,10 @@ const LATE_CAPS_ = ['view.exp', 'edit.exp', 'mp.view', 'mp.edit', 'cs.view', 'cs
  * What writing (w) and deleting (d) a record needs, by key prefix; the first match wins. A capability id,
  * a list (any one of them), or '' = nobody (qchk/: only the qt_check action writes it). ow / od: when the
  * account holds that capability for its own work only, what makes the record its own: 'deal' = the
- * deal's resp (ผู้รับผิดชอบ) is the account's display name, before and after the change; 'resp' = the
- * resp of the deal in the key is, both as stored before the push and at the op (a deal the push makes
- * counts from then on: see opGate_); 'by' = the account wrote the key's latest row. `scfg/<name>` without a
+ * account's display name is one of the deal's people (ผู้รับผิดชอบ: dealPeople_), before and after the change, which
+ * people being its ผู้ดูแลหลัก's to change; 'resp' = it is one of the people of the deal in the key, both as stored
+ * before the push and at the op (a deal the push makes counts from then on: see opGate_); 'by' = the account wrote
+ * the key's latest row. `scfg/<name>` without a
  * dot needs set.lists. Any other key (an unknown prefix or scfg kind) needs set.users: default deny.
  * The web app's lib/caps.ts has the same table (a test compares the two).
  */
@@ -621,7 +626,7 @@ function doPost(e) {
         return reply_(actor, pull_(Number(req.since) || 0, Math.min(Number(req.limit) || MAX_PULL, MAX_PULL), actor, Number(req.xp) >= 1));
       case 'push':
         // saved under the lock; a quotation's checkers are mailed after it is let go
-        return reply_(actor, qtNowSend_(push_(req.ops || [], actor), t0));
+        return reply_(actor, qtNowSend_(push_(req.ops || [], actor, Number(req.co) >= 1), t0));
       // the three file actions stay together, right before default: teamFiles.test.ts cuts them out as
       // one block to build a script from before attachments
       case 'upload':
@@ -669,9 +674,9 @@ function billShut_(name, caps) {
 }
 
 /**
- * Whether the bill in Drive file f is only ever that of expenses on deals the account `name` is the resp of:
+ * Whether the bill in Drive file f is only ever that of expenses on deals the account `name` looks after (dealPeople_):
  * every expense key whose id the file's name was uploaded under (exp_<expId>, live or deleted) and every live
- * expense whose file.id is f's; there must be one. A deal deleted since counts by its resp before the
+ * expense whose file.id is f's; there must be one. A deal deleted since counts by its people before the
  * deletion. One read of the key, value and deleted columns, under the lock.
  */
 function billOwn_(f, name) {
@@ -683,7 +688,7 @@ function billOwn_(f, name) {
     const last = sh.getLastRow();
     if (last < 2) return false;
     const vals = sh.getRange(2, 2, last - 1, 3).getValues();
-    const seen = {}, deals = {}, resp = {};
+    const seen = {}, deals = {}, who = {};
     const gone = (r) => r[2] === 1 || r[2] === true || r[2] === '1' || r[1] === '';
     const parse = (s) => {
       try {
@@ -696,11 +701,11 @@ function billOwn_(f, name) {
     for (let i = vals.length - 1; i >= 0; i--) {
       const k = String(vals[i][0]);
       if (k.indexOf('deal/') === 0) {
-        // the latest value of each deal (a deletion is skipped: the resp it had before counts)
+        // the latest value of each deal (a deletion is skipped: the people it had before count)
         const id = k.slice(5);
-        if (has_(resp, id) || gone(vals[i])) continue;
+        if (has_(who, id) || gone(vals[i])) continue;
         const v = parse(vals[i][1]);
-        if (v) resp[id] = String(v.resp || '');
+        if (v) who[id] = dealPeople_(v);
         continue;
       }
       if (k.indexOf('dexp/') !== 0 || has_(seen, k)) continue;
@@ -710,7 +715,7 @@ function billOwn_(f, name) {
       if (byName || (v && v.file && typeof v.file === 'object' && String(v.file.id) === fid)) deals[dealOf_(k)] = 1;
     }
     const ids = Object.keys(deals);
-    return ids.length > 0 && ids.every((id) => has_(resp, id) && sameName_(resp[id], name));
+    return ids.length > 0 && ids.every((id) => has_(who, id) && isOne_(who[id], name));
   });
 }
 
@@ -862,7 +867,7 @@ function pullRows_(since, limit) {
  * Append ops as rows. `actor` is { legacy: true } for the team code, else the signed-in account, whose
  * capabilities decide op by op (KEY_CAP): a refused op is listed in `denied`, never stored, and uses no seq.
  */
-function push_(ops, actor) {
+function push_(ops, actor, co) {
   if (!Array.isArray(ops)) return { ok: false, error: 'bad_ops' };
   if (ops.length > MAX_OPS) return { ok: false, error: 'too_many_ops' };
   return withLock_(() => {
@@ -897,6 +902,8 @@ function push_(ops, actor) {
       // a queue record a write may change (tgo/), and the queue rows a company depends on (dep), are read too
       if (x.k.indexOf('tgo/') === 0 && x.k.length <= 500) creates[x.k] = 1;
       if (x.k.indexOf('sheetrev/') === 0 && x.k.length <= 500) creates[x.k] = 1;
+      // and a job sent by a page that does not know its ผู้ดูแลรอง (keepCo_)
+      if (!co && x.k.indexOf('deal/') === 0 && !x.delR && x.k.length <= 500) creates[x.k] = 1;
       depsOf_(x.op).forEach((d) => {
         if (d.length <= 500) creates[d] = 1;
       });
@@ -912,7 +919,9 @@ function push_(ops, actor) {
         rejected.push(k);
         continue;
       }
-      if (allowed ? !allowed(x) : k.indexOf('qchk/') === 0) {
+      let val = op.v;
+      if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
+      if (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0) {
         // not stored and uses no seq (qchk/ is written only by the qt_check action, also for the team code)
         (allowed ? denied : rejected).push(k);
         continue;
@@ -941,7 +950,6 @@ function push_(ops, actor) {
         refused[k] = cur[k];
         continue;
       }
-      let val = op.v;
       if (stamp && !delR && val && typeof val === 'object' && !Array.isArray(val)) {
         // a contact-log entry (company log, deal history, a deal's contact record) always carries the
         // writer's own name (key order kept); a payment check, a month close or a job expense also the
@@ -1101,9 +1109,9 @@ function hello_() {
     }
     tid = p.TEAM_ID;
     it = Number(p.KDF_ITER || KDF_ITER_DEFAULT);
-    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
+    return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, co: 1, mode: mode_(A), tid: tid, it: it, notify: notifyOf_(p) };
   }
-  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
+  return { ok: true, app: 'gcc-team-sync', v: API_V, files: true, mp: 1, ev: 1, evc: 1, xq: 1, co: 1, mode: mode_(A), tid: tid, it: it, notify: notifyState_(A) };
 }
 
 /** hello's notify: { on, since } (see the protocol); from the cached directory, else from Properties. */
@@ -2011,11 +2019,12 @@ function keyAccess_(caps, k, del) {
 }
 
 /**
- * The per-op check of push_ for an account: allowed(x) says whether its capabilities allow op x, and
- * allowed.done(x, value) is called for each op stored, so later ops of the same push see it (a new deal,
- * then its steps). "Own work" is decided on the sheet: a deal record is the account's when its resp
- * (ผู้รับผิดชอบ) is the account's display name, a deal's steps, contacts and payments when that deal's
- * is, and a log entry or contact when the account wrote its latest row. A deal's steps, contacts,
+ * The per-op check of push_ for an account: allowed(x, value) says whether its capabilities allow op x (value: a deal
+ * as it would be stored), and allowed.done(x, value) is called for each op stored, so later ops of the same push see it (a new deal,
+ * then its steps). "Own work" is decided on the sheet: a deal record is the account's when its display name is one of
+ * the deal's people (ผู้รับผิดชอบ, dealPeople_), a deal's steps, contacts and payments when it is one of that deal's,
+ * and a log entry or contact when the account wrote its latest row. Of a deal's people, the ผู้ดูแลหลัก may change who
+ * they are (staying one of them); a ผู้ดูแลรอง works on the deal and leaves them as they are. A deal's steps, contacts,
  * payments and expenses ('resp') must be the account's both as the sheet had them before this push and at
  * the op: an account that may reassign every deal (edit.deal 'all') can't hand itself someone's deal, write
  * its records and hand it back within one push; a deal that did not exist before the push (made by it)
@@ -2032,19 +2041,20 @@ function opGate_(list, caps, name, docs) {
     if (docs && x.r && !x.delR && docIdOf_(x.k)) ids[docIdOf_(x.k)] = 1;
   });
   const cur = latest_(deals, keys, ids);
-  const before = Object.assign({}, cur.resp); // as stored before this push (allowed.done changes cur.resp)
-  const allowed = (x) => {
+  const before = Object.assign({}, cur.who); // as stored before this push (allowed.done changes cur.who)
+  const allowed = (x, val) => {
     if (x.r === 1 || !x.r) return x.r === 1;
     if (x.r === 'by') return !has_(cur.by, x.k) || sameName_(cur.by[x.k], name);
     const id = dealOf_(x.k);
-    const resp = has_(cur.resp, id) ? cur.resp[id] : null;
-    if (x.r === 'resp') return resp != null && sameName_(resp, name) && (!has_(before, id) || before[id] == null || sameName_(before[id], name));
+    const who = has_(cur.who, id) ? cur.who[id] : null;
+    if (x.r === 'resp') return who != null && isOne_(who, name) && (!has_(before, id) || before[id] == null || isOne_(before[id], name));
     // 'deal': the deal itself, the account's both before and after this change
-    const v = x.op.v;
-    return (resp == null || sameName_(resp, name)) && !!v && typeof v === 'object' && sameName_(v.resp, name);
+    if (!val || typeof val !== 'object') return false;
+    const next = dealPeople_(val);
+    return isOne_(next, name) && (who == null || sameName_(who[0], name) || (isOne_(who, name) && who.join('\n') === next.join('\n')));
   };
   allowed.done = (x, val) => {
-    if (x.k.indexOf('deal/') === 0) cur.resp[x.k.slice(5)] = x.delR ? null : String((val && val.resp) || '');
+    if (x.k.indexOf('deal/') === 0) cur.who[x.k.slice(5)] = x.delR ? null : dealPeople_(val);
     if (has_(keys, x.k)) cur.by[x.k] = name;
     const id = docIdOf_(x.k);
     if (id && has_(ids, id) && !x.delR && val && typeof val === 'object') cur.doc[id] = String(val.by || '');
@@ -2068,14 +2078,14 @@ function dealOf_(k) {
 }
 
 /**
- * From the latest row of each key: the resp of each deal id in `deals` (null when deleted) and the author
+ * From the latest row of each key: the people of each deal id in `deals` (null when deleted) and the author
  * of each key in `keys`; from the latest live ddoc/<any deal>/<id> row of each document id in `docs`, who
  * attached it (its value's by, else that row's author). Reads the key, value, deleted and author columns
  * once (caller holds the lock).
  */
 function latest_(deals, keys, docs) {
   docs = docs || {};
-  const out = { resp: {}, by: {}, doc: {} };
+  const out = { who: {}, by: {}, doc: {} };
   let left = Object.keys(deals).length + Object.keys(keys).length + Object.keys(docs).length;
   if (!left) return out;
   const sh = sheet_();
@@ -2084,7 +2094,7 @@ function latest_(deals, keys, docs) {
   const vals = sh.getRange(2, 2, last - 1, 4).getValues();
   for (let i = vals.length - 1; i >= 0 && left > 0; i--) {
     const k = String(vals[i][0]);
-    if (k.indexOf('deal/') === 0 && has_(deals, k.slice(5)) && !has_(out.resp, k.slice(5))) {
+    if (k.indexOf('deal/') === 0 && has_(deals, k.slice(5)) && !has_(out.who, k.slice(5))) {
       let v = null;
       if (!(vals[i][2] === 1 || vals[i][2] === true || vals[i][2] === '1') && vals[i][1] !== '') {
         try {
@@ -2093,7 +2103,7 @@ function latest_(deals, keys, docs) {
           v = null;
         }
       }
-      out.resp[k.slice(5)] = v && typeof v === 'object' ? String(v.resp || '') : null;
+      out.who[k.slice(5)] = v && typeof v === 'object' ? dealPeople_(v) : null;
       left--;
     }
     if (has_(keys, k) && !has_(out.by, k)) {
@@ -2208,6 +2218,44 @@ function sameName_(a, b) {
 
 function has_(o, k) {
   return Object.prototype.hasOwnProperty.call(o, k);
+}
+
+/** The most ผู้ดูแลรอง a deal keeps (the web app lets ten be picked; a merge of two people's picks, or a text, may hold more). */
+const CO_KEEP = 30;
+/**
+ * Who looks after deal value `v`, each once: its ผู้ดูแลหลัก (resp) first, then its ผู้ดูแลรอง (co). A deal saved before
+ * ผู้ดูแลรอง may hold several names in resp, as they were typed: parted by a comma, a semicolon or a new line ("สมชาย, มาลี"),
+ * and in such a list also by a dot between two Thai names; the first is the main one. The web app reads a deal the same
+ * way (lib/owners.ts; a test compares the two).
+ */
+function dealPeople_(v) {
+  const out = [];
+  if (!v || typeof v !== 'object') return out;
+  [v.resp].concat(Array.isArray(v.co) ? v.co : []).forEach((x) => {
+    if (typeof x !== 'string') return;
+    const s = /[,;\r\n]/.test(x) ? x.replace(/([\u0E00-\u0E7F]{4})\.(?=[\u0E00-\u0E7F]{4})/g, '$1,') : x;
+    s.split(/[,;\r\n]/).forEach((y) => {
+      const n = y.trim().slice(0, 100);
+      if (n && out.length <= CO_KEEP && !isOne_(out, n)) out.push(n);
+    });
+  });
+  return out;
+}
+
+/**
+ * A job as a page from before ผู้ดูแลรอง sends it (v), with those its row in the sheet has (was: rowOut_). One of them
+ * made the main one there changes places with the old one, as on a page that knows them (lib/owners.ts withMain).
+ */
+function keepCo_(v, was) {
+  const old = !was.del && was.v && typeof was.v === 'object' ? was.v : {};
+  if (!Array.isArray(old.co) || !old.co.length || !v || typeof v !== 'object' || Array.isArray(v) || has_(v, 'co')) return v;
+  const main = dealPeople_({ resp: v.resp })[0];
+  return Object.assign({}, v, { co: old.co.map((x) => (sameName_(x, main) ? old.resp : x)) });
+}
+
+/** Is `name` one of these names (sameName_)? */
+function isOne_(names, name) {
+  return names.some((x) => sameName_(x, name));
 }
 
 // ---- what a capability lets an account read (pull_)
@@ -4019,16 +4067,18 @@ function lateShown_(mode, lateDays, ck) {
 /**
  * What one person's digest holds, by what their capabilities show: qt (quotations waiting for them to
  * check), pay (instalments: late / due today / within cfg.pre days, and the total still owed) and appt
- * (today / tomorrow / late appointments). sc 'mine' keeps their own work (ผู้รับผิดชอบ = their name).
+ * (today / tomorrow / late appointments). sc 'mine' keeps their own work (ผู้รับผิดชอบ = their name; of a deal, one of
+ * its people).
  */
 function digestOf_(c, x) {
   const ck = c.ck, today = ck.today, mine = x.nf.sc === 'mine';
   const ours = (name) => !mine || sameName_(name, x.n);
+  const ourDeal = (d) => !mine || isOne_(d.who, x.n);
   const D = { qt: null, pay: null, appt: null };
   if (x.caps['qt.check']) D.qt = c.waiting.filter((q) => c.cfg.self || (!sameName_(q.doc.by, x.n) && !sameName_(q.by, x.n)));
   if (x.caps['view.money']) {
     const P = { late: [], today: [], soon: [], total: 0 };
-    payDue_(c.S, c.dealList.filter((d) => ours(d.resp)), '', addDays_(today, c.cfg.pre), today).forEach((e) => {
+    payDue_(c.S, c.dealList.filter(ourDeal), '', addDays_(today, c.cfg.pre), today).forEach((e) => {
       const l = e.line;
       if (l.due < today) {
         if (!lateShown_(c.cfg.late, l.lateDays, ck)) return;
@@ -4050,7 +4100,7 @@ function digestOf_(c, x) {
       });
     if (x.caps['view.sales'])
       c.steps.forEach((e) => {
-        if (!ours(e.deal.resp)) return;
+        if (!ourDeal(e.deal)) return;
         if (e.d === today) A.today.push({ s: e });
         else if (two) A.tomorrow.push({ s: e });
       });
@@ -4111,7 +4161,7 @@ function pIso_(v) {
 /** toDeal: the fields the reminders use. */
 function toDeal_(v, id) {
   if (!v || typeof v !== 'object') return null;
-  return { id: id, client: pStr_(v.client, 200) || 'ลูกค้า', resp: pStr_(v.resp, 100), gid: pNum_(v.gid), jobStatus: v.jobStatus === 'closed' ? 'closed' : 'open', forecast: pNum_(v.forecast) };
+  return { id: id, client: pStr_(v.client, 200) || 'ลูกค้า', who: dealPeople_(v), gid: pNum_(v.gid), jobStatus: v.jobStatus === 'closed' ? 'closed' : 'open', forecast: pNum_(v.forecast) };
 }
 
 function toDoc_(v, deal, id) {
@@ -4533,7 +4583,7 @@ function digestMail_(c, x, D) {
     const jointN = (d) => Object.keys(c.S.jqm).filter((k) => k.indexOf(d.id + '/') === 0).length;
     const payRow = (e, chip) => {
       const d = e.deal, l = e.line, jn = jointRole_(c.S, d) === 'header' ? jointN(d) : 0;
-      return mRow_(d.client + (jn ? ' | ใบเสนอราคาร่วม ' + jn + ' บริษัท' : ''), go_(cfg, 'go=deal&id=' + encodeURIComponent(d.id)), payCode_(c.S, d, l.stage) + ' | ครบกำหนด ' + thDay_(l.due, l.due > today ? { wd: 'short' } : null) + (d.resp ? ' | ' + d.resp : ''), baht_(l.left) + ' บาท', chip(l));
+      return mRow_(d.client + (jn ? ' | ใบเสนอราคาร่วม ' + jn + ' บริษัท' : ''), go_(cfg, 'go=deal&id=' + encodeURIComponent(d.id)), payCode_(c.S, d, l.stage) + ' | ครบกำหนด ' + thDay_(l.due, l.due > today ? { wd: 'short' } : null) + (d.who.length ? ' | ' + d.who.join(', ') : ''), baht_(l.left) + ' บาท', chip(l));
     };
     body += mSec_('งวดเงิน', 'รวม ' + baht_(P.total) + ' บาท');
     body += mSub_('เลยกำหนด') + (P.late.length ? list(P.late, (e) => payRow(e, (l) => mChip_('เลยกำหนด ' + l.lateDays + ' วัน', MC.bad, MC.badBg))) : mNone_('ไม่มี'));
@@ -4545,7 +4595,7 @@ function digestMail_(c, x, D) {
   if (D.appt) {
     const A = D.appt;
     const apptRow = (e, late) => {
-      if (e.s) return mRow_(e.s.deal.client, go_(cfg, 'go=deal&id=' + encodeURIComponent(e.s.deal.id)), [stepName_(c.S, e.s.deal, e.s.stage).filter(Boolean).join(' '), e.s.deal.resp].filter(Boolean).join(' | '), 'ไม่ระบุเวลา', '');
+      if (e.s) return mRow_(e.s.deal.client, go_(cfg, 'go=deal&id=' + encodeURIComponent(e.s.deal.id)), [stepName_(c.S, e.s.deal, e.s.stage).filter(Boolean).join(' '), e.s.deal.who.join(', ')].filter(Boolean).join(' | '), 'ไม่ระบุเวลา', '');
       const t = e.t;
       return mRow_(t.title || 'นัดหมาย', go_(cfg, 'go=plan&d=' + t.date), [TASK_TH[t.type] || 'นัดหมาย', t.note, t.resp].filter(Boolean).join(' | '), late ? thDay_(t.date) + (t.time ? ' ' + t.time : '') : t.time || 'ไม่ระบุเวลา', late ? mChip_('เกินกำหนด ' + daysBetween_(t.date, today) + ' วัน', MC.bad, MC.badBg) : '');
     };

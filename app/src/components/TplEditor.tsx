@@ -39,7 +39,7 @@ export function TplEditor({ start, isNew, onDone }: { start: Draft; isNew: boole
   const { engine: e } = useApp();
   const [d, setD] = useState<Draft>(start);
   const [err, setErr] = useState('');
-  const owners = [...new Set([...TPL_ROLES, ...e.crm.team, ...d.phases.flatMap((p) => p.tasks.map((x) => x.owner))].filter(Boolean))];
+  const owners = [...new Set([...TPL_ROLES, ...e.staff, ...d.phases.flatMap((p) => p.tasks.map((x) => x.owner))].filter(Boolean))];
   const setPh = (i: number, f: (p: DPhase) => DPhase) => setD((x) => ({ ...x, phases: x.phases.map((p, j) => (j === i ? f(p) : p)) }));
   const setT = (i: number, j: number, patch: Partial<DTask>) => setPh(i, (p) => ({ ...p, tasks: p.tasks.map((t, n) => (n === j ? { ...t, ...patch } : t)) }));
   const all = d.phases.flatMap((p) => p.tasks).filter((t) => t.name.trim());

@@ -357,7 +357,7 @@ describe('the CSV and the search', () => {
     const csv = e.salesCsv([e.sales.deals[a]]);
     expect(['สถานะ', 'ติดต่อใหม่', 'รออะไรอยู่', 'ขั้นตอนอื่น'].map((k) => cell(csv, k))).toEqual(['Waiting', '2027-01-04', 'รองบประมาณปีหน้า', '']);
     const head = csv.split('\r\n')[0].split('","').map(unq);
-    expect(head.slice(-3)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'รออะไรอยู่']);
+    expect(head.slice(-4)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'ผู้ดูแลรอง', 'รออะไรอยู่']);
     e.setCustStatus(a, 'quoted');
     expect(['สถานะ', 'ติดต่อใหม่', 'รออะไรอยู่'].map((k) => cell(e.salesCsv([e.sales.deals[a]]), k))).toEqual(['เสนอราคาแล้ว', '', '']);
   });
