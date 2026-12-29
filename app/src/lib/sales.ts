@@ -13,7 +13,7 @@
  * Pure functions only (no DOM) so everything here is unit-tested.
  */
 import { norm } from './core';
-import { addDays, daysBetween, localDay, pad, todayISO } from './format';
+import { TH_M, addDays, daysBetween, localDay, pad, todayISO } from './format';
 import { ceOf, inRange, isDay, monthEnd, normDateF, resolveDate, type DateBasis, type DateF, type Range } from './dateRange';
 import type { NotifyCfg, QtCheck } from './notify';
 import type { MonthClose, PayCheck, PayChkCfg } from './payCheck';
@@ -2521,54 +2521,90 @@ export interface TrackerClient {
   /** the amount text as typed, when the number above doesn't say all of it ("50,000-80,000") */
   forecastText: string; actualText: string;
   source: string[]; service: string[]; progress: Record<string, DealStep>;
+  /** the installments the row brings (lib/trackerFile.ts): they become the job's payment plan. None: no plan */
+  pays?: TrackerPay[];
+  /** what of the row's money somebody should look at, in words (an amount or a day that could not be read …) */
+  look?: string[];
+  /** what the row says that the job does not take over, in words for its history (forecastText and actualText beside) */
+  old?: string[];
+  /** the row's own number in the file ("NO."), so it can be found there */
+  no?: string;
+  /** importKey of the name as it was typed, when tidying it (two letters for "อำ", an invisible character) gave
+   *  another one: a row imported before names were tidied is found by it */
+  was?: string;
+  /** the row of the file it was read from */
+  src?: Record<string, unknown>;
 }
+/** An installment of an imported row, PAY<n>: planned amount (null: none could be read) and due date; `rcv` the day it
+ *  came in ('' = not received) and `got` how much (null: as planned); a note for the installment. */
+export interface TrackerPay { n: number; amt: number | null; due: string; rcv: string; got: number | null; note: string }
 export interface TrackerData { year: string; cfg: Partial<SalesCfg>; clients: TrackerClient[] }
 
 const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : String(v || '').split(',')).map((x) => x.trim()).filter(Boolean);
 const pad2 = (n: number) => String(n).padStart(2, '0');
-const DMY = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?:\s|$)/;
-/** yyyy-mm-dd from what a date becomes in a sheet download: ISO text, d/m/yyyy (Thai sheets, also
- *  with a Buddhist-era year), m/d/yyyy when the day can't be a month, or an Excel serial number. */
+const DMY = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?:\s|$)/;
+/** "28 ก.พ. 2569", "28 กุมภาพันธ์ พ.ศ. 2569", "28-Feb-26" (how Excel writes a day typed in some regions); "Feb 28, 2026". */
+const D_WORD_Y = /^(\d{1,2})[\s/.-]*([ก-๙a-z.]+?)[\s/.,-]*(?:[พค]\.?\s?ศ\.?)?\s*(\d{4}|\d{2})$/i;
+const WORD_D_Y = /^([a-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})$/i;
+const MONTH_WORDS = [
+  ['มกราคม', 'january'], ['กุมภาพันธ์', 'february'], ['มีนาคม', 'march'], ['เมษายน', 'april'], ['พฤษภาคม', 'may'], ['มิถุนายน', 'june'],
+  ['กรกฎาคม', 'july'], ['สิงหาคม', 'august'], ['กันยายน', 'september'], ['ตุลาคม', 'october'], ['พฤศจิกายน', 'november'], ['ธันวาคม', 'december'],
+];
+/** The month a word names, 1 to 12, or 0: in full, "ก.พ." / "กพ", or an English one from its first three letters. */
+const monthOf = (w: string) => {
+  const t = w.toLowerCase().replace(/[\s.]/g, '');
+  return 1 + MONTH_WORDS.findIndex(([th, en], i) => t === th || t === TH_M[i].replace(/\./g, '') || (t.length > 2 && en.startsWith(t)));
+};
+/** A year of two digits: 69 is พ.ศ. 2569, 26 is 2026. */
+const fullYear = (y: string) => (y.length > 2 ? +y : +y >= 40 ? 2500 + +y : 2000 + +y);
+/** yyyy-mm-dd from what a date becomes in a sheet download, or as people type it: ISO text, d/m/yyyy (Thai sheets;
+ *  every form also with a Buddhist-era year or two digits of it), m/d/yyyy when the day can't be a month, a month by
+ *  its name, or an Excel serial number. '' when it is none of these, or a day no calendar has. */
 export function isoDate(v: unknown): string {
   return dateOf(v, false);
 }
-/** isoDate, reading n/n/yyyy as m/d/yyyy when `monthFirst` (the file's dates were saved that way). */
-function dateOf(v: unknown, monthFirst: boolean): string {
-  const s = String(v ?? '').trim();
-  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+/** isoDate, reading n/n/yyyy as m/d/yyyy when `monthFirst` (the file's dates were saved that way: monthFirstOf). */
+export function dateOf(v: unknown, monthFirst: boolean): string {
+  const s = String(v ?? '').replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).trim();
   const ok = (y: number, m: number, d: number) => {
     if (y > 2400) y -= 543;
     const dt = new Date(Date.UTC(y, m - 1, d));
     return y > 1900 && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad2(m)}-${pad2(d)}` : '';
   };
-  let m = DMY.exec(s);
+  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return ok(+m[1], +m[2], +m[3]);
+  m = DMY.exec(s);
   if (m) {
-    const a = +m[1], b = +m[2], y = +m[3];
+    const a = +m[1], b = +m[2], y = fullYear(m[3]);
     return b > 12 || (monthFirst && a <= 12) ? ok(y, a, b) : ok(y, b, a);
   }
   m = /^(\d{4})[/.](\d{1,2})[/.](\d{1,2})(?:\s|$)/.exec(s);
   if (m) return ok(+m[1], +m[2], +m[3]);
+  m = D_WORD_Y.exec(s);
+  if (m) return ok(fullYear(m[3]), monthOf(m[2]), +m[1]);
+  m = WORD_D_Y.exec(s);
+  if (m) return ok(+m[3], monthOf(m[1]), +m[2]);
   if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) {
     // Excel day count from 1899-12-30
     return new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5).toISOString().slice(0, 10);
   }
   return '';
 }
-/** Whether a file's n/n/yyyy dates are m/d/yyyy. Excel writes all the dates of a CSV in one order (the
- *  computer's), so one that can only be read one way decides for all: "10/13/2026" → m/d, so
- *  "10/7/2026" is 7 October too. Thai d/m when no date decides it; date by date when they disagree.
+/** Whether a file's n/n/yyyy dates (`dates`: every date cell of it) are m/d/yyyy. Excel writes all the dates of
+ *  a CSV in one order (the computer's), so one that can only be read one way decides for all: "10/13/2026" → m/d,
+ *  so "10/7/2026" is 7 October too. Thai d/m when no date decides it; date by date when they disagree.
  *  Stage dates are left out: they sit inside the progress JSON text, which Excel doesn't rewrite. */
-function monthFirstOf(rows: Record<string, unknown>[]): boolean {
+export function monthFirstOf(dates: unknown[]): boolean {
   let dm = false, md = false;
-  rows.forEach((r) =>
-    [r?.contactDate, r?.closedDate].forEach((v) => {
-      const m = DMY.exec(String(v ?? '').trim());
-      if (m && +m[1] > 12) dm = true;
-      if (m && +m[2] > 12) md = true;
-    }),
-  );
+  dates.forEach((v) => {
+    const m = DMY.exec(String(v ?? '').trim());
+    if (m && +m[1] > 12) dm = true;
+    if (m && +m[2] > 12) md = true;
+  });
   return md && !dm;
 }
+/** The date cells of the tracker's rows. */
+const rowDates = (rows: Record<string, unknown>[]) => rows.flatMap((r) => [r?.contactDate, r?.closedDate]);
 
 /** A phone number a spreadsheet stored as a number lost its leading 0 ("812345678"). */
 export function fixPhone(v: unknown): string {
@@ -2614,7 +2650,7 @@ function clientOf(r: Record<string, unknown>, section: string, monthFirst: boole
     email: (pc ? pc.email : String(r.email || '')).trim(), resp: String(r.resp || '').trim(), referral: String(r.referral || '').trim(), contactDate: dateOf(r.contactDate, monthFirst),
     jobStatus: r.jobStatus === 'closed' ? 'closed' : 'open', closedDate: dateOf(r.closedDate, monthFirst),
     forecast: fc.value, actual: ac.value, forecastText: fc.exact ? '' : String(r.forecast).trim(), actualText: ac.exact ? '' : String(r.actual).trim(),
-    source: list(r.source), service: list(r.service), progress: progressOf(r.progress),
+    source: list(r.source), service: list(r.service), progress: progressOf(r.progress), src: r,
   };
 }
 const NO_NAME = '(ไม่มีชื่อ)';
@@ -2635,7 +2671,7 @@ export function parseTrackerJson(obj: unknown, year: string): TrackerData {
   if (!o || typeof o !== 'object' || !Array.isArray(o.rows)) throw new Error('ไม่ใช่ไฟล์สำรองของ Sales Tracker (ไม่พบรายการ rows)');
   const clients: TrackerClient[] = [];
   const sections: string[] = [];
-  const monthFirst = monthFirstOf(o.rows as Record<string, unknown>[]);
+  const monthFirst = monthFirstOf(rowDates(o.rows as Record<string, unknown>[]));
   let cur = '';
   (o.rows as Record<string, unknown>[]).forEach((r) => {
     if (r && r.type === 'section') {
@@ -2652,7 +2688,7 @@ export function parseTrackerJson(obj: unknown, year: string): TrackerData {
 /** Rows of the tracker's Google Sheet (columns year, section, client, …, progress, syncId, config) — read
  *  from a CSV / Excel download of that sheet. Keeps only the newest snapshot (syncId) of each year. */
 export function parseTrackerSheet(rows: Record<string, unknown>[]): TrackerData[] {
-  const monthFirst = monthFirstOf(rows);
+  const monthFirst = monthFirstOf(rowDates(rows));
   const byYear = new Map<string, Record<string, unknown>[]>();
   rows.forEach((r) => {
     const y = String(r.year || '').trim() || beYear();
