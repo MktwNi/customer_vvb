@@ -36,8 +36,8 @@ function homeFor(role: 'admin' | 'sales', caps: CapSet) {
     </AppProvider>,
   );
 }
-// the words a person reads: a card keeps each phrase in its own span (Home.tsx phrases)
-const words = (html: string) => html.replace(/<[^>]+>/g, '');
+// the words a person reads: a card keeps each phrase in its own span (Home.tsx phrases), the bar between two items is Bits'
+const words = (html: string) => html.replace(/<i aria-hidden="true">\|<\/i>/g, ' | ').replace(/<[^>]+>/g, '');
 // a script from before งานที่ปรึกษา and Master Plan: it knows every capability but those
 const old = (ids: string[]) => Object.fromEntries(ids.filter((k) => !['cs.view', 'cs.edit', 'mp.view', 'mp.edit'].includes(k)).map((k) => [k, 'all'])) as CapSet;
 

@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent as ReactFocusEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, type RefObject } from 'react';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { daysBetween, dmTh, dtTh, fmtN, isoTh, localDay, todayISO } from '../lib/format';
 import { CONFIG } from '../lib/constants';
@@ -1722,11 +1722,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
     <>
       {waiting.length > 0 && <WaitingList S={S} deals={waiting} today={today} />}
       <p className="sl-closed-sum">
-        <span>
-          {closedLine(t, money).map(([w, n, u], i) => (
-            <Fragment key={i}>{i > 0 && ' | '}{w}<b>{n}</b>{u}</Fragment>
-          ))}
-        </span>
+        <Bits>{closedLine(t, money).map(([w, n, u], i) => <span key={i}>{w}<b>{n}</b>{u}</span>)}</Bits>
         <span className="t-meta">{closedMeta(t, which, money?.lostFc)}</span>
       </p>
       <Toolbar S={S} F={F} yearDeals={facets} today={today} job="closed" shown={t.jobs} total={total} />

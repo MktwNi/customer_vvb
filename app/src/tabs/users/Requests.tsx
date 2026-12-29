@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { SubBits } from '../../components/Bits';
 import { useApp } from '../../state';
 import type { TeamDir, TeamUser } from '../../lib/engine';
 import { CAP, WITH_CHECK, bringsAlong, gained, listWords, scopeWord, type ReqPending } from '../../lib/caps';
@@ -46,7 +47,7 @@ export function Requests({ dir, reload, lost }: { dir: TeamDir; reload: () => Pr
       <section className="us-card rl-hist" aria-labelledby="rl-hist-h">
         <div className="rl-hist-h">
           <h3 id="rl-hist-h">ประวัติการเปลี่ยนสิทธิ์</h3>
-          <span>คำขอที่ตัดสินแล้ว และการเปลี่ยนบทบาทโดยผู้ดูแลระบบ | เก็บไว้ 12 เดือน</span>
+          <SubBits w={['คำขอที่ตัดสินแล้ว และการเปลี่ยนบทบาทโดยผู้ดูแลระบบ', 'เก็บไว้ 12 เดือน']} />
         </div>
         {hist.length ? (
           <table className="rl-ht">
