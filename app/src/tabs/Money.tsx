@@ -77,13 +77,13 @@ export function Money() {
           <h1 id="page-title">{tab === 'cash' ? `Cashflow ปี ${year}` : `การเงินรวม ปี ${be}`}</h1>
           <p>
             {tab === 'cash'
-              ? 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน'
+              ? 'เงินเข้านับเฉพาะเงินที่รับแล้ว | เงินที่ยังไม่รับแยกไว้เป็นแผนรับเงิน'
               : 'เงินของทุกงานในที่เดียว นับงานละครั้ง: งานที่ปรึกษาที่มาจาก Sales Tracker ใช้งวดเงินชุดเดียวกัน | เงินเข้าและค้างรับนับตามวันที่ในปี | หน่วยเป็นบาท'}
           </p>
         </div>
         <div className="mn-h-r">
           {tab === 'cash'
-            ? cashYears.length > 1 && <Select variant="head" value={year} shown={`ปี ${year}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${year} (พ.ศ.)`} width={240} search={false} options={cashYears} onChange={setYear} />
+            ? cashYears.length > 1 && <Select variant="head" value={year} shown={`ปี ${year}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${year} (พ.ศ.)`} width={290} search={false} options={cashYears} onChange={setYear} />
             : years.length > 1 && <Segmented label="ปี" value={year} onChange={setYear} options={years.map((y) => ({ v: y, label: `ปี ${y}` }))} />}
           {tab === 'cash' && (
             <button type="button" className="btn" onClick={() => set({ slCashCsv: true })}>
@@ -97,7 +97,7 @@ export function Money() {
           <button role="tab" aria-selected={tab === 'sum'} onClick={() => set({ mnTab: 'sum' })}>
             <span>ภาพรวม</span>
           </button>
-          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด">
+          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าและแผนรับเงินของแต่ละปี">
             <span>Cashflow</span>
           </button>
         </div>

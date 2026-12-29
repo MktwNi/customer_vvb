@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import { DEAL_STAGE, QUOTE_STAGE, emptySales, newDeal, setMoneyHidden, type Deal, type DealDoc, type PayLine } from './sales';
-import { collectNote, missingN, missingWords, typedNo, wonDocs, workDaysAfter } from './wonDocs';
+import { collectNote, missingN, missingWords, quoteOf, typedNo, wonDocs, workDaysAfter } from './wonDocs';
 import type { Dataset, RoundRaw } from './types';
 
 const at = '2026-12-01T03:00:00.000Z';
@@ -124,6 +124,14 @@ describe('the quotation says what it still waits for', () => {
       ['QT 2026-11-23 QT2026000010', 'QT2026000010'],
     ];
     expect(no.map(([n]) => typedNo(n))).toEqual(no.map(([, x]) => x));
+  });
+  it('which quotation a job has, for a page that names it: the number of its file, else the one typed, and the file to open', () => {
+    const of = (o: Parameters<typeof won>[0]) => ((q) => [q.no, q.doc?.id])(((s) => quoteOf(s, s.deals.d1))(won(o)));
+    expect(of({ note: 'QT2026000001 รอบสอง', doc: { docNo: 'QT2026000009' } })).toEqual(['QT2026000009', 'q1']);
+    expect(of({ note: 'QT2026000001 รอบสอง', doc: { docNo: '' } })).toEqual(['QT2026000001', 'q1']);
+    expect(of({ note: 'QT2026000001 รอบสอง' })).toEqual(['QT2026000001', undefined]);
+    expect(of({ note: 'ส่งทางอีเมลแล้ว' })).toEqual(['', undefined]);
+    expect(of({})).toEqual(['', undefined]);
   });
   it('"ขาด N" names what is missing, the quotation with its state', () => {
     const s = won({ note: 'QT2026000001' });
