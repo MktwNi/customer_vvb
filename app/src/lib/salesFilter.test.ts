@@ -151,8 +151,8 @@ describe('list filters', () => {
     const y = deal({ id: 'y', resp: 'เอ', section: 'Retention', client: 'ไทยเคมี', contactDate: '2026-10-03' });
     const z = deal({ id: 'z', resp: 'เอ', section: 'Retention', client: 'ไทยเหล็ก', contactDate: '2026-09-03' });
     const S = state([x, y, z], { 'x/CALL1': '2026-10-02', 'y/CALL1': '2026-10-03' });
-    const f = { year: '2569', resp: { v: ['เอ'] }, q: 'ไทย', st: 'talk' as const, date: { basis: 'contact' as const, preset: 'month' as const, from: '', to: '' } };
-    expect(ids(filterDeals(S, f, T))).toEqual(['y', 'x']); // Retention before TGO
+    const f = { year: '2569', resp: { v: ['เอ'] }, q: 'ไทย', st: 'talk' as const, date: { basis: 'contact' as const, preset: 'month' as const, from: '2026-10-01', to: '2026-10-31' } };
+    expect(ids(filterDeals(S, f, T))).toEqual(['y', 'x']); // Retention before TGO; z was contacted in September
   });
 });
 
