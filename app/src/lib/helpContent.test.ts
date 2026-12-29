@@ -357,7 +357,16 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
     expect(j.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ครั้งเดียวทั้งใบ/);
     for (const id of ['sales-close', 'sales-joint-qt']) expect(of(id).steps.find((x) => x.includes(`“${CYCLE_LABEL}”`)), id).toMatch(/ทุกบริษัท|พร้อมผู้จ่าย/);
     for (const q of ['เปิดรอบใหม่', 'งานปีหน้า']) expect(ids(searchHelp(q).topics), q).toEqual(expect.arrayContaining(['sales-close', 'sales-joint-qt']));
+    // not every company goes along, and the dialog names those that do not
+    for (const id of ['sales-close', 'sales-joint-qt']) expect(of(id).steps.find((x) => x.includes(`“${CYCLE_LABEL}”`)), id).toMatch(/ไม่รวม.*ก่อนกด|ก่อนกด.*ไม่รวม/);
+    // taking back a closing is told with the closing: it does not take back a next round
+    const at = (w: string) => j.findIndex((x) => x.includes(w));
+    expect([at('“ปิดงานทั้ง'), at('ถ้าปิดผิด กด “เลิกทำ”'), at(`“${CYCLE_LABEL}”`)]).toEqual([...[at('“ปิดงานทั้ง'), at('ถ้าปิดผิด กด “เลิกทำ”'), at(`“${CYCLE_LABEL}”`)]].sort((a, b) => a - b));
+    expect(at('ถ้าปิดผิด')).toBeGreaterThan(0);
     expect(news.find((x) => x.title === 'ปิดงานปุ่มเดียว')!.text).toMatch(/ใบเสนอราคาร่วมเตือนครั้งเดียวทั้งใบ/);
+  });
+  it('says of the step QUOTATION of a company in a joint quotation what it follows and what it leaves alone', () => {
+    expect(of('sales-joint-qt').tips.find((x) => x.startsWith('ส่งใบเสนอราคาร่วมแล้ว'))).toMatch(/ขั้น QUOTATION.*ยังอยู่ในใบ.*ยังว่าง.*เปลี่ยนตาม.*พิมพ์เอง/);
   });
   it('tells in the news where the box Waiting leads', () => {
     expect(news.find((x) => x.title === 'กล่องสถานะลูกค้า')!.text).toMatch(/กล่อง Waiting พาไปที่แท็บ Waiting/);
