@@ -2732,13 +2732,14 @@ function impHash(year: string, s: string) {
   return 'imp' + year + (h >>> 0).toString(36);
 }
 /** The id an imported row got before a company's rows were told apart by their services (the nth row of that
- *  client in that year): the import still finds the rows imported then by it (engine.importTrackerData). */
-export const importId = (year: string, c: TrackerClient, nth: number) => impHash(year, `${year}|${importKey(c)}|${nth}`);
+ *  client in that year): the import still finds the rows imported then by it (lib/importJobs.ts matchRows). `key`
+ *  here and below: the name as it was typed (TrackerClient.was). */
+export const importId = (year: string, c: TrackerClient, nth: number, key = importKey(c)) => impHash(year, `${year}|${key}|${nth}`);
 /** Stable id for an imported row: the nth row of that client with those services in that year (a company's rows
  *  of different services are different jobs), so importing the same file again, or a newer download where a
  *  row was added above another, or a section, contact or amount was edited, finds the rows already imported
  *  instead of duplicating them or leaving a new one out. */
-export const importJobId = (year: string, c: TrackerClient, nth: number) => impHash(year, `${year}|${importKey(c)}|s:${svcSig(c.service)}|${nth}`);
+export const importJobId = (year: string, c: TrackerClient, nth: number, key = importKey(c)) => impHash(year, `${year}|${key}|s:${svcSig(c.service)}|${nth}`);
 
 /** Text of a CSV file in whatever encoding Excel saved it: UTF-8 (with or without BOM), UTF-16 with a
  *  BOM, else Thai Windows "ANSI" (windows-874 / TIS-620) — which reading it as UTF-8 would turn into "����". */

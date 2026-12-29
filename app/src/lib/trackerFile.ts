@@ -148,7 +148,7 @@ export async function openTrackerFile(f: File): Promise<TrackerFile> {
   if (low.endsWith('.json')) {
     let o: unknown;
     try {
-      o = JSON.parse(clean(await f.text()));
+      o = JSON.parse((await f.text()).replace(/^\ufeff/, ''));
     } catch {
       throw new Error('ไฟล์ JSON นี้อ่านไม่ได้ อาจดาวน์โหลดมาไม่ครบ ลองสำรองข้อมูลจาก Sales Tracker เดิมใหม่');
     }
@@ -398,7 +398,8 @@ function contactOf(cell: string): { name: string; phone: string; email: string }
 interface PayCtx { forecast: number | null; actual: number | null; actualText: string; day: (s: string) => string; today: string; wait: boolean }
 interface PaysRead {
   pays?: TrackerPay[]; actual: number | null; actualText: string; look: string[];
-  /** PAY steps the row gets from its installments; null: one it had, taken out, its words in `old` for the history */
+  /** PAY steps the row gets from its installments; null: one it had, taken out, its words kept in the installment's note
+   *  or, without a plan, in `old` for the job's history */
   steps: Record<string, DealStep | null>; old: string[];
   /** money that nothing dates, where nothing is planned: what PayCtx.wait decides on */
   undated: number;
@@ -489,6 +490,7 @@ function readPays(raw: RawPay[], x: PayCtx): PaysRead {
     if (p.g !== null || p.r !== '') {
       const how = p.g === undefined ? `ยอดรับเขียนว่า "${p.got}"${none(p.rcv) ? '' : ` วันที่ ${p.rcv}`}` : [p.g != null ? `มียอดรับ ${fmtMoney(p.g)}` : '', p.r === '' ? 'แต่ไม่มีวันที่รับ' : `วันที่รับเขียนว่า "${p.rcv}"`].filter(Boolean).join(' ');
       line.note = 'ในไฟล์ที่นำเข้า' + how;
+      if (p.kept && p.g != null) keep.steps['PAY' + p.n] = null; // (the note has it: a PAY step with words is a paid one)
       if (p.g === undefined) say(`อ่านยอดที่รับไม่ได้ ("${p.got}") ใส่ไว้เป็นรอรับ`);
       else if (!isIn(p)) say(`${unsure(p)} ใส่ไว้เป็นรอรับ`);
     }
