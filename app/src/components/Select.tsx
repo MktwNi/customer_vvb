@@ -136,7 +136,7 @@ export function Select<V extends string>({ value, defaultValue, onChange, option
 }
 
 /** The listbox of a Select (and of any picker that shows choices the same way). */
-function SelList<V extends string>({ id, value, options, label, search, seed, onPick }: { id: string; value: V | undefined; options: SelOpt<V>[]; label: string; search: boolean; seed: string; onPick: (v: V) => void }) {
+export function SelList<V extends string>({ id, value, options, label, search, seed, onPick }: { id: string; value: V | undefined; options: SelOpt<V>[]; label: string; search: boolean; seed: string; onPick: (v: V) => void }) {
   // a letter typed on the closed button opens the list: with a find field, it is the first letter of the search
   const [q, setQ] = useState(search ? seed : '');
   const t = lower(q.trim());

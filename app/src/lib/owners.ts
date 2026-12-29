@@ -80,6 +80,19 @@ export function withCo(d: People, name: string): Owners {
   return ownersFrom(d.resp, co.some((x) => sameName(x, name)) ? co.filter((x) => !sameName(x, name)) : [...co, name]);
 }
 
+/** The names to pick from: the team in its order, then whoever else a job names (an import brings people who are not in the
+ *  team's list), by name; a person once. */
+export function peopleNames(team: readonly string[], jobs: readonly People[]): string[] {
+  const names = once(team.map((x) => x.trim()));
+  return once([...names, ...jobs.flatMap(ownersOf).sort((a, b) => a.localeCompare(b, 'th'))]);
+}
+/** What a change of the main one did to the others too: two people changed places ("มาลี เป็นผู้ดูแลหลัก | สมชาย เป็น
+ *  ผู้ดูแลรองแทน"), or one of the others stepped up for a main one taken off; '' for any other change. */
+export function swapWords(was: People, now: People): string {
+  if (!was.resp || sameName(was.resp, now.resp) || !isOwner({ resp: '', co: was.co }, now.resp)) return '';
+  return isOwner(now, was.resp) ? `${now.resp} เป็นผู้ดูแลหลัก | ${was.resp} เป็นผู้ดูแลรองแทน` : `${now.resp} เป็นผู้ดูแลหลักแทน ${was.resp}`;
+}
+
 /** The same people, the same one the main one? */
 export const samePeople = (a: People, b: People) => ownersText(a) === ownersText(b);
 /** The people of a job two browsers changed before they heard of each other: `v`, the team's (`theirs`) with this

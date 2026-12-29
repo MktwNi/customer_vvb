@@ -258,6 +258,22 @@
 .sel-list:focus-visible>.sel-opt.act,.fval-find+.sel-list>.sel-opt.act{box-shadow:inset 0 0 0 2px var(--brand)}
 @media (hover:none){.sel-opt.act:not(.on){background:transparent}}
 
+/* ---- who looks after a job (OwnerPick.tsx): two tabs over one list of people; in a table cell the ผู้ดูแลหลัก, a
+   ผู้ดูแลรอง small under it, and how many more (never cut) */
+.ow{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.seg.ow-tabs{flex:none;align-self:stretch;margin:2px 2px 6px}
+.seg.ow-tabs>button{flex:1;justify-content:center;height:30px;padding:0 10px;font-size:var(--fs-sec)}
+.ow-note{margin:0;padding:8px 12px;font-size:var(--fs-sec);color:var(--muted)}
+.fck.off{cursor:default;color:var(--muted)}
+.ow-n{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.ow-n1,.ow-n2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ow-n2{display:flex;gap:4px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
+.ow-nx{flex:none}
+.ow-w{white-space:pre}
+/* the job panel's ผู้ดูแลรอง: every name, on as many lines as they take */
+.sel-btn.field.ow-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
+.ow-field .sel-v{white-space:normal}
+
 /* ---- sheets: bigger rows, list text lined up with the title, one title (the sheet's), footer buttons halves */
 .pop-sheet .hl-list:not(.fdate-pre){margin:0 -12px}
 .pop-sheet .fck{min-height:48px;padding:6px 12px}

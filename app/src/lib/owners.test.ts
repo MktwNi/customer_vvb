@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CO_MAX, isOwner, ownersFrom, ownersLine, ownersOf, ownersShort, ownersText, splitNames, withCo, withMain } from './owners';
+import { CO_MAX, isOwner, ownersFrom, ownersLine, ownersOf, ownersShort, ownersText, peopleNames, splitNames, swapWords, withCo, withMain } from './owners';
 
 describe('splitNames: the people of a text with several names', () => {
   it('reads each name of a list, in its order', () => {
@@ -98,5 +98,29 @@ describe('the words for them', () => {
     expect(ownersLine(three)).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย');
     expect(ownersLine({ resp: 'สมชาย' })).toBe('ผู้รับผิดชอบ สมชาย');
     expect(ownersLine({ resp: '' })).toBe('');
+  });
+});
+
+describe('who can be picked', () => {
+  const jobs = [{ resp: 'วิชัย', co: ['มาลี'] }, { resp: 'สุดา' }, { resp: '' }, { resp: 'malee', co: ['ก้อง'] }];
+  it('the team in its order, then whoever else a job names, by name, each person once', () => {
+    expect(peopleNames(['สมชาย', 'มาลี'], jobs)).toEqual(['สมชาย', 'มาลี', 'ก้อง', 'วิชัย', 'สุดา', 'malee']);
+    expect(peopleNames(['Malee', '', ' สมชาย '], jobs)).toEqual(['Malee', 'สมชาย', 'ก้อง', 'มาลี', 'วิชัย', 'สุดา']);
+  });
+});
+
+describe('two people who change places', () => {
+  const d = { resp: 'สมชาย', co: ['มาลี'] };
+  it('is said, for one click did two things', () => {
+    expect(swapWords(d, withMain(d, 'มาลี'))).toBe('มาลี เป็นผู้ดูแลหลัก | สมชาย เป็นผู้ดูแลรองแทน');
+  });
+  it('and so is the one who steps up when the main one is taken off', () => {
+    expect(swapWords(d, withMain(d, ''))).toBe('มาลี เป็นผู้ดูแลหลักแทน สมชาย');
+  });
+  it('and nothing else is', () => {
+    expect(swapWords(d, withMain(d, 'วิชัย'))).toBe('');
+    expect(swapWords(d, withCo(d, 'วิชัย'))).toBe('');
+    expect(swapWords(d, withMain(d, 'สมชาย'))).toBe('');
+    expect(swapWords({ resp: '' }, withMain({ resp: '' }, 'มาลี'))).toBe('');
   });
 });

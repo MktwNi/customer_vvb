@@ -23,6 +23,8 @@ import { ReadOnly } from './ReadOnly';
 import { useSalesActs } from './SalesToast';
 import { Bead, beadOf, reachedOf } from './StageTrack';
 import { SelField, Select } from './Select';
+import { OwnerPick, jobPeople, saveOwners } from './OwnerPick';
+import { ownersLine, withMain, type Owners } from '../lib/owners';
 import { DateField, Status, labelCol } from './ui';
 import { commitFocus, isClosingBlur, useDialog } from './useDialog';
 import { PlanYears, YearChip } from './PlanYears';
@@ -87,12 +89,16 @@ function useEditBox<T extends HTMLInputElement | HTMLTextAreaElement>(value: str
   };
 }
 
-function Field({ label, value, onSave, type = 'text', list, placeholder }: { label: string; value: string; onSave: (v: string) => void; type?: string; list?: string; placeholder?: string }) {
-  const box = useEditBox<HTMLInputElement>(value, (v) => onSave(v));
+/** `onSave` may give back what was made of the text, when that is not the text itself: the box then shows it. */
+function Field({ label, value, onSave, type = 'text', list, placeholder, disabled }: { label: string; value: string; onSave: (v: string) => string | void; type?: string; list?: string; placeholder?: string; disabled?: boolean }) {
+  const box = useEditBox<HTMLInputElement>(value, (v, el) => {
+    const s = onSave(v);
+    if (typeof s === 'string') el.value = s;
+  });
   return (
     <label style={labelCol}>
       {label}
-      <input {...box} type={type} list={list} placeholder={placeholder} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} className="fld" />
+      <input {...box} type={type} list={list} placeholder={placeholder} disabled={disabled} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} className="fld" />
     </label>
   );
 }
@@ -496,7 +502,7 @@ export function DealPanel() {
           {ro ? <h3 className="dp-name ro co-name title">{d.client}</h3> : <ClientName value={d.client} onSave={(v) => up({ client: v })} />}
           {/* the job's services (edited here only), then who; the company's other jobs of the year under it */}
           <DealSvcRow d={d} />
-          <span className="dp-meta">{[ct.name, ct.phone, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
+          <span className="dp-meta">{[ct.name, ct.phone, ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
           <OtherJobs d={d} />
           {jr === 'member' && <MemberBanner d={d} />}
           <div className="dp-strip">
@@ -1486,6 +1492,7 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
       : `ย้ายใบเสนอราคาร่วม${no ? ' ' + no : ''} ไปปี ${y}? ทั้ง ${g.members.length} บริษัทในใบนี้ย้ายไปปี ${y} ด้วย`;
     if (window.confirm(ask)) e.setJobYear(d.id, y);
   };
+  const canWho = e.canOwners(d), owners = (o: Owners) => saveOwners(e, acts.say, d, o);
   const toggle = (k: 'source', x: string) => up({ [k]: d[k].includes(x) ? d[k].filter((y) => y !== x) : [...d[k], x] });
   const referrals = [...new Set(Object.values(S.deals).map((x) => x.referral).filter(Boolean))];
   // the tracker's years (the year picker's list: every year with deals, this year ±1) and the job's own
@@ -1524,7 +1531,16 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
               <Field label="เบอร์โทร" value={d.phone} onSave={(v) => up({ phone: v })} type="tel" />
               <Field label="อีเมล" value={d.email} onSave={(v) => up({ email: v })} type="email" />
               </>}
-              <Field label="ผู้รับผิดชอบ" value={d.resp} onSave={(v) => up({ resp: v })} list="sl-team" />
+              {/* several names typed: the first is the main one, the rest join the others (lib/owners.ts) */}
+              <Field label="ผู้ดูแลหลัก" value={d.resp} onSave={(v) => { const o = withMain(d, v); owners(o); return o.resp; }} list="sl-team" disabled={!canWho} />
+              <div style={labelCol}>
+                <span id="dp-co-l">ผู้ดูแลรอง</span>
+                <OwnerPick
+                  only="co" id="dp-co" className="ow-field" label="ผู้ดูแลรอง" labelledBy="dp-co-l" value={d} names={() => jobPeople(e)}
+                  none={d.resp ? 'ยังไม่มี' : 'ใส่ผู้ดูแลหลักก่อน'} disabled={!canWho || !d.resp} onPick={owners}
+                />
+                {!ro && !canWho && <span className="t-meta">ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ</span>}
+              </div>
               <Field label="แหล่งที่มา (Referral)" value={d.referral} onSave={(v) => up({ referral: v })} list="sl-ref" />
               <span style={labelCol}>
                 วันที่ติดต่อ
@@ -1538,7 +1554,7 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
                 {ro && <span id={yearWhyId} className="t-meta">{yearWhy}</span>}
               </span>
             </div>
-            <datalist id="sl-team">{e.crm.team.map((x) => <option key={x} value={x} />)}</datalist>
+            <datalist id="sl-team">{jobPeople(e).map((x) => <option key={x} value={x} />)}</datalist>
             <datalist id="sl-ref">{referrals.map((x) => <option key={x} value={x} />)}</datalist>
           </ReadOnly>
           <div className="sl-opt-h">

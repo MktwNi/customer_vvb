@@ -1,0 +1,185 @@
+import { useId, useRef, useState, type ReactNode } from 'react';
+import { CO_MAX, isOwner, ownersOf, peopleNames, swapWords, withCo, withMain, type Owners, type People } from '../lib/owners';
+import { sameName } from '../lib/caps';
+import { fmtN } from '../lib/format';
+import type { Deal } from '../lib/sales';
+import type { GccEngine } from '../lib/engine';
+import { Av, Check, Pop, useHL } from './Pop';
+import { SelList } from './Select';
+import { Chevron } from './StageTrack';
+
+/** Which of the two a list picks: the ผู้ดูแลหลัก, or the ผู้ดูแลรอง. */
+export type OwnerTab = 'main' | 'co';
+
+export interface OwnerBoxProps {
+  id: string;
+  value: People;
+  /** the names offered, in this order (lib/owners peopleNames); whoever is on the job is offered whatever this says */
+  names: readonly string[];
+  tab: OwnerTab;
+  /** left out: this one list, without the two tabs */
+  onTab?: (t: OwnerTab) => void;
+  /** what "nobody" is called in the list of the ผู้ดูแลหลัก */
+  none: string;
+  onPick: (o: Owners) => void;
+  onClose: () => void;
+  /** the letter typed on the closed button: the list opens at the match */
+  seed?: string;
+}
+
+/**
+ * Who looks after a job (owner, 29 Dec 2569: "ผู้ดูแลหลักกับผู้ดูแลรอง"), inside its popover: two tabs over one list of people.
+ * ผู้ดูแลหลัก: one click picks and closes, as the table's list always did. ผู้ดูแลรอง: a tick each, saved at once, and the list
+ * stays open for the next one. One of the others picked as the main one changes places with the old one.
+ */
+export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, seed = '' }: OwnerBoxProps) {
+  const co = value.co || [], all = peopleNames(names, [value]);
+  const main = all.find((x) => sameName(x, value.resp)) ?? '';
+  return (
+    <div className="ow">
+      {onTab && (
+        <div className="seg ow-tabs" role="group" aria-label="เลือกผู้ดูแลหลัก หรือผู้ดูแลรอง">
+          <button type="button" aria-pressed={tab === 'main'} onClick={() => onTab('main')}>ผู้ดูแลหลัก</button>
+          <button type="button" aria-pressed={tab === 'co'} onClick={() => onTab('co')}>ผู้ดูแลรอง{co.length > 0 && <span className="n">{fmtN(co.length)}</span>}</button>
+        </div>
+      )}
+      {tab === 'main' ? (
+        <SelList
+          id={id}
+          value={main}
+          label="ผู้ดูแลหลัก"
+          search={false}
+          seed={seed}
+          onPick={(v) => {
+            if (v !== main) onPick(withMain(value, v));
+            onClose();
+          }}
+          options={[
+            ...all.map((x) => ({ v: x, label: x, lead: <Av name={x} />, n: x !== main && isOwner(value, x) ? 'ผู้ดูแลรอง' : undefined })),
+            // (a job with others always has a main one: lib/owners.ts)
+            { v: '', label: none, lead: <Av name="" />, n: undefined, disabled: co.length > 0, sub: co.length ? 'มีผู้ดูแลรองอยู่ เอาออกก่อน' : undefined },
+          ]}
+        />
+      ) : main ? (
+        <CoList value={value} names={all} onToggle={(x) => onPick(withCo(value, x))} />
+      ) : (
+        <p className="ow-note">เลือกผู้ดูแลหลักก่อน แล้วจึงเพิ่มผู้ดูแลรอง</p>
+      )}
+    </div>
+  );
+}
+
+/** The ผู้ดูแลรอง as ticks. The ผู้ดูแลหลัก stands in the list too, said to be it: everyone keeps the same place in both tabs. */
+export function CoList({ value, names, onToggle }: { value: People; names: readonly string[]; onToggle: (name: string) => void }) {
+  const hl = useHL();
+  const co = value.co || [], full = co.length >= CO_MAX;
+  return (
+    <>
+      <div className="hl-list fval-list" role="group" aria-label="ผู้ดูแลรอง" {...hl.bind}>
+        <i className="hl" aria-hidden="true" />
+        {names.map((x) => {
+          const main = sameName(x, value.resp), on = !main && isOwner({ resp: '', co }, x), off = main || (full && !on);
+          return (
+            <label key={x} data-hl={off ? undefined : ''} className={'fck' + (on ? ' on' : '') + (off ? ' off' : '')}>
+              <input type="checkbox" className="sr-only" checked={on} disabled={off} onChange={() => onToggle(x)} />
+              <Check on={on} />
+              <Av name={x} />
+              <span className="fck-l">{x}</span>
+              {main && <span className="fck-n">ผู้ดูแลหลัก</span>}
+            </label>
+          );
+        })}
+      </div>
+      {full && <p className="ow-note">เลือกได้ไม่เกิน {CO_MAX} คน</p>}
+    </>
+  );
+}
+
+/** Saves who looks after a job, and says it when the change did more than the click did (lib/owners swapWords). */
+export function saveOwners(e: GccEngine, say: (text: string) => void, d: Deal, o: Owners) {
+  const more = swapWords(d, o);
+  e.updateDeal(d.id, { resp: o.resp, co: o.co });
+  if (more) say(more);
+}
+/** Whom a job's people are picked from: the team, then whoever another job names. */
+export const jobPeople = (e: GccEngine) => peopleNames(e.crm.team, Object.values(e.sales.deals));
+
+/** The names in a narrow cell: the ผู้ดูแลหลัก, and under it a ผู้ดูแลรอง and how many more ("มาลี +1"). */
+export function OwnerNames({ d, none }: { d: People; none: string }) {
+  const [first, ...more] = d.co || [];
+  return (
+    <span className="ow-n">
+      <span className="ow-n1">{d.resp || none}</span>
+      {first && <small className="ow-n2"><span>{first}</span>{more.length > 0 && <span className="ow-nx">+{fmtN(more.length)}</span>}</small>}
+    </span>
+  );
+}
+
+/**
+ * The button of that popover. `cell`: a table cell that reads as text; `field`: a form field; `only`: one of the two lists alone
+ * (the job panel's ผู้ดูแลรอง). `names` is asked for when the list opens, so a long table costs nothing.
+ */
+export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระบุ', label, labelledBy, title, variant = 'field', only, id, disabled, className = '' }: {
+  value: People;
+  names: () => readonly string[];
+  onPick: (o: Owners) => void;
+  /** the button's own content; left out, the names in one line */
+  shown?: ReactNode;
+  none?: string;
+  /** accessible name; the sheet's title */
+  label: string;
+  /** id of a visible label: the button is named "{that label} {its own text}" */
+  labelledBy?: string;
+  title?: string;
+  variant?: 'field' | 'cell';
+  only?: OwnerTab;
+  id?: string; disabled?: boolean; className?: string;
+}) {
+  const [open, setOpen] = useState<{ tab: OwnerTab; seed: string; names: readonly string[] } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const uid = useId(), bid = id || uid + '-b', pid = uid + '-p';
+  const show = (seed = '') => setOpen({ tab: only ?? 'main', seed, names: names() });
+  const people = only === 'co' ? value.co || [] : ownersOf(value);
+  const close = () => {
+    setOpen(null);
+    btn.current?.focus({ preventScroll: true });
+  };
+  return (
+    <>
+      <button
+        ref={btn}
+        id={bid}
+        type="button"
+        className={`sel-btn ${variant} ${className}`}
+        disabled={disabled}
+        title={title}
+        aria-haspopup="dialog"
+        aria-expanded={!!open}
+        aria-controls={open ? pid : undefined}
+        aria-label={labelledBy ? undefined : `${label}: ${people.join(', ') || none}`}
+        aria-labelledby={labelledBy ? `${labelledBy} ${bid}` : undefined}
+        onClick={() => (open ? setOpen(null) : show())}
+        onKeyDown={(ev) => {
+          if (open) return;
+          const letter = ev.key.length === 1 && /\S/.test(ev.key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
+          if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp' && !letter) return;
+          ev.preventDefault();
+          show(letter ? ev.key : '');
+        }}
+      >
+        {/* (a name is never broken: a line of them breaks between two) */}
+        <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <span key={x} className="ow-w">{x}{i < people.length - 1 && ', '}</span>) : none)}</span>
+        <Chevron size={14} />
+      </button>
+      {open && (
+        <Pop id={pid} anchor={btn} onClose={() => setOpen(null)} label={label} kind="dialog" className="sel" width={Math.max(variant === 'field' ? btn.current?.offsetWidth || 0 : 0, only ? 240 : 264)}>
+          <OwnerBox
+            id={uid + '-l'} value={value} names={open.names} none={none} seed={open.seed}
+            tab={open.tab} onTab={only ? undefined : (tab) => setOpen({ ...open, tab, seed: '' })}
+            onPick={onPick} onClose={close}
+          />
+        </Pop>
+      )}
+    </>
+  );
+}
