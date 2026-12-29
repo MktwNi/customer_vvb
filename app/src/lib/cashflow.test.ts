@@ -9,7 +9,7 @@ import {
   cashKpis, cashLines, cashRecon, cashTotal, cashYear, cashYears, emptySales, filterDeals, jointRole, newDeal, normSalesFilter, owedIn, payDue, payMatch, quarterOf, receivables, receivedIn, receivedOf,
   type Deal, type DealDoc, type PayLine, type SalesState,
 } from './sales';
-import { cashCardWords, cashCsv, cashLensOf, cashRows, compactBaht, crossYearTag, instSub, instText, instWords, lensSum, lensWhere, moneyTicks, monthYearTh, payIn, payMonthCounts, slotsAt, splitExample, statusWord, yearMoneyLabel, yearSplit } from './cashUi';
+import { cashCardWords, cashCsv, cashLensOf, cashRows, compactBaht, crossYearTag, instSub, instText, instWords, lensSum, lensWhere, monthYearTh, nowSlot, payIn, payMonthCounts, pickHint, splitExample, statusWord, yearMoneyLabel, yearSplit } from './cashUi';
 import { monthEnd } from './dateRange';
 import { HELP_TOPICS, searchHelp } from './helpContent';
 import { liveCount, monthCounts, trackerFields, yearOptions } from './salesUi';
@@ -368,37 +368,32 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
   });
 });
 
-describe('the chart axis and the help centre', () => {
-  it('a round step about a third of the top, from 0', () => {
-    expect(moneyTicks(601500)).toEqual({ ticks: [0, 200000, 400000, 600000], top: 601500 });
-    expect(moneyTicks(1190000)).toEqual({ ticks: [0, 500000, 1000000], top: 1190000 });
-    expect(moneyTicks(159000).ticks).toEqual([0, 50000, 100000, 150000]);
-    expect(moneyTicks(0)).toEqual({ ticks: [0], top: 1 });
+describe('the chart and the help centre', () => {
+  it('a figure in short, for a chart too narrow for twelve of them', () => {
     expect([0, 50000, 200000, 1000000, 1500000, 2500].map(compactBaht)).toEqual(['0', '50K', '200K', '1M', '1.5M', '2.5K']);
-    // a month's own figure in the same short form; what rounds up to a million is one
+    // what rounds up to a million is one
     expect([41230, 650000, 999949, 999950, 1234567].map(compactBaht)).toEqual(['41.2K', '650K', '999.9K', '1M', '1.23M']);
     // a half goes up, as in any sum by hand: 262,150 is 262.2K, as 187,250 is 187.3K
     expect([187250, 262150, 112350, 1005000].map(compactBaht)).toEqual(['187.3K', '262.2K', '112.4K', '1.01M']);
-    // under a thousand it is short as it is: 350 is not 0.4K, nor 40 none at all, and no two ticks of an axis are the same
+    // under a thousand it is short as it is: 350 is not 0.4K, nor 40 none at all
     expect([2.5, 40, 350.25, 999.999, 1000].map(compactBaht)).toEqual(['2.5', '40', '350.25', '1K', '1K']);
-    for (const max of [3, 49, 150, 820, 1100, 9400, 49000, 1100000]) {
-      const said = moneyTicks(max).ticks.map(compactBaht);
-      expect(new Set(said).size, `${max}: ${said.join(' ')}`).toBe(said.length);
-    }
   });
-  it('knows the month or quarter today is in, and how many of the year are over', () => {
-    expect(slotsAt('m', '2569', '2026-10-12')).toEqual({ now: 9, over: 9 });
-    expect(slotsAt('q', '2569', '2026-10-12')).toEqual({ now: 3, over: 3 });
-    expect(slotsAt('m', '2569', '2026-01-02')).toEqual({ now: 0, over: 0 });
-    // a year that is over, and one not begun
-    expect([slotsAt('m', '2568', '2026-10-12'), slotsAt('q', '2568', '2026-10-12')]).toEqual([{ now: -1, over: 12 }, { now: -1, over: 4 }]);
-    expect([slotsAt('m', '2570', '2026-10-12'), slotsAt('q', '2570', '2026-10-12')]).toEqual([{ now: -1, over: 0 }, { now: -1, over: 0 }]);
+  it('knows the month or quarter today is in; none of another year', () => {
+    expect([nowSlot('m', '2569', '2026-10-12'), nowSlot('q', '2569', '2026-10-12')]).toEqual([9, 3]);
+    expect(nowSlot('m', '2569', '2026-01-02')).toBe(0);
+    for (const y of ['2568', '2570']) expect([nowSlot('m', y, '2026-10-12'), nowSlot('q', y, '2026-10-12')]).toEqual([-1, -1]);
   });
-  it('the help says what the line over the bars is', () => {
+  it('says what a month or a quarter of the chart opens, with a hand or a pointer', () => {
+    expect(pickHint('m', false)).toBe('กดเดือนเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง');
+    expect(pickHint('q', false)).toBe('กดไตรมาสเพื่อเปิดเดือนของไตรมาสนั้นในส่วนตรวจรับเงินด้านล่าง');
+    expect([pickHint('m', true), pickHint('q', true)]).toEqual(['แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน', 'แตะไตรมาสเพื่อเปิดส่วนตรวจรับเงิน']);
+  });
+  it('the help says what the wave and its dots are; it speaks of no bars and no dotted line', () => {
     const steps = (id: string) => HELP_TOPICS.find((t) => t.id === id)!.steps.join(' ');
-    // both views have the line; a phone has nothing to point with, so pointing is said to be a computer's
-    expect(steps('sales-cashflow')).toMatch(/เส้นโค้งที่วางทับแท่งคือยอดรวมของแต่ละเดือนหรือไตรมาส เส้นประคือช่วงที่ยังไม่จบ.* บนคอมชี้ที่แท่งเพื่อดู.*กดแท่ง \(มือถือแตะแถวของเดือน\)/);
-    expect(steps('exp-cashflow')).toMatch(/เส้นโค้งคือยอดเงินเข้า.* บนคอมชี้ที่แท่งเพื่อดู/);
+    // a phone has nothing to point with, so pointing is said to be a computer's
+    expect(steps('sales-cashflow')).toMatch(/เส้นคลื่นลากผ่านยอดรวมของแต่ละเดือนหรือไตรมาส.*จุดสีน้ำเงินคือรับแล้ว.* บนคอมชี้ที่เดือนเพื่อดู/);
+    expect(steps('exp-cashflow')).toMatch(/คลื่นสีเขียวอมฟ้าด้านล่างคือเงินออก.* บนคอมชี้ที่เดือนเพื่อดู/);
+    for (const id of ['sales-cashflow', 'exp-cashflow', 'pay-month-check']) expect(steps(id)).not.toMatch(/แท่ง|เส้นประ|เส้นศูนย์/);
   });
   it('finds the Cashflow topic', () => {
     expect(searchHelp('Cashflow').topics[0].id).toBe('sales-cashflow');

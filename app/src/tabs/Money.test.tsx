@@ -68,16 +68,29 @@ function page(s: SalesState, ui: Partial<UIState> = {}, phone = false, caps?: Ca
   at.phone = phone;
   return renderToStaticMarkup(<AppProvider engine={app(s, caps)}><Money /></AppProvider>).replace(/<!-- -->/g, '');
 }
-/** The years the picker at the top offers, '' without one. */
+/** What stands beside the page's title: the years ภาพรวม offers as buttons, '' without; the one button of Cashflow's. */
 const years = (h: string) => [...(/<div[^>]*aria-label="ปี"[\s\S]*?<\/div>/.exec(h)?.[0] || '').matchAll(/>ปี (\d{4})</g)].map((m) => m[1]).join(' ');
+const yearPill = (h: string) => {
+  const b = /<button[^>]*class="sel-btn head[^>]*>[\s\S]*?<\/button>/.exec(h.slice(0, h.indexOf('role="tablist"') < 0 ? undefined : h.indexOf('role="tablist"')))?.[0] || '';
+  return b && `${/aria-label="([^"]*)"/.exec(b)![1]} | ${/aria-haspopup="(\w+)"/.exec(b)![1]} | ${b.replace(/<[^>]+>/g, '')}`;
+};
 
 /** 100,000 won: half received, half due on 29 Jan 2570. */
 const HALF: Job = { p: { forecast: 100000 }, pays: { PAY1: { amt: 50000, due: '2026-12-08', rcv: '2026-12-08' }, PAY2: { amt: 50000, due: '2027-01-29' } } };
 
-describe('the years Cashflow offers', () => {
-  it('a year that has money due and no job yet is one of them, whichever year is on show', () => {
-    expect(years(page(tracker({ a: HALF })))).toBe('2570 2569');
-    expect(years(page(tracker({ a: HALF }), { slYear: '2570' }))).toBe('2570 2569');
+describe('the year of the page', () => {
+  it('Cashflow: one button that says the year and opens the list, however many years there are (owner, 29 Dec 2569: "ถ้ามี 10 ปีข้างหน้ามันจะยาวมากๆ")', () => {
+    // an installment a year for ten years to come
+    const far = tracker({ a: { p: { forecast: 100000 }, pays: Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['PAY' + (i + 1), { amt: 10000, due: `${2027 + i}-02-01` }])) } });
+    for (const [s, slYear] of [[tracker({ a: HALF }), '2569'], [tracker({ a: HALF }), '2570'], [far, '2579']] as const) {
+      const h = page(s, { slYear });
+      expect(yearPill(h)).toBe(`ปี ${slYear} (พ.ศ.) | listbox | ปี ${slYear}`);
+      expect(years(h)).toBe('');
+      expect(h.match(/class="sel-btn head/g)).toHaveLength(1);
+    }
+  });
+  it('no list to open while there is only this year', () => {
+    expect(yearPill(page(tracker({ a: due('2026-12-20') })))).toBe('');
   });
   it('ภาพรวม keeps the years of its jobs', () => {
     expect(years(page(tracker({ a: HALF, b: { p: { year: '2568', forecast: 1000 } } }), { mnTab: 'sum' }))).toBe('2569 2568');

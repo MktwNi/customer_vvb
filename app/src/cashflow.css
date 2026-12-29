@@ -4,17 +4,16 @@
    an .sl-sec-name band, 600 there). Money not received yet is one look on both tabs: a light fill with a
    blue outline; late money is the reserved late colour, always with its word. */
 :root{--cash-wait:#C9D7F6}
-.cf-sw,.ud{display:inline-block;flex:none}
-.cf-sw.got,.ud.got{background:var(--bar)}
-.cf-sw.late{background:var(--mark-no)}
+.ud{display:inline-block;flex:none}
+.ud.got{background:var(--bar)}
 .ud.wait{background:var(--cash-wait);box-shadow:inset 0 0 0 1.5px var(--brand)}
-.cf-sw.wait,.cf-stack i.wait,.cf-hr .trk i.wait{background:#EDF2FD;box-shadow:inset 0 0 0 1.5px #5B84E4}
-/* the chart's bars are graded, deep at the end the line runs through and pale at the foot; --to: the way a bar grows */
-.cf-stack{--to:0deg}
-.cf-hr .trk{--to:90deg}
-.cf-stack i.got,.cf-hr .trk i.got{background:linear-gradient(var(--to),#A9C0F3,var(--bar))}
-.cf-stack i.late,.cf-hr .trk i.late{background:linear-gradient(var(--to),#E9A887,var(--mark-no))}
-@media (forced-colors:active){.cf-sw,.cf-stack i,.cf-hr .trk i{forced-color-adjust:none}}
+/* the kinds of money, on the chart's wave and in its legend: a full dot is money that moved, late is the reserved late
+   colour, and what is still to come is hollow (money out: expense-money.css) */
+.cf-sw,.cf-dot{--in:0 0 transparent;display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;box-shadow:var(--in)}
+:is(.cf-sw,.cf-dot).got{background:var(--bar)}
+:is(.cf-sw,.cf-dot).late{background:var(--mark-no)}
+:is(.cf-sw,.cf-dot).wait{background:var(--card);--in:inset 0 0 0 2.5px #5B84E4}
+@media (forced-colors:active){.cf-sw,.cf-dot,.cf-wv svg{forced-color-adjust:none}}
 
 /* ---- the Cashflow tab */
 .cf-hint b{font-weight:500;color:var(--ink)}
@@ -34,57 +33,49 @@
 .cf-s{display:block;margin-top:2px;font-size:var(--fs-sec);color:var(--muted);line-height:1.5}
 .cf-key{display:flex;gap:6px 18px;flex-wrap:wrap;margin-top:12px;font-size:var(--fs-sec);color:var(--ink-2)}
 .cf-key span{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
-.cf-sw{width:10px;height:10px;border-radius:3px}
-.cf-sw.ln{width:22px;height:2.5px;background:#4F7DE2}
 
-/* the chart (desktop): one y axis, hairlines, slim stacked columns, their totals in a row over the plot, and one soft
-   line through them (lib/softLine.ts). From the back: the tint of a column, what lies under the line, the hairlines,
-   the bars, the line and its dots. */
-.cf-plot{position:relative;isolation:isolate;container-type:inline-size;margin-top:14px}
-.cf-veil,.cf-line{position:absolute;left:56px;right:0;pointer-events:none}
-.cf-veil{z-index:-1}
-.cf-veil svg,.cf-line svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.cf-dot{position:absolute;width:10px;height:10px;margin:-5px;border:2px solid #4F7DE2;border-radius:50%;background:var(--card)}
-.cf-dot.next{width:8px;height:8px;margin:-4px;border-color:#5B84E4}
-.cf-dot.now{border-color:var(--bar);background:var(--bar);box-shadow:0 0 0 4px rgb(31 91 216/.16)}
-.cf-grid{position:absolute;left:56px;right:0;height:0;border-top:1px solid var(--divider);pointer-events:none}
-.cf-grid.base{border-top-color:var(--line)}
-.cf-yl{position:absolute;left:0;width:46px;text-align:right;transform:translateY(-50%);font-size:var(--fs-meta);color:var(--muted);font-variant-numeric:tabular-nums}
-.cf-cols{position:absolute;left:56px;right:0;top:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
+/* the chart: one soft wave (CashChart.tsx Wave) over the names and the sums of its months or quarters, whose columns are the
+   buttons under it. --h: from the top of the chart to the names */
+.cf-plot{position:relative;isolation:isolate;container-type:inline-size;margin-top:8px}
+.cf-draw{pointer-events:none}
+.cf-plot .cf-draw{position:absolute;inset:14px 0 auto}
+.cf-wv{position:relative;box-shadow:0 1px var(--line)}
+.cf-wv.out{transform:scaleY(-1)} /* the money out hangs from the same floor */
+.cf-wv+.cf-wv{box-shadow:none}
+.cf-wv svg{display:block;width:100%;height:100%;overflow:visible}
+.cf-wl{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cf-wv .cf-dot{--halo:0 0 transparent;position:absolute;margin:-5px;box-shadow:var(--in),0 0 0 2.5px var(--card),var(--halo);transition:box-shadow .12s}
+.cf-wv .cf-dot.on{--halo:0 0 0 7px rgb(31 91 216/.18)}
+.cf-none{margin:0;font-size:var(--fs-sec);color:var(--muted);text-align:center}
+.cf-plot .cf-none{position:absolute;inset:0 0 auto;height:var(--h);display:grid;place-items:center}
+.cf-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .cf-colw{position:relative;display:flex;min-width:0}
-.cf-col{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:space-between;border:0;background:none;padding:6px 0 0;font:inherit;color:inherit;cursor:pointer;border-radius:12px;min-width:0}
-/* its box: 4px from the next month's edge, or less (never under 1px) where the line around the month picked needs the
-   room to go round the longest figure of the row: --fig, with 2px and the line on both sides of it */
-.cf-col::before{content:'';position:absolute;z-index:-2;inset:0 clamp(1px,(100% - var(--fig,47px))/2,4px) -52px;border-radius:12px;background:transparent;transition:background-color .12s}
-.f7 .cf-col{--fig:54px}.f9 .cf-col{--fig:65px}.f12 .cf-col{--fig:83px}
+.cf-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--h) + 7px) 6px 9px;border:0;border-radius:14px;background:none;font:inherit;line-height:1.4;text-align:center;color:var(--ink);cursor:pointer}
+/* what is lit of a column is the box round its name and sums, the wave stays clear */
+.cf-col::before{content:'';position:absolute;z-index:-1;inset:var(--h) 1px 0;border-radius:14px;background:transparent;transition:background-color .12s}
 @media (hover:hover){.cf-col:hover::before{background:var(--tint)}}
-.cf-col.now::before{background:var(--tint)}
 .cf-col.pick::before{background:var(--tint-2)}
-.cf-col.pick::before,.cf-hr.pick::before{box-shadow:inset 0 0 0 1.5px #5B84E4} /* the two tints are close: a line tells the one picked */
+.cf-col.pick::before,.cf-hr.pick::before{box-shadow:inset 0 0 0 1.5px #5B84E4} /* the tints are close: a line tells the one picked */
 .cf-col:focus-visible{outline:none}
 .cf-col:focus-visible::before{box-shadow:inset 0 0 0 2px var(--brand)}
 @media (forced-colors:active){:is(.cf-col,.cf-hr).pick{outline:2px dashed Highlight;outline-offset:-2px}:is(.cf-col,.cf-hr):focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no shadows there */
-.cf-col>*{position:relative}
-.cf-val,.cf-oval{font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums;line-height:1.2}
-.cf-col.now .cf-val{color:var(--ink);font-weight:500}
-/* twelve figures side by side: where the longest would touch that line, all of them turn short (650K), as on the axis */
-:is(.cf-val,.cf-oval)>small{display:none;font-size:inherit}
-@container (max-width:724px){.f7 :is(.cf-val,.cf-oval)>span{display:none}.f7 :is(.cf-val,.cf-oval)>small{display:inline}}
-@container (max-width:852px){.f9 :is(.cf-val,.cf-oval)>span{display:none}.f9 :is(.cf-val,.cf-oval)>small{display:inline}}
-@container (max-width:1068px){.f12 :is(.cf-val,.cf-oval)>span{display:none}.f12 :is(.cf-val,.cf-oval)>small{display:inline}}
-/* a bar is as long as its sum (CashChart.tsx barPx, barPc) and its parts share that by their money. One too thin to see
-   keeps 3px of it, as long as the bar has the room; so a bar never runs past the line */
-.cf-stack,.cf-ostack,.cf-hr .trk{display:flex;gap:min(2px,10%)}
-.cf-stack i,.cf-ostack i{display:block;width:100%;flex:1 1 0;min-height:min(3px,20%)}
-.cf-stack{width:18px;flex-direction:column-reverse}
-.cf-stack i:last-child{border-radius:var(--r-pill) var(--r-pill) 0 0}
-.cf-xl{position:absolute;left:56px;right:0;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));font-size:var(--fs-meta);color:var(--muted);text-align:center;line-height:1.4;pointer-events:none}
-.cf-xl span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cf-xl b{font-weight:500;color:var(--ink)}
-.cf-xl small{display:block;font-size:var(--fs-meta);color:var(--muted)}
+.cf-n{font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2);white-space:nowrap}
+.zero .cf-n{color:var(--muted)}
+.cf-col.now .cf-n{padding:0 12px;border-radius:var(--r-pill);background:var(--tint-2);font-weight:500;color:var(--link)}
+.cf-col.now.pick .cf-n{background:var(--card)}
+:is(.cf-col,.cf-hr) b{font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+.cf-col b{margin-top:2px}
+:is(.cf-col,.cf-hr) :is(em,small){font-style:normal;font-size:var(--fs-meta);line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
+:is(.cf-col,.cf-hr) em.late{color:var(--bad)}
+.cf-col em>span{display:inline-block;white-space:nowrap}
+/* twelve sums side by side: where the longest would touch the line round the month picked, all of them turn short (650K) */
+.cf-plot .sh{display:none;font-size:inherit;color:inherit}
+@container (max-width:761px){.f7 span:has(+.sh){display:none}.f7 .sh{display:inline}}
+@container (max-width:911px){.f9 span:has(+.sh){display:none}.f9 .sh{display:inline}}
+@container (max-width:1011px){.f10 span:has(+.sh){display:none}.f10 .sh{display:inline}}
 .cf-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider);font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
-/* the box of a slot pointed at: beside it, and under the row of figures */
-.cf-tip{position:absolute;z-index:6;top:28px;width:200px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);box-shadow:var(--sh-pop);padding:10px 12px;font-size:var(--fs-sec);color:var(--ink);display:flex;flex-direction:column;gap:6px;pointer-events:none}
+/* the box of a slot pointed at: beside it and over the floor of the wave, so it covers no name and no sum */
+.cf-tip{position:absolute;z-index:6;bottom:calc(100% - var(--h));width:200px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);box-shadow:var(--sh-pop);padding:10px 12px;font-size:var(--fs-sec);color:var(--ink);display:flex;flex-direction:column;gap:6px;pointer-events:none}
 .cf-tip.r{left:calc(100% - 2px)}
 .cf-tip.l{right:calc(100% - 2px)}
 .cf-tip-t{font-weight:500;font-size:var(--fs-body)}
@@ -93,26 +84,25 @@
 .cf-tip-r.sum{padding-top:6px;border-top:1px solid var(--divider);color:var(--ink)}
 .cf-tip small{font-size:var(--fs-meta);color:var(--muted);line-height:1.45}
 
-/* the chart on a phone: one row per month (or quarter), a horizontal bar and the total; the line runs down through the
-   ends of the bars, so every row is as high as the others and the drawing reaches half a gap past them (-2px) */
-.cf-hb{--name:44px;position:relative;isolation:isolate;display:grid;grid-auto-rows:1fr;gap:4px;margin-top:14px}
-.cf-hb.q{--name:56px}
-.cf-hb :is(.cf-veil,.cf-line){left:calc(var(--name) + 16px);right:100px;top:-2px;bottom:-2px}
-.cf-hr{position:relative;display:grid;grid-template-columns:var(--name) minmax(0,1fr) 84px;align-items:center;gap:10px;min-height:36px;padding:0 6px;border:0;border-radius:10px;background:transparent;font:inherit;font-size:var(--fs-sec);color:var(--ink-2);text-align:left;cursor:pointer}
-.cf-hr::before{content:'';position:absolute;z-index:-2;inset:0;border-radius:inherit}
-.cf-hr.now::before{background:var(--tint)}
+/* the chart on a phone: a small wave, the names of some months under it, and a row for every month with money */
+.cf-hb{isolation:isolate;margin-top:4px}
+.cf-hb .cf-draw{padding:12px 0 8px}
+.cf-hb .cf-none{padding:18px 0 14px}
+.cf-hx{display:flex;font-size:var(--fs-meta);line-height:1.5;color:var(--muted)}
+.cf-hx span{flex:1 1 0;min-width:0;display:flex;justify-content:center;white-space:nowrap}
+.cf-rows{display:flex;flex-direction:column;margin-top:8px;border-top:1px solid var(--divider)}
+.cf-hr{position:relative;display:flex;align-items:center;gap:10px;min-height:44px;padding:5px 8px;border:0;border-bottom:1px solid var(--divider);background:none;font:inherit;line-height:1.4;text-align:left;cursor:pointer}
+.cf-hr:last-child{border-bottom:0}
+.cf-hr::before{content:'';position:absolute;z-index:-1;inset:2px 0;border-radius:10px}
 .cf-hr.pick::before{background:var(--tint-2)}
-.cf-hr>span:first-child{color:var(--muted);white-space:nowrap}
-.cf-hr.now>span:first-child{color:var(--ink);font-weight:500}
-.cf-hr>span:has(small){line-height:1.5} /* two lines in the 36px of a row: the rows stay as high as in a year that is over */
-.cf-hr>span small{display:block;font-size:var(--fs-meta);font-weight:400;line-height:1.15;color:var(--muted)}
-.cf-hr .trk{height:12px;align-items:stretch;min-width:0}
-.cf-hr .trk i{display:block;height:100%;flex:1 1 0;min-width:min(3px,20%)}
-.cf-hr .trk i:last-child{border-radius:0 var(--r-pill) var(--r-pill) 0}
-.cf-hr>span:last-child{text-align:right;color:var(--ink-2);font-variant-numeric:tabular-nums}
-.cf-hr.zero>span:last-child{color:var(--muted)}
+.cf-hr.now .cf-n{font-weight:500;color:var(--ink)}
+.cf-hr .cf-n small{font-weight:400}
+.cf-hr .cf-v{margin-left:auto;text-align:right}
+.cf-hr em{display:block}
+.cf-hr.zero b{font-weight:400;color:var(--muted)}
+.cf-hr .sh{display:none}
 
-/* what the list shows: a card or a bar picked */
+/* what the list shows: a card or a month picked */
 .cf-show{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
 /* the instalment list (desktop) */

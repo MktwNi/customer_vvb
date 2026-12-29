@@ -5244,6 +5244,8 @@ export class GccEngine {
     if (!doc || !d) return;
     const n: DealDoc = { ...doc, ...patch };
     if (n.amount == null) n.target = 'none';
+    // the newest quotation, attached "ไว้ก่อน ยังไม่นับยอด", is given its amount: the Forecast, as if attached with it
+    else if (doc.amount == null && patch.target === undefined && isQtVersion(n) && qtVersions(this.sales, d).pop()?.id === docId) n.target = 'forecast';
     if (patch.amount !== undefined && patch.amount !== doc.amount) {
       n.detected = n.amount;
       delete n.kept;
