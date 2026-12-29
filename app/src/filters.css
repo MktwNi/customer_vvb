@@ -233,10 +233,13 @@
 .sel-btn.tool .sel-v{flex:0 1 auto}
 .sel-btn.head{height:var(--ctl);border-radius:var(--r-pill);padding:0 14px 0 16px;font-size:var(--fs-body)}
 .sel-btn.head .sel-v{flex:0 1 auto}
-/* a table cell: reads as text, the whole width for the name; the caret comes over its end (on the cell's
-   tint) only under the pointer, the keyboard or while open */
+/* a table cell: reads as text; the caret comes only under the pointer, the keyboard or while open. It stands beside a name
+   that leaves it room (::after keeps it, and gives way first); a longer name has the whole width, the caret over its end
+   on the cell's tint */
 .sel-btn.cell{position:relative;height:var(--ctl-sm);border-color:transparent;background-color:transparent;border-radius:10px;padding:0 6px;margin-left:-6px;font-size:var(--fs-body);gap:0}
-.sel-btn.cell svg{position:absolute;right:4px;top:50%;margin-top:-7px;opacity:0;background:var(--hv);box-shadow:-6px 0 6px var(--hv);border-radius:4px;transition:opacity .12s,transform .16s}
+.sel-btn.cell::after{content:'';flex:0 99999 auto;width:20px;min-width:0}
+.sel-btn.cell .sel-v{flex:0 1 auto}
+.sel-btn.cell svg{position:absolute;right:4px;top:50%;margin-top:-7px;opacity:0;background:var(--hv);box-shadow:-4px 0 4px var(--hv);border-radius:4px;transition:opacity .12s,transform .16s}
 /* (two lines, ผู้ดูแลหลัก and ผู้ดูแลรอง: over the first one's end) */
 .sel-btn.cell:has(.own-n2) svg{top:10px}
 .sel-btn.cell:is(:focus-visible,[aria-expanded=true]){background-color:var(--hv)}

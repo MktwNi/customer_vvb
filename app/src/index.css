@@ -1279,7 +1279,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-ac2,.sl-sub-last,.sl-table thead small.sl-th-ac2{display:none}
 .sl-table thead small.sl-th-fc{display:block}
 @container sl-box (max-width:1069px){
-  .sl-table{--w-resp:68px;--w-last:104px;--w-act:40px;--w-src:0px}
+  .sl-table{--w-resp:76px;--w-last:104px;--w-act:40px;--w-src:0px}
   .sl-table .k-src{padding:0;visibility:hidden}
   .sl-table .sl-svc-in{display:inline}
   .sl-table thead .sl-th2{display:block}
@@ -1287,7 +1287,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 @container sl-box (max-width:979px){
   .sl-table{--w-ac:0px;--w-chev:38px;--w-resp:64px;--w-stage:188px;--w-st:140px;--w-last:88px;--w-fc:104px;--w-act:36px}
   .sl-table .sl-st-sub,.sl-table .sl-closeb{padding-left:0}
-  .sl-table .sl-owner{padding:4px;margin-left:-4px}
+  .sl-table .sl-owner{padding:4px;margin:0 -4px;max-width:calc(100% + 8px)}
   .sl-table .sl-nmw{gap:8px}
   .sl-table .k-ac{padding:0;visibility:hidden;overflow:hidden}
   .sl-ac2{display:block}.sl-table thead small.sl-th-ac2{display:block}.sl-table thead small.sl-th-fc{display:none}
@@ -1409,11 +1409,11 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-tg::after{content:' |';color:var(--muted)}
 @media (pointer:coarse){.sl-nm-b{min-height:24px}.sl-closeb,.sl-mlist :is(.lnk,.quiet),.sl-tools :is(.lnk,.quiet){display:inline-flex;align-items:center;min-height:28px}}
 /* ผู้รับผิดชอบ: the name; read-only as text */
-.sl-owner{position:relative;display:inline-flex;align-items:center;max-width:calc(100% + 6px);padding:4px 6px;margin-left:-6px;border-radius:8px;font-size:var(--fs-body);color:var(--ink);cursor:pointer;transition:background-color .12s,box-shadow .12s}
+.sl-owner{position:relative;display:inline-flex;align-items:center;max-width:calc(100% + 12px);padding:4px 6px;margin:0 -6px;border-radius:8px;font-size:var(--fs-body);color:var(--ink);cursor:pointer;transition:background-color .12s,box-shadow .12s}
 @media (hover:hover){.sl-owner:not(.ro):hover{background:#fff;box-shadow:inset 0 0 0 1px var(--field)}}
 .sl-owner.ro{cursor:default}
 /* … a cell picker (Select.tsx) for editors */
-.sel-btn.cell.sl-owner-sel{max-width:calc(100% + 6px)}
+.sel-btn.cell.sl-owner-sel{max-width:calc(100% + 12px);margin-right:-6px}
 .sl-owner-sel.none .sel-v{color:var(--muted)}
 /* ขั้นตอน | ถัดไป: "ถัดไป CALL2 โทรครั้งที่ 2" over the circles and their n/N */
 .sl-stw{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:6px 10px;min-width:0}
