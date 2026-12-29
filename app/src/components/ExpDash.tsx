@@ -61,7 +61,7 @@ export function ExpNetFold({ S, lines, Y, F, year, today, now, pick, ctx, units,
     </tr>
   );
   return (
-    <Fold title="ค่าใช้จ่ายและคงเหลือ" sub="เงินที่รับแล้ว หักค่าใช้จ่ายที่จ่ายแล้ว ยอดรวม VAT" value={m0(Yr.net)} label={`บาท คงเหลือทั้งปี ${year}`}>
+    <Fold title="ค่าใช้จ่ายและคงเหลือ" sub="เงินที่รับแล้ว หักค่าใช้จ่ายที่จ่ายแล้ว" value={m0(Yr.net)} label={`บาท คงเหลือทั้งปี ${year}`}>
       <div className="bz-2">
         <div>
           <p className="bz-cap">รายไตรมาส<span className="t-sec">เงินเข้านับตามวันที่รับ ค่าใช้จ่ายนับตามวันที่จ่าย</span></p>

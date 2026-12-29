@@ -241,6 +241,7 @@ describe('what an account may see', () => {
     const rows = (caps: CapId[]) => {
       const h = routed(engine([...base, ...caps]));
       expect(h).not.toContain('bz-fold-b');
+      expect(h).not.toMatch(/VAT/); // (owner, 29 Dec 2569: money in is typed after the tax withheld)
       return [...h.matchAll(/<button type="button" class="bz-fold-h hv" aria-expanded="false"[^>]*><span class="bz-fold-t"><span[^>]*>(.*?)<\/span>/g)].map((m) => m[1]);
     };
     expect(rows([])).toEqual([]);

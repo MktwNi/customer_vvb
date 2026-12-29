@@ -5,7 +5,8 @@
 import { describe, expect, it } from 'vitest';
 import { cashKpis, cashLines, cashRecon, cashYear, emptySales, filterDeals, newDeal, normSalesFilter, receivables, type Deal, type DealDoc, type PayLine, type SalesState } from './sales';
 import { viewCashLines } from './joint';
-import { dueIn, dueMonths, dueOpts, inYear, kindOf, ofEveryYear, ofKind, otherYears, owedRows, owedSum } from './owed';
+import { askedRows, dueIn, dueMonths, dueOpts, inYear, kindOf, ofEveryYear, ofKind, otherYears, owedRows, owedSum } from './owed';
+import { STATUS_KEY, markRec } from './custStatus';
 
 const T = '2026-12-29', AT = '2026-10-01T03:00:00.000Z';
 const P = (amt: number, due: string, x: Partial<PayLine> = {}): PayLine => ({ amt, pct: null, due, rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: AT, by: 'x', ...x });
@@ -403,5 +404,58 @@ describe('a long tracker', () => {
       return times;
     };
     expect(listed(40)).toBe(listed(4));
+  });
+});
+
+describe('money planned on a job nobody has answered yet (owner, 29 Dec 2569, asked if it is ค้างรับ: yes to "ไม่นับ แต่แสดงเป็นอีกยอดแยกกัน")', () => {
+  const plan = (...ls: [number, string][]) => Object.fromEntries(ls.map(([amt, due], i) => [`PAY${i + 1}`, P(amt, due)]));
+  const asked = (s: SalesState) => askedRows(s, all(s), T);
+  const s = () => {
+    const S = tracker({
+      won: { pays: plan([500, '2027-01-10']) },
+      quoted: { res: '', p: { forecast: 3000 }, steps: { QUOTATION: '2026-12-01' }, pays: plan([1000, '2027-03-31'], [2000, '2027-01-31']) },
+      note: { res: 'รอผล', pays: plan([4000, '']) },
+      fresh: { res: '', pays: plan([700, '2028-02-01']) },
+      no: { res: 'NO', pays: plan([60, '2027-01-01']) },
+      waits: { res: '', pays: plan([70, '2027-01-01']) },
+      shut: { res: '', p: { jobStatus: 'closed' }, pays: plan([80, '2027-01-01']) },
+      bare: { res: '', p: { forecast: 9000 } },
+    });
+    S.steps[`waits/${STATUS_KEY}`] = markRec({ st: 'wait', day: '2027-01-20', why: 'งบปีหน้า' });
+    return S;
+  };
+  it('has the jobs without an answer that have a plan of payments: not one won, lost, Waiting or closed, nor one with a Forecast alone', () => {
+    expect(asked(s()).map((r) => [r.deal.id, r.owed, r.lines.map((l) => l.date)])).toEqual([['quoted', 3000, ['2027-01-31', '2027-03-31']], ['fresh', 700, ['2028-02-01']], ['note', 4000, ['']]]);
+  });
+  it('is no part of who owes, nor of Cashflow', () => {
+    const S = s();
+    expect(ids(S)).toEqual(['won']);
+    expect(cashLines(S, all(S), T).map((l) => l.deal.id)).toEqual(['won']);
+  });
+  it('is in the year it is due in, without a date in the one of its job', () => {
+    const of = (y: string) => inYear(asked(s()), y).map((r) => [r.deal.id, r.owed]);
+    expect(of('2570')).toEqual([['quoted', 3000]]);
+    expect(of('2571')).toEqual([['fresh', 700]]);
+    expect(of('2569')).toEqual([['note', 4000]]);
+  });
+  it('holds what is not received alone, and leaves with the answer', () => {
+    const S = s();
+    S.pays!['quoted/PAY2'].rcv = '2026-12-20';
+    expect(asked(S).find((r) => r.deal.id === 'quoted')!.owed).toBe(1000);
+    S.steps['quoted/CLOSED DEAL'] = { d: T, n: 'YES' };
+    expect(asked(S).map((r) => r.deal.id)).toEqual(['fresh', 'note']);
+    expect(rowsOf(S).find((r) => r.deal.id === 'quoted')!.owed).toBe(1000);
+  });
+  it('of a joint quotation it is one row, its payer’s; through a person’s filter the part of their companies', () => {
+    const S = tracker({ h: { res: '', p: { client: 'Company P', resp: 'หมิว', forecast: 60000 }, pays: plan([60000, '2027-01-29']) }, m1: { res: '', pays: plan([5000, '2027-01-29']) }, m2: { res: '', p: { resp: 'มกร' } }, m3: { res: '', p: { resp: 'มกร' } } });
+    S.jqt = { h: { title: 'CFP', at: AT, by: 'x' } };
+    S.jqm = Object.fromEntries(['m1', 'm2', 'm3'].map((m, i) => [`h/${m}`, { share: null, pct: i ? null : 50, at: `2026-10-01T03:00:0${i}.000Z`, by: 'x' }]));
+    expect(asked(S).map((r) => [r.deal.id, r.owed])).toEqual([['h', 60000]]);
+    const F = normSalesFilter({ year: '2569', resp: 'มกร', money: 'cash' });
+    expect(askedRows(S, ofEveryYear(S, F, T), T, true).map((r) => [r.deal.id, r.owed])).toEqual([['h', 30000]]);
+  });
+  it('knows a day that is so long after the answer', () => {
+    const S = tracker({ a: { res: '', pays: { PAY1: P(100, '', { rel: 30 }), PAY2: P(200, '') } } });
+    expect(asked(S)[0].lines.map((l) => [l.date, l.rel])).toEqual([['', 30], ['', null]]);
   });
 });

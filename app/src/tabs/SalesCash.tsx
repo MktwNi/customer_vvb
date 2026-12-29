@@ -13,11 +13,12 @@ import { lessMotion } from '../components/motion';
 import { Kpi } from '../components/ui';
 import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
+import { AskedMoney } from '../components/AskedMoney';
 import { CashCards } from '../components/CashCards';
 import { CashChart, CashKey, chartTitle } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
 import { OwedPanel } from '../components/OwedPanel';
-import { ofEveryYear, otherYears, owedRows } from '../lib/owed';
+import { askedRows, ofEveryYear, otherYears, owedRows } from '../lib/owed';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
 // joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
 import { customersOf, dealMoney, jobServices, jointAttr } from '../lib/sales';
@@ -86,7 +87,7 @@ const toCashF = (F: SalesFilter): UIState['slCashF'] => {
  * The Sales Tracker's Cashflow tab (cash impl-note §4): each installment in the year it is received or
  * due, whatever the deal's year. The cards at the top (they narrow the list below; components/
  * CashCards.tsx), the filter row (it narrows the deals the money comes from), who still owes (components/
- * OwedPanel.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
+ * OwedPanel.tsx) and under it what is planned on jobs without an answer yet (components/AskedMoney.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
  * time, or the whole year with the undated bucket after it; components/MonthCheck.tsx), the year table
  * "สรุปรายเดือน", and the CSV.
  */
@@ -104,8 +105,9 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   // as สรุปผู้บริหาร and the KPIs do (lib/joint viewCashLines)
   const lines = viewCashLines(S, F, today, deals);
   const Y = cashYear(lines, year), K = cashKpis(Y, year, today);
-  // who still owes, of every year (lib/owed.ts)
-  const owes = owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F));
+  // who still owes, of every year, and beside it what is planned on jobs without an answer yet (lib/owed.ts)
+  const ofAll = ofEveryYear(S, F, today), attr = jointAttr(F);
+  const owes = owedRows(S, ofAll, today, attr), asked = askedRows(S, ofAll, today, attr);
   const own = Object.values(S.deals).some((d) => d.year === year);
   const mode = ui.slCashMode, show = ui.slCashShow;
   const key = JSON.stringify(ui.slCashF);
@@ -200,6 +202,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
         />
       </div>
       <OwedPanel S={S} rows={owes} year={year} onYear={goYear} today={today} />
+      <AskedMoney rows={asked} year={year} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
