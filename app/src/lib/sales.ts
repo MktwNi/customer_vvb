@@ -31,7 +31,7 @@ import { SAVED_SEP, shown } from './sep';
 import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
 import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, splitNames, tidyPeople } from './owners';
-import { HAND_NOTE, byDay, dayPut, docDay, handOf, handParts, lineWith, openParts, receiptsOf, type DayPaid, type Receipt } from './receipts';
+import { HAND_NOTE, byDay, dayPut, docDay, handNear, handOf, handParts, lineWith, openParts, receiptsOf, stepTells, type DayPaid, type DayPut, type Receipt } from './receipts';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -1188,6 +1188,12 @@ export function paidNote(l: PayLine) {
   const how = ps.length ? (ps.every((x) => x.how === ps[0].how) ? ps[0].how : '') : l.how;
   return `${HAND_NOTE}${fmtMoney(amt)} บาท${how ? SAVED_SEP + HOW_TH[how] : ''}`;
 }
+/** The step of an installment (`st`) after a change of the money by hand at it (`cur` to `n`), null when it stays: an empty note is filled in; the one written for that
+ *  money follows it, its date too while it is still that money's (one put right by a person stays). */
+export function handStep(st: DealStep, cur: PayLine, n: PayLine): DealStep | null {
+  if (n.rcv && !st.n.trim()) return { d: n.rcv, n: paidNote(n) };
+  return st.n.trim() && st.n === paidNote(cur) ? { d: st.d === cur.rcv ? n.rcv : st.d, n: n.rcv ? paidNote(n) : '' } : null;
+}
 
 /**
  * The tracker of a session that may not see money (no ดูยอดเงิน): the team script sent its amounts as
@@ -1454,24 +1460,38 @@ export const paysAt = (s: SalesState, id: string, stage: string, today: string):
  * on their days once it is the step's (receipts docDay), so a note typed there moves no money. '' with nothing received.
  */
 export function stepDay(s: SalesState, id: string, stage: string, today: string): string {
-  const all = paysAt(s, id, stage, today), st = stepOf(s, id, stage);
-  if (!all.length || (st.d && st.d <= today)) return all.length ? st.d : '';
-  const stay = (d: string) => paysAt({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: { ...st, d } } }, id, stage, today).every((x) => all.some((z) => z.id === x.id && z.d === x.d));
+  const all = paysAt(s, id, stage, today), st = stepOf(s, id, stage), told = stepTells(st, (s.pays || {})[`${id}/${stage}`] || null, today);
+  if (!all.length || told) return all.length ? told : '';
+  const stay = (d: string) => paysAt({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: { d, n: '-' } } }, id, stage, today).every((x) => all.some((z) => z.id === x.id && z.d === x.d));
   return (all.find((x) => stay(x.d)) || all[0]).d;
 }
-/** `s` with the day of one payment put right (engine setPaidDay); as it is when the payment is gone. */
-export function withDay(s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState {
-  const k = `${id}/${stage}`, n = dayPut((s.pays || {})[k] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, of, d, { at: '', by: '' });
+type By = Pick<HandPart, 'at' | 'by'>;
+const NOBODY: By = { at: '', by: '' };
+/** What puts the day of one payment right (lib/receipts dayPut; engine setPaidDay), null when the payment is gone; and `s` with
+ *  it written. */
+export const putDay = (s: SalesState, id: string, stage: string, of: string, d: string, today: string, by: By = NOBODY): DayPut | null =>
+  dayPut(payOf(s, id, stage) || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, of, d, by);
+export function withPut(s: SalesState, id: string, stage: string, n: DayPut | null): SalesState {
+  const k = `${id}/${stage}`;
   return n ? { ...s, pays: n.line ? { ...s.pays, [k]: n.line } : s.pays, docs: n.doc ? { ...s.docs, [`${id}/${n.doc.id}`]: n.doc } : s.docs, steps: n.step ? { ...s.steps, [k]: n.step } : s.steps } : s;
 }
-/** `s`, in which one payment of an installment (`of`: its id) changed, came or went (`was`: before it): the others there stay
- *  on the days they had (engine holdDays). */
-export function othersHeld(was: SalesState, s: SalesState, id: string, stage: string, today: string, of = ''): SalesState {
-  return paysAt(was, id, stage, today).reduce((x, r) => {
+/**
+ * What keeps the other payments of an installment on the days they had (`was`: paysAt before) once one of them (`of`: its id)
+ * changed, came or went and the deals are as `s`: a document whose neighbour goes would count on the step's date, which was
+ * that one's (lib/receipts docDay), so its own is put on it. `puts`: what is written, one after the other; `s`: the deals after.
+ */
+export function daysHeld(was: Receipt[], s: SalesState, id: string, stage: string, today: string, of = '', by: By = NOBODY): { puts: DayPut[]; s: SalesState } {
+  const puts: DayPut[] = [];
+  const after = was.reduce((x, r) => {
     const now = r.id === of || !r.doc || !r.d ? undefined : paysAt(x, id, stage, today).find((z) => z.id === r.id);
-    return now && now.d !== r.d ? withDay(x, id, stage, r.id, r.d, today) : x;
+    const n = now && now.d !== r.d ? putDay(x, id, stage, r.id, r.d, today, by) : null;
+    if (n) puts.push(n);
+    return withPut(x, id, stage, n);
   }, s);
+  return { puts, s: after };
 }
+/** The same for the deals before (`was`) and after the change (`s`). */
+export const othersHeld = (was: SalesState, s: SalesState, id: string, stage: string, today: string, of = ''): SalesState => daysHeld(paysAt(was, id, stage, today), s, id, stage, today, of).s;
 /** The tracker as attachDoc would leave it with this document (DocAttach previews from it): the
  *  document counted, its stage done on the document date, a replaced document no longer counted. */
 export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string): SalesState {
@@ -1499,10 +1519,11 @@ export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string)
     }
   }
   const k = `${d.id}/${stage}`, pl = (s.pays || {})[k];
-  const line = pl && counts ? lineWith(pl, paidDocs(s, d.id, stage), stepOf(s, d.id, stage), stage, today, { id, hand: info.hand, replace: info.replace, addHand: info.addHand }) : null;
+  const line = pl && counts ? lineWith(pl, paidDocs(s, d.id, stage), stepOf(s, d.id, stage), stage, today, { id, hand: info.hand, replace: info.replace, drop: info.drop, addHand: info.addHand }) : null;
   const pays = line ? { ...s.pays, [k]: line } : s.pays;
   if (stage && (!isPayAt(s, d.id, stage) || counts)) {
-    const st = stepOf(s, d.id, stage), ad = info.docDate && info.docDate <= today ? info.docDate : today;
+    const st = stepOf(s, d.id, stage), its = line ? handParts(line).filter((p) => p.doc === id) : [];
+    const ad = its[its.length - 1]?.d ?? (info.docDate && info.docDate <= today ? info.docDate : today);
     if (!st.n.trim()) steps[`${d.id}/${stage}`] = { d: ad, n: '-' };
     else if (!st.d || st.d > today) steps[`${d.id}/${stage}`] = { d: ad, n: st.n };
   }
@@ -1618,15 +1639,48 @@ export function dupCounted(s: SalesState, d: Deal): DealDoc[][] {
  *  copy that starts to count would double. */
 export const countedCopy = (s: SalesState, d: Pick<Deal, 'id'>, doc: DealDoc): DealDoc | null =>
   docsOf(s, d.id).find((x) => x.id !== doc.id && countsActual(x) && sameDocument(x, doc)) || null;
+/** Whether `amount` more at an installment paid in part is the rest of it: it fits the plan, or is short of it by the tax
+ *  withheld. */
+export const restFits = (l: Pick<LineView, 'status' | 'amt' | 'got'>, amount: number) =>
+  l.status === 'part' && l.amt > 0 && (l.got + amount <= l.amt * 1.01 + 0.005 || whtRate(l.amt, l.got + amount) != null);
+/**
+ * What else changes at its installment once a document kept as evidence until now counts as money received (`x`: as it will
+ * be). Nobody is asked, so it goes as attaching it is suggested (lib/attachPlan payCount): the receipt of the money by hand its
+ * amount is of, else the rest of the installment, else in the place of the money by hand nearest to it (another document
+ * nearer still stays: this changes one document only). `line`: the installment then (null: it stays). `fill`: the day its step
+ * gets with the document's note, as when it is attached: the step is empty, or tells only of the money it takes the place of,
+ * so PAY reads the day on the receipt, not the day of the tap.
+ */
+export function countedNow(s: SalesState, d: Deal, x: DealDoc, today: string): { line: PayLine | null; fill: string } {
+  if (!x.stage || !isPayAt(s, d.id, x.stage)) return { line: null, fill: '' };
+  const cur = payOf(s, d.id, x.stage), st = stepOf(s, d.id, x.stage), docs = paidDocs(s, d.id, x.stage).filter((z) => z.id !== x.id);
+  const open = openParts(cur || null, docs).filter((p) => p.amt > 0), amt = x.amount || 0, own = handOf(open, [amt], x.docDate), near = open.length ? handNear(open, amt) : [];
+  const off = (a: number) => Math.abs(amt - a) / a, plan = cur && open.length ? planOf(s, d, today)?.lines.find((l) => l.stage === x.stage) : undefined;
+  const more = !own.length && ((!!plan && restFits(plan, amt)) || docs.some((z) => off(z.amount || 0) < off(near.reduce((a, p) => a + p.amt, 0))));
+  const line = cur && open.length && amt ? lineWith(cur, docs, st, x.stage, today, { id: x.id, ...(more ? { addHand: true } : { hand: (own.length ? own : near).map((p) => p.id) }) }) : null;
+  const its = line ? handParts(line).filter((p) => p.doc === x.id) : [];
+  const free = !x.auto && (!st.n.trim() || (!!cur && !(line ?? cur).add && st.n === paidNote(cur)));
+  return { line, fill: free ? its[its.length - 1]?.d ?? (x.docDate && x.docDate <= today ? x.docDate : today) : '' };
+}
+/** What an account that may not record money on a job is told where counting a document would change the money recorded by hand. */
+export const noPayWords = (s: SalesState, d: Deal, stage: string, today: string) => `ขั้น ${stepLabel(s, d, stage, today).code} มีเงินที่บันทึกรับไว้เอง | บัญชีของคุณแก้การรับเงินของงานนี้ไม่ได้ จึงยังไม่นับใบนี้`;
 /** The records with `doc` changed as engine.updateDoc saves it: no amount counts toward nothing, and a new
  *  target (or a new amount on a figure not replaced by a newer one) is a new confirmation — as a Forecast it
- *  becomes the newest, the one in use. What a form says before saving is worked out on this. */
-export function docEdited(s: SalesState, d: Deal, doc: DealDoc, patch: Partial<Pick<DealDoc, 'amount' | 'target' | 'kind'>>): SalesState {
-  const n: DealDoc = { ...doc, ...patch };
+ *  becomes the newest, the one in use; one that starts to count as money received takes its installment along (countedNow). What
+ *  a form says before saving is worked out on this. */
+export function docEdited(s: SalesState, d: Deal, doc: DealDoc, patch: Partial<DealDoc>, today = todayISO()): SalesState {
+  const n: DealDoc = { ...doc, ...patch }, k = `${d.id}/${n.stage}`;
   if (n.amount == null) n.target = 'none';
   const superseded = doc.target === 'forecast' && dealMoney(s, d).fcDoc?.id !== doc.id;
   if (n.target !== doc.target || (n.amount !== doc.amount && !superseded)) n.cAt = '9999-12-31T23:59:59.999Z';
-  return { ...s, docs: { ...s.docs, [`${d.id}/${doc.id}`]: n } };
+  const now = countsActual(n) && !countsActual(doc) ? countedNow(s, d, n, today) : null;
+  if (now?.fill) n.auto = { stage: n.stage, n: '-', d: now.fill };
+  return {
+    ...s,
+    docs: { ...s.docs, [`${d.id}/${doc.id}`]: n },
+    ...(now?.line && { pays: { ...s.pays, [k]: now.line } }),
+    ...(now?.fill && { steps: { ...s.steps, [k]: { d: now.fill, n: '-' } } }),
+  };
 }
 /** Whether counting `doc` as money received (as type `kind`) would count money twice: another copy of it
  *  counts already, another document counts at its stage (attached, a receipt there takes its invoice's place

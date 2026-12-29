@@ -19,7 +19,7 @@
  *   on every record, the rest is this client's rule (plan.md §6).
  */
 import {
-  HOW_TH, PLAN_FIELDS, PLAN_MAX, attachStage, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, othersHeld, paidDocs, planLines, planOf, planStart, stepOf, targetForStage, toPay, withDay,
+  HOW_TH, PLAN_FIELDS, PLAN_MAX, attachStage, cashLines, countedAt, countsActual, dealMoney, docEdited, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, othersHeld, paidDocs, planLines, planOf, planStart, putDay, stepOf, targetForStage, toPay, withPut,
   type CashLine, type CashSum, type Deal, type DealDoc, type DealLog, type DocKind, type PayLine, type PlanInput, type SalesFilter, type SalesState,
 } from './sales';
 import { HAND, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
@@ -781,12 +781,10 @@ export const previewOf = {
   step: (s: SalesState, id: string, stage: string, v: { d: string; n: string }): SalesState => ({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: v } }),
   /** a document changed (null: deleted) */
   doc: (s: SalesState, deal: string, docId: string, p: Partial<DealDoc> | null, today: string): SalesState => {
-    const k = `${deal}/${docId}`, docs = { ...s.docs };
-    if (p && docs[k]) {
-      docs[k] = { ...docs[k], ...p };
-      if (docs[k].amount == null) docs[k].target = 'none';
-    } else delete docs[k];
-    return othersHeld(s, { ...s, docs }, deal, s.docs[k]?.stage || '', today, docId);
+    const k = `${deal}/${docId}`, doc = s.docs[k], docs = { ...s.docs };
+    if (!doc) return s;
+    delete docs[k];
+    return othersHeld(s, p ? docEdited(s, s.deals[deal], doc, p, today) : { ...s, docs }, deal, doc.stage || '', today, docId);
   },
   /** money received by hand at an installment (engine.markPaid), or cancelled there (engine.unmarkPaid) */
   pay: (s: SalesState, id: string, stage: string, r: HandRecv, today: string): SalesState => {
@@ -798,7 +796,7 @@ export const previewOf = {
     return withLine(s, id, stage, l && lineBack(l, paidDocs(s, id, stage), NOBODY, of), today);
   },
   /** the day of one payment there put right (engine.setPaidDay) */
-  day: (s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState => othersHeld(s, withDay(s, id, stage, of, d, today), id, stage, today, of),
+  day: (s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState => othersHeld(s, withPut(s, id, stage, putDay(s, id, stage, of, d, today)), id, stage, today, of),
   /**
    * a plan saved (engine.setPlan, the same rules): each listed stage takes its plan fields; on a deal's
    * first plan a PAY stage paid the old way (planStart) is received by hand on that day; a stage no longer

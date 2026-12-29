@@ -213,6 +213,16 @@ describe('an amount by hand beside a document', () => {
     expect(p).toMatchObject({ count: 'add', notice: { tag: 'ส่วนที่เหลือ', text: 'ใบนี้คือเงินส่วนที่เหลือของขั้น PAY1 | รวมกับที่รับไว้แล้ว 100,000 เป็น 125,000 บาท ครบตามแผน' } });
     expect(j.line()).toMatchObject({ got: 125000, handGot: 40000, status: 'paid' });
   });
+  it('a receipt counted twice there, once as that of the money by hand: attached again, that money is of the one that counts (GPT P5-03)', async () => {
+    const j = job(100000, TWICE), f = j.facts(60000, '2026-10-06');
+    await j.save(f, { count: 'add' });
+    await j.e.attachDoc(j.d.id, Object.assign(new Blob(['x'.repeat(9)], { type: 'application/pdf' }), { name: f.docNo + '.pdf' }), { ...j.plan(f).save!, target: 'actual', replace: undefined, drop: undefined, addHand: false, hand: [j.id(1)] });
+    expect(j.days()).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'RC-60000'], ['2026-10-06', 60000, 'RC-60000']]);
+    const p = await j.save(f), once = [['2026-09-30', 40000], ['2026-10-05', 60000]];
+    expect(p).toMatchObject({ count: 'replace', save: { drop: [expect.any(String)] } });
+    expect(planOf(p.next!, p.next!.deals[j.d.id], TODAY)!.lines[0].receipts.map((r) => [r.d, r.amt])).toEqual(once);
+    expect(j.days()).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'RC-60000']]);
+  });
   it('the same document again: the money by hand still counts, and it says so', async () => {
     const j = await beside(), p = j.plan(j.facts(60000, '2026-10-05'), {}, { at: 'pay', stage: 'PAY1' });
     expect(p.notice!.tag).toBe('ใบซ้ำ');

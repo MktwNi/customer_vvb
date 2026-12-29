@@ -236,7 +236,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
   const pickKind = (k: DocKind) => (setKind(k), setTarget((t) => formTarget(e.sales, d, doc, k, t)));
   const editNow = () => (setKind(doc.kind), setTarget(formTarget(e.sales, d, doc)), setAmt(null), setOpen(true), setEdit(true));
   const typedAmt = amt == null ? doc.amount : parseAmount(amt);
-  const note = edit ? docFormNote(e.sales, d, doc, { kind, target, amount: typedAmt === undefined ? doc.amount : typedAmt }) : null;
+  const note = edit ? docFormNote(e.sales, d, doc, { kind, target, amount: typedAmt === undefined ? doc.amount : typedAmt }, e.canDeal('edit.pay', d)) : null;
   useEffect(() => () => {
     if (link) URL.revokeObjectURL(link);
   }, [link]);
@@ -347,7 +347,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
           <SelField style={labelCol} text="นับเป็น" value={target} onChange={setTarget} options={formTargets(doc, kind).map((v) => ({ v, label: TARGET_OPT[v] }))} />
           <SelField style={labelCol} text="ประเภท" value={kind} onChange={pickKind} options={(Object.keys(KIND_TH) as DocKind[]).map((k) => ({ v: k, label: KIND_TH[k] }))} />
           <label style={labelCol}>เลขที่เอกสาร<input name="docNo" defaultValue={doc.docNo} className="fld" /></label>
-          <button type="submit" className="btn pri sm">บันทึก</button>
+          <button type="submit" disabled={note?.off} className="btn pri sm">บันทึก</button>
           {note && <span className={note.warn ? 't-warn' : 't-meta'} role="status" style={{ gridColumn: '1/-1', fontSize: 12 }}>{note.text}</span>}
           <span className="t-meta" style={{ gridColumn: '1/-1' }}>ลบเอกสารที่มาแทนใบเดิม ใบเดิมยังไม่นับยอด ตั้งกลับได้ที่ “นับเป็น” ของใบนั้น</span>
         </form>

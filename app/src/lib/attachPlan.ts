@@ -17,9 +17,9 @@ import { netOf, proposedAmount } from './docAmount';
 import type { DocFacts } from './docExtract';
 import { jointNo } from './joint';
 import { attachRevision, qtDay, qtView } from './quotes';
-import { daysWords, handOf } from './receipts';
+import { daysWords, handNear, handOf } from './receipts';
 import {
-  QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, owedNoPlan, payState, planOf, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
+  QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, noPayWords, owedNoPlan, payState, planOf, restFits, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
   type AttachInfo, type CountGuard, type CountMode, type Deal, type DealDoc, type DealStep, type DocKind, type DocTarget, type HandPart, type LineView, type PayHow, type PayLine, type PlanInput, type PlanView, type SalesState,
 } from './sales';
 import { shortName } from './salesUi';
@@ -591,12 +591,14 @@ const WILL: Record<DocTarget, string> = { forecast: 'นับเป็น Forec
  * saving: when what it counts toward or its type changes, or it counts toward what its type never is (an
  * older build's choice). What it counts as, then the Forecast (another figure, from another document, or
  * none left) and the Actual after it (past the Forecast said as overWords); null when nothing changes.
- * `warn`: the Forecast moves, Actual goes past it, or the document was counted wrongly.
+ * `warn`: the Forecast moves, Actual goes past it, or the document was counted wrongly. `off`: it cannot be saved so, by an
+ * account that may not record money on the job (`mayPay`) where the money recorded by hand would have to change along.
  */
-export function docFormNote(s: SalesState, d: Deal, doc: DealDoc, f: { kind: DocKind; target: DocTarget; amount: number | null }): { text: string; warn: boolean } | null {
+export function docFormNote(s: SalesState, d: Deal, doc: DealDoc, f: { kind: DocKind; target: DocTarget; amount: number | null }, mayPay = true): { text: string; warn: boolean; off?: boolean } | null {
   const wrong = !!targetWrong(doc), t: DocTarget = f.amount == null ? 'none' : f.target;
   if (!wrong && f.kind === doc.kind && t === doc.target) return null;
   const sa = docEdited(s, d, doc, { kind: f.kind, target: t, amount: f.amount });
+  if (!mayPay && sa.pays !== s.pays) return { text: noPayWords(s, d, doc.stage, todayISO()), warn: true, off: true };
   const b = dealMoney(s, d), a = dealMoney(sa, d);
   const same = (x: number | null | undefined, y: number | null | undefined) => (x == null ? y == null : near(x, y));
   const parts: string[] = [];
@@ -682,7 +684,7 @@ function payCount(
   const asked = open.filter((p) => p.id === x.hand), byAmt = handOf(open, [x.amount, ...x.figures.filter((v): v is number => v != null)], x.docDate);
   const own = asked.length && (x.picked || !byAmt.length || shows(asked[0].amt)) ? asked : byAmt;
   // R5b: what came in at this installment plus this one is the plan (or short of it by withholding tax)
-  const fits = (got: number) => !!l && l.status === 'part' && l.amt > 0 && (got + x.amount <= l.amt * 1.01 + 0.005 || whtRate(l.amt, got + x.amount) != null);
+  const fits = (got: number) => !!l && restFits({ ...l, got }, x.amount);
   const addOther = (pre = 'เป็นเงินอีกก้อน?'): AttachNotice['alts'][number] => ({ pre, label: 'นับเพิ่ม', choice: { count: 'add' } });
 
   // R4: the same document (its number, or the same file) is counted already
@@ -745,7 +747,7 @@ function payCount(
   const off = (a: number) => Math.abs(x.amount - a) / a, nearest = [...open].sort((a, b) => off(a.amt) - off(b.amt))[0];
   const itsLink = (p: HandPart): AttachNotice['alts'][number] => ({ label: `เป็นของเงิน ${N(p.amt)} บาท (${isoTh(p.d)})`, choice: { count: 'hand', hand: p.id } });
   if (open.length > 1 || (open.length && l!.docs.length)) {
-    const all = l!.handGot, add = !own.length && fits(l!.got), of = own.length ? own : off(all) < off(nearest.amt) ? open : [nearest];
+    const add = !own.length && fits(l!.got), of = own.length ? own : handNear(open, x.amount);
     const docs = g.pick === 'move' || !!g.hand || (x.kind === 'receipt' && l!.docs.some((z) => z.kind === 'invoice')) || (!add && l!.docs.some((z) => off(z.amount || 0) < off(sumOf(of))));
     if (own.length || !docs) {
       const more = `ขั้น ${pc} บันทึกรับเงินเองไว้ ${handWords(of)}`, other = open.filter((p) => !of.includes(p)).sort((a, b) => off(a.amt) - off(b.amt))[0];
