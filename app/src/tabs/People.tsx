@@ -8,6 +8,7 @@ import { JobSvc } from '../components/SvcChips';
 import { NOTE_CAP, PERSON_FIELDS, ROLES, ROLE_TH, nameKey, personInitial, phoneKeys, type PersonForm } from '../lib/people';
 import { actCode } from '../components/DealActs';
 import { moneyWords } from '../lib/joint';
+import { ownersLine } from '../lib/owners';
 import type { Company, LogEntry, Person, Task } from '../lib/types';
 import { shown } from '../lib/sep';
 import { ProgressLine } from '../components/ProgressLine';
@@ -747,7 +748,7 @@ function ActEntry({ a, many }: { a: DealAct; many?: boolean }) {
   );
 }
 
-function DealMini({ d, p }: { d: Deal; p: Person }) {
+export function DealMini({ d, p }: { d: Deal; p: Person }) {
   const { engine: e, set } = useApp();
   const S = e.sales;
   const tr = dealSteps(S, d, todayISO());
@@ -763,7 +764,7 @@ function DealMini({ d, p }: { d: Deal; p: Person }) {
       <ProgressLine p={tr.done / tr.total} label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`} />
       <span className="pe-sub">
         {/* (a joint quotation's member: its part, never its own typed figures, which count nowhere) */}
-        {[...moneyWords(S, d, e.can('view.money')), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : '', mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' | ')}
+        {[...moneyWords(S, d, e.can('view.money')), ownersLine(d), mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' | ')}
       </span>
     </button>
   );

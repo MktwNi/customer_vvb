@@ -5,9 +5,8 @@ import { dealMoney, fmtMoney, jobServices, type CashLine, type Deal, type SalesS
 import { JobSvc } from './SvcChips';
 import { MONTHS_TH, dayTh, instSub, instText, payerName } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
-import { sameName } from '../lib/caps';
 import {
-  CHK_F, PREVIEW_HEAD, basisWord, canConfirm, canReclose, canReturn, canTick, canUndo, carriedLate, chipOf, chkCounts, chkFileName, chkMatch, chkSheets, docWord, driftWords, instOf, isSelf, logsByDeal, noteOf,
+  CHK_F, PREVIEW_HEAD, basisWord, canConfirm, canReclose, canReturn, canTick, canUndo, carriedLate, chipOf, chkCounts, chkFileName, chkMatch, chkSheets, docWord, driftWords, instOf, isSelf, logsByDeal, mineToFix, noteOf,
   sheetPreview, sumRows, sumTotal, waitingElsewhere, yearCheck, ymOf, ymTh, type ChkF, type ChkRow, type MonthRow,
 } from '../lib/payCheck';
 import { xlsxBlob } from '../lib/xlsx';
@@ -27,6 +26,7 @@ import { X_PREVIEW_HEAD, expSheets, xSheetPreview, type XRow } from '../lib/expe
 import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
+import { ownersLine, ownersShort } from '../lib/owners';
 
 /**
  * The month check for accounting under the Cashflow chart ("ตรวจรับเงิน", cash impl-note "Follow-up: month
@@ -74,9 +74,6 @@ function useCloseMonth() {
 }
 /** The filter's words on the close: it covers the whole month. */
 const CLOSE_ALL = 'ปิดทั้งเดือน รวมรายการที่ไม่อยู่ในตัวกรอง';
-
-/** Whose line it is, for "เปิดงานเพื่อแก้ไข": the recorder (or, unknown, the deal's ผู้รับผิดชอบ). */
-const mineToFix = (r: ChkRow, me: string) => !!me && (r.by.some((b) => sameName(b, me)) || sameName(r.deal?.resp, me));
 
 // ------------------------------------------------------------------ small parts
 
@@ -561,7 +558,7 @@ function Row({ S, r, today, ctl }: { S: SalesState; r: ChkRow; today: string; ct
           {got ? (
             <span className="cf-cell"><span>รับ {dayTh(r.date)}</span><small>{r.kind === 'orphan' ? 'ยกเลิกการรับแล้ว' : 'บันทึกโดย ' + (r.by.join(', ') || 'ไม่ระบุ')}</small></span>
           ) : (
-            <span className="cf-cell"><span>ครบกำหนด {dmTh(r.date)}</span><small>ผู้รับผิดชอบ {r.deal?.resp || 'ไม่ระบุ'}</small></span>
+            <span className="cf-cell"><span>ครบกำหนด {dmTh(r.date)}</span><small>ผู้รับผิดชอบ {(r.deal && ownersShort(r.deal)) || 'ไม่ระบุ'}</small></span>
           )}
         </td>
         <td><Evidence r={r} /></td>
@@ -710,7 +707,7 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: ChkRow; onClose: ()
     <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small>{[subOf(S, d), d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}</small></dd>
+        <dd><span>{d.client}</span><small>{[subOf(S, d), ownersLine(d)].filter(Boolean).join(' | ')}</small></dd>
         <dt>ยอด</dt>
         <dd><span>{m0(r.amt)} บาท</span><small>{basisWord(r)} | {inst.text} ({inst.sub})</small></dd>
         <dt>วันที่รับ</dt>

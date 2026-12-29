@@ -174,7 +174,7 @@ export function ShareCard({ d }: { d: Deal }) {
 
   // ---- not split: 100% to the ผู้รับผิดชอบ's unit
   if (sh.dflt) {
-    const who = d.resp ? `ผู้รับผิดชอบ (${d.resp})` : 'ผู้รับผิดชอบ';
+    const who = !d.resp ? 'ผู้รับผิดชอบ' : `${d.co?.length ? 'ผู้ดูแลหลัก' : 'ผู้รับผิดชอบ'} (${d.resp})`;
     return (
       <section className="dp-card sp-card sp-def" aria-labelledby="dp-share">
         {head(

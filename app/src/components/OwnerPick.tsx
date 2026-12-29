@@ -4,6 +4,8 @@ import { sameName } from '../lib/caps';
 import { fmtN } from '../lib/format';
 import type { Deal } from '../lib/sales';
 import type { GccEngine } from '../lib/engine';
+import { useApp } from '../state';
+import { useSalesActs } from './SalesToast';
 import { Av, Check, Pop, useHL } from './Pop';
 import { SelList } from './Select';
 import { Chevron } from './StageTrack';
@@ -36,9 +38,9 @@ export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, 
   const co = value.co || [], all = peopleNames(names, [value]);
   const main = all.find((x) => sameName(x, value.resp)) ?? '';
   return (
-    <div className="ow">
+    <div className="own-box">
       {onTab && (
-        <div className="seg ow-tabs" role="group" aria-label="เลือกผู้ดูแลหลัก หรือผู้ดูแลรอง">
+        <div className="seg own-tabs" role="group" aria-label="เลือกผู้ดูแลหลัก หรือผู้ดูแลรอง">
           <button type="button" aria-pressed={tab === 'main'} onClick={() => onTab('main')}>ผู้ดูแลหลัก</button>
           <button type="button" aria-pressed={tab === 'co'} onClick={() => onTab('co')}>ผู้ดูแลรอง{co.length > 0 && <span className="n">{fmtN(co.length)}</span>}</button>
         </div>
@@ -63,7 +65,7 @@ export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, 
       ) : main ? (
         <CoList value={value} names={all} onToggle={(x) => onPick(withCo(value, x))} />
       ) : (
-        <p className="ow-note">เลือกผู้ดูแลหลักก่อน แล้วจึงเพิ่มผู้ดูแลรอง</p>
+        <p className="own-note">เลือกผู้ดูแลหลักก่อน แล้วจึงเพิ่มผู้ดูแลรอง</p>
       )}
     </div>
   );
@@ -90,7 +92,7 @@ export function CoList({ value, names, onToggle }: { value: People; names: reado
           );
         })}
       </div>
-      {full && <p className="ow-note">เลือกได้ไม่เกิน {CO_MAX} คน</p>}
+      {full && <p className="own-note">เลือกได้ไม่เกิน {CO_MAX} คน</p>}
     </>
   );
 }
@@ -108,9 +110,9 @@ export const jobPeople = (e: GccEngine, first: readonly string[] = []) => people
 export function OwnerNames({ d, none }: { d: People; none: string }) {
   const [first, ...more] = d.co || [];
   return (
-    <span className="ow-n">
-      <span className="ow-n1">{d.resp || none}</span>
-      {first && <small className="ow-n2"><span>{first}</span>{more.length > 0 && <span className="ow-nx">+{fmtN(more.length)}</span>}</small>}
+    <span className="own-n">
+      <span className="own-n1">{d.resp || none}</span>
+      {first && <small className="own-n2"><span>{first}</span>{more.length > 0 && <span className="own-nx">+{fmtN(more.length)}</span>}</small>}
     </span>
   );
 }
@@ -171,7 +173,7 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
         {link ? shown : (
           <>
             {/* (a name is never broken: a line of them breaks between two) */}
-            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="ow-w">{x}{i < people.length - 1 && ','}</span></Fragment>) : none)}</span>
+            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="own-w">{x}{i < people.length - 1 && ','}</span></Fragment>) : none)}</span>
             <Chevron size={14} />
           </>
         )}
@@ -186,5 +188,19 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
         </Pop>
       )}
     </>
+  );
+}
+
+/** "เปลี่ยนผู้รับผิดชอบ" beside the names in the head of a job's panel (a joint quotation's too), for whoever may change them:
+ *  on a phone the table's cell is not there, and this is the short way. */
+export function OwnerLink({ d }: { d: Deal }) {
+  const { engine: e } = useApp();
+  const acts = useSalesActs();
+  if (!e.canOwners(d)) return null;
+  return (
+    <OwnerPick
+      variant="link" id="dp-who" value={d} names={() => jobPeople(e)} label={(d.resp ? 'เปลี่ยน' : 'มอบหมาย') + 'ผู้รับผิดชอบ'}
+      shown={d.resp ? 'เปลี่ยนผู้รับผิดชอบ' : 'มอบหมาย'} onPick={(o) => saveOwners(e, acts.say, d, o)}
+    />
   );
 }

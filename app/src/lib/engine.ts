@@ -53,7 +53,7 @@ import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fi
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
-import { isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, type People } from './owners';
+import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, type People } from './owners';
 import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
@@ -3784,6 +3784,8 @@ export class GccEngine {
   /** Save a deal and queue it; `f` = the fields this edit changes (merged field by field with a
    *  teammate's concurrent edit, see rebaseOp); without it the whole record is this browser's. */
   private putDeal(d: Deal, f?: (keyof Deal)[], fl?: Record<string, ListEdit>, create = false) {
+    // (a file's row may name several people in one text: its ผู้ดูแลหลัก and ผู้ดูแลรอง from the start)
+    if (isNameList(d.resp)) d = tidyPeople(d);
     this.sales.deals[d.id] = d;
     // `create`: a record with its own fixed id (a new cycle's job): create-only, and a teammate's deletion of it does not stop it
     this.op(keyOf.deal(d.id), { ...d }, create ? { f, fl, nx: true, revive: true } : { f, fl });

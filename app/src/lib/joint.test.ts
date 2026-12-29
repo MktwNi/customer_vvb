@@ -665,6 +665,11 @@ describe('the payer on top, the quotation under it (owner, Oct 2569)', () => {
     expect(jointLine(s, g)).toBe(`${KMUTNB} | ใบเสนอราคาร่วม QT2026060019`);
     expect(jointLine(s, g, true)).toBe(`${KMUTNB} | ใบเสนอราคาร่วม QT2026060019`);
   });
+  it('its ผู้ดูแลหลัก and how many ผู้ดูแลรอง (owner, 29 Dec 2569)', () => {
+    const { s, g } = eleven();
+    s.deals.h.co = ['มาลี', 'วิชัย'];
+    expect(jointHead(s, g).sub).toBe('ใบเสนอราคาร่วม QT2026060019 | CFP สำนักงานใหญ่ | 11 บริษัท | หมิว +2');
+  });
   it('the quotation\'s own name only when it says more than the payer; no number yet, no owner: left out', () => {
     // no title: the payer's name is not said twice
     const none = eleven({ title: '' });
@@ -763,6 +768,11 @@ describe('review 2: the words', () => {
     // a registry company or a name typed: who the new row gets
     expect(pickLine(s, {}, 'Event Exhibition', 'หมิว')).toBe('เพิ่มแถวใหม่ | Event Exhibition | หมิว');
     expect(pickLine(s, {}, '', 'หมิว')).toBe('เพิ่มแถวใหม่ | ไม่ระบุหมวด | หมิว');
+    // with ผู้ดูแลรอง: a new row takes them along from the row it is made like (engine.createJoint)
+    s.deals.b2.co = ['สมหญิง'];
+    s.deals.x.co = ['สมหญิง', 'ก้อง'];
+    expect(pickLine(s, { deal: 'b2' }, 'อื่นๆ', 'หมิว')).toBe('ใช้แถวเดิม | Event Exhibition | คุณบี +1');
+    expect(pickLine(s, { deal: 'x', like: 'x' }, 'Event Exhibition', 'หมิว')).toBe('เพิ่มแถวใหม่ | Event Exhibition | มกร +2');
   });
   it('a person\'s page: a member\'s part, never its own typed Forecast; a plain deal its figures; nothing without ดูยอดเงิน', () => {
     const s = world({ yes: true, plan: true, paid1: true });

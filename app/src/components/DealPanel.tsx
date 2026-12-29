@@ -23,7 +23,7 @@ import { ReadOnly } from './ReadOnly';
 import { useSalesActs } from './SalesToast';
 import { Bead, beadOf, reachedOf } from './StageTrack';
 import { SelField, Select } from './Select';
-import { OwnerPick, jobPeople, saveOwners } from './OwnerPick';
+import { OwnerLink, OwnerPick, jobPeople, saveOwners } from './OwnerPick';
 import { ownersLine, withMain, type Owners } from '../lib/owners';
 import { DateField, Status, labelCol } from './ui';
 import { commitFocus, isClosingBlur, useDialog } from './useDialog';
@@ -504,13 +504,7 @@ export function DealPanel() {
           <DealSvcRow d={d} />
           <div className="dp-who">
             <span className="dp-meta">{[ct.name, ct.phone, ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
-            {/* (on a phone the table's cell is not there: this is the short way) */}
-            {e.canOwners(d) && (
-              <OwnerPick
-                variant="link" id="dp-who" value={d} names={() => jobPeople(e)} label={(d.resp ? 'เปลี่ยน' : 'มอบหมาย') + 'ผู้รับผิดชอบ'}
-                shown={d.resp ? 'เปลี่ยนผู้รับผิดชอบ' : 'มอบหมาย'} onPick={(o) => saveOwners(e, acts.say, d, o)}
-              />
-            )}
+            <OwnerLink d={d} />
           </div>
           <OtherJobs d={d} />
           {jr === 'member' && <MemberBanner d={d} />}
@@ -1545,7 +1539,7 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
               <div style={labelCol}>
                 <span id="dp-co-l">ผู้ดูแลรอง</span>
                 <OwnerPick
-                  only="co" id="dp-co" className="ow-field" label="ผู้ดูแลรอง" labelledBy="dp-co-l" value={d} names={() => jobPeople(e)}
+                  only="co" id="dp-co" className="own-field" label="ผู้ดูแลรอง" labelledBy="dp-co-l" value={d} names={() => jobPeople(e)}
                   none={d.resp ? 'ยังไม่มี' : 'ใส่ผู้ดูแลหลักก่อน'} disabled={!canWho || !d.resp} onPick={owners}
                 />
                 {!ro && !canWho && <span className="t-meta">ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ</span>}

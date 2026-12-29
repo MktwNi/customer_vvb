@@ -22,6 +22,7 @@ import { JobSvc } from './SvcChips';
 import { jointHead, jointLine } from '../lib/joint';
 import { followContact, followIdsOf } from '../lib/follow';
 import { emailKey, lineHref, phoneKey, socialHref } from '../lib/contact';
+import { ownersLine } from '../lib/owners';
 import { shown as savedWords } from '../lib/sep';
 
 const box: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 };
@@ -554,7 +555,7 @@ function SalesBox({ c }: { c: Company }) {
           // payer's quotation a member is in
           jg && jh && (jr === 'header' ? [jh.qt, jh.label, `${jg.members.length} บริษัท`].filter(Boolean).join(' | ') : `อยู่ใน ${jointLine(e.sales, jg, true)}`),
           who && 'ผู้ติดต่อ ' + who.name,
-          d.resp && 'ผู้รับผิดชอบ ' + d.resp, lc && 'ติดต่อล่าสุด ' + isoTh(lc),
+          ownersLine(d), lc && 'ติดต่อล่าสุด ' + isoTh(lc),
           money && jr !== 'member' && m.forecast != null && 'Forecast ' + fmtMoney(m.forecast) + (fv.kind === 'ok' ? ' (จากเอกสาร)' : fv.kind === 'warn' ? ' (ไม่ตรงเอกสาร)' : ''),
         ].filter(Boolean);
         return (

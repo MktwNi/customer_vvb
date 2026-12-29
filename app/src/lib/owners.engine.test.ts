@@ -254,6 +254,18 @@ describe('what is made from a job has its people', () => {
   });
 });
 
+describe('a file from the old tracker', () => {
+  it('a row that names several people is a job with its ผู้ดูแลหลัก and ผู้ดูแลรอง at once, here and in the sheet', async () => {
+    const f = Object.assign(new Blob([JSON.stringify({ rows: [{ type: 'section', name: 'TGO' }, { type: 'client', client: 'ลูกค้าจากไฟล์', resp: 'สมชาย, มาลี' }] })]), { name: 'x.json' }) as File;
+    await A.importTracker(f, '2569');
+    const d = Object.values(A.sales.deals).find((x) => x.client === 'ลูกค้าจากไฟล์')!;
+    expect(people(A, d.id)).toEqual(['สมชาย', ['มาลี']]);
+    await syncAll();
+    expect(inSheet(d.id)).toMatchObject({ resp: 'สมชาย', co: ['มาลี'] });
+    expect(people(B, d.id)).toEqual(['สมชาย', ['มาลี']]);
+  });
+});
+
 describe('the export', () => {
   it('RESPONSIBLE is the main one; the others have the last column', async () => {
     const a = await job({ client: 'งานสองคน', resp: 'สมชาย', co: ['มาลี', 'วิชัย'] }), b = await job({ client: 'งานคนเดียว', resp: 'มาลี' });

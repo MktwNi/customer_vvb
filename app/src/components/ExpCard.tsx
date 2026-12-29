@@ -11,6 +11,7 @@ import {
   type ExpField, type ExpForm, type ExpKey, type JobSum,
 } from '../lib/expenseJob';
 import { DOC_ACCEPT } from '../lib/teamFiles';
+import { ownersLine, ownersText } from '../lib/owners';
 // the month check of money out (accounting's check of a paid expense): its chip and note on each line, and the
 // question before a checked line (or one of a closed month) changes
 import { dealExpChecks, expGoneCheckWords, expGuard, expGuardText, expNoteOf, type XRow } from '../lib/expenseMoney';
@@ -345,7 +346,7 @@ export function ExpCard({ d }: { d: Deal }) {
           บิล {stuck.size} รายการของงานนี้อยู่ในเครื่องนี้เท่านั้น {STUCK_WHY} | กดใบเสร็จ/บิลเพื่อเปิด แล้วส่งให้{d.resp ? ` ${d.resp} ` : 'ผู้รับผิดชอบงาน'}แนบแทน
         </p>
       )}
-      {!can && e.can('edit.exp') && <p className="xp-ro">บันทึกค่าใช้จ่ายได้เฉพาะงานที่คุณเป็นผู้รับผิดชอบ{d.resp ? ` (งานนี้: ${d.resp})` : ''}</p>}
+      {!can && e.can('edit.exp') && <p className="xp-ro">บันทึกค่าใช้จ่ายได้เฉพาะงานที่คุณเป็นผู้รับผิดชอบ{d.resp ? ` (งานนี้: ${ownersText(d)})` : ''}</p>}
     </section>
   );
 }
@@ -518,7 +519,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
         <p className="xp-for">
           {shortName(d.client)}
           {jr === 'header' ? ' | ใบเสนอราคาร่วม' : jr === 'member' ? ' | บริษัทในใบเสนอราคาร่วม' : ''}
-          {d.resp ? ' | ผู้รับผิดชอบ ' + d.resp : ''}
+          {d.resp ? ' | ' + ownersLine(d) : ''}
         </p>
         <div className="xp-fld">
           <label htmlFor="xp-c">ประเภทค่าใช้จ่าย</label>

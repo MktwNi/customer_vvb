@@ -268,6 +268,8 @@ describe('the month check of money out', () => {
     expect(expReturnedTo(rows, 'หมิว').map((r) => r.key)).toEqual(['jh/h1']);
     expect(expReturnedTo(rows, 'ปลา')).toEqual([]);
     expect(expReturnedTo(rows, '')).toEqual([]);
+    // …or one of its ผู้ดูแลรอง
+    expect(expReturnedTo(rows.map((r) => ({ ...r, deal: r.deal && { ...r.deal, co: ['ปลา'] } })), 'ปลา').map((r) => r.key)).toEqual(['jh/h1']);
   });
 
   it('orphans: a checked expense deleted or no longer paid, until acknowledged; before the first month checked none', () => {

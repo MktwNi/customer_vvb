@@ -238,7 +238,7 @@
 .sel-btn.cell{position:relative;height:var(--ctl-sm);border-color:transparent;background-color:transparent;border-radius:10px;padding:0 6px;margin-left:-6px;font-size:var(--fs-body);gap:0}
 .sel-btn.cell svg{position:absolute;right:4px;top:50%;margin-top:-7px;opacity:0;background:var(--hv);box-shadow:-6px 0 6px var(--hv);border-radius:4px;transition:opacity .12s,transform .16s}
 /* (two lines, ผู้ดูแลหลัก and ผู้ดูแลรอง: over the first one's end) */
-.sel-btn.cell:has(.ow-n2) svg{top:10px}
+.sel-btn.cell:has(.own-n2) svg{top:10px}
 .sel-btn.cell:is(:focus-visible,[aria-expanded=true]){background-color:var(--hv)}
 .sel-btn.cell:is(:focus-visible,[aria-expanded=true]) svg{opacity:1}
 @media (hover:hover){.sel-btn.cell:hover:not(:disabled){background-color:var(--hv)}.sel-btn.cell:hover:not(:disabled) svg{opacity:1}}
@@ -263,19 +263,19 @@
 
 /* ---- who looks after a job (OwnerPick.tsx): two tabs over one list of people; in a table cell the ผู้ดูแลหลัก, a
    ผู้ดูแลรอง small under it, and how many more (never cut) */
-.ow{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
-.seg.ow-tabs{flex:none;align-self:stretch;margin:2px 2px 6px}
-.seg.ow-tabs>button{flex:1;justify-content:center;height:30px;padding:0 10px;font-size:var(--fs-sec)}
-.ow-note{margin:0;padding:8px 12px;font-size:var(--fs-sec);color:var(--muted)}
+.own-box{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+.seg.own-tabs{flex:none;align-self:stretch;margin:2px 2px 6px}
+.seg.own-tabs>button{flex:1;justify-content:center;height:30px;padding:0 10px;font-size:var(--fs-sec)}
+.own-note{margin:0;padding:8px 12px;font-size:var(--fs-sec);color:var(--muted)}
 .fck.off{cursor:default;color:var(--muted)}
-.ow-n{display:flex;flex-direction:column;min-width:0;line-height:1.35}
-.ow-n1,.ow-n2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ow-n2{display:flex;gap:4px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
-.ow-nx{flex:none}
-.ow-w{white-space:nowrap}
+.own-n{display:flex;flex-direction:column;min-width:0;line-height:1.35}
+.own-n1,.own-n2>span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.own-n2{display:flex;gap:4px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
+.own-nx{flex:none}
+.own-w{white-space:nowrap}
 /* the job panel's ผู้ดูแลรอง: every name, on as many lines as they take */
-.sel-btn.field.ow-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
-.ow-field .sel-v{white-space:normal}
+.sel-btn.field.own-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
+.own-field .sel-v{white-space:normal}
 
 /* ---- sheets: bigger rows, list text lined up with the title, one title (the sheet's), footer buttons halves */
 .pop-sheet .hl-list:not(.fdate-pre){margin:0 -12px}

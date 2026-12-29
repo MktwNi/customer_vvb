@@ -6,9 +6,8 @@ import { dealMoney, fmtMoney, jobServices, type SalesState } from '../lib/sales'
 import { JobSvc } from './SvcChips';
 import { MONTHS_TH, dayTh } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
-import { sameName } from '../lib/caps';
 import {
-  canConfirm, canReclose, canReturn, canTick, canUndo, chipOf, chkMatch, isSelf, isWaiting, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh,
+  canConfirm, canReclose, canReturn, canTick, canUndo, chipOf, chkMatch, isSelf, isWaiting, mineToFix, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh,
   type ChkRow, type MonthRow,
 } from '../lib/payCheck';
 import { NO_CAT, X_CHK_F, carriedOwed, expNoteOf, netOf, netSplit, pctWord, rowWhat, type ExpKpis, type ExpLine, type XChkF, type XRow } from '../lib/expenseMoney';
@@ -25,6 +24,7 @@ import { ProgressLine } from './ProgressLine';
 import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
+import { ownersLine, ownersShort } from '../lib/owners';
 
 /**
  * Job expenses in the Cashflow tab, for those who see them (ดูค่าใช้จ่ายและกำไรของงาน; lib/expenseMoney.ts does
@@ -456,7 +456,7 @@ function XName({ S, r }: { S: SalesState; r: XRow }) {
           {d ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={`${d.client} เปิดรายละเอียด`}>{name}</button> : <span className="cf-nm-b co-name dense">{name}</span>}
           {d && <JobSvc svc={jobServices(S, d)} none={false} />}
         </span>
-        <SubLine w={[...sub, d?.resp || ''].filter(Boolean)} wrap={!!j} />
+        <SubLine w={[...sub, d ? ownersShort(d) : ''].filter(Boolean)} wrap={!!j} />
       </span>
     </span>
   );
@@ -506,8 +506,6 @@ function StatusCell({ r, today, ctl }: { r: XRow; today: string; ctl: Ctl }) {
   );
 }
 
-/** Whose expense it is to fix: the recorder (or, unknown, the job's ผู้รับผิดชอบ). */
-const mineToFix = (r: XRow, me: string) => !!me && (r.by.some((b) => sameName(b, me)) || sameName(r.deal?.resp, me));
 function NoteBox({ r, ctl }: { r: XRow; ctl: Ctl }) {
   const { set } = useApp();
   const note = expNoteOf(r);
@@ -595,7 +593,7 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: XRow; onClose: () =
     <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small>{[dealMoney(S, d).fcDoc?.docNo, d.section, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}</small></dd>
+        <dd><span>{d.client}</span><small>{[dealMoney(S, d).fcDoc?.docNo, d.section, ownersLine(d)].filter(Boolean).join(' | ')}</small></dd>
         <dt>ค่าใช้จ่าย</dt>
         <dd><span>{x ? x.c || NO_CAT : '—'}</span>{x?.n && <small>{x.n}</small>}</dd>
         <dt>ยอด</dt>

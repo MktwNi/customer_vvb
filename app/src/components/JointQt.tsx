@@ -32,6 +32,8 @@ import { useSalesActs } from './SalesToast';
 import { LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
 import { DealSvcRow } from './DealSvc';
+import { OwnerLink, OwnerNames } from './OwnerPick';
+import { ownersLine, ownersShort } from '../lib/owners';
 import { JobSvc } from './SvcChips';
 import { svcText } from '../lib/jobs';
 import { jobServices } from '../lib/sales';
@@ -345,7 +347,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
 /** What joining does to a row of the year, in the picker and the dialog's list. */
 function rowSub(S: SalesState, d: Deal, fate: RowFate) {
   // (the row's services first: a company's CFO job and its CFP job are told apart)
-  const where = [svcText(jobServices(S, d)) || 'ยังไม่ระบุบริการ', d.section || 'ไม่ระบุหมวด', d.resp].filter(Boolean).join(' | ');
+  const where = [svcText(jobServices(S, d)) || 'ยังไม่ระบุบริการ', d.section || 'ไม่ระบุหมวด', ownersShort(d)].filter(Boolean).join(' | ');
   if (fate === 'taken') return 'อยู่ในใบเสนอราคาร่วมอื่นแล้ว';
   if (fate === 'locked') return `งานของ ${d.resp || 'คนอื่น'} | บัญชีของคุณแก้ไขแถวนี้ไม่ได้ ให้ผู้รับผิดชอบหรือหัวหน้าเพิ่ม`;
   const why = ownJob(S, d);
@@ -621,7 +623,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
           return (
             <button key={d.id} type="button" className="jm-r hv" onClick={() => onOpen(d.id)} aria-label={`${d.client} เปิดแถวติดตาม`}>
               <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={30} />
-              <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small>{[d.resp, nx.code ? 'ถัดไป ' + nx.code : nx.hint].filter(Boolean).join(' | ')}</small></span>
+              <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small>{[ownersShort(d), nx.code ? 'ถัดไป ' + nx.code : nx.hint].filter(Boolean).join(' | ')}</small></span>
               {money && sh && <span className="jm-a">{sh.out ? <><span>—</span><small>ถอนตัว</small></> : <><span>{sh.amt != null ? fmtMoney(sh.amt) : sh.pct + '%'}</span><small>ส่วนแบ่ง {sh.pct}%</small></>}</span>}
             </button>
           );
@@ -665,7 +667,7 @@ export function JointClosedRows({ b, attr, onReopen }: { b: Extract<JRow, { k: '
           <tr key={d.id} className="jq-cm">
             <td><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button></td>
             <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
-            <td className="c-opt">{d.resp || '—'}</td>
+            <td className="c-opt" title={ownersLine(d) || undefined}><OwnerNames d={d} none="—" /></td>
             <td><ResultWord r={r} /></td>
             <td className="r">{money && <JointShare S={S} d={d} col="fc" />}</td>
             <td className="r c-opt">{money && <JointShare S={S} d={d} col="ac" />}</td>
@@ -765,13 +767,16 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
           <h3 className="dp-name ro co-name title">{d.client}</h3>
           {/* the quotation's services: its companies are sold under them */}
           <DealSvcRow d={d} />
-          <span className="dp-meta">
-            {jh.qt}
-            {jh.label ? <> | {canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label}</> : ''}
-            {[` | ${g.members.length} บริษัท`, d.resp ? 'ผู้รับผิดชอบ ' + d.resp : ''].filter(Boolean).join(' | ')}
-            {/* no name of its own yet: a link to give it one, after the data */}
-            {canJ && !jh.label && <> <TitleBox value={title} shown="" onSave={(v) => e.setJointTitle(hid, v)} /></>}
-          </span>
+          <div className="dp-who">
+            <span className="dp-meta">
+              {jh.qt}
+              {jh.label ? <> | {canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label}</> : ''}
+              {` | ${g.members.length} บริษัท | ${ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'}`}
+              {/* no name of its own yet: a link to give it one, after the data */}
+              {canJ && !jh.label && <> <TitleBox value={title} shown="" onSave={(v) => e.setJointTitle(hid, v)} /></>}
+            </span>
+            <OwnerLink d={d} />
+          </div>
           <div className="dp-strip">
             <div>
               <span>สถานะ</span>
@@ -820,7 +825,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                         <CoAvatar name={c?.name || x.deal.client} web={c?.web} set={c?.set} size={32} />
                         <span className="jp-nm">
                           <button type="button" className="hv-tx co-name dense" onClick={() => set({ deal: x.deal.id })} title={`เปิดแถวติดตามของ ${x.deal.client}`}>{shortName(x.deal.client)}</button>
-                          <small>ผู้รับผิดชอบ {x.deal.resp || 'ยังไม่ระบุ'}</small>
+                          <small>ผู้รับผิดชอบ {ownersShort(x.deal) || 'ยังไม่ระบุ'}</small>
                         </span>
                       </span>
                       {money && <span className="jp-sh" role="cell">{sh.out ? <><span className="t-muted">—</span><small>{outWord(S, x.deal)}</small></> : <><span>{sh.amt != null ? fmtMoney(sh.amt) : '—'}</span><small>{sh.pct}%</small></>}</span>}
