@@ -4251,11 +4251,13 @@ export class GccEngine {
     return { gid, was, now };
   }
   /** One step record written whole, or taken away (null): what a status pick writes is one fact, so a teammate's pick
-   *  made meanwhile replaces it or is replaced by it, and is never mixed into it (one's day with the other's reason). */
-  private putStep(id: string, k: string, v: DealStep | null) {
+   *  made meanwhile replaces it or is replaced by it, and is never mixed into it (one's day with the other's reason).
+   *  `base`: the record as it stands here, for a write that is only meant for that (an undo): what a teammate has made of
+   *  it since stays, also when it is not seen here yet (SyncOp.base). */
+  private putStep(id: string, k: string, v: DealStep | null, base?: DealStep | null) {
     if (v) this.sales.steps[`${id}/${k}`] = { ...v };
     else delete this.sales.steps[`${id}/${k}`];
-    this.op(keyOf.dstep(id, k), v ? { ...v } : undefined, v ? { base: undefined, f: ['d', 'n'] } : { base: undefined });
+    this.op(keyOf.dstep(id, k), v ? { ...v } : undefined, v ? { base, f: ['d', 'n'] } : { base });
   }
   /** "Back to talking" is over once a quotation goes out again, on `day`. One sent on a later day says so by its date
    *  (custStatus); one sent on the very day the mark was made has only this to say it. (An earlier day is the old
@@ -4324,7 +4326,7 @@ export class GccEngine {
       return false;
     }
     this.batchOps(() => {
-      u.rec.forEach((r) => sameStep(r.was, r.now) || this.putStep(u.id, r.k, r.was));
+      u.rec.forEach((r) => sameStep(r.was, r.now) || this.putStep(u.id, r.k, r.was, r.now));
       if (u.stage && this.can('edit.cust') && this.crm.stages[u.stage.gid] === u.stage.now && !this.wonElsewhere(d)) this.setStage(u.stage.gid, u.stage.was);
       this.salesLog(d, 'เปลี่ยนสถานะ', ['เลิกทำ', 'กลับเป็น ' + ST_WORD[u.from]].join(SAVED_SEP));
     });
@@ -6636,11 +6638,14 @@ export class GccEngine {
       return;
     }
     const o = this.mkOp(k, v);
+    if (o.del) this.ownDels.add(o.id!);
     const prev = this.pending.get(k);
     // Fields and list edits merge here only with a change not stored yet (this batch, or a failed
     // write). A stored one may be another tab's, loaded by a sync round; queueOps merges with the
     // stored queue, taking that tab's values too — merging here as well would apply a list edit twice.
-    const mp = prev && ((this.opBatch && this.opBatch.includes(prev)) || this.unsaved.get(k) === prev) ? prev : undefined;
+    // This tab's own deletion that still waits is merged with too: what is written after it is the record anew, whole (in
+    // the queue an edit would yield to it, as to another tab's).
+    const mp = prev && ((this.opBatch && this.opBatch.includes(prev)) || this.unsaved.get(k) === prev || (prev.del && this.ownDels.has(prev.id!))) ? prev : undefined;
     if (v !== undefined) {
       const nxPrev = !!prev?.nx && !prev.sent;
       // created by an import, or a stage set automatically by a logged call: only fills a gap
@@ -6686,6 +6691,8 @@ export class GccEngine {
       this.teamSync();
     }, 700);
   }
+  /** The deletions this tab queued, by op id (op). */
+  private ownDels = new Set<string>();
   /** Ops made inside batchOps(), stored in one queue write at the end. */
   private opBatch: SyncOp[] | null = null;
   /** Set while an import writes the records it creates (create-only ops, see SyncOp.nx). */
