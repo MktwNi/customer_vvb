@@ -118,6 +118,18 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     expect(people.reduce((a, x) => a + x.t.jobs, 0)).toBeGreaterThan(all.t.jobs);
   });
 
+  it('closed before all of it came in: what those jobs still owe ends the line, Forecast less Actual, under a person\'s filter their part', () => {
+    const s = yes10(); // ปลา's c1 of 240,000 got 200,000; of the joint quotation's 1,000,000 came 900,000 (100,000 a company)
+    s.deals.c1 = { ...s.deals.c1, actual: 200000 };
+    s.deals.h = { ...s.deals.h, actual: 900000 };
+    const e = eng(s), x = screens(e);
+    agree(x);
+    expect(x.line).toBe('ปิดแล้ว 6 งาน | ทำงานให้ 13 บริษัท | Forecast 1,515,000 | Actual 1,375,000 | ค้างรับ 140,000');
+    const people = ['หมิว', 'คุณบี', 'ปลา', 'มกร', 'คุณเอ'].map((p) => screens(e, { resp: { v: [p] } }));
+    expect(people.map((p) => p.m.owed)).toEqual([60000, 10000, 50000, 20000, 0]);
+    expect(people[4].line).not.toContain('ค้างรับ');
+  });
+
   it('searching the quotation\'s number: "ปิดแล้ว 1 งาน | ทำงานให้ 10 บริษัท", the file 11 rows (the payer\'s and its 10)', () => {
     const x = screens(eng(yes10()), { q: 'CFP 10' });
     agree(x);

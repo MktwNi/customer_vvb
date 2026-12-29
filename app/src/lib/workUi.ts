@@ -6,7 +6,7 @@
  * and their parity test (workUi.test.ts) read the same thing. Pure, no DOM.
  */
 import { fmtN } from './format';
-import { countedFc, filterDeals, fmtMoney, moneySum, statusSums, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
+import { countedFc, filterDeals, fmtMoney, moneySum, receivables, statusSums, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
 
 /** The ปิดงาน tab's rows for the table's filters `F`: its closed jobs (the quick views and the status are about open
  *  work, not applied there). Its tab counter is the jobs of these for the year alone ({ year }). */
@@ -26,23 +26,25 @@ export const workCardSub = (q: number, ranged: boolean) => `ได้งาน�
 /** A line in pieces: [words, the figure (bold), unit], read joined with " | ". */
 export type LinePart = [string, string, string];
 export const lineText = (parts: LinePart[]) => parts.map((p) => p.join('')).join(' | ');
-/** The ปิดงาน tab's money: the Forecast that counts and the Actual, as the KPI cards count them, and apart what the lost
- *  jobs (and those closed without a result) had asked for: the export's Forecast column sums to the two together. */
-export interface ClosedMoney { fc: number; ac: number; lostFc: number }
+/** The ปิดงาน tab's money: the Forecast that counts and the Actual, as the KPI cards count them; `owed`: what jobs closed before
+ *  all of it came in still owe; and apart what the lost jobs (and those closed without a result) had asked for: the export's
+ *  Forecast column sums to the two together. */
+export interface ClosedMoney { fc: number; ac: number; lostFc: number; owed: number }
 export function closedMoney(s: SalesState, deals: Deal[], today: string, attr = false): ClosedMoney {
   const by = statusSums(s, deals, today, attr);
-  return { fc: countedFc(by), ac: moneySum(s, deals, attr).ac, lostFc: by.lost.fc };
+  return { fc: countedFc(by), ac: moneySum(s, deals, attr).ac, lostFc: by.lost.fc, owed: receivables(s, deals, today, attr).receivable };
 }
 /**
- * The ปิดงาน tab's line: "ปิดแล้ว 6 งาน | ทำงานให้ 13 บริษัท | Forecast 1,725,000 | Actual 1,515,000" (a joint
- * quotation one job, its companies each a company worked for; `money` the list's closedMoney, null without
- * ดูยอดเงิน).
+ * The ปิดงาน tab's line: "ปิดแล้ว 6 งาน | ทำงานให้ 13 บริษัท | Forecast 1,725,000 | Actual 1,515,000", and "ค้างรับ 210,000" when
+ * something is still owed (a joint quotation one job, its companies each a company worked for; `money` the list's closedMoney,
+ * null without ดูยอดเงิน).
  */
-export function closedLine(t: Pick<WorkTally, 'jobs' | 'worked'>, money: { fc: number; ac: number } | null): LinePart[] {
+export function closedLine(t: Pick<WorkTally, 'jobs' | 'worked'>, money: Pick<ClosedMoney, 'fc' | 'ac'> & Partial<ClosedMoney> | null): LinePart[] {
+  const sum = (w: string, n: number): LinePart => [w + ' ', fmtMoney(n) || '0', ''];
   return [
     ['ปิดแล้ว ', fmtN(t.jobs), ' งาน'],
     ['ทำงานให้ ', fmtN(t.worked), ' บริษัท'],
-    ...(money ? ([['Forecast ', fmtMoney(money.fc) || '0', ''], ['Actual ', fmtMoney(money.ac) || '0', '']] as LinePart[]) : []),
+    ...(money ? [sum('Forecast', money.fc), sum('Actual', money.ac), ...(money.owed ? [sum('ค้างรับ', money.owed)] : [])] : []),
   ];
 }
 /**

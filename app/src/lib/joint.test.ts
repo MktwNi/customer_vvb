@@ -193,7 +193,7 @@ describe('money counted once, customers per member', () => {
     expect(st.actual).toBe(642000);
     expect(Y.totals.got).toBe(st.actual);
     expect(cashKpis(Y, '2569', T).plan).toBe(st.receivable);
-    expect(cashRecon(lines, '2569').open).toBe(st.receivable);
+    expect(cashRecon(lines, '2569').owed).toBe(st.receivable);
     expect(st.byResp['คุณบี'].actual).toBe(160500);
   });
   it('the table\'s sections and the closed tab sum the header once, never the members', () => {
@@ -593,7 +593,7 @@ describe('review 2: the Cashflow tab counts a joint quotation as สรุปผ
     const mw = cashYear(viewCashLines(s, tab(s, { resp: { v: ['หมิว'] } }), T), '2569');
     expect(sum(mw.lines)).toBe(321000);
     // ค้างรับของงานปี (the tab's line under the cards) follows the same money
-    expect(cashRecon(viewCashLines(s, tab(s, { resp: { v: ['คุณบี'] } }), T), '2569').open).toBe(160500);
+    expect(cashRecon(viewCashLines(s, tab(s, { resp: { v: ['คุณบี'] } }), T), '2569').owed).toBe(160500);
     // without such a filter: the whole quotation, once, as before
     expect(viewCashLines(s, tab(s, {}), T)).toEqual(cashLines(s, filterDeals(s, tab(s, {}), T), T));
     expect(viewCashLines(s, tab(s, { section: { v: ['Event Exhibition'] } }), T).filter((l) => l.deal.id === 'h').map((l) => l.amt)).toEqual([642000, 642000]);
