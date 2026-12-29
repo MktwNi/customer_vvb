@@ -397,7 +397,7 @@ describe('where a document goes, and what attaching it would change', () => {
 });
 
 describe('money owed (KPI ค้างรับ), the calendar, the CSV', () => {
-  it('owed, late and due this month count won, open deals only; a plan typed before YES owes nothing yet', () => {
+  it('owed, late and due this month count won deals, open or closed; a plan typed before YES owes nothing yet', () => {
     const { s } = mk({
       steps: YES,
       docs: [{ stage: 'PAY1', amount: 50000 }],
@@ -416,9 +416,9 @@ describe('money owed (KPI ค้างรับ), the calendar, the CSV', () => 
     expect(receivables(s, deals, TODAY)).toEqual({ receivable: 3500 + 53500 + 20000 + 10000 + 60000, late: 3500 + 53500, lateN: 2, dueMonth: 20000, dueMonthN: 1 });
     expect(salesStats(s, deals, TODAY)).toMatchObject({ receivable: 147000, late: 57000, dueMonth: 20000 });
     s.deals.x.jobStatus = 'closed';
-    expect(receivables(s, deals, TODAY).receivable).toBe(60000);
+    expect(receivables(s, deals, TODAY)).toMatchObject({ receivable: 147000, late: 57000, dueMonth: 20000 });
     // the calendar: installments to receive in a range (late ones with from = ''); a closed job still
-    // owing is followed until the money comes in (Cashflow counts it too), while the KPI above leaves it out
+    // owing is followed until the money comes in, as the card above and Cashflow count it
     expect(payDue(s, deals, '2026-10-01', '2026-10-31', TODAY).map((x) => x.line.stage)).toEqual(['PAY2', 'PAY3']);
     s.deals.x.jobStatus = 'open';
     expect(payDue(s, deals, '2026-10-01', '2026-10-31', TODAY).map((x) => x.line.stage)).toEqual(['PAY2', 'PAY3']);

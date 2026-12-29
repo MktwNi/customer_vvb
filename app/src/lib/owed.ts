@@ -114,6 +114,19 @@ export function owedSum(rows: OwedRow[]): OwedSum {
   };
 }
 
+/** What is late on closed jobs among `lines`, by job, the most money first: the Sales Tracker's table does not list them
+ *  (tabs/SalesOwed.tsx). */
+export function lateClosed(lines: CashLine[]): { deal: Deal; amt: number }[] {
+  const by = new Map<string, { deal: Deal; amt: number }>();
+  for (const l of lines) {
+    if (l.kind !== 'owed' || l.status !== 'late' || l.deal.jobStatus === 'open') continue;
+    const r = by.get(l.deal.id);
+    if (r) r.amt += l.amt;
+    else by.set(l.deal.id, { deal: l.deal, amt: l.amt });
+  }
+  return [...by.values()].sort((a, b) => b.amt - a.amt || a.deal.client.localeCompare(b.deal.client, 'th'));
+}
+
 // ------------------------------------------------------------------ one year of it, one month of it, one kind of it
 
 /** Each job with the amounts `keep` holds alone, `owed` their sum; a job with none of them has no row. */

@@ -56,6 +56,8 @@
 .sl-wsign{margin:0;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.6}
 .sl-wsign b{font-weight:500;color:var(--ink)}
 .sl-wsign .lnk{font-size:inherit}
+/* under the name of a closed job that is not paid in full (tabs/SalesOwed.tsx) */
+.sl-owes{display:block;margin-top:2px}
 /* the tab they are in: how many are to be contacted now, in red after its count (on a phone, where the tabs that are not
    open show no figure, a dot) */
 .utabs .n.due{color:var(--bad)}
