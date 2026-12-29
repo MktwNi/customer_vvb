@@ -54,7 +54,7 @@ import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
 import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, withMain, type NoAcct, type People } from './owners';
-import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
+import { canMergeFrom, closedCsvRows, csvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type CsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
   type MailPerson, type MyNotify, type NotifyCfg, type NotifyLive, type NotifyStatus, type QtCheck, type QtCheckView, type QtSent, type QtSentCtx, type Scope,
@@ -6413,9 +6413,10 @@ export class GccEngine {
     this.salesLog(d, 'ลบแผนชำระ', 'ยกเลิกการนำเข้า');
     return true;
   }
-  /** CSV (opens in Excel) of a year's tracker table, like the old tracker's export. */
-  exportSalesCsv(year: string, deals: Deal[]) {
-    downloadBlob(new Blob(['﻿' + this.salesCsv(deals)], { type: 'text/csv;charset=utf-8' }), `Sales_Tracker_${year}_${todayISO()}.csv`);
+  /** CSV (opens in Excel) of a year's tracker table, like the old tracker's export, or of the tab Waiting (`attr`: its
+   *  filters count a joint quotation by its companies, jointAttr). */
+  exportSalesCsv(year: string, deals: Deal[], attr = false) {
+    downloadBlob(new Blob(['﻿' + this.salesCsv(deals, attr)], { type: 'text/csv;charset=utf-8' }), `Sales_Tracker_${year}_${todayISO()}.csv`);
   }
   /** CSV of a year of Cashflow (lib/cashUi.ts cashRows): the money lines, or the months / quarters summed; `undated` adds what
    *  has no date at the end, what is still owed apart from what came in. Same BOM and cells as the tracker's file. */
@@ -6432,43 +6433,50 @@ export class GccEngine {
    *  the money the view counts of it, and the columns "นับเป็นงาน" and "นับเป็นบริษัทที่ทำงานให้" (1 on the rows
    *  that carry them, workTally), so the sums in Excel are the tab's line, under its filters too (`attr`). */
   closedCsv(deals: Deal[], attr: boolean, t: WorkTally = this.workTally(deals, { attr })) {
-    return this.salesCsv(deals, closedCsvRows(this.sales, deals, attr, t));
+    return withActIndex(this.sales, () => this.csvOf(closedCsvRows(this.sales, deals, attr, t), true));
   }
-  /** CSV of tracker rows (`deals`, as listed); `rows`: the ปิดงาน export's (closedCsv), with its two count columns.
+  /** CSV of tracker rows (`deals`, as listed; the money of a joint quotation as their filters count it, lib/joint csvRows).
    *  The steps are the team's (teamSteps): a date and a note each (CLOSE: its result); CONTACT and FOLLOW give
    *  the date of the record whose note comes first (the newest of their records, a call booked ahead too) and
    *  every record they read, newest first, each other one with where it is stored and its own date ("CALL2: …;
    *  CALL1 2026-10-05: …"), so no date of an older stage is lost; PAY gives every installment's ("PAY1
    *  2026-08-22; PAY2 …", one alone without its code); then how many contacts (records and older stages'
    *  records, as the panel counts them; their dates are in ติดต่อล่าสุด), and "ขั้นตอนอื่น": what no step reads. */
-  salesCsv(deals: Deal[], rows?: ClosedCsvRow[]) {
+  salesCsv(deals: Deal[], attr = false) {
     // (each deal's steps read its documents and contacts: indexed once for the whole file)
-    return withActIndex(this.sales, () => this.csvOf(deals, rows));
+    return withActIndex(this.sales, () => this.csvOf(csvRows(this.sales, deals, attr)));
   }
-  private csvOf(deals: Deal[], rows?: ClosedCsvRow[]) {
+  /** `counts`: the ปิดงาน export's rows (closedCsv), with its two count columns. */
+  private csvOf(list: (CsvRow & Partial<ClosedCsvRow>)[], counts = false) {
     const S = this.sales, C = S.cfg, today = todayISO(), steps = teamSteps(C);
     const head = ['NO.', 'หมวด', 'POTENTIAL CLIENT', 'รหัสบริษัท', 'ผู้ติดต่อ', 'เบอร์', 'อีเมล', 'RESPONSIBLE', 'REFERRAL', 'วันที่ติดต่อ', 'ติดต่อล่าสุด', 'สถานะงาน', 'สถานะ']
       .concat(C.sources.map((x) => 'SOURCE: ' + x), ['SOURCE อื่น'], C.services.map((x) => 'Service: ' + x), ['Services อื่น'], steps.flatMap((x) => [x.code + ' วันที่', x.code + (x.kind === 'close' ? ' ผล' : ' โน้ต')]), ['การติดต่อ (ครั้ง)', 'ขั้นตอนอื่น'])
       .concat(['ใบเสนอราคาร่วม', 'FORECAST (บาท)', 'Forecast ยืนยันด้วยเอกสาร', 'ACTUAL (บาท)', 'Actual ยืนยันด้วยเอกสาร', 'เอกสารแนบ', 'แผนชำระ'])
-      .concat(rows ? ['นับเป็นงาน', 'นับเป็นบริษัทที่ทำงานให้'] : [])
+      .concat(counts ? ['นับเป็นงาน', 'นับเป็นบริษัทที่ทำงานให้'] : [])
       // new columns come last, as they were added (ติดต่อใหม่; ผู้ดูแลรอง; what a Waiting customer waits for): no column above
       // them moves for a reader that uses positions
       .concat(['ติดต่อใหม่', 'ผู้ดูแลรอง', 'รออะไรอยู่']);
-    const list: (Partial<ClosedCsvRow> & { d: Deal })[] = rows || deals.map((d) => ({ d }));
+    // each job's documents and its stored stages, gathered once for the whole file
+    const docsAt = new Map<string, DealDoc[]>(), stagesAt = new Map<string, [string, DealStep][]>();
+    Object.values(S.docs).forEach((x) => docsAt.set(x.deal, [...(docsAt.get(x.deal) || []), x]));
+    Object.entries(S.steps).forEach(([k, x]) => {
+      const id = k.slice(0, k.indexOf('/'));
+      stagesAt.set(id, [...(stagesAt.get(id) || []), [k.slice(id.length + 1), x]]);
+    });
     const lines = list.map((x, i) => {
       const d = x.d;
       // the contact columns: the linked person's, else what was typed in the deal
       const ct = this.dealContact(d);
       const jr = jointRole(S, d), g = jr === 'plain' ? null : jointOf(S, d), wait = waitOf(S, d, today);
       // a joint quotation counts once: its header carries the money, a member's cells stay empty (its share said);
-      // in the ปิดงาน export the payer's row carries what the view counts (the parts of the companies listed)
+      // the payer's row carries what the view counts (under a person's filter the parts of the companies listed)
       const m0 = jr === 'member' ? { forecast: null, actual: null, fcConfirmed: false, acConfirmed: false } : dealMoney(S, d);
       const m = x.fc !== undefined ? { ...m0, forecast: x.fc, actual: x.ac ?? null } : m0;
       const sh = jr === 'member' ? shareOf(S, d) : null;
       // (the payer first, then the quotation: "มหาวิทยาลัย… | ใบเสนอราคาร่วม QT-… | CFP มจพ", lib/joint jointLine)
       const jt = g ? [jointLine(S, g), jointLabel(g)].filter(Boolean).join(' | ') : '';
-      const joint = !g ? '' : jr === 'header' ? `${jt} | ผู้จ่าย | ${g.members.length} บริษัท${x.part != null ? ` | นับส่วนของ ${x.part} บริษัทตามตัวกรอง` : ''}` : `${jt} | บริษัทร่วม${sh?.amt != null ? ' | ส่วนแบ่ง ' + fmtMoney(sh.amt) : ''}`;
-      const docs = Object.values(S.docs).filter((x) => x.deal === d.id);
+      const joint = !g ? '' : jr === 'header' ? `${jt} | ผู้จ่าย | ${g.members.length} บริษัท${x.part != null ? ` | นับส่วนของ ${x.part} บริษัทในไฟล์นี้` : ''}` : `${jt} | บริษัทร่วม${sh?.amt != null ? ' | ส่วนแบ่ง ' + fmtMoney(sh.amt) : ''}`;
+      const docs = docsAt.get(d.id) || [];
       // the steps' cells, and every stored stage they read
       const t = dealSteps(S, d, today), read = new Set<string>([STATUS_KEY]);
       const stepCells = steps.flatMap((def) => {
@@ -6498,9 +6506,7 @@ export class GccEngine {
         return [v.top.d, words.filter(Boolean).join('; ')];
       });
       // ticks and notes no step reads are kept (removing a list item keeps them on the deals)
-      const otherSteps = Object.entries(S.steps)
-        .filter(([k]) => k.startsWith(d.id + '/') && !read.has(k.slice(d.id.length + 1)))
-        .map(([k, x]) => `${k.slice(d.id.length + 1)}: ${[x.d, shown(x.n)].filter(Boolean).join(' ')}`);
+      const otherSteps = (stagesAt.get(d.id) || []).filter(([k]) => !read.has(k)).map(([k, x]) => `${k}: ${[x.d, shown(x.n)].filter(Boolean).join(' ')}`);
       const svcList = svcClean(d.service); // a name once, however the job came to hold it (lib/jobs.ts svcClean)
       return [csvCell(i + 1), csvCell(d.section), csvCell(d.client), csvCell(d.gid != null ? this.company(d.gid)?.code || '' : ''), csvCell(ct.name), csvPhone(ct.phone), csvCell(ct.email), csvCell(d.resp), csvCell(d.referral),
         csvCell(d.contactDate), csvCell(lastContact(S, d, today)), csvCell(d.jobStatus === 'closed' ? ['ปิดงาน', d.closedDate].filter(Boolean).join(' ') : 'เปิด'), csvCell(statusWord(S, d, today))]
@@ -6508,8 +6514,9 @@ export class GccEngine {
         .concat(C.services.map((x) => csvCell(svcList.includes(x) ? '✓' : '')), [csvCell(svcList.filter((x) => !C.services.includes(x)).join(', '))])
         .concat(stepCells.map(csvCell), [csvCell(t.contacts), csvCell(otherSteps.join(' | '))])
         .concat([joint, m.forecast ?? '', m.fcConfirmed ? '✓' : '', m.actual ?? '', m.acConfirmed ? '✓' : '', docs.map((x) => `${KIND_TH[x.kind]} ${x.docNo || x.name}${x.amount != null ? ' ' + fmtMoney(x.amount) : ''}`).join(' | '), planCsv(S, d, today)].map(csvCell))
-        .concat(rows ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
-        .concat([csvCell(recontactOf(S, d) || wait?.day), csvCell((d.co || []).join(', ')), csvCell(wait?.why)])
+        .concat(counts ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
+        // (a day that somebody has contacted them since is no longer one to do so on)
+        .concat([csvCell(recontactOf(S, d) || (wait?.state === 'used' ? '' : wait?.day)), csvCell((d.co || []).join(', ')), csvCell(wait?.why)])
         .join(',');
     });
     return [head.map(csvCell).join(','), ...lines].join('\r\n');

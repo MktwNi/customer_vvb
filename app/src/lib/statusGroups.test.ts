@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
-import { APART_SHOW, cutRows, groupKeyOf, groupLate, pastCut, statusGroups, type StGroup } from './statusGroups';
+import { APART_SHOW, byCompany, cutRows, groupKeyOf, groupLate, groupSums, pastCut, statusGroups, type StGroup } from './statusGroups';
 import { jointRows } from './joint';
-import { emptySales, filterDeals, newDeal, type Deal, type SalesState } from './sales';
+import { emptySales, filterDeals, newDeal, statusSums, type Deal, type SalesState } from './sales';
 
 const T = '2026-12-29';
 const deal = (id: string, section: string, p: Partial<Deal> = {}): Deal => newDeal({ id, client: 'บริษัท ' + id, year: '2569', section, ...p }, 'me', '2026-12-20T03:00:00.000Z');
@@ -38,6 +38,8 @@ describe('the groups of the table', () => {
   it('and how many in each are to be contacted', () => {
     // (won 19 days ago and no installments planned: to be contacted, as before)
     expect(groups(S).map((g) => groupLate(S, g.rows, T))).toEqual([1, 0, 0]);
+    // (what stands at each group's name, worked out for all of them at once: g is lost, so nothing is left but closing it)
+    expect([...groupSums(S, groups(S), T, false)].map(([k, x]) => [k, x.n, x.late, x.rd])).toEqual([['งานแสดงสินค้า', 2, 1, 0], ['', 1, 0, 0], ['@lost', 1, 0, 1]]);
     const old = state([deal('a', '', { at: '2026-11-01T03:00:00.000Z' })]);
     expect(groupLate(old, groups(old)[0].rows, T)).toBe(1);
   });
@@ -70,4 +72,20 @@ it('ไม่ได้งาน shows its first rows, a หมวด all of them
   // (a marked job past them brings the rest)
   expect(['r3', 'r7', 'r8', 'r39', 'none'].map((id) => pastCut(g('lost', 40), id))).toEqual([false, false, true, true, false]);
   expect(pastCut(g(null, 40), 'r39')).toBe(false);
+});
+
+describe('the money at a group\'s name', () => {
+  it('a joint quotation once, at its หมวด; with a status picked the parts of its companies that are of it, as the box over the table says', () => {
+    // (two companies of a quotation still talked about: one has said yes by itself)
+    const S = state([deal('h', 'แนะนำต่อ', { forecast: 1000.4, actual: 100 }), deal('m', 'แนะนำต่อ'), deal('n', 'แนะนำต่อ')], { 'h/QUOTATION': { d: '2026-12-20', n: '' }, 'n/CLOSED DEAL': YES });
+    S.jqt = { h: { title: 'ร่วม', at: '2026-12-20T03:00:00.000Z', by: 'me' } };
+    S.jqm = { 'h/m': { share: 600.4, pct: null, at: '1', by: 'me' }, 'h/n': { share: 400, pct: null, at: '2', by: 'me' } };
+    const sums = (st?: 'quoted' | 'won') => [...groupSums(S, groups(S, st), T, byCompany({ st }))].map(([k, x]) => [k, x.n, x.fc]);
+    const box = statusSums(S, filterDeals(S, { year: '2569', job: 'open' }, T), T);
+    expect([box.quoted, box.won].map((x) => [x.n, Math.round(x.fc)])).toEqual([[1, 600], [1, 400]]);
+    expect(sums('quoted')).toEqual([['แนะนำต่อ', 1, 600]]);
+    expect(sums('won')).toEqual([['แนะนำต่อ', 1, 400]]);
+    // (in whole baht)
+    expect(sums()).toEqual([['แนะนำต่อ', 2, 1000]]);
+  });
 });

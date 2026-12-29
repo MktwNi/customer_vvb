@@ -56,12 +56,14 @@ export const kindOf = (all: readonly Deal[], picked: WaitKind): WaitKind => (all
 /** How many customers these jobs stand for, as their rows count them (rowsN of waitRows, without the rows): a joint
  *  quotation by the companies listed; found by its payer alone, by all of it that waits. */
 export function custN(s: SalesState, deals: readonly Deal[], today: string): number {
-  const by = new Map<Deal, number>();
-  for (const x of deals) {
-    const d = payerDeal(s, x);
-    by.set(d, (by.get(d) || 0) + (x !== d || jointRole(s, d) !== 'header' ? 1 : 0));
-  }
-  return [...by].reduce((a, [d, n]) => a + Math.max(1, n || waiting(s, jointOf(s, d), today).length), 0);
+  return withActIndex(s, () => {
+    const by = new Map<Deal, number>();
+    for (const x of deals) {
+      const d = payerDeal(s, x);
+      by.set(d, (by.get(d) || 0) + (x !== d || jointRole(s, d) !== 'header' ? 1 : 0));
+    }
+    return [...by].reduce((a, [d, n]) => a + Math.max(1, n || waiting(s, jointOf(s, d), today).length), 0);
+  });
 }
 /** The companies of a joint quotation that wait. */
 const waiting = (s: SalesState, g: JointGroup | null, today: string) => (g?.members || []).map((m) => m.deal).filter((d) => d.jobStatus === 'open' && custStatus(s, d, today) === 'wait');
