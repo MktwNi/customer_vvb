@@ -1,7 +1,7 @@
 /* The page of one consulting project (tabs/Consult.tsx; components/ProjTop, components/ProjPlan), drawn as one page: its head on
    the ground of the page, how far it has come on the big card, three white cards, and the plan. One colour, from pale (to do)
    to deep (done); what is late is the only thing in another (owner, 29 Dec 2569: "ปรับใหม่ ไม่สวยเลยครับ"). */
-.pj{--pj-pale:#C6E0DB;--pj-mid:#57AEA3;--pj-in:#187D73;--pj-due:#ABD3CD;display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;container:pj/inline-size;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pj{--pj-in:#187D73;--pj-due:#ABD3CD;--pj-did:linear-gradient(90deg,#7CC3BA,var(--brand));--pj-plan:#A9D0C9;display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;container:pj/inline-size;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 :where(.pj-h,.pj-big,.pj-c,.pjt) :is(h1,h2,h3,dl,dd,p,ol){margin:0;padding:0}
 .pj-ps{list-style:none}
 
@@ -89,7 +89,7 @@
 .pj-c .late{color:var(--bad)}
 .pj-c>p{margin-top:8px;font-size:var(--fs-body);line-height:1.6;color:var(--ink-2)}
 .pj-line{display:block;height:6px;margin:8px 0 6px;border-radius:99px;background:#E1F0ED;overflow:hidden}
-.pj-line i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#7CC3BA,#0F766E)}
+.pj-line i{display:block;height:100%;border-radius:inherit;background:var(--pj-did)}
 .pj-rows{margin-top:6px}
 .pj-rows.scr{--track:var(--line);--thumb:#5F8F89;--thumb-on:#3F736D;--soft-up:12px;--soft-dn:26px;margin-right:-8px}
 .pj-rows.scr .scr-x{position:relative;inset:auto;max-height:188px}
@@ -109,7 +109,7 @@
 .pj-card{min-width:0;padding:24px 28px 26px;border:1px solid var(--line);border-radius:26px;background:var(--card);box-shadow:var(--sh-card)}
 .pj-card h2{font-size:var(--fs-title);font-weight:500;line-height:1.35;color:var(--ink)}
 
-/* the plan: a list, and beside each task its mark in time */
+/* the plan: a list, and beside each phase and task its bar in time */
 .pjt-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 20px;margin-bottom:14px}
 .pjt-none{padding:14px 0;font-size:var(--fs-body);color:var(--muted)}
 .pjt-r{--row:var(--card);position:relative;display:grid;grid-template-columns:minmax(0,1.26fr) 104px 48px 48px minmax(0,1.32fr);column-gap:14px;align-items:center;min-height:42px;border-top:1px solid var(--divider);background:var(--row);font-size:var(--fs-body);line-height:1.45;color:var(--ink)}
@@ -138,11 +138,14 @@
 /* a phase: a dark line, a large name, how far it is, and when it is */
 .pjt-ph+.pjt-ph{margin-top:30px}
 .pjt-h{min-height:52px;border-top:2px solid var(--ink)}
-.pjt-h h3{grid-column:1/3;font-size:var(--fs-group);font-weight:500;line-height:1.35}
+.pjt-h h3{grid-column:1/3;padding:6px 0;font-size:var(--fs-group);font-weight:500;line-height:1.35}
 .pjt-h .pjt-p,.pjt-h .pjt-q{font-size:var(--fs-section);font-weight:500;line-height:1.25}
 .pjt-h .pjt-p{grid-column:3}
 .pjt-h .pjt-q{grid-column:4}
 .pjt-h small{display:block;font-size:var(--fs-sec);font-weight:400;line-height:1.35;color:var(--muted)}
+/* (what the two shades of the bars mean, at the words themselves) */
+.pjt-h small::before{content:'';display:inline-block;width:12px;height:6px;margin-right:5px;border-radius:9px;vertical-align:1.5px;background:var(--pj-did)}
+.pjt-h .pjt-q small::before{background:var(--pj-plan)}
 .pjt-h .pjt-t{grid-column:5}
 .pjt-h+.pjt-r{border-top-color:var(--field)}
 /* the time */
@@ -153,28 +156,21 @@
 .pjt-now{left:var(--now)}
 i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
 .pjt-t>b.pjt-now{top:auto;bottom:3px;transform:translateX(-50%);font-size:var(--fs-sec);font-weight:500;line-height:1.4;white-space:nowrap;color:var(--brand)}
-/* (a phase: the days worked on it, and under them its plan) */
-.pjt-sp{top:calc(50% + 3px);height:3px;min-width:12px;border-radius:9px;background:var(--pj-pale)}
-.pjt-sp.did{top:calc(50% - 6px);height:6px;background:linear-gradient(90deg,var(--pj-mid),var(--brand))}
-.pjt-f{left:0;width:100%;height:50%;overflow:visible;fill:none;stroke:#B4D6D0;stroke-width:1.5}
-.pjt-f path{vector-effect:non-scaling-stroke}
-.pjt-f.up{top:0}
-.pjt-f.down{top:50%}
-.pjt-f.done{stroke:#5DAFA5}
-.pjt-m{top:50%;height:14px;min-width:14px;margin-top:-7px;transform:translateX(-50%);border-radius:9px;background:var(--pj-pale)}
-.done .pjt-m{background:linear-gradient(90deg,var(--pj-mid),var(--brand))}
-.done .pjt-m.dot{background:var(--brand)}
-.going .pjt-m{background:linear-gradient(90deg,var(--pj-mid),var(--brand)) 0/calc(100%*var(--p)) 100% no-repeat,var(--pj-pale)}
-.going .pjt-m.dot{background:conic-gradient(var(--brand) calc(var(--p)*1turn),#B5D8D2 0)}
-.late .pjt-m{background:var(--mark-no)}
-.pjt-pl{top:calc(50% + 9px);height:3px;border-radius:9px;background:var(--pj-pale)}
-.pjt-w{z-index:2;font-size:var(--fs-sec);color:var(--ink-2)}
-.pjt-w>span{position:absolute;top:50%;left:calc(var(--r) + 5px);padding:0 4px;transform:translateY(-50%);line-height:1.3;border-radius:6px;background:var(--row);white-space:nowrap}
-.pjt-w.dot>span{left:calc(var(--r) + 11px)}
-.pjt-w.l>span{left:auto;right:calc(100% - var(--l) + 5px)}
-.pjt-w.l.dot>span{right:calc(100% - var(--l) + 11px)}
-.pjt-w.on>span{left:calc((var(--l) + var(--r))/2);padding:0 10px;transform:translate(-50%,-50%)}
-.pjt-w b{margin-left:8px;font-weight:400;color:var(--ink)}
+/* the bars: the plan pale, what is done deep; under what took other days than planned a thin one of its plan */
+.pjt-g{--min:22px;--bit:12px}
+.pjt-b{top:50%;height:12px;margin-top:-6px;border-radius:9px}
+.pjt-b.to{background:linear-gradient(90deg,#CDE5E0,var(--pj-plan))}
+.pjt-b.is{background:var(--pj-did)}
+.late .pjt-b.is{background:linear-gradient(90deg,#EDB49D,var(--mark-no))}
+.pjt-b.un{height:4px;margin-top:8px;background:var(--pj-plan)}
+/* the words beside them, whole or not at all: where there is little room the days go first */
+.pjt-w{z-index:2;font-size:var(--fs-sec);line-height:1.4;color:var(--ink-2)}
+.pjt-w>span{position:absolute;top:50%;left:calc(var(--to) + 4px);right:0;display:flex;transform:translateY(-50%)}
+.pjt-w.l>span{left:0;right:calc(100% - var(--from) + 4px);justify-content:flex-end}
+.pjt-w.on>span{left:var(--from);right:calc(100% - var(--to));justify-content:center}
+.pjt-w>span>*{max-width:calc((100% - var(--need))*9999);overflow:hidden;background:var(--row);white-space:nowrap}
+.pjt-w>span>*::before,.pjt-w>span>*::after{content:'';display:inline-block;width:4px}
+.pjt-w b{font-weight:400;color:var(--ink)}
 .late .pjt-w b{color:var(--bad)}
 .pjt-ed{scroll-margin:calc(var(--sticky-top) + 10px) 0 10px}
 .pjt-ed .cs-ted{margin:0 -12px;padding:6px 12px 12px;border-radius:0 0 14px 14px;background:#EFF7F5}
@@ -185,7 +181,7 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
 .pj-ed .cs-pe{padding:0;border-radius:0;background:none}
 .pj-ed .cs-pe .cs-ted-ft{margin-top:6px}
 
-/* less room: the days and the owner under the task, the marks alone in the time */
+/* less room: the days and the owner under the task, the bars alone in the time */
 @container pj (max-width:1000px){
   .pjt-r{grid-template-columns:minmax(0,1fr) auto 48px 48px 42%}
   .pjt-hd .pjt-o,.pjt-hd .pjt-w{display:none}
@@ -193,17 +189,18 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pjt-n{grid-area:1/1/2/3}
   .pjt-p{grid-area:1/3}
   .pjt-q{grid-area:1/4}
-  .pjt-r:not(.pjt-hd,.pjt-h) .pjt-o{grid-area:2/2;padding-bottom:8px;font-size:var(--fs-sec)}
+  .pjt-r:not(.pjt-hd,.pjt-h) .pjt-o{grid-area:2/2;align-self:start;padding-bottom:8px;font-size:var(--fs-sec)}
   .pjt-w{grid-area:2/1;padding:0 0 8px 38px}
-  .pjt-w.pjt-w>span{position:static;display:flex;flex-wrap:wrap;gap:0 8px;padding:0;transform:none;background:none}
-  .pjt-w b{margin:0}
+  .pjt-w.pjt-w>span{position:static;flex-wrap:wrap;justify-content:flex-start;gap:0 8px;transform:none}
+  .pjt-w>span>*{max-width:none;background:none;white-space:normal}
+  .pjt-w>span>*::before,.pjt-w>span>*::after{display:none}
   .pjt-t{grid-area:1/5/3/6}
 }
 @container pj (max-width:940px){
   .pj-cs{grid-template-columns:1fr 1fr}
   .pj-c:first-child:nth-last-child(3){grid-column:1/-1}
 }
-/* a phone: every phase one line from top to bottom, its tasks the stops on it */
+/* a phone: the bars of a row under its words, over the whole width; the names of the time once, at the top */
 @container pj (max-width:680px){
   .pj-h1{flex-direction:column}
   .pj-b1{grid-template-columns:minmax(0,1fr)}
@@ -228,37 +225,36 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pj-card{padding:20px 18px 22px;border-radius:22px}
   .pjt-top{margin-bottom:18px}
   .pjt-top .seg>button{padding:0 9px}
-  .pjt-hd{position:absolute;width:1px;height:1px;min-height:0;overflow:hidden;clip-path:inset(50%)}
-  .pjt-r:not(.pjt-hd){grid-template-columns:14px minmax(0,1fr) auto auto;column-gap:12px;min-height:0;border-top:0}
-  .pjt-r.pjt-h{grid-template-columns:minmax(0,1fr) auto auto;align-items:start;padding:12px 0 8px;border-top:2px solid var(--ink)}
-  .pjt-h h3{grid-column:1}
+  .pjt-g{--min:16px;--bit:10px}
+  .pjt-r.pjt-r{grid-template-columns:minmax(0,1fr) auto auto;column-gap:12px}
+  .pjt-hd>:not(.pjt-t){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pjt-r .pjt-t{grid-area:3/1/4/4}
+  .pjt-hd .pjt-t{grid-row:1}
+  .pjt-r.pjt-h{align-items:start;padding:12px 0 0;border-top:2px solid var(--ink)}
+  .pjt-h h3{grid-column:1;padding:0}
   .pjt-h .pjt-p{grid-column:2}
   .pjt-h .pjt-q{grid-column:3}
-  .pjt-h .pjt-t,.pjt-n>small,.pjt-t>:not(.pjt-m),.pjt-r:not(.pjt-h)>.pjt-q{display:none}
+  .pjt-r:not(.pjt-hd) .pjt-t{height:22px;margin-bottom:8px}
   .pjt-r:not(.pjt-hd,.pjt-h){align-items:start}
   .pjt-r:not(.pjt-hd,.pjt-h)>:is(.pjt-n,.pjt-p){padding:10px 0 1px}
-  .pjt-n{grid-area:1/2/2/4}
-  .pjt-r:not(.pjt-h) .pjt-p{grid-area:1/4}
-  .pjt-w{grid-area:2/2;padding:0 0 12px}
-  .pjt-r:not(.pjt-hd,.pjt-h) .pjt-o{grid-area:2/3/3/5;padding:0;text-align:right}
-  .pjt-r:not(.pjt-hd,.pjt-h) .pjt-t{display:contents}
-  .pjt-t .pjt-m.pjt-m{position:relative;left:auto!important;top:auto;z-index:1;grid-area:1/1;width:14px!important;margin-top:14px;transform:none;background:var(--pj-pale)}
-  .done .pjt-t .pjt-m.pjt-m{background:var(--brand)}
-  .going .pjt-t .pjt-m.pjt-m{background:conic-gradient(var(--brand) calc(var(--p)*1turn),#B5D8D2 0)}
-  .late .pjt-t .pjt-m.pjt-m{background:var(--mark-no)}
-  .pjt-r:not(.pjt-hd,.pjt-h)::before{content:'';position:absolute;top:0;bottom:0;left:6px;width:2px;background:var(--pj-pale)}
-  .pjt-r.pjt-h+.pjt-r::before{top:20px}
-  .pjt-r:last-child:not(.pjt-hd,.pjt-h)::before{bottom:auto;height:20px}
-  .pjt-r.pjt-h+.pjt-r:last-child::before{display:none}
+  .pjt-n{grid-area:1/1/2/3}
+  .pjt-n>small{display:none}
+  .pjt-r:not(.pjt-h) .pjt-p{grid-area:1/3}
+  .pjt-r:not(.pjt-hd,.pjt-h)>.pjt-q,.pjt-r:not(.pjt-hd) .pjt-l{display:none}
+  .pjt-w{grid-area:2/1;padding:0}
+  .pjt-r:not(.pjt-hd,.pjt-h) .pjt-o{grid-area:2/2/3/4;padding:0;text-align:right}
+  .pjt-r:not(.pjt-hd) .pjt-t::before{content:'';position:absolute;inset:6px 0;border-radius:9px;background:rgb(21 81 88/.065)}
+  .pjt-b{height:10px;margin-top:-5px}
+  .pjt-b.un{height:3px;margin-top:7px}
 }
 /* (the narrowest phones: the four names of the switch in sight) */
 @container pj (max-width:345px){.pjt-top .seg>button{padding:0 6px;font-size:var(--fs-sec)}}
 @container pj (max-width:305px){.pjt-top .seg{flex-wrap:wrap;border-radius:18px}}
-/* the reader's own few colours: the big card loses its green, so what is white on it takes the colour of the words; the marks of
+/* the reader's own few colours: the big card loses its green, so what is white on it takes the colour of the words; the bars of
    the plan keep theirs, and the row that is open has a line round it */
 @media (forced-colors:active){
   .pj-big{border:1px solid CanvasText}
-  .pj-ps li::before,.pj-ps li::after,.pj-ps li>i,.pj-vs dt::before,.pj-w :is(.d,.n),.pj-line,.pj-line i,.pjt-sp,.pjt-m,.pjt-pl,i.pjt-now{forced-color-adjust:none}
+  .pj-ps li::before,.pj-ps li::after,.pj-ps li>i,.pj-vs dt::before,.pj-w :is(.d,.n),.pj-line,.pj-line i,.pjt-h small::before,.pjt-b,i.pjt-now{forced-color-adjust:none}
   .pj-big .pj-l,.pj-vs dt{position:relative;z-index:1} /* (there each word lies on a plate of its own, and that of the large figure is over them) */
   .pj-ps li::before{background:GrayText}
   @container pj (min-width:680.01px){.pj-ps li::before{height:2px;margin-top:3px}}
