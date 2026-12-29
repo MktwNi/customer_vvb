@@ -7,7 +7,7 @@ import { Scroller } from './Scroller';
 import { SelList } from './Select';
 import { Status, type StatusKind } from './ui';
 import { Th } from './Th';
-import { STATUS_TH, TEAM_ROLES, dueWords, ownerOf, phaseState, taskState, teamRoles, templateOf, type PhaseView, type Project, type ProjRec, type ProjStatus, type ProjectView, type Task } from '../lib/consult';
+import { STATUS_TH, TEAM_ROLES, dueWords, ownerOf, percent, phaseState, taskState, teamRoles, templateOf, type PhaseView, type Project, type ProjRec, type ProjStatus, type ProjectView, type Task } from '../lib/consult';
 import { fmtN, isoTh } from '../lib/format';
 import { svcText } from '../lib/jobs';
 import type { ProjMoney } from '../lib/money';
@@ -16,7 +16,6 @@ import { rcvWords } from '../lib/receipts';
 import { YEARS_FROM, againstPlan, allUntold, dayShort, daysWords, planOf, planProgress, planScale, risePath, workLines, type PlanTick } from '../lib/projPage';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
-const pc = (x: number) => Math.round(x * 100);
 const baht = (n: number) => fmtN(Math.round(n));
 const jobWords = (d: Deal) => [`ปี ${d.year}`, svcText(d.service)].filter(Boolean).join(' | ');
 
@@ -36,7 +35,7 @@ export function JobLink({ rec, ask }: { rec: ProjRec; ask?: string }) {
       {ask == null && (cur ? <button type="button" className="lnk" title="เปิดงานนี้ใน Sales Tracker" onClick={() => set({ deal: cur.id, dpPlan: '' })}><Th>{cur.client}</Th></button> : <span className="pj-no">{none ? 'ยังไม่มีงานที่ได้ (YES) ให้ผูก' : 'ยังไม่ผูก'}</span>)}
       {ask == null && cur && <Bits>{`ปี ${cur.year}`}{svcText(cur.service)}</Bits>}
       {may && !none && <button ref={btn} type="button" className="lnk" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>{ask ?? (cur ? 'เปลี่ยน' : 'เลือกงาน')}</button>}
-      {open && (
+      {may && open && (
         <Pop anchor={btn} onClose={() => setOpen(false)} label="งานที่ได้ (YES) ใน Sales Tracker" kind="list" role="none" className="sel" width={460}>
           <SelList id={`pj-job-${rec.id}`} value={cur?.id || ''} label="งานที่ได้ (YES)" search={jobs.length > 8} seed="" onPick={pick}
             options={[...jobs.map((d) => ({ v: d.id, label: d.client, sub: jobWords(d) })), ...(cur ? [{ v: '', label: 'ไม่ผูกกับงานใด' }] : [])]} />
@@ -89,7 +88,8 @@ function Stop({ state }: { state: PhaseView['state'] }) {
 export const tickAt = (k: PlanTick) => ({ className: k.spare == null ? undefined : 'pj-spare', style: { left: `${k.at}%`, '--room': k.spare } as CSSProperties });
 const at = (x: number, y: number) => ({ left: `${x}%`, bottom: `${y}%` });
 /** The work over the plan's time: a pale line as planned, to its end, and over it a white one as done, up to today. The figures
- *  beside it say the same of today, so it is only drawn; pointed at, it says those of every stretch of the time. */
+ *  beside it say the same of today, so it is only drawn; pointed at, it says those of every stretch of the time (what was done by a day
+ *  gone by is worked out, nobody wrote it down: "ราว"). */
 function WorkChart({ p, today }: { p: Project; today: string }) {
   const s = planScale(p.phases, today), { days, plan, real, next } = workLines(p, s, today), done = risePath(real, next), i = p.status === 'done' ? -1 : days.indexOf(today);
   const now = i < 0 ? null : { x: real[i + 1][0], y: real[i + 1][1], due: plan[i + 1][1], top: Math.max(real[i + 1][1], plan[i + 1][1]) };
@@ -111,7 +111,7 @@ function WorkChart({ p, today }: { p: Project; today: string }) {
             <b style={{ '--x': `${now.x}%`, bottom: `${now.top}%` } as CSSProperties}>วันนี้</b>
           </>
         )}
-        {days.map((d, k) => <i key={d} className="h" style={{ left: `${plan[k][0]}%`, width: `${plan[k + 1][0] - plan[k][0]}%` }} title={[d === today ? 'วันนี้' : `สิ้นวันที่ ${dayShort(d, today)}`, real[k + 1] && `จริง ${Math.round(real[k + 1][1])}%`, `แผน ${Math.round(plan[k + 1][1])}%`].filter(Boolean).join(' | ')} />)}
+        {days.map((d, k) => <i key={d} className="h" style={{ left: `${plan[k][0]}%`, width: `${plan[k + 1][0] - plan[k][0]}%` }} title={[d === today ? 'วันนี้' : `สิ้นวันที่ ${dayShort(d, today)}`, real[k + 1] && `${d === today || !real[k + 1][1] ? 'จริง' : 'จริงราว'} ${percent(real[k + 1][1] / 100)}%`, `แผน ${percent(plan[k + 1][1] / 100)}%`].filter(Boolean).join(' | ')} />)}
       </div>
       <div className={'pj-w-x' + (s.unit === 'week' || long ? ' wide' : '')}>{s.ticks.map((k) => k.label && <span key={k.day} {...tickAt(k)}>{k.label}{k.year && long && ` ${k.year.slice(-2)}`}</span>)}</div>
     </div>
@@ -128,8 +128,8 @@ export function ProjHero({ p, v, today }: { p: Project; v: ProjectView; today: s
         <div className="pj-sum">
           <span className="pj-l">ผลงานรวม</span>
           <dl className="pj-vs">
-            <div><dt>จริง</dt><dd className="pj-v">{pc(v.progress)}<small>%</small></dd></div>
-            <div className="p"><dt>แผนถึงวันนี้</dt><dd className="pj-v">{pc(planProgress(p, today))}<small>%</small></dd></div>
+            <div><dt>จริง</dt><dd className="pj-v">{percent(v.progress)}<small>%</small></dd></div>
+            <div className="p"><dt>แผนถึงวันนี้</dt><dd className="pj-v">{percent(planProgress(p, today))}<small>%</small></dd></div>
           </dl>
           <span className="pj-s"><Bits>{against}{allUntold(p) ? 'ยังไม่มีใครใส่ผลจริง' : `เสร็จ ${fmtN(v.done)} จาก ${fmtN(v.total)} งาน`}</Bits></span>
         </div>
@@ -149,7 +149,7 @@ export function ProjHero({ p, v, today }: { p: Project; v: ProjectView; today: s
               <i />
               <Stop state={state} />
               <b><Th>{ph.short}</Th></b>
-              <span>{state === 'done' ? 'เสร็จแล้ว' : ph.pct > 0 || due > 0 ? <Bits><em>จริง {pc(ph.pct)}%</em>{`แผน ${pc(due)}%`}{`ถึง ${dayShort(ph.to, today)}`}</Bits> : `เริ่ม ${dayShort(ph.from, today)}`}</span>
+              <span>{state === 'done' ? 'เสร็จแล้ว' : ph.pct > 0 || ph.from <= today ? <Bits><em>จริง {percent(ph.pct)}%</em>{`แผน ${percent(due)}%`}{`ถึง ${dayShort(ph.to, today)}`}</Bits> : `เริ่ม ${dayShort(ph.from, today)}`}</span>
             </li>
           );
         })}
@@ -185,8 +185,8 @@ function payWords(l: LineView, today: string): string {
 /** The white cards: what to do next, the documents to hand over, the money come in (`x`: for who may see amounts). */
 export function ProjCards({ p, rec, v, x, today }: { p: Project; rec: ProjRec; v: ProjectView; x: ProjMoney | null; today: string }) {
   const { engine: e, set } = useApp();
-  const hold = p.status === 'hold', n = v.late.length, d = x?.deal, see = e.can('view.sales'), may = see && !!d && e.canDeal('edit.pay', d);
-  const isLate = (t: Task) => taskState(t, today, hold) === 'late';
+  const hold = p.status === 'hold', n = v.late.length, d = x?.deal, may = e.can('view.sales') && !!d && e.canDeal('edit.pay', d);
+  const isLate = (t: Task) => taskState(t, today, hold) === 'late', due = (t: Task) => (isLate(t) ? dueWords(t.end, today) : dayShort(t.end, today));
   // what is still to be handed over first
   const docs = p.phases.flatMap((ph) => ph.tasks).filter((t) => t.deliver).sort((a, b) => +(a.pr >= 1) - +(b.pr >= 1) || a.end.localeCompare(b.end)), sent = docs.filter((t) => t.pr >= 1).length;
   const open = (dpPlan: 'edit' | `recv:${string}`) => d && set({ deal: d.id, dpPlan });
@@ -194,15 +194,15 @@ export function ProjCards({ p, rec, v, x, today }: { p: Project; rec: ProjRec; v
     <div className="pj-cs">
       <Card name={n ? 'เลยกำหนด' : hold ? 'งานที่เหลือ' : 'งานถัดไป'} label={n ? 'งานที่เลยกำหนดและงานถัดไป' : undefined} late={n > 0} unit={n || (hold && v.next.length) ? 'งาน' : undefined}
         fig={n ? fmtN(n) : !v.next.length ? 'ครบแล้ว' : hold ? fmtN(v.total - v.done) : dueWords(v.next[0].end, today)}
-        rows={v.next.map((t) => <Row key={t.wbs} name={t.name} late={isLate(t)} right={isLate(t) ? dueWords(t.end, today) : dayShort(t.end, today)} />)}>
+        rows={v.next.map((t) => <Row key={t.wbs} name={t.name} late={isLate(t)} right={due(t)} />)}>
         {!v.next.length && 'ทุกงานในแผนเสร็จแล้ว'}
       </Card>
       {docs.length > 0 && (
         <Card name="เอกสารส่งมอบ" fig={fmtN(sent)} unit={`จาก ${fmtN(docs.length)} ฉบับ`} part={sent / docs.length}
-          rows={docs.map((t) => <Row key={t.wbs} name={t.name} late={isLate(t)} right={t.pr >= 1 ? 'ส่งแล้ว' : dayShort(t.end, today)} />)} />
+          rows={docs.map((t) => <Row key={t.wbs} name={t.name} late={isLate(t)} right={t.pr >= 1 ? 'ส่งแล้ว' : due(t)} />)} />
       )}
       {x && (d ? (
-        <Card name="รับเงินแล้ว" fig={baht(x.got)} unit={`จาก ${baht(x.value)} บาท`} part={x.value ? x.got / x.value : 0} press={see}
+        <Card name="รับเงินแล้ว" fig={baht(x.got)} unit={`จาก ${baht(x.value)} บาท`} part={x.value ? x.got / x.value : 0} press={may && !!x.lines?.some((l) => l.left > 0)}
           rows={x.lines?.map((l, _, all) => (
             <Row key={l.stage} name={l.line.note || (all.length > 1 ? `งวดที่ ${fmtN(l.n)}` : 'งวดเดียว')} sub={<SubBits w={[l.code, payWords(l, today)]} />} right={baht(l.amt)} late={l.lateDays > 0}
               act={may && l.left > 0 && <button type="button" className="lnk" aria-label={`บันทึกรับเงิน ${l.code}`} onClick={() => open(`recv:${l.stage}`)}>บันทึกรับเงิน</button>} />

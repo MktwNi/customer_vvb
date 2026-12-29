@@ -12,8 +12,8 @@ import { ownersShort } from '../lib/owners';
 import { projMoney } from '../lib/money';
 import { daysWords } from '../lib/projPage';
 import {
-  PR_STEPS, STATUS_TH, dashTodo, isBuiltin, templateList, tplRec, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, phaseState, projectView, taskOwners, taskState, tasksOf,
-  templateOf, weekLoad, type Project, type ProjStatus, type TaskAt, type TemplateId,
+  PR_STEPS, STATUS_TH, dashTodo, isBuiltin, progKey, stillTicked, templateList, tplRec, deliverSoon, dueWords, ganttWindow, newPlan, ownerOf, percent, phaseState, projectView, taskOwners, taskState, tasksOf,
+  templateOf, weekLoad, type Project, type ProjStatus, type TaskAt, type TemplateId, type Ticked,
 } from '../lib/consult';
 
 /**
@@ -23,7 +23,7 @@ import {
  */
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
-const pct = (x: number) => `${Math.round(x * 100)}%`;
+const pct = (x: number) => `${percent(x)}%`;
 const Own = ({ k, tpl }: { k: string; tpl?: boolean }) => {
   const o = ownerOf(k);
   return <span className={'cs-own ' + o.group}>{tpl && k === 'cb' ? 'ที่ปรึกษาของโครงการ' : o.name}</span>;
@@ -180,10 +180,16 @@ export const SpanPick = ({ value, onChange }: { value: GanttSpan; onChange: (v: 
   <Segmented label="ช่วงเวลา" value={value} onChange={onChange} options={[{ v: '3', label: '3 เดือน' }, { v: '6', label: '6 เดือน' }, { v: '12', label: '12 เดือน' }]} />
 );
 
-/** On a row of a time line that has none of its days in the months shown: where it stands, so that the row is not empty. */
-export function GanttOut({ of, v, W, today }: { of: Pick<Project, 'status'>; v: { from: string; to: string }; W: { from: string; to: string }; today: string }) {
-  const later = v.from >= W.to;
-  return later || v.to < W.from ? <small className={'csx-g-out' + (later ? ' r' : of.status === 'going' ? ' late' : '')}>{daysWords(of, v, today)}</small> : null;
+/** On a row of a time line with nothing of it in the months shown (`spans`, its phases): where it stands, so that the row is not empty;
+ *  with those months between two of its phases, when the next one starts. */
+export function GanttOut({ of, v, spans, W, today }: { of: Pick<Project, 'status'>; v: { from: string; to: string }; spans: { from: string; to: string }[]; W: ReturnType<typeof ganttWindow>; today: string }) {
+  if (spans.some((x) => W.has(x.from, x.to))) return null;
+  const next = spans.map((x) => x.from).filter((d) => d >= W.to).sort()[0], going = of.status === 'going';
+  return (
+    <small className={'csx-g-out' + (next ? ' r' : going ? ' late' : '')}>
+      {next > v.from && going ? `ช่วงถัดไปเริ่มในอีก ${fmtN(daysBetween(today, next))} วัน` : daysWords(of, v, today)}
+    </small>
+  );
 }
 
 /**
@@ -246,11 +252,8 @@ export function ProjTimeline({ projects, today, openP, span, heading, group, aft
                     </span>
                   );
                 })}
-                {p.phases.flatMap((ph) => ph.tasks).filter((t) => t.deliver).map((t) => {
-                  const x = W.at(t.end);
-                  return x > 0 && x < 1 ? <i key={t.wbs} className={'csx-g-dl' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${x * 100}%` }} title={`${t.wbs} ${t.name} ${dmTh(t.end)}`} aria-hidden="true" /> : null;
-                })}
-                <GanttOut of={p} v={v} W={W} today={today} />
+                {p.phases.flatMap((ph) => ph.tasks).filter((t) => t.deliver && W.has(t.end)).map((t) => <i key={t.wbs} className={'csx-g-dl' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${W.at(t.end) * 100}%` }} title={`${t.wbs} ${t.name} ${dmTh(t.end)}`} aria-hidden="true" />)}
+                <GanttOut of={p} v={v} spans={v.phases} W={W} today={today} />
               </span>
             </div>
           ))}
@@ -266,29 +269,42 @@ export function ProjTimeline({ projects, today, openP, span, heading, group, aft
 // ---------------------------------------------------------------- งานของฉัน
 
 type MineF = 'all' | 'late' | 'week' | 'next';
+/** A row leaves its list with the button that was pressed: the keyboard goes to the row that took its place, not to a button of it (a
+ *  second Enter, or one held down, ticks nothing off). */
+function toNextRow(btn?: HTMLElement) {
+  const rows = () => [...document.querySelectorAll<HTMLElement>('.csx-mine')], at = rows().findIndex((r) => r.contains(btn ?? null));
+  if (at < 0) return;
+  requestAnimationFrame(() => {
+    if (document.activeElement === document.body) (rows()[at] ?? rows().at(-1))?.focus({ preventScroll: true });
+  });
+}
 
 export function CsMine({ projects, today, openP }: { projects: Project[]; today: string; openP: (id: string) => void }) {
   const { engine: e, set } = useApp();
   const me = e.me();
-  const owners = taskOwners(projects.filter((p) => p.status !== 'done'));
-  const [who, setWho] = useState(() => (owners.includes(me) ? me : owners.find((k) => ownerOf(k).group === 'gcc') || owners[0] || ''));
+  const owners = taskOwners(projects.filter((p) => p.status !== 'done')), first = () => (owners.includes(me) ? me : owners.find((k) => ownerOf(k).group === 'gcc') || owners[0] || '');
+  const [pick, setWho] = useState(first), who = pick || first();
+  // (whose tasks are shown stays among the names, also once their last one is done)
+  const names = !who || owners.includes(who) ? owners : [...owners, who];
   const [f, setF] = useState<MineF>('all');
-  // tasks marked done here: they leave the list, so they stay under เพิ่งทำเสร็จ to be put back
-  const [recent, setRecent] = useState<{ x: TaskAt; prev: number | null }[]>([]);
-  const edit = e.can('cs.edit');
+  // tasks ticked off here: they leave the list, so they stay under เพิ่งทำเสร็จ to be put back, as long as nobody has changed them since
+  const [recent, setRecent] = useState<Ticked[]>([]);
+  const edit = e.can('cs.edit'), back = edit ? stillTicked(recent, e.cprog) : [];
   const T = tasksOf(projects, who, today);
   const groups: [Exclude<MineF, 'all'>, string, TaskAt[]][] = [['late', 'เลยกำหนด', T.late], ['week', 'สัปดาห์นี้', T.week], ['next', 'ถัดไป', T.next]];
-  const setPr = (x: TaskAt, v: number) => {
+  const setPr = (x: TaskAt, v: number, btn?: HTMLElement) => {
     if (!edit) return;
     const prev = x.t.prSet ? x.t.pr : null; // (null: nobody had said)
+    toNextRow(btn);
     if (!e.setTaskProgress(x.p.id, x.t.wbs, v)) return;
     if (v >= 1) {
-      setRecent((r) => [{ x, prev }, ...r.filter((y) => y.x.p.id !== x.p.id || y.x.t.wbs !== x.t.wbs)].slice(0, 5));
+      setRecent((r) => [{ x, prev, at: e.cprog[progKey(x.p.id, x.t.wbs)]?.at || '' }, ...r.filter((y) => y.x.p.id !== x.p.id || y.x.t.wbs !== x.t.wbs)].slice(0, 5));
       set((s) => ({ slToast: { text: `บันทึกว่าเสร็จแล้ว: ${x.t.wbs} ${x.t.name}`, ms: 4000, n: (s.slToast?.n || 0) + 1 } }));
     }
   };
-  const undo = (y: { x: TaskAt; prev: number | null }) => {
-    if (e.setTask(y.x.p.id, y.x.t.wbs, { pr: y.prev })) setRecent((r) => r.filter((z) => z !== y));
+  const undo = (y: Ticked, btn: HTMLElement) => {
+    toNextRow(btn);
+    if (stillTicked([y], e.cprog).length && e.setTask(y.x.p.id, y.x.t.wbs, { pr: y.prev })) setRecent((r) => r.filter((z) => z !== y));
   };
   return (
     <>
@@ -297,11 +313,11 @@ export function CsMine({ projects, today, openP }: { projects: Project[]; today:
           <h1 id="page-title">งานของฉัน</h1>
           <p>งานที่ยังไม่เสร็จของ {ownerOf(who).name || 'คุณ'} ในทุกโครงการ{edit ? ' | กดวงกลมเมื่องานเสร็จ หรือเลือกความคืบหน้า' : ''}</p>
         </div>
-        {owners.length > 0 && (
+        {names.length > 0 && (
           <label className="csx-who">
             <span>ดูงานของ</span>
             <select className="fld" value={who} onChange={(ev) => (setWho(ev.target.value), setRecent([]))}>
-              {owners.map((k) => <option key={k} value={k}>{ownerOf(k).name}{k === me ? ' (ฉัน)' : ''}</option>)}
+              {names.map((k) => <option key={k} value={k}>{ownerOf(k).name}{k === me ? ' (ฉัน)' : ''}</option>)}
             </select>
           </label>
         )}
@@ -317,11 +333,11 @@ export function CsMine({ projects, today, openP }: { projects: Project[]; today:
         <section className="card cs-card" key={k} aria-label={l}>
           <h2 className={k === 'late' ? 'csx-late-h' : ''}>{l} <small>{fmtN(xs.length)} งาน</small></h2>
           {xs.map((x) => (
-            <div className="csx-mine" key={x.p.id + x.t.wbs}>
-              <button type="button" className="csx-chk" disabled={!edit} onClick={() => setPr(x, 1)} aria-label={`ทำเครื่องหมายว่า ${x.t.wbs} ${x.t.name} เสร็จ`} title={edit ? 'งานนี้เสร็จแล้ว' : undefined} />
+            <div className="csx-mine" key={x.p.id + x.t.wbs} tabIndex={-1}>
+              <button type="button" className="csx-chk" disabled={!edit} onClick={(ev) => setPr(x, 1, ev.currentTarget)} aria-label={`ทำเครื่องหมายว่า ${x.t.wbs} ${x.t.name} เสร็จ | ${x.p.name}`} title={edit ? 'งานนี้เสร็จแล้ว' : undefined} />
               <button type="button" className="csx-tt csx-open" onClick={() => openP(x.p.id)}><b>{x.t.wbs} {x.t.name}</b><small>{x.p.name} | ช่วงที่ {x.ph.no} {x.ph.short}</small></button>
               <span className="csx-dates">{dmTh(x.t.start)}{x.t.start !== x.t.end ? ` ถึง ${dmTh(x.t.end)}` : ''}</span>
-              <span className="csx-pr" role="group" aria-label={`ความคืบหน้า ${x.t.wbs}`}>
+              <span className="csx-pr" role="group" aria-label={`ความคืบหน้า ${x.t.wbs} | ${x.p.name}`}>
                 {PR_STEPS.filter((v) => v < 1).map((v) => (
                   <button key={v} type="button" disabled={!edit} aria-pressed={Math.round(x.t.pr * 100) === v * 100} onClick={() => setPr(x, v)}>{pct(v)}</button>
                 ))}
@@ -332,14 +348,14 @@ export function CsMine({ projects, today, openP }: { projects: Project[]; today:
         </section>
       ))}
       {!T.late.length && !T.week.length && !T.next.length && <p className="cs-empty">{who ? 'ไม่มีงานที่ยังไม่เสร็จ' : 'ยังไม่มีงานในโครงการ'}</p>}
-      {recent.length > 0 && (
+      {back.length > 0 && (
         <section className="card cs-card" aria-label="เพิ่งทำเสร็จ">
           <h2>เพิ่งทำเสร็จ</h2>
-          {recent.map((y) => (
-            <div className="csx-mine done" key={y.x.p.id + y.x.t.wbs}>
+          {back.map((y) => (
+            <div className="csx-mine done" key={y.x.p.id + y.x.t.wbs} tabIndex={-1}>
               <span className="csx-chk on" aria-hidden="true" />
               <span className="csx-tt"><b>{y.x.t.wbs} {y.x.t.name}</b><small>{y.x.p.name}</small></span>
-              <button type="button" className="lnk" onClick={() => undo(y)}>เลิกทำ</button>
+              <button type="button" className="lnk" aria-label={`เลิกทำ ${y.x.t.wbs} ${y.x.t.name} | ${y.x.p.name}`} onClick={(ev) => undo(y, ev.currentTarget)}>เลิกทำ</button>
             </div>
           ))}
         </section>

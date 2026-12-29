@@ -24,6 +24,7 @@ import { fileDay, nothingText, planText, planTgoFile, type ContactAdd, type File
 import { CONFIG, DAILY_USER, STG, TGT, tagsOf, CST } from './constants';
 import { OFFER_RESULT, OFFER_TEXT, OFFER_TYPE } from './offer';
 import { DAY, addDays, downloadBlob, dtTh, fmtN, gccCode, isoTh, nextWork, pad, stampTh, todayISO, uid } from './format';
+import { isDay } from './dateRange';
 import { kv, prefs, PREF, type KVStore } from './storage';
 import * as TGOSync from './tgoSync';
 import { MAIN_F, NOTE_CAP, PERSON_FIELDS, personSuggestions, reachAll, toPerson, type PersonForm } from './people';
@@ -3585,7 +3586,7 @@ export class GccEngine {
   }
   /** A new project from a template (its plan from `start`): null for an account that may not add one. */
   addProject(x: { name: string; client: string; gid: number | null; deal: string; owner: string; tpl: TemplateId; start: string; budget: number; team?: Team }): ProjRec | null {
-    if (!this.can('cs.edit') || !x.client.trim()) return null;
+    if (!this.can('cs.edit') || !x.client.trim() || !isDay(x.start)) return null;
     const rec = makeProject({ ...x, id: opId(), at: new Date().toISOString(), by: this.me() });
     this.cproj[rec.id] = rec;
     this.op(keyOf.cproj(rec.id), { ...rec }, { nx: true });
@@ -3633,7 +3634,7 @@ export class GccEngine {
     if (patch.budget != null && !(isFinite(patch.budget) && patch.budget >= 0)) return false;
     if (patch.priority && !PRIORITIES.includes(patch.priority)) return false;
     if (patch.level && !LEVELS.includes(patch.level)) return false;
-    if (patch.start != null && !/^\d{4}-\d{2}-\d{2}$/.test(patch.start)) return false;
+    if (patch.start != null && !isDay(patch.start)) return false;
     const next: ProjRec = { ...r, ...patch };
     if ('team' in patch) {
       const team = tidyTeam(patch.team);
@@ -3680,16 +3681,16 @@ export class GccEngine {
     if (!this.can('cs.edit') || !r) return false;
     const cur = recToProject(r, this.cprog);
     const task = (wbs: string) => cur.phases.flatMap((ph) => ph.tasks).find((t) => t.wbs === wbs);
-    const ISO = /^\d{4}-\d{2}-\d{2}$/;
-    const next: [string, TaskProg][] = [];
-    for (const c of changes) {
+    const next: [string, TaskProg][] = [], all = new Map<string, TaskChange>();
+    for (const c of changes) all.set(c.wbs, { ...all.get(c.wbs), ...c });
+    for (const c of all.values()) {
       const t = task(c.wbs);
       if (!t) return false;
       const start = c.start ?? t.start, end = c.end ?? t.end;
-      if (!ISO.test(start) || !ISO.test(end) || end < start || (c.pr != null && !isFinite(c.pr))) return false;
-      // actual days: '' takes one away; the finish never before the start
-      const aStart = c.aStart ?? t.aStart ?? '', aEnd = c.aEnd ?? t.aEnd ?? '';
-      if ((aStart && !ISO.test(aStart)) || (aEnd && !ISO.test(aEnd)) || (aStart && aEnd && aEnd < aStart)) return false;
+      if (!isDay(start) || !isDay(end) || end < start || (c.pr != null && !isFinite(c.pr))) return false;
+      // actual days: '' takes one away; the finish never before the start, and gone when less than all is done again
+      const aStart = c.aStart ?? t.aStart ?? '', aEnd = c.aEnd ?? (c.pr != null && c.pr < 1 ? '' : t.aEnd ?? '');
+      if ((aStart && !isDay(aStart)) || (aEnd && !isDay(aEnd)) || (aStart && aEnd && aEnd < aStart)) return false;
       const k = progKey(pid, c.wbs), old = this.cprog[k];
       const tpl = r.phases.flatMap((ph) => ph.tasks).find((x) => x.wbs === c.wbs)!;
       // progress: a figure puts it; null takes it away, as if nobody had said; left out, it stays as it was

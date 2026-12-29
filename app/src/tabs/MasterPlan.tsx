@@ -2,11 +2,11 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
 import { useApp, useEngineVersion } from '../state';
 import { Status, type StatusKind } from '../components/ui';
 import { GanttOut, SpanPick, type GanttSpan } from './ConsultPages';
-import { dueWords, ganttWindow, STATUS_TH } from '../lib/consult';
+import { dueWords, ganttWindow, percent, STATUS_TH } from '../lib/consult';
 import { weekStart } from '../lib/dateRange';
 import { TH_M, addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  PLAN_SOURCES, jobHas, jobView, planOwners, planServices, planTodo, svcCounts,
+  PLAN_SOURCES, jobHas, jobView, planOwners, planServices, planTodo, stageRow, svcCounts,
   type ItemAt, type PlanJob, type PlanLink, type PlanService, type PlanSource, type PlanStatus,
 } from '../lib/masterPlan';
 
@@ -148,7 +148,7 @@ function TodoCol({ kind, title, sub, list, today, mark, empty }: { kind: string;
       {list.length ? (more ? list : list.slice(0, SHOW)).map((x) => {
         const late = x.item.end < today;
         return (
-          <Go key={x.svc.key + x.job.id + x.item.id} to={x.job.link} className="mpv-item" style={svcStyle(x.svc)} title={`${x.svc.name} | ${x.job.name} | ช่วงที่ ${x.no}`}>
+          <Go key={x.svc.key + x.job.id + x.item.id} to={x.job.link} className="mpv-item" style={svcStyle(x.svc)} title={[x.svc.name, x.job.name, `ช่วงที่ ${x.no}`, x.item.owner].filter(Boolean).join(' | ')}>
             <span className="mpv-item-t">
               <b>{x.item.code ? x.item.code + ' ' : ''}{x.item.name}</b>
               <span className={'mpv-due' + (late ? ' late' : '')}>{late ? dueWords(x.item.end, today).replace('เลยกำหนด', 'เลย') : dueWords(x.item.end, today)}</span>
@@ -250,32 +250,24 @@ function JobRow({ j, v, W, today }: { j: PlanJob; v: ReturnType<typeof jobView>;
         <small>
           {j.owner && <span>{j.owner}</span>}
           <Status kind={ST_KIND[j.status]} chip>{STATUS_TH[j.status]}</Status>
-          <span>{Math.round(v.progress * 100)}%</span>
+          <span>{percent(v.progress)}%</span>
           {v.late > 0 && j.status !== 'hold' && <span className="mpv-late">เลย {fmtN(v.late)} งาน</span>}
         </small>
       </span>
       <span className="csx-g-track" role="cell" aria-label={`${isoTh(v.from)} ถึง ${isoTh(v.to)}`}>
         {W.months.map((mo) => <i key={mo} className="csx-g-grid" style={{ left: `${W.at(mo) * 100}%` }} aria-hidden="true" />)}
-        {v.stages.map((st, i) => {
-          // stages may overlap (a round's ads run on while it takes payments): each runs until the next one starts, so
-          // the bar reads as one row of steps and the step under today is the one the job is in
-          const next = v.stages.slice(i + 1).reduce((m, x) => (x.from < m ? x.from : m), '9999');
-          const to = next <= st.to ? addDays(next, -1) : st.to;
-          if (to < st.from) return null;
-          const a = W.at(st.from), b = W.at(addDays(to, 1));
-          if (b <= 0 || a >= 1 || b - a <= 0) return null;
+        {stageRow(v.stages).map(({ x: st, from, to, i, n }) => {
+          const a = W.at(from), w = (W.at(addDays(to, 1)) - a) / n;
+          if (w <= 0) return null; // (none of its days in these months)
           const cls = st.late && j.status !== 'hold' ? 'late' : st.state === 'done' ? 'done' : st.state === 'now' && j.status === 'going' ? 'now' : 'todo';
           return (
-            <span key={st.no} className={'csx-g-bar ' + cls} style={{ left: `${a * 100}%`, width: `max(6px, ${(b - a) * 100}%)` }} title={`${st.no}. ${st.name} ${dmTh(st.from)} ถึง ${dmTh(st.to)}`}>
+            <span key={st.no} className={'csx-g-bar ' + cls} style={{ left: `${(a + w * i) * 100}%`, width: `max(6px, ${w * 100}%)` }} title={`${st.no}. ${st.name} ${dmTh(st.from)} ถึง ${dmTh(st.to)}`}>
               <em>{st.no}. {st.short}</em>
             </span>
           );
         })}
-        {v.marks.map((t) => {
-          const x = W.at(t.end);
-          return x > 0 && x < 1 ? <i key={t.id} className={'csx-g-dl mpv-ms' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${x * 100}%` }} title={`${t.code ? t.code + ' ' : ''}${t.name} ${dmTh(t.end)}`} aria-hidden="true" /> : null;
-        })}
-        <GanttOut of={j} v={v} W={W} today={today} />
+        {v.marks.filter((t) => W.has(t.end)).map((t) => <i key={t.id} className={'csx-g-dl mpv-ms' + (t.pr >= 1 ? ' done' : '')} style={{ left: `${W.at(t.end) * 100}%` }} title={`${t.code ? t.code + ' ' : ''}${t.name} ${dmTh(t.end)}`} aria-hidden="true" />)}
+        <GanttOut of={j} v={v} spans={v.stages} W={W} today={today} />
       </span>
     </div>
   );

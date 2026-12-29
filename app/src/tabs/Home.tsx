@@ -119,7 +119,7 @@ export function Home() {
 
   // today and tomorrow across the systems: the calendar's items, then this account's consulting tasks late or due by tomorrow
   const tmr = addDays(today, 1);
-  const mineCs = me && projects.length ? tasksOf(projects, me, today) : null;
+  const mineCs = me && projects.length ? tasksOf(projects.filter((p) => p.status !== 'hold'), me, today) : null; // (those on hold have no day to keep)
   const csMany = !!mineCs && mineCs.late.length > 3; // (more late ones than that are one line, as the late installments are: งานของฉัน has them all)
   const csItems = mineCs ? [...(csMany ? [] : mineCs.late), ...mineCs.week, ...mineCs.next].filter((x) => x.t.end <= tmr) : [];
   const days = [today, tmr].map((d) => ({ d, items: dayItems(d, tasks, e.R, who, kind, kept) }));
@@ -137,7 +137,7 @@ export function Home() {
   kpis.push({ n: todayN, w: 'เรื่องรอคุณวันนี้' });
   // today and tomorrow side by side, each from every system
   const csRow = (x: (typeof csItems)[number]) => {
-    const late = x.t.end < today && x.p.status !== 'hold';
+    const late = x.t.end < today;
     return (
       <button key={x.p.id + x.t.wbs} type="button" className="hm-it" onClick={() => go('consult', { csPage: 'mine' })}>
         <span className={'hm-it-tm cs' + (late ? ' late' : '')}>{late ? 'เลยกำหนด' : x.t.end === today ? 'วันนี้' : 'พรุ่งนี้'}</span>
