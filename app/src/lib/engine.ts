@@ -7637,6 +7637,7 @@ export class GccEngine {
         r = await call<{ rejected?: string[]; denied?: string[]; qt?: unknown; rows?: SyncRow[] }>(this.transport, cfg.url, this.cred(cfg), {
           action: 'push',
           co: 1, // this build knows a job's ผู้ดูแลรอง: one sent without them has none (Code.gs keepCo_)
+          pp: 1, // …and the payments of an installment (Code.gs keepParts_)
           ops: batch.map(({ k, v, del, by, nx, dep }) => ({ k, v, del, by, ...(nx && { nx: true }), ...(dep && { dep }) })), // nx: the script refuses it on a live record (rows)
         });
       } catch (e) {

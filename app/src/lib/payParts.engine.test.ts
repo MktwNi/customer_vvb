@@ -443,3 +443,18 @@ describe('two people at the same installment at once', () => {
     for (const e of [A, B]) expect(days(e, d)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-06', 15000, 'by hand'], ['2026-10-07', 5000, 'by hand'], ['2026-10-09', 20000, 'by hand']]);
   });
 });
+
+describe('beside a page left open on a build from before them, which sends a line without its amounts', () => {
+  it('a note it types there leaves them as they are; a page of this build that makes them one amount is taken at its word', async () => {
+    const d = twice(A), k = `dpay/${d.id}/PAY1`;
+    await settle(A, B);
+    const { parts: _p, ...old } = pay(A, d);
+    expect(sim.post({ action: 'push', key: KEY, co: 1, cv: 5, ops: [{ k, v: { ...old, note: 'โอนสองรอบ' }, by: 'หน้าเก่า' }] })).toMatchObject({ ok: true, n: 1 });
+    await settle(A, B);
+    for (const e of [A, B]) expect([pay(e, d).note, days(e, d)]).toEqual(['โอนสองรอบ', [['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']]]);
+    // (the same last day and the same sum: only what this page says of itself tells the script that they are one now)
+    A.markPaid(d.id, 'PAY1', { date: '2026-10-05', amount: 100000 });
+    await settle(A, B);
+    for (const e of [A, B]) expect(days(e, d)).toEqual([['2026-10-05', 100000, 'by hand']]);
+  });
+});
