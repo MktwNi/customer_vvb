@@ -83,7 +83,7 @@ export const jointLineParts = (l: JointBit, no = ''): string[] => {
 /** The same on one line: "ใบเสนอราคาร่วม QT-2569-052 | 4 บริษัท | ส่วนของ 1 บริษัท" ('' for any other line). */
 export const jointLineWords = (l: JointBit, no = '') => jointLineParts(l, no).join(' | ');
 
-/** The year picker's line on the money views: "เงินเข้า 15 งวด" / "ไม่มีเงินเข้า". */
+/** The year picker's line on the money views: "15 งวด" (received and planned) / "ไม่มีงวด". */
 export const yearMoneyLabel = (Y: Pick<CashYear, 'totals'>) => (Y.totals.n ? `${Y.totals.n} งวด` : 'ไม่มีงวด');
 
 /** A deal's money by the year it falls in (the deal panel's "แบ่งตามปีที่ครบกำหนด"): one entry per year,
