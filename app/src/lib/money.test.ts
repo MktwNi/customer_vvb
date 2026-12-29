@@ -118,6 +118,17 @@ describe('การเงินรวม', () => {
     expect(cashflowYears(s, '2569', today)).not.toContain('2570');
     expect(cashflowYears(s, '2569', today, { exp: true })[0]).toBe('2570');
   });
+  it('the years of Cashflow: also a year that only a job without an answer yet has an installment due in: its sum of its own is there', () => {
+    const s = state();
+    s.deals.q1 = D('q1', '2569', ['CFO'], 9000);
+    s.pays!['q1/PAY1'] = P(4000, '');
+    s.pays!['q1/PAY2'] = P(5000, '2031-04-10');
+    expect(cashflowYears(s, '2569', today)).toEqual(['2574', '2570', '2569', '2568']);
+    expect(cashYearOpts(s, '2569', today)[0]).toMatchObject({ v: '2574', n: 'ไม่มีเงินเข้า' }); // (it is no plan of money in)
+    // answered NO, or put off: nothing of it is there any more
+    s.steps['q1/CLOSED DEAL'] = { d: '2026-09-01', n: 'NO' };
+    expect(cashflowYears(s, '2569', today)).toEqual(['2570', '2569', '2568']);
+  });
   it('the years of Cashflow: every one that holds anything, however far back or ahead, and the one on show', () => {
     const s = state();
     ['2564', '2565', '2566', '2567'].forEach((y, i) => (s.deals['o' + i] = D('o' + i, y, ['CFO'], 1000)));
