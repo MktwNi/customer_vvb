@@ -580,7 +580,7 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
   const owed = date?.basis === 'due' ? owedIn(S, all, date.r, today, attr) : null;
   return (
     <div className="kpis sl-kpis">
-      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<><span>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(st.forecast - fcOpen)}</b></span>{apart.n > 0 && <span className="sl-kpi-apart">{ST_WORD.wait} อีก <b>{m(apart.fc)}</b> แยกไว้ ไม่รวม</span>}</>} />
+      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<><span>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(st.forecast - fcOpen)}</b></span>{apart.fc > 0 && <span className="sl-kpi-apart">{ST_WORD.wait} อีก <b>{m(apart.fc)}</b> แยกไว้ ไม่รวม</span>}</>} />
       <Kpi
         label="Actual รวม"
         value={m(st.actual)}

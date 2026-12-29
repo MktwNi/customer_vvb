@@ -122,7 +122,7 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
     // (accounting asked first when the change touches money it has checked: a result taken back, or given)
     askPay(e, { d, after: afterPick(e.sales, d.id, rec), kind: 'edit', title: 'เปลี่ยนสถานะเป็น ' + ST_WORD[to], verb: 'บันทึก', run: () => {
       const again = to === 'wait' ? waitDay(day, today) : '';
-      const said = from === to ? `บันทึกวันติดต่อใหม่ของ ${name} แล้ว | ${again}` : [`${name} เป็น ${ST_WORD[to]} แล้ว`, again && 'ติดต่อใหม่ ' + again].filter(Boolean).join(' | ');
+      const said = from === to ? `บันทึกวันติดต่อใหม่ของ ${name} แล้ว | ${again}` : [`${name} เปลี่ยนเป็น ${ST_WORD[to]}`, again && 'ติดต่อใหม่ ' + again].filter(Boolean).join(' | ');
       const result = to === 'won' || to === 'lost', was = closeReady(e.sales, d, today);
       const u = result ? e.pickResult(d.id, to) : to === 'new' ? null : e.setCustStatus(d.id, to, { day, why });
       if (!u) return;
