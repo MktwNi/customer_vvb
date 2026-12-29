@@ -9,14 +9,15 @@ import { rangeTh, type Range } from '../lib/dateRange';
 import { shortName, trackerFields, liveCount } from '../lib/salesUi';
 import { cashCardWords, cashRows, crossYearTag, dayTh, instWords, monthYearTh, pickHint, splitExample, type CashCsvMode, type CashLens } from '../lib/cashUi';
 import { useMedia } from '../components/Sidebar';
+import { lessMotion } from '../components/motion';
 import { Kpi } from '../components/ui';
 import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
 import { CashCards } from '../components/CashCards';
-import { CashChart, CashKey } from '../components/CashChart';
+import { CashChart, CashKey, chartTitle } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
-import { OwedTable } from '../components/OwedTable';
-import { ofEveryYear, owedRows } from '../lib/owed';
+import { OwedPanel } from '../components/OwedPanel';
+import { ofEveryYear, otherYears, owedRows } from '../lib/owed';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
 // joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
 import { customersOf, dealMoney, jobServices, jointAttr } from '../lib/sales';
@@ -85,7 +86,7 @@ const toCashF = (F: SalesFilter): UIState['slCashF'] => {
  * The Sales Tracker's Cashflow tab (cash impl-note §4): each installment in the year it is received or
  * due, whatever the deal's year. The cards at the top (they narrow the list below; components/
  * CashCards.tsx), the filter row (it narrows the deals the money comes from), who still owes (components/
- * OwedTable.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
+ * OwedPanel.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
  * time, or the whole year with the undated bucket after it; components/MonthCheck.tsx), the year table
  * "สรุปรายเดือน", and the CSV.
  */
@@ -93,6 +94,8 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const { engine: e, ui, set } = useApp();
   const ver = useEngineVersion();
   const phone = useMedia('(max-width: 760px)');
+  // (the tables of the two lists under the chart need more room than it does: on a tablet they are the lines of a phone)
+  const listPhone = useMedia('(max-width: 1080px)'), yearPhone = useMedia('(max-width: 960px)');
   const me = e.me();
   const F = normSalesFilter({ year, ...ui.slCashF, money: 'cash' });
   const base = filterDeals(S, { year, money: 'cash' }, today);
@@ -112,7 +115,19 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const filterWords = fields.filter((f) => value[f.key]?.v.length).map((f) => sentence(f, value[f.key]!)).join(' | ') || 'ผู้รับผิดชอบ ทุกคน';
   const up = (p: Partial<SalesFilter>) => set({ slCashF: toCashF({ ...F, ...p }) });
   const goYear = (y: string) => set({ slYear: y, slCashShow: '' });
-  const toList = () => requestAnimationFrame(() => document.getElementById('mc-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  const down = (el?: Element | null) => el?.scrollIntoView({ block: 'start', behavior: lessMotion() ? 'auto' : 'smooth' });
+  const toList = () => requestAnimationFrame(() => down(document.getElementById('mc-card')));
+  const showList = (s: UIState['slCashShow']) => (set({ slCashShow: s, slChkSide: 'in' }), s && toList());
+  /** To the jobs that need a date, in the panel of who still owes; money that came in without its day is in the list alone. */
+  const toUndated = () => {
+    if (!Y.undated.some((l) => l.kind !== 'got')) return showList('undated');
+    set({ slOwedTab: 'undated', slOwedM: '', slOwedJob: '' });
+    requestAnimationFrame(() => {
+      const t = document.getElementById('ow-t');
+      t?.focus({ preventScroll: true });
+      down(t?.closest('section'));
+    });
+  };
 
   // the month check under the chart (lib/payCheck.ts): every deal's lines (a check whose line is gone is an
   // orphan only when no deal holds it); the card and the table show the year through this page's filters,
@@ -161,14 +176,15 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
       <CashCards
         K={K}
         Y={Y}
-        owed={owes.flatMap((r) => r.lines)}
+        others={otherYears(owes, year)}
         X={XK}
         year={year}
         today={today}
         own={own}
         checked={sumRows(rows).ok}
         show={show}
-        onShow={(s) => (set({ slCashShow: s, slChkSide: 'in' }), s && toList())}
+        onShow={showList}
+        onUndated={toUndated}
         onOut={(f) => (set({ slChkSide: 'out', slXchkF: f, slChkM: 'y', slCashShow: '' }), toList())}
         goYear={goYear}
       />
@@ -183,12 +199,12 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           liveCount={(k, d) => liveCount(S, F, k, d, '', today)}
         />
       </div>
-      <OwedTable S={S} rows={owes} year={year} onYear={goYear} today={today} />
+      <OwedPanel S={S} rows={owes} year={year} onYear={goYear} today={today} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
-            <h3 className="cf-t" id="cf-chart-t">{anyOut ? (mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน' : 'เงินเข้าและเงินออกรายไตรมาส') : mode === 'm' ? 'เงินเข้ารายเดือน' : 'เงินเข้ารายไตรมาส'} | ปี {year}</h3>
-            <span className="cf-s">รับแล้วนับตามวันที่รับเงิน | ที่ยังไม่รับนับตามวันครบกำหนด{anyOut ? ' | เงินออกคือคลื่นด้านล่าง นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
+            <h3 className="cf-t" id="cf-chart-t">{chartTitle(chart.data, chart.out, mode)} | ปี {year}</h3>
+            <span className="cf-s">เงินเข้านับตามวันที่รับเงิน | แผนรับเงินนับตามวันครบกำหนด{anyOut ? ' | เงินออกคือคลื่นด้านล่าง นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
             {!phone && <CashKey {...chart} />}
           </div>
           <div className="seg" role="group" aria-label="ช่วงของกราฟ">
@@ -202,19 +218,18 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           {anyOut
             ? `เงินเข้านับเฉพาะงานที่ได้งานแล้ว${phone ? '' : ' (YES) รวมงานที่ปิดแล้ว'} | เงินออกนับค่าใช้จ่ายของทุกงาน${phone ? '' : ' ได้งานหรือไม่ก็ตาม'}`
             : `นับเฉพาะงานที่ได้งานแล้ว${phone ? '' : ' (YES) รวมงานที่ปิดแล้ว'}`}
-          {phone ? ' | ยอดรวม VAT | ' : ' | ยอดตามเอกสาร รวม VAT | '}
-          {pickHint(mode, phone)}
+          {' | ' + pickHint(mode, phone)}
         </div>
       </section>
       {side === 'out' && xo ? (
         <>
-          <ExpCheck S={S} rows={xo.rows} wide={xo.wide} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={phone} side={sideSeg} />
-          <ExpYearCheck S={S} rows={xo.rows} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={phone} side={sideSeg} />
+          <ExpCheck S={S} rows={xo.rows} wide={xo.wide} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={listPhone} side={sideSeg} />
+          <ExpYearCheck S={S} rows={xo.rows} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={yearPhone} side={sideSeg} />
         </>
       ) : (
         <>
-          <MonthCheck S={S} rows={rows} wide={wide} team={team} filter={filtered ? filterWords : ''} undated={Y.undated} year={year} scope={scope} show={show} today={today} phone={phone} tags={tags} side={sideSeg} outXl={outXl} />
-          <YearCheck S={S} rows={rows} team={team} filter={filtered ? filterWords : ''} year={year} scope={show ? 'y' : scope} today={today} phone={phone} side={sideSeg} outXl={outXl} />
+          <MonthCheck S={S} rows={rows} wide={wide} team={team} filter={filtered ? filterWords : ''} undated={Y.undated} year={year} scope={scope} show={show} today={today} phone={listPhone} tags={tags} side={sideSeg} outXl={outXl} />
+          <YearCheck S={S} rows={rows} team={team} filter={filtered ? filterWords : ''} year={year} scope={show ? 'y' : scope} today={today} phone={yearPhone} side={sideSeg} outXl={outXl} />
         </>
       )}
       {ui.slCashCsv && <CashExport S={S} year={year} lines={lines} Y={Y} X={X} filterWords={filterWords} onClose={() => set({ slCashCsv: false })} />}
@@ -290,7 +305,7 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
             {undIn && undOut ? (
               <span>
                 รวมรายการที่ยังไม่มีวันที่
-                <small>เงินเข้า “ยังไม่กำหนดวันรับ” {undInWords} | บิลที่ยังไม่ระบุวันที่ {undOutWords} | {undWhere}</small>
+                <small>เงินที่ยังไม่กำหนดวันรับ {undInWords} | บิลที่ยังไม่ระบุวันที่ {undOutWords} | {undWhere}</small>
               </span>
             ) : undOut ? (
               <span>
@@ -319,7 +334,8 @@ function CashExport({ S, year, lines, Y, X, filterWords, onClose }: { S: SalesSt
           )}
         </div>
         <p className="cf-dnote">
-          {mode === 'lines' ? `ในไฟล์มีคอลัมน์ ปีของงาน หมวด ผู้รับผิดชอบ${fl === 'in' ? '' : ' รายละเอียดค่าใช้จ่าย'} และเลขใบเสนอราคาด้วย | ` : ''}ยอดรวม VAT ตามเอกสาร{fl === 'in' ? '' : ' (ค่าใช้จ่ายตามบิล) | จ่ายแล้วนับตามวันที่จ่าย ค้างจ่ายตามวันที่บิล'} | วันที่แบบ 2026-04-20 ให้ Excel เรียงได้
+          {fl !== 'out' && (mode === 'lines' ? 'มีทั้งเงินที่รับแล้วและแผนรับเงิน ดูที่คอลัมน์สถานะ | ' : 'แผนรับเงินคือคอลัมน์เลยกำหนดกับรอรับ ยังไม่ใช่เงินที่เข้าแล้ว | ')}
+          {mode === 'lines' ? `ในไฟล์มีคอลัมน์ ปีของงาน หมวด ผู้รับผิดชอบ${fl === 'in' ? '' : ' รายละเอียดค่าใช้จ่าย'} และเลขใบเสนอราคาด้วย | ` : ''}{fl === 'in' ? '' : 'ค่าใช้จ่ายเป็นยอดตามบิล รวม VAT | จ่ายแล้วนับตามวันที่จ่าย ค้างจ่ายตามวันที่บิล | '}วันที่แบบ 2026-04-20 ให้ Excel เรียงได้
         </p>
         <div className="dlg-act">
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>

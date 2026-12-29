@@ -1,14 +1,16 @@
 import { useId, type CSSProperties, type ReactNode } from 'react';
 import { useApp, type UIState } from '../state';
-import { dueBars, figEm, gotShare, owedAround, runningGot, undatedJobs, type DueBar } from '../lib/cashCards';
+import { figEm, gotLine, gotShare, planMonths, undatedJobs, type PlanMonth } from '../lib/cashCards';
 import { dayTh, nowSlot, payerName } from '../lib/cashUi';
 import { netOf, type ExpKpis } from '../lib/expenseMoney';
 import { fmtN } from '../lib/format';
-import { cashTotal, fmtMoney, type CashKpis, type CashLine, type CashYear } from '../lib/sales';
+import { fmtMoney, type CashKpis, type CashLine, type CashYear } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { softWave } from '../lib/softLine';
 import { Bits } from './Bits';
+import { Wave } from './CashChart';
 import { Icon, type IconName } from './icons';
+import { Scroller } from './Scroller';
 
 type Show = UIState['slCashShow'];
 /** Whole baht: the satang are in the lists. */
@@ -18,7 +20,7 @@ const at = (x: number, of: number) => `${+((x / of) * 100).toFixed(3)}%`;
 // ------------------------------------------------------------------ what they draw (pictures of the figures beside them)
 
 /** A soft line over its own light, stretched over its box; `stops`: the shades of the line from its start to its end. */
-function Soft({ cls, sums, of = sums.length, light, stops, children }: { cls: string; sums: number[]; /** the places there are: a line of fewer sums stops where they do */ of?: number; light: [string, number]; stops: [string, number][]; children: (at: (i: number) => CSSProperties) => ReactNode }) {
+export function Soft({ cls, sums, of = sums.length, light, stops, children }: { cls: string; sums: number[]; /** the places there are: a line of fewer sums stops where they do */ of?: number; light: [string, number]; stops: [string, number][]; children?: (at: (i: number) => CSSProperties) => ReactNode }) {
   const id = useId(), s = softWave(sums);
   return (
     <div className={cls} style={{ '--w': at(sums.length, of) } as CSSProperties} aria-hidden="true">
@@ -30,34 +32,35 @@ function Soft({ cls, sums, of = sums.length, light, stops, children }: { cls: st
         <path d={s.area} fill={`url(#${id}d)`} />
         <path className="cf-wl" d={s.line} stroke={`url(#${id}l)`} />
       </svg>
-      {children((i) => ({ left: at(s.points[i].x, s.width), top: `${s.points[i].y}%` }))}
+      {children?.((i) => ({ left: at(s.points[i].x, s.width), top: `${s.points[i].y}%` }))}
     </div>
   );
 }
 
-/** When what is owed comes in: a slim bar a month or a year, what of it is late in the late colour. */
-function Bars({ bars }: { bars: DueBar[] }) {
-  const top = Math.max(...bars.map((b) => b.amt));
-  const said = bars.filter((b) => b.amt > 0).map((b) => `${b.name} ${m0(b.amt)}${b.late ? ` เลยกำหนด${b.late === b.amt ? '' : ' ' + m0(b.late)}` : ''}`).join(' | ');
+/** When the plan is due: the line of the chart below (CashChart.tsx) for these months alone, a name under those with money. */
+function Plan({ months }: { months: PlanMonth[] }) {
+  const said = months.filter((m) => m.amt > 0).map((m) => `${m.name} ${m0(m.amt)}${m.late ? ` เลยกำหนด${m.late === m.amt ? '' : ' ' + m0(m.late)}` : ''}`).join(' | ');
   return (
-    <div className={'cfk-bars' + (bars.length > 7 ? ' many' : '')} role="img" aria-label={`เงินที่ค้างจะเข้าเมื่อไร: ${said}`}>
-      {bars.map((b) => (
-        <span key={b.name} className={[b.year && 'y', b.late > 0 && b.late === b.amt && 'late'].filter(Boolean).join(' ') || undefined}>
-          <i style={{ height: b.amt ? `max(8px,${at(b.amt, top)})` : 0 }}>{b.late > 0 && b.late < b.amt && <i style={{ height: at(b.late, b.amt) }} />}</i>
-          <em>{b.label}</em>
-        </span>
-      ))}
+    <div className="cfk-when" role="img" aria-label={`แผนรับเงิน: ${said}`}>
+      <Wave of="plan" sums={months.map((m) => m.amt)} kinds={months.map((m) => (m.late ? 'late' : m.amt ? 'wait' : ''))} />
+      <div className="cfk-mo" aria-hidden="true">
+        {months.map((m) => <span key={m.name}>{m.label && <em className={[m.late && 'late', m.close && 'close'].filter(Boolean).join(' ') || undefined}>{m.label}</em>}</span>)}
+      </div>
     </div>
   );
 }
 
 // ------------------------------------------------------------------ the cards
 
-/** One of the small ones. `press`: the whole card is the button (it lies under the words, so a link can stand among them). */
-function Small({ cls = '', icon, label, value, zero, aside, sub, press, children }: { cls?: string; icon: IconName; label: string; value: string; zero?: boolean; aside?: ReactNode; sub: ReactNode; press?: { on: boolean; word: string; go: () => void } | false; children?: ReactNode }) {
+type Press = { on: boolean; word: string; go: () => void } | false;
+/** What makes a whole card a button: it lies under the words, so a link can stand among them. */
+const Hit = ({ press, says }: { press?: Press; says: string }) => press ? <button type="button" className="cfk-hit" aria-pressed={press.on} aria-label={`${says} บาท | ${press.word}`} title={press.word} onClick={press.go} /> : null;
+
+/** One of the small ones. `press`: the whole card is the button. */
+export function Small({ cls = '', icon, label, value, zero, aside, sub, press, children }: { cls?: string; icon: IconName; label: string; value: string; zero?: boolean; aside?: ReactNode; sub: ReactNode; press?: Press; children?: ReactNode }) {
   return (
     <div className={'cfk-c' + cls + (press && press.on ? ' on' : '')}>
-      {press && <button type="button" className="cfk-hit" aria-pressed={press.on} aria-label={`${label} ${value} บาท | ${press.word}`} title={press.word} onClick={press.go} />}
+      <Hit press={press} says={`${label} ${value}`} />
       <div className="cfk-w">
         <span className="cfk-l">{label}</span>
         <span className="cfk-i" aria-hidden="true"><Icon name={icon} /></span>
@@ -71,99 +74,99 @@ function Small({ cls = '', icon, label, value, zero, aside, sub, press, children
 
 /**
  * The year at the top of Cashflow (owner, 29 Dec 2569, on a drawing of the whole page: blue, and of the year's money "อยากให้
- * ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"): one big card with the money of the year, how much of it is in, and the
- * wave of its months; beside it, received, owed, what has no date yet, and for those who see the jobs' expenses (`X`) what is
- * left after them. The sums are the page's own (sales cashKpis, expenseMoney expKpis); a small card narrows the list below to
- * its money, and what it draws is worked out in lib/cashCards.ts. `owed`: what is still to come in, of every year.
+ * ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"): one big card with the money that has come in, and no other ("มันไม่ควรเป็นเงินเข้ามั้ย
+ * อ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ"). What has not is owed, and it stands beside it: the plan (what has a day it is due,
+ * late or still to come), and what has no date yet, in a list of whose it is. The two of them are the ค้างรับ of the big card,
+ * which is the sum of the panel under the cards ("ทำไมยอดค้างรับไม่เท่ากันอ่ะครับ"). For those who see the jobs' expenses (`X`) also
+ * what is left after them. The sums are the page's own (sales cashKpis, expenseMoney expKpis); a card narrows the list below to
+ * its money, and what it draws is worked out in lib/cashCards.ts. `others`: what the other years are still to bring, as the panel
+ * says it (lib/owed otherYears); `onUndated`: to the jobs that need a date.
  */
-export function CashCards({ K, Y, owed, X, year, today, own, checked, show, onShow, onOut, goYear }: {
-  K: CashKpis; Y: CashYear; owed: CashLine[]; X: ExpKpis | null; year: string; today: string;
+export function CashCards({ K, Y, others, X, year, today, own, checked, show, onShow, onUndated, onOut, goYear }: {
+  K: CashKpis; Y: CashYear; others: { year: string; owed: number }[]; X: ExpKpis | null; year: string; today: string;
   /** the year has jobs of its own */
   own: boolean;
   /** received lines accounting has confirmed */
   checked: number;
-  show: Show; onShow: (s: Show) => void; onOut: (f: 'all' | 'owed') => void; goYear: (y: string) => void;
+  show: Show; onShow: (s: Show) => void; onUndated: () => void; onOut: (f: 'all' | 'owed') => void; goYear: (y: string) => void;
 }) {
   const { engine: e, set } = useApp();
-  const from = Object.keys(K.from).sort(), now = nowSlot('m', year, today), total = m0(K.total);
-  const run = runningGot(Y.months, year, today), bars = dueBars(owed, year), out = owedAround(owed, year), jobs = undatedJobs(Y.undated);
+  const now = nowSlot('m', year, today), got = m0(K.got);
+  const wave = gotLine(Y.months, year, today), plan = planMonths(Y.months, year);
+  const past = others.filter((o) => o.year < year), next = others.filter((o) => o.year > year), sumOf = (os: typeof others) => os.reduce((a, o) => a + o.owed, 0);
+  // whose money needs a date; what has come in without its day needs none, is owed by nobody, and is said apart
+  const need = Y.undated.filter((l) => l.kind !== 'got'), came = Y.undated.filter((l) => l.kind === 'got').reduce((a, l) => a + l.amt, 0), jobs = undatedJobs(need);
+  const undated = jobs.reduce((a, j) => a + j.amt, 0), owes = K.owed + undated, all = K.got + owes;
   /** A press picks the money of a card, the next one lets go of it. */
   const pick = (s: Exclude<Show, ''>, word: string) => ({ on: show === s, word, go: () => onShow(show === s ? '' : s) });
   const link = (text: string, sum: number, go: () => void, on?: boolean) => <button type="button" className="lnk" aria-pressed={on} onClick={go}>{text} <b>{m0(sum)}</b></button>;
   const paid = (text: string, sum: number, f: 'all' | 'owed') => (sum ? link(text, sum, () => onOut(f)) : `${text} 0`);
-  const near = K.late > 0 || K.dueMonthN > 0;
-  const mayPlan = (l: CashLine) => l.kind !== 'got' && e.canDeal('edit.pay', l.deal);
-  const tile = (cls: string, sum: number, name: string, tip: string, go: (() => void) | null) => {
-    const said = <><b>{m0(sum)}</b> <span>{name}</span></>;
-    return go ? <button type="button" className={'cfk-tile' + cls} title={tip} onClick={go}>{said}</button> : <div className={'cfk-tile' + cls} title={tip}>{said}</div>;
+  const near = K.late > 0 || K.dueMonthN > 0, gotIn = K.got > 0 && pick('got', 'ดูเฉพาะรายการที่รับแล้ว');
+  const mayPlan = (l: CashLine) => e.canDeal('edit.pay', l.deal);
+  /** A job without a date: it opens the job, at its plan where this account may set one. */
+  const row = ({ line, amt }: { line: CashLine; amt: number }) => {
+    const may = mayPlan(line), full = payerName(line), said = <><span>{payerName(line, shortName)}</span> <b>{m0(amt)}</b></>;
+    return (
+      <div key={line.deal.id} role="listitem">
+        {e.can('view.sales') ? <button type="button" className="cfk-u" title={`${full} | ${may ? 'กำหนดวันรับ' : 'เปิดรายละเอียด'}`} onClick={() => set({ deal: line.deal.id, ...(may ? { dpPlan: 'edit' as const } : {}) })}>{said}</button> : <div className="cfk-u" title={full}>{said}</div>}
+      </div>
+    );
   };
-  /** A job's: it opens the job, at its plan where this account may set one. */
-  const jobTile = (cls: string, { line, amt }: { line: CashLine; amt: number }) => {
-    const plan = mayPlan(line), full = payerName(line), name = payerName(line, shortName);
-    if (!e.can('view.sales')) return tile(cls, amt, name, full, null);
-    return tile(cls, amt, name, `${full} | ${plan ? 'กำหนดวันรับ' : 'เปิดรายละเอียด'}`, () => set({ deal: line.deal.id, ...(plan ? { dpPlan: 'edit' as const } : {}) }));
-  };
-  const undatedList = () => onShow('undated');
   const left = X && netOf(X.got, X.paid).pct;
   return (
     <section className={'cfk' + (X ? '' : ' three')} aria-label={`เงินของปี ${year}`}>
       <div className="cfk-g">
-      <div className={'cfk-c big' + (K.total > 0 ? '' : ' none')}>
+      <div className={'cfk-c big' + (all <= 0 ? ' none' : wave.length ? '' : ' flat') + (gotIn && gotIn.on ? ' on' : '')}>
+        <Hit press={gotIn} says={`เงินเข้าปี ${year} ${got}`} />
         <div className="cfk-w">
-          <span className="cfk-l">เงินเข้าทั้งปี {year}</span>
+          <span className="cfk-l">เงินเข้าปี {year}</span>
           <span className="cfk-i" aria-hidden="true"><Icon name="baht" /></span>
-          <span className="cfk-r"><span className="cfk-v" style={{ '--em': +figEm(total).toFixed(2) } as CSSProperties}>{total} <small>บาท</small></span></span>
-          <span className="cfk-s">
-            <Bits>
-              {K.n > 0 && K.ownN === 0 ? `มาจากงานปี ${from.join(' และ ')} ทั้งหมด` : ''}
-              {!K.n ? 'ยังไม่มีงวดเงินในปีนี้' : K.ownN === 0 ? `${fmtN(K.n)} งวด` : `ทั้งหมด ${fmtN(K.n)} งวด`}
-            </Bits>
-          </span>
+          <span className="cfk-r"><span className="cfk-v" style={{ '--em': +figEm(got).toFixed(2) } as CSSProperties}>{got} <small>บาท</small></span></span>
+          <span className="cfk-s">{K.gotN ? <Bits>{`${fmtN(K.gotN)} รายการ`}{`บัญชีตรวจแล้ว ${fmtN(checked)}`}</Bits> : 'ยังไม่มีเงินเข้าในปีนี้'}</span>
         </div>
-        {K.total > 0 && (
-          <>
-            <Soft cls="cfk-wave" sums={Y.months.map(cashTotal)} light={['#fff', 0.3]} stops={[['#fff', 0.25], ['#fff', 0.8], ['#fff', 1]]}>
-              {(p) => now >= 0 && <i className="cfk-now" style={p(now)} />}
-            </Soft>
-            <div className="cfk-p">
-              <span>รับแล้ว <b>{gotShare(K.got, K.total)}%</b></span> <span>ค้างรับ <b>{m0(K.owed)}</b></span>
-              <i className="cfk-line" aria-hidden="true"><i style={{ width: at(K.got, K.total) }} /></i>
-            </div>
-          </>
-        )}
-      </div>
-      <Small icon="download" label="รับแล้ว" value={m0(K.got)} zero={!K.got} press={K.got > 0 && pick('got', 'ดูเฉพาะรายการที่รับแล้ว')}
-        sub={K.gotN ? <Bits>{`${fmtN(K.gotN)} รายการ`}{`บัญชีตรวจแล้ว ${fmtN(checked)}`}</Bits> : 'ยังไม่มีเงินเข้าในปีนี้'}>
-        {K.got > 0 && (
-          <Soft cls="cfk-run" sums={run} of={12} light={['#4B79E6', 0.3]} stops={[['#A9C1F6', 1], ['#1F5BD8', 1]]}>
-            {(p) => run.map((_, i) => <i key={i} className="cfk-dot" style={p(i)} />)}
+        {wave.length > 0 && (
+          <Soft cls="cfk-wave" sums={wave} of={12} light={['#fff', 0.3]} stops={[['#fff', 0.45], ['#fff', 0.9], ['#fff', 1]]}>
+            {(p) => now >= 0 && <i className="cfk-now" style={p(now)} />}
           </Soft>
         )}
-      </Small>
-      <Small cls=" owed" icon="alert" label="ค้างรับในปีนี้" value={m0(K.owed)} zero={!K.owed} press={K.owed > 0 && pick('owed', 'ดูเฉพาะงวดที่ยังไม่ได้รับ')}
-        sub={
-          <Bits>
-            {K.late > 0 && <span className="t-bad">{link('เลยกำหนด', K.late, () => onShow(show === 'late' ? '' : 'late'), show === 'late')}</span>}
-            {out.before > 0 && <span className="t-bad">{link(`ปี ${out.years.length > 1 ? out.years[0] + '-' : ''}${out.years.at(-1)} ยังค้าง`, out.before, () => goYear(out.years.at(-1)!))}</span>}
-            {K.dueMonthN > 0 && `ถึงกำหนดเดือนนี้ ${m0(K.dueMonth)}`}
-            {!K.owed && 'ไม่มียอดค้างในปีนี้'}
-            {out.after > 0 && `ปีถัดไปอีก ${m0(out.after)}`}
-            {K.owedN > 0 && !near && `${fmtN(K.owedN)} งวด`}
-            {K.owedN > 0 && !near && `${K.owedN > 1 ? 'งวดแรก' : 'ครบกำหนด'} ${dayTh(K.firstDue)}`}
-          </Bits>
-        }>
-        {bars.length > 0 && <Bars bars={bars} />}
-      </Small>
-      <Small cls={' und' + (show === 'undated' ? ' on' : '')} icon="plan" label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} zero={!K.undated}
-        aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={undatedList}>{Y.undated.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
-        sub={jobs.length ? <Bits>{`${fmtN(jobs.length)} งาน`}{'ไม่อยู่ในยอดปี'}</Bits> : own ? `งานปี ${year} มีวันรับครบแล้ว` : `ยังไม่มีงานของปี ${year}`}>
-        {jobs.length > 0 && (
-          <div className="cfk-tiles">
-            {jobTile(' on', jobs[0])}
-            {jobs.length === 2 && jobTile('', jobs[1])}
-            {jobs.length > 2 && tile('', jobs.slice(1).reduce((a, j) => a + j.amt, 0), `อีก ${fmtN(jobs.length - 1)} งาน`, 'ดูรายการที่ยังไม่กำหนดวันรับ', undatedList)}
+        {all > 0 && (
+          <div className="cfk-p">
+            <span>รับแล้ว <b>{gotShare(K.got, all)}%</b></span> <span>ค้างรับ <b>{m0(owes)}</b></span>
+            <i className="cfk-line" aria-hidden="true"><i style={{ width: at(K.got, all) }} /></i>
           </div>
         )}
+      </div>
+      <Small cls=" plan" icon="plan" label={`แผนรับเงินปี ${year}`} value={m0(K.owed)} zero={!K.owed} press={K.owed > 0 && pick('owed', 'ดูเฉพาะงวดที่ยังไม่ได้รับ')}
+        sub={
+          <>
+            <Bits>
+              {K.owedN > 0 && `ยังไม่ได้รับ ${fmtN(K.owedN)} งวด`}
+              {K.late > 0 && <span className="t-bad">{link('เลยกำหนด', K.late, () => onShow(show === 'late' ? '' : 'late'), show === 'late')}</span>}
+              {K.dueMonthN > 0 && `ถึงกำหนดเดือนนี้ ${m0(K.dueMonth)}`}
+              {K.owedN > 0 && !near && `${K.owedN > 1 ? 'งวดแรก' : 'ครบกำหนด'} ${dayTh(K.firstDue)}`}
+              {!K.owed && 'ไม่มีงวดที่รอรับในปีนี้'}
+            </Bits>
+            {others.length > 0 && (
+              <Bits>
+                {past.length > 0 && link(`ปี ${past.length > 1 ? past[0].year + '-' : ''}${past.at(-1)!.year} ค้างรับ`, sumOf(past), () => goYear(past.at(-1)!.year))}
+                {next.length > 0 && `ปีถัดไปอีก ${m0(sumOf(next))}`}
+              </Bits>
+            )}
+          </>
+        }>
+        {plan.length > 0 && <Plan months={plan} />}
+      </Small>
+      <Small cls={' und' + (show === 'undated' ? ' on' : '')} icon="alert" label="ยังไม่กำหนดวันรับ" value={m0(undated)} zero={!undated}
+        aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={onUndated}>{need.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
+        sub={
+          <Bits>
+            {jobs.length > 0 && `${fmtN(jobs.length)} งาน`}
+            {jobs.length > 0 && 'ยังไม่อยู่ในแผนรับเงิน'}
+            {came > 0 && link('รับแล้วแต่ไม่มีวันที่', came, () => onShow(show === 'undated' ? '' : 'undated'), show === 'undated')}
+            {!jobs.length && !came && (own ? `งานปี ${year} มีวันรับครบแล้ว` : `ยังไม่มีงานของปี ${year}`)}
+          </Bits>
+        }>
+        {jobs.length > 0 && <Scroller key={year} cls="cfk-us" role="list" aria-label="งานที่ยังไม่กำหนดวันรับ">{jobs.map(row)}</Scroller>}
       </Small>
       {X && (
         <Small cls=" net" icon="wallet" label="คงเหลือสุทธิ" value={m0(X.net)} zero={!X.net} sub={<Bits>{<>เงินออก {paid('จ่ายแล้ว', X.paid, 'all')}</>}{paid('ค้างจ่าย', X.unpaid, 'owed')}</Bits>}>

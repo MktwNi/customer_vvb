@@ -405,6 +405,7 @@ describe('the Excel file', () => {
     expect(items.rows[0].slice(0, 7)).toEqual(['ต.ค. 2569', 'พฤกษา โฮลดิ้ง', '', 'ไม่มีแผน', 180000, 'พิมพ์เอง', { date: '2026-10-05' }]);
     expect(items.rows[0].slice(12)).toEqual(['ส่งกลับแก้ไข', 'ฝน', { date: '2026-10-12' }, 'ยอดไม่ตรง', '']);
     expect(items.head.at(-1)).toBe('บริการ');
+    expect(sum.head.slice(0, 5)).toEqual(['เดือน', 'เข้าแล้ว (บาท)', 'รอรับ (บาท)', 'เลยกำหนด (บาท)', 'รวมถ้ารับครบ (บาท)']);
     expect(sum.rows).toEqual([['ตุลาคม 2569', 305000, 156000, 80250, 541250, 2, 1, 125000, 0, 1, 0, 'ยังไม่ปิด', '', null]]);
     const bytes = await xlsxBytes([items, sum]);
     const z = await JSZip.loadAsync(bytes);

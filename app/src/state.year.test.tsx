@@ -24,15 +24,19 @@ beforeEach(() => {
 });
 
 describe('another year', () => {
-  it('lets go of the month ค้างรับรายลูกค้า was on, and of what has no due date yet', () => {
-    for (const m of ['2027-01', '-']) {
-      set({ slOwedM: m });
-      expect(ui().slOwedM).toBe(m);
-      set({ slYear: '2572' });
-      expect([ui().slYear, ui().slOwedM], m).toEqual(['2572', '']);
-      set({ slYear: '2570' });
-      expect(ui().slOwedM, m).toBe('');
-    }
+  it('lets go of the month ค้างรับรายลูกค้า was on, of its tab and of the job open in it', () => {
+    set({ slOwedM: '2027-01', slOwedTab: 'late', slOwedJob: 'x' });
+    expect([ui().slOwedM, ui().slOwedTab, ui().slOwedJob]).toEqual(['2027-01', 'late', 'x']);
+    set({ slYear: '2572' });
+    expect([ui().slYear, ui().slOwedM, ui().slOwedTab, ui().slOwedJob]).toEqual(['2572', '', '', '']);
+    set({ slYear: '2570' });
+    expect([ui().slOwedM, ui().slOwedTab, ui().slOwedJob]).toEqual(['', '', '']);
+  });
+  it('unless the change picks one itself', () => {
+    set({ slYear: '2572', slOwedTab: 'undated', slOwedJob: 'y' });
+    expect([ui().slOwedTab, ui().slOwedJob]).toEqual(['undated', 'y']);
+    set({ slYear: '2572', deal: 'x' });
+    expect([ui().slOwedTab, ui().slOwedJob]).toEqual(['undated', 'y']);
   });
   it('with the month of the chart and of ตรวจรับเงิน, unless the change picks one itself', () => {
     set({ slOwedM: '2027-01', slCashPick: 2, slChkM: 0 });

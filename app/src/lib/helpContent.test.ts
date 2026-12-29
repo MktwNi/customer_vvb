@@ -71,24 +71,49 @@ describe('help search', () => {
     // "เดี่ยวต้องมีการตั้งแผนชำระ ดังนั้นเพิ่ม filter เลือกเดือนให้หน่อย" (owner, 29 Dec 2569)
     for (const q of ['เดือนที่ครบกำหนด', 'ค้างรับเดือนไหน', 'ค้างรับรายเดือน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
     expect(ids(searchHelp('เดือนที่ครบกำหนด').faq)).toEqual(['who-owes']);
-    // a month picked cuts ค้างรับ alone; and a pick left on is why a job is not in the table
+    // a month picked cuts the list alone; and a month or a tab left on is why a job is not in it
     const step = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps.find((x) => x.startsWith('ดูค้างรับทีละเดือน'))!;
-    expect(step).toContain('ยอดทั้งหมดกับรับแล้วยังเป็นของทั้งงาน');
+    expect(step).toContain('ส่วนรายละเอียดยังเป็นของทั้งงาน');
     expect(step).toContain('เลือก “ทั้งปี” เพื่อกลับไปดูทั้งหมด');
-    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูปีที่เลือกไว้ ดูว่าปุ่มเดือนเป็น “ทั้งปี”');
+    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูปีที่เลือกไว้ ดูว่าปุ่มเดือนเป็น “ทั้งปี” และแท็บเป็น “ทั้งหมด”');
   });
 
-  it('says that the table of who still owes is of the year picked, and where the money of the other years is', () => {
+  it('says that who still owes is of the year picked, and where the money of the other years is', () => {
     // "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570" (owner, 29 Dec 2569)
     const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, faq = HELP_FAQ.find((f) => f.id === 'who-owes')!.a;
     // (and why a job of another year is in it)
-    expect(steps.find((x) => x.startsWith('ตาราง “ค้างรับรายลูกค้า” เปลี่ยนตามปีที่เลือก'))).toContain('งานของปีอื่นที่มีงวดในปีนั้นมีคำว่า “งานปี 2569” ใต้ชื่อลูกค้า');
-    const news = (title: string) => WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === title)!.text, table = news('ตารางค้างรับรายลูกค้า');
-    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/ปีอื่นที่ยังค้างรับ/);
-    for (const said of [steps.join(' '), faq, table, news('เลือกเดือนในตารางค้างรับ')]) expect(said).not.toMatch(/รวมทุกปี|“ทุกเดือน”/);
-    // the day it shows is the last one money came in, not each of them
-    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/รับล่าสุด/);
-    for (const q of ['ปีอื่นที่ยังค้างรับ', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
+    expect(steps.find((x) => x.startsWith('“ค้างรับรายลูกค้า” เปลี่ยนตามปีที่เลือก'))).toContain('งานของปีอื่นที่มีงวดในปีนั้นมีคำว่า “งานปี 2569”');
+    const news = (title: string) => WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === title)!.text, panel = news('ค้างรับรายลูกค้า');
+    for (const said of [steps.join(' '), faq, panel]) expect(said).toMatch(/ปีอื่นอีก/);
+    for (const said of [steps.join(' '), faq, panel, news('เลือกเดือนที่ครบกำหนดได้')]) expect(said).not.toMatch(/รวมทุกปี|“ทุกเดือน”|ตาราง “?ค้างรับรายลูกค้า/);
+    // a job’s own part: every installment of it, each with its day
+    for (const said of [steps.join(' '), faq, panel]) expect(said).toMatch(/ทุกงวดของงาน/);
+    for (const q of ['ปีอื่นที่ยังค้างรับ', 'ปีอื่นอีก', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
+  });
+  it('says where the card ยังไม่กำหนดวันรับ leads, and what else is on it', () => {
+    const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, card = steps.find((x) => x.startsWith('การ์ด “ยังไม่กำหนดวันรับ”'))!;
+    expect(card).toContain('กด “กำหนดวันรับ” เพื่อดูทุกงานที่ยังไม่มีวันใน “ค้างรับรายลูกค้า”');
+    expect(card).toContain('เลื่อนดูในการ์ดได้เลย');
+    expect(card).toContain('รับแล้วแต่ไม่มีวันที่');
+  });
+  it('claims nothing of VAT for the money in: the sums are as typed, most after tax withheld (owner, 29 Dec 2569)', () => {
+    const say = (id: string) => ((t) => [...t.steps, ...(t.tips || [])].join(' '))(HELP_TOPICS.find((t) => t.id === id)!);
+    expect(say('sales-cashflow')).not.toMatch(/VAT/);
+    // the bills are with it
+    for (const id of ['exp-cashflow', 'sales-expense-left']) for (const m of say(id).matchAll(/([^ ]*) ?\(?(?:ยอดตามเอกสาร )?\(?รวม VAT/g)) expect(m[1], id).toMatch(/บิล/);
+  });
+  it('tells money that has come in from money that is only planned, in the words of the page', () => {
+    // "มันไม่ควรเป็นเงินเข้ามั้ยอ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ" (owner, 29 Dec 2569)
+    const t = HELP_TOPICS.find((x) => x.id === 'sales-cashflow')!, all = [t.summary, ...t.steps, ...t.tips].join(' ');
+    expect(t.steps.find((x) => x.startsWith('การ์ดใหญ่ “เงินเข้าปี …”'))).toMatch(/นับเฉพาะเงินที่รับแล้ว.*การ์ด “แผนรับเงินปี …” คือเงินที่ยังไม่ได้รับ/);
+    // one sum wherever the page says ค้างรับ ("ทำไมยอดค้างรับไม่เท่ากันอ่ะครับ")
+    expect(t.tips.find((x) => x.startsWith('“ค้างรับ”'))).toContain('แผนรับเงิน บวกเงินที่ยังไม่กำหนดวันรับ');
+    const cash = WHATS_NEW.find((r) => r.id === '2026-12-29')!.items.filter((i) => i.area === 'Cashflow').map((i) => i.title + ' ' + i.text).join(' ');
+    expect(cash).toMatch(/เงินเข้า.*นับเฉพาะเงินที่รับแล้ว.*แผนรับเงิน/);
+    // the cards and the drawings that went away
+    const out = HELP_TOPICS.find((x) => x.id === 'exp-cashflow')!;
+    for (const said of [all, cash, [out.summary, ...out.steps, ...out.tips].join(' ')]) expect(said).not.toMatch(/เงินเข้าทั้งปี|ค้างรับในปีนี้|แท่ง|ยอดรวมของแต่ละเดือน|สะสม/);
+    for (const q of ['แผนรับเงิน', 'เงินที่ยังไม่ได้รับ', 'ค้างรับไม่เท่ากัน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 
   it('finds the statuses by the words people use for them, and none of the words that went away', () => {
