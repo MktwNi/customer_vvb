@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ACTIVE_MAX, allJobs, type BizActive, type BizCount, type BizGroup, type BizLineKey, type BizOverview } from '../lib/bizOverview';
 import { NONE } from '../lib/sales';
 import { callWord, shortName } from '../lib/salesUi';
@@ -7,6 +7,7 @@ import type { CashCard } from '../lib/cashUi';
 import type { ExecWeek } from '../lib/execSummary';
 import { dmTh, fmtN, isoTh } from '../lib/format';
 import { VVB_URL } from '../components/Systems';
+import { Bits } from '../components/Bits';
 import { Icon, type IconName } from '../components/icons';
 import { Kpi, PageHead, SectionHead } from '../components/ui';
 import { BizBoxes, baht, type BizFace } from './BizBoxes';
@@ -55,9 +56,9 @@ function Row({ name, title, onOpen, end, bad, sub, bar }: { name: string; title?
 }
 /** A key figure's word, with its small line drawing as the Dashboard had them. */
 const Word = ({ icon, children }: { icon: IconName; children: ReactNode }) => <span className="bz-word"><Icon name={icon} size={16} />{children}</span>;
-/** Phrases read joined with " | ": in a phone's narrow card a short one goes to the next line whole, a long one may break, and
- *  a number stays with the word before it. */
-const Phrases = ({ t }: { t: string }) => <span>{t.replace(/ (?=\d)/g, '\u00a0').split(' | ').map((x, i, l) => <Fragment key={x}><span className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>{i < l.length - 1 && '\u00a0| '}</Fragment>)}</span>;
+/** Phrases read joined with " | ": in a phone's narrow card a short one goes to the next line whole, a long one may break,
+ *  and no bar is left at a line's end (components/Bits.tsx). */
+const Phrases = ({ t }: { t: string }) => <Bits>{t.replace(/ (?=\d)/g, '\u00a0').split(' | ').map((x) => <span key={x} className={x.length < 19 ? 'bz-ph' : undefined}>{x}</span>)}</Bits>;
 const Rest = ({ n, unit }: { n: number; unit: string }) => (n > 0 ? <span className="t-sec">และอีก {fmtN(n)} {unit}</span> : null);
 
 /** An appointment still to come, as the page lists it. */
@@ -128,7 +129,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
           foot={X.due > 0 || o.lateProjects > 0
             ? <>
               <Phrases t={`ไม่ได้ติดต่อเกิน 14\u00a0วัน ${fmtN(X.overdue - X.due)}\u00a0งาน`} />
-              {X.due > 0 && <Phrases t={`${ST_WORD.wait} ถึงวันติดต่อ ${fmtN(X.due)}\u00a0งาน`} />}
+              {X.due > 0 && <Phrases t={`ถึงวันติดต่อ ${fmtN(X.due)}\u00a0งาน`} />}
               {o.lateProjects > 0 && <Phrases t={`โครงการเลยกำหนด ${fmtN(o.lateProjects)}\u00a0งาน`} />}
             </>
             : <Phrases t={'ไม่ได้ติดต่อเกิน 14\u00a0วัน'} />} />

@@ -504,6 +504,10 @@ button.kpi{cursor:pointer}
 .bz-word svg{flex:none;color:var(--brand)}
 .bz-win{color:var(--link)}
 /* a short phrase of a grey line goes to the next line whole */
+/* (the bars of a card's small lines stand closer than a row's: two short phrases fit a phone's half of the screen) */
+.kpi-f>.bits{margin-left:-11px;clip-path:inset(-6px -6px -6px 7px)}
+.kpi-f>.bits>span{padding-left:11px}
+.kpi-f>.bits>span>i{left:4px}
 .bz-ph{white-space:nowrap}
 /* the boxes of the Dashboard (tabs/BizBoxes.tsx): one row of equal boxes, three when one has nothing to say (no money: no
    ring; another year: no contacts). The first is the blue one, with the shell's soft circles (.hero) */
@@ -553,6 +557,7 @@ button.kpi{cursor:pointer}
 .bz-split .wait{background:#C9D7F8}
 /* its words in two columns: the jobs that ended, then those without a result yet */
 .bz-split ul{display:grid;grid-auto-flow:column;grid-template:repeat(2,auto)/auto auto;justify-content:space-between;gap:4px 8px;margin:0;padding:0;list-style:none;font-size:var(--fs-sec);color:var(--ink-2)}
+.bz-split li{white-space:nowrap}
 .bz-split li b{font-weight:500;color:var(--ink)}
 .bz-split li i{margin-right:6px}
 .bz-split li .won{background:var(--bar)}
@@ -643,14 +648,17 @@ button.kpi{cursor:pointer}
   .bz-fc .bz-key dd{padding-left:18px;font-size:var(--fs-section)}
   .bz-res{display:grid;grid-template:auto auto 1fr/minmax(0,1fr) minmax(0,1.4fr);gap:14px 28px}
   .bz-res>.bz-wins{grid-area:1/2/-1/3;margin:0;padding:4px 0 0;border:0}
-  .bz-res .bz-split ul{display:grid;gap:8px}
+  .bz-res .bz-split ul{grid-auto-flow:row;grid-template:none;gap:6px}
 }
 @container bz (min-width:560px) and (max-width:1099px){
   .bz-box:last-child:nth-child(odd){grid-column:1/-1;display:grid;grid-template:auto auto 1fr/repeat(2,minmax(0,1fr));gap:14px 32px}
   .bz-box:last-child:nth-child(odd)>:is(h3,.bz-split){grid-column:1}
   .bz-box:last-child:nth-child(odd)>.bz-wins{grid-area:1/2/-1/3;margin:0;padding:4px 0 0;border:0}
-  .bz-box:last-child:nth-child(odd) .bz-split ul{display:flex}
+  .bz-box:last-child:nth-child(odd) .bz-split ul{display:flex;flex-wrap:wrap}
 }
+/* a line's five figures in two rows where its card is narrow: three cards side by side, or half a small one */
+@container bz (min-width:820px) and (max-width:1099px){.bz-lines:not(.n4) .bz-figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@container bz (min-width:560px) and (max-width:640px){.bz-figs{grid-template-columns:repeat(3,minmax(0,1fr))}}
 /* no room for three cards: one under another, each with its figures on the left and its lists on the right */
 @container bz (max-width:819px){
   .bz-lines,.bz-lines.n4,.bz-lines.nm,.bz-lines.nm.n4,.bz-lines.bz-sales{grid-template-columns:minmax(0,1fr);grid-template-rows:none}

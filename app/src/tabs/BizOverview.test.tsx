@@ -187,7 +187,7 @@ describe('one set of figures', () => {
     expect(w).not.toContain('ถึงวันติดต่อ');
     const due = wait(TODAY);
     expect(kpi(due, 'ค้างติดตาม')).toBe('2งาน');
-    expect(words(due)).toContain('ไม่ได้ติดต่อเกิน 14 วัน 1 งาน Waiting ถึงวันติดต่อ 1 งาน');
+    expect(words(due)).toContain('ไม่ได้ติดต่อเกิน 14 วัน 1 งาน ถึงวันติดต่อ 1 งาน');
     expect(sec(due, 'bz-f-h')).toContain('Company A ถึงวันติดต่อ');
   });
 
@@ -319,8 +319,8 @@ describe('with a filter', () => {
     expect(words(page())).toContain('ทำงานให้แล้ว 3 บริษัท ได้งานและปิดงานแล้ว');
     const h = page({ worked: { n: 1, sub: workCardSub(4, true) } });
     expect(words(h)).toContain('ทำงานให้แล้ว 1 บริษัท ได้งานและปิดในไตรมาส 4 | ไม่นับซ้ำ');
-    // on a phone the line breaks between words, never inside "ไตรมาส 4" or "ไม่นับซ้ำ"
-    expect(h).toContain('ปิดในไตรมาส\u00a04</span>\u00a0| <span class="bz-ph">ไม่นับซ้ำ</span>');
+    // on a phone the line breaks between words, never inside "ไตรมาส 4" or "ไม่นับซ้ำ", and leaves no bar behind
+    expect(h).toContain('ปิดในไตรมาส\u00a04</span></span><span><i aria-hidden="true">|</i><span class="bz-ph">ไม่นับซ้ำ</span>');
   });
 });
 
