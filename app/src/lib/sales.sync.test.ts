@@ -316,7 +316,7 @@ describe('Sales Tracker: concurrent edits between browsers', () => {
     await A.teamSync();
     expect(Object.values(A.sales.deals).filter((d) => d.year === '2563').length).toBe(300);
     // and the import can be undone, after which the same file imports again
-    expect(C2.undoImport(r.batch)).toBe(300);
+    expect(C2.undoImport(r.batch)?.deals).toBe(300);
     await C2.teamSync();
     await A.teamSync();
     expect(Object.values(A.sales.deals).filter((d) => d.year === '2563').length).toBe(0);
