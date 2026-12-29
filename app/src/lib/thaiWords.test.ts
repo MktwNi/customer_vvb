@@ -37,6 +37,26 @@ describe('the words of a Thai text', () => {
   it('leaves a text without Thai letters to the browser', () => {
     for (const t of ['', 'QT-2569-0012', 'CFO scope 1-3', '฿1,000']) expect(thaiWords(t)).toBeNull();
   });
+  describe('in a browser that gives a word written as its first letters in pieces', () => {
+    afterEach(() => void (vi.unstubAllGlobals(), vi.resetModules()));
+    /** (as Chromium's: it parts "ธ.ค." at each full stop; Node's own keeps it whole) */
+    const pieces = (t: string) => t.match(/\(|\)|\.|\s+|[^\s().]+/g)!;
+    const cutIn = async (t: string) => {
+      let at = 0;
+      const segments = pieces(t).map((segment) => ({ segment, index: (at += segment.length) - segment.length, isWordLike: /[ก-๙a-z\d]/i.test(segment) }));
+      vi.stubGlobal('Intl', { ...Intl, Segmenter: class { segment = () => segments; } });
+      vi.resetModules();
+      return (await import('./thaiWords')).thaiWords(t)!;
+    };
+    it('keeps it whole, with its bracket and its last full stop', async () => {
+      expect(await cutIn('ข้อมูล (ม.ค. ถึง ธ.ค. 69)')).toEqual(['ข้อมูล', ' ', '(ม.ค.', ' ', 'ถึง', ' ', 'ธ.ค.', ' ', '69)']);
+      expect(await cutIn('ตาม พ.ร.บ. ใหม่')).toEqual(['ตาม', ' ', 'พ.ร.บ.', ' ', 'ใหม่']);
+    });
+    it('and no more than it: a sentence that ends, and what comes after it, stay two', async () => {
+      expect(await cutIn('ส่งแล้ว. รอผล')).toEqual(['ส่งแล้ว.', ' ', 'รอผล']);
+      expect((await cutIn('อบก. พิจารณา')).join('/')).toBe('อบก./ /พิจารณา');
+    });
+  });
   describe('in a browser that cannot tell words apart', () => {
     afterEach(() => void (vi.unstubAllGlobals(), vi.resetModules()));
     it('leaves the text as it is', async () => {
