@@ -30,7 +30,7 @@ import { StatusHead, StatusMark } from './StatusPick';
 import { StWord } from './StIcon';
 import { QT_WORD, checkedLine, waitShort, type QtStatus } from '../lib/notify';
 import { useSalesActs } from './SalesToast';
-import { LensMoney } from '../tabs/SalesCash';
+import { LensCells, LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
 import { DealSvcRow } from './DealSvc';
 import { Bits, SubBits } from './Bits';
@@ -592,11 +592,12 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
 
 /**
  * A joint quotation on a phone (screen 15): one entry of its section: the quotation, its status's mark at the
- * corner, the Forecast counted once (as the view counts it: `attr`, lib/joint bandPart), its quotation's check
- * (else how far it is), and its companies (a tap opens that company's row, where its steps are recorded); "รายละเอียด" opens the joint
- * quotation. The members are not repeated as cards of their own.
+ * corner, the Forecast counted once (as the view counts it: `attr`, lib/joint bandPart; in the lens "เงินเข้าตามปี",
+ * `cash`, what of it falls in the year), its quotation's check (else how far it is), and its companies (a tap opens
+ * that company's row, where its steps are recorded); "รายละเอียด" opens the joint quotation. The members are not
+ * repeated as cards of their own.
  */
-export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>; attr?: boolean; onOpen: (id: string) => void }) {
+export function JointCard({ b, cash, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>; cash: CashLens | null; attr?: boolean; onOpen: (id: string) => void }) {
   const { engine: e } = useApp();
   const S = e.sales, g = b.g, h = g.head, today = todayISO(), money = e.can('view.money');
   const m = dealMoney(S, h), sent = sentDay(S, g), jh = jointHead(S, g);
@@ -614,7 +615,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
         <div className="sl-mc-st"><StatusMark d={h} ro={!e.canDeal('edit.deal', h)} sv={sv} look="card" /></div>
       </div>
       <div className="jm-money">
-        {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
+        {!money ? null : cash ? <LensCells L={cash} d={h} won={dealResult(S, h) === 'YES'} /> : <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
         {ck ? <div className="sl-mc-m"><span>ใบเสนอราคา</span><b>{QT_WORD[ck.st]}</b><small>{ck.meta}</small></div> : sv.sub && <div className="sl-mc-m"><span>ความคืบหน้า</span><b>{sv.sub}</b></div>}
       </div>
       <div className="jm-list">

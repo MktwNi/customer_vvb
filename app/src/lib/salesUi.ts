@@ -206,9 +206,10 @@ function fieldsOf(S: SalesState, F: SalesFilter, ctx: FieldsCtx): FField[] {
 // ------------------------------------------------------------------ the tracker's words (tracker spec §5, payment plan spec §3)
 
 /** The name people say: "บริษัท ไทยรุ่งเรืองอุตสาหกรรม จำกัด (มหาชน)" → "ไทยรุ่งเรืองอุตสาหกรรม" (บริษัท / บจก. / บมจ. /
- *  หจก. / ห้างหุ้นส่วนจำกัด|สามัญ at the start, จำกัด / (มหาชน) at the end). Never empty: "บริษัท จำกัด" stays as it is. */
+ *  หจก. / ห้างหุ้นส่วนจำกัด|สามัญ at the start, จำกัด / (มหาชน) at the end); a space typed inside a bracket goes, or a line of the
+ *  name would end in "(". Never empty: "บริษัท จำกัด" stays as it is. */
 export function shortName(client: string) {
-  const s = client.replace(/^(บริษัท|บจก\.|บมจ\.|หจก\.|ห้างหุ้นส่วน(จำกัด|สามัญ)?)\s*/, '').replace(/\s*(จำกัด\s*\(มหาชน\)|\(มหาชน\)|จำกัด)\s*$/, '').trim();
+  const s = client.replace(/^(บริษัท|บจก\.|บมจ\.|หจก\.|ห้างหุ้นส่วน(จำกัด|สามัญ)?)\s*/, '').replace(/\s*(จำกัด\s*\(มหาชน\)|\(มหาชน\)|จำกัด)\s*$/, '').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').trim();
   return s || client;
 }
 /** A job's short name with its services, where two jobs of one company must be told apart (toasts, the bell,

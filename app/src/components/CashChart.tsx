@@ -1,7 +1,7 @@
-import { useId, useState, type CSSProperties } from 'react';
+import { useEffect, useId, useState, type CSSProperties } from 'react';
 import { netOf } from '../lib/expenseMoney';
 import { TH_M } from '../lib/format';
-import { cashTotal, fmtMoney, type CashSum } from '../lib/sales';
+import { cashTotal, fmtMoney, wholeBaht as baht, type CashSum } from '../lib/sales';
 import { MONTHS_TH, Q_TH, compactBaht, nowSlot } from '../lib/cashUi';
 import { softWave } from '../lib/softLine';
 
@@ -20,13 +20,13 @@ const outParts = (o: OutSum): Part[] => [
   { cls: 'xpaid', label: 'เงินออก จ่ายแล้ว', v: o.paid },
   { cls: 'xdue', label: 'ค้างจ่าย', v: o.unpaid },
 ];
-const NO_OUT: OutSum = { paid: 0, unpaid: 0 };
+const NO_IN: CashSum = { got: 0, late: 0, wait: 0, n: 0 }, NO_OUT: OutSum = { paid: 0, unpaid: 0 };
 const outTotal = (o: OutSum) => o.paid + o.unpaid;
 /** Money with a day it is due that has not come in: a plan, never money in. */
 const planOf = (c: CashSum) => c.late + c.wait;
-const some = (ps: Part[]) => ps.filter((p) => p.v);
-/** The one kind a slot's dot shows, what still needs an eye first: late, then to come, then received ('' no money). */
-const kindOf = (ps: Part[]) => (['late', 'wait', 'xdue'].find((k) => some(ps).some((p) => p.cls === k)) ?? some(ps)[0]?.cls ?? '');
+const withMoney = (ps: Part[]) => ps.filter((p) => p.v);
+/** The one kind the dot of a slot's parts shows, what still needs an eye first: late, then to come, then received ('' no money). */
+const kindOf = (ps: Part[]) => (['late', 'wait', 'xdue'].find((k) => ps.some((p) => p.cls === k)) ?? ps[0]?.cls ?? '');
 
 /** What the chart is called, by the money the year has: one with only a plan is not called money in. */
 export function chartTitle(data: CashSum[], out: OutSum[] | null | undefined, mode: 'm' | 'q'): string {
@@ -35,43 +35,46 @@ export function chartTitle(data: CashSum[], out: OutSum[] | null | undefined, mo
   return said + (mode === 'm' ? 'รายเดือน' : 'รายไตรมาส');
 }
 
-/** The legend: the lines and the dots the year has, and no other. The colour is never the only cue: what is late or still to
- *  come is said under the month too, and every month's button says it all. */
+/** What a slot's money comes to once the plan is in too. */
+const IF_ALL = 'รวมถ้ารับครบ';
+/** The legend: the lines and the dots the year has, and no other. The pale line is the plan's own while nothing is in, and over
+ *  money that is what both come to. The colour is never the only cue: what is late or still to come is said under the month
+ *  too, and every month's button says it all. */
 export function CashKey({ data, out }: { data: CashSum[]; out?: OutSum[] | null }) {
-  const all = [...data.flatMap(inParts), ...(out || []).flatMap(outParts)], some = (cls: string) => all.some((p) => p.cls === cls && p.v);
-  const has = [
-    { cls: 'cf-sl', label: 'รับแล้ว', on: some('got') },
-    { cls: 'cf-sl plan', label: 'แผนรับเงิน', on: some('late') || some('wait') },
-    ...[...inParts(data[0]).slice(1), ...outParts(NO_OUT)].map((p) => ({ cls: 'cf-sw ' + p.cls, label: p.label, on: some(p.cls) })),
+  const has = new Set(withMoney([...data.flatMap(inParts), ...(out || []).flatMap(outParts)]).map((p) => p.cls));
+  const all = [
+    { cls: 'cf-sl', label: 'รับแล้ว', on: has.has('got') },
+    { cls: 'cf-sl plan', label: has.has('got') ? IF_ALL : 'แผนรับเงิน', on: has.has('late') || has.has('wait') },
+    ...[...inParts(NO_IN).slice(1), ...outParts(NO_OUT)].map((p) => ({ cls: 'cf-sw ' + p.cls, label: p.label, on: has.has(p.cls) })),
   ].filter((k) => k.on);
-  if (!has.length) return null;
-  return <div className="cf-key" aria-hidden="true">{has.map((k) => <span key={k.cls}><i className={k.cls} />{k.label}</span>)}</div>;
+  if (!all.length) return null;
+  return <div className="cf-key" aria-hidden="true">{all.map((k) => <span key={k.cls}><i className={k.cls} />{k.label}</span>)}</div>;
 }
 
 /** Said after the name of the slot today is in. */
 const NOT_OVER = 'ยังไม่จบ';
-/** What a slot's money comes to once the plan is in too. */
-const IF_ALL = 'รวมถ้ารับครบ';
 /** What a slot is called: "ตุลาคม 2569" / "ไตรมาส 4 | ต.ค.–ธ.ค. 2569". */
 export const slotName = (mode: 'm' | 'q', i: number, year: string) => (mode === 'm' ? `${MONTHS_TH[i]} ${year}` : `ไตรมาส ${i + 1} | ${Q_TH[i]} ${year}`);
 /** px: how high the largest sum stands on a computer and on a phone, how much the drawing may grow by for the money out, the
- *  least it leaves either side, the room over and under it for a dot, and what two dots of one slot need between them. */
-const HIGH = 118, HIGH_P = 56, GROW = 110, GROW_P = 44, LEAST_IN = 24, LEAST_OUT = 14, EDGE = 14, APART = 12;
+ *  room over and under it for a dot, that between the floors of the money in and out (a dot of each: 10 across with a white
+ *  line round it), what two dots of one slot need between them, and how high a wave is at the least: lower, its line would be a
+ *  row of flat dashes, and the dots stand alone. */
+const HIGH = 118, HIGH_P = 56, GROW = 110, GROW_P = 44, EDGE = 14, GAP = 15, APART = 12, LOW = 6;
 
 const pct = (v: number) => `${+v.toFixed(3)}%`;
-/** Whole baht: the satang are in the box of a month and in the lists. */
-const baht = (v: number) => fmtMoney(Math.round(v)) || '0';
-/** A figure, with its short form for a chart too narrow for the longest one (cashflow.css .f7 to .f10; figRoom). */
+/** A figure in whole baht (the satang are in the box of a month and in the lists), with its short form for a chart too narrow
+ *  for the longest one (cashflow.css .f7 to .f11; figRoom). */
 const Fig = ({ v }: { v: number }) => <><span>{baht(v)}</span><small className="sh">{compactBaht(v)}</small></>;
-/** The class for it, by the longest sum: up to 999,999, up to 9,999,999, longer. Four quarters always have the room. */
+/** The class for it, by the longest sum: up to 999,999, up to 9,999,999, up to 99,999,999, longer. Four quarters always have the
+ *  room. */
 const figRoom = (mode: 'm' | 'q', sums: number[]) => {
   const n = mode === 'm' ? Math.max(...sums.map((v) => baht(v).length)) : 0;
-  return n > 9 ? ' f10' : n > 7 ? ' f9' : n ? ' f7' : '';
+  return n > 10 ? ' f11' : n > 9 ? ' f10' : n > 7 ? ' f9' : n ? ' f7' : '';
 };
 
 /** The line's shade along the year, light to deep: money in is the brand, what is only planned paler, money out its own calm
- *  colour. */
-const SHADES = { in: [[157, 184, 242], [95, 136, 230], [31, 91, 216]], plan: [[176, 199, 247], [91, 132, 228]], out: [[138, 207, 205], [61, 176, 174], [0, 148, 148]] };
+ *  colour. The lightest of what is in and of what is out still stands 3 to 1 on white, well over the pale one of the plan. */
+const SHADES = { in: [[110, 147, 232], [70, 119, 224], [31, 91, 216]], plan: [[176, 199, 247], [91, 132, 228]], out: [[43, 165, 163], [0, 148, 148]] };
 const shade = (ramp: number[][], t: number) => {
   const at = Math.min(t, 0.999) * (ramp.length - 1), i = Math.floor(at), a = ramp[i], b = ramp[i + 1];
   return `rgb(${a.map((v, k) => Math.round(v + (b[k] - v) * (at - i))).join(' ')})`;
@@ -86,13 +89,14 @@ const PALE = 'rgb(150 178 240)';
  * ends, the light under it, and a dot on every slot with money in the colour of its kind. A picture of the figures under it:
  * it takes no pointer. `out`: the money out, whose drawing hangs from the floor (cashflow.css turns it). `plan`: behind the
  * money that is in, on its scale, a paler and thinner line of what every slot comes to once the rest of it is in too ("เป็นแค่แผน
- * ในการรับ"), with a dot of that kind. `of`: whose line it is, when it is not the money in ('plan': the card แผนรับเงิน has it
+ * ในการรับ"), with a dot of that kind; where the two dots of a slot would lie on each other, the one of what is in with a ring
+ * round it in the colour of the other. `of`: whose line it is, when it is not the money in ('plan': the card แผนรับเงิน has it
  * alone, CashCards.tsx, and gives it its height).
  */
 export function Wave({ sums, kinds, plan, lit, high = 0, of = 'in' }: { sums: number[]; kinds: string[]; plan?: { all: number[]; kinds: string[] }; lit?: (i: number) => boolean; /** px */ high?: number; of?: keyof typeof SHADES }) {
   const out = of === 'out', id = useId(), top = Math.max(...sums, ...(plan?.all || [])), s = softWave(sums, top), n = sums.length, ramp = SHADES[of], tint = out ? '#3DB0AE' : '#5B84E4';
   const box = { width: s.width, height: 100 }, across = { gradientUnits: 'userSpaceOnUse', x1: 0, y1: 0, x2: s.width, y2: 0 };
-  const more = plan?.kinds.some(Boolean) ? softWave(plan.all, top) : null, some = sums.some((v) => v > 0);
+  const more = plan?.kinds.some(Boolean) ? softWave(plan.all, top) : null, any = sums.some((v) => v > 0);
   /** The shades of a line: gone at both ends and where a slot has nothing. */
   const stops = (of: number[], col: (t: number) => string) => (
     <>
@@ -105,28 +109,35 @@ export function Wave({ sums, kinds, plan, lit, high = 0, of = 'in' }: { sums: nu
   const dot = (i: number, kind: string, y: number) => <i key={i + kind} className={`cf-dot ${kind}${lit?.(i) ? ' on' : ''}`} style={{ left: pct((s.points[i].x / s.width) * 100), top: pct(y) }} />;
   return (
     <div className={'cf-wv' + (out ? ' out' : '')} aria-hidden="true" style={high ? { height: high } : undefined}>
-      <svg viewBox={`0 0 ${s.width} 100`} preserveAspectRatio="none">
-        <defs>
-          {some && <linearGradient id={`${id}l`} {...across}>{stops(sums, (t) => shade(ramp, t))}</linearGradient>}
-          {some && light('d', 0.3)}
-          {more && <linearGradient id={`${id}p`} {...across}>{stops(plan!.all, () => PALE)}</linearGradient>}
-          {more && light('q', some ? 0.13 : 0.2)}
-          <linearGradient id={`${id}s`} {...across}><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset={+(0.6 / n).toFixed(4)} stopColor="#fff" /><stop offset={+(1 - 0.6 / n).toFixed(4)} stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
-          <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" {...box}><rect {...box} fill={`url(#${id}s)`} /></mask>
-        </defs>
-        {more && <path d={more.area} fill={`url(#${id}q)`} mask={`url(#${id}m)`} />}
-        {more && <path className="cf-wl plan" d={more.line} stroke={`url(#${id}p)`} />}
-        {some && <path d={s.area} fill={`url(#${id}d)`} mask={`url(#${id}m)`} />}
-        {some && <path className="cf-wl" d={s.line} stroke={`url(#${id}l)`} />}
-      </svg>
+      {!(high && high < LOW) && (
+        <svg viewBox={`0 0 ${s.width} 100`} preserveAspectRatio="none">
+          <defs>
+            {any && <linearGradient id={`${id}l`} {...across}>{stops(sums, (t) => shade(ramp, t))}</linearGradient>}
+            {any && light('d', 0.3)}
+            {more && <linearGradient id={`${id}p`} {...across}>{stops(plan!.all, () => PALE)}</linearGradient>}
+            {more && light('q', any ? 0.13 : 0.2)}
+            <linearGradient id={`${id}s`} {...across}><stop offset="0" stopColor="#fff" stopOpacity="0" /><stop offset={+(0.6 / n).toFixed(4)} stopColor="#fff" /><stop offset={+(1 - 0.6 / n).toFixed(4)} stopColor="#fff" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+            <mask id={`${id}m`} maskUnits="userSpaceOnUse" x="0" y="0" {...box}><rect {...box} fill={`url(#${id}s)`} /></mask>
+          </defs>
+          {more && <path d={more.area} fill={`url(#${id}q)`} mask={`url(#${id}m)`} />}
+          {more && <path className="cf-wl plan" d={more.line} stroke={`url(#${id}p)`} />}
+          {any && <path d={s.area} fill={`url(#${id}d)`} mask={`url(#${id}m)`} />}
+          {any && <path className="cf-wl" d={s.line} stroke={`url(#${id}l)`} />}
+        </svg>
+      )}
       {s.points.map((p, i) => {
-        const rest = more && plan!.kinds[i], y = more ? more.points[i].y : 0;
-        // (of two dots too near each other, the one of what still needs an eye)
-        return [kinds[i] && !(rest && ((p.y - y) / 100) * high < APART) && dot(i, kinds[i], p.y), rest && dot(i, rest, y)];
+        const kind = kinds[i], rest = more && plan!.kinds[i], y = more ? more.points[i].y : 0;
+        if (kind && rest && ((p.y - y) / 100) * high < APART) return dot(i, `${kind} ring-${rest}`, p.y);
+        return [kind && dot(i, kind, p.y), rest && dot(i, rest, y)];
       })}
     </div>
   );
 }
+
+/** Which slot's box is open: of the one pointed at, else of the one the keyboard is on; Esc shuts it until either goes to another. */
+export interface BoxAt { over: number | null; kept: number | null; shut: boolean }
+export const boxAt = (b: BoxAt) => (b.shut ? null : b.over ?? b.kept);
+export const boxTo = (b: BoxAt, p: Partial<BoxAt>): BoxAt => ({ ...b, ...p, shut: p.shut ?? (p.over == null && p.kept == null && b.shut) });
 
 interface ChartProps {
   data: CashSum[]; mode: 'm' | 'q'; year: string; today: string; pick: number | null; onPick: (i: number | null) => void; phone: boolean;
@@ -139,29 +150,36 @@ interface ChartProps {
  * button that opens it below. Computers: the button is the slot's whole column, the wave over it, and pointing at it or
  * coming to it by the keyboard shows its parts to the satang in a box beside it. Phones: a small wave, and a row for every
  * slot with money, the one today is in and the one picked. Bold is only what is in.
- * With money out its own wave hangs from the same floor, on the same scale: the money in keeps its height unless the money
- * out needs more room than GROW, and neither side is ever too low for its line.
+ * With money out its own wave hangs under it, on the same scale, however little one is next to the other: the money in keeps
+ * its height unless the money out needs more room than GROW.
  */
 export function CashChart({ data, out: given, mode, year, today, pick, onPick, phone }: ChartProps) {
-  const [tip, setTip] = useState<number | null>(null);
+  const [box, setBox] = useState<BoxAt>({ over: null, kept: null, shut: false }), tip = boxAt(box), go = (p: Partial<BoxAt>) => setBox((b) => boxTo(b, p));
+  useEffect(() => {
+    if (tip == null) return;
+    const esc = (ev: KeyboardEvent) => ev.key === 'Escape' && setBox((b) => boxTo(b, { shut: true }));
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [tip]);
   const out = given?.some((o) => outTotal(o) > 0) ? given : null;
   const n = data.length, now = nowSlot(mode, year, today);
   const slots = data.map((c, i) => {
-    const o = out?.[i] || NO_OUT, ins = some(inParts(c)), outs = some(outParts(o)), t = cashTotal(c), ot = outTotal(o), plan = ins.filter((p) => p.cls !== 'got');
+    const o = out?.[i] || NO_OUT, ins = withMoney(inParts(c)), outs = withMoney(outParts(o)), t = cashTotal(c), ot = outTotal(o), plan = ins.filter((p) => p.cls !== 'got');
+    const net = out && (c.got > 0 || o.paid > 0) ? fmtMoney(netOf(c.got, o.paid).net) : '';
     const words = (ps: Part[]) => ps.map((p) => ` | ${p.label} ${fmtMoney(p.v)}`).join('');
-    // what is in, then what is only a plan, and what both come to
+    // what is in, then what is only a plan, and what both come to; what goes out, and what is left (all that the box says)
     const said = (c.got ? `รับแล้ว ${fmtMoney(c.got)} บาท` : t ? 'ยังไม่มีเงินเข้า' : 'ไม่มีเงินเข้า') + words(plan) + (ins.length > 1 ? ` | ${IF_ALL} ${fmtMoney(t)}` : '')
-      + (out ? ` | ${ot ? `เงินออก ${fmtMoney(ot)} บาท${words(outs)}` : 'ไม่มีเงินออก'}` : '');
+      + (out ? ` | ${ot ? `เงินออก ${fmtMoney(ot)} บาท${words(outs)}` : 'ไม่มีเงินออก'}` : '') + (net && ` | คงเหลือสุทธิ ${net}`);
     const cls = (i === now ? ' now' : '') + (pick === i ? ' pick' : '') + (t || ot ? '' : ' zero');
-    return { c, o, ins, outs, t, ot, plan, cls, kind: kindOf(ins), oKind: kindOf(outs), label: `${slotName(mode, i, year)}${i === now ? ` (${NOT_OVER})` : ''}: ${said}` };
+    return { c, o, ins, outs, t, ot, net, plan, cls, kind: kindOf(ins), oKind: kindOf(outs), label: `${slotName(mode, i, year)}${i === now ? ` (${NOT_OVER})` : ''}: ${said}` };
   });
   const maxIn = Math.max(...slots.map((s) => s.t)), maxOut = Math.max(...slots.map((s) => s.ot));
   const full = phone ? HIGH_P : HIGH, k = Math.min(full / (maxIn || maxOut || 1), (full + (phone ? GROW_P : GROW)) / (maxIn + maxOut || 1));
-  const inH = maxIn > 0 ? Math.max(LEAST_IN, Math.round(maxIn * k)) : 0, outH = maxOut > 0 ? Math.max(LEAST_OUT, Math.round(maxOut * k)) : 0;
+  const high = (max: number) => (max > 0 ? Math.max(1, Math.round(max * k)) : 0), inH = high(maxIn), outH = high(maxOut), gap = inH && outH ? GAP : 0;
   const group = { role: 'group', 'aria-label': `${chartTitle(data, out, mode)} ปี ${year}` };
   const lit = (i: number) => i === pick || i === tip;
   const drawing = inH || outH ? (
-    <div className="cf-draw">
+    <div className="cf-draw" style={gap ? ({ '--gap': `${gap}px` } as CSSProperties) : undefined}>
       {inH > 0 && <Wave sums={data.map((c) => c.got)} kinds={data.map((c) => (c.got ? 'got' : ''))} plan={{ all: slots.map((s) => s.t), kinds: slots.map((s) => kindOf(s.plan)) }} lit={lit} high={inH} />}
       {outH > 0 && <Wave sums={slots.map((s) => s.ot)} kinds={slots.map((s) => s.oKind)} lit={lit} high={outH} of="out" />}
     </div>
@@ -200,11 +218,11 @@ export function CashChart({ data, out: given, mode, year, today, pick, onPick, p
       </div>
     );
   return (
-    <div className={'cf-plot' + figRoom(mode, slots.flatMap((s) => [s.t, s.ot]))} style={{ '--n': n, '--h': `${(inH || outH ? inH + outH : 40) + 2 * EDGE}px` } as CSSProperties} onMouseLeave={() => setTip(null)}>
+    <div className={'cf-plot' + figRoom(mode, slots.flatMap((s) => [s.t, s.ot]))} style={{ '--n': n, '--h': `${(inH + gap + outH || 40) + 2 * EDGE}px` } as CSSProperties} onMouseLeave={() => go({ over: null })}>
       <div className="cf-cols" {...group}>
         {slots.map((s, i) => (
           <div key={i} className="cf-colw">
-            <button className={'cf-col' + s.cls} {...button(i)} onMouseEnter={() => setTip(i)} onFocus={() => setTip(i)} onBlur={() => setTip(null)}>
+            <button className={'cf-col' + s.cls} {...button(i)} onMouseEnter={() => go({ over: i })} onFocus={(ev) => ev.currentTarget.matches(':focus-visible') && go({ kept: i })} onBlur={() => go({ kept: null })} onPointerDown={() => go({ kept: null })}>
               <span className="cf-n">{nameOf(i)}</span>
               {mode === 'q' && <> <small>{Q_TH[i]}</small></>}
               {s.t > 0 && <> {sumOf(s)}</>}
@@ -212,12 +230,12 @@ export function CashChart({ data, out: given, mode, year, today, pick, onPick, p
               {i === now && <> <small>{NOT_OVER}</small></>}
             </button>
             {tip === i && (s.t > 0 || s.ot > 0) && (
-              <div className={'cf-tip ' + (i < n / 2 ? 'r' : 'l')} role="tooltip">
+              <div className={'cf-tip ' + (i < n / 2 ? 'r' : 'l')} aria-hidden="true">
                 <span className="cf-tip-t">{slotName(mode, i, year)}</span>
                 {s.ins.map((p) => <span key={p.cls} className="cf-tip-r"><i className={'cf-sw ' + p.cls} />{p.label}<b>{fmtMoney(p.v)}</b></span>)}
                 {s.ins.length > 1 && <span className="cf-tip-r sum">{IF_ALL}<b>{fmtMoney(s.t)}</b></span>}
                 {s.outs.map((p) => <span key={p.cls} className="cf-tip-r"><i className={'cf-sw ' + p.cls} />{p.label}<b>{fmtMoney(p.v)}</b></span>)}
-                {out && (s.c.got > 0 || s.o.paid > 0) && <span className="cf-tip-r sum">คงเหลือสุทธิ<b>{fmtMoney(netOf(s.c.got, s.o.paid).net) || '0'}</b></span>}
+                {s.net && <span className="cf-tip-r sum">คงเหลือสุทธิ<b>{s.net}</b></span>}
                 <small>{out ? 'คงเหลือ = รับแล้ว − จ่ายแล้ว | ค้างจ่ายยังไม่หัก' : `${s.c.n} รายการ`} | กดเพื่อดูเฉพาะช่วงนี้</small>
               </div>
             )}

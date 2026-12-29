@@ -82,6 +82,8 @@ describe('names and sources', () => {
     expect(shortName('บมจ. X')).toBe('X');
     expect(shortName('Siam Steel Co., Ltd.')).toBe('Siam Steel Co., Ltd.');
     expect(shortName('บริษัท จำกัด')).toBe('บริษัท จำกัด');
+    // a space typed inside a bracket: a line of the name would end in "("
+    expect(shortName('บริษัท ตัวอย่าง 999 จำกัด ( CFO69 )')).toBe('ตัวอย่าง 999 จำกัด (CFO69)');
   });
   it('the Actual header says where the figure comes from: the PAY steps, whatever the team\'s list says', () => {
     const cfg = emptySales().cfg;

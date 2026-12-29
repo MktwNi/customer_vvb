@@ -11,7 +11,7 @@ import { AppProvider, type UIState } from '../state';
 import { BizPage, type BizPageProps } from './BizOverview';
 import { BizView } from './BizView';
 import { Sales } from './Sales';
-import { Fold, QuarterStrip } from '../components/DashCash';
+import { Fold, QuarterStrip, payField } from '../components/DashCash';
 import { bizOverview } from '../lib/bizOverview';
 import { cashCardOf } from '../lib/cashUi';
 import { cashYear, emptySales, jointCashLines, newDeal, type Deal, type PayLine, type SalesFilterIn, type SalesState } from '../lib/sales';
@@ -504,6 +504,26 @@ describe('the money by quarter', () => {
     // the installment of 2570 is not in this year's
     expect(words(h)).toContain('ทั้งปี 2569 110,000 ค้างรับ 20,000');
     expect(h).not.toContain('ยังไม่กำหนดวันรับ');
+  });
+
+  it('the money without a date: what is still owed, and apart from it what came in on a day nobody wrote down', () => {
+    // B still owes 18,720 without a plan; all of Z's 5,000 came in, on no day
+    const s = tracker(), z = { p: newDeal({ id: 'dZ', client: 'Company Z', year: YEAR, forecast: 5000, actual: 5000 }, 'ทดสอบ', '2026-09-01T05:00:00.000Z'), step: { d: '2026-11-01', n: 'YES' } };
+    s.deals.dZ = z.p;
+    s.steps['dZ/CLOSED DEAL'] = z.step;
+    expect(words(strip(s))).toContain('ยังไม่กำหนดวันรับ 18,720 บาท Company B ได้งานแล้วแต่ยังไม่ตั้งแผนชำระ ตั้งแผนชำระ รับแล้วแต่ไม่มีวันที่ 5,000 บาท');
+    const p = planned();
+    p.deals.dZ = z.p;
+    p.steps['dZ/CLOSED DEAL'] = z.step;
+    expect(words(strip(p))).toContain('รับแล้วแต่ไม่มีวันที่ 5,000 บาท');
+    expect(words(strip(p))).not.toMatch(/ยังไม่กำหนดวันรับ|ตั้งแผนชำระ/);
+  });
+
+  it('การรับเงิน says what is in no period: the money without a date, each by what it is', () => {
+    const note = (und: Partial<Parameters<typeof payField>[3]>) => payField([], { from: '2026-01-01', to: '2026-12-31' }, 'ทั้งปี 2569', { amt: 0, deals: 0, noDay: 0, ...und }, () => 0).note;
+    expect(note({})).toBeUndefined();
+    expect(note({ amt: 18720, deals: 1 })).toBe('ยังไม่กำหนดวันรับ 18,720 บาท (1 งาน) แยกไว้ ไม่นับในช่วงใด');
+    expect(note({ amt: 18720, deals: 1, noDay: 5000 })).toBe('ยังไม่กำหนดวันรับ 18,720 บาท (1 งาน) | รับแล้วแต่ไม่มีวันที่ 5,000 บาท แยกไว้ ไม่นับในช่วงใด');
   });
 
   it('names the quarter we are in, or the one picked in ช่วงเวลา', () => {

@@ -1,6 +1,6 @@
 import { useId, useState, type ReactNode } from 'react';
 import { fmtN } from '../lib/format';
-import { fmtMoney, type CashLine, type CashYear, type PayF } from '../lib/sales';
+import { wholeBaht as m0, type CashLine, type CashYear, type PayF } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { PAY_TH, Q_TH, payIn } from '../lib/cashUi';
 import type { Range } from '../lib/dateRange';
@@ -15,20 +15,20 @@ import { SectionHead } from './ui';
  * year, undated money apart.
  */
 
-const m0 = (n: number) => fmtMoney(Math.round(n)) || '0';
-
 /** การรับเงิน as a field of the filter row (in "เพิ่มตัวกรอง"): one choice, each with its money and how many
- *  installments in the range; the undated money said apart; the footer the draft's deals and money. */
-export function payField(lines: CashLine[], r: Range, rangeWords: string, undated: { amt: number; deals: number }, count: (p: PayF) => number): FField {
+ *  installments in the range; the money without a date said apart (`noDay`: received, on a day nobody wrote down); the footer
+ *  the draft's deals and money. */
+export function payField(lines: CashLine[], r: Range, rangeWords: string, undated: { amt: number; deals: number; noDay: number }, count: (p: PayF) => number): FField {
   const opt = (p: Exclude<PayF, ''>) => {
     const x = payIn(lines, p, r);
     return { v: p, label: PAY_TH[p].label, desc: PAY_TH[p].desc, meta: <><b className={p === 'late' && x.amt ? 'bad' : undefined}>{m0(x.amt)}</b><small>{fmtN(x.n)} งวด</small></> };
   };
+  const none = [undated.amt > 0 && `ยังไม่กำหนดวันรับ ${m0(undated.amt)} บาท (${fmtN(undated.deals)} งาน)`, undated.noDay > 0 && `รับแล้วแต่ไม่มีวันที่ ${m0(undated.noDay)} บาท`].filter(Boolean);
   return {
     key: 'pay', label: 'การรับเงิน', kind: 'single', all: 'ทั้งหมด', allDesc: 'ไม่กรองตามการรับเงิน',
     options: [opt('got'), opt('owed'), opt('late')],
     lead: `นับเงินตามวันที่ของแต่ละงวด ในช่วงเวลาที่เลือก (${rangeWords}) รวมงานจากปีอื่นที่มีงวดในปีนี้`,
-    note: undated.amt ? `ยังไม่กำหนดวันรับ ${m0(undated.amt)} บาท (${fmtN(undated.deals)} งาน) แยกไว้ ไม่นับในช่วงใด` : undefined,
+    note: none.length ? `${none.join(' | ')} แยกไว้ ไม่นับในช่วงใด` : undefined,
     sum: (d: FVal | null) => {
       const p = (d?.v[0] || '') as PayF;
       return <>เหลือ <b>{fmtN(count(p))}</b> ราย{p ? <> | <b>{m0(payIn(lines, p, r).amt)}</b> บาท</> : null}</>;
@@ -39,12 +39,12 @@ export function payField(lines: CashLine[], r: Range, rangeWords: string, undate
 /**
  * "เงินเข้ารายไตรมาส": the four calendar quarters and the year as one strip, as the sales steps are shown: what came in, and
  * where any is still owed (late included), how much, the late part in red. A quarter picked in ช่วงเวลา, else the one we are
- * in, is named in words. Under it the money of the year's jobs with no date yet, with "ตั้งแผนชำระ", then the rows that open
- * (`children`: the commission, the expenses).
+ * in, is named in words. Under it what the year's jobs still owe with no date yet, with "ตั้งแผนชำระ", and apart from it what
+ * came in on a day nobody wrote down; then the rows that open (`children`: the commission, the expenses).
  */
 export function QuarterStrip({ Y, year, now, pick, onCashTab, onPlan, canPlan, children }: { Y: CashYear; year: string; now: number; pick: number; onCashTab?: () => void; onPlan: (dealId: string | null) => void; canPlan: boolean; children?: ReactNode }) {
   const und = Y.undated;
-  const undAmt = und.reduce((a, l) => a + l.amt, 0), undDeals = [...new Set(und.map((l) => l.deal.id))];
+  const undAmt = und.reduce((a, l) => a + l.amt, 0), noDay = Y.gotNoDay.reduce((a, l) => a + l.amt, 0), undDeals = [...new Set(und.map((l) => l.deal.id))];
   const cell = (key: string, months: string, label: string, q: { got: number; late: number; wait: number }, mark = '') => {
     const owed = q.late + q.wait;
     return (
@@ -74,6 +74,7 @@ export function QuarterStrip({ Y, year, now, pick, onCashTab, onPlan, canPlan, c
             {canPlan && <button type="button" className="lnk" onClick={() => onPlan(undDeals.length === 1 || !onCashTab ? undDeals[0] : null)}>ตั้งแผนชำระ</button>}
           </p>
         )}
+        {noDay > 0 && <p className="bz-und"><span>รับแล้วแต่ไม่มีวันที่ <b className="num">{m0(noDay)}</b> บาท</span></p>}
       </div>
       {children}
     </section>

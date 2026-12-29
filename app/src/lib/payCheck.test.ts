@@ -74,9 +74,9 @@ describe('the month card against the Cashflow bars', () => {
     const yc = yearCheck(rows, 2026, {}, T);
     const K = cashKpis(Y, '2569', T);
     expect(yc.total.got).toBe(K.got);
-    expect(yc.total.owed + yc.total.late).toBe(K.owed);
+    expect(yc.total.owed + yc.total.late).toBe(K.plan);
     expect(yc.total.late).toBe(K.late);
-    expect(sumTotal(yc.total)).toBe(K.total);
+    expect(sumTotal(yc.total)).toBe(K.got + K.plan);
     expect(yc.months.map((m) => sumTotal(m.sum))).toEqual(Y.months.map((m) => m.got + m.late + m.wait));
   });
   it('a check never changes a money figure', () => {

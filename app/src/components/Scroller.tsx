@@ -6,24 +6,32 @@ import { lessMotion } from './motion';
  *  sight. 0: the turn is the box's own (upwards the browser hands it on by itself, at the box's top). */
 export const pageTurn = (by: number, under: number, left: number) => (by > 0 && under > 1 ? Math.min(by, Math.max(0, left)) : 0);
 
+/** Where a box that scrolls stands: something to scroll to, some of it above, some below; and the bar for it in % of its track.
+ *  (In a card still closed it has no height, and a finger can pull it past either end) */
+export function barOf(top: number, all: number, seen: number) {
+  const at = Math.max(0, Math.min(top, all - seen));
+  return { long: all - seen > 1, past: at > 1, more: all - seen - at > 1, len: all ? Math.min(100, (seen / all) * 100) : 100, at: all ? (at / all) * 100 : 0 };
+}
+
 /**
  * A list in a box of its own that scrolls (owner, 29 Dec 2569: "ใช้เป็นแบบ scoll bar แทนได้มั้ยเพื่อให้เลื่อนไม่ต้องกดแสดงทั้งหมด"). What the css
  * draws of it (owed.css .scr): `data-long` with something to scroll to, `data-past` and `data-more` while some of it is above
  * or below; and for a touch screen, whose own bar is there only while a finger moves it, how long that bar is and where.
- * `cls`: of the box, which gives it its place, its colours and its rows. `pageFirst`: the wheel over it brings all of the box in
- * sight before it moves its rows (pageTurn).
+ * `cls`: of the box, which gives it its place, its colours and its rows; `still`: no line of it is a button, so that the keyboard
+ * needs the box itself to scroll it; `pageFirst`: the wheel over it brings all of the box in sight before it moves its rows
+ * (pageTurn).
  */
-export function Scroller({ cls, pageFirst, children, ...p }: HTMLAttributes<HTMLDivElement> & { cls: string; pageFirst?: boolean }) {
+export function Scroller({ cls, still, pageFirst, children, ...p }: HTMLAttributes<HTMLDivElement> & { cls: string; still?: boolean; pageFirst?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = box.current!, out = el.parentElement!;
     const say = () => {
-      const { scrollTop: at, scrollHeight: all, clientHeight: seen } = el;
-      out.toggleAttribute('data-long', all - seen > 1);
-      out.toggleAttribute('data-past', at > 1);
-      out.toggleAttribute('data-more', all - seen - at > 1);
-      out.style.setProperty('--len', `${(seen / all) * 100}%`);
-      out.style.setProperty('--at', `${(at / all) * 100}%`);
+      const b = barOf(el.scrollTop, el.scrollHeight, el.clientHeight);
+      out.toggleAttribute('data-long', b.long);
+      out.toggleAttribute('data-past', b.past);
+      out.toggleAttribute('data-more', b.more);
+      out.style.setProperty('--len', b.len + '%');
+      out.style.setProperty('--at', b.at + '%');
     };
     const ro = new ResizeObserver(say);
     [el, el.firstElementChild!].forEach((x) => ro.observe(x));
@@ -47,5 +55,6 @@ export function Scroller({ cls, pageFirst, children, ...p }: HTMLAttributes<HTML
     el.addEventListener('wheel', turn, { passive: false });
     return () => el.removeEventListener('wheel', turn);
   }, [pageFirst]);
-  return <div className={'scr ' + cls}><div className="scr-x" ref={box}><div {...p}>{children}</div></div><i className="scr-bar" aria-hidden="true" /></div>;
+  const { 'aria-label': name, ...rest } = p, own = still ? { tabIndex: 0, role: 'group', 'aria-label': name } : {};
+  return <div className={'scr ' + cls}><div className="scr-x" ref={box} {...own}><div {...(still ? rest : p)}>{children}</div></div><i className="scr-bar" aria-hidden="true" /></div>;
 }

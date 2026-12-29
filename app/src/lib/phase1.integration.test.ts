@@ -78,7 +78,7 @@ describe('a revised quotation in the money views', () => {
     expect(L.map((l) => [l.kind, l.src, l.amt, l.date])).toEqual([['owed', 'rest', 182970, '']]);
     const Y = cashYear(L, '2569');
     expect(Y.undated.map((l) => l.amt)).toEqual([182970]);
-    expect(cashKpis(Y, '2569', TODAY)).toMatchObject({ total: 0, undated: 182970, undatedDeals: 1 });
+    expect(cashKpis(Y, '2569', TODAY)).toMatchObject({ got: 0, plan: 0, undated: 182970, undatedDeals: 1 });
     // ties to today's KPI ค้างรับ (open jobs of the year)
     expect(cashRecon(L, '2569').open).toBe(receivables(S, [dl], TODAY).receivable);
     expect(cashRecon(L, '2569').open).toBe(182970);
@@ -105,7 +105,7 @@ describe('a revised quotation in the money views', () => {
     // 2569 counts PAY1 only, 2570 PAY2 only: the lens and Cashflow say the same
     const lens69 = cashLensOf(S, Object.values(S.deals), '2569', null, TODAY);
     expect(lensSum(lens69, [S.deals[d.id]])).toEqual({ fc: 91485, ac: 0 });
-    expect(cashKpis(cashYear(cashLines(S, Object.values(S.deals), TODAY), '2570'), '2570', TODAY)).toMatchObject({ total: 91485, from: { '2569': 1 } });
+    expect(cashKpis(cashYear(cashLines(S, Object.values(S.deals), TODAY), '2570'), '2570', TODAY)).toMatchObject({ got: 0, plan: 91485, planN: 1 });
     // สรุปผู้บริหาร's การรับเงิน: late money in 2569 finds this deal, once
     expect(filterDeals(S, { year: '2569', pay: 'late' }, TODAY).map((x) => x.id)).toEqual([d.id]);
     expect(filterDeals(S, { year: '2570', pay: 'owed' }, TODAY).map((x) => x.id)).toEqual([d.id]);

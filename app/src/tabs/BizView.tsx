@@ -105,7 +105,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
     () => trackerFields(S, F, { yearDeals, job: '', me, today, dash: true, main: true, units: comm && uAll.length ? uAll.map((u) => ({ id: u.id, n: u.n, off: u.off })) : undefined }),
     [ver, key, me, today, comm], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const undated = cash && { amt: cash.Y.undated.reduce((a, l) => a + l.amt, 0), deals: new Set(cash.Y.undated.map((l) => l.deal.id)).size };
+  const undated = cash && { amt: cash.Y.undated.reduce((a, l) => a + l.amt, 0), deals: new Set(cash.Y.undated.map((l) => l.deal.id)).size, noDay: cash.Y.gotNoDay.reduce((a, l) => a + l.amt, 0) };
   const allFields = cash && undated ? [...fields, { ...payField(cash.lines, moneyR, date ? rangeTh(moneyR) : `ทั้งปี ${year}`, undated, payCount), sep: true }] : fields;
   // the year is the Sales Tracker's own, so both pages show the same one
   const all = Object.values(S.deals), perYear = new Map<string, number>();
@@ -180,7 +180,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
           <QuarterStrip
             Y={cash.Y} year={year} now={now} pick={pick} canPlan={e.can('edit.pay')}
             onCashTab={cashOk ? () => goCash({ slCashShow: '', slCashPick: null }) : undefined}
-            onPlan={(id) => (id ? set({ deal: id, dpPlan: 'edit' }) : goCash({ slCashShow: 'undated', slCashPick: null }))}
+            onPlan={(id) => (id ? set({ deal: id, dpPlan: 'edit' }) : goCash({ slCashShow: 'undated', slCashPick: null, slChkSide: 'in', slChkF: 'all' }))}
           >
             {comm && <CommFold ctx={uctx} lines={cash.lines} year={year} cq={cq} onCq={setCq} onSetup={e.can('set.units') ? () => setUnitsDlg(true) : undefined} />}
             {seesExp(e) && (

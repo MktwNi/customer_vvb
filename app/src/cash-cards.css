@@ -79,7 +79,7 @@
 .cfk-go::after{content:'';position:absolute;inset:0;z-index:1;border-radius:23px}
 @media (hover:hover){.cfk-go:hover{background:#2A3354}}
 .cfk-c.und{display:flex;flex-direction:column;padding-bottom:0}
-.cfk-us{--track:var(--line);--thumb:#A9B7DD;--thumb-on:#8193C8;--soft-up:12px;--soft-dn:26px;z-index:2;flex:1;min-height:86px;margin:10px -7px 0 0}
+.cfk-us{--track:var(--line);--thumb:#6F84C0;--thumb-on:#566BA8;--soft-up:12px;--soft-dn:26px;z-index:2;flex:1;min-height:86px;margin:10px -7px 0 0}
 .cfk-us .scr-x>div{padding:0 7px 12px 0}
 .cfk-us[data-long] .scr-x>div{padding-right:17px}
 .cfk-us .scr-x::-webkit-scrollbar{width:5px}

@@ -1,14 +1,14 @@
 /**
  * Who still owes, and how much (การเงินรวม › Cashflow, "ค้างรับรายลูกค้า"; owner, 29 Dec 2569: "บ. A ต้องจ่าย 100k แต่จ่ายมาแล้ว 50k
  * อีก 50k ค้างรับอยู่ แล้วมีวันที่บอกด้วย"): one row per won job with money to come, of any year, closed ones too. The money is
- * Cashflow's own lines (sales cashLines), so the rows add up to every year's ค้างรับ and what of ยังไม่กำหนดวันรับ is still to
- * come (that card also holds money received on a day nobody wrote down: cashRecon gotUndated). Pure, unit-tested, no DOM.
+ * Cashflow's own lines (sales cashLines), so the rows add up to every year's แผนรับเงิน and ยังไม่กำหนดวันรับ. Pure, unit-tested, no
+ * DOM.
  */
 import type { SelOpt } from '../components/Select';
 import { fmtN } from './format';
 import { ymTh } from './payCheck';
 import { ST_ASKED } from './custStatus';
-import { beOf, custStatus, filterDeals, fmtMoney, holdPart, jointCashLines, moneyHolds, planOf, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
+import { beOf, custStatus, filterDeals, holdJoint, holdPart, jointCashLines, moneyHolds, planOf, wholeBaht, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
 
 /** A job with money to come. */
 export interface DueRow {
@@ -95,11 +95,11 @@ export function askedRows(s: SalesState, deals: Deal[], today: string, attr = fa
       const d = h.d, plan = planOf(s, d, today); // (first, for most customers have none, and their status takes longer to tell)
       if (!plan || !ST_ASKED.includes(custStatus(s, d, today))) return [];
       // (an installment of a job not won yet is a draft, with nothing left on it: all of it is still to come)
-      const lines = plan.lines.map((l): AskedLine => ({
-        id: `${d.id}/${l.stage}/asked`, deal: d, dealYear: d.year, stage: l.stage, code: l.code, n: l.n, of: plan.n, amt: holdPart(s, h, l.status === 'draft' ? l.amt : l.left),
+      const joint = holdJoint(s, h), lines = plan.lines.map((l): AskedLine => ({
+        id: `${d.id}/${l.stage}/asked`, deal: d, dealYear: d.year, joint, stage: l.stage, code: l.code, n: l.n, of: plan.n, amt: holdPart(s, h, l.status === 'draft' ? l.amt : l.left),
         kind: 'owed', date: l.due, due: l.due, rcv: '', status: 'wait', lateDays: 0, src: 'plan', doc: null, rel: l.due ? null : l.line.rel,
       })).filter((l) => l.amt > 0).sort((a, b) => byDate(a.date, b.date) || a.n - b.n);
-      return lines.length ? [{ deal: d, owed: sum(lines), lines }] : [];
+      return lines.length ? [{ deal: d, joint, owed: sum(lines), lines }] : [];
     }).sort(bySoonest));
 }
 
@@ -161,7 +161,7 @@ export const dueMonths = (rows: OwedRow[]): { m: string; amt: number; jobs: numb
 export function dueOpts(rows: OwedRow[], picked: string, be: string): SelOpt[] {
   const K = owedSum(rows), ms = dueMonths(rows), dated = ms.length > 0;
   if (picked && !ms.some((x) => x.m === picked)) ms.push({ m: picked, amt: 0, jobs: 0 });
-  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${fmtMoney(Math.round(amt)) || '0'} บาท` });
+  const opt = (v: string, label: string, amt: number, jobs: number): SelOpt => ({ v, label, sub: jobs ? `${fmtN(jobs)} งาน` : 'ไม่มียอดค้างรับ', n: `${wholeBaht(amt)} บาท` });
   return [
     opt('', `ทั้งปี ${be}`, K.owed, K.jobs),
     ...ms.sort((a, b) => a.m.localeCompare(b.m)).map((x) => opt(x.m, ymTh(x.m), x.amt, x.jobs)),

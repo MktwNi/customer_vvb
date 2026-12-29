@@ -33,7 +33,7 @@ import { sameName } from '../lib/caps';
 import { isOwner, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
-import { CashKpiRow, CashView, LensChip, LensMoney, LensNote } from './SalesCash';
+import { CashKpiRow, CashView, LensCells, LensChip, LensMoney, LensNote } from './SalesCash';
 import { cashLines, cashYear, cashYears } from '../lib/sales';
 import { askPay } from '../components/PayChk';
 import { previewOf } from '../lib/payCheck';
@@ -115,7 +115,7 @@ export function Sales() {
   useEffect(() => {
     if (cashMoved && v === 'cash') go('money', { mnTab: 'cash', slView: 'table' });
   }, [cashMoved, v, go]);
-  // the money views (Cashflow, the table's lens) count money in the picker ("เงินเข้า 15 งวด"), and offer
+  // the money views (Cashflow, the table's lens) count money in the picker ("15 งวด"), and offer
   // every year money falls in
   const moneyLines = v === 'cash' || (v === 'table' && lens) ? cashLines(S, all, today) : null;
   const years = yearOptions(all, year, beYear(), moneyLines ? cashYears(moneyLines) : []);
@@ -141,7 +141,7 @@ export function Sales() {
     // they fit a phone's row: the first reads "ตาราง" there, and only the one that is open says how many (index.css .utabs)
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
     ['wait', 'Waiting', waitTotal, 'ลูกค้าที่คาดว่ามีโอกาสซื้อ เรียงตามวันที่จะติดต่อใหม่ | ของทุกปี'],
-    ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
+    ['cash', 'Cashflow', null, 'เงินเข้านับเฉพาะที่รับแล้ว ตามวันที่รับ | แผนรับเงินนับตามวันครบกำหนด'],
     ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดของงานที่ได้ยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
   ];
@@ -208,7 +208,7 @@ export function Sales() {
         </div>
         {view === 'cash' ? (
           <span className="sl-close-hint cf-hint">
-            <b>เงินเข้าตามปี</b>
+            <b>Cashflow</b>
             <span className="sl-long"> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</span>
           </span>
         ) : view === 'wait' ? (
@@ -221,7 +221,7 @@ export function Sales() {
         )}
       </div>
       <p className="sl-m-hint">
-        {view === 'cash' ? <><b>เงินเข้าตามปี</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : view === 'wait' ? waitHint : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
+        {view === 'cash' ? <><b>Cashflow</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : view === 'wait' ? waitHint : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
       </p>
       {view === 'table' && <TableView e={e} S={S} F={fT} deals={rowsOf(shown)} base={noQuick.filter((d) => d.jobStatus === 'open')} all={noQuick} facets={tableYear} waits={waits} today={today} openN={openN} />}
       {view === 'wait' && <WaitView all={waits} today={today} />}
@@ -901,7 +901,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
     // one short line under it: "และ Actual" in its place once the Actual column folds into this one
     ...(cash
       ? [
-          { k: 'fc', w: <>เงินเข้าปี {ui.slYear}<small className="sl-th-ac2"> และรับแล้ว</small></>, see: <>เงินเข้าปี {ui.slYear}<small className="sl-th-fc">{cash.range ? 'งวดในช่วงนี้' : 'งวดในปีนี้'}</small><small className="sl-th-ac2">และรับแล้ว</small></>, title: `ยอดของงวดที่รับหรือครบกำหนดในปี ${ui.slYear}${inYear}` },
+          { k: 'fc', w: <>รวมถ้ารับครบ<small className="sl-th-ac2"> และรับแล้ว</small></>, see: <>รวมถ้ารับครบ<small className="sl-th-fc">{cash.range ? 'งวดในช่วงนี้' : `งวดในปี ${ui.slYear}`}</small><small className="sl-th-ac2">และรับแล้ว</small></>, title: `เงินที่รับแล้ว รวมกับแผนรับเงินที่ครบกำหนดในปี ${ui.slYear}${inYear}` },
           { k: 'ac', w: 'รับแล้ว', see: <>รับแล้ว<small>{cash.range ? 'ในช่วงนี้' : `ในปี ${ui.slYear}`}</small></>, title: `ยอดที่รับแล้วในปี ${ui.slYear}${inYear}` },
         ]
       : [
@@ -925,7 +925,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
   // a year with no jobs of its own: in the lens "เงินเข้าตามปี" the other years' jobs with money in it are its
   // table; otherwise the empty card says so, and offers the lens when such money exists
   if (!Object.values(S.deals).some((d) => d.year === ui.slYear) && !(cash && all.length)) {
-    const from = cash ? [] : [...new Set(cashYear(cashLines(S, Object.values(S.deals), today), ui.slYear).lines.map((l) => l.dealYear))].sort();
+    const from = cash || !e.can('view.cash') ? [] : [...new Set(cashYear(cashLines(S, Object.values(S.deals), today), ui.slYear).lines.map((l) => l.dealYear))].sort();
     return (
       <div className="card sl-empty-card">
         <span className="card-t">ยังไม่มีลูกค้าในตารางปี {ui.slYear}</span>
@@ -994,7 +994,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
                     {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
                 </div>
-                {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
+                {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} cash={cash} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
                 {!col && whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} phone />}
                 {!col && addable(g) && <button type="button" className="lnk sl-m-add" onClick={() => addIn(e, set, sec, ui.slYear)}>เพิ่มลูกค้าในหมวด {name}</button>}
               </section>
@@ -1029,7 +1029,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
                     {/* its sums, under the names Forecast and Actual */}
                     {money && (
                       <span className="sl-m2">
-                        <span className={'k2-fc sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมเงินเข้า${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}><span className="sr-only">{cash ? 'เงินเข้า' : 'Forecast'} </span>{sum.fc ? fmtMoney(sum.fc) : '—'}</span>
+                        <span className={'k2-fc sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมถ้ารับครบ${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}><span className="sr-only">{cash ? 'รวมถ้ารับครบ' : 'Forecast'} </span>{sum.fc ? fmtMoney(sum.fc) : '—'}</span>
                         <span className={'k2-ac sl-s-sum' + (sum.ac ? '' : ' none')} title={cash ? `รวมที่รับแล้ว${cash.range ? 'ในช่วงนี้' : 'ในปี ' + ui.slYear} ของ${kind}` : `รวม Actual ของ${kind} (งานที่เปิด)`}><span className="sr-only">{cash ? 'รับแล้ว' : 'Actual'} </span>{sum.ac ? fmtMoney(sum.ac) : '—'}</span>
                       </span>
                     )}
@@ -1670,10 +1670,7 @@ function DealCard({ d }: { d: Deal }) {
       </div>
       <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
-        <div className="sl-mc-money">
-          <div className="sl-mc-m"><span>{tk.cash.range ? 'เงินเข้าในช่วงนี้' : `เงินเข้าปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="fc" won={won} /></div>
-          <div className="sl-mc-m"><span>{tk.cash.range ? 'รับแล้วในช่วงนี้' : `รับแล้วในปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="ac" won={won} /></div>
-        </div>
+        <div className="sl-mc-money"><LensCells L={tk.cash} d={d} won={won} /></div>
       ) : (
       <div className="sl-mc-money">
         <div className="sl-mc-m">

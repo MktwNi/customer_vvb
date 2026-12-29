@@ -172,8 +172,7 @@
 .jm-nm{cursor:pointer;border:0;padding:0;background:none;line-height:1.4;text-align:left;max-width:100%;overflow-wrap:anywhere}
 .jm-s{font-size:var(--fs-sec);color:var(--ink-2)}
 .jm-money{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.jm-money>:only-child{grid-column:1/-1}
-.jm-money .sl-mn{align-items:flex-start}
+.jm-money>:last-child:nth-child(odd){grid-column:1/-1}
 .jm-list{display:flex;flex-direction:column;margin-left:14px;border-top:1px solid var(--line)}
 .jm-r{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 0;font:inherit;text-align:left;color:var(--ink)}
 .jm-t{display:flex;flex-direction:column;min-width:0;line-height:1.4}

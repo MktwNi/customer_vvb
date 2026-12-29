@@ -62,7 +62,7 @@ export interface UIState {
    *  installment in the year it is received or due). The Cashflow tab: months or quarters, the bar picked
    *  (its month or quarter; null = the whole year), the card picked (the list shows only that money), and
    *  its own filter row. This browser only, never synced. */
-  slLens: 'deal' | 'cash'; slCashMode: 'm' | 'q'; slCashPick: number | null; slCashShow: '' | 'got' | 'owed' | 'late' | 'undated'; slCashF: Omit<SalesFilter, 'year'>;
+  slLens: 'deal' | 'cash'; slCashMode: 'm' | 'q'; slCashPick: number | null; slCashShow: '' | 'got' | 'owed' | 'late' | 'undated' | 'noday'; slCashF: Omit<SalesFilter, 'year'>;
   /** What of slYear ค้างรับรายลูกค้า shows (components/OwedPanel.tsx): what is due in one month ("2027-02"), one kind of it
    *  (lib/owed.ts OwedKind), '' all of it; and the job open in it, '' its first one (on a phone none). */
   slOwedM: string;

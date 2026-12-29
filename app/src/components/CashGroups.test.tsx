@@ -274,10 +274,12 @@ describe('a line of it is plain words in one row', () => {
 describe('money without a day', () => {
   it('says what is to be done; how its amount comes about only where some of it is in', () => {
     const some = (s: SalesState) => void (s.deals.f = { ...newDeal({ id: 'f', client: 'Company F', year: YEAR, section: 'Partner', resp: 'ทดสอบ', order: 9, forecast: 250000 }, 'ทดสอบ', AT), actual: 100000 }, s.steps['f/CLOSED DEAL'] = { d: '2026-11-03', n: 'YES' });
-    const und = (wide: number) => ((at.wide = wide), rows(page({ slChkM: 'y' }, ALL_CAPS, some)).at(-1)!);
-    expect(und(1440)[0]).toBe('Company E 1/1 25,000 ยังไม่กำหนด ทดสอบ กำหนดวันครบกำหนด');
-    expect(und(1440).find((x) => /^Company F/.test(x) && /ตั้งแผน/.test(x))).toBe('Company F Forecast 250,000 | รับแล้ว 100,000 ไม่มีแผน 150,000 ยังไม่กำหนด ทดสอบ ตั้งแผนชำระ');
-    expect(und(390)[0]).toBe('Company E 25,000 งวด 1/1 | ยังไม่กำหนด | ทดสอบ กำหนดวันครบกำหนด');
+    // the two groups at the end of a year: what is owed and has no day, then what came in on a day nobody wrote down
+    const last = (wide: number) => ((at.wide = wide), rows(page({ slChkM: 'y' }, ALL_CAPS, some)).slice(-2));
+    const [und, came] = last(1440);
+    expect(und).toEqual(['Company E 1/1 25,000 ยังไม่กำหนด ทดสอบ กำหนดวันครบกำหนด', 'Company F Forecast 250,000 | รับแล้ว 100,000 ไม่มีแผน 150,000 ยังไม่กำหนด ทดสอบ ตั้งแผนชำระ']);
+    expect(came).toEqual(['Company F Actual พิมพ์เอง ไม่มีขั้น PAY ที่ลงวันที่ ไม่มีแผน 100,000 ไม่ทราบวันที่รับ ทดสอบ รับแล้ว']);
+    expect(last(390)[0][0]).toBe('Company E 25,000 งวด 1/1 | ยังไม่กำหนด | ทดสอบ กำหนดวันครบกำหนด');
   });
 });
 

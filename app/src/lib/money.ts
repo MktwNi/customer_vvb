@@ -1,5 +1,4 @@
-import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
-import { fmtN } from './format';
+import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, wholeBaht, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
 import { viewCashLines } from './joint';
 import { askedRows, yearsIn } from './owed';
 import { expLines, expYear } from './expenseMoney';
@@ -181,16 +180,16 @@ export function moneyYears(s: SalesState, now: string): string[] {
  */
 export function cashflowYears(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; projects?: ProjRec[] } = {}): string[] {
   const money = [...cashYears(cashLines(s, Object.values(s.deals), today)), ...(o.exp ? expLines(s).map((l) => beOf(l.date)).filter(Boolean) : [])];
-  return [...new Set([...moneyYears(s, now), ...money, ...yearsIn(askedRows(s, Object.values(s.deals), today)), ...ownOf(s, o.projects || []).map((p) => beOf(p.start)), ...(o.shown ? [o.shown] : [])])].filter(Boolean).sort().reverse();
+  const years = [...moneyYears(s, now), ...money, ...yearsIn(askedRows(s, Object.values(s.deals), today)), ...ownOf(s, o.projects || []).map((p) => beOf(p.start)), o.shown ?? ''];
+  return [...new Set(years.filter((y) => /^\d{4}$/.test(y)))].sort().reverse();
 }
 /** The list of them behind one button of the page's head: in a row they would only grow (owner, 29 Dec 2569: "ถ้ามี 10
  *  ปีข้างหน้ามันจะยาวมากๆ"). Each says what has come in in it through the page's `filter`, and under its name what is only a
  *  plan: the sums of its cards เงินเข้า and แผนรับเงิน. */
 export function cashYearOpts(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; projects?: ProjRec[]; filter?: Omit<SalesFilter, 'year'> } = {}) {
   return cashflowYears(s, now, today, o).map((y) => {
-    const T = cashYear(viewCashLines(s, normSalesFilter({ year: y, ...o.filter, money: 'cash' }), today), y).totals;
-    const got = Math.round(T.got), plan = Math.round(T.late + T.wait);
-    return { v: y, label: `ปี ${y}`, sub: [y === now && 'ปีนี้', plan > 0 && `แผนรับเงิน ${fmtN(plan)}`].filter(Boolean).join(' | ') || undefined, n: got ? `${fmtN(got)} บาท` : plan ? 'ยังไม่มีเงินเข้า' : 'ไม่มีเงินเข้า' };
+    const T = cashYear(viewCashLines(s, normSalesFilter({ year: y, ...o.filter, money: 'cash' }), today), y).totals, plan = T.late + T.wait;
+    return { v: y, label: `ปี ${y}`, sub: [y === now && 'ปีนี้', plan > 0 && `แผนรับเงิน ${wholeBaht(plan)}`].filter(Boolean).join(' | ') || undefined, n: T.got ? `${wholeBaht(T.got)} บาท` : plan ? 'ยังไม่มีเงินเข้า' : 'ไม่มีเงินเข้า' };
   });
 }
 

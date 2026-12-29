@@ -4,7 +4,7 @@ import { figEm, gotLine, gotShare, planMonths, undatedJobs, type PlanMonth } fro
 import { dayTh, nowSlot, payerName } from '../lib/cashUi';
 import { netOf, type ExpKpis } from '../lib/expenseMoney';
 import { fmtN } from '../lib/format';
-import { fmtMoney, type CashKpis, type CashLine, type CashYear } from '../lib/sales';
+import { fmtMoney, wholeBaht as m0, type CashKpis, type CashLine, type CashYear } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { softWave } from '../lib/softLine';
 import { Bits } from './Bits';
@@ -13,8 +13,6 @@ import { Icon, type IconName } from './icons';
 import { Scroller } from './Scroller';
 
 type Show = UIState['slCashShow'];
-/** Whole baht: the satang are in the lists. */
-const m0 = (n: number) => fmtMoney(Math.round(n)) || '0';
 const at = (x: number, of: number) => `${+((x / of) * 100).toFixed(3)}%`;
 
 // ------------------------------------------------------------------ what they draw (pictures of the figures beside them)
@@ -82,10 +80,10 @@ export function Small({ cls = '', icon, label, value, zero, aside, sub, press, c
  * its money, and what it draws is worked out in lib/cashCards.ts. `others`: what the other years are still to bring, as the panel
  * says it (lib/owed otherYears); `onUndated`: to the jobs that need a date.
  */
-export function CashCards({ K, Y, others, X, year, today, own, checked, show, onShow, onUndated, onOut, goYear }: {
+export function CashCards({ K, Y, others, X, year, today, own, filtered, checked, show, onShow, onUndated, onOut, goYear }: {
   K: CashKpis; Y: CashYear; others: { year: string; owed: number }[]; X: ExpKpis | null; year: string; today: string;
-  /** the year has jobs of its own */
-  own: boolean;
+  /** the year has jobs of its own; through the page's filter, when it has one: among those it lets through */
+  own: boolean; filtered: boolean;
   /** received lines accounting has confirmed */
   checked: number;
   show: Show; onShow: (s: Show) => void; onUndated: () => void; onOut: (f: 'all' | 'owed') => void; goYear: (y: string) => void;
@@ -94,9 +92,9 @@ export function CashCards({ K, Y, others, X, year, today, own, checked, show, on
   const now = nowSlot('m', year, today), got = m0(K.got);
   const wave = gotLine(Y.months, year, today), plan = planMonths(Y.months, year);
   const past = others.filter((o) => o.year < year), next = others.filter((o) => o.year > year), sumOf = (os: typeof others) => os.reduce((a, o) => a + o.owed, 0);
-  // whose money needs a date; what has come in without its day needs none, is owed by nobody, and is said apart
-  const need = Y.undated.filter((l) => l.kind !== 'got'), came = Y.undated.filter((l) => l.kind === 'got').reduce((a, l) => a + l.amt, 0), jobs = undatedJobs(need);
-  const undated = jobs.reduce((a, j) => a + j.amt, 0), owes = K.owed + undated, all = K.got + owes;
+  const span = (os: typeof others) => `ปี ${os.length > 1 ? os[0].year + '-' : ''}${os.at(-1)!.year}`;
+  // whose money needs a date (what has come in without its day needs none, is owed by nobody, and is said apart)
+  const jobs = undatedJobs(Y.undated), owes = K.plan + K.undated, all = K.got + owes;
   /** A press picks the money of a card, the next one lets go of it. */
   const pick = (s: Exclude<Show, ''>, word: string) => ({ on: show === s, word, go: () => onShow(show === s ? '' : s) });
   const link = (text: string, sum: number, go: () => void, on?: boolean) => <button type="button" className="lnk" aria-pressed={on} onClick={go}>{text} <b>{m0(sum)}</b></button>;
@@ -105,7 +103,7 @@ export function CashCards({ K, Y, others, X, year, today, own, checked, show, on
   const mayPlan = (l: CashLine) => e.canDeal('edit.pay', l.deal);
   /** A job without a date: it opens the job, at its plan where this account may set one. */
   const row = ({ line, amt }: { line: CashLine; amt: number }) => {
-    const may = mayPlan(line), full = payerName(line), said = <><span>{payerName(line, shortName)}</span> <b>{m0(amt)}</b></>;
+    const may = mayPlan(line), full = payerName(line), said = <><span>{payerName(line, shortName)}</span> <b>{fmtMoney(amt)}</b></>;
     return (
       <div key={line.deal.id} role="listitem">
         {e.can('view.sales') ? <button type="button" className="cfk-u" title={`${full} | ${may ? 'กำหนดวันรับ' : 'เปิดรายละเอียด'}`} onClick={() => set({ deal: line.deal.id, ...(may ? { dpPlan: 'edit' as const } : {}) })}>{said}</button> : <div className="cfk-u" title={full}>{said}</div>}
@@ -136,37 +134,37 @@ export function CashCards({ K, Y, others, X, year, today, own, checked, show, on
           </div>
         )}
       </div>
-      <Small cls=" plan" icon="plan" label={`แผนรับเงินปี ${year}`} value={m0(K.owed)} zero={!K.owed} press={K.owed > 0 && pick('owed', 'ดูเฉพาะงวดที่ยังไม่ได้รับ')}
+      <Small cls=" plan" icon="plan" label={`แผนรับเงินปี ${year}`} value={m0(K.plan)} zero={!K.plan} press={K.plan > 0 && pick('owed', 'ดูเฉพาะงวดที่ยังไม่ได้รับ')}
         sub={
           <>
             <Bits>
-              {K.owedN > 0 && `ยังไม่ได้รับ ${fmtN(K.owedN)} งวด`}
+              {K.planN > 0 && `ยังไม่ได้รับ ${fmtN(K.planN)} งวด`}
               {K.late > 0 && <span className="t-bad">{link('เลยกำหนด', K.late, () => onShow(show === 'late' ? '' : 'late'), show === 'late')}</span>}
               {K.dueMonthN > 0 && `ถึงกำหนดเดือนนี้ ${m0(K.dueMonth)}`}
-              {K.owedN > 0 && !near && `${K.owedN > 1 ? 'งวดแรก' : 'ครบกำหนด'} ${dayTh(K.firstDue)}`}
-              {!K.owed && 'ไม่มีงวดที่รอรับในปีนี้'}
+              {K.planN > 0 && !near && `${K.planN > 1 ? 'เริ่ม' : 'ครบกำหนด'} ${dayTh(K.firstDue)}`}
+              {!K.plan && 'ไม่มีงวดที่รอรับในปีนี้'}
             </Bits>
             {others.length > 0 && (
               <Bits>
-                {past.length > 0 && link(`ปี ${past.length > 1 ? past[0].year + '-' : ''}${past.at(-1)!.year} ค้างรับ`, sumOf(past), () => goYear(past.at(-1)!.year))}
-                {next.length > 0 && `ปีถัดไปอีก ${m0(sumOf(next))}`}
+                {past.length > 0 && link(`${span(past)} ค้างรับ`, sumOf(past), () => goYear(past.at(-1)!.year))}
+                {next.length > 0 && `${span(next)} อีก ${m0(sumOf(next))}`}
               </Bits>
             )}
           </>
         }>
         {plan.length > 0 && <Plan months={plan} />}
       </Small>
-      <Small cls={' und' + (show === 'undated' ? ' on' : '')} icon="alert" label="ยังไม่กำหนดวันรับ" value={m0(undated)} zero={!undated}
-        aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={onUndated}>{need.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
+      <Small cls={' und' + (show === 'undated' || show === 'noday' ? ' on' : '')} icon="alert" label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} zero={!K.undated}
+        aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={onUndated}>{Y.undated.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
         sub={
           <Bits>
             {jobs.length > 0 && `${fmtN(jobs.length)} งาน`}
             {jobs.length > 0 && 'ยังไม่อยู่ในแผนรับเงิน'}
-            {came > 0 && link('รับแล้วแต่ไม่มีวันที่', came, () => onShow(show === 'undated' ? '' : 'undated'), show === 'undated')}
-            {!jobs.length && !came && (own ? `งานปี ${year} มีวันรับครบแล้ว` : `ยังไม่มีงานของปี ${year}`)}
+            {K.gotNoDay > 0 && link('รับแล้วแต่ไม่มีวันที่', K.gotNoDay, () => onShow(show === 'noday' ? '' : 'noday'), show === 'noday')}
+            {!jobs.length && !K.gotNoDay && (own ? `งานปี ${year} ${filtered ? 'ตามตัวกรอง' : ''}มีวันรับครบแล้ว` : filtered ? `ไม่มีงานปี ${year} ตามตัวกรอง` : `ยังไม่มีงานของปี ${year}`)}
           </Bits>
         }>
-        {jobs.length > 0 && <Scroller key={year} cls="cfk-us" role="list" aria-label="งานที่ยังไม่กำหนดวันรับ">{jobs.map(row)}</Scroller>}
+        {jobs.length > 0 && <Scroller key={year} cls="cfk-us" still={!e.can('view.sales')} role="list" aria-label="งานที่ยังไม่กำหนดวันรับ">{jobs.map(row)}</Scroller>}
       </Small>
       {X && (
         <Small cls=" net" icon="wallet" label="คงเหลือสุทธิ" value={m0(X.net)} zero={!X.net} sub={<Bits>{<>เงินออก {paid('จ่ายแล้ว', X.paid, 'all')}</>}{paid('ค้างจ่าย', X.unpaid, 'owed')}</Bits>}>

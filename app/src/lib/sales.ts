@@ -240,7 +240,7 @@ export function newDeal(p: Partial<Deal> & { id: string; client: string }, by: s
 const str = (v: unknown, max = 3000) => (typeof v === 'string' ? v : v == null ? '' : typeof v === 'number' ? String(v) : '').slice(0, max);
 const num = (v: unknown) => (typeof v === 'number' && isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && isFinite(+v) ? +v : null);
 const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string').map((x) => x.slice(0, 200)) : []);
-const iso = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 40) : '');
+const iso = (v: unknown) => (typeof v === 'string' && isDay(v.slice(0, 10)) ? v.slice(0, 40) : '');
 /** A deal record as this app can use it, or null. */
 export function toDeal(v: unknown, id: string): Deal | null {
   if (!v || typeof v !== 'object') return null;
@@ -2272,6 +2272,15 @@ export function holdPart(s: SalesState, h: MoneyHold, amount: number): number {
   const parts = jointSplit(s, h.g, amount);
   return h.keep.reduce((a, i) => a + parts[i], 0);
 }
+/** What a hold's money says of its joint quotation (CashLine.joint): under a filter also how much of it the amount is, and whose. */
+export function holdJoint(s: SalesState, h: MoneyHold): CashLine['joint'] {
+  const g = h.g;
+  if (!g) return undefined;
+  const all = { members: g.members.length, title: g.qt.title };
+  if (!h.keep) return all;
+  const w = jointParts(s, g), kept = h.keep.filter((i) => w[i] > 0);
+  return { ...all, part: kept.length, keep: kept.map((i) => g.members[i].deal.id) };
+}
 /** moneyOwners of a hold: only the kept members. */
 export function holdOwners(s: SalesState, h: MoneyHold, amount: number): { deal: Deal; amt: number }[] {
   const o = moneyOwners(s, h.d, amount);
@@ -2315,11 +2324,10 @@ export function jointCashLines(s: SalesState, deals: Deal[], today: string, attr
   for (const h of moneyHolds(s, deals, true)) {
     // (a part says of how many of its companies, so a list of lines does not read it as the whole payment)
     // and which (`keep`: the units' split of the line then goes to those companies alone, lib/contrib lineParts)
-    const w = h.keep && h.g ? jointParts(s, h.g) : [], kept = h.keep && h.g ? h.keep.filter((i) => w[i] > 0) : [];
-    const keep = kept.map((i) => h.g!.members[i].deal.id);
+    const joint = holdJoint(s, h);
     for (const l of cashLines(s, [h.d], today)) {
       const amt = holdPart(s, h, l.amt);
-      if (amt) out.push(h.keep ? { ...l, amt, ...(l.joint ? { joint: { ...l.joint, part: kept.length, keep } } : {}) } : l);
+      if (amt) out.push(h.keep ? { ...l, amt, ...(l.joint ? { joint } : {}) } : l);
     }
   }
   return out;
@@ -2418,7 +2426,7 @@ const owedStatus = (due: string, lateDays: number, today: string): CashLine['sta
   lateDays > 0 ? 'late' : due && due >= today && daysBetween(today, due) <= DUE_SOON ? 'due' : 'wait';
 
 /** Money of one month, quarter or year: received, late, still to come (รอรับ: owed, not late) and how
- *  many amounts. ค้างรับ = late + wait. */
+ *  many amounts. แผนรับเงิน = late + wait (ค้างรับ has the undated money too: CashKpis). */
 export interface CashSum { got: number; late: number; wait: number; n: number }
 const sum0 = (): CashSum => ({ got: 0, late: 0, wait: 0, n: 0 });
 export const cashTotal = (c: CashSum) => c.got + c.late + c.wait;
@@ -2435,8 +2443,9 @@ export const quarterOf = (iso: string) => Math.floor((+iso.slice(5, 7) - 1) / 3)
 
 /**
  * One Buddhist-era year of Cashflow (a calendar year, calendar quarters): its dated lines (soonest first),
- * by month and by quarter, its totals, and the undated money of the deals of that year ("ยังไม่กำหนดวันรับ",
- * never in a month or the totals).
+ * by month and by quarter, and its totals. What has no date is in none of those, and goes by the year of its
+ * deal: what is still owed with no due date ("ยังไม่กำหนดวันรับ", `undated`), and apart from it what came in on
+ * a day nobody wrote down ("รับแล้วแต่ไม่มีวันที่", `gotNoDay`): nobody owes that.
  */
 export function cashYear(lines: CashLine[], be: string) {
   const months = Array.from({ length: 12 }, sum0), totals = sum0();
@@ -2446,43 +2455,42 @@ export function cashYear(lines: CashLine[], be: string) {
     addLine(totals, l);
   });
   const quarters = [0, 1, 2, 3].map((q) => months.slice(q * 3, q * 3 + 3).reduce((a, m) => ({ got: a.got + m.got, late: a.late + m.late, wait: a.wait + m.wait, n: a.n + m.n }), sum0()));
-  return { months, quarters, totals, lines: dated, undated: lines.filter((l) => !l.date && l.dealYear === be) };
+  const noDay = (kind: CashLine['kind']) => lines.filter((l) => !l.date && l.dealYear === be && l.kind === kind);
+  return { months, quarters, totals, lines: dated, undated: noDay('owed'), gotNoDay: noDay('got') };
 }
 export type CashYear = ReturnType<typeof cashYear>;
 
-/** The Cashflow cards of a year: the year's total, received (how many, the latest day), owed in the year
- *  (late, and due from today to the end of this month while today is in it), the undated money of the
- *  year's deals; `from` = the other deal years its money comes from (year → deals). */
+/** The Cashflow cards of a year: received (how many, the latest day); the plan (แผนรับเงิน: due in the year and not
+ *  received, what of it is late, and what is due from today to the end of this month while today is in it); of the
+ *  year's own deals, what they owe with no due date, and what came in on a day nobody wrote down. What is owed
+ *  (ค้างรับ) = plan + undated. */
 export interface CashKpis {
-  total: number; n: number;
   got: number; gotN: number; lastGot: string;
-  owed: number; owedN: number; late: number; lateN: number; dueMonth: number; dueMonthN: number; firstDue: string;
-  undated: number; undatedDeals: number;
-  from: Record<string, number>; ownN: number;
+  plan: number; planN: number; late: number; lateN: number; dueMonth: number; dueMonthN: number; firstDue: string;
+  undated: number; undatedDeals: number; gotNoDay: number;
 }
 export function cashKpis(Y: CashYear, be: string, today: string): CashKpis {
   const monthEnd = today.slice(0, 8) + '31', thisYear = beOf(today) === be;
-  const k: CashKpis = { total: cashTotal(Y.totals), n: Y.totals.n, got: Y.totals.got, gotN: 0, lastGot: '', owed: Y.totals.late + Y.totals.wait, owedN: 0, late: Y.totals.late, lateN: 0, dueMonth: 0, dueMonthN: 0, firstDue: '', undated: 0, undatedDeals: 0, from: {}, ownN: 0 };
-  const from: Record<string, Set<string>> = {};
+  const sum = (ls: CashLine[]) => ls.reduce((a, l) => a + l.amt, 0);
+  const k: CashKpis = {
+    got: Y.totals.got, gotN: 0, lastGot: '',
+    plan: Y.totals.late + Y.totals.wait, planN: 0, late: Y.totals.late, lateN: 0, dueMonth: 0, dueMonthN: 0, firstDue: '',
+    undated: sum(Y.undated), undatedDeals: new Set(Y.undated.map((l) => l.deal.id)).size, gotNoDay: sum(Y.gotNoDay),
+  };
   Y.lines.forEach((l) => {
     if (l.kind === 'got') {
       k.gotN++;
       if (l.date > k.lastGot) k.lastGot = l.date;
-    } else {
-      k.owedN++;
-      if (!k.firstDue || l.date < k.firstDue) k.firstDue = l.date;
-      if (l.status === 'late') k.lateN++;
-      else if (thisYear && l.date >= today && l.date <= monthEnd) {
-        k.dueMonth += l.amt;
-        k.dueMonthN++;
-      }
+      return;
     }
-    if (l.dealYear === be) k.ownN++;
-    else (from[l.dealYear] || (from[l.dealYear] = new Set())).add(l.deal.id);
+    k.planN++;
+    if (!k.firstDue || l.date < k.firstDue) k.firstDue = l.date;
+    if (l.status === 'late') k.lateN++;
+    else if (thisYear && l.date >= today && l.date <= monthEnd) {
+      k.dueMonth += l.amt;
+      k.dueMonthN++;
+    }
   });
-  k.from = Object.fromEntries(Object.entries(from).map(([y, s]) => [y, s.size]));
-  k.undated = Y.undated.reduce((a, l) => a + l.amt, 0);
-  k.undatedDeals = new Set(Y.undated.map((l) => l.deal.id)).size;
   return k;
 }
 
@@ -2493,16 +2501,16 @@ export function cashKpis(Y: CashYear, be: string, today: string): CashKpis {
  * other years (by year), and undated. Cashflow's แผนรับเงิน also holds what closed jobs still owe in the
  * year and the open jobs of other deal years owe in it (`closedIn`, `otherIn`, shown only when not 0), so
  * the line adds up to both figures: open = inYear + Σ byYear + undated, and the card = inYear + closedIn + otherIn.
- * The card ยังไม่กำหนดวันรับ in the same way holds what closed jobs still owe with no date and what was received on
- * a day nobody wrote down: undated + closedUndated + gotUndated.
+ * The card ยังไม่กำหนดวันรับ in the same way holds what closed jobs still owe with no date: undated + closedUndated.
+ * What was received on a day nobody wrote down is owed by nobody, and stands apart on it: gotNoDay.
  */
-export interface CashRecon { open: number; inYear: number; byYear: { year: string; amt: number }[]; undated: number; closedIn: number; otherIn: number; closedUndated: number; gotUndated: number }
+export interface CashRecon { open: number; inYear: number; byYear: { year: string; amt: number }[]; undated: number; closedIn: number; otherIn: number; closedUndated: number; gotNoDay: number }
 export function cashRecon(lines: CashLine[], be: string): CashRecon {
-  const r: CashRecon = { open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 0, closedUndated: 0, gotUndated: 0 };
+  const r: CashRecon = { open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 0, closedUndated: 0, gotNoDay: 0 };
   const by: Record<string, number> = {};
   for (const l of lines) {
     if (!l.date && l.dealYear === be) {
-      if (l.kind === 'got') r.gotUndated += l.amt;
+      if (l.kind === 'got') r.gotNoDay += l.amt;
       else if (l.deal.jobStatus !== 'open') r.closedUndated += l.amt;
     }
     if (l.kind !== 'owed') continue;
@@ -2981,6 +2989,12 @@ export function csvGrid(text: string, by = '', open?: (line: number) => void): s
 
 /** THB amount for display: thousands separators, up to 2 decimals. */
 export const fmtMoney = (n: number | null | undefined) => (n == null ? '' : n.toLocaleString('en-US', { maximumFractionDigits: 2 }));
+/** A sum of several amounts in whole baht (the satang are on the jobs' own lines): a half goes up, as counted in satang
+ *  (0.70 − 0.20 is half a baht, not a hair less), and less than that is not called none. */
+export const wholeBaht = (n: number) => {
+  const sat = Math.round(n * 100), baht = Math.sign(sat) * Math.round(Math.abs(sat) / 100);
+  return sat > 0 && !baht ? 'ไม่ถึง 1' : fmtMoney(baht || 0);
+};
 export const KIND_TH: Record<DocKind, string> = { quotation: 'ใบเสนอราคา', invoice: 'ใบแจ้งหนี้', receipt: 'ใบเสร็จ / ใบกำกับภาษี', other: 'เอกสารอื่น' };
 
 /** One CSV cell. Text that a spreadsheet would run as a formula (= + - @ at the start, also after

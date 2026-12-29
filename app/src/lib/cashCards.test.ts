@@ -36,6 +36,9 @@ describe('the line of the card แผนรับเงิน: when the rest of 
     expect(at(11)).toEqual(['สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม']);
     expect(at(0)).toEqual(['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม']);
   });
+  it('of four quarters it is the four', () => {
+    expect(planMonths([0, 0, 5, 0].map((wait) => ({ got: 0, late: 0, wait, n: 1 })), '2570').map((x) => x.amt)).toEqual([0, 0, 5, 0]);
+  });
   it('money in too many of them for all the names: one every third, and the last', () => {
     const full = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [i, { wait: i + 1 }]));
     expect(planMonths(months(full), '2570').map((x) => x.label).join(' ')).toBe('ม.ค.   เม.ย.   ก.ค.   ต.ค.  ธ.ค.');

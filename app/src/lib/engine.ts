@@ -6408,8 +6408,8 @@ export class GccEngine {
   exportSalesCsv(year: string, deals: Deal[]) {
     downloadBlob(new Blob(['﻿' + this.salesCsv(deals)], { type: 'text/csv;charset=utf-8' }), `Sales_Tracker_${year}_${todayISO()}.csv`);
   }
-  /** CSV of a year of Cashflow (lib/cashUi.ts cashRows): the money lines, or the months / quarters summed;
-   *  `undated` adds "ยังไม่กำหนดวันรับ" at the end. Same BOM and cells as the tracker's file. */
+  /** CSV of a year of Cashflow (lib/cashUi.ts cashRows): the money lines, or the months / quarters summed; `undated` adds what
+   *  has no date at the end, what is still owed apart from what came in. Same BOM and cells as the tracker's file. */
   exportCashCsv(year: string, lines: CashLine[], mode: CashCsvMode, undated: boolean) {
     const text = cashCsv(cashRows(this.sales, year, cashYear(lines, year), mode, undated));
     downloadBlob(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }), `Cashflow_${year}_${todayISO()}.csv`);
