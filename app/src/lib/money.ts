@@ -1,4 +1,4 @@
-import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, owedNoPlan, planOf, wholeBaht, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
+import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, owedNoPlan, planOf, wholeBaht, withActIndex, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
 import { viewCashLines } from './joint';
 import { askedRows, yearsIn } from './owed';
 import { expLines, expYear } from './expenseMoney';
@@ -102,7 +102,8 @@ export function lastWon(s: SalesState, projects: ProjRec[], be: string): { be: s
  * One Buddhist-era year of the company's money: by kind and in all. `projects`: the consulting projects (the jobs they
  * come from are consulting; one typed in adds its value); `exp`: count the jobs' expenses (only for those who see them).
  */
-export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today: string, exp = false): MoneyYear {
+export const moneyYear = (s: SalesState, projects: ProjRec[], be: string, today: string, exp = false): MoneyYear => withActIndex(s, () => yearOf(s, projects, be, today, exp));
+function yearOf(s: SalesState, projects: ProjRec[], be: string, today: string, exp: boolean): MoneyYear {
   const linked = new Set(projects.map((p) => p.deal).filter((id) => id && s.deals[id]));
   const deals = Object.values(s.deals);
   const kindOf = new Map(deals.map((d) => [d.id, jobKind(s, d, linked)]));

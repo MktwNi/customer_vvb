@@ -412,6 +412,18 @@ describe('capabilities limited to the account\'s own work', () => {
       push(tok, [{ k, v: { ...line, ...x } }], { co: 1 });
       expect(at('PAY1')!.v).toEqual({ ...line, ...x });
     }
+    // it may send along those of the team's copy it put its own change on: no more its own for that (GPT P3-05)
+    for (const x of [{ got: 70000 }, { rcv: '2026-10-06' }]) {
+      again();
+      push(tok, [{ k, v: { ...line, ...x, parts } }], { co: 1 });
+      expect(at('PAY1')!.v).toEqual({ ...line, ...x });
+    }
+    again();
+    push(tok, [{ k, v: { ...line, due: '2026-10-03', parts: [parts[1]] } }], { co: 1 });
+    expect(at('PAY1')!.v).toEqual({ ...line, due: '2026-10-03', parts });
+    push(admin, [{ k: 'dpay/d1/PAY4', v: line }], { pp: 1 });
+    push(tok, [{ k: 'dpay/d1/PAY4', v: { ...line, parts } }], { co: 1 });
+    expect(at('PAY4')!.v).toEqual(line);
     // a page that knows them (pp: 1) sends none when there is one amount
     again();
     push(tok, [{ k, v: line }], { co: 1, pp: 1 });

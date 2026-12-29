@@ -9,6 +9,7 @@ import {
   basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, paidDocs, paidNote, paysAt, planOf, receivedIn, receivedOf, stepDay, stepOf, toPay,
   type DealDoc, type HandPart, type PayLine, type SalesState,
 } from './sales';
+import { moneyYear } from './money';
 
 const TODAY = '2026-10-20';
 const L = (p: Partial<PayLine> = {}): PayLine => ({ amt: null, pct: null, due: '', rel: null, how: 'transfer', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: '2026-09-01T03:00:00.000Z', by: 'หมิว', ...p });
@@ -181,6 +182,27 @@ describe('a job without a plan', () => {
     expect(got(s)).toEqual([['2026-09-28', 40000], ['2026-10-05', 60000]]);
     expect(basisDates(s, s.deals.x, 'paid', TODAY).map((x) => [x.d, x.what, x.amt])).toEqual([['2026-10-05', 'PAY | 60,000', 60000], ['2026-09-28', 'PAY | 40,000', 40000]]);
   });
+  it('the filter by the day money came in finds every amount that is counted, on the same days (GPT P1-09)', () => {
+    const paid = (s: SalesState) => basisDates(s, s.deals.x, 'paid', TODAY).map((x) => [x.d, x.what, x.amt]);
+    const doc = { id: 'a', amount: 40000, docDate: '2026-10-05' };
+    // its step not filled in, or only planned still; a document that is at no step
+    for (const steps of [undefined, { PAY1: ['2026-12-01', 'นัดรับเช็ค'] as [string, string] }]) {
+      const s = mk({ steps, docs: [doc], forecast: 100000 });
+      expect([got(s), paid(s)]).toEqual([[['2026-10-05', 40000]], [['2026-10-05', 'PAY | 40,000', 40000]]]);
+    }
+    const s = mk({ docs: [{ ...doc, stage: '' }], forecast: 100000 });
+    expect([got(s), paid(s)]).toEqual([[['2026-10-05', 40000]], [['2026-10-05', 'รับแล้ว | 40,000', 40000]]]);
+    // an Actual typed by hand is of the last step paid; one before it only says its day
+    const typed = mk({ steps: { PAY1: ['2026-09-30', 'โอนแล้ว'], PAY2: ['2026-10-05', 'โอนแล้ว'] }, forecast: 100000 });
+    typed.deals.x.actual = 100000;
+    expect([got(typed), paid(typed)]).toEqual([[['2026-10-05', 100000]], [['2026-10-05', 'PAY | 100,000', 100000], ['2026-09-30', 'PAY', undefined]]]);
+  });
+  it('a document of 0 baht is no money that came in (GPT P1-14)', () => {
+    const s = mk({ steps: { PAY1: ['2026-09-28', 'ใบเสร็จ'] }, docs: [docs[0], { ...docs[1], amount: 0 }], forecast: 100000 });
+    expect(got(s)).toEqual([['2026-09-28', 40000]]);
+    expect(basisDates(s, s.deals.x, 'paid', TODAY)).toHaveLength(1);
+    expect(receivedOf(mk({ docs: [{ ...docs[1], amount: 0 }], forecast: 100000 }), s.deals.x, TODAY)).toEqual([]);
+  });
   it('one receipt a step: on the step’s date as before', () => {
     const s = mk({ steps: { PAY1: ['2026-09-30', 'ใบเสร็จ'], PAY2: ['2026-10-10', 'ใบเสร็จ'] }, docs: [docs[0], { ...docs[1], stage: 'PAY2' }], forecast: 100000 });
     expect(got(s)).toEqual([['2026-09-30', 40000], ['2026-10-10', 60000]]);
@@ -191,6 +213,20 @@ describe('the filters and lists that read the same days', () => {
   it('received between two dates: one entry for each day of an installment', () => {
     const s = mk({ steps: { PAY1: ['2026-09-30', 'รับชำระแล้ว 40,000 บาท'] }, docs: [{ id: 'a', amount: 60000, docDate: '2026-10-05' }], pays: { PAY1: { amt: 100000, rcv: '2026-09-30', got: 40000, add: true } } });
     expect(basisDates(s, s.deals.x, 'paid', TODAY).map((x) => [x.d, x.what, x.amt])).toEqual([['2026-10-05', 'PAY | 60,000', 60000], ['2026-09-30', 'PAY | 40,000', 40000]]);
+  });
+  it('many jobs: their documents are read through once, not once a job (GPT P1-17)', () => {
+    const s = mk({ steps: { PAY1: ['2026-09-30', 'ใบเสร็จ'] }, docs: [{ id: 'a', amount: 60000, docDate: '2026-10-05' }], pays: { PAY1: { amt: 60000 } } });
+    for (let i = 0; i < 40; i++) {
+      s.deals['d' + i] = { ...s.deals.x, id: 'd' + i };
+      s.steps[`d${i}/CLOSED DEAL`] = s.steps['x/CLOSED DEAL'];
+      s.docs[`d${i}/a`] = { ...s.docs['x/a'], deal: 'd' + i };
+    }
+    let read = 0;
+    const seen = { ...s, docs: new Proxy(s.docs, { ownKeys: (t) => (read++, Reflect.ownKeys(t)) }) }, all = Object.values(s.deals);
+    expect(receivedIn(seen, all, { from: '2026-09-01', to: '2026-10-31' }, TODAY)).toBe(41 * 60000);
+    const once = read;
+    expect(moneyYear(seen, [], '2569', TODAY).total.got).toBe(41 * 60000);
+    expect([once, read - once].every((n) => n < 5)).toBe(true);
   });
   it('a joint quotation under a filter: each day’s part, adding up to the part of the whole', () => {
     const s = mk({ steps: { PAY1: ['2026-09-30', 'รับชำระแล้ว 40,000 บาท'] }, docs: [{ id: 'a', amount: 60000, docDate: '2026-10-05' }], pays: { PAY1: { amt: 100000, rcv: '2026-09-30', got: 40000, add: true } } });

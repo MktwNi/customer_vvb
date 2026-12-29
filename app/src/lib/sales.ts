@@ -1974,7 +1974,8 @@ export interface BasisDate { d: string; what: string; amt?: number; tone?: 'ok' 
  *   planned call is not a contact yet; nor a joint quotation's company given the payer's result, stepContactDay);
  * - added: the day it was added to the table (local day);
  * - result: the CLOSED DEAL date once the result is YES or NO;
- * - paid: when each installment came in (with a plan); without a plan, each paid PAY step dated up to today;
+ * - paid: when each installment came in (with a plan); without a plan, what came in at each PAY step (receivedOf), and each
+ *   other paid one dated up to today, no sum of which is known;
  * - due: each installment's due date (not those of a lost deal);
  * - closed: the day it was closed (ปิดงาน).
  */
@@ -2004,13 +2005,12 @@ export function basisDates(s: SalesState, d: Deal, basis: DateBasis, today: stri
     const add = (code: string, days: DayPaid[]) => days.forEach((x) => x.d && out.push({ d: x.d, what: `${code} | ${fmtMoney(x.amt)}`, amt: x.amt, tone: 'ok' }));
     if (plan) plan.lines.forEach((l) => l.got > 0 && add(l.code, byDay(l.receipts, l.got)));
     else {
-      const acs = docsOf(s, d.id).filter(countsActual);
+      const code = (p: string) => (p ? stepLabel(s, d, p, today).code : 'รับแล้ว'), money = receivedOf(s, d, today, null);
+      const at = [...new Set(money.map((x) => x.stage))], docs = docsOf(s, d.id).filter(countsActual);
+      at.forEach((p) => add(code(p), byDay(money.filter((x) => x.stage === p).map((x) => ({ id: '', d: x.date, amt: x.amt, doc: x.doc })))));
       payState(s, d, today).paid.forEach((p) => {
         const st = stepOf(s, d.id, p);
-        if (!st.d || st.d > today) return;
-        const at = acs.filter((z) => z.stage === p), c = stepLabel(s, d, p, today).code;
-        if (at.length) add(c, byDay(receiptsOf(null, at, st, p, today)));
-        else out.push({ d: st.d, what: c, tone: 'ok' });
+        if (st.d && st.d <= today && !at.includes(p) && !docs.some((z) => z.stage === p)) out.push({ d: st.d, what: code(p), tone: 'ok' });
       });
     }
   } else if (basis === 'due') {
@@ -2106,7 +2106,7 @@ export function receivedOf(s: SalesState, d: Deal, today: string, plan = planOf(
   if (plan) return plan.lines.flatMap((l) => (l.got > 0 ? byDay(l.receipts, l.got).map((x) => ({ amt: x.amt, date: x.d, stage: l.stage, src: 'plan' as const, doc: x.doc, line: l, paid: x.of })) : []));
   const acs = docsOf(s, d.id).filter(countsActual);
   if (acs.length)
-    return acs.map((x) => {
+    return acs.filter((x) => x.amount).map((x) => {
       const at = x.stage ? acs.filter((z) => z.stage === x.stage) : [x], amt = x.amount || 0;
       const date = docDay(x, at, x.stage ? stepOf(s, d.id, x.stage) : { d: '', n: '' }, x.stage, null, today);
       return { amt, date, stage: x.stage, src: 'doc', doc: x, line: null, paid: [{ id: x.id, d: date, amt, doc: x }] };
@@ -2120,9 +2120,11 @@ export function receivedOf(s: SalesState, d: Deal, today: string, plan = planOf(
 /** Money received inside a range (the KPI footer "รับในช่วงนี้"), by receivedOf; a joint quotation's
  *  member has none of its own (its header's counts once). */
 export function receivedIn(s: SalesState, deals: Deal[], r: Range, today: string, attr = false): number {
-  let sum = 0;
-  for (const h of moneyHolds(s, deals, attr)) for (const x of receivedOf(s, h.d, today)) if (inRange(x.date, r)) sum += holdPart(s, h, x.amt);
-  return sum;
+  return withActIndex(s, () => {
+    let sum = 0;
+    for (const h of moneyHolds(s, deals, attr)) for (const x of receivedOf(s, h.d, today)) if (inRange(x.date, r)) sum += holdPart(s, h, x.amt);
+    return sum;
+  });
 }
 /** Still owed on installments due inside a range (won deals, closed ones too): the KPI footer "ค้างในช่วงนี้". */
 export const owedIn = (s: SalesState, deals: Deal[], r: Range, today: string, attr = false): number =>
