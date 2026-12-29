@@ -1188,11 +1188,15 @@ export function paidNote(l: PayLine) {
   const how = ps.length ? (ps.every((x) => x.how === ps[0].how) ? ps[0].how : '') : l.how;
   return `${HAND_NOTE}${fmtMoney(amt)} บาท${how ? SAVED_SEP + HOW_TH[how] : ''}`;
 }
+const PAID_NOTE = new RegExp(`^${HAND_NOTE}[\\d,.]+ บาท(${SAVED_SEP}(${Object.values(HOW_TH).join('|')}))?$`);
+/** Whether a step's note is one of those, whatever sum it says: of two people who add an amount at once each writes the sum they
+ *  know, and one of the two stands. */
+export const isPaidNote = (n: string) => PAID_NOTE.test(n);
 /** The step of an installment (`st`) after a change of the money by hand at it (`cur` to `n`), null when it stays: an empty note is filled in; the one written for that
  *  money follows it, its date too while it is still that money's (one put right by a person stays). */
 export function handStep(st: DealStep, cur: PayLine, n: PayLine): DealStep | null {
   if (n.rcv && !st.n.trim()) return { d: n.rcv, n: paidNote(n) };
-  return st.n.trim() && st.n === paidNote(cur) ? { d: st.d === cur.rcv ? n.rcv : st.d, n: n.rcv ? paidNote(n) : '' } : null;
+  return isPaidNote(st.n) ? { d: st.d === cur.rcv ? n.rcv : st.d, n: n.rcv ? paidNote(n) : '' } : null;
 }
 
 /**
@@ -1456,14 +1460,15 @@ export function attachStage(s: SalesState, d: Deal, info: Pick<AttachInfo, 'kind
 export const paysAt = (s: SalesState, id: string, stage: string, today: string): Receipt[] =>
   receiptsOf((s.pays || {})[`${id}/${stage}`] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today);
 /**
- * The day the editor of a PAY step starts from where money came in: the step's own, else a payment's that leaves all of them
- * on their days once it is the step's (receipts docDay), so a note typed there moves no money. '' with nothing received.
+ * The day the editor of a PAY step starts from where money came in: the step's own, else a payment's; the first that leaves all
+ * of them on their days once it stands there under a person's note (receipts docDay), so a note typed there moves no money. ''
+ * with nothing received.
  */
 export function stepDay(s: SalesState, id: string, stage: string, today: string): string {
-  const all = paysAt(s, id, stage, today), st = stepOf(s, id, stage), told = stepTells(st, (s.pays || {})[`${id}/${stage}`] || null, today);
-  if (!all.length || told) return all.length ? told : '';
+  const all = paysAt(s, id, stage, today), told = stepTells(stepOf(s, id, stage), (s.pays || {})[`${id}/${stage}`] || null, today);
   const stay = (d: string) => paysAt({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: { d, n: '-' } } }, id, stage, today).every((x) => all.some((z) => z.id === x.id && z.d === x.d));
-  return (all.find((x) => stay(x.d)) || all[0]).d;
+  const from = all.length ? [told, ...all.map((x) => x.d)].filter(Boolean) : [];
+  return from.find(stay) ?? from[0] ?? '';
 }
 type By = Pick<HandPart, 'at' | 'by'>;
 const NOBODY: By = { at: '', by: '' };
@@ -1659,7 +1664,7 @@ export function countedNow(s: SalesState, d: Deal, x: DealDoc, today: string): {
   const more = !own.length && ((!!plan && restFits(plan, amt)) || docs.some((z) => off(z.amount || 0) < off(near.reduce((a, p) => a + p.amt, 0))));
   const line = cur && open.length && amt ? lineWith(cur, docs, st, x.stage, today, { id: x.id, ...(more ? { addHand: true } : { hand: (own.length ? own : near).map((p) => p.id) }) }) : null;
   const its = line ? handParts(line).filter((p) => p.doc === x.id) : [];
-  const free = !x.auto && (!st.n.trim() || (!!cur && !(line ?? cur).add && st.n === paidNote(cur)));
+  const free = !x.auto && (!st.n.trim() || (!!cur && !(line ?? cur).add && isPaidNote(st.n)));
   return { line, fill: free ? its[its.length - 1]?.d ?? (x.docDate && x.docDate <= today ? x.docDate : today) : '' };
 }
 /** What an account that may not record money on a job is told where counting a document would change the money recorded by hand. */

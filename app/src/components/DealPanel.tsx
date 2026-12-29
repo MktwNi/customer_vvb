@@ -4,7 +4,7 @@ import { dmTh, dtTh, isoTh, todayISO } from '../lib/format';
 import { norm } from '../lib/core';
 import {
   ACT_TH, DEAL_STAGE, HOW_TH, KIND_TH, NOTE_MAX, PLAN_MAX, QUOTE_STAGE, actsOf, beYear, closeReady, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dueOf, dupCounted, fmtMoney, formTarget, formTargets, targetWrong,
-  lastContactInfo, mismatchText, overdueDays, owedNoPlan, paidNote, parseAmount, payStageFor, payStages, payState, planLines, planStart, planOf, splitAmounts, stepCode, stepOf, wonDate,
+  lastContactInfo, mismatchText, overdueDays, owedNoPlan, isPaidNote, parseAmount, payStageFor, payStages, payState, planLines, planStart, planOf, splitAmounts, stepCode, stepOf, wonDate,
   type Deal, type DealAct, type DealDoc, type DocKind, type DocTarget, type PayHow, type PlanInput, type StageState, type StepView,
 } from '../lib/sales';
 import { rcvWords } from '../lib/receipts';
@@ -16,7 +16,7 @@ import { docFormNote, panelEntry, type AttachEntry } from '../lib/attachPlan';
 import { DocThumb } from './DocThumb';
 import { QtCard } from './QtCard';
 import { isQtVersion, qtView } from '../lib/quotes';
-import { followStep, startDay, stepAt, stepMoved, stepTyped, type StepEd, type StepFields } from '../lib/stepEditor';
+import { followStep, startDay, stepAt, stepToSave, stepTyped, type StepEd, type StepFields } from '../lib/stepEditor';
 import { ActForm, ActList, StepEntries, actCode } from './DealActs';
 import { DateChip } from './DateChip';
 import { Icon } from './icons';
@@ -723,7 +723,7 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             );
           } else {
             // a note a document or "รับเงินแล้ว" wrote, or the joint quotation's on its company: not repeated
-            const showNote = !!s.n && !docs.some((z) => z.auto?.n === s.n) && !(pl && s.n === paidNote(pl.line)) && !(jm && v.kind === 'quote' && isJointNote(s.n));
+            const showNote = !!s.n && !docs.some((z) => z.auto?.n === s.n) && !(pl && isPaidNote(s.n)) && !(jm && v.kind === 'quote' && isJointNote(s.n));
             body = (
               <>
                 {v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (
@@ -865,8 +865,8 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   const setNote = (x: string) => setEd((y) => ({ ...y, note: x }));
   const setDate = (x: string) => setEd((y) => ({ ...y, date: x }));
   const follow = (mine = false) => setEd((x) => followStep(x, stepAt(e.sales, d.id, p, today), fields, mine));
-  const live = stepOf(S, d.id, p);
-  useEffect(() => follow(), [live.d, live.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = stepAt(S, d.id, p, today);
+  useEffect(() => follow(), [live.d, live.n, live.day]); // eslint-disable-line react-hooks/exhaustive-deps
   const [over, setOver] = useState(false);
   const at = useAttach();
   // "รับเงินแล้ว (ไม่มีไฟล์)" with no plan and no Forecast: the amount is asked for here (two taps)
@@ -875,10 +875,10 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   // saved (or cleared) already: leaving the card writes nothing more
   const done = useRef(false);
   const save = (quiet = false) => {
-    const now = stepOf(e.sales, d.id, p);
-    if (stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${shown(now.n) || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`)) return;
+    const x = stepToSave(ed, stepAt(e.sales, d.id, p, today), fields);
+    if (x.ask && !window.confirm(x.ask)) return;
     done.current = true;
-    const val = { d: date, n: p === DEAL_STAGE && !note.trim() && /^(yes|no)$/i.test(init.n.trim()) ? init.n : savedOf(note, init.n) };
+    const val = { d: x.date, n: p === DEAL_STAGE && !x.note.trim() && /^(yes|no)$/i.test(x.init.n.trim()) ? x.init.n : savedOf(x.note, x.init.n) };
     // a PAY step's date is the received date of its documents: a checked line is asked about first
     askPay(e, { d, after: previewOf.step(e.sales, d.id, p, val), kind: 'edit', title: `บันทึก ${code}`, verb: 'บันทึก', run: () => {
       const was = closeReady(e.sales, d, today);
@@ -886,7 +886,7 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
       if (quiet) return;
       const r = dealResult(e.sales, d);
       if (p === DEAL_STAGE && (r === 'YES' || r === 'NO')) acts.afterResult(d, was);
-      else acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว | ${dmTh(date)}`);
+      else acts.after(d, was, 'payment', `บันทึก ${code} ของ ${jobName(d)} แล้ว | ${dmTh(val.d)}`);
       onDone();
     } });
   };

@@ -611,4 +611,11 @@ describe('stepDay: the day the editor of a PAY step starts from, so that a note 
     const booked = mk({ steps: { PAY1: ['2026-11-30', 'นัดรับเช็ค'] }, docs: [{ id: 'a', amount: 40000, docDate: '2026-09-10' }], pays: { PAY1: { amt: 100000 } } });
     expect(noted(booked)).toEqual([['2026-09-10', 40000]]);
   });
+  it('the step’s own day only while it leaves every payment where it is under a person’s note too (GPT P2-17)', () => {
+    // the date of the note that was filled in put right by a person: with a note of one's own it would be the receipt's day
+    const s = mk({ steps: { PAY1: ['2026-09-29', 'รับชำระแล้ว 40,000 บาท'] }, docs: [{ id: 'a', amount: 60000, docDate: '2026-10-05' }], pays: { PAY1: { amt: 100000, rcv: '2026-09-30', got: 40000, add: true } } });
+    expect(days(s)).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'a']]);
+    expect(stepDay(s, 'x', 'PAY1', TODAY)).toBe('2026-09-30');
+    expect(noted(s)).toEqual([['2026-09-30', 40000], ['2026-10-05', 60000]]);
+  });
 });

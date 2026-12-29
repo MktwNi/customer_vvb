@@ -11,6 +11,7 @@ import { previewOf } from './payCheck';
 import { MORE, handParts } from './receipts';
 import { closeReady, dealMoney, planOf, stepOf, toPay, type Deal, type DealDoc, type PlanInput } from './sales';
 import { memoryStore } from './storage';
+import { isAutoNote } from '../tabs/salesTk';
 import type { Dataset } from './types';
 
 vi.setConfig({ testTimeout: 30000 });
@@ -622,6 +623,29 @@ describe('two people at the same installment at once', () => {
     };
     return () => void (e.transport = send);
   };
+  it('the note filled in at the step is the system’s whatever sum it says: the next change puts it right (GPT P2-19)', async () => {
+    const d = won(A);
+    A.markPaid(d.id, 'PAY1', { date: '2026-09-28', amount: 40000 });
+    await settle(A, B);
+    A.markPaid(d.id, 'PAY1', { date: '2026-10-01', amount: 25000, of: MORE });
+    B.markPaid(d.id, 'PAY1', { date: '2026-10-02', amount: 15000, of: MORE });
+    await settle(A, B);
+    // both amounts count; each had written the sum it knew, so one of the two stands there
+    expect(line(A, d).got).toBe(80000);
+    const n = step(A, d).n;
+    expect(['รับชำระแล้ว 65,000 บาท · โอน', 'รับชำระแล้ว 55,000 บาท · โอน']).toContain(n);
+    // no page shows it as what a person wrote, and it follows the money from the next change on
+    expect(isAutoNote(A.sales, A.sales.deals[d.id], 'PAY1')).toBe(true);
+    A.markPaid(d.id, 'PAY1', { date: '2026-10-08', amount: 20000, how: 'cash', of: MORE });
+    expect(step(A, d).n).toBe('รับชำระแล้ว 100,000 บาท');
+    // a note of one's own stays, also one that begins the same
+    for (const own of ['โทรตามแล้ว', 'รับชำระแล้ว 100,000 บาท รอใบเสร็จ']) {
+      A.setStep(d.id, 'PAY1', { d: '2026-10-08', n: own });
+      A.markPaid(d.id, 'PAY1', { date: '2026-10-08', amount: 100, how: 'cash', of: MORE });
+      expect(step(A, d).n).toBe(own);
+      expect(isAutoNote(A.sales, A.sales.deals[d.id], 'PAY1')).toBe(false);
+    }
+  });
   it('the same money recorded by both, put together twice before it is sent: still once (GPT P2-04)', async () => {
     const d = won(A), two = [['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']];
     A.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 40000 });

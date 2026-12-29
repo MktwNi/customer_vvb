@@ -40,7 +40,7 @@ import {
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
-  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countedNow, countsActual, coveredStage, daysHeld, dealSteps, handStep, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, noPayWords, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, putDay, splitAmounts, stepLabel, teamSteps, withPut,
+  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countedNow, countsActual, coveredStage, daysHeld, dealSteps, handStep, isPaidNote, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, noPayWords, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, putDay, splitAmounts, stepLabel, teamSteps, withPut,
   toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, emptyCfg, emptySales, fmtMoney, matchSource, newDeal, stepOf, withActIndex,
   type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerClient, type TrackerData,
 } from './sales';
@@ -4561,8 +4561,8 @@ export class GccEngine {
     // under a plan of 60,000), and "ยกเลิกการรับ" would no longer know the note as its own (a note typed
     // by hand, or one changed since, stays as it is)
     if (cur && cur.rcv) {
-      const st = stepOf(this.sales, d.id, stage), was0 = paidNote(cur), now = paidNote(n);
-      if (now !== was0 && st.n === was0) this.setStep(d.id, stage, { d: st.d, n: now }, true, true);
+      const st = stepOf(this.sales, d.id, stage), now = paidNote(n);
+      if (now !== st.n && isPaidNote(st.n)) this.setStep(d.id, stage, { d: st.d, n: now }, true, true);
     }
     return true;
   }

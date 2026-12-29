@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { dmTh, isoTh, todayISO } from '../lib/format';
 import { ACT_TH, DEAL_STAGE, NOTE_MAX, QUOTE_STAGE, closeReady, dealMoney, dealResult, docsOf, fmtMoney, jointRole, stepOf, type Deal, type StageState, type StepKind, type StepView } from '../lib/sales';
 import { jobName } from '../lib/salesUi';
-import { followStep, startDay, stepAt, stepMoved, type StepEd, type StepFields } from '../lib/stepEditor';
+import { followStep, startDay, stepAt, stepToSave, type StepEd, type StepFields } from '../lib/stepEditor';
 import { qtView } from '../lib/quotes';
 import { recvWord } from '../lib/planPays';
 import { savedOf, shown } from '../lib/sep';
@@ -59,15 +59,17 @@ function useStepEditor(d: Deal, stage: string, code = stage) {
   const setDate = (v: string) => setEd((x) => ({ ...x, date: v }));
   // `own`: moved by this editor's own quotation action (what was typed stays, and saving does not ask)
   const follow = (own = false) => setEd((x) => followStep(x, stepAt(e.sales, d.id, stage, today), fields, own));
-  const live = stepOf(e.sales, d.id, stage);
-  useEffect(() => follow(), [live.d, live.n]); // eslint-disable-line react-hooks/exhaustive-deps
-  const changed = () => {
-    const now = stepOf(e.sales, d.id, stage);
-    return stepMoved(init, now) && !window.confirm(`มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่:\n"${shown(now.n) || '(ว่าง)'}"\n\nบันทึกของคุณทับหรือไม่?`);
+  const live = stepAt(e.sales, d.id, stage, today);
+  useEffect(() => follow(), [live.d, live.n, live.day]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** What is saved (the stage as it is now under what was typed); null when it is not to go over a change made meanwhile. */
+  const toSave = () => {
+    const x = stepToSave(ed, stepAt(e.sales, d.id, stage, today), fields);
+    return x.ask && !window.confirm(x.ask) ? null : { date: x.date, n: savedOf(x.note, x.init.n) };
   };
   const save = () => {
-    if (changed()) return tk.closeEditor();
-    const n = savedOf(note, init.n);
+    const x = toSave();
+    if (!x) return tk.closeEditor();
+    const { date, n } = x;
     // a PAY stage's date is the received date of its documents: a checked line is asked about first
     askPay(e, { d, after: previewOf.step(e.sales, d.id, stage, { d: date, n }), kind: 'edit', title: `บันทึก ${code}`, verb: 'บันทึก', run: () => {
       const was = closeReady(e.sales, d, today);
@@ -85,9 +87,10 @@ function useStepEditor(d: Deal, stage: string, code = stage) {
     tk.closeEditor();
   };
   const result = (r: 'YES' | 'NO' | 'WAIT') => {
-    if (changed()) return tk.closeEditor();
-    const typed = savedOf(note, init.n).trim();
-    const v = { d: date, n: r === 'WAIT' ? (typed && !/^(yes|no)$/i.test(typed) ? typed : 'รอผล') : r };
+    const x = toSave();
+    if (!x) return tk.closeEditor();
+    const typed = x.n.trim();
+    const v = { d: x.date, n: r === 'WAIT' ? (typed && !/^(yes|no)$/i.test(typed) ? typed : 'รอผล') : r };
     askPay(e, { d, after: previewOf.step(e.sales, d.id, DEAL_STAGE, v), kind: 'edit', title: 'ผลการขาย ' + (r === 'WAIT' ? 'รอผล' : r), verb: 'บันทึกผล', run: () => {
       const was = closeReady(e.sales, d, today);
       e.setStep(d.id, DEAL_STAGE, v);
