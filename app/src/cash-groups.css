@@ -1,0 +1,78 @@
+/* ---- the lists of Cashflow told in groups (components/CashGroups.tsx: ตรวจรับเงิน and ตรวจเงินออก, a month or the year):
+   under the card of the figures and the tools, the columns' names once on the page's ground, then each group in a white
+   card of its own, the page's own card (.cf-card). Its name, large, and its sum stand on the card's top line, over the
+   names and the amounts of its lines; no band, no edge and no box of colour parts one group from the next (owner, 29 Dec
+   2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย"), and the round sign beside a name is that of the cards at the top of the page. The type
+   is the Sales Tracker's groups' (index.css .sl-sec-name, .sl-s-n, .sl-s-sum). */
+.mc-box{min-width:0;scroll-margin-top:calc(var(--sticky-top) + 16px)}
+.cg{--w-cb:46px;--w-kind:100px;--w-amt:108px;--w-date:158px;--w-ev:140px;--w-st:190px;min-width:0}
+.cg.ro{--w-cb:14px}
+.cg.xo-list{--w-kind:168px;--w-ev:150px}
+.cg .cf-list col:is(.c-inst,.c-cat){width:var(--w-kind)}
+.cg .cf-list col.c-cb{width:var(--w-cb)}
+.cg .cf-list col.c-amt{width:var(--w-amt)}
+.cg .cf-list col.c-date{width:var(--w-date)}
+.cg .cf-list col.c-ev{width:var(--w-ev)}
+.cg .cf-list col.c-st{width:var(--w-st)}
+.cg .cf-list{margin-top:0}
+.cg-card{padding:0 var(--card-x) 8px}
+.cg-card+.cg-card{margin-top:var(--sp-4)}
+
+/* the columns' names, each over its column (a card's edge and padding at each side); in a card's own table for a reader */
+.cg-names{padding:4px 25px 0}
+.cg-names td{height:44px;font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
+.cf-list .cg-th :is(th,td){height:0;padding:0;border:0}
+
+/* a group's head, on the columns of its table and all on one line: the name from the names' column on (its sign over the
+   lines' round pictures), the sum over the amounts, what is to be known with it from the date on */
+.cg-h{position:relative;display:grid;grid-template-columns:var(--w-cb) minmax(0,1fr) var(--w-amt) calc(var(--w-date) + var(--w-ev) + var(--w-st));align-items:baseline;align-content:center;min-height:64px}
+.cg-n{grid-column:2;display:flex;align-items:baseline;gap:4px 10px;min-width:0;padding-left:10px}
+.cg-sign+.cg-n{padding-left:54px}
+.cg-h>.sl-s-sum{grid-column:3;padding-right:10px;text-align:right;font-variant-numeric:tabular-nums}
+.cg-h>.cf-bs{grid-column:4;padding-left:22px}
+.cg-sign{position:absolute;left:calc(var(--w-cb) + 8px);top:calc(50% - 18px);display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--tint-2);color:var(--link)}
+.cg-sign svg{width:18px;height:18px}
+.cg-sign.out{background:#DDF3F2;color:#007D7D}
+.cg-sign.late{background:var(--bad-bg);color:var(--bad)}
+.cg-sign.wait{background:var(--warn-bg);color:var(--warn)}
+.cg-sign.off{background:var(--neutral-bg);color:var(--ink-2)}
+
+/* a line's cells: the first line of each stands on one level, and so does the small print under it (owner, 29 Dec 2569:
+   "ไม่เท่ากัน ช่องค้างรับมันตกลงมา"; as the table of who owes, owed.css): a cell of one line is not put in the middle of the row.
+   The name gives its cell that line, a status does by its words; the box to tick stands level with the round picture. */
+.cg .mc-list tr.cf-row>*{vertical-align:baseline;line-height:21px;padding-top:12px;padding-bottom:12px}
+.cg .mc-list :is(.cf-cell,.mc-ev,.st){line-height:inherit}
+.cg .mc-list :is(.cf-nm-s,small,.mc-meta){line-height:19px}
+.cg .mc-list .cf-nmw{align-items:flex-start}
+.cg .mc-list .cf-nm{align-self:baseline;min-height:40px;justify-content:center}
+.cg .mc-list .co-ava{margin-top:4px}
+.cg .mc-list .st{align-items:baseline}
+.cg .mc-list .st::before{align-self:center}
+.cg .mc-list tr.cf-row>td.mc-cbc{vertical-align:top;padding-top:21px}
+.cg .mc-list tr.cf-row .mc-cb{display:flex}
+/* nothing in a line is cut: a long name takes two lines, its services the next. What anyone may write as long as they like
+   (a bill's note, its file's name) takes up to three */
+.cg .cf-nm-l{flex-wrap:wrap;gap:2px 8px}
+.cg :is(.cf-nm-b,.cf-nm-s,.xo-cat),.cg .cf-list.mc-list .cf-cell small{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+.cg .cf-list.mc-list :is(.xo-cat+small,.mc-ev small[title]){display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;max-width:none;overflow:hidden;white-space:normal;overflow-wrap:anywhere}
+@media (max-width:1240px){
+  .cg{--w-kind:84px;--w-amt:98px;--w-date:150px;--w-ev:104px;--w-st:176px}
+  .cg.xo-list{--w-kind:124px;--w-ev:124px}
+}
+
+/* no room for the columns (a phone, a narrow window): the name and how many at the left, the sum at the right, the lines one
+   under another; a line's services stay beside its name */
+.cg-all{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 25px;font-size:var(--fs-sec);color:var(--ink-2)}
+@media (max-width:1000px){
+  .cg-card{padding-bottom:2px}
+  .cg-h{display:flex;justify-content:space-between;gap:10px;min-height:0;padding:15px 0 13px;border-bottom:1px solid var(--divider)}
+  .cg-n{flex-wrap:wrap;padding-left:0}
+  .cg-sign{left:0;top:calc(50% - 16px);width:32px;height:32px}
+  .cg-sign+.cg-n{padding-left:42px}
+  .cg-h>.sl-s-sum{padding-right:0}
+  .cg .mc-mi{padding-left:0;padding-right:0}
+  .cg .mc-mi.xo-sel{margin:0 -8px;padding-left:8px;padding-right:8px}
+  .cg .cf-mi-1 .cf-nm-b{flex:0 1 auto}
+  .cg .cf-mi-1 .cf-amt{margin-left:auto}
+  .cg-card:first-child{margin-top:var(--sp-4)}
+}

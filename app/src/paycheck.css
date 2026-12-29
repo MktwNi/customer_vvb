@@ -2,8 +2,7 @@
    the month card under the Cashflow chart, the year table "สรุปรายเดือน", the return and Excel dialogs, the
    deal panel's chip per received line and its confirm. The app's tokens and classes only (.cf-card,
    .cf-list, .seg, .chip, .ckb, .btn, .lnk, .dlg); the chips are the quotation check's (neutral / info, never
-   red, amber or green); a band name is an .sl-sec-name band (600 there). */
-.mc-card{scroll-margin-top:calc(var(--sticky-top) + 16px)}
+   red, amber or green); the lines stand under the card in cards of their own, one a group (cash-groups.css). */
 .mc-tools-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mc-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px;border-top:1px solid var(--divider);border-bottom:1px solid var(--divider)}
 .mc-fig{padding:14px 20px 14px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -30,15 +29,12 @@
 .mc-tools .seg{flex-wrap:wrap}
 
 /* the line list: the Cashflow list's table, a tick column and a status column more */
-.cf-list.mc-list col.c-cb{width:46px}.cf-list.mc-list col.c-inst{width:100px}.cf-list.mc-list col.c-amt{width:108px}
-.cf-list.mc-list col.c-date{width:158px}.cf-list.mc-list col.c-ev{width:140px}.cf-list.mc-list col.c-st{width:190px}
 .cf-list.mc-list td:nth-child(4),.cf-list.mc-list th:nth-child(4){padding-left:10px}
 .cf-list.mc-list td.mc-dt,.cf-list.mc-list th.mc-dt{padding-left:22px}
 .cf-list.mc-list td.mc-dt .cf-cell>span:first-child{white-space:nowrap}
 /* (a long name with "+2" after it takes a second line: how many more is never cut off) */
 .cf-list.mc-list td.mc-dt .cf-cell>small{white-space:normal}
-.cf-list.mc-list.ro col.c-cb{width:14px}
-.cf-list.mc-list.ro tr:is(.cf-row,.cf-band)>td:first-child,.cf-list.mc-list.ro thead th:first-child,.cf-list.mc-list.ro tr.mc-note>td:first-child{padding:0}
+.cf-list.mc-list.ro tr:is(.cf-row,.mc-note)>td:first-child{padding:0}
 /* a row opens nothing by itself (its name does): ticking and checking happen in it */
 .cf-list.mc-list tr.cf-row{cursor:default}
 .cf-list.mc-list tr.cf-row>*{height:64px;padding-top:8px;padding-bottom:8px}
@@ -151,9 +147,10 @@
 .mc-ph .mc-prog-r .lnk{text-align:left}
 .mc-phl{display:flex;flex-direction:column}
 .mc-mi{display:flex;flex-direction:column;gap:4px;padding:12px 4px;border-bottom:1px solid var(--divider)}
-.mc-mi:last-child,.mc-mi:has(+.cf-mband){border-bottom:0}
+.mc-mi:last-child{border-bottom:0}
 .mc-mi .mc-st{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .mc-mi .mc-nbox{margin-top:4px}
+.mc-evl{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .mc-ph-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .mc-ph-row>*{flex:1 1 auto;min-width:0}
 .mc-ph-sel{width:100%}

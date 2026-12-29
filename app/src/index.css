@@ -732,7 +732,6 @@ button.kpi{cursor:pointer}
   --tint-2:#E8EFFD;   /* the row just worked on; chosen option chips */
   --brand-soft:var(--tint-2);   /* old name */
   --band:#EEF0F5;     /* segmented-control track; bar track; a quiet grey box (never a group's head) */
-  --group:#DFE8FC;    /* a group's head in a list: one flat band across the whole list (Sales Tracker, Cashflow) */
   --tint-line:#B9C8F5;/* border of a hovered tile / applied filter tag */
   --line:#E6EBF5;     /* card border, header underline */
   --divider:#EEF1F8;  /* row hairlines, KPI footer rule */
@@ -1921,7 +1920,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 
 /* motion, high contrast, print */
 @media (prefers-reduced-motion:reduce){.sl-chev svg,.sl-caret svg,.sl-row>*,.sl-mc-tog svg,.sl-addbtn,.sl-owner,.sl-yn button,.sl-toast button,.sl-drop{transition:none}}
-@media (forced-colors:active){.cf-band>*,.cf-mband{border-bottom:1px solid CanvasText}.sl-bd,.sl-chev,.sl-flagb,.pg i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}}
+@media (forced-colors:active){.sl-bd,.sl-chev,.sl-flagb,.pg i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}}
 @media print{
   .sl-sec,.sl-msec{position:static!important}
   /* a card may go on to the next page: each says its columns' names, again at the top of every page, not the line over them all */
@@ -1930,8 +1929,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .sl-names :is(.k-chev,.k-act) .sr-only{display:none}
   .sl-names th{height:32px;padding:0 8px;border-bottom:1px solid var(--divider);font-size:var(--fs-meta);color:var(--muted)}
   /* (a printer leaves backgrounds out: a line under the group's name in their place) */
-  .cf-band>*,.cf-mband{border-bottom:1px solid var(--field)}
-  .sl-group,.sl-mc,.dp-card{box-shadow:none}
+  .sl-group,.sl-mc,.dp-card,.cg-card{box-shadow:none}
   .sl-row.cur>*{background:#fff!important}
   .sl-tools,.sl-more,.sl-chev,.sl-addbtn,.sl-legend,.sl-foot,.sl-live{display:none!important}
   /* the filter row: one plain line of the filters in use */

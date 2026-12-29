@@ -13,9 +13,7 @@
 .xo-side{margin-top:14px;display:flex;min-width:0}
 .xo-side .seg .n{font-size:var(--fs-meta)}
 
-/* the out side's list: the income list's table, a category column in place of the installment */
-.cf-list.mc-list.xo-list col.c-cat{width:168px}
-.cf-list.mc-list.xo-list col.c-ev{width:150px}
+/* the out side's list: the income list's table, a category column in place of the installment (cash-groups.css) */
 .xo-list td .cf-cell>span:first-child{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xo-list .mc-ev small,.mc-mi .mc-ev small{max-width:140px;overflow:hidden;text-overflow:ellipsis}
 .mc-mi.xo-sel{background:var(--tint-2);border-radius:10px;padding-left:8px;padding-right:8px}

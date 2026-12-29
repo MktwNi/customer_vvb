@@ -296,14 +296,16 @@ describe('design system guard', () => {
       expect(of(card), card).toMatch(/box-shadow:var\(--sh-card\)/);
     }
     // its head is as white as the card, or the page's ground where it stands over its cards: no colour, no coloured edge
-    const HEAD = /(?:^|[\s>])(?:tr)?\.(?:sl-sec|sl-msec|sl-msec-bar|ev-grp)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
+    const HEAD = /(?:^|[\s>])(?:tr)?\.(?:sl-sec|sl-msec|sl-msec-bar|ev-grp|cg-h)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
     const PLAIN = new Set(['#fff', 'var(--card)', 'var(--frame)', 'none', 'transparent']);
     const heads = rules.flatMap((r) => r.sel.split(',').filter((x) => HEAD.test(x.trim())).map((x) => ({ name: `${r.rel} ${x.trim()}`, body: r.body })));
-    expect([...new Set(heads.map((h) => /\.(?:sl-sec|sl-msec(?:-bar)?|ev-grp)(?![\w-])/.exec(h.name)![0]))].sort()).toEqual(['.ev-grp', '.sl-msec', '.sl-msec-bar', '.sl-sec']);
+    expect([...new Set(heads.map((h) => /\.(?:sl-sec|sl-msec(?:-bar)?|ev-grp|cg-h)(?![\w-])/.exec(h.name)![0]))].sort()).toEqual(['.cg-h', '.ev-grp', '.sl-msec', '.sl-msec-bar', '.sl-sec']);
     expect(heads.flatMap(({ name, body }) => [...body.matchAll(/(?<![\w-])background(?:-color)?:([^;}]+)/g)].filter((m) => !PLAIN.has(m[1].trim())).map((m) => `${name} ${m[0]}`))).toEqual([]);
     expect(heads.filter(({ body }) => /border-(?:left|right|top)(?:-color)?:|box-shadow:(?!none)/.test(body)).map((h) => h.name)).toEqual([]);
     // the name in the darkest ink, not in a colour
     expect(of('.sl-sec-name')).toMatch(/color:var\(--ink\)/);
+    // the bands that were, and their colour, are nowhere any more (Cashflow's were the last)
+    expect(FILES.flatMap(({ rel, src }) => [...noComments(src).matchAll(/--group(?![\w-])|(?<![\w-])cf-m?band(?![\w-])/g)].map((m) => `${rel} ${m[0]}`))).toEqual([]);
   });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));

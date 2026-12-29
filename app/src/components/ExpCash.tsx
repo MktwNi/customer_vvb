@@ -11,13 +11,15 @@ import {
   type ChkRow, type MonthRow,
 } from '../lib/payCheck';
 import { NO_CAT, X_CHK_F, carriedOwed, expNoteOf, netOf, pctWord, rowWhat, type ExpLine, type XChkF, type XRow } from '../lib/expenseMoney';
+import { CashGroups, TICK_ALL, type CashGroup, type ListCol } from './CashGroups';
 import { CoAvatar } from './CoAvatar';
 import { DialogActions, Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Select } from './Select';
+import { useMedia } from './Sidebar';
 import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
-import { Band, ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
+import { ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
 // a joint quotation's money-out line named as its money-in line is: "ใบเสนอราคาร่วม QT-… | 4 บริษัท"
 import { SubLine } from './MonthCheck';
 import { ProgressLine } from './ProgressLine';
@@ -39,6 +41,8 @@ import { SubBits } from './Bits';
 
 const m0 = (n: number) => fmtMoney(Math.round(n * 100) / 100) || '0';
 const MONTH_IDX = Array.from({ length: 12 }, (_, i) => i);
+/** The round sign of a month's groups, by their key. */
+const SIGN: Record<string, CashGroup['sign']> = { got: 'out', owed: 'wait', orphan: 'off' };
 
 /** Whether this account sees job expenses (the team script sends them only then). */
 export const seesExp = (e: Pick<GccEngine, 'can'>) => e.can('view.money') && e.can('view.exp');
@@ -118,6 +122,8 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
 }) {
   const { engine: e, ui, set } = useApp();
   const acts = useSalesActs();
+  // no room for the columns: the lines one under another (CashGroups.tsx)
+  const narrow = useMedia('(max-width: 1000px)');
   const open = useOpenMonth();
   const closeOut = useCloseOut();
   const me = e.me();
@@ -319,58 +325,40 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
   const shown = groups.filter((g) => g.rows.length);
   const sumOf = (g: { key: string; rows: XRow[] }) => g.rows.filter((r) => (g.key === 'orphan') === (r.kind === 'orphan')).reduce((a, r) => a + r.amt, 0);
   const ctl: Ctl = { me, checker: may, tickOn: (r) => sel.has(r.key), toggle, check, undo, ret: setRet, ack: (r) => (e.ackExpOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) };
+  const tickAll = <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label={TICK_ALL} onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />;
+  const cols: ListCol[] = [
+    ctl.checker
+      ? { k: 'c-cb', w: 'เลือก', cls: 'mc-cbc', see: tickAll }
+      : { k: 'c-cb', w: '' },
+    { k: 'c-nm', w: 'ลูกค้า / งาน' }, { k: 'c-cat', w: 'ค่าใช้จ่าย' }, { k: 'c-amt', w: 'ยอด (บาท)', cls: 'r' }, { k: 'c-date', w: 'วันที่', cls: 'mc-dt' }, { k: 'c-ev', w: 'บิล / ใบเสร็จ' }, { k: 'c-st', w: 'สถานะ' },
+  ];
+  const Line = narrow ? PhoneRow : Row;
+  const cards: CashGroup[] = shown.map((g) => ({
+    key: g.key, name: g.name, sign: SIGN[g.key], count: `${fmtN(g.rows.length)} รายการ`, sum: sumOf(g), right: g.right,
+    rows: g.rows.map((r) => <Line key={r.key} S={S} r={r} today={today} ctl={ctl} />),
+  }));
 
   return (
-    <section className={'cf-card mc-card xo-card' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="xo-t">
-      <div className="cf-h">
-        <div>
-          <h3 className="cf-t" id="xo-t">{title}</h3>
-          <span className="cf-s">{sub}</span>
+    <section className={'mc-box' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="xo-t">
+      <div className="cf-card mc-card">
+        <div className="cf-h">
+          <div>
+            <h3 className="cf-t" id="xo-t">{title}</h3>
+            <span className="cf-s">{sub}</span>
+          </div>
+          {!phone && <div className="mc-tools-r">{monthPick}{closeBtn}{xlBtn}</div>}
         </div>
-        {!phone && <div className="mc-tools-r">{monthPick}{closeBtn}{xlBtn}</div>}
+        {side}
+        {phone && <div className="mc-ph-row">{monthPick}</div>}
+        {figs}
+        {banner}
+        {prog}
+        {filter}
+        {bulk}
+        {!shown.length && <div className="cf-empty">{inScope.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีค่าใช้จ่ายที่จ่ายและไม่มีบิลค้างจ่าย` : `ยังไม่มีค่าใช้จ่ายของงานในปี ${year} | บันทึกค่าใช้จ่ายได้ที่การ์ด “ค่าใช้จ่ายของงาน” ในรายละเอียดงาน`}</div>}
+        {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       </div>
-      {side}
-      {phone && <div className="mc-ph-row">{monthPick}</div>}
-      {figs}
-      {banner}
-      {prog}
-      {filter}
-      {bulk}
-      {phone ? (
-        <div className="mc-phl">
-          {shown.map((g) => (
-            <Fragment key={g.key}>
-              <div className="cf-mband xo-band">
-                <span className="cf-bnw"><span className="sl-sec-name cf-bn">{g.name}</span><span className="cf-bc">{fmtN(g.rows.length)} รายการ</span></span>
-                <span className="cf-bsum">{m0(sumOf(g))}</span>
-              </div>
-              {g.rows.map((r) => <PhoneRow key={r.key} S={S} r={r} today={today} ctl={ctl} />)}
-            </Fragment>
-          ))}
-        </div>
-      ) : (
-        shown.length > 0 && (
-          <table className={'cf-list mc-list xo-list' + (ctl.checker ? '' : ' ro')} aria-label={title}>
-            <colgroup><col className="c-cb" /><col /><col className="c-cat" /><col className="c-amt" /><col className="c-date" /><col className="c-ev" /><col className="c-st" /></colgroup>
-            <thead>
-              <tr>
-                <th className="mc-cbc">{ctl.checker && <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label="เลือกทุกรายการที่รอตรวจ" onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />}</th>
-                <th>ลูกค้า / งาน</th><th>ค่าใช้จ่าย</th><th className="r">ยอด (บาท)</th><th className="mc-dt">วันที่</th><th>บิล / ใบเสร็จ</th><th>สถานะ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((g) => (
-                <Fragment key={g.key}>
-                  <Band name={g.name} count={`${fmtN(g.rows.length)} รายการ`} sum={sumOf(g)} right={g.right} />
-                  {g.rows.map((r) => <Row key={r.key} S={S} r={r} today={today} ctl={ctl} />)}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        )
-      )}
-      {!shown.length && <div className="cf-empty">{inScope.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีค่าใช้จ่ายที่จ่ายและไม่มีบิลค้างจ่าย` : `ยังไม่มีค่าใช้จ่ายของงานในปี ${year} | บันทึกค่าใช้จ่ายได้ที่การ์ด “ค่าใช้จ่ายของงาน” ในรายละเอียดงาน`}</div>}
-      {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
+      <CashGroups cols={cols} groups={cards} narrow={narrow} all={!phone && tickable.length > 0 && tickAll} cls={' xo-list' + (ctl.checker ? '' : ' ro')} />
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
       {xl && (
         <ExcelDialog
@@ -433,7 +421,7 @@ function Bill({ x }: { x: ExpLine | null }) {
 function Unpaid({ r, today, inline }: { r: XRow; today: string; inline?: boolean }) {
   const days = r.date && r.date <= today ? daysBetween(r.date, today) : null;
   const w = days == null ? 'บิลยังไม่ถึงวันที่' : days === 0 ? 'บิลลงวันที่วันนี้' : `บิลมา ${fmtN(days)} วันแล้ว`;
-  if (inline) return <Status kind="neutral">ค้างจ่าย | {w}</Status>;
+  if (inline) return <Status kind="neutral"><SubBits w={['ค้างจ่าย', w]} /></Status>;
   return <span className="cf-cell"><Status kind="neutral">ค้างจ่าย</Status><small>{w}</small></span>;
 }
 
@@ -518,8 +506,8 @@ function PhoneRow({ S: _S, r, today, ctl }: { S: SalesState; r: XRow; today: str
         {r.deal ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: r.deal!.id })} title={r.deal.client}>{shortName(r.deal.client)}</button> : <span className="cf-nm-b co-name dense">งานที่ถูกลบ</span>}
         <span className="cf-amt">{m0(r.amt)}</span>
       </div>
-      <div className="cf-mi-2"><span>{x ? x.c || NO_CAT : 'รายการที่ลบแล้ว'}{x?.n ? ` | ${x.n}` : ''}</span></div>
-      <div className="cf-mi-2"><span>{paid ? `จ่าย ${dmTh(r.date)}` : `บิล ${dmTh(r.date)}`}{r.by.length ? ` | บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
+      <div className="cf-mi-2"><SubBits w={[x ? x.c || NO_CAT : 'รายการที่ลบแล้ว', x?.n]} /></div>
+      <div className="cf-mi-2"><SubBits w={[(paid ? 'จ่าย ' : 'บิล ') + dmTh(r.date), r.by.length > 0 && `บันทึกโดย ${r.by.join(', ')}`]} /></div>
       {x && <div className="cf-mi-2"><Bill x={x} /></div>}
       <div className="cf-mi-2">
         {tick && <TickBox on={on} label={`เลือก ${rowWhat(r)} ${m0(r.amt)} บาท`} onClick={() => ctl.toggle(r.key)} />}
