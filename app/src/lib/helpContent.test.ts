@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CAP } from './caps';
+import { CUST_STS, ST_WORD } from './custStatus';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
@@ -67,6 +68,20 @@ describe('help search', () => {
     const step = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps.find((x) => x.startsWith('ดูค้างรับทีละเดือน'))!;
     expect(step).toContain('ยอดทั้งหมดกับรับแล้วยังเป็นของทั้งงาน');
     expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูว่าปุ่มเดือนเป็น “ทุกเดือน”');
+  });
+
+  it('finds the statuses by the words people use for them, and none of the words that went away', () => {
+    // "อาจจะต้องมี filter หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย อะไรแบบนั้น" (owner, 29 Dec 2569)
+    for (const q of ['waiting', 'กำลังพูดคุย', 'เสนอราคาแล้ว', 'สถานะลูกค้า', 'เปลี่ยนสถานะ', 'แบ่งกลุ่มลูกค้า', 'มีโอกาสซื้อ', 'กำลังติดตาม'])
+      expect(ids(searchHelp(q).topics)[0], q).toBe('sales-status');
+    expect(ids(searchHelp('waiting').faq)).toEqual(expect.arrayContaining(['waiting-money', 'overdue']));
+    // each of the six words is explained, in the picker's order
+    const tip = HELP_TOPICS.find((t) => t.id === 'sales-status')!.tips[0];
+    expect(CUST_STS.map((k) => tip.indexOf(ST_WORD[k] + ' คือ'))).toEqual([...CUST_STS.map((k) => tip.indexOf(ST_WORD[k] + ' คือ'))].sort((a, b) => a - b));
+    expect(CUST_STS.every((k) => tip.includes(ST_WORD[k] + ' คือ'))).toBe(true);
+    // the two views the boxes took the place of, and the folding buttons' old name
+    const all = [...HELP_TOPICS.flatMap((x) => [x.title, x.summary, ...x.steps, ...x.tips]), ...HELP_FAQ.flatMap((f) => [f.q, f.a])].join('\n');
+    for (const gone of ['“กำลังติดตาม”', 'ย่อทุกหมวด', 'ขยายทุกหมวด']) expect(all.includes(gone), gone).toBe(false);
   });
 
   it('finds the profile picture and the greeting by the words people use for them', () => {

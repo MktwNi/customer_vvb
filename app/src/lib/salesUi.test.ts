@@ -297,6 +297,8 @@ describe('closing', () => {
     const done = c(YES, { PAY1: { amt: 1000 } }, { PAY1: 1000 });
     expect(done).toMatchObject({ ready: true, state: 'done', hint: '' });
     expect(done.text).toBe('ได้งานและรับชำระครบทุกงวดตามแผนแล้ว ปิดงานเพื่อย้ายไปแท็บ “ปิดงาน” ยอด Forecast / Actual ยังนับในสรุปปีเหมือนเดิม');
+    // a lost job's Forecast is in no total: nothing says that it still counts
+    expect(c({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } }).text).toBe('ผลการขายเป็น NO แล้ว ไม่ต้องติดตามต่อ กดปิดงานเพื่อย้ายไปแท็บ “ปิดงาน” เปิดกลับได้');
     // an account that can only read: where it stands, not the buttons it doesn't have
     const ro = (steps: SalesState['steps'], pays: Record<string, Partial<PayLine>> = {}, docs: Record<string, number> = {}) => {
       const { S, d } = one(steps, pays, docs);
@@ -315,7 +317,7 @@ describe('closing', () => {
     expect(closeConfirm(won.S, won.d, TODAY, 'ก')).toBe('');
     const left = one(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 });
     expect(closeConfirm(left.S, left.d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังรับชำระไม่ครบ (PAY2) งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
-    expect(closeConfirm(one({}).S, one({}).d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังไม่มีผลการขาย งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeConfirm(one({}).S, one({}).d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังไม่มีผลการขาย ยอดจะไม่นับใน Forecast รวม งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
   });
 });
 

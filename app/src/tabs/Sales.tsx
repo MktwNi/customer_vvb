@@ -128,7 +128,7 @@ export function Sales() {
     // four tabs fit a phone's row: the first reads "ตาราง" there
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
     ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
-    ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดยังนับในสรุปปี'],
+    ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดของงานที่ได้ยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
   ];
   // Cashflow is for an account that may see it (ดู Cashflow): without it the tab goes, and a remembered
