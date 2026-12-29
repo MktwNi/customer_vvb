@@ -18,13 +18,13 @@ export const companySaidYes = (s: SalesState, d: Deal) => !!s.jqt?.[d.id] && !!j
 
 /**
  * The step records a pick changes, so that the steps and the status never disagree:
- * - กำลังพูดคุย: a contact today when nothing was recorded; over a quotation, the mark "back to talking";
- * - เสนอราคาแล้ว: the QUOTATION step dated today, unless one was sent already;
+ * - กำลังคุย: a contact today when nothing was recorded; over a quotation, the mark "back to talking";
+ * - เสนอราคา: the QUOTATION step dated today, unless one was sent already;
  * - Waiting: the mark, with the day to contact again (`day`, '' none yet) and what it waits for (`why`);
  * - ได้งาน / ไม่ได้งาน: the result at CLOSE, dated today.
  * The first three take back a YES / NO; a free note at CLOSE stays. The same status again changes nothing, but for a
  * Waiting customer's day and reason. `d` is the row whose status it is (a joint quotation's payer: payerDeal): the pick
- * is of every company in it, so where one had said YES by itself (`yes`) กำลังพูดคุย and เสนอราคาแล้ว are marked too.
+ * is of every company in it, so where one had said YES by itself (`yes`) กำลังคุย and เสนอราคา are marked too.
  */
 export function pickWrites(s: SalesState, d: Deal, to: CustSt, today: string, o: { day?: string; why?: string } = {}): { from: CustSt; rec: StRec[] } {
   const id = d.id, from = custStatus(s, d, today), next = new Map<string, DealStep | null>();

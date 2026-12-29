@@ -50,7 +50,7 @@ describe('a customer just contacted', () => {
     expect(p.label).toBe('ติดต่อ ตัวอย่าง แล้ว');
     expect(p.group('ประเภทการติดต่อ')).toEqual(['*โทร', 'อีเมล', 'นัดพบ', 'LINE', 'อื่นๆ']);
     expect(p.h).toContain('placeholder="คุยเรื่องอะไร (ไม่ใส่ก็ได้)"');
-    expect(p.group('แล้วเป็นอย่างไรต่อ')).toEqual(['*Waiting', 'กำลังพูดคุย', 'เสนอราคาแล้ว', 'ได้งาน', 'ไม่ได้งาน']);
+    expect(p.group('แล้วเป็นอย่างไรต่อ')).toEqual(['*Waiting', 'กำลังคุย', 'เสนอราคา', 'ได้งาน', 'ไม่ได้งาน']);
     expect(p.group('จะติดต่อใหม่เมื่อไร')).toEqual(['อีก 1 เดือน', 'อีก 3 เดือน', 'ต้นปีหน้า']);
     expect(p.value('why')).toBe('รองบประมาณ');
     expect([p.foot, p.off]).toEqual(['เลือกก่อนว่าจะติดต่อใหม่เมื่อไร', true]);
@@ -63,7 +63,7 @@ describe('only the day, or what it waits for', () => {
     expect(p.label).toBe('วันติดต่อใหม่ของ ตัวอย่าง');
     expect(p.group('จะติดต่อใหม่เมื่อไร')).toEqual(['*อีก 1 เดือน', 'อีก 3 เดือน', 'ต้นปีหน้า']);
     expect([p.value('why'), p.off]).toEqual(['รอผู้บริหาร', true]);
-    for (const x of ['ประเภทการติดต่อ', 'แล้วเป็นอย่างไรต่อ', 'เสนอราคาแล้ว']) expect(p.h).not.toContain(x);
+    for (const x of ['ประเภทการติดต่อ', 'แล้วเป็นอย่างไรต่อ', 'เสนอราคา']) expect(p.h).not.toContain(x);
   });
 });
 

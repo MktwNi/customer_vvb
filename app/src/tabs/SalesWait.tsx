@@ -4,7 +4,7 @@ import { useApp, useEngineVersion, type UIState } from '../state';
 import { fmtN, isoTh, telHref } from '../lib/format';
 import { LIST_KEYS, dealMoney, fmtMoney, jobServices, jointAttr, normSalesFilter, statusSums, withActIndex, type Deal, type ListKey, type SalesState } from '../lib/sales';
 import { shortName, trackerFields, waitDay } from '../lib/salesUi';
-import { custN, dayGroups, holdSlot, nextSlot, noteOf, rowsN, slotOf, waitFilter, waitRows, waitSlots, whatFor, whenOf, type HeldSlot, type WaitRow, type WaitSlot, type WaitSlots } from '../lib/waitList';
+import { custN, dayGroups, holdSlot, jobsOf, kindOf, nextSlot, noteOf, ofKind, rowJobs, rowsN, slotOf, waitFilter, waitRows, waitSlots, whatFor, whenOf, type HeldSlot, type WaitKind, type WaitRow, type WaitSlot, type WaitSlots } from '../lib/waitList';
 import { recontactErr } from '../lib/recontact';
 import { svcText } from '../lib/jobs';
 import { ownersShort } from '../lib/owners';
@@ -32,17 +32,14 @@ import type { Engine } from './salesTk';
  */
 
 type SlF = UIState['slF'];
-type Kind = UIState['slWaitKind'];
 /** Money without satang; '' for none. */
 const m0 = (n: number | null | undefined) => (n ? fmtMoney(Math.round(n)) : '');
-const isKept = (d: Deal) => d.jobStatus === 'closed';
 
 export function WaitView({ all, today }: { all: Deal[]; today: string }) {
   const { engine: e, ui, set } = useApp();
   const ver = useEngineVersion(), S = e.sales;
   const phone = useMedia('(max-width: 900px)');
-  const kept = all.some(isKept), kind: Kind = kept ? ui.slWaitKind : '';
-  const ofKind = (l: Deal[], k: Kind) => (k ? l.filter((d) => isKept(d) === (k === 'again')) : l);
+  const kept = !!kindOf(all, 'again'), kind = kindOf(all, ui.slWaitKind);
   // whom the filters leave, a little behind the typing where there are thousands of them
   const f = useDeferredValue(JSON.stringify(ui.slF)), F = normSalesFilter({ year: '', ...ui.slF });
   const hit = useMemo(() => waitFilter(S, JSON.parse(f), today, e.contactHay, all), [ver, f, today, all]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -72,7 +69,7 @@ export function WaitView({ all, today }: { all: Deal[]; today: string }) {
   const on = LIST_KEYS.some((k) => F[k]) || !!(F.q || '').trim();
   return (
     <div className={'wt' + (phone ? ' ph' : '')}>
-      <Tools all={ofKind(all, kind)} kind={kept ? <Segmented<Kind> value={kind} onChange={(slWaitKind) => set({ slWaitKind })} label="แสดงใคร" options={[{ v: '', label: 'ทั้งหมด', n: n[''] }, { v: 'wait', label: 'Waiting', n: n.wait }, { v: 'again', label: 'เตือนต่องาน', n: n.again, title: 'งานที่ปิดแล้ว และตั้งวันไว้ติดต่อเรื่องงานรอบถัดไป' }]} /> : null} shown={n[kind]} on={on} today={today}>
+      <Tools all={ofKind(all, kind)} kind={kept ? <Segmented<WaitKind> value={kind} onChange={(slWaitKind) => set({ slWaitKind })} label="แสดงใคร" options={[{ v: '', label: 'ทั้งหมด', n: n[''] }, { v: 'wait', label: 'Waiting', n: n.wait }, { v: 'again', label: 'เตือนต่องาน', n: n.again, title: 'งานที่ปิดแล้ว และตั้งวันไว้ติดต่อเรื่องงานรอบถัดไป' }]} /> : null} shown={n[kind]} on={on} today={today}>
         {!phone && !many && rows.length > 0 && e.can('edit.deal') && <button type="button" className="lnk" ref={way} onClick={() => setMany(true)}>เลือกหลายราย</button>}
       </Tools>
       {!rows.length ? (
@@ -191,14 +188,12 @@ const contactOf = (e: Engine, d: Deal): Said['by'] => {
 function saidOf(e: Engine, S: SalesState, r: WaitRow, today: string, attr: boolean): Said {
   const { d } = r, what = whatFor(r), x = what ? null : noteOf(S, d, today), note = x ? x.n.replace(/\s+/g, ' ') : '';
   return {
-    r, name: shortName(d.client), when: whenOf(r.day, today), svc: svcText(jobServices(S, d)), what, note,
+    r, name: shortName(d.client), when: whenOf(r.day, today, r.idle), svc: svcText(jobServices(S, d)), what, note,
     tip: what || (x ? ['โน้ตล่าสุด', x.d && isoTh(x.d), note].filter(Boolean).join(' | ') : ''),
     by: contactOf(e, d), own: ownersShort(d), ownTip: ownersTitle(e, d),
-    fc: m0(r.again ? dealMoney(S, d).forecast : statusSums(S, theirs(r), today, attr).wait.fc),
+    fc: m0(r.again ? dealMoney(S, d).forecast : statusSums(S, rowJobs(r), today, attr).wait.fc),
   };
 }
-/** The jobs whose money a row holds. */
-const theirs = (r: WaitRow) => (r.g ? [r.d, ...r.deals] : [r.d]);
 
 /** The names of one place of the wave, and what is said over them. `many`: they are being chosen, to be given one day; `seek`:
  *  the customer it begins at. */
@@ -208,13 +203,15 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
   const ver = useEngineVersion(), S = e.sales, money = e.can('view.money'), edits = e.can('edit.deal'), done = at.key === 'due', attr = jointAttr(normSalesFilter({ year: '', ...ui.slF }));
   const sum = useMemo(() => {
     const wait = at.rows.filter((r) => !r.again), kept = at.rows.filter((r) => r.again);
-    return withActIndex(S, () => (wait.length ? { word: 'Forecast', n: statusSums(S, wait.flatMap(theirs), today, attr).wait.fc } : { word: 'ยอดงานเดิม', n: kept.reduce((a, r) => a + (dealMoney(S, r.d).forecast || 0), 0) }));
+    return withActIndex(S, () => (wait.length ? { word: 'Forecast', n: statusSums(S, jobsOf(wait), today, attr).wait.fc } : { word: 'ยอดงานเดิม', n: kept.reduce((a, r) => a + (dealMoney(S, r.d).forecast || 0), 0) }));
   }, [ver, at, attr, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  const late = done ? at.rows.filter((r) => r.day < today) : [], n = (l: WaitRow[]) => fmtN(custN(S, l.flatMap((r) => r.deals), today));
+  // (one left too long since somebody contacted them is late, also on the day it becomes so)
+  const isLate = (r: WaitRow) => r.day < today || r.idle > 0;
+  const late = done ? at.rows.filter(isLate) : [], n = (l: WaitRow[]) => fmtN(custN(S, l.flatMap((r) => r.deals), today));
   const next = nextSlot(w, at.key) || null;
   const beside = done ? (
     <Bits className="wt-by">
-      {late.length < at.rows.length && <span>วันนี้ {n(at.rows.filter((r) => r.day === today))}</span>}
+      {late.length < at.rows.length && <span>วันนี้ {n(at.rows.filter((r) => !isLate(r)))}</span>}
       {late.length > 0 && <span className="late">เลยวันมาแล้ว {n(late)}</span>}
     </Bits>
   ) : at.key === 'none' && edits && at.n > 0 ? <span className="wt-by">ใส่วันแล้ว ถึงวันระบบจะเตือนให้</span> : null;
@@ -353,7 +350,7 @@ function Names(p: NamesProps) {
         <div className="wt-body" role="presentation" ref={box} style={{ height: rows.length * ROW }}>
           {groups.filter((g) => g.at < to && g.at + g.rows.length > from).map((g) => (
             <div key={g.rows[0].d.id} className="wt-g" role="rowgroup" style={{ top: g.at * ROW, height: g.rows.length * ROW }}>
-              {g.day && <When day={g.day} today={p.today} />}
+              {g.day && <When day={g.day} today={p.today} idle={g.rows[0].idle} />}
               {said.slice(Math.max(0, g.at - from), Math.max(0, g.at + g.rows.length - from)).map((x, i) => {
                 const j = Math.max(g.at, from) + i;
                 return <Row key={x.r.d.id} x={x} n={j} top={(j - g.at) * ROW} money={money} done={done} tick={tick} onAsk={onAsk} />;
@@ -366,8 +363,8 @@ function Names(p: NamesProps) {
   );
 }
 /** A day before its rows, for the eye: it stays in sight while they go by. (Each row says it to a screen reader.) */
-function When({ day, today }: { day: string; today: string }) {
-  const w = whenOf(day, today);
+function When({ day, today, idle }: { day: string; today: string; idle: number }) {
+  const w = whenOf(day, today, idle);
   return <span className={'wt-d' + (w.tone && ' ' + w.tone)} aria-hidden="true">{w.text}</span>;
 }
 

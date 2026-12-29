@@ -11,7 +11,8 @@ import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
 import { waitLink } from '../lib/waitList';
 import { recontactOf } from '../lib/recontact';
-import { overdueDays, waitDays, type Deal } from '../lib/sales';
+import { waitDays, type Deal } from '../lib/sales';
+import { toCallN } from '../lib/waitList';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
@@ -100,13 +101,13 @@ export function Home() {
   const projects = csOn ? e.projects().map((r) => e.projectOf(r)) : [];
   const csLate = dashTodo(projects, today).late.length;
   const csGoing = projects.filter((p) => p.status === 'going').length;
-  const owed = e.can('view.sales') ? Object.values(e.sales.deals).filter((d) => d.year === String(+today.slice(0, 4) + 543) && overdueDays(e.sales, d, today) != null).length : 0;
+  const toCall = e.can('view.sales') ? toCallN(e.sales, String(+today.slice(0, 4) + 543), today) : 0;
   // คอร์สอบรม: the team's runs still to come (no made-up runs, owner Dec 8 2569)
   const evRuns = e.can('ev.view') ? e.evRuns().filter((r) => r.status !== 'cancel') : [];
   const evComing = evRuns.filter((r) => (r.end || r.start) >= today).length;
   // each card's number and its words under the line; a card without a number keeps its words
   const live: Partial<Record<SysId, { n?: number; w: string }>> = {
-    sales: e.can('view.sales') ? { n: owed, w: 'รายค้างติดตาม' } : { w: 'ทะเบียนบริษัท ค้นหา ติดตาม' },
+    sales: e.can('view.sales') ? { n: toCall, w: 'รายค้างติดตาม' } : { w: 'ทะเบียนบริษัท ค้นหา ติดตาม' },
     consult: projects.length ? { n: csGoing, w: 'โครงการกำลังทำ' } : { w: 'ยังไม่มีโครงการของทีม' },
     mp: { w: 'ยังไม่มีแผนงานของทีม' },
     event: evRuns.length ? { n: evComing, w: 'รุ่นที่กำลังจะถึง' } : { w: 'ยังไม่มีรุ่นอบรมของทีม' },
@@ -135,7 +136,7 @@ export function Home() {
   const todayN = csItems.filter((x) => x.t.end <= today).length + payDue.filter((x) => x.due === today).length + (payLate.length ? 1 : 0) + days[0].items.length;
   const kpis: { n: number; w: string; late?: boolean }[] = [];
   if (plan) kpis.push({ n: todays.length, w: 'นัดวันนี้' });
-  if (e.can('view.sales')) kpis.push({ n: owed, w: 'ค้างติดตาม' });
+  if (e.can('view.sales')) kpis.push({ n: toCall, w: 'ค้างติดตาม' });
   if (csOn && projects.length) kpis.push({ n: csLate, w: 'งานเลยกำหนด', late: csLate > 0 });
   kpis.push({ n: todayN, w: 'เรื่องรอคุณวันนี้' });
   // today and tomorrow side by side, each from every system

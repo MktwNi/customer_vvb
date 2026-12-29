@@ -3,7 +3,7 @@ import { useApp, useEngineVersion } from '../state';
 import { norm } from '../lib/core';
 import { dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  DEAL_STAGE, QUOTE_STAGE, closeReady, dealMoney, dealResult, fmtMoney, jointOf, jointSplit, parseAmount, payState, dealSteps, stepOf, waitOf,
+  DEAL_STAGE, QUOTE_STAGE, closeReady, dealMoney, dealResult, fmtMoney, jointOf, jointSplit, parseAmount, payState, dealSteps, stepOf,
   type Deal, type DealDoc, type JointGroup, type SalesState,
 } from '../lib/sales';
 import { JOINT_PAID, nextStepView, shortName, statusView } from '../lib/salesUi';
@@ -21,14 +21,14 @@ import { Modal, DialogActions } from './Dialog';
 // ค่าใช้จ่ายของงาน: the band's ⋯ menu records one on the joint quotation; cancelling it names the header's
 import { cancelExpWords, openExp } from './ExpCard';
 import { CoAvatar } from './CoAvatar';
-import { DateField, Notice, Status } from './ui';
+import { DateField, Notice } from './ui';
 import { SelField } from './Select';
 import { Icon } from './icons';
 import { Chevron } from './StageTrack';
 import { QtCard } from './QtCard';
-import { QtCheckLine } from './QtCheckSheet';
-import { StatusHead, StatusWord } from './StatusPick';
-import { checkedLine, waitShort } from '../lib/notify';
+import { StatusHead, StatusMark } from './StatusPick';
+import { StWord } from './StIcon';
+import { QT_WORD, checkedLine, waitShort, type QtStatus } from '../lib/notify';
 import { useSalesActs } from './SalesToast';
 import { LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
@@ -40,6 +40,7 @@ import { ownersLine, ownersShort } from '../lib/owners';
 import { JobSvc } from './SvcChips';
 import { svcText } from '../lib/jobs';
 import { jobServices } from '../lib/sales';
+import { ST_WORD } from '../lib/custStatus';
 
 /**
  * The joint quotation (ใบเสนอราคาร่วม, package quotes item 7) on screen: making one ("สร้างใบเสนอราคาร่วม",
@@ -420,9 +421,9 @@ function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
     </Modal>
   );
 }
-/** A member's result in words (dot + word). */
+/** A member's result: its mark and word; without one, in words alone. */
 function ResultWord({ r }: { r: string }) {
-  return r === 'YES' ? <Status kind="ok">ได้งาน</Status> : r === 'NO' ? <Status kind="closed">ไม่ได้งาน</Status> : r === 'WAIT' ? <Status kind="warn">รอผล</Status> : <Status kind="neutral">ยังไม่มีผล</Status>;
+  return r === 'YES' ? <StWord st="won">{ST_WORD.won}</StWord> : r === 'NO' ? <StWord st="lost">{ST_WORD.lost}</StWord> : <span className="t-sec">{r === 'WAIT' ? 'รอผล' : 'ยังไม่มีผล'}</span>;
 }
 
 // ------------------------------------------------------------------ the table (screen 11)
@@ -491,28 +492,15 @@ function JMenu({ label, items }: { label: string; items: { label: string; sub?: 
   );
 }
 
-/** The quotation's check (package notify) for the band's and the card's status, when it has one. */
+/** The quotation's check (package notify) for the band and the card, when it has one: how it stands, and who checked it and
+ *  when; while it waits, who the team script told (as this browser heard it), else since when. */
 function useHeadCheck(S: SalesState, g: JointGroup) {
   const { engine: e } = useApp();
-  const doc = qtView(S, g.head).head?.doc;
-  const cv = doc ? e.qtCheckFor(doc) : null;
-  // while it waits: who the team script told (as this browser heard it), else since when
-  return doc && cv ? { doc, cv, short: waitShort(e.qtSentFor(doc), doc, e.qtSentCtx()) } : null;
+  const doc = qtView(S, g.head).head?.doc, v = doc ? e.qtCheckFor(doc) : null;
+  return doc && v ? { st: v.status, meta: v.rec ? checkedLine(v.rec) : waitShort(e.qtSentFor(doc), doc, e.qtSentCtx(), !!v.stale) } : null;
 }
-/** The band's and the card's status: the quotation's, which is its payer's row's (pressed to change it: its companies
- *  follow it), and one line under it: a Waiting customer's day that has come, else the quotation's check, else what the
- *  payer's status says more. */
-function HeadState({ S, g, ro, compact }: { S: SalesState; g: JointGroup; ro: boolean; compact?: boolean }) {
-  const ck = useHeadCheck(S, g), h = g.head, today = todayISO(), w = waitOf(S, h, today), sv = statusView(S, h, today);
-  const due = !compact && w?.state === 'due' && <small className="bad">ถึงวันติดต่อ</small>;
-  const check = ck && <small className="jq-ck" title={ck.cv.rec ? checkedLine(ck.cv.rec) : ck.cv.stale ? 'แก้หลังตรวจ' : ck.short}><QtCheckLine doc={ck.doc} v={ck.cv} bare /></small>;
-  return (
-    <span className="jq-st">
-      <StatusWord d={h} ro={ro} sv={sv} look={compact ? 'card' : 'row'} />
-      {due || check || (!compact && !w && sv.sub && <small>{sv.sub}</small>)}
-    </span>
-  );
-}
+/** The check in the table's column เอกสาร, which holds one short word: the whole of it is its title. */
+const CHECK_SHORT: Record<QtStatus, string> = { ...QT_WORD, back: 'ต้องแก้' };
 
 type BandPart = ReturnType<typeof bandPart>;
 const PART_T = 'ตัวกรองผู้รับผิดชอบ / SOURCE / แหล่งที่มา นับเฉพาะส่วนแบ่งของบริษัทที่แสดง';
@@ -546,6 +534,9 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
   // (a ผู้รับผิดชอบ / SOURCE / REFERRAL filter), or none (its header filtered out)
   const bp = bandPart(S, b, !!attr), pt = bp.part;
   const sent = sentDay(S, g), jh = jointHead(S, g), title = jointLine(S, g, true), part = closedWord(g);
+  // its status is its payer's (its companies follow it); nothing left but closing it, all of it together: offered where a
+  // row's next step stands
+  const sv = statusView(S, h, today), ck = useHeadCheck(S, g), closes = sv.ready && !ro;
   const qv = qtView(S, h).head;
   const canEdit = !ro && e.canJoint();
   const items = [
@@ -562,7 +553,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
         <td className="k-chev">
           <button type="button" className="sl-caret hv2" aria-expanded={!folded} aria-label={`${folded ? 'แสดง' : 'ย่อ'}บริษัทใน ${title}`} onClick={onFold}><Chevron /></button>
         </td>
-        <th scope="rowgroup" colSpan={4} className="k-name">
+        <th scope="rowgroup" colSpan={closes ? 3 : 4} className="k-name">
           <span className="jq-in">
             {/* the payer, then the quotation's services (its companies are sold under them: lib/sales jobServices) */}
             <span className="jq-l1">
@@ -572,6 +563,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
             <span className="jq-sub" title={jh.sub}><SubBits w={[jh.sub, part]} /></span>
           </span>
         </th>
+        {closes && <td className="k-stage"><button type="button" className="lnk sl-closeb" aria-label={'ปิดงาน ' + title} title={`ปิดทั้งใบเสนอราคาและ ${g.members.length} บริษัท (ถามยืนยัน)`} onClick={() => acts.close(h.id)}>ปิดงาน</button></td>}
         <td className="k-last"><span className="jq-kdate">{sent ? isoTh(sent) : '—'}<small>{sent ? 'ส่งใบเสนอราคา' : 'ยังไม่ได้ส่ง'}</small></span></td>
         <td className="k-fc">
           {money && (cash ? <LensMoney L={cash} d={h} col="fc" won={dealResult(S, h) === 'YES'} /> : (
@@ -590,7 +582,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
             </span>
           ))}
         </td>
-        <td className="k-st"><HeadState S={S} g={g} ro={ro} /></td>
+        <td className="k-st"><span className="cst-two"><StatusMark d={h} ro={ro} sv={sv} />{ck && <small className="jq-ck" title={`${QT_WORD[ck.st]} | ${ck.meta}`}>{CHECK_SHORT[ck.st]}</small>}</span></td>
         <td className="k-act"><JMenu label={'เพิ่มเติม ' + title} items={items} /></td>
       </tr>
       {children}
@@ -599,9 +591,9 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
 }
 
 /**
- * A joint quotation on a phone (screen 15): one card in its section: the quotation, the Forecast counted
- * once (as the view counts it: `attr`, lib/joint bandPart), its status with the quotation's check under it, and
- * its companies (a tap opens that company's row, where its steps are recorded); "รายละเอียด" opens the joint
+ * A joint quotation on a phone (screen 15): one card in its section: the quotation, its status's mark at the
+ * corner, the Forecast counted once (as the view counts it: `attr`, lib/joint bandPart), its quotation's check
+ * (else how far it is), and its companies (a tap opens that company's row, where its steps are recorded); "รายละเอียด" opens the joint
  * quotation. The members are not repeated as cards of their own.
  */
 export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>; attr?: boolean; onOpen: (id: string) => void }) {
@@ -611,18 +603,22 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
   const shares = memberShares(S, g);
   const bp = bandPart(S, b, !!attr);
   const list = b.shown.length ? b.shown : [];
+  const sv = statusView(S, h, today), ck = useHeadCheck(S, g);
   return (
     <article className="jm" aria-label={jointLine(S, g)} data-jqt={h.id}>
       <div className="jm-h">
-        <span className="jm-l1">
-          <button type="button" className="jm-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={h.client}>{shortName(h.client)}</button>
-          <JobSvc svc={jobServices(S, h)} none={false} />
-        </span>
-        <span className="jm-s"><SubBits w={[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)]} /></span>
+        <div className="jm-ht">
+          <span className="jm-l1">
+            <button type="button" className="jm-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={h.client}>{shortName(h.client)}</button>
+            <JobSvc svc={jobServices(S, h)} none={false} />
+          </span>
+          <span className="jm-s"><SubBits w={[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)]} /></span>
+        </div>
+        <div className="sl-mc-st"><StatusMark d={h} ro={!e.canDeal('edit.deal', h)} sv={sv} look="card" /></div>
       </div>
       <div className="jm-money">
         {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
-        <div className="sl-mc-m"><span>สถานะ</span><HeadState S={S} g={g} ro={!e.canDeal('edit.deal', h)} compact /></div>
+        {ck ? <div className="sl-mc-m"><span>ใบเสนอราคา</span><b>{QT_WORD[ck.st]}</b><small>{ck.meta}</small></div> : sv.sub && <div className="sl-mc-m"><span>ความคืบหน้า</span><b>{sv.sub}</b></div>}
       </div>
       <div className="jm-list">
         {list.map((d) => {
@@ -839,7 +835,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
                       {/* (paid in full by the payer, a company has nothing left but ปิดงาน: "ครบทุกขั้น" beside
                           "ทำแล้ว 2 จาก 6 ขั้น" would contradict itself when it skipped stages) */}
                       <span className="jp-nx" role="cell"><span>{nx.kind === 'done' ? (x.deal.jobStatus === 'closed' ? 'ปิดงานแล้ว' : 'พร้อมปิดงาน') : nx.code ? 'ถัดไป ' + nx.code : nx.hint}</span><small>ทำแล้ว {t.done} จาก {t.total} ขั้น</small></span>
-                      <span role="cell"><Status kind={sv.kind}>{sv.word}</Status>{x.deal.jobStatus === 'closed' && <small className="t-meta"> | ปิดแล้ว</small>}</span>
+                      <span role="cell"><StWord st={sv.mark}>{sv.word}</StWord>{x.deal.jobStatus === 'closed' && <small className="t-meta"> | ปิดแล้ว</small>}</span>
                     </div>
                   );
                 })}

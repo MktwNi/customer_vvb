@@ -116,11 +116,21 @@ function list(h: string) {
 }
 const row = (h: string, id: string) => h.split(`data-id="${id}"`)[1]?.split(/<div class="wt-[rg]|<\/section>/)[0] || '';
 const buttons = (h: string) => [...h.matchAll(/<button[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+/** The days said beside the rows, for the eye. */
+const eye = (h: string) => [...h.matchAll(/<span class="wt-d[^"]*" aria-hidden="true">([\s\S]*?)<\/span>/g)].map((m) => words(m[1]));
 
 describe('the tab', () => {
   it('stands beside the table and counts the customers Waiting of every year, not the finished jobs to ask again', () => {
-    expect(tabs(page(tracker(KEPT)))[1]).toBe('Waiting 6');
+    expect(tabs(page(tracker(KEPT)))[1]).toBe('Waiting 6 2');
     expect(tabs(page(tracker({ a: {} })))[1]).toBe('Waiting 0');
+  });
+  it('says in red how many are to be contacted now: as many as stand there, a finished job to ask again among them', () => {
+    const h = page(tracker({ ...KEPT, again: { ...KEPT.again, kept: TODAY } }));
+    expect(tabs(h)[1]).toBe('Waiting 6 3');
+    expect(slots(h)).toContain('*3 ถึงวันติดต่อ');
+    // (two figures side by side say nothing to who listens)
+    expect(h).toContain('aria-label="Waiting 6 ราย ถึงวันติดต่อ 3 ราย"');
+    expect(page(tracker({ jan: { day: '2027-01-04' } }))).not.toContain('aria-label="Waiting 1 ราย');
   });
   it('is of every year: no year is picked over it, and it says so', () => {
     const h = page(tracker(SOME));
@@ -177,9 +187,16 @@ describe('the names under it', () => {
     expect(r).toContain('href="tel:0812345678"');
     expect(r).toContain('title="บริษัท LATE จำกัด"');
   });
+  it('one contacted since their day and then left too long is due again, said as everywhere: how long, no day that was set', () => {
+    // (the second one becomes too long today: that is no "today" anyone has set)
+    const h = page(tracker({ ...SOME, idle: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-10', ''] } }, just: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-14', ''] } } }));
+    expect(list(h)).toMatchObject({ title: 'ถึงวันติดต่อ 4 ราย', beside: 'วันนี้ 1 | เลยวันมาแล้ว 3 Forecast 1,200', rows: 'late idle now just' });
+    expect(eye(h)).toEqual(['เลยมา 9 วัน', 'ค้าง 19 วัน', 'วันนี้', 'ค้าง 15 วัน']);
+    expect(words(row(h, 'idle').replace(/^[^>]*>/, ''))).toMatch(/^ค้าง 19 วัน IDLE /);
+  });
   it('a day is said once for the eye, before its first row, and in every row for a screen reader', () => {
     const h = page(tracker(SOME), { slWait: '2027-01' });
-    expect([...h.matchAll(/<span class="wt-d[^"]*" aria-hidden="true">([\s\S]*?)<\/span>/g)].map((m) => words(m[1]))).toEqual(['4 ม.ค.']);
+    expect(eye(h)).toEqual(['4 ม.ค.']);
     expect([row(h, 'jan1'), row(h, 'jan2')].map((r) => /<span role="cell"><span class="sr-only">([^<]*)<\/span><\/span>/.exec(r)?.[1])).toEqual(['4\u00a0ม.ค.', '4\u00a0ม.ค.']);
   });
   it('a customer without a day: a button to give one, and the last thing noted where nobody wrote what it waits for', () => {

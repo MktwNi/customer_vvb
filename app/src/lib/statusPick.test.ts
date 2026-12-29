@@ -84,7 +84,7 @@ it('the days offered fall on working days, each once', () => {
 describe('what is said once a pick is saved', () => {
   const says = (...a: Parameters<typeof savedSays>) => savedSays(...a).replace(/\u00a0/g, ' ');
   it('names the new status, and the day of a customer who waits', () => {
-    expect(says('ก', 'talk', 'quoted', null, { day: '', why: '' }, T)).toBe('ก เปลี่ยนเป็น เสนอราคาแล้ว');
+    expect(says('ก', 'talk', 'quoted', null, { day: '', why: '' }, T)).toBe('ก เปลี่ยนเป็น เสนอราคา');
     expect(says('ก', 'talk', 'wait', null, { day: '2027-01-04', why: 'รองบ' }, T)).toBe('ก เปลี่ยนเป็น Waiting | ติดต่อใหม่ 4 ม.ค.');
   });
   it('of one who was waiting already, says what changed: the day, what it waits for, or both', () => {
@@ -99,8 +99,8 @@ describe('what is said in the tab Waiting', () => {
   const plain = (x: string) => x.replace(/\u00a0/g, ' ');
   it('of a customer just contacted: the next day, or the new status and the table it is in now', () => {
     expect(plain(contactSays('ก', 'wait', '2027-01-04', T))).toBe('ติดต่อ ก แล้ว | ติดต่อใหม่ 4 ม.ค.');
-    expect(contactSays('ก', 'quoted', '', T)).toBe('ติดต่อ ก แล้ว | เปลี่ยนเป็น เสนอราคาแล้ว');
-    expect(contactSays('ก', 'talk', '', T, '2568')).toBe('ติดต่อ ก แล้ว | เปลี่ยนเป็น กำลังพูดคุย | อยู่ในตารางปี 2568');
+    expect(contactSays('ก', 'quoted', '', T)).toBe('ติดต่อ ก แล้ว | เปลี่ยนเป็น เสนอราคา');
+    expect(contactSays('ก', 'talk', '', T, '2568')).toBe('ติดต่อ ก แล้ว | เปลี่ยนเป็น กำลังคุย | อยู่ในตารางปี 2568');
   });
   it('of a finished job that is kept: when it is asked again, contacted or not', () => {
     expect(plain(remindSays('ก', '2027-03-29', T, true))).toBe('ติดต่อ ก แล้ว | เตือนอีกครั้ง 29 มี.ค.');

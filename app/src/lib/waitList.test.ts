@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
-import { emptySales, newDeal, normSalesFilter, type Deal, type SalesState } from './sales';
+import { emptySales, newDeal, normSalesFilter, type Deal, type SalesFilter, type SalesState } from './sales';
 import { trackerFields } from './salesUi';
-import { custN, dayGroups, holdSlot, nextSlot, noteOf, openKey, placeOf, rowsN, slotOf, waitDeals, waitFilter, waitLink, waitN, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
+import { custN, dayGroups, dueN, holdSlot, jobsOf, kindOf, nextSlot, noteOf, ofKind, openKey, placeOf, rowsN, slotOf, toCallN, waitDeals, waitFilter, waitLink, waitN, waitRows, waitSign, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
 
 const T = '2026-12-29';
 interface Job { p?: Partial<Deal>; day?: string; why?: string; steps?: Record<string, [string, string?]>; kept?: string }
@@ -45,6 +45,14 @@ describe('who is listed', () => {
   it('a day answered by a contact since is no day to come: the customer needs a new one', () => {
     const s = state({ a: { day: '2026-12-20', steps: { FOLLOW: ['2026-12-22', 'คุยแล้ว'] } }, b: { day: '2026-12-20', steps: { FOLLOW: ['2026-12-19', 'คุยแล้ว'] } } });
     expect(rowsOf(s).map((r) => [r.d.id, r.day, r.used])).toEqual([['b', '2026-12-20', false], ['a', '', true]]);
+  });
+  it('one who got no new day is due again once nobody has contacted them for more than 14 days, as any other customer is', () => {
+    const s = state({ fresh: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-15', ''] } }, late: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-14', ''] } }, old: { day: '2026-11-01', steps: { FOLLOW: ['2026-11-29', ''] } }, set: { day: T } });
+    const w = waitSlots(rowsOf(s), T);
+    expect([see(w.due.rows), see(w.none.rows)]).toEqual(['old set late', 'fresh']);
+    expect(w.due.rows.map((r) => [r.day, r.idle, whenOf(r.day, T, r.idle).text])).toEqual([['2026-12-14', 30, 'ค้าง 30 วัน'], [T, 0, 'วันนี้'], [T, 15, 'ค้าง 15 วัน']]);
+    // (said by another word than a day set for today: it does not stand under that one's)
+    expect(dayGroups(w.due.rows).map((g) => see(g.rows))).toEqual(['old', 'set', 'late']);
   });
   it('a joint quotation is one row, its payer’s, counted by its companies still in it', () => {
     const s = state({ h: { day: '2027-01-05', why: 'รอผู้จ่าย' }, m: {}, n: {}, out: { steps: { 'CLOSED DEAL': ['2026-12-20', 'NO'] } } }, { h: ['m', 'n', 'out'] });
@@ -103,6 +111,24 @@ describe('the wave: what is due, a year of months, what is after them, and those
   });
 });
 
+describe('who is to be contacted now', () => {
+  const old = { at: '2026-11-01T03:00:00.000Z' };
+  const s = state({
+    talk: { p: old }, fresh: { p: { at: '2026-12-20T03:00:00.000Z' } }, lastYear: { p: { ...old, year: '2568' } },
+    due: { day: '2026-12-28' }, dueOld: { day: T, p: { year: '2568' } }, late: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-02', ''] } }, ahead: { day: '2027-01-04' }, none: { day: '' },
+    k: { kept: '2026-12-01' }, h: { day: '2026-12-27' }, m: {}, n: {},
+  }, { h: ['m', 'n'] });
+  it('of the tab: as many as stand at ถึงวันติดต่อ there, a finished job to ask again among them', () => {
+    expect(dueN(s, waitDeals(s, T), T)).toBe(6);
+    expect(rowsN(waitSlots(rowsOf(s), T).due.rows)).toBe(6);
+  });
+  it('in the menu: the year of the table, and the tab Waiting, which is of every year', () => {
+    expect(toCallN(s, '2569', T)).toBe(7);
+    expect(toCallN(s, '2568', T)).toBe(7);
+    expect(toCallN(s, '2560', T)).toBe(6);
+  });
+});
+
 describe('opened from another page', () => {
   it('at the place of a day: due, its month, or after the months; without a day, as the tab opens by itself', () => {
     expect(['2026-11-30', T, '2027-01-05', '2027-12-31', '2028-01-01', ''].map((d) => placeOf(d, T))).toEqual(['due', 'due', '2027-01', '2027-12', 'later', '']);
@@ -152,6 +178,46 @@ describe('the filters of the table that the list follows', () => {
   });
   it('the table’s date, result, quick view and status are not the list’s', () => {
     expect(of({ quick: 'overdue', st: 'won', result: 'YES', quote: 'sent', date: { basis: 'contact', preset: 'custom', from: '2020-01-01', to: '2020-01-02' } })).toBe('a b k');
+  });
+});
+
+describe('what the table says of them, as it does not list them', () => {
+  const s = state({
+    a: { day: '2027-01-04', p: { resp: 'มาลี' } }, old: { day: '2026-12-01', p: { resp: 'มาลี', year: '2568' } }, h: { day: '2026-12-28', p: { resp: 'สมชาย' } }, m: {}, n: {},
+    k: { kept: '2026-12-02', p: { resp: 'มาลี' } }, talk: { p: { resp: 'มาลี' }, steps: { CONTACT: ['2026-12-20'] } },
+  }, { h: ['m', 'n'] });
+  const says = (f: Partial<SalesFilter>, hay?: (d: Deal) => string) => waitSign(s, normSalesFilter({ year: '2569', ...f }), T, hay, waitDeals(s, T));
+  it('nothing while nobody looks for anyone', () => {
+    expect(says({})).toBeNull();
+  });
+  it('under a search or a list, how many of every year it leaves; no job that is closed', () => {
+    expect(says({ q: 'บริษัท' })).toEqual({ n: 4, due: false });
+    expect(says({ resp: { v: ['มาลี'] } })).toEqual({ n: 2, due: false });
+    expect(says({ q: 'วิภา' }, (d) => (d.id === 'a' ? 'คุณวิภา' : ''))).toEqual({ n: 1, due: false });
+    expect(says({ q: 'ไม่มีใคร' })).toBeNull();
+  });
+  it('beside ค้างติดตาม, how many are to be contacted now: as many as the way there leads to', () => {
+    expect(says({ quick: 'overdue' })).toEqual({ n: 4, due: true });
+    expect(says({ quick: 'overdue', resp: { v: ['มาลี'] } })).toEqual({ n: 2, due: true });
+    expect(says({ quick: 'overdue', q: 'บริษัท a' })).toBeNull();
+  });
+  it('nothing where only work under way is looked at, whoever is looked for', () => {
+    const who = { resp: { v: ['มาลี'] } };
+    for (const f of [{ quick: 'payment' as const }, { quick: 'ready' as const }, { st: 'talk' as const }, { result: 'YES' as const }, { quote: 'sent' as const }, { date: { basis: 'contact' as const, preset: 'custom' as const, from: '2026-12-01', to: '2026-12-31' } }]) expect(says({ ...who, ...f })).toBeNull();
+    // (they are what a status of their own asks for)
+    expect(says({ st: 'wait' })).toEqual({ n: 4, due: false });
+  });
+});
+
+describe('the list as a file has it', () => {
+  const s = state({ a: { day: '2027-01-05' }, h: { day: '2027-01-04' }, m: {}, n: {}, k: { kept: '2027-01-03' } }, { h: ['m', 'n'] }), all = waitDeals(s, T);
+  const ids = (l: Deal[]) => l.map((d) => d.id).join(' ');
+  it('in its order, a joint quotation by its payer, whose row has the money, then its companies', () => {
+    expect(ids(jobsOf(waitRows(s, all, T)))).toBe('k h m n a');
+  });
+  it('those shown: everyone, the ones who wait, or the closed jobs kept, a choice there is only while there are any', () => {
+    expect((['', 'wait', 'again'] as const).map((k) => ids(jobsOf(waitRows(s, ofKind(all, k), T))))).toEqual(['k h m n a', 'h m n a', 'k']);
+    expect([kindOf(all, 'again'), kindOf(ofKind(all, 'wait'), 'again')]).toEqual(['again', '']);
   });
 });
 

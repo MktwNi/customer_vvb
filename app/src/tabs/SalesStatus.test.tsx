@@ -1,7 +1,8 @@
 /**
  * The customers' statuses on the tracker's page (owner's pick "A กล่องสถานะ", 29 Dec 2569): the boxes over the rows, the
- * groups under them and what a row says of its customer, on the table and on a phone, for an account that edits, one that
- * only reads and one without amounts. Made-up companies and amounts; react-dom/server, no DOM.
+ * groups under them, the mark at a row's end ("ใช้แค่ icon"), and the way to those who are Waiting, who are not in the table
+ * but in a tab of their own. On the table and on a phone, for an account that edits, one that only reads and one without
+ * amounts. Made-up companies and amounts; react-dom/server, no DOM.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,8 +10,8 @@ import { AppProvider, type UIState } from '../state';
 import { Sales } from './Sales';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
-import { STATUS_KEY, markRec, type CustSt } from '../lib/custStatus';
-import { emptySales, newDeal, setMoneyHidden, type Deal, type SalesState } from '../lib/sales';
+import { CUST_STS, STATUS_KEY, ST_WORD, markRec, type CustSt } from '../lib/custStatus';
+import { emptySales, newDeal, setMoneyHidden, type Deal, type DealDoc, type SalesState } from '../lib/sales';
 import type { CapId, CapSet } from '../lib/caps';
 import type { Session } from '../lib/teamSync';
 
@@ -34,6 +35,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date(`${TODAY}T05:00:00Z`));
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   at.ui = {};
   at.phone = false;
   vi.useRealTimers();
@@ -119,9 +121,15 @@ const groups = (h: string) =>
     return { head: words(head), rows: [...x.matchAll(/<tr class="sl-row[^>]*data-id="([^"]*)"/g)].map((m) => m[1]).join(' '), more: words(/<tr class="cst-more-r">([\s\S]*?)<\/tr>/.exec(x)?.[1] || '') };
   });
 const rowOf = (h: string, id: string) => new RegExp(`<tr class="sl-row[^>]*data-id="${id}"[\\s\\S]*?</tr>`).exec(h)?.[0] || '';
-/** The status cell of a row. */
-const status = (h: string, id: string) => /<td class="k-st">([\s\S]*?)<\/td>/.exec(rowOf(h, id))?.[1] || '';
+const cell = (h: string, id: string, k: string) => new RegExp(`<t[dh][^>]*class="${k}"[^>]*>([\\s\\S]*?)</t[dh]>`).exec(rowOf(h, id))?.[1] || '';
+/** The cell of a row under สถานะ and เอกสาร, and whose mark is in it. */
+const status = (h: string, id: string) => cell(h, id, 'k-st'), mark = (h: string) => /class="st-i (\w+)"/.exec(h)?.[1];
 const pick = (st: CustSt) => ({ slF: { st } }) as Partial<UIState>;
+/** What stands over the rows, or in their place, of those who are Waiting: its words, and what is pressed. */
+const sign = (h: string) => {
+  const s = /<(p|span) class="sl-wsign"[\s\S]*?<\/\1>/.exec(h)?.[0];
+  return s ? { said: words(s), press: words(/<button[\s\S]*?<\/button>/.exec(s)?.[0] || '') } : undefined;
+};
 
 describe('the card Forecast รวม', () => {
   /** Its small lines: the phrases that go to the next line whole. */
@@ -136,23 +144,32 @@ describe('the boxes over the table', () => {
   it('count every status and its Forecast, the two that stand apart in a card of their own', () => {
     expect(boxes(page(tracker(EVERY)))).toEqual({
       heads: ['งานเปิดที่นับใน Forecast รวม 1,500', 'แยกยอดไว้ ไม่นับใน Forecast รวม'],
-      cells: ['ยังไม่เริ่ม 1 ราย 100', 'กำลังพูดคุย 2 ราย 200', 'เสนอราคาแล้ว 1 ราย 400', 'ได้งาน 1 ราย 800', 'Waiting 3 ราย 7,000', 'ไม่ได้งาน 1 ราย 9,000'],
+      cells: ['ยังไม่เริ่ม 1 ราย 100', 'กำลังคุย 2 ราย 200', 'เสนอราคา 1 ราย 400', 'ได้งาน 1 ราย 800', 'Waiting 3 ราย 7,000', 'ไม่ได้งาน 1 ราย 9,000'],
     });
+  });
+  it('have each its mark before the word: what the marks of the rows are read by', () => {
+    const b = /<div class="cst" role="group"[\s\S]*?<\/div><\/div><\/div><\/div>/.exec(page(tracker(EVERY)))![0];
+    expect([...b.matchAll(/<span class="st-w"><svg class="st-i (\w+)"[\s\S]*?<\/svg><span>([^<]*)</g)].map((m) => [m[1], m[2]])).toEqual(CUST_STS.map((k) => [k, ST_WORD[k]]));
+  });
+  it('lead to the tab of those who are Waiting: they are no rows of this table to be left alone', () => {
+    const b = /<button[^>]*title="ดูในแท็บ Waiting"[^>]*>/.exec(page(tracker(EVERY)))![0];
+    expect(b).toContain('class="cst-c go"');
+    expect(b).not.toContain('aria-pressed');
   });
   it('stand still while one is pressed, which leaves its customers alone in the table', () => {
     const h = page(tracker(EVERY), pick('talk')), all = boxes(page(tracker(EVERY)));
     expect(boxes(h).heads).toEqual(all.heads);
-    expect(boxes(h).cells).toEqual(all.cells.map((c) => (c.startsWith('กำลังพูดคุย') ? '*' + c : c)));
+    expect(boxes(h).cells).toEqual(all.cells.map((c) => (c.startsWith('กำลังคุย') ? '*' + c : c)));
     expect(groups(h).map((g) => g.rows)).toEqual(['talk', 'old']);
   });
   it('show a status nobody has, with nothing to press for', () => {
     const h = page(tracker({ a: { p: fc(100) } }));
-    expect(boxes(h).cells).toEqual(['ยังไม่เริ่ม 1 ราย 100', 'กำลังพูดคุย 0 ราย —', 'เสนอราคาแล้ว 0 ราย —', 'ได้งาน 0 ราย —', 'Waiting 0 ราย —', 'ไม่ได้งาน 0 ราย —']);
-    expect(words(page(tracker({ a: { p: fc(100) } }), pick('wait')))).toContain('ไม่พบงานที่ยังเปิดตามตัวกรองนี้');
+    expect(boxes(h).cells).toEqual(['ยังไม่เริ่ม 1 ราย 100', 'กำลังคุย 0 ราย —', 'เสนอราคา 0 ราย —', 'ได้งาน 0 ราย —', 'Waiting 0 ราย —', 'ไม่ได้งาน 0 ราย —']);
+    expect(words(page(tracker({ a: { p: fc(100) } }), pick('quoted')))).toContain('ไม่พบงานที่ยังเปิดตามตัวกรองนี้');
   });
   it('have no sums for an account without amounts, nor over the money of a year', () => {
     const none = page(tracker(EVERY), {}, ['view.sales']);
-    expect(boxes(none)).toEqual({ heads: ['งานที่กำลังทำ', 'แยกไว้ต่างหาก'], cells: ['ยังไม่เริ่ม 1 ราย', 'กำลังพูดคุย 2 ราย', 'เสนอราคาแล้ว 1 ราย', 'ได้งาน 1 ราย', 'Waiting 3 ราย', 'ไม่ได้งาน 1 ราย'] });
+    expect(boxes(none)).toEqual({ heads: ['งานที่กำลังทำ', 'แยกไว้ต่างหาก'], cells: ['ยังไม่เริ่ม 1 ราย', 'กำลังคุย 2 ราย', 'เสนอราคา 1 ราย', 'ได้งาน 1 ราย', 'Waiting 3 ราย', 'ไม่ได้งาน 1 ราย'] });
     expect(words(none)).not.toMatch(/\d,\d{3}/);
     // (that lens lists the jobs won, whose money it is)
     const lens = boxes(page(tracker(EVERY), { slLens: 'cash' }));
@@ -170,33 +187,31 @@ describe('the boxes over the table', () => {
 });
 
 describe('the groups of the table', () => {
-  it('are the หมวด with those who count, then Waiting with whom to contact first, then ไม่ได้งาน', () => {
+  it('are the หมวด with those who count, then ไม่ได้งาน; those who are Waiting are in none', () => {
     expect(groups(page(tracker(EVERY)))).toEqual([
       { head: 'งานแสดงสินค้า 3 ราย 700 — เพิ่มในหมวดนี้', rows: 'new talk quoted', more: '' },
       { head: 'แนะนำต่อ 2 ราย ค้าง 1 800 — เพิ่มในหมวดนี้', rows: 'old won', more: '' },
-      { head: 'Waiting 3 ราย ถึงวันติดต่อ 1 ยังไม่ใส่วันติดต่อ 1 แยกยอดไว้ ไม่นับใน Forecast รวม 7,000 —', rows: 'due ahead noday', more: '' },
       { head: 'ไม่ได้งาน 1 ราย พร้อมปิด 1 ไม่นับใน Forecast รวม 9,000 —', rows: 'lost', more: '' },
     ]);
   });
-  const many = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [`w${i + 1}`, { p: fc(10), wait: {} } as Job]));
-  it('show the first eight of a long list that waits, its head counting all of it', () => {
-    const [w] = groups(page(tracker(many(30))));
-    expect(w).toEqual({ head: 'Waiting 30 ราย ยังไม่ใส่วันติดต่อ 30 แยกยอดไว้ ไม่นับใน Forecast รวม 300 —', rows: 'w1 w2 w3 w4 w5 w6 w7 w8', more: 'แสดงทั้งหมด 30 ราย' });
-    // (one more than that is simply shown)
-    expect(groups(page(tracker(many(9))))[0]).toMatchObject({ rows: 'w1 w2 w3 w4 w5 w6 w7 w8 w9', more: '' });
+  const many = (n: number, k = 'l'): Record<string, Job> => Object.fromEntries(Array.from({ length: n }, (_, i) => [k + (i + 1), k === 'l' ? { p: fc(10), steps: { 'CLOSED DEAL': ['2026-12-24', 'NO'] } } : { p: fc(10) }]));
+  it('show the first eight of a long list that is over, its head counting all of it', () => {
+    const [l] = groups(page(tracker(many(30))));
+    expect(l).toEqual({ head: 'ไม่ได้งาน 30 ราย พร้อมปิด 30 ไม่นับใน Forecast รวม 300 —', rows: 'l1 l2 l3 l4 l5 l6 l7 l8', more: 'แสดงทั้งหมด 30 ราย' });
+    // (one more than that is simply shown, and a หมวด is there whole)
+    expect(groups(page(tracker(many(9))))[0]).toMatchObject({ rows: 'l1 l2 l3 l4 l5 l6 l7 l8 l9', more: '' });
+    expect(groups(page(tracker(many(12, 'n'))))[0].rows.split(' ')).toHaveLength(12);
   });
-  it('names the group on the way to all of it: two long lists would have the same words', () => {
-    const lost = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`l${i + 1}`, { p: fc(10), steps: { 'CLOSED DEAL': ['2026-12-24', 'NO'] } } as Job]));
+  it('names the group on the way to all of it', () => {
     const names = (h: string) => [...h.matchAll(/<button[^>]*class="lnk cst-more"[^>]*>/g)].map((m) => /aria-label="([^"]*)"/.exec(m[0])?.[1]);
-    const said = ['แสดงทั้งหมด 12 ราย ของสถานะ Waiting', 'แสดงทั้งหมด 12 ราย ของสถานะ ไม่ได้งาน'];
-    expect(names(page(tracker({ ...many(12), ...lost })))).toEqual(said);
+    expect(names(page(tracker(many(12))))).toEqual(['แสดงทั้งหมด 12 ราย ของสถานะ ไม่ได้งาน']);
     at.phone = true;
-    expect(names(page(tracker({ ...many(12), ...lost })))).toEqual(said);
+    expect(names(page(tracker(many(12))))).toEqual(['แสดงทั้งหมด 12 ราย ของสถานะ ไม่ได้งาน']);
   });
   it('are whole once a status is picked or a name is looked for', () => {
-    expect(groups(page(tracker(many(30)), pick('wait')))[0].rows.split(' ')).toHaveLength(30);
-    expect(groups(page(tracker(many(30)), pick('wait')))[0].more).toBe('');
-    expect(groups(page(tracker(many(30)), { slF: { q: 'company w' } } as Partial<UIState>))[0].rows.split(' ')).toHaveLength(30);
+    expect(groups(page(tracker(many(30)), pick('lost')))[0].rows.split(' ')).toHaveLength(30);
+    expect(groups(page(tracker(many(30)), pick('lost')))[0].more).toBe('');
+    expect(groups(page(tracker(many(30)), { slF: { q: 'company l' } } as Partial<UIState>))[0].rows.split(' ')).toHaveLength(30);
   });
   it('take a new customer in a หมวด only, and not while another status is looked at', () => {
     const add = (h: string) => (h.match(/เพิ่มในหมวดนี้/g) || []).length;
@@ -206,67 +221,178 @@ describe('the groups of the table', () => {
     expect(add(page(tracker(EVERY), {}, READS))).toBe(0);
   });
   it('fold by their own names', () => {
-    const h = page(tracker(EVERY), { slCollapsed: { '@wait': 1 } });
-    expect(groups(h).map((g) => g.rows)).toEqual(['new talk quoted', 'old won', '', 'lost']);
-    expect(h).toContain('aria-label="แสดงสถานะ Waiting"');
+    const h = page(tracker(EVERY), { slCollapsed: { '@lost': 1 } });
+    expect(groups(h).map((g) => g.rows)).toEqual(['new talk quoted', 'old won', '']);
+    expect(h).toContain('aria-label="แสดงสถานะ ไม่ได้งาน"');
     expect(h).toContain('aria-label="ย่อหมวด แนะนำต่อ"');
   });
 });
 
-describe('a row', () => {
-  const h = () => page(tracker(EVERY));
-  it('says its status in one word, and of one who waits until when', () => {
-    const x = h();
-    expect(Object.fromEntries(Object.keys(EVERY).map((id) => [id, words(status(x, id))]))).toEqual({
-      new: 'ยังไม่เริ่ม', talk: 'กำลังพูดคุย', old: 'กำลังพูดคุย ค้าง 28 วัน', quoted: 'เสนอราคาแล้ว', won: 'ได้งาน ขาด 3',
-      ahead: 'Waiting ถึง 29 มี.ค.', due: 'Waiting ถึงวันติดต่อ', noday: 'Waiting ยังไม่ใส่วัน', lost: 'ไม่ได้งาน ปิดงาน',
-    });
-    expect(status(x, 'ahead').replace(/\u00a0/g, ' ')).toContain('title="Waiting | ติดต่อใหม่ 29 มี.ค. | รองบประมาณปีหน้า | กดเพื่อเปลี่ยนสถานะ"');
+describe('the customers who are Waiting', () => {
+  const waits = (h: string) => ['ahead', 'due', 'noday'].some((id) => h.includes(`data-id="${id}"`));
+  const tabs = (h: string) => [.../<div role="tablist"[\s\S]*?<\/div>/.exec(h)![0].matchAll(/<button[\s\S]*?<\/button>/g)].map((m) => words(m[0]));
+  const seg = (h: string) => [.../<div class="seg sl-seg"[\s\S]*?<\/div>/.exec(h)![0].matchAll(/<button[\s\S]*?<\/button>/g)].map((m) => words(m[0]));
+  it('are not in the table, whatever is looked at, and not in its counts', () => {
+    const s = () => tracker(EVERY);
+    for (const slF of [{}, { q: 'company' }, { quick: 'overdue' }, { st: 'wait' }, { resp: { v: ['ทดสอบ'] } }, { section: { v: ['แนะนำต่อ'] } }]) expect(waits(page(s(), { slF } as Partial<UIState>))).toBe(false);
+    expect(seg(page(s()))).toEqual(['ทั้งหมด 6', 'ค้างติดตาม 1', 'รอชำระเงิน 1', 'พร้อมปิดงาน 1']);
+    expect(tabs(page(s()))).toEqual(expect.arrayContaining(['ตาราง ติดตาม 6', 'Waiting 3 1']));
   });
-  it('calls for a customer only when it is time: never one who waits for a day to come, or is lost', () => {
-    const x = h(), last = (id: string) => words(/<td class="k-last">([\s\S]*?)<\/td>/.exec(rowOf(x, id))![1]);
-    expect(last('old')).toMatch(/ค้าง 28 วัน/);
-    expect(last('due')).toMatch(/ถึงวันติดต่อ/);
-    for (const id of ['talk', 'quoted', 'won', 'ahead', 'noday', 'lost']) expect(last(id)).not.toMatch(/ค้าง|ถึงวัน/);
+  it('have a tab, with a second figure in red while some are to be contacted', () => {
+    expect(page(tracker(EVERY))).toMatch(/<span class="n due" title="ถึงวันติดต่อ 1 ราย">1<\/span>/);
+    expect(page(tracker({ a: {}, w: { wait: { day: '2027-03-29' } } }))).not.toContain('class="n due"');
+  });
+  it('are named where a search or a list would have found them: the way to their tab', () => {
+    expect(sign(page(tracker(EVERY)))).toBeUndefined();
+    expect(sign(page(tracker(EVERY), { slF: { q: 'company' } } as Partial<UIState>))).toEqual({ said: 'มีลูกค้า Waiting ตรงกับตัวกรองนี้ 3 ราย | ดูในแท็บ Waiting', press: 'ดูในแท็บ Waiting' });
+    expect(sign(page(tracker(EVERY), { slF: { section: { v: ['แนะนำต่อ'] } } } as Partial<UIState>))?.said).toBe('มีลูกค้า Waiting ตรงกับตัวกรองนี้ 1 ราย | ดูในแท็บ Waiting');
+    // (nobody in the table at all, and they are what was looked for)
+    const h = page(tracker(EVERY), { slF: { q: 'company noday' } } as Partial<UIState>);
+    expect(words(h)).toContain('ไม่พบงานที่ยังเปิดตามตัวกรองนี้');
+    expect(sign(h)?.said).toBe('มีลูกค้า Waiting ตรงกับตัวกรองนี้ 1 ราย | ดูในแท็บ Waiting');
+  });
+  it('who are to be contacted now are named beside those left too long', () => {
+    expect(sign(page(tracker(EVERY), { slF: { quick: 'overdue' } } as Partial<UIState>))?.said).toBe('มีลูกค้า Waiting ที่ถึงวันติดต่อแล้ว 1 ราย | ดูในแท็บ Waiting');
+    expect(sign(page(tracker({ a: {}, w: { wait: { day: '2027-03-29' } } }), { slF: { quick: 'overdue' } } as Partial<UIState>))).toBeUndefined();
+  });
+  it('are where everybody is, when the table has nobody left', () => {
+    const h = page(tracker({ a: { wait: {} }, b: { wait: { day: '2027-03-29' } } }));
+    expect(words(h)).toContain('ลูกค้าที่ยังเปิดอยู่ของปี 2569 เป็น Waiting ทั้งหมด');
+    expect(sign(h)?.press).toBe('ดูในแท็บ Waiting');
+    // (their boxes are there: what they are worth is said nowhere else)
+    expect(boxes(h).cells[4]).toBe('Waiting 2 ราย —');
+  });
+  it('are led to on a phone too', () => {
+    at.phone = true;
+    const h = page(tracker(EVERY), { slF: { q: 'company' } } as Partial<UIState>);
+    expect(waits(h)).toBe(false);
+    expect(sign(h)?.press).toBe('ดูในแท็บ Waiting');
+  });
+});
+
+describe('a row', () => {
+  const h = () => page(tracker(EVERY)), ids = ['new', 'talk', 'old', 'quoted', 'won', 'lost'];
+  it('has the mark of its status at its end, without a word, and beside it what a won job lacks', () => {
+    const x = h();
+    expect(ids.map((id) => mark(status(x, id)))).toEqual(['new', 'talk', 'talk', 'quoted', 'won', 'lost']);
+    expect(ids.map((id) => words(status(x, id)))).toEqual(['', '', '', '', 'ขาด 3', '']);
+    expect(words(/<th class="k-st">([\s\S]*?)<\/th>/.exec(x)![1])).toBe('สถานะ เอกสาร');
   });
   it('is pressed to change it, said to a reader with the customer it is of', () => {
-    const b = /<button[^>]*data-cst="ahead"[^>]*>/.exec(status(h(), 'ahead'))![0].replace(/\u00a0/g, ' ');
+    const b = /<button[^>]*data-cst="quoted"[^>]*>/.exec(status(h(), 'quoted'))![0];
     expect(b).toContain('aria-haspopup="dialog"');
-    expect(b).toContain('aria-label="สถานะ Waiting ถึง 29 มี.ค. ของ Company AHEAD เปลี่ยนสถานะ"');
+    expect(b).toContain('aria-label="สถานะ เสนอราคา ของ Company QUOTED เปลี่ยนสถานะ"');
+    expect(b).toContain('title="เสนอราคา | ล่าสุด QUOTATION | กดเพื่อเปลี่ยนสถานะ"');
+    expect(words(h())).toContain('| กดที่ไอคอนสถานะเพื่อเปลี่ยนสถานะ |');
   });
-  it('has the word alone for an account that only reads', () => {
+  it('offers to close a job that is ready where its next step would stand', () => {
+    const x = h();
+    // (over the line of its steps, which stays)
+    expect(words(cell(x, 'lost', 'k-stage'))).toMatch(/^ปิดงาน \d\/\d$/);
+    expect(cell(x, 'lost', 'k-stage')).toContain('aria-label="ปิดงาน Company LOST"');
+    expect(words(cell(x, 'won', 'k-stage'))).not.toContain('ปิดงาน');
+    // (an account that only reads is told what is left, and closes nothing)
+    expect(words(cell(page(tracker(EVERY), {}, READS), 'lost', 'k-stage'))).toMatch(/^ไม่ต้องติดตามต่อ \d\/\d$/);
+  });
+  it('calls for a customer left too long, in the column of the last contact, and beside the name where that is folded', () => {
+    const x = h(), last = (id: string) => words(cell(x, id, 'k-last')), beside = (y: string, id: string) => /<span class="(sl-sub-last[^"]*)"[^>]*>([\s\S]*?)<\/span>/.exec(cell(y, id, 'k-name'))!.slice(1, 3).map(words);
+    expect(last('old')).toMatch(/ค้าง 28 วัน/);
+    for (const id of ['new', 'talk', 'quoted', 'won', 'lost']) expect(last(id)).not.toMatch(/ค้าง|ถึงวัน/);
+    expect(beside(x, 'old')).toEqual(['sl-sub-last late', '| ค้าง 28 วัน']);
+    expect(beside(x, 'talk')).toEqual(['sl-sub-last', '| 22 ธ.ค.']);
+    // (another date has the column: it stands beside the name at every width)
+    const y = page(tracker(EVERY), { slF: { date: { basis: 'added', preset: 'custom', from: '2026-12-01', to: '2026-12-31' } } } as Partial<UIState>);
+    expect(beside(y, 'old')).toEqual(['sl-sub-last late on', '| ค้าง 28 วัน']);
+    // (so has a range of the days of contact, which are what it looks at)
+    const z = page(tracker(EVERY), { slF: { date: { basis: 'contact', preset: 'custom', from: '2026-12-01', to: '2026-12-31' } } } as Partial<UIState>);
+    expect([last('old'), words(cell(z, 'old', 'k-last'))]).toEqual(['ค้าง 28 วัน 28 วันก่อน', '1 ธ.ค. 28 วันก่อน']);
+    expect(beside(z, 'old')).toEqual(['sl-sub-last late on', '| ค้าง 28 วัน']);
+  });
+  it('gives the days of a date filter room for their words, and does not say the heading of the column again', () => {
+    const on = (basis: string) => page(tracker(EVERY), { slF: { date: { basis, preset: 'custom', from: '2026-12-01', to: '2026-12-31' } } } as Partial<UIState>);
+    const table = (y: string) => /<table class="(sl-table[^"]*)"/.exec(y)?.[1];
+    expect(table(on('added'))).toBe('sl-table dated');
+    expect(words(cell(on('added'), 'old', 'k-last'))).toBe('20 ธ.ค. 9 วันก่อน');
+    expect(words(cell(on('result'), 'won', 'k-last'))).toMatch(/^24 ธ\.ค\. ได้งาน \| 5 วันก่อน$/);
+    for (const y of [h(), on('contact')]) expect(table(y)).toBe('sl-table');
+  });
+  it('has the mark alone for an account that only reads, and nobody is told to press it', () => {
     const x = page(tracker(EVERY), {}, READS);
     expect(x).not.toContain('data-cst');
-    // and nobody is told to press it
-    expect(x).not.toMatch(/กดที่สถานะ|กดเพื่อเปลี่ยนสถานะ/);
-    expect(h()).toContain('title="กดที่สถานะของลูกค้าเพื่อใส่วันที่จะติดต่อใหม่"');
-    expect(words(h())).toContain('| กดที่สถานะเพื่อเปลี่ยนสถานะ |');
-    expect(words(status(x, 'ahead'))).toBe('Waiting ถึง 29 มี.ค.');
-    expect(words(status(x, 'lost'))).toBe('ไม่ได้งาน');
+    expect(x).not.toMatch(/กดที่ไอคอนสถานะ|กดเพื่อเปลี่ยนสถานะ/);
+    expect(mark(status(x, 'quoted'))).toBe('quoted');
+    expect(status(x, 'quoted')).toContain('role="img" aria-label="สถานะ เสนอราคา"');
   });
 });
 
 describe('a joint quotation', () => {
-  it('has one status, its payer\'s, changed on its band; its companies say theirs in plain words', () => {
-    const h = page(JOINT()), band = /<tr class="[^"]*jq-band[^"]*"[\s\S]*?<\/tr>/.exec(h)?.[0] || '';
-    expect(groups(h).map((g) => g.head)[2]).toBe('Waiting 5 ราย ถึงวันติดต่อ 1 ยังไม่ใส่วันติดต่อ 1 แยกยอดไว้ ไม่นับใน Forecast รวม 12,000 —');
+  /** One that is talked about: its payer and two companies. */
+  const TALKED = (more: Record<string, [string, string?]> = {}) =>
+    tracker({ ...EVERY, pay: { p: fc(5000), steps: { CONTACT: RECENT, ...more } }, m1: { p: { section: 'แนะนำต่อ' } }, m2: { p: { section: 'แนะนำต่อ' } } }, (s) => {
+      s.jqt = { pay: { title: 'ใบเสนอราคาร่วม', at: ADDED, by: 'ทดสอบ' } };
+      s.jqm = Object.fromEntries(['m1', 'm2'].map((id, i) => [`pay/${id}`, { share: null, pct: null, at: '2026-12-20T05:00:0' + i, by: 'ทดสอบ' }]));
+    });
+  /** The same with its quotation attached, which is checked. */
+  const CHECKED = () => {
+    const s = TALKED({ QUOTATION: ['2026-12-23'] });
+    s.docs['pay/q'] = { id: 'q', deal: 'pay', kind: 'quotation', name: 'ใบเสนอราคา.pdf', mime: 'application/pdf', size: 1, fileId: '', docNo: 'QT-2569-001', docDate: '', amount: 5000, detected: 5000, target: 'forecast', basis: 'total', stage: 'QUOTATION', at: '2026-12-23T03:00:00.000Z', by: 'ทดสอบ' } as DealDoc;
+    return s;
+  };
+  const check = (status: 'wait' | 'ok' | 'back') => vi.spyOn(GccEngine.prototype, 'qtCheckFor').mockReturnValue({ status, stale: null, rec: status === 'wait' ? null : { st: status, by: 'ผู้ตรวจ', at: '2026-12-24T05:00:00.000Z', fp: { a: 5000, n: '', d: '', f: '' } } });
+  const bandOf = (h: string) => /<tr class="[^"]*jq-band[^"]*"[\s\S]*?<\/tr>/.exec(h)?.[0] || '', at2 = (h: string, k: string) => new RegExp(`<t[dh][^>]*class="${k}"[^>]*>([\\s\\S]*?)</t[dh]>`).exec(bandOf(h))?.[1] || '';
+  it("has one status, its payer's, changed on its band; its companies show theirs", () => {
+    const h = page(TALKED()), band = at2(h, 'k-st');
     expect(band).toContain('data-cst="pay"');
-    expect(words(band)).toMatch(/Waiting ถึง 30 ม\.ค\./);
+    expect(mark(band)).toBe('talk');
+    expect(words(band)).toBe('');
     for (const id of ['m1', 'm2']) {
       expect(status(h, id)).not.toContain('data-cst');
-      expect(words(status(h, id))).toMatch(/^Waiting/);
+      expect(mark(status(h, id))).toBe('talk');
       // (whoever may change it reads where)
       expect(status(h, id)).toContain('เปลี่ยนสถานะได้ที่หัวใบเสนอราคาร่วม');
-      expect(status(page(JOINT(), {}, READS), id)).not.toContain('เปลี่ยนสถานะ');
+      expect(status(page(TALKED(), {}, READS), id)).not.toContain('เปลี่ยนสถานะ');
     }
+  });
+  it('is closed from the place of its next step once it is ready, on its band alone: all of it closes together', () => {
+    const lost = TALKED({ 'CLOSED DEAL': ['2026-12-24', 'NO'] }), h = page(lost);
+    expect(words(at2(h, 'k-stage'))).toBe('ปิดงาน');
+    for (const id of ['m1', 'm2']) expect(cell(h, id, 'k-stage')).not.toContain('sl-closeb');
+    expect(bandOf(page(TALKED()))).not.toContain('k-stage');
+    expect(bandOf(page(lost, {}, READS))).not.toContain('k-stage');
+  });
+  it("has its quotation's check beside the mark, in a word that fits there, all of it in the tooltip", () => {
+    const s = CHECKED();
+    for (const [st, word, all] of [['wait', 'รอตรวจ', 'รอตรวจ | รอผู้ตรวจ ตั้งแต่ 23 ธ.ค.'], ['ok', 'ตรวจแล้ว', 'ตรวจแล้ว | ผู้ตรวจ 24 ธ.ค.'], ['back', 'ต้องแก้', 'ส่งกลับแก้ไข | ผู้ตรวจ 24 ธ.ค.']] as const) {
+      check(st);
+      const band = at2(page(s), 'k-st');
+      expect([mark(band), words(band)]).toEqual(['quoted', word]);
+      expect(band.replace(/\u00a0/g, ' ')).toContain(`title="${all}"`);
+    }
+  });
+  it('has the mark at the corner of its card on a phone, as every card has, and under it how far it is', () => {
+    const cardOf = (h: string) => /<article class="jm"[\s\S]*?<\/article>/.exec(h)?.[0] || '', corner = (h: string) => /<div class="sl-mc-st">([\s\S]*?)<\/div>/.exec(cardOf(h))?.[1] || '';
+    const tiles = (h: string) => [...(/<div class="jm-money">([\s\S]*?)<div class="jm-list">/.exec(cardOf(h))?.[1] || '').matchAll(/<div class="sl-mc-m">([\s\S]*?)<\/div>/g)].map((m) => words(m[1]));
+    const h = phone(TALKED());
+    expect([mark(corner(h)), words(corner(h))]).toEqual(['talk', '']);
+    expect(corner(h)).toContain('width="24"');
+    expect(tiles(h)).toEqual(['Forecast 5,000 นับครั้งเดียว', 'ความคืบหน้า ล่าสุด CONTACT']);
+    check('back');
+    expect(tiles(phone(CHECKED()))).toEqual(['Forecast 5,000 นับครั้งเดียว', 'ใบเสนอราคา ส่งกลับแก้ไข ผู้ตรวจ 24 ธ.ค.']);
+  });
+  it('is Waiting whole when its payer is: in the tab, none of it in the table', () => {
+    const h = page(JOINT());
+    expect(bandOf(h)).toBe('');
+    for (const id of ['pay', 'm1', 'm2']) expect(rowOf(h, id)).toBe('');
+    expect(sign(page(JOINT(), { slF: { q: 'company m1' } } as Partial<UIState>))?.said).toBe('มีลูกค้า Waiting ตรงกับตัวกรองนี้ 1 ราย | ดูในแท็บ Waiting');
   });
 });
 
+const phone = (s: SalesState, ui?: Partial<UIState>, caps?: CapId[]) => {
+  at.phone = true;
+  return page(s, ui, caps);
+};
+
 describe('on a phone', () => {
-  const phone = (s: SalesState, ui?: Partial<UIState>, caps?: CapId[]) => {
-    at.phone = true;
-    return page(s, ui, caps);
-  };
   const heads = (h: string) => h.split('<section class="sl-mgroup').slice(1).map((x) => words(/<div class="sl-msec">([\s\S]*?)<\/div><\/div>/.exec(x)![1]));
   const card = (h: string, id: string) => new RegExp(`<article[^>]*data-id="${id}"[\\s\\S]*?</article>`).exec(h)?.[0] || '';
   it('has the same boxes over the cards, in the same groups', () => {
@@ -275,27 +401,34 @@ describe('on a phone', () => {
     expect(heads(h)).toEqual([
       'งานแสดงสินค้า 3 ราย Forecast 700',
       'แนะนำต่อ 2 ราย ค้าง 1 Forecast 800',
-      'Waiting 3 ราย ถึงวันติดต่อ 1 ยังไม่ใส่วันติดต่อ 1 แยกยอดไว้ ไม่นับใน Forecast รวม แยกยอดไว้ 7,000',
       'ไม่ได้งาน 1 ราย พร้อมปิด 1 ไม่นับใน Forecast รวม ไม่นับ 9,000',
     ]);
   });
   it('has a dash for a group without an amount, as the table has', () => {
-    const none = { a: { p: {} }, w: { wait: { day: '2027-03-29' } } } as Record<string, Job>;
-    expect(heads(phone(tracker(none)))).toEqual(['งานแสดงสินค้า 1 ราย Forecast —', 'Waiting 1 ราย แยกยอดไว้ ไม่นับใน Forecast รวม แยกยอดไว้ —']);
+    const none = { a: { p: {} }, l: { steps: { 'CLOSED DEAL': ['2026-12-24', 'NO'] } } } as Record<string, Job>;
+    expect(heads(phone(tracker(none)))).toEqual(['งานแสดงสินค้า 1 ราย Forecast —', 'ไม่ได้งาน 1 ราย พร้อมปิด 1 ไม่นับใน Forecast รวม ไม่นับ —']);
   });
-  it('says under the word of a card when a waiting customer is to be contacted', () => {
-    const h = phone(tracker(EVERY)), st = (id: string) => words(/<span class="cst-card">([\s\S]*?<\/button>)(<small[\s\S]*?<\/small>)?/.exec(card(h, id))?.[0] || '');
-    expect([st('ahead'), st('due'), st('noday'), st('talk')]).toEqual(['Waiting ถึง 29 มี.ค.', 'Waiting ถึงวันติดต่อ', 'Waiting ยังไม่ใส่วันติดต่อ', 'กำลังพูดคุย']);
+  it('has the mark alone at the corner of a card, larger than in a row; who is left too long is said under the name', () => {
+    const h = phone(tracker(EVERY)), corner = (id: string) => /<div class="sl-mc-st">([\s\S]*?)<\/div>/.exec(card(h, id))![1];
+    expect(['new', 'talk', 'quoted', 'won', 'lost'].map((id) => [mark(corner(id)), words(corner(id))])).toEqual(['new', 'talk', 'quoted', 'won', 'lost'].map((k) => [k, '']));
+    expect(corner('talk')).toContain('width="24"');
+    expect(words(/<span class="sl-nm-s">[\s\S]*?<\/div>/.exec(card(h, 'old'))![0])).toContain('ค้าง 28 วัน');
   });
-  it('has nothing to press on the word for an account that only reads', () => {
+  it('has nothing to press on the mark for an account that only reads', () => {
     expect(phone(tracker(EVERY), {}, READS)).not.toContain('data-cst');
   });
 });
 
 describe('the tab of the closed jobs', () => {
+  it('says how each ended: its mark and its word, or that nobody wrote it', () => {
+    const over = (res: string): Job => ({ p: { jobStatus: 'closed', closedDate: '2026-12-10' }, steps: res ? { 'CLOSED DEAL': ['2026-12-10', res] } : { CONTACT: RECENT } });
+    const h = page(tracker({ yes: over('YES'), no: over('NO'), none: over('') }), { slView: 'closed' });
+    const ended = (id: string) => /<td>(<span class="(?:st-w|t-sec)">[\s\S]*?)<\/td>/.exec(h.slice(h.indexOf('Company ' + id)))![1];
+    expect(['YES', 'NO', 'NONE'].map((id) => [mark(ended(id)), words(ended(id))])).toEqual([['won', 'ได้งาน'], ['lost', 'ไม่ได้งาน'], [undefined, 'ไม่ระบุผล']]);
+  });
   it('is not narrowed by a status picked over the open ones', () => {
     const s = tracker({ ...EVERY, done: { p: fc(300, { jobStatus: 'closed', closedDate: '2026-12-10' }), steps: { 'CLOSED DEAL': ['2026-12-10', 'YES'] } } });
-    const h = page(s, { ...pick('wait'), slView: 'closed' });
+    const h = page(s, { ...pick('talk'), slView: 'closed' });
     expect(words(h)).toContain('Company DONE');
     expect(h).not.toContain('class="cst"');
   });
