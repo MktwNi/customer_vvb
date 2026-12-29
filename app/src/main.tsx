@@ -50,6 +50,8 @@ import './consult.css';
 // คอร์สอบรม & Event (tabs/Event.tsx)
 import './event.css';
 import './systems.css';
+// ภาพรวม of การเงินรวม (tabs/Money): its cards, the kinds by quarter, what to chase
+import './money.css';
 // the greeting after signing in and the profile picture that moves (components/Welcome, PocketAva, PhotoDialog)
 import './welcome.css';
 import { SYSTEMS_ON, UAT } from './lib/uat';
