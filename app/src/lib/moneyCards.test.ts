@@ -61,10 +61,10 @@ describe('ถึงกำหนดใน 30 วัน', () => {
   });
 });
 
-it('what the years before still owe, and which they are; what has no date is of no year', () => {
+it('what the years before still owe, and which they are, as Cashflow counts it: what has no date is of the year of its job', () => {
   const lines = owed(tracker([[1, '2024-05-01'], [2, '2025-05-01'], [4, '2026-12-01'], [8, '2027-01-01'], [32, '']]));
-  expect(owedBefore(lines, '2570')).toEqual({ sum: 7, years: ['2567', '2568', '2569'] });
-  expect(owedBefore(lines, '2568')).toEqual({ sum: 1, years: ['2567'] });
+  expect(owedBefore(lines, '2570')).toEqual({ sum: 39, years: ['2567', '2568', '2569'] });
+  expect(owedBefore(lines, '2569')).toEqual({ sum: 3, years: ['2567', '2568'] });
   expect(owedBefore(lines, '2567')).toEqual({ sum: 0, years: [] });
 });
 

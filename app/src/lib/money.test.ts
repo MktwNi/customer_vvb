@@ -173,6 +173,12 @@ describe('การเงินรวม', () => {
     expect(cashflowYears(s, '2569', today)).not.toContain('2567');
     expect(cashflowYears(s, '2569', today, { shown: '2567' })).toEqual(['2579', '2570', '2569', '2568', '2567', '2566', '2565', '2564']);
   });
+  it('the years to choose from: also one that only a consulting project typed in with no job starts in, for its value is on that year’s page', () => {
+    const s = state(), at2572 = (deal: string) => [proj('p3', deal, 80000, '2029-02-01')];
+    expect(cashflowYears(s, '2569', today, { projects: at2572('') })).toEqual(['2572', '2570', '2569', '2568']);
+    // (one made from a job is that job, of the job's year)
+    expect(cashflowYears(s, '2569', today, { projects: at2572('w1') })).toEqual(['2570', '2569', '2568']);
+  });
   it('the list of them says what has come in in each, and apart from it what is only a plan, through the page’s filter: the sums its cards then show', () => {
     const s = state();
     // (a bill of 2571 brings that year for those who see expenses; nothing comes in in it)

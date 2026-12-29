@@ -106,7 +106,7 @@ export function KindTable({ Y, way }: { Y: MoneyYear; way: Way }) {
         {KINDS.map(({ k, name }) => (
           <li className="mo-kr" key={k}>
             <div className="mo-kn">
-              <h3><button type="button" aria-expanded={!!open[k]} aria-controls={`mo-sv-${k}`} onClick={() => setOpen({ ...open, [k]: !open[k] })}><i className={'mo-dot k-' + k} aria-hidden="true" />{name} <Icon name="down" size={16} /></button></h3>
+              <h3><button type="button" aria-expanded={!!open[k]} aria-controls={open[k] ? `mo-sv-${k}` : undefined} onClick={() => setOpen({ ...open, [k]: !open[k] })}><i className={'mo-dot k-' + k} aria-hidden="true" />{name} <Icon name="down" size={16} /></button></h3>
               <p>{servicesWords(K[k].svc) || 'ยังไม่มีงานที่ได้ในปีนี้'}</p>
             </div>
             {sums(K[k])}

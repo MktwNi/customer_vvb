@@ -2,7 +2,7 @@ import { useApp } from '../state';
 import { dayTh } from '../lib/cashUi';
 import { daysBetween, fmtN } from '../lib/format';
 import { KINDS, type FollowLine, type MoneyYear } from '../lib/money';
-import { baht } from '../lib/moneyCards';
+import { baht, sumOf } from '../lib/moneyCards';
 import { PAY_SLOT, type Deal } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { CoAvatar } from './CoAvatar';
@@ -41,7 +41,7 @@ export function MoneyFollow({ Y, today, onCash, onJob }: { Y: MoneyYear; today: 
       <div className="mo-h">
         <div>
           <h2 id="mo-f-t">เงินที่ต้องตาม</h2>
-          <p>{all.length ? `ค้างรับทุกปี ${baht(all.reduce((a, l) => a + l.amt, 0))}\u00a0บาท` : 'ไม่มีเงินค้างรับ'}</p>
+          <p>{all.length ? `ค้างรับทุกปี ${baht(sumOf(all))}\u00a0บาท` : 'ไม่มีเงินค้างรับ'}</p>
         </div>
         {onCash && all.length > 0 && <button type="button" className="btn xs" onClick={onCash}>ดูใน Cashflow</button>}
       </div>

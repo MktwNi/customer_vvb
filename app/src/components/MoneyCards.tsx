@@ -80,7 +80,7 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
           sub={
             <Bits>
               {T.late > 0 && <span className="t-bad">เลยกำหนด {baht(T.late)}</span>}
-              {last && <span className="t-bad"><button type="button" className="lnk" onClick={() => goYear(last)}>ปี {old.years.length > 1 ? old.years[0] + '-' : ''}{last} ยังค้าง <b>{baht(old.sum)}</b></button></span>}
+              {last && <button type="button" className="lnk" onClick={() => goYear(last)}>ปี {old.years.length > 1 ? old.years[0] + '-' : ''}{last} ค้างรับ <b>{baht(old.sum)}</b></button>}
               {!T.late && !last && (owed ? 'ยังไม่มีงวดที่เลยกำหนด' : 'ไม่มียอดค้างรับในปีนี้')}
             </Bits>
           }>
@@ -106,7 +106,7 @@ export function MoneyCards({ Y, before, today, exp, goYear }: { Y: MoneyYear; be
         {exp && (
           <Small cls=" net" icon="wallet" label="คงเหลือหลังหักค่าใช้จ่าย" value={baht(net)} zero={!net} sub={`ค่าใช้จ่ายที่จ่ายแล้ว ${baht(T.exp)}`}>
             <div className="cfk-p">
-              <span>{left == null ? 'ยังไม่มีเงินเข้าในปีนี้' : left < 0 ? 'จ่ายมากกว่าเงินที่รับ' : <>เหลือ <b>{left}%</b> ของเงินที่รับ</>}</span>
+              <span>{left == null ? 'ยังไม่มีเงินเข้าในปีนี้' : net < 0 ? 'จ่ายมากกว่าเงินที่รับ' : <>เหลือ <b>{left}%</b> ของเงินที่รับ</>}</span>
               {left != null && <i className="cfk-line" aria-hidden="true"><i style={{ width: `${Math.max(0, left)}%` }} /></i>}
             </div>
           </Small>

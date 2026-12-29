@@ -16,6 +16,7 @@ import { KindTable, type MoneyKinds } from '../components/MoneyKinds';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { emptySales, newDeal, type Deal, type PayLine, type SalesState } from '../lib/sales';
+import { makeProject, type ProjRec } from '../lib/consult';
 import type { JobExp } from '../lib/expense';
 import { CAP_IDS, type CapId, type CapSet } from '../lib/caps';
 import type { Session } from '../lib/teamSync';
@@ -76,12 +77,13 @@ function tracker(jobs: Record<string, Job>): SalesState {
   return s;
 }
 const URL = 'https://script.google.com/macros/s/x/exec';
-/** The page on ภาพรวม; `caps`: signed in with these rights, else this browser's own tracker. */
-function page(s: SalesState, ui: Partial<UIState> = {}, caps?: CapId[]) {
+/** The page on ภาพรวม; `caps`: signed in with these rights, else this browser's own tracker; `projects`: of งานที่ปรึกษา. */
+function page(s: SalesState, ui: Partial<UIState> = {}, caps?: CapId[], projects: ProjRec[] = []) {
   Object.assign(at, { ui: { mnTab: 'sum', slYear: '2569', ...ui }, sets: [], gone: [], lists: {} });
   const e = new GccEngine();
   e.store = memoryStore();
   e.sales = s;
+  e.cproj = Object.fromEntries(projects.map((x) => [x.id, x]));
   if (caps) {
     e.teamCfg = { url: URL, key: '', seq: 0, mode: 'accounts', u: 'u1' };
     e.session = { url: URL, u: 'u1', name: 'ผู้ใช้', role: 'viewer', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'viewer', caps: Object.fromEntries(caps.map((k) => [k, 'all'])) as CapSet } as Session;
@@ -122,6 +124,18 @@ describe('the head of the page', () => {
     // (the filter of Cashflow's own list does not narrow what the years say here)
     page(ABC(), { slYear: '2570', slCashF: { resp: { v: ['ไม่มีใคร'] } } });
     expect(at.lists['ปี (พ.ศ.)'].options).toEqual(list.options);
+  });
+  it('a consulting project typed in with no job is counted in the year it starts: that year is in the list, and the foot says so', () => {
+    const own = [makeProject({ id: 'p1', name: 'โครงการทดสอบ', client: 'บริษัททดสอบ', gid: null, deal: '', owner: 'ทดสอบ', tpl: 'cfo', start: '2028-02-01', budget: 80000, at: AT, by: 'ทดสอบ' })];
+    const foot = (h: string) => words(/<p class="mn-foot">[\s\S]*?<\/p>/.exec(h)![0]), list = () => at.lists['ปี (พ.ศ.)'].options.map((o) => o.v);
+    expect(foot(page(ABC(), {}, undefined, own))).toBe('ตัวเลขจาก Sales Tracker ณ 29 ธ.ค. 2569');
+    expect(list()).toEqual(['2571', '2570', '2569']);
+    const h = page(ABC(), { slYear: '2571' }, undefined, own);
+    expect(words(cards(h)[0])).toContain('มูลค่างานที่ได้ ปี 2571 80,000 บาท 1 งาน');
+    expect(foot(h)).toBe('ตัวเลขจาก Sales Tracker และโครงการที่กรอกเองในงานที่ปรึกษา ณ 29 ธ.ค. 2569');
+    // (an account without the right to งานที่ปรึกษา gets neither its money nor its year)
+    page(ABC(), {}, VIEW, own);
+    expect(list()).toEqual(['2570', '2569']);
   });
 });
 
@@ -213,15 +227,17 @@ describe('ค้างรับ', () => {
     expect(words(owed(page(tracker({ a: A }))))).toBe('ค้างรับ ปี 2569 20,000 บาท เลยกำหนด 20,000');
     expect(words(owed(page(tracker({ c: C }))))).toBe('ค้างรับ ปี 2569 8,000 บาท ยังไม่มีงวดที่เลยกำหนด ยังไม่กำหนดวันรับ 8,000');
   });
-  it('what an earlier year still owes is a press away', () => {
+  it('what an earlier year still owes is a press away, in Cashflow’s words and as that year’s own card has it', () => {
     const h = page(ABC(), { slYear: '2570' });
-    expect(words(owed(h))).toBe('ค้างรับ ปี 2570 30,000 บาท ปี 2569 ยังค้าง 20,000 รอรับตามแผน 30,000');
-    expect(buttons(owed(h))).toEqual(['ปี 2569 ยังค้าง 20,000']);
-    // …beside what is late in the year itself; every year before it in one
+    expect(words(owed(h))).toBe('ค้างรับ ปี 2570 30,000 บาท ปี 2569 ค้างรับ 28,000 รอรับตามแผน 30,000');
+    expect(words(owed(page(ABC())))).toContain('ค้างรับ ปี 2569 28,000 บาท');
+    expect(buttons(owed(h))).toEqual(['ปี 2569 ค้างรับ 28,000']);
+    // …beside what is late in the year itself; every year before it in one. Red is for what is late alone, not for a year
     on('2027-03-01');
-    const s = tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 1000, due: '2025-12-01' }, PAY2: { amt: 3000, due: '2026-12-01' }, PAY3: { amt: 5000, due: '2027-02-01' } } } });
-    expect(words(owed(page(s, { slYear: '2570' })))).toBe('ค้างรับ ปี 2570 5,000 บาท เลยกำหนด 5,000 | ปี 2568-2569 ยังค้าง 4,000');
-    expect(words(owed(page(s, { slYear: '2571' })))).toBe('ค้างรับ ปี 2571 0 บาท ปี 2568-2570 ยังค้าง 9,000');
+    const s = tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 1000, due: '2025-12-01' }, PAY2: { amt: 3000, due: '2026-12-01' }, PAY3: { amt: 5000, due: '2027-02-01' } } } }), now = owed(page(s, { slYear: '2570' }));
+    expect(words(now)).toBe('ค้างรับ ปี 2570 5,000 บาท เลยกำหนด 5,000 | ปี 2568-2569 ค้างรับ 4,000');
+    expect([...now.matchAll(/<span class="t-bad">([\s\S]*?)<\/span>/g)].map((m) => words(m[1]))).toEqual(['เลยกำหนด 5,000']);
+    expect(words(owed(page(s, { slYear: '2571' })))).toBe('ค้างรับ ปี 2571 0 บาท ปี 2568-2570 ค้างรับ 9,000');
   });
   it('nothing owed in the year says so', () => {
     const h = page(tracker({ b: B }));
@@ -254,6 +270,8 @@ describe('คงเหลือหลังหักค่าใช้จ่า�
     expect(left(page(tracker({ b: { ...B, exps: [{ amt: 15000 }] } })))).toBe('คงเหลือหลังหักค่าใช้จ่าย 45,000 บาท ค่าใช้จ่ายที่จ่ายแล้ว 15,000 เหลือ 75% ของเงินที่รับ');
     expect(left(page(tracker({ b: { ...B, exps: [{ amt: 70000 }] } })))).toBe('คงเหลือหลังหักค่าใช้จ่าย -10,000 บาท ค่าใช้จ่ายที่จ่ายแล้ว 70,000 จ่ายมากกว่าเงินที่รับ');
     expect(left(page(ABC(), { slYear: '2570' }))).toBe('คงเหลือหลังหักค่าใช้จ่าย 0 บาท ค่าใช้จ่ายที่จ่ายแล้ว 0 ยังไม่มีเงินเข้าในปีนี้');
+    // a loss too small to be a percent is a loss still
+    expect(left(page(tracker({ b: { ...B, exps: [{ amt: 60100 }] } })))).toBe('คงเหลือหลังหักค่าใช้จ่าย -100 บาท ค่าใช้จ่ายที่จ่ายแล้ว 60,100 จ่ายมากกว่าเงินที่รับ');
   });
 });
 
@@ -334,7 +352,8 @@ describe('its figures in a table', () => {
   it('the services under each name, which opens them; a kind with no job in the year says so', () => {
     page(tracker({ a: A, c: C }));
     expect(rows().slice(0, 3).map((r) => words(/<h3[\s\S]*?<\/h3>([\s\S]*?)<\/div>/.exec(r)![1]))).toEqual(['CFO', 'ยังไม่มีงานที่ได้ในปีนี้', 'Course Training']);
-    expect(rows().slice(0, 3).every((r) => /<h3><button type="button" aria-expanded="false" aria-controls="mo-sv-\w+"/.test(r))).toBe(true);
+    // (what a name opens is named by it only while it is there)
+    expect(rows().slice(0, 3).every((r) => /<h3><button type="button" aria-expanded="false"><i/.test(r))).toBe(true);
     expect(table()).not.toContain('mo-sv"');
   });
   it('from there, on to where the money of that kind is worked on: by the rights of the account', () => {
@@ -369,6 +388,9 @@ describe('เงินที่ต้องตาม', () => {
     const due = (day: string): Job => ({ p: { forecast: 1000, service: ['CFO'] }, pays: { PAY1: { amt: 1000, due: day } } });
     const h = page(tracker({ a: due('2026-12-28'), b: due('2027-02-01'), c: due('2026-11-29'), d: due(TODAY) }));
     expect(lines(h).map((x) => x.replace('Company ', '').replace(' 1,000', ''))).toEqual(['C เลยกำหนด 30 วัน', 'A เลยกำหนด 1 วัน', 'D ครบกำหนดวันนี้', 'B อีก 34 วัน']);
+  });
+  it('the satang of its amounts are added up before the sum is said in whole baht', () => {
+    expect(words(follow(page(tracker(Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['j' + i, { p: { forecast: 100.05 } }]))))))).toContain('ค้างรับทุกปี 1,001 บาท');
   });
   it('all of them are in the list, to scroll to: nothing to press for the rest', () => {
     const h = page(tracker(Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['j' + i, { p: { forecast: 500 } }]))));

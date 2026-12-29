@@ -6,10 +6,12 @@
 import { MONTHS_TH, nowSlot } from './cashUi';
 import { addDays, fmtN, TH_M } from './format';
 import { NO_SVC, OWN_SVC, type InSum, type SvcSum } from './money';
+import { yearOf } from './owed';
 import { beOf, type CashLine } from './sales';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
-const sumOf = (ls: CashLine[]) => r2(ls.reduce((a, l) => a + l.amt, 0));
+/** Amounts added up, to the satang. */
+export const sumOf = (ls: { amt: number }[]) => r2(ls.reduce((a, l) => a + l.amt, 0));
 /** Whole baht, as the page says every sum: the satang are in the lists of the jobs. */
 export const baht = (n: number) => fmtN(Math.round(n) || 0);
 /** A sum over a column of the chart, three figures at most: "993K", "1.4M". */
@@ -37,17 +39,17 @@ export interface ComingBar { label: string; name: string; amt: number; soon: num
 const MOST = 7;
 /**
  * The money still to come from the year of `today` on, the nearest first: its months, the next year's months, then whole years.
- * Never more than MOST: the far years become one, else the next year does; a year with money in most of its months is shown as a
- * year, all twelve in their places.
+ * No more than MOST: the far years become one, else the next year does. Only a year with money in most of its months has more: it
+ * is shown as a year, all twelve in their places, with two bars at most for the years after it.
  */
 export function comingBars(owed: CashLine[], today: string): ComingBar[] {
-  const lines = toCome(owed, today), first = +beOf(today), yearOf = (l: CashLine) => +beOf(l.due);
+  const lines = toCome(owed, today), first = +beOf(today), dueIn = (l: CashLine) => +beOf(l.due);
   const bar = (label: string, name: string, ls: CashLine[]): ComingBar => ({ label, name, amt: sumOf(ls), soon: sumOf(ls.filter((l) => isSoon(l, today))) });
-  const monthsOf = (y: number) => TH_M.map((m, i) => bar(m, `${MONTHS_TH[i]} ${y}`, lines.filter((l) => yearOf(l) === y && +l.due.slice(5, 7) === i + 1)));
-  const years = [...new Set(lines.map(yearOf))].filter((y) => y > first).sort((a, b) => a - b);
+  const monthsOf = (y: number) => TH_M.map((m, i) => bar(m, `${MONTHS_TH[i]} ${y}`, lines.filter((l) => dueIn(l) === y && +l.due.slice(5, 7) === i + 1)));
+  const years = [...new Set(lines.map(dueIn))].filter((y) => y > first).sort((a, b) => a - b);
   /** Whole years in `room` bars: the last one holds the rest. */
   const whole = (ys: number[], room: number) =>
-    ys.slice(0, room).map((y, i): ComingBar => ({ ...(i === room - 1 && ys.length > room ? bar(`${y}+`, `ปี ${y} เป็นต้นไป`, lines.filter((l) => yearOf(l) >= y)) : bar(String(y), `ปี ${y}`, lines.filter((l) => yearOf(l) === y))), year: true }));
+    ys.slice(0, room).map((y, i): ComingBar => ({ ...(i === room - 1 && ys.length > room ? bar(`${y}+`, `ปี ${y} เป็นต้นไป`, lines.filter((l) => dueIn(l) >= y)) : bar(String(y), `ปี ${y}`, lines.filter((l) => dueIn(l) === y))), year: true }));
   const has = (b: ComingBar) => b.amt > 0;
   const year = monthsOf(first), near = year.filter(has), two = [...near, ...monthsOf(first + 1).filter(has)], later = years.filter((y) => y > first + 1);
   if (two.length + (later.length ? 1 : 0) <= MOST) return [...two, ...whole(later, MOST - two.length)];
@@ -55,10 +57,10 @@ export function comingBars(owed: CashLine[], today: string): ComingBar[] {
   return [...year.map((b, i) => (i % 3 ? { ...b, label: '' } : b)), ...whole(years, 2)];
 }
 
-/** What the years before `be` still owe, and which they are. */
+/** What the years before `be` still owe, and which they are: each amount in the year whose own page counts it (owed yearOf). */
 export function owedBefore(owed: CashLine[], be: string): { sum: number; years: string[] } {
-  const old = owed.filter((l) => l.due && beOf(l.due) < be);
-  return { sum: sumOf(old), years: [...new Set(old.map((l) => beOf(l.due)))].sort() };
+  const old = owed.filter((l) => yearOf(l) && yearOf(l) < be);
+  return { sum: sumOf(old), years: [...new Set(old.map(yearOf))].sort() };
 }
 
 /** Services one line has the room to name. */

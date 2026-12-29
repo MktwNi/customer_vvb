@@ -6,7 +6,7 @@ import { MoneyFollow } from '../components/MoneyFollow';
 import { MoneyKinds } from '../components/MoneyKinds';
 import { Select } from '../components/Select';
 import { isoTh, todayISO } from '../lib/format';
-import { cashYearOpts, lastWon, moneyYear, type JobKind } from '../lib/money';
+import { cashYearOpts, lastWon, moneyYear, OWN_SVC, type JobKind } from '../lib/money';
 import { beYear } from '../lib/sales';
 import { CashView } from './SalesCash';
 
@@ -26,16 +26,17 @@ export function Money() {
   const cashOk = e.can('view.cash');
   const tab = cashOk ? ui.mnTab : 'sum';
   const toCash = () => go('money', { mnTab: 'cash' });
+  const projects = useMemo(() => (csOk ? e.projects() : []), [ver, csOk]); // eslint-disable-line react-hooks/exhaustive-deps
   // one year for both tabs, the Sales Tracker's (the links to Cashflow set it), out of the years with a job and those money is
   // due in (an installment of 2570 before 2570 has a job), in a list behind one button; on Cashflow the list says what its
   // filter leaves of each
   const filter = tab === 'cash' ? ui.slCashF : undefined;
-  const years = useMemo(() => cashYearOpts(e.sales, now, today, { shown: be, exp: seeExp, filter }), [ver, now, today, be, seeExp, filter]); // eslint-disable-line react-hooks/exhaustive-deps
+  const years = useMemo(() => cashYearOpts(e.sales, now, today, { shown: be, exp: seeExp, filter, projects }), [ver, now, today, be, seeExp, filter, projects]); // eslint-disable-line react-hooks/exhaustive-deps
   const sum = useMemo(() => {
     if (tab === 'cash') return null;
-    const projects = csOk ? e.projects() : [], Y = moneyYear(e.sales, projects, be, today, seeExp);
+    const Y = moneyYear(e.sales, projects, be, today, seeExp);
     return { Y, before: Y.total.jobs ? null : lastWon(e.sales, projects, be) };
-  }, [ver, tab, be, today, seeExp, csOk]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ver, tab, be, today, seeExp, projects]); // eslint-disable-line react-hooks/exhaustive-deps
   /** From a kind of job on to where its money is worked on, as far as the account may go. */
   const way = (k: JobKind) =>
     k === 'cs' && csOk ? { word: 'ไปหน้าวางบิลของงานที่ปรึกษา', go: () => go('consult', { csPage: 'bill', csProj: null }) }
@@ -86,7 +87,7 @@ export function Money() {
       ) : (
         <CashView S={e.sales} today={today} year={be} />
       )}
-      <p className="mn-foot"><Icon name="info" /> ตัวเลขจาก Sales Tracker ณ {isoTh(today)}</p>
+      <p className="mn-foot"><Icon name="info" /> ตัวเลขจาก Sales Tracker{sum && sum.Y.ownN > 0 ? ` และ${OWN_SVC}` : ''} ณ {isoTh(today)}</p>
     </div>
   );
 }

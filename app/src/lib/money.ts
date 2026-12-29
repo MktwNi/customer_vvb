@@ -79,13 +79,15 @@ export interface MoneyYear {
   follow: FollowLine[];
 }
 
+/** The consulting projects typed in with no job: one made from a job is that job. */
+const ownOf = (s: SalesState, projects: ProjRec[]) => projects.filter((p) => !(p.deal && s.deals[p.deal]));
 /**
  * The jobs won in the years `of` takes, each with its value (the quotation's, else what came in), a joint quotation once (on
  * its header); and the consulting projects typed in with no job (`deal` null), in the year they start.
  */
 function wonIn(s: SalesState, projects: ProjRec[], of: (be: string) => boolean): { be: string; deal: Deal | null; value: number }[] {
   const jobs = Object.values(s.deals).filter((d) => of(d.year) && dealResult(s, d) === 'YES' && jointRole(s, d) !== 'member');
-  const own = projects.filter((p) => !(p.deal && s.deals[p.deal]) && of(beOf(p.start)));
+  const own = ownOf(s, projects).filter((p) => of(beOf(p.start)));
   const valueOf = ({ forecast, actual }: ReturnType<typeof dealMoney>) => forecast ?? actual ?? 0;
   return [...jobs.map((d) => ({ be: d.year, deal: d, value: valueOf(dealMoney(s, d)) })), ...own.map((p) => ({ be: beOf(p.start), deal: null, value: p.budget }))];
 }
@@ -174,16 +176,17 @@ export function moneyYears(s: SalesState, now: string): string[] {
  * (`exp`: or paid out in, for those who see expenses), as the Sales Tracker's picker does (yearOptions). An installment
  * due next year is money of next year before that year has a job of its own (owner, 29 Dec 2569: "ทำไมไม่มี Data ของปี
  * 2570"); and one that only a job without an answer yet has an installment due in, for its sum is on that year's page
- * (components/AskedMoney.tsx). And the one on show (a link leads to any year).
+ * (components/AskedMoney.tsx). A consulting project typed in with no job (`projects`) brings the year it starts, whose
+ * ภาพรวม has its value. And the one on show (a link leads to any year).
  */
-export function cashflowYears(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean } = {}): string[] {
+export function cashflowYears(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; projects?: ProjRec[] } = {}): string[] {
   const money = [...cashYears(cashLines(s, Object.values(s.deals), today)), ...(o.exp ? expLines(s).map((l) => beOf(l.date)).filter(Boolean) : [])];
-  return [...new Set([...moneyYears(s, now), ...money, ...yearsIn(askedRows(s, Object.values(s.deals), today)), ...(o.shown ? [o.shown] : [])])].filter(Boolean).sort().reverse();
+  return [...new Set([...moneyYears(s, now), ...money, ...yearsIn(askedRows(s, Object.values(s.deals), today)), ...ownOf(s, o.projects || []).map((p) => beOf(p.start)), ...(o.shown ? [o.shown] : [])])].filter(Boolean).sort().reverse();
 }
 /** The list of them behind one button of the page's head: in a row they would only grow (owner, 29 Dec 2569: "ถ้ามี 10
  *  ปีข้างหน้ามันจะยาวมากๆ"). Each says what has come in in it through the page's `filter`, and under its name what is only a
  *  plan: the sums of its cards เงินเข้า and แผนรับเงิน. */
-export function cashYearOpts(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; filter?: Omit<SalesFilter, 'year'> } = {}) {
+export function cashYearOpts(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; projects?: ProjRec[]; filter?: Omit<SalesFilter, 'year'> } = {}) {
   return cashflowYears(s, now, today, o).map((y) => {
     const T = cashYear(viewCashLines(s, normSalesFilter({ year: y, ...o.filter, money: 'cash' }), today), y).totals;
     const got = Math.round(T.got), plan = Math.round(T.late + T.wait);
