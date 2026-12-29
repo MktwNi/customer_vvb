@@ -17,22 +17,22 @@ import { ProgressLine } from '../components/ProgressLine';
 import { addDays, daysBetween, dmTh, dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import { changesOf, clearDays, doneOf, formBad, formOf, movedBy, putEnd, putFigure, putStart, tasksAfter, type TaskForm } from '../lib/taskForm';
 import {
-  LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, STATUS_TH, dueWords, newHands, planPct, teamPeople, teamRoles, templateList, tidyTeam, ownerOf, projectView, taskState, templateOf, weekLoad,
+  LEVELS, PRIORITIES, PROJ_CLIENT_MAX, PROJ_NAME_MAX, STATUS_TH, closedOn, dueWords, newHands, percent, planPct, teamPeople, teamRoles, templateList, tidyTeam, ownerOf, projectView, taskState, templateOf, weekLoad,
   type Project, type ProjRec, type ProjStatus, type Task, type Team,
 } from '../lib/consult';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
 type StF = 'all' | ProjStatus;
-const pctW = (x: number) => `${Math.round(x * 100)}%`;
+const pctW = (x: number) => `${percent(x)}%`;
 const shortDate = (iso: string, today: string) => dmTh(iso) + (iso.slice(0, 4) === today.slice(0, 4) ? '' : ' ' + String(+iso.slice(0, 4) + 543).slice(-2));
 
 /**
  * งานที่ปรึกษา, a system of its own (lib/systems.ts; owner's pick B, Dec 2569): its menu (components/Sidebar CS_NAV) opens
- * ภาพรวม, โครงการ (a project with its plan, แผนโครงการ), แผนงานรวม, งานของฉัน, วางบิลและค่าใช้จ่าย (the module's only page
- * with money, owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่เดียว", for the accounts that see amounts) and แม่แบบแผนงาน.
+ * ภาพรวม, โครงการ (a project with its plan, แผนโครงการ, and one card of its money), แผนงานรวม, งานของฉัน, วางบิลและค่าใช้จ่าย (the
+ * money of all of them, owner: "ตัวเลขเงินไม่ต้องอยู่ในทุกหน้า จัดกลุ่มไว้ที่เดียว") and แม่แบบแผนงาน; money for the accounts that see amounts.
  * Where the systems are on (lib/uat.ts SYSTEMS_ON). The team's projects (cproj/, engine.projects; their tasks' progress, cprog) for the accounts with
  * ดูงานที่ปรึกษา (cs.view), added (เพิ่มโครงการ, owner's pick B) and updated with แก้ไขงานที่ปรึกษา (cs.edit). With none
- * yet, every page but แม่แบบแผนงาน is one quiet card that starts the first (CsEmpty; no made-up projects any more). Billing is the next step: real projects have their value only.
+ * yet, every page but แม่แบบแผนงาน is one quiet card that starts the first (CsEmpty; no made-up projects any more).
  */
 export function Consult() {
   const { engine: e, ui, set } = useApp();
@@ -141,28 +141,29 @@ function ProjectList({ projects, today, openP, toMoney, onAdd }: { projects: Pro
               <span role="columnheader">ช่วงงาน</span><span role="columnheader">ความคืบหน้า</span><span role="columnheader">งานถัดไป</span>
             </div>
             {shown.map((p) => {
-              const v = views.get(p.id)!, tpl = templateOf(p.tpl);
+              const v = views.get(p.id)!, code = templateOf(p.tpl).code, n = v.phases.length;
               const nx = p.status === 'done' ? null : v.next[0];
               const late = !!nx && taskState(nx, today, p.status === 'hold') === 'late';
+              const shut = p.status === 'done' ? closedOn(p) : null, closed = shut && `${shut.real ? 'ปิดเมื่อ' : 'แผนสิ้นสุด'} ${isoTh(shut.day)}`;
               return (
                 <div className="cs-tr one" role="row" key={p.id}>
                   <span role="cell" className="cs-name">
-                    <button type="button" className="lnk" onClick={() => openP(p.id)} title={`${p.name} | ${tpl.code} ${tpl.phases} ช่วง`}>{p.name}</button>
-                    <small>{tpl.code} | {tpl.phases} ช่วง</small>
+                    <button type="button" className="lnk" onClick={() => openP(p.id)} title={`${p.name} | ${code} ${n} ช่วง`}>{p.name}</button>
+                    <small>{code} | {n} ช่วง</small>
                   </span>
-                  <span role="cell">{ownerOf(p.owner).name}</span>
+                  <span role="cell" className="cs-who" title={ownerOf(p.owner).name}>{ownerOf(p.owner).name}</span>
                   <span role="cell"><Status kind={ST_KIND[p.status]} chip>{STATUS_TH[p.status]}</Status></span>
-                  <span role="cell" className="cs-ph" title={v.phaseNow > v.phases.length ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${v.phases.length}`}>
-                    <small>{v.phaseNow > v.phases.length ? 'ครบทุกช่วง' : <><span className="cs-ph-w">ช่วงที่ </span>{v.phaseNow} จาก {v.phases.length}</>}</small>
+                  <span role="cell" className="cs-ph" title={v.phaseNow > n ? 'เสร็จครบทุกช่วง' : `ช่วงที่ ${v.phaseNow} จาก ${n}`}>
+                    <small>{v.phaseNow > n ? 'ครบทุกช่วง' : <><span className="cs-ph-w">ช่วงที่ </span>{v.phaseNow} จาก {n}</>}</small>
                   </span>
                   <span role="cell" className="cs-pr">
                     <small>{pctW(v.progress)}</small>
                     <ProgressLine p={v.progress} />
                   </span>
-                  <span role="cell" className="cs-nx" title={p.status === 'done' ? `เสร็จทุกงาน | ปิดเมื่อ ${isoTh(v.to)}` : nx ? `${nx.wbs} ${nx.name} | ${p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}` : undefined}>
+                  <span role="cell" className="cs-nx" title={closed ? `เสร็จทุกงาน | ${closed}` : nx ? `${nx.wbs} ${nx.name} | ${p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}` : undefined}>
                     {late && <span className="st urgent em">{dueWords(nx!.end, today)}</span>}
-                    {p.status === 'done' ? (
-                      <><b>เสร็จทุกงาน</b><small>ปิดเมื่อ {isoTh(v.to)}</small></>
+                    {closed ? (
+                      <><b>เสร็จทุกงาน</b><small>{closed}</small></>
                     ) : nx ? (
                       <><b>{nx.wbs} {nx.name}</b><small className={late ? 'late' : ''}>{p.status === 'hold' ? p.holdNote : p.status === 'open' ? `เริ่ม ${shortDate(v.from, today)}` : `${dueWords(nx.end, today)} (${shortDate(nx.end, today)})`}</small></>
                     ) : null}
@@ -259,7 +260,7 @@ export function TaskEditor({ pid, p, t, onClose }: { pid: string; p: Project; t:
   const [f, setF] = useState(was);
   const [shift, setShift] = useState(true);
   const [no, setNo] = useState(false);
-  const pr = doneOf(f), plan = Math.round(planPct(f, today) * 100), delta = movedBy(was, f), later = tasksAfter(p, t.wbs, was);
+  const pr = doneOf(f), plan = percent(planPct(f, today)), delta = movedBy(was, f), later = tasksAfter(p, t.wbs, was);
   const bad = formBad(f, today) || (no ? 'บันทึกไม่ได้ มีคนแก้วันของงานนี้ไปแล้ว ปิดแล้วเปิดใหม่อีกครั้ง' : '');
   const people = projectPeople(p, [f.owner]);
   const put = (x: TaskForm) => { setNo(false); setF(x); };

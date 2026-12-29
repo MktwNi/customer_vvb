@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { allJobs, bizOverview, lineOf, NO_SERVICE, type BizCount, type BizSrc } from './bizOverview';
 import { customersOf, emptySales, filterDeals, newDeal, salesStats, type Deal, type SalesState } from './sales';
-import { makeProject, recToProject, type Project, type ProjStatus } from './consult';
+import { makeProject, progKey, recToProject, type Project, type ProjStatus } from './consult';
 import { markRec, STATUS_KEY, type CustSt, type StMark } from './custStatus';
 import type { Run } from './event';
 
@@ -37,7 +37,9 @@ function tracker(): SalesState {
 
 function project(id: string, deal: string, status: ProjStatus, budget = 0, paid = 0) {
   const r = makeProject({ id, name: 'โครงการ ' + id, client: 'Company ' + id, gid: null, deal, owner: 'cb', tpl: 'cfo', start: '2026-10-01', budget, at: '2026-10-01T00:00:00Z', by: 'ทดสอบ' });
-  const p = recToProject({ ...r, status }, {}, TODAY);
+  // (done: every task of it is)
+  const prog = status === 'done' ? Object.fromEntries(r.phases.flatMap((ph) => ph.tasks).map((t) => [progKey(id, t.wbs), { pr: 1, set: true, at: '', by: '' }])) : {};
+  const p = recToProject({ ...r, status }, prog, TODAY);
   p.money = { budget, billed: paid, paid, exp: 0 };
   return { p, deal };
 }

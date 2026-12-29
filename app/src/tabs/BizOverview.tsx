@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ACTIVE_MAX, allJobs, type BizActive, type BizCount, type BizGroup, type BizLineKey, type BizOverview } from '../lib/bizOverview';
+import { percent } from '../lib/consult';
 import { NONE } from '../lib/sales';
 import { callWord, shortName } from '../lib/salesUi';
 import { ST_WORD } from '../lib/custStatus';
@@ -184,7 +185,7 @@ export function BizPage({ o, today, covers, canMoney, hidden, worked, next, prov
                         <span className={'num t-sec' + (a.late ? ' bz-bad' : '')}>{a.late ? a.lateWord : a.due ? dmTh(a.due) : ''}</span>
                       </div>
                       <span className="t-sec"><Bits>{[a.sub, a.jobs > 1 ? `${fmtN(a.jobs)} บริษัท` : '', a.step, a.who].flatMap((x) => (x || '').split(' | '))}</Bits></span>
-                      <ProgressLine p={a.pct} label={a.open.kind === 'run' ? undefined : `ความคืบหน้า ${Math.round(a.pct * 100)}%`} />
+                      <ProgressLine p={a.pct} label={a.open.kind === 'run' ? undefined : `ความคืบหน้า ${percent(a.pct)}%`} />
                     </div>
                   )) : <span className="t-sec">ไม่มีงานที่กำลังทำ</span>}
                   <Rest n={act.slice(ACTIVE_MAX).reduce((a, x) => a + x.jobs, 0)} unit="งาน" />

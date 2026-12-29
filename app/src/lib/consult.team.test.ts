@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { actualSpan, dashTodo, ganttWindow, handOver, makeProject, newHands, phaseState, planPct, projectView, roleOwner, tidyTeam, progKey, recToProject, tasksOf, taskOwners, toProjRec, toTaskProg, type ProjStatus, type TaskProg } from './consult';
+import { actualSpan, dashTodo, ganttWindow, handOver, makeProject, newHands, percent, phaseState, planPct, projectView, roleOwner, tidyTeam, progKey, recToProject, stillTicked, closedOn, tasksOf, taskOwners, toProjRec, toTaskProg, type ProjStatus, type TaskProg, type Ticked } from './consult';
 import { changesOf, formOf } from './taskForm';
 import type { Dataset, RoundRaw } from './types';
 
@@ -40,6 +40,16 @@ describe('a project record', () => {
     expect(toProjRec(JSON.parse(JSON.stringify(p)))).toEqual(p);
     expect(JSON.stringify(p).length).toBeLessThan(44000);
   });
+  it('the day a project was closed on: the last day someone finished a task of it, the plan\'s where nobody said', () => {
+    const p = proj('p1'), all = p.phases.flatMap((ph) => ph.tasks), end = all.map((t) => t.end).sort().at(-1)!, last = all.filter((t) => t.end === end);
+    const closed = (days: Record<string, string>) => closedOn(recToProject(p, Object.fromEntries(all.map((t) => [progKey('p1', t.wbs), { pr: 1, set: true, at: '', by: '', ...(days[t.wbs] ? { aEnd: days[t.wbs] } : {}) }])), end));
+    expect(closed({})).toEqual({ day: end, real: false });
+    const early = addDays(end, -20), every = Object.fromEntries(all.map((t) => [t.wbs, early]));
+    expect(closed(every)).toEqual({ day: early, real: true });
+    // the last one of the plan without its day: nobody has said when that was
+    expect(closed({ ...every, [last[0].wbs]: '' })).toEqual({ day: end, real: false });
+    expect(closed(Object.fromEntries(last.map((t) => [t.wbs, end])))).toEqual({ day: end, real: true });
+  });
   it('เปลี่ยนผู้รับผิดชอบ: one person\'s unfinished tasks handed to another', () => {
     const p = recToProject(proj('p1'), {});
     const all = p.phases.flatMap((ph) => ph.tasks);
@@ -60,6 +70,10 @@ describe('a project record', () => {
     expect(planPct(t, '2026-12-01')).toBe(0.1);
     expect(planPct(t, '2026-12-05')).toBe(0.5);
     expect(planPct(t, '2026-12-10')).toBe(1);
+    // all of it is all of it: a plan of a year has 99% done on the day before its last
+    const year = { start: '2026-01-01', end: '2026-12-31' };
+    expect([planPct(year, '2026-12-30'), planPct(year, '2026-12-31')]).toEqual([0.99, 1]);
+    expect([0, 0.004, 0.005, 0.994, 0.996, 24.99 / 25, 1].map(percent)).toEqual([0, 0, 1, 99, 99, 99, 100]);
     const r = proj('p1'), first = r.phases[0].tasks[0], at = addDays(first.end, 1);
     const is = (p?: Partial<TaskProg>, day?: string) => recToProject(r, p ? { [progKey('p1', first.wbs)]: { pr: 0, at: '', by: 'x', ...p } } : {}, day).phases[0].tasks[0];
     expect(is(undefined, at)).toMatchObject({ pr: 0, prPlan: 1, prSet: false });
@@ -412,6 +426,30 @@ describe('from one browser to another', () => {
     expect(A.setTasks(id, [{ wbs: '1.3', pr: 0.5 }, { wbs: '1.4', pr: 0.25 }, { wbs: '1.3', owner: 'ต้น' }])).toBe(true);
     expect([task('1.3'), task('1.4')]).toMatchObject([{ pr: 0.5, owner: 'ต้น' }, { pr: 0.25 }]);
     A.deleteProject(id);
+  });
+  it('a task ticked off on งานของฉัน can be put back while it is as that tick left it, not over what a teammate has said since', async () => {
+    const { id, task } = own(), prog = (E = A) => E.cprog;
+    const tick = (wbs: string): Ticked => {
+      const p = A.projectOf(A.cproj[id]), ph = p.phases.find((x) => x.tasks.some((t) => t.wbs === wbs))!, t = ph.tasks.find((x) => x.wbs === wbs)!;
+      expect(A.setTaskProgress(id, wbs, 1)).toBe(true);
+      return { x: { p, ph, t }, prev: t.prSet ? t.pr : null, at: A.cprog[progKey(id, wbs)].at };
+    };
+    const done = [tick('1.2'), tick('1.3')], left = () => stillTicked(done, prog()).map((y) => y.x.t.wbs);
+    await A.teamSync();
+    expect(left()).toEqual(['1.2', '1.3']); // (as the team's script gives it back)
+    await B.teamSync();
+    expect(B.setTasks(id, [{ wbs: '1.3', pr: 0.5 }])).toBe(true);
+    await B.teamSync();
+    await A.teamSync();
+    expect(left()).toEqual(['1.2']);
+    expect(task('1.3').pr).toBe(0.5);
+    // put back: as if nobody had said, and no longer among them
+    expect(A.setTask(id, '1.2', { pr: done[0].prev })).toBe(true);
+    expect([!!task('1.2').prSet, left()]).toEqual([false, []]);
+    // nor is one of a project that is gone
+    const last = tick('1.4');
+    A.deleteProject(id);
+    expect(stillTicked([last], prog())).toEqual([]);
   });
   it('a project in new hands: what is not done goes along, what is done keeps the one who did it', () => {
     const { id, tasks } = own({ team: { ca: ['หมิว'] } }), first = (role: string) => tasks().find((t) => t.role === role)!.wbs, done = ['cb', 'ca', 'cc'].map(first);

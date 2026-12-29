@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { makeProject, recToProject, sampleProjects } from './consult';
 import {
-  PLAN_SOURCES, consultPlans, jobView, planOwners, planServices, planTodo, projectJob, svcCounts, trainingPlans, verifyPlans,
+  PLAN_SOURCES, consultPlans, jobView, planOwners, planServices, planTodo, projectJob, stageRow, svcCounts, trainingPlans, verifyPlans,
   type PlanJob, type PlanService, type PlanSource,
 } from './masterPlan';
 import type { GccEngine } from './engine';
@@ -46,6 +46,21 @@ describe('a consulting project as a plan job', () => {
   });
 });
 
+describe('the stages of a job on one line', () => {
+  /** Stages from one day of a month to another, as they stand on the line: "1: 1-9"; "2: 1-20 (2/2)", the second of two that share these days. */
+  const row = (...days: [number, number][]) =>
+    stageRow(days.map(([a, b]) => ({ from: `2026-12-${String(a).padStart(2, '0')}`, to: `2026-12-${String(b).padStart(2, '0')}` })))
+      .map((x, k) => `${k + 1}: ${+x.from.slice(8)}-${+x.to.slice(8)}${x.n > 1 ? ` (${x.i + 1}/${x.n})` : ''}`);
+  it('each runs until the next one starts, or to its own end where that comes first', () => {
+    expect(row([1, 5], [8, 20], [15, 31])).toEqual(['1: 1-5', '2: 8-14', '3: 15-31']);
+  });
+  it('none is out of sight: those that start on one day share the days, and one may start before the one ahead of it', () => {
+    expect(row([1, 20], [1, 31])).toEqual(['1: 1-31 (1/2)', '2: 1-31 (2/2)']);
+    expect(row([1, 20], [1, 31], [11, 31])).toEqual(['1: 1-10 (1/2)', '2: 1-10 (2/2)', '3: 11-31']);
+    expect(row([10, 20], [5, 25])).toEqual(['1: 10-20', '2: 5-9']);
+  });
+});
+
 describe('what to do now, across services', () => {
   const S = [
     svc('a', [job('1', 'going', [['เลย', '2026-11-20', '2026-12-01', 0.5, 'ก'], ['เสาร์', '2026-12-01', '2026-12-05', 0, 'ข'], ['อาทิตย์', '2026-12-06', '2026-12-06', 0, 'ก'], ['จันทร์หน้า', '2026-12-07', '2026-12-07', 0, 'ข'], ['อีกสองสัปดาห์', '2026-12-14', '2026-12-14', 0, 'ก'], ['เสร็จแล้ว', '2026-11-01', '2026-11-02', 1, 'ก']])]),
@@ -76,7 +91,7 @@ describe('a job on a day', () => {
 });
 
 describe('the services', () => {
-  it('งานที่ปรึกษา: the team\'s projects; its samples while it has none; nothing without ดูงานที่ปรึกษา', () => {
+  it('งานที่ปรึกษา: the team\'s projects; no made-up ones while it has none; nothing without ดูงานที่ปรึกษา', () => {
     const real = sampleProjects(TODAY).slice(0, 2);
     expect(consultPlans(fake(['cs.view'], real), TODAY)).toMatchObject({ source: 'real', jobs: [{ id: 'e' }, { id: 'f' }] });
     expect(consultPlans(fake(['cs.view']), TODAY)).toMatchObject({ source: 'none', jobs: [], note: 'ยังไม่มีโครงการที่ปรึกษา' });

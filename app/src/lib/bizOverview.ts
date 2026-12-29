@@ -28,7 +28,7 @@ import {
   type CallDue, type Deal, type SalesFilterIn, type SalesState,
 } from './sales';
 import { teamSteps } from './steps';
-import { projectView, ownerOf, templateOf, type Project } from './consult';
+import { closedOn, projectView, ownerOf, templateOf, type Project } from './consult';
 import { courseTitle, RUN_TH, type Run } from './event';
 
 export type BizLineKey = 'verify' | 'consult' | 'train' | 'other';
@@ -152,7 +152,7 @@ export const jobsOf = (S: SalesState, deals: Deal[]) => deals.filter((d) => join
  *  one it starts in when that is to come. */
 function projectYear(p: Project, from: string, today: string): string {
   if (p.status !== 'done') return beYear(from > today ? from : today);
-  const end = p.phases.flatMap((ph) => ph.tasks).reduce((m, t) => ((t.aEnd || t.end) > m ? t.aEnd || t.end : m), '');
+  const end = closedOn(p).day;
   return beYear(end < today ? end : today);
 }
 

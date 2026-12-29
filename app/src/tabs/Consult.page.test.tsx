@@ -143,7 +143,7 @@ describe('the big card', () => {
     expect(w).toMatch(/^<div class="pj-w" aria-hidden="true">/); // (the figures beside it say the same of today)
     expect([/<path class="p" d="M0 100C/.test(w), /<path class="r" d="M0 100C/.test(w), /<path class="a" d="M0 100C[^"]*V100H0Z"/.test(w)]).toEqual([true, true, true]);
     const tips = [...w.matchAll(/title="([^"]*)"/g)].map((m) => m[1].replace(/\u00a0/g, ' '));
-    expect(tips.slice(0, 5)).toEqual(['สิ้นวันที่ 31 ต.ค. | จริง 16% | แผน 16%', 'สิ้นวันที่ 30 พ.ย. | จริง 21% | แผน 21%', 'วันนี้ | จริง 23% | แผน 26%', 'สิ้นวันที่ 31 ธ.ค. | แผน 26%', 'สิ้นวันที่ 31 ม.ค. 70 | แผน 27%']);
+    expect(tips.slice(0, 5)).toEqual(['สิ้นวันที่ 31 ต.ค. | จริงราว 16% | แผน 16%', 'สิ้นวันที่ 30 พ.ย. | จริงราว 21% | แผน 21%', 'วันนี้ | จริง 23% | แผน 26%', 'สิ้นวันที่ 31 ธ.ค. | แผน 26%', 'สิ้นวันที่ 31 ม.ค. 70 | แผน 27%']);
     expect(tips.at(-1)).toBe('สิ้นวันที่ 30 มิ.ย. 70 | แผน 100%');
     expect(w).toContain('>วันนี้</b>');
     expect(words(part(w, /<div class="pj-w-x">[\s\S]*/))).toBe('ต.ค. พ.ย. ธ.ค. ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย.');
@@ -169,13 +169,19 @@ describe('the big card', () => {
     ]);
   });
   it('more than seven of them stand on two lines, each line ending where its last phase does', () => {
-    const many = (n: number) => ({ r: { phases: Array.from({ length: n }, (_, i) => ({ ...rec().phases[0], no: i + 1, short: `ช่วง ${i + 1}` })) } });
+    const many = (n: number) => ({ r: { phases: Array.from({ length: n }, (_, i) => ({ ...rec().phases[0], no: i + 1, short: `ช่วง ${i + 1}`, tasks: rec().phases[0].tasks.map((t, k) => ({ ...t, wbs: `${i + 1}.${k + 1}` })) })) } });
     const ends = (n: number) => stops(page(many(n))).flatMap((x, i) => (/ end:/.test(x) ? [i + 1] : []));
     expect(ends(7)).toEqual([7]);
     expect(page(many(7))).toContain('--n:7');
     expect(ends(9)).toEqual([5, 9]);
     expect(page(many(9))).toContain('--n:5');
     expect(ends(12)).toEqual([6, 12]);
+  });
+  it('100% is said only when every task is done: with the least still to do it is 99%', () => {
+    const all = Object.fromEntries(rec().phases.flatMap((ph) => ph.tasks).map((t) => [t.wbs, { pr: 1 }])), h = page({ r: { start: '2025-10-06' }, prog: { ...all, 5.4: { pr: 0.99 } } });
+    expect(words(big(h))).toMatch(/^ผลงานรวม จริง 99 % แผนถึงวันนี้ 100 % ช้ากว่าแผน 1% \| เสร็จ 24 จาก 25 งาน /);
+    expect(stops(h).at(-1)).toMatch(/จริง 99% \| แผน 100%/);
+    expect(words(h.slice(h.indexOf('5. ')))).toContain('จริง 99% แผน 100%');
   });
   it('one day is said once', () => {
     const r = { start: TODAY, phases: rec().phases.slice(0, 1).map((ph) => ({ ...ph, tasks: [{ ...ph.tasks[0], start: TODAY, end: TODAY }] })) };
@@ -199,6 +205,8 @@ describe('the white cards', () => {
     const docs = cards(page({ prog: { 2.4: { pr: 1 } } }))[1];
     expect(words(docs)).toMatch(/^เอกสารส่งมอบ 1 จาก 5 ฉบับ จัดทำรายงานการปล่อยก๊าซเรือนกระจก \(GHG Report\) 28 มี\.ค\. 70 .* ส่งแล้ว$/);
     expect(docs).toContain('width:20%');
+    // one past its day says so, not in colour alone
+    expect(words(cards(page({ prog: { 2.5: { set: false, start: '2026-11-02', end: '2026-12-19' } } }))[1])).toMatch(/^เอกสารส่งมอบ 0 จาก 5 ฉบับ จัดทำรายงานการปล่อยก๊าซเรือนกระจก \(GHG Report\) เลยกำหนด 10 วัน /);
     // five rows scroll in the card, for the keyboard too: no row of it is a button
     expect(docs).toMatch(/class="scr pj-rows"[^>]*><div class="scr-x"[^>]*tabindex="0"[^>]*aria-label="เอกสารส่งมอบ"/);
   });
@@ -212,6 +220,11 @@ describe('the white cards', () => {
     // paid on two days: both are said
     const parts = [{ id: 'h', d: '2026-09-28', amt: 30000, how: 'transfer' as const, at: AT, by: 'ทดสอบ' }, { id: 'h2', d: '2026-10-02', amt: 60000, how: 'transfer' as const, at: AT, by: 'ทดสอบ' }];
     expect(words(cards(page({ r: { deal: 'd1' }, sales: tracker({}, { PAY1: { amt: 90000, due: '2026-10-05', rcv: '2026-10-02', got: 90000, parts } }) }))[2])).toContain('งวดเดียว PAY | รับแล้ว 28 ก.ย. และ 2 ต.ค. 90,000');
+  });
+  it('more than three installments scroll, for the keyboard too where none of them is a button', () => {
+    const five = Object.fromEntries([1, 2, 3, 4, 5].map((i) => [`PAY${i}`, { amt: 36000, due: `2027-0${i}-15` }])), open = (caps: CapId[]) => /<div class="scr-x"[^>]*>/.exec(cards(page({ caps, r: { deal: 'd1' }, sales: tracker({}, five) }))[2])![0];
+    expect(open(['cs.view', 'view.sales', 'view.money'])).toContain('tabindex="0"');
+    expect(open(['cs.view', 'cs.edit', 'view.sales', 'view.money'])).toContain('tabindex="0"');
   });
   it('a job with no installments yet, a project with no job, and one with no value', () => {
     const bare = cards(page({ r: { deal: 'd1' } }))[2];
@@ -247,7 +260,7 @@ describe('แผนโครงการ', () => {
       'done ed: 2.1 อบรมการบันทึกข้อมูล ผ่านโปรแกรม Global Carbon Tech ผู้บริหาร 100% 100% 1 พ.ย.',
       'going ed: 2.2 บันทึกข้อมูลกิจกรรมก่อเกิดก๊าซเรือนกระจก (ม.ค. ถึง ธ.ค. 69) ลูกค้า 30% 45% 2 พ.ย. ถึง 11 มี.ค. ช้ากว่าแผน 15%',
       'late ed: 2.3 ตรวจสอบการบันทึกข้อมูลครั้งสุดท้าย สมชาย 40% 100% 14 ถึง 18 ธ.ค. เลยกำหนด 11 วัน',
-      'todo ed: 2.4 จัดทำบัญชีก๊าซเรือนกระจก (Verification Sheet) สมชาย 25 ถึง 26 มี.ค.', // (nothing to compare before its days)
+      'todo yet ed: 2.4 จัดทำบัญชีก๊าซเรือนกระจก (Verification Sheet) สมชาย 25 ถึง 26 มี.ค.', // (nothing to compare before its days)
     ]);
     // a figure someone put stands in the darkest ink, a 0 too; the 0 of a task nobody has said anything of is quieter
     const dark = (x: P) => rows(page(x)).filter((r) => r.html.includes('class="pjt-p put"')).map((r) => r.says.slice(0, 3));
@@ -261,11 +274,14 @@ describe('แผนโครงการ', () => {
       'late ed: 1.4 กำหนดขอบข่ายองค์กร ขอบเขตรายงานผ่านแพลทฟอร์ม GCT ทีม IT 0% 100% 23 ถึง 25 ต.ค. เลยกำหนด 65 วัน',
       'late ed: 2.1 อบรมการบันทึกข้อมูล ผ่านโปรแกรม Global Carbon Tech ผู้บริหาร 0% 100% 1 พ.ย. เลยกำหนด 58 วัน',
       'todo ed: 2.2 บันทึกข้อมูลกิจกรรมก่อเกิดก๊าซเรือนกระจก (ม.ค. ถึง ธ.ค. 69) ลูกค้า 0% 45% 2 พ.ย. ถึง 11 มี.ค. ช้ากว่าแผน 45%',
-      'todo ed: 2.3 ตรวจสอบการบันทึกข้อมูลครั้งสุดท้าย สมชาย 13 ถึง 15 มี.ค.',
+      'todo yet ed: 2.3 ตรวจสอบการบันทึกข้อมูลครั้งสุดท้าย สมชาย 13 ถึง 15 มี.ค.',
     ]);
   });
   /** The bars drawn in a piece of the plan: which (`to` do, as done `is`, its plan `un`der that), and from where to where, in % of the time. */
-  const bars = (html: string) => [...html.matchAll(/<i class="pjt-b (\w+)" style="left:min\(([\d.]+)%[^"]*?;width:(?:max\(calc\()?max\(([\d.]+)%,var\(--min\)\)(?:\*([\d.]+)\),var\(--bit\)\))?"/g)].map((m) => ({ cls: m[1], from: +m[2], to: +m[2] + +m[3] * +(m[4] ?? 1) }));
+  const bars = (html: string) => [...html.matchAll(/<i class="pjt-b (\w+)" style="left:min\(([\d.]+)%[^"]*?;width:max\(([\d.]+)%,var\(--min\)\)">(?:<i class="is" style="width:([\d.]+)%"><\/i>)?<\/i>/g)].flatMap((m) => {
+    const from = +m[2], to = from + +m[3];
+    return [{ cls: m[1], from, to }, ...(m[4] ? [{ cls: 'is', from, to: from + (+m[3] * +m[4]) / 100 }] : [])];
+  });
   it('a bar for each phase: its days pale, deep as far as its plan has what is done, so short of today when it is behind', () => {
     const heads = [...page(MID).matchAll(/<h3[\s\S]*?(?=<div class="pjt-r )/g)].map((m) => bars(m[0])), s = planScale(recToProject(rec(), {}, TODAY).phases, TODAY);
     expect(heads.map((x) => x.map((i) => i.cls))).toEqual([['is'], ['to', 'is'], ['to'], ['to'], ['to']]);
@@ -288,6 +304,18 @@ describe('แผนโครงการ', () => {
     // done on other days than planned: a thin bar of its plan under it
     expect(bars(rows(page({ prog: { 1.1: { pr: 1, aStart: '2026-10-05', aEnd: '2026-12-11' } } }))[0].html).map((x) => x.cls)).toEqual(['is', 'un']);
   });
+  it('what is done takes its own share of its bar, however short that is: 1% is a sliver of it, not half', () => {
+    const at = (pr: number) => bars(rows(page({ prog: { ...DUE, 2.3: { pr } } })).find((r) => r.says.startsWith('2.3'))!.html);
+    for (const pr of [0.01, 0.5, 0.99]) { const [to, is] = at(pr); expect((is.to - is.from) / (to.to - to.from)).toBeCloseTo(pr); }
+    const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8'), px = [...css.matchAll(/--min:(\d+)px;--bit:(\d+)px/g)].map((m) => +m[2] / +m[1]);
+    expect(px).toHaveLength(2);
+    expect(Math.max(...px)).toBeLessThanOrEqual(0.25);
+    expect(css).toMatch(/\.pjt-b>\.is\{[^}]*min-width:var\(--bit\)/);
+  });
+  it('both figures of a task on every screen: the plan is not left out on a phone', () => {
+    const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    expect([...css.matchAll(/([^{}]+)\{[^{}]*display:none/g)].filter((m) => /\.pjt-[pqwo]\b/.test(m[1])).map((m) => m[1].trim())).toEqual(['.pjt-w>span>*::before,.pjt-w>span>*::after']);
+  });
   it('a bar too short to be seen is drawn longer, not past today when its days are over; its words stand clear of all of it', () => {
     const all = rows(page(MID)), at = (no: string) => all.find((r) => r.says.startsWith(no))!.html;
     const left = (no: string) => /class="pjt-b \w+" style="left:([^;"]*)/.exec(at(no))![1];
@@ -299,7 +327,7 @@ describe('แผนโครงการ', () => {
     const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8');
     expect(css).toMatch(/\.pjt-h small::before\{[^}]*background:var\(--pj-did\)/);
     expect(css).toMatch(/\.pjt-h \.pjt-q small::before\{background:var\(--pj-plan\)/);
-    expect(css).toMatch(/\.pjt-b\.is\{background:var\(--pj-did\)\}/);
+    expect(css).toMatch(/\.pjt-b\.is,\.pjt-b>\.is\{background:var\(--pj-did\)\}/);
   });
   it('only what is late is in another colour', () => {
     const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -328,13 +356,15 @@ describe('แผนโครงการ', () => {
     const h = page(MID);
     expect(h).toMatch(/role="table" aria-labelledby="cs-plan-t"/);
     expect((h.match(/role="columnheader"/g) || []).length).toBe(5);
+    // as many cells in the row of a phase as it has heads: its name over two of them, its days said though only drawn
+    expect(h).toMatch(/<h3 role="rowheader" aria-colspan="2"[^>]*>2\. [\s\S]*?<span class="pjt-p" role="cell">[\s\S]*?<span class="pjt-q" role="cell">[\s\S]*?<span class="sr-only" role="cell">1\u00a0?พ\.ย\. ถึง 4\u00a0?เม\.ย\.\u00a070<\/span>/);
     expect([...h.matchAll(/<span class="pjt-t"([^>]*)>/g)].every((m) => m[1].includes('aria-hidden="true"'))).toBe(true);
   });
   it('the form of the task that is open stands right under its row', () => {
     const p = recToProject(rec(), {}, TODAY), v = projectView(p, TODAY);
     const h = renderToStaticMarkup(<ProjPlan p={p} v={v} today={TODAY} open="2.3" onOpen={() => {}} editor={(t) => <b>form of {t.wbs}</b>} />).replace(/<!-- -->/g, '');
     expect((h.match(/aria-expanded="true"/g) || []).length).toBe(1);
-    expect(h).toMatch(/class="pjt-r todo ed open"[\s\S]*?data-wbs="2\.3"[\s\S]*?<div class="pjt-ed" role="row"><div role="cell" aria-colspan="5"><b>form of 2\.3<\/b><\/div><\/div><div class="pjt-r todo ed"[\s\S]*?data-wbs="2\.4"/);
+    expect(h).toMatch(/class="pjt-r todo yet ed open"[\s\S]*?data-wbs="2\.3"[\s\S]*?<div class="pjt-ed" role="row"><div role="cell" aria-colspan="5"><b>form of 2\.3<\/b><\/div><\/div><div class="pjt-r todo yet ed"[\s\S]*?data-wbs="2\.4"/);
     expect((h.match(/form of/g) || []).length).toBe(1);
   });
   it('the form of a task asks for one figure: 0 until someone says, what its plan has by now beside it', () => {
@@ -378,6 +408,16 @@ describe('the pages of all projects, while nobody has said how far a project is 
       '', 'csx-g-out r: เริ่มในอีก 93 วัน', '', 'csx-g-out late: เลยวันเสร็จตามแผน 90 วัน',
     ]);
   });
+  it('แผนงานรวม: with these months between two of its phases, a row says when the next one starts', () => {
+    // its first phase is over in July, the others start after the last of these months
+    const rest = Object.fromEntries(rec().phases.slice(1).flatMap((ph) => ph.tasks).map((t) => [t.wbs, { set: false, start: '2027-04-05', end: '2027-04-09' }]));
+    const out = (status: 'open' | 'hold') => /<small class="(csx-g-out[^"]*)">([^<]*)</.exec(page({ r: { start: '2026-07-06', status }, prog: rest }, 'gantt'))?.slice(1).join(': ');
+    expect([out('open'), out('hold')]).toEqual(['csx-g-out r: ช่วงถัดไปเริ่มในอีก 97 วัน', 'csx-g-out r: พักไว้']);
+  });
+  it('แผนงานรวม: a document due on the first or the last day of these months is on the line', () => {
+    const mark = (end: string) => /<i class="csx-g-dl"[^>]*title="2\.4 [^"]*"/.exec(page({ prog: { 2.4: { set: false, start: '2026-09-01', end } } }, 'gantt'))?.[0].match(/left:([\d.]+)%/)?.[1].slice(0, 5);
+    expect(['2026-09-30', '2026-10-01', '2027-03-31', '2027-04-01'].map(mark)).toEqual([undefined, '0', '99.45', undefined]);
+  });
   it('ภาพรวม and โครงการ: under way, at 0%, what is past its day late', () => {
     for (const csPage of ['dash', 'list'] as const) {
       at.ui = { csPage, csProj: null };
@@ -415,6 +455,11 @@ describe('หน้าแรก, what waits for one today', () => {
       'เลยกำหนด งานของคุณ 4 งาน ใน 1 โครงการ | ที่ปรึกษา', expect.stringMatching(/^วันนี้ 2\.2 .*ครบกำหนดวันนี้ \| ที่ปรึกษา$/),
     ]);
   });
+  it('nothing of a project on hold: it has no day to keep', () => {
+    const held = (end: string): P => ({ r: { team: { exec: ['ทดสอบ'] }, status: 'hold' }, prog: { 1.1: { set: false, start: '2026-10-05', end } } });
+    for (const end of ['2026-12-20', TODAY, '2026-12-30']) expect(home(held(end)), end).toEqual({ n: '0', all: undefined, lines: [] });
+    expect(words(draw(team(held('2026-12-20')), <Home />))).not.toMatch(/พรุ่งนี้ 1\.1|เลยกำหนด \d+ วัน/);
+  });
 });
 
 describe('โครงการ, the list of them all', () => {
@@ -425,6 +470,18 @@ describe('โครงการ, the list of them all', () => {
     // (a row of one line leaves its small words out, but not what a column is there for)
     expect(css.indexOf('.cs-tr.one .cs-ph small{display:inline}')).toBeGreaterThan(css.indexOf('.cs-tr.one small{display:none}'));
     expect(css.indexOf('.cs-tr.one .cs-ph-w{display:none}')).toBeGreaterThan(0);
+  });
+  it('of one that is done, when it was closed: the last day someone finished a task on, else what its plan says', () => {
+    const list = (x: P) => part((at.ui = { csPage: 'list', csProj: null }, draw(team(x), <Consult />)), /<span role="cell" class="cs-nx"[\s\S]*?<\/small>/);
+    const real = Object.fromEntries(Object.keys(FULL!).map((k) => [k, { pr: 1, aEnd: '2026-12-10' }]));
+    expect(words(list({ prog: real }))).toBe('เสร็จทุกงาน ปิดเมื่อ 10 ธ.ค. 2569');
+    expect(list({ prog: real })).toContain('title="เสร็จทุกงาน | ปิดเมื่อ 10 ธ.ค. 2569"');
+    expect(words(list({ prog: FULL }))).toBe('เสร็จทุกงาน แผนสิ้นสุด 19 มิ.ย. 2570');
+  });
+  it('how many phases it has is its own plan\'s, whatever has become of the template it was made from', () => {
+    const h = (at.ui = { csPage: 'list', csProj: null }, draw(team({ r: { tpl: 'gone' } }), <Consult />));
+    expect(words(part(h, /<span role="cell" class="cs-name"[\s\S]*?<\/small>/))).toMatch(/\| 5 ช่วง$/);
+    expect(h).not.toContain('0 ช่วง');
   });
   it('a row is as high as its lines where it has several: on a narrow screen', () => {
     const one = css.indexOf('.cs-tr.one{padding:0 4px;height:48px}'), narrow = css.search(/@media \(max-width:900px\)\{\s*\.cs-tr\.one\{height:auto/);

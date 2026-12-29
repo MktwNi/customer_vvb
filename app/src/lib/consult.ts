@@ -289,6 +289,8 @@ export function sampleBills(today: string): { invoices: Invoice[]; expenses: Exp
 
 // ---- what the screens read
 
+/** A share of the work in whole percents, as every page says it. 100 is all of it: with the least still to do, 99. */
+export const percent = (x: number) => (x >= 1 ? 100 : Math.min(99, Math.round(x * 100)));
 export type TaskState = 'done' | 'late' | 'going' | 'todo';
 /** A task on `today`: done; late (not done, its end passed); started; or not started. A project on hold has no late task. */
 export function taskState(t: Task, today: string, hold = false): TaskState {
@@ -331,6 +333,15 @@ export function projectView(p: Project, today: string): ProjectView {
     from: phases.reduce((m, ph) => (ph.from < m ? ph.from : m), '9999'), to: phases.reduce((m, ph) => (ph.to > m ? ph.to : m), '0000'),
     phases,
   };
+}
+
+/** The day a finished project was closed on: the last one a task of it was finished on, that of its plan where nobody said the real one
+ *  (`real`: someone did). */
+export function closedOn(p: Project): { day: string; real: boolean } {
+  return allTasks(p).reduce<{ day: string; real: boolean }>((m, t) => {
+    const day = t.aEnd || t.end;
+    return day > m.day || (day === m.day && t.aEnd) ? { day, real: !!t.aEnd } : m;
+  }, { day: '', real: false });
 }
 
 /** Where a phase stands on the pages of its project: one under way is in its first phase not done, from the day that is to begin, also
@@ -414,7 +425,7 @@ export function planPct(t: Pick<Task, 'start' | 'end'>, today: string): number {
   if (today < t.start) return 0;
   if (today >= t.end) return 1;
   const all = daysBetween(t.start, t.end) + 1;
-  return Math.round(((daysBetween(t.start, today) + 1) / all) * 100) / 100;
+  return percent((daysBetween(t.start, today) + 1) / all) / 100;
 }
 export const PROJ_NAME_MAX = 120;
 export const PROJ_CLIENT_MAX = 200;
@@ -567,6 +578,12 @@ export function tasksOf(ps: Project[], who: string, today: string): { late: Task
   };
 }
 
+/** A task ticked off on งานของฉัน, there for a while to be put back: `prev`, what had been said of it (null: nothing); `at`, the stamp
+ *  that tick gave its record. */
+export interface Ticked { x: TaskAt; prev: number | null; at: string }
+/** … those still as the tick left them: what a teammate has said since is not put back over. */
+export const stillTicked = (xs: Ticked[], prog: Record<string, TaskProg>) => xs.filter(({ x, at }) => prog[progKey(x.p.id, x.t.wbs)]?.at === at);
+
 /** Everyone who has a task in these projects: GCC's people first (the team's names as they are), then the others. */
 export function taskOwners(ps: Project[]): string[] {
   const ks = [...new Set(tasksAt(ps).map((x) => x.t.owner).filter(Boolean))];
@@ -605,5 +622,7 @@ export function ganttWindow(today: string, n: number, back: number) {
     from, to,
     months: Array.from({ length: n }, (_, i) => mo(i - back)),
     at: (iso: string) => Math.max(0, Math.min(1, daysBetween(from, iso) / days)),
+    /** Is any of these days in it? */
+    has: (a: string, b = a) => b >= from && a < to,
   };
 }

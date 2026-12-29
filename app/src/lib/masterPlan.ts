@@ -79,6 +79,17 @@ export function jobView(j: PlanJob, today: string): JobView {
   };
 }
 
+/** The stages of a job as one row of steps: they may overlap (a round's ads run on while it takes payments), so each runs until the next
+ *  one starts, and the step under today is the one the job is in. Those that start on one day share the days to there (`i` of `n`):
+ *  none is out of sight. */
+export function stageRow<T extends { from: string; to: string }>(xs: T[]): { x: T; from: string; to: string; i: number; n: number }[] {
+  return xs.map((x) => {
+    const same = xs.filter((y) => y.from === x.from), last = same.reduce((m, y) => (y.to > m ? y.to : m), '');
+    const next = xs.reduce((m, y) => (y.from > x.from && y.from < m ? y.from : m), '9999');
+    return { x, from: x.from, to: next <= last ? addDays(next, -1) : last, i: same.indexOf(x), n: same.length };
+  });
+}
+
 /** One item with the job, stage and service it belongs to. */
 export interface ItemAt { svc: PlanService; job: PlanJob; stage: PlanStage; no: number; item: PlanItem }
 
@@ -116,7 +127,7 @@ export function svcCounts(s: PlanService, today: string, who = '') {
 
 // ---------------------------------------------------------------- the services
 
-/** งานที่ปรึกษา: the team's projects (cproj/), or its samples while it has none, as งานที่ปรึกษา shows them. */
+/** งานที่ปรึกษา: the team's projects (cproj/); none while it has none, and says so. */
 export const CONSULT = { key: 'consult', name: 'งานที่ปรึกษา', color: '#0F766E', unit: 'โครงการ' } as const;
 export const VERIFY = { key: 'verify', name: 'งานทวนสอบ', color: '#B45309', unit: 'เคส' } as const;
 

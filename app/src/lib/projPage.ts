@@ -5,7 +5,7 @@
  * lib/consult's.
  */
 import { TH_M, addDays, daysBetween, dmTh, dow, fmtN } from './format';
-import { actualSpan, dueWords, planPct, taskState, type Phase, type Project, type ProjectView, type Task, type TaskState } from './consult';
+import { actualSpan, dueWords, percent, planPct, taskState, type Phase, type Project, type ProjectView, type Task, type TaskState } from './consult';
 
 const be = (iso: string) => String(+iso.slice(0, 4) + 543);
 /** A day in few words, its year only where it is not this one: "7 ก.พ.", "7 ก.พ. 70". */
@@ -141,7 +141,7 @@ export function planMark(t: Task, s: PlanScale, today: string, hold: boolean, ro
   // what is late runs on to today, once it has begun; what nobody gave real days was done on those of its plan
   const took = late && (a || t.pr) ? barOf(s, a ? a.from : t.start, today, today) : state === 'done' ? (a ? barOf(s, a.from, a.to, today) : plan) : null;
   const bars: PlanBars = took ? tookBars(plan, took, now, room) : { plan, ...(t.pr > 0 ? { part: t.pr } : {}) };
-  const pr = Math.round(t.pr * 100), due = Math.round((t.prPlan ?? t.pr) * 100), over = t.aEnd ? daysBetween(t.end, t.aEnd) : 0;
+  const pr = percent(t.pr), due = percent(t.prPlan ?? t.pr), over = t.aEnd ? daysBetween(t.end, t.aEnd) : 0;
   const say = hold || state === 'done' ? '' : late || t.end === today ? dueWords(t.end, today) : pr < due ? `ช้ากว่าแผน ${due - pr}%` : '';
   const span = (x: string, y: string) => spanShort(x, y, s.days >= YEARS_FROM ? today : undefined), when = a && t.aEnd && state === 'done' ? span(a.from, a.to) : span(t.start, t.end);
   const [left, end] = seen(now, room, bars.plan, bars.real, bars.under), right = 100 - end;
@@ -218,7 +218,7 @@ export const allUntold = (p: Project) => p.status === 'going' && p.phases.every(
  *  hold, done, not begun and not due to, or nobody has said anything and its plan has nothing done yet). */
 export function againstPlan(p: Project, v: ProjectView, today: string): string {
   if (p.status === 'hold' || p.status === 'done') return '';
-  const is = Math.round(v.progress * 100), plan = Math.round(planProgress(p, today) * 100);
+  const is = percent(v.progress), plan = percent(planProgress(p, today));
   if (is === plan) return p.status === 'going' && !allUntold(p) ? 'ตามแผน' : '';
   return is < plan ? `ช้ากว่าแผน ${plan - is}%` : `เร็วกว่าแผน ${is - plan}%`;
 }

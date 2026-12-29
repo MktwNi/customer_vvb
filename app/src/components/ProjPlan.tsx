@@ -2,13 +2,13 @@ import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties,
 import { Segmented } from './ui';
 import { Th } from './Th';
 import { tickAt } from './ProjTop';
-import { ownerOf, type OwnerGroup, type Phase, type Project, type ProjectView, type Task } from '../lib/consult';
-import { ROOM, nowAt, phaseBars, planMark, planNow, planOf, planScale, wide, type PlanBar, type PlanBars, type PlanScale } from '../lib/projPage';
+import { ownerOf, percent, type OwnerGroup, type Phase, type Project, type ProjectView, type Task } from '../lib/consult';
+import { ROOM, nowAt, phaseBars, planMark, planNow, planOf, planScale, spanShort, wide, type PlanBar, type PlanBars, type PlanScale } from '../lib/projPage';
 
 type Who = 'all' | 'gcc' | 'client' | 'ext';
 const WHO: { v: Who; label: string }[] = [{ v: 'all', label: 'ทั้งหมด' }, { v: 'gcc', label: 'ทีม GCC' }, { v: 'client', label: 'ลูกค้า' }, { v: 'ext', label: 'ผู้ทวนสอบและ อบก.' }];
 const of = (g: OwnerGroup, w: Who) => w === 'all' || (w === 'ext' ? g === 'ext' || g === 'tgo' : g === w);
-const pct = (x: number) => `${Math.round(x * 100)}%`;
+const pct = (x: number) => `${percent(x)}%`;
 const css = (x: Record<string, string | number>) => x as CSSProperties;
 /** Words beside a bar that go where there is less room than this for them (proj.css). */
 const need = (em: number) => css({ '--need': `${+em.toFixed(2)}em` });
@@ -19,14 +19,15 @@ function place(x: PlanBar) {
   const w = `max(${x.width}%,var(--min))`;
   return { l: `min(${x.left}%,calc(${x.over ? 'min(100%,var(--now))' : '100%'} - ${w}))`, w };
 }
-/** The bars of a row (lib/projPage's PlanBars). */
+/** The bars of a row (lib/projPage's PlanBars). What is done of a plan lies inside its bar and takes its own share of that, however
+ *  short the bar is. */
 function Bars({ b }: { b: PlanBars }) {
   const bar = (x: PlanBar | undefined, cls: string, part?: number) => {
     if (!x) return null;
     const { l, w } = place(x);
-    return <i className={'pjt-b ' + cls} style={{ left: l, width: part === undefined ? w : `max(calc(${w}*${part}),var(--bit))` }} />;
+    return <i className={'pjt-b ' + cls} style={{ left: l, width: w }}>{part !== undefined && <i className="is" style={{ width: `${+(part * 100).toFixed(2)}%` }} />}</i>;
   };
-  return <>{bar(b.plan, 'to')}{b.part !== undefined && bar(b.plan, 'is', b.part)}{bar(b.real, 'is')}{bar(b.under, 'un')}</>;
+  return <>{bar(b.plan, 'to', b.part)}{bar(b.real, 'is')}{bar(b.under, 'un')}</>;
 }
 /** Where all the bars of a row begin and end, for the words beside them. (Never min() or max() of one thing alone: Chrome takes such
  *  a one apart, and `100% - max(a + b)` came out as `100% - a + b`: words on a bar had no room at all.) */
@@ -43,7 +44,7 @@ const Lines = ({ s, now }: { s: PlanScale; now: boolean }) => <>{s.ticks.map((k)
  * แต่แค่ปรับสีสไตล์ให้ดีขึ้น"; and of the bars before them: "เส้น timeline ไม่สวยเลย ดูเด็กมากเลย"): a list to read, phase by phase, and beside each phase
  * and task a round bar on its days, pale as planned and deep as far as it is done, with the days in words; what is late the only
  * thing in another colour. On a phone the bar stands under the words of its row, over the whole width (proj.css). `editor`: of
- * the task that is open, right under its row.
+ * the task that is open, right under its row, which stays whoever's tasks are picked.
  */
 export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v: ProjectView; today: string; open: string | null; onOpen?: (wbs: string | null) => void; editor: (t: Task) => ReactNode }) {
   const [who, setWho] = useState<Who>('all');
@@ -66,7 +67,7 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
     return () => ro.disconnect();
   }, []);
   const s = planScale(p.phases, today), now = today >= s.from && today <= s.to;
-  const phases = p.phases.map((ph) => ({ ph, ts: ph.tasks.filter((t) => of(ownerOf(t.owner).group, who)) })).filter((x) => x.ts.length);
+  const phases = p.phases.map((ph) => ({ ph, ts: ph.tasks.filter((t) => of(ownerOf(t.owner).group, who) || t.wbs === open) })).filter((x) => x.ts.length);
   return (
     <section className="pj-card pjt" aria-labelledby="cs-plan-t" ref={root}>
       <div className="pjt-top">
@@ -99,16 +100,17 @@ function PhaseRows({ ph, ts, v, s, today, hold, now, room, open, onOpen, editor 
   return (
     <div className="pjt-ph" role="rowgroup">
       <div className="pjt-r pjt-h" role="row">
-        <h3 role="rowheader" title={ph.name === ph.short ? undefined : ph.name}>{ph.no}. <Th>{ph.short}</Th></h3>
+        <h3 role="rowheader" aria-colspan={2} title={ph.name === ph.short ? undefined : ph.name}>{ph.no}. <Th>{ph.short}</Th></h3>
         <span className="pjt-p" role="cell"><small>จริง</small> {pct(pv.pct)}</span>
         <span className="pjt-q" role="cell"><small>แผน</small> {pct(planOf(ph.tasks, today))}</span>
+        <span className="sr-only" role="cell">{spanShort(pv.from, pv.to, today)}</span>
         <span className="pjt-t" aria-hidden="true"><Lines s={s} now={now} /><Bars b={phaseBars(ph, pv, s, today, room)} /></span>
       </div>
       {ts.map((t) => {
-        const m = planMark(t, s, today, hold, room), is = open === t.wbs, due = planNow(t, today), told = due > 0 || t.pr > 0; // (nothing to compare before its days)
+        const m = planMark(t, s, today, hold, room), is = open === t.wbs, due = planNow(t, today), told = today >= t.start || t.pr > 0 || !!t.aStart; // (nothing to compare before its days)
         return (
           <Fragment key={t.wbs}>
-            <div className={`pjt-r ${m.state}${onOpen ? ' ed' : ''}${is ? ' open' : ''}`} role="row" title={onOpen ? undefined : m.tip}>
+            <div className={`pjt-r ${m.state}${told ? '' : ' yet'}${onOpen ? ' ed' : ''}${is ? ' open' : ''}`} role="row" title={onOpen ? undefined : m.tip}>
               <span className="pjt-n" role="rowheader">
                 <small>{t.wbs}</small>
                 {onOpen ? <button type="button" data-wbs={t.wbs} title={m.tip} aria-expanded={is} onClick={() => onOpen(is ? null : t.wbs)}><Th>{t.name}</Th></button> : <span><Th>{t.name}</Th></span>}

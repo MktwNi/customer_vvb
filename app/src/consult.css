@@ -37,7 +37,7 @@
 
 /* the project table: a grid per row; on a narrow screen each row becomes a block */
 .cs-tbl{display:flex;flex-direction:column}
-.cs-tr{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) 104px minmax(0,1fr) minmax(0,.9fr) minmax(0,2fr);gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--divider);font-size:var(--fs-body)}
+.cs-tr{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1.1fr) 104px minmax(60px,.9fr) minmax(0,.9fr) minmax(0,2fr);gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--divider);font-size:var(--fs-body)}
 .cs-th{border-top:0;padding-top:0;font-size:var(--fs-meta);color:var(--muted)}
 .cs-tr > span{min-width:0}
 .cs-nx b,.cs-name .lnk,.cs-tpl small,.cs-li b{overflow-wrap:anywhere}
@@ -58,6 +58,7 @@
 
 .cs-load{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;font-size:var(--fs-sec)}
 .cs-load b{font-weight:500}
+.cs-load>span{min-width:0;overflow-wrap:anywhere}
 .cs-load .cs-meter{grid-column:1 / -1;max-width:none}
 .cs-tpl{display:flex;flex-direction:column;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
 .cs-tpl b{font-weight:500;font-size:var(--fs-body)}
@@ -160,7 +161,7 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 .csx-g-row{min-height:60px;border-bottom:1px solid var(--line)}
 .csx-g-name{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0;padding:8px 12px 8px 0}
 .csx-g-name .lnk{font-size:var(--fs-body);font-weight:500;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
-.csx-g-name small{font-size:var(--fs-meta);color:var(--ink-2);display:flex;gap:6px;align-items:center}
+.csx-g-name small{font-size:var(--fs-meta);color:var(--ink-2);display:flex;gap:6px;align-items:center;max-width:100%;overflow-wrap:anywhere}
 .csx-g-track{position:relative;align-self:stretch}
 .csx-g-m{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:8px;border-left:1px solid var(--line);white-space:nowrap}
 .csx-g-grid{position:absolute;top:0;bottom:0;border-left:1px dashed var(--line)}
@@ -221,13 +222,13 @@ button.csx-task,button.csx-prog{cursor:pointer;border-radius:0}
 button.mpv-item,a.mpv-item{cursor:pointer}
 @media (hover:hover){button.mpv-item:hover,a.mpv-item:hover{border-color:color-mix(in srgb,var(--svc) 50%,var(--line))}}
 .mpv-item-t{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.mpv-item-t>b{min-width:0;font-size:var(--fs-sec);font-weight:500;color:var(--ink)}
+.mpv-item-t>b,.mpv-item-job{min-width:0;overflow-wrap:anywhere}
+.mpv-item-t>b{font-size:var(--fs-sec);font-weight:500;color:var(--ink)}
 .mpv-due{flex:none;font-size:var(--fs-meta);color:var(--ink-2);white-space:nowrap;line-height:1.6}
 .mpv-due.late{color:var(--bad);font-weight:500}
 .mpv-item-m{display:flex;align-items:flex-start;gap:6px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
 .mpv-item-m .mpv-sw{width:8px;height:8px;border-radius:50%;margin-top:4px}
-.mpv-item-job{min-width:0}
-.mpv-who{flex:none;margin:-2px 0 -2px auto;padding:0 8px;border-radius:var(--r-pill);background:var(--tint);color:var(--ink-2);line-height:20px;white-space:nowrap}
+.mpv-who{flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis;margin:-2px 0 -2px auto;padding:0 8px;border-radius:var(--r-pill);background:var(--tint);color:var(--ink-2);line-height:20px;white-space:nowrap}
 .mpv-col .csx-more{align-self:flex-start;margin:2px 4px 0}
 
 /* the time line: a lane for each service, its bars in the service's colour, done to come from dark to light */
@@ -250,7 +251,7 @@ button.mpv-item,a.mpv-item{cursor:pointer}
 .mpv-gantt .csx-link{color:var(--svc)}
 .mpv-gantt .csx-link.off{color:var(--ink)}
 .mpv-gantt .csx-g-name small{flex-wrap:wrap}
-.mpv-gantt .csx-g-name .lnk{white-space:normal;overflow:visible;line-height:1.35}
+.mpv-gantt .csx-g-name .lnk{white-space:normal;overflow:visible;overflow-wrap:anywhere;line-height:1.35}
 /* a step's name only where its bar has room for it */
 .mpv-gantt .csx-g-bar{container-type:inline-size}
 @container (max-width:64px){.mpv-gantt .csx-g-bar em{display:none}}
@@ -415,7 +416,7 @@ button.csm-src{cursor:pointer}
 .cs-tr.one .cs-ph small{display:inline}
 .cs-tr.one .cs-ph-w{display:none}
 .cs-tr.one .cs-pr small{display:inline;flex:none;min-width:34px}
-.cs-tr.one .cs-name .lnk,.cs-tr.one .cs-nx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow-wrap:normal}
+.cs-tr.one :is(.cs-name .lnk,.cs-nx b),.cs-tr.one>.cs-who{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;overflow-wrap:normal}
 .cs-tr.one .cs-nx b{font-weight:400;font-size:var(--fs-body)}
 /* (beside เลยกำหนด the task's name has room for a word at least, or it is left to the title: it goes to a line out of sight) */
 .cs-tr.one .cs-nx{flex-wrap:wrap;align-content:flex-start;gap:8px;height:24px}
@@ -428,15 +429,13 @@ button.csm-src{cursor:pointer}
   .cs-tr.one .cs-nx{height:auto;gap:2px 8px}
   .cs-tr.one .cs-nx b{flex:0 1 auto;line-height:inherit}
   .cs-tr.one .cs-nx .st{line-height:1.4}
-  .cs-tr.one .cs-name .lnk,.cs-tr.one .cs-nx b{white-space:normal;overflow-wrap:anywhere}
+  .cs-tr.one :is(.cs-name .lnk,.cs-nx b),.cs-tr.one>.cs-who{white-space:normal;overflow-wrap:anywhere}
 }
 /* เปลี่ยนผู้รับผิดชอบ: the project's person and a handover of one person's unfinished tasks */
 .cs-who-note{color:var(--muted);font-size:var(--fs-meta)}
 .cs-ted-clr{font-size:var(--fs-meta)}
-/* progress: the plan's figure in grey, a figure put in ink, and the plan's under it when they differ */
+/* how much of a project is done: its figure and its line */
 .cs-pr{display:flex;flex-direction:column;line-height:1.25;color:var(--muted)}
-.cs-pr.put{color:var(--ink)}
-.cs-pr.behind{color:var(--bad)}
 .cs-pr small{font-size:var(--fs-meta);color:var(--muted)}
 /* the task editor, everything about the task in one place */
 .cs-ted-sl{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:var(--fs-sec)}
