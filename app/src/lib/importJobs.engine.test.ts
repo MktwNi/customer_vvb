@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { norm } from './core';
 import { GccEngine } from './engine';
+import { keptOf } from './importJobs';
 import { cashLines, cashYear, dealMoney, dealSteps, importJobId, planLines, planOf, receivables, stepOf, type Deal, type TrackerClient } from './sales';
 import { memoryStore } from './storage';
 import { openTrackerFile, readTracker } from './trackerFile';
@@ -130,6 +131,28 @@ describe('installments of a file: ค้างรับ and Cashflow by themselv
     const [d] = of(A, ONE);
     expect([lines(A, d), dealSteps(A.sales, d, TODAY).steps.find((s) => s.kind === 'pay')!.state]).toEqual([[['PAY1', 50000, '2026-10-31', '', null]], 'planned']);
   });
+  it('received several times, less than the Forecast, no installment planned: each in its own month, the rest is owed', async () => {
+    const [A] = await team();
+    const steps = (p: object) => ({ 'CLOSED DEAL': { d: '2026-07-01', n: 'YES' }, ...p });
+    await A.importTracker(backup([{ client: ONE, forecast: '100000', actual: '50000', progress: steps({ PAY1: { d: '2026-07-10', n: '30,000' }, PAY2: { d: '2026-08-12', n: '20,000' } }) }]), Y);
+    const [d] = of(A, ONE);
+    expect([month(A, 7).got, month(A, 8).got, receivables(A.sales, [d], TODAY).receivable]).toEqual([30000, 20000, 50000]);
+    expect(lines(A, d)[2]).toEqual(['PAY3', 50000, '', '', null]);
+  });
+  it('and without any day, when it is told to count: what is left of the Forecast is still owed', async () => {
+    const [A] = await team();
+    await A.importTracker(csv([['', ONE, '100,000', '50,000', 'YES', '30,000', '20,000']], ['NO.', 'ลูกค้า', 'FORECAST', 'ACTUAL', 'ผล', 'PAY1', 'PAY2']), Y, { undated: 'got' });
+    const [d] = of(A, ONE);
+    expect([dealMoney(A.sales, d).actual, receivables(A.sales, [d], TODAY).receivable]).toEqual([50000, 50000]);
+  });
+  it('a later payment that says only what it waits for: the money stays in the month it came in', async () => {
+    const [A] = await team();
+    const progress = { 'CLOSED DEAL': { d: '2026-07-01', n: 'YES' }, PAY1: { d: '2026-07-10', n: '40,000' }, PAY2: { d: '2026-08-10', n: 'รอใบกำกับ' } };
+    await A.importTracker(backup([{ client: ONE, forecast: '100000', actual: '40000', progress }]), Y);
+    const [d] = of(A, ONE);
+    expect([month(A, 7).got, month(A, 8).got, receivables(A.sales, [d], TODAY).receivable]).toEqual([40000, 0, 60000]);
+    expect(logs(A, d).join()).toContain('PAY2 เดิม "[2026-08-10] รอใบกำกับ"');
+  });
   it('the installments of a job not won yet are a draft: nothing owed until its result is YES', async () => {
     const [A] = await team();
     await A.importTracker(csv([row(ONE, '100,000', '', '', ['50,000', '2026-10-31'], ['50,000', '2026-11-30'])]), Y);
@@ -164,13 +187,13 @@ describe('what is already here', () => {
     for (const e of [A, B]) expect([lines(e, d).length, receivables(e.sales, [e.sales.deals[d.id]], TODAY).receivable]).toEqual([2, 100000]);
     expect(logs(B, d).join()).toContain('ตั้งแผนชำระ');
   });
-  it('and what its file says came in, as long as the job says the same or nothing', async () => {
+  const paid = { paymentSchedule: { PAY1: { plannedAmount: '50000', dueDate: '2026-08-31', actualAmount: '50000', paidDate: '2026-08-28' }, PAY2: { plannedAmount: '50000', dueDate: '2026-11-30' } } };
+  it('and what its file says came in, where the job says the same', async () => {
     const [A] = await team();
-    const paid = { paymentSchedule: { PAY1: { plannedAmount: '50000', dueDate: '2026-08-31', actualAmount: '50000', paidDate: '2026-08-28' }, PAY2: { plannedAmount: '50000', dueDate: '2026-11-30' } } };
-    await A.importTracker(backup([without(), without({ client: TWO, actual: '50000' })]), Y, { undated: 'got' });
-    expect(await A.importTracker(backup([planned(paid), planned({ client: TWO, actual: '50000', ...paid })]), Y, { fill: true })).toMatchObject({ filled: 2 });
-    for (const c of [ONE, TWO]) expect(dealMoney(A.sales, of(A, c)[0]).actual).toBe(50000);
-    expect(stepOf(A.sales, of(A, ONE)[0].id, 'PAY1')).toEqual({ d: '2026-08-28', n: 'รับชำระแล้ว 50,000 บาท' });
+    await A.importTracker(backup([without({ actual: '50000' })]), Y, { undated: 'got' });
+    expect(await A.importTracker(backup([planned({ actual: '50000', ...paid })]), Y, { fill: true })).toMatchObject({ filled: 1 });
+    const [d] = of(A, ONE);
+    expect([dealMoney(A.sales, d).actual, stepOf(A.sales, d.id, 'PAY1')]).toEqual([50000, { d: '2026-08-28', n: 'รับชำระแล้ว 50,000 บาท' }]);
   });
   it('left alone and named: another amount received, another Forecast, a receipt attached', async () => {
     const [A] = await team();
@@ -188,6 +211,38 @@ describe('what is already here', () => {
     ]);
     expect(await A.importTracker(f(), Y, { fill: true })).toMatchObject({ filled: 0 });
     expect(Object.keys(A.sales.pays)).toEqual([]);
+  });
+  it('its money is compared to the satang, and nothing received is an amount too', async () => {
+    const [A] = await team();
+    await A.importTracker(backup([without(), without({ client: TWO }), without({ client: THREE, actual: '50000' })]), Y, { undated: 'got' });
+    const short = { paymentSchedule: { PAY1: { ...paid.paymentSchedule.PAY1, actualAmount: '49999.99' }, PAY2: paid.paymentSchedule.PAY2 } };
+    const v = await view(A, backup([planned(paid), planned({ client: TWO, forecast: '100000.01' }), planned({ client: THREE, ...short })]), { fill: true });
+    expect([v.fill, v.look.map((x) => x.text.join())]).toEqual([{ jobs: 0, lines: 0 }, [
+      'มีงานนี้อยู่แล้ว ไม่ได้เติมงวด เพราะในระบบรับแล้ว 0 ไม่ตรงกับไฟล์ 50,000',
+      'มีงานนี้อยู่แล้ว ไม่ได้เติมงวด เพราะ FORECAST ในระบบ 100,000 ไม่ตรงกับไฟล์ 100,000.01',
+      'มีงานนี้อยู่แล้ว ไม่ได้เติมงวด เพราะในระบบรับแล้ว 50,000 ไม่ตรงกับไฟล์ 49,999.99',
+    ]]);
+  });
+  it('what to look at in a row that fills one is said before, and its own words go to that job\'s history, once', async () => {
+    const [A] = await team();
+    const text = 'ACTUAL 40,000 ไม่มีวันที่รับ จึงยังไม่นับเป็นเงินที่รับแล้ว เก็บตัวเลขเดิมไว้ในประวัติของงาน', kept = (c: string) => logs(A, of(A, c)[0]).filter((l) => l.includes('Actual เดิม "40,000"')).length;
+    await A.importTracker(backup([without(), without({ client: TWO, actual: '40,000' })]), Y, { undated: 'wait' });
+    expect([kept(ONE), kept(TWO)]).toEqual([0, 1]);
+    const f = () => backup([planned({ actual: '40,000' }), planned({ client: TWO, actual: '40,000' })]);
+    expect((await view(A, f(), { fill: true })).look.map((x) => [x.client, x.text])).toEqual([[ONE, [text]], [TWO, [text]]]);
+    expect((await view(A, f())).look).toEqual([]);
+    expect(await A.importTracker(f(), Y, { fill: true })).toMatchObject({ filled: 2 });
+    expect([kept(ONE), kept(TWO)]).toEqual([1, 1]);
+  });
+  it('a job the team deleted since is not one that is here: told apart before, after, and in the history', async () => {
+    const [A] = await team();
+    await A.importTracker(backup([without(), without({ client: TWO }), without({ client: THREE })]), Y);
+    A.deleteDeal(of(A, TWO)[0].id);
+    const f = () => backup([planned(), planned({ client: TWO }), planned({ client: THREE, forecast: '90000' })]);
+    expect(await view(A, f(), { fill: true })).toMatchObject({ add: 0, here: 2, gone: 1, fill: { jobs: 1, lines: 2 } });
+    expect(await A.importTracker(f(), Y, { fill: true })).toMatchObject({ deals: 0, skipped: 3, gone: 1, filled: 1 });
+    const L = Object.values(A.sales.log).filter((l) => l.action === 'นำเข้างานจากไฟล์').map((l) => l.detail).pop()!;
+    expect(L.replace(/ · /g, ' | ')).toBe('ปี 2569 | เพิ่ม 0 ราย | ข้าม 1 รายที่มีอยู่แล้ว | ข้าม 1 รายที่ทีมเคยลบ | เติมงวดให้รายที่มีอยู่แล้ว 1 ราย');
   });
   it('a job added by hand is never filled, and a job of a joint quotation neither', async () => {
     const [A] = await team();
@@ -219,28 +274,84 @@ describe('undo, two people, rights', () => {
     const [A, B] = await team();
     const r = await A.importTracker(F(), Y);
     await settle(A, B);
-    expect(A.undoImport(r.batch)).toBe(1);
+    expect(A.undoImport(r.batch)).toEqual({ deals: 1, filled: 0, kept: 0 });
     await settle(A, B);
     for (const e of [A, B]) expect([of(e, ONE).length, Object.keys(e.sales.pays).length]).toEqual([0, 0]);
     expect(await A.importTracker(F(), Y)).toMatchObject({ deals: 1, plans: 1 });
     await settle(A, B);
     expect(lines(B, of(B, ONE)[0]).length).toBe(2);
   });
-  it('and takes back the installments it filled in, but not one changed since', async () => {
+  /** A job of 100,000 with 60,000 received, its installments in the file or not; `n`: what its PAY1 says. */
+  const job = (client: string, plan: boolean, n = '') => ({
+    client, forecast: '100000', actual: '60000', progress: { PAY1: { d: n ? '' : '2026-08-28', n } },
+    ...(plan ? { paymentSchedule: { PAY1: { plannedAmount: '60000', dueDate: '2026-08-31', actualAmount: '60000', paidDate: '2026-08-28' }, PAY2: { plannedAmount: '40000', dueDate: '2026-10-31' } } } : {}),
+  });
+  it('and takes back the installments it filled in, but not one changed since: it says how many of each', async () => {
     const [A, B] = await team();
-    const job = (client: string, plan: boolean) => ({ client, forecast: '100000', actual: '', ...(plan ? { paymentSchedule: { PAY1: { plannedAmount: '60000', dueDate: '2026-08-31', actualAmount: '60000', paidDate: '2026-08-28' }, PAY2: { plannedAmount: '40000', dueDate: '2026-10-31' } } } : {}) });
     await A.importTracker(backup([job(ONE, false), job(TWO, false)]), Y);
     const r = await A.importTracker(backup([job(ONE, true), job(TWO, true)]), Y, { fill: true });
     expect(r).toMatchObject({ deals: 0, filled: 2 });
     const [one] = of(A, ONE), [two] = of(A, TWO);
+    expect(stepOf(A.sales, one.id, 'PAY1').n).toBe('รับชำระแล้ว 60,000 บาท');
     A.updatePayLine(two.id, 'PAY2', { due: '2026-12-31' });
-    expect(A.undoImport(r.batch)).toBe(0);
+    expect(A.undoImport(r.batch)).toEqual({ deals: 0, filled: 1, kept: 1 });
     await settle(A, B);
     for (const e of [A, B]) {
-      expect([lines(e, one), stepOf(e.sales, one.id, 'PAY1').n]).toEqual([[], '']);
+      expect([lines(e, one), stepOf(e.sales, one.id, 'PAY1'), dealMoney(e.sales, one).actual]).toEqual([[], { d: '2026-08-28', n: '' }, 60000]);
       expect(lines(e, two).map((l) => l[0])).toEqual(['PAY1', 'PAY2']);
       expect(of(e, ONE).length + of(e, TWO).length).toBe(2);
     }
+  });
+  it('a step it dated is as it was: words that had no day get none', async () => {
+    const [A, B] = await team();
+    await A.importTracker(backup([job(ONE, false, 'โอนแล้ว')]), Y, { undated: 'got' });
+    const [d] = of(A, ONE);
+    expect(stepOf(A.sales, d.id, 'PAY1')).toEqual({ d: '', n: 'โอนแล้ว' });
+    const r = await A.importTracker(backup([job(ONE, true, 'โอนแล้ว')]), Y, { fill: true });
+    expect([r.filled, stepOf(A.sales, d.id, 'PAY1')]).toEqual([1, { d: '2026-08-28', n: 'โอนแล้ว' }]);
+    A.undoImport(r.batch);
+    await settle(A, B);
+    for (const e of [A, B]) expect(stepOf(e.sales, d.id, 'PAY1')).toEqual({ d: '', n: 'โอนแล้ว' });
+  });
+  it('whether a plan was changed since is told by its values: not by their order, and by any that differs', async () => {
+    const [A] = await team();
+    await A.importTracker(backup([job(ONE, false), job(TWO, false)]), Y);
+    const r = await A.importTracker(backup([job(ONE, true), job(TWO, true)]), Y, { fill: true });
+    const [one] = of(A, ONE), [two] = of(A, TWO), P = A.sales.pays, at = `${one.id}/PAY1`;
+    P[at] = Object.fromEntries(Object.entries(P[at]).reverse()) as never;
+    P[`${two.id}/PAY1`].amt = 50000;
+    expect(A.undoImport(r.batch)).toEqual({ deals: 0, filled: 1, kept: 1 });
+    expect([lines(A, one).length, lines(A, two).length]).toEqual([0, 2]);
+  });
+  it('filling in and taking back write the installments and their steps: an account needs the right to both', async () => {
+    const [A] = await team();
+    await A.importTracker(backup([job(ONE, false)]), Y);
+    const pay = { 'view.sales': 'all', 'view.money': 'all', 'set.data': 'all', 'edit.pay': 'all' } as const, both = { ...pay, 'edit.deal': 'all' } as const;
+    may(A, pay);
+    expect((await view(A, backup([job(ONE, true)]), { fill: true })).fill).toEqual({ jobs: 0, lines: 0 });
+    expect(await A.importTracker(backup([job(ONE, true)]), Y, { fill: true })).toMatchObject({ filled: 0 });
+    may(A, both);
+    const r = await A.importTracker(backup([job(ONE, true)]), Y, { fill: true });
+    expect(r.filled).toBe(1);
+    may(A, pay);
+    expect(A.undoImport(r.batch)).toEqual({ deals: 0, filled: 0, kept: 1 });
+    expect([lines(A, of(A, ONE)[0]).length, stepOf(A.sales, of(A, ONE)[0].id, 'PAY1').n]).toEqual([2, 'รับชำระแล้ว 60,000 บาท']);
+    may(A, { 'view.sales': 'all', 'edit.deal': 'all', 'edit.pay': 'all' });
+    expect(A.undoImport(r.batch)).toBeNull();
+  });
+  it('two people fill the same job from two files: one plan stands, the same for both, and is not half of each', async () => {
+    const [A, B] = await team();
+    await A.importTracker(backup([job(ONE, false)]), Y);
+    await settle(A, B);
+    const other = { ...job(ONE, true), paymentSchedule: { PAY1: { plannedAmount: '60000', dueDate: '2026-08-31', actualAmount: '60000', paidDate: '2026-08-28' }, PAY2: { plannedAmount: '40000', dueDate: '2026-12-15' } } };
+    const a = await A.importTracker(backup([job(ONE, true)]), Y, { fill: true }), b = await B.importTracker(backup([other]), Y, { fill: true });
+    expect([a.filled, b.filled]).toEqual([1, 1]);
+    await settle(A, B);
+    const [d] = of(A, ONE);
+    expect(lines(A, d)).toEqual([['PAY1', 60000, '2026-08-31', '2026-08-28', 60000], ['PAY2', 40000, '2026-10-31', '', null]]);
+    expect(lines(B, d)).toEqual(lines(A, d));
+    // B's own are not in the plan: taking back B's import leaves A's
+    expect(B.undoImport(b.batch)).toEqual({ deals: 0, filled: 0, kept: 1 });
   });
   it('two people import the same file at once: one job, one plan', async () => {
     const [A, B] = await team();
@@ -279,5 +390,19 @@ describe('what the page shows before the import', () => {
     expect(r).toMatchObject({ deals: v.add, skipped: v.here, plans: v.plans });
     const mine = A.importedBy(r.batch), cash = cashLines(A.sales, mine, TODAY), sum = (f: (l: (typeof cash)[number]) => boolean) => cash.filter(f).reduce((a, l) => a + l.amt, 0);
     expect([sum((l) => l.kind === 'got'), sum((l) => l.kind === 'owed'), sum((l) => l.status === 'late'), sum((l) => l.kind === 'owed' && !l.date)]).toEqual([v.got, v.owed, v.late, v.undated]);
+  });
+});
+
+describe('the words of a row kept in the history (keptOf)', () => {
+  const c = (o: object) => keptOf({ forecastText: '', actualText: '', ...o } as TrackerClient);
+  it('nothing typed another way: no line; several things: one line', () => {
+    expect(c({})).toEqual([]);
+    expect(c({ forecastText: '50,000-80,000', old: ['PAY1 เดิม "11,000"'] }).map((l) => l.replace(/ · /g, ' | '))).toEqual(['Forecast เดิม "50,000-80,000" | PAY1 เดิม "11,000" — ตรวจตัวเลขอีกครั้ง']);
+  });
+  it('a line of the history holds 300 characters: more goes on in further ones, none is lost', () => {
+    const long = 'ก'.repeat(700), L = c({ actualText: '9,000 บาท', old: [`PAY2 เดิม "${long}"`, 'PAY3 เดิม "รอ"'] });
+    expect(Math.max(...L.map((l) => l.length))).toBeLessThanOrEqual(300);
+    const all = L.map((l) => l.replace(' — ตรวจตัวเลขอีกครั้ง', '')).join('');
+    expect([all.split('ก').length - 1, all.includes('Actual เดิม "9,000 บาท"'), all.includes('PAY3 เดิม "รอ"')]).toEqual([700, true, true]);
   });
 });

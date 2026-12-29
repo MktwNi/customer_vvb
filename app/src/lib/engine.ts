@@ -42,7 +42,7 @@ import {
 import {
   ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countsActual, coveredStage, dealSteps, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, paidNote, payDue, payState, payStageFor, planCsv, planLines, splitAmounts, stepLabel, teamSteps,
   toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, dealStatus, emptyCfg, emptySales, fmtMoney, matchSource, newDeal, stepOf, withActIndex,
-  type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerData,
+  type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerClient, type TrackerData,
 } from './sales';
 import { cashYear, setMoneyHidden, yearChangeWords, type CashLine } from './sales';
 import { expDocId, purgeExpenses, toExpense, withoutExpenses, type DealExp, type JobExp } from './expense';
@@ -68,7 +68,7 @@ import { followIdsOf } from './follow';
 // several jobs of one company in a year, told apart by their services
 import { clashSvc, companyCount, jobCoKey, maySame, sendState, svcClean, svcText } from './jobs';
 // jobs from a file: the old Sales Tracker's, or the form
-import { fillOf, importView, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
+import { fillOf, importView, keptOf, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
 import { openTrackerFile, readTracker, type TrackerFile, type Undated } from './trackerFile';
 import { CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName } from './sales';
@@ -138,10 +138,14 @@ const cap = <T extends string | undefined>(s: T): T => (s && s.length > TEXT_MAX
 
 export interface RoundInfo { key: string; r?: Round; ideal?: string | null; lapse?: number }
 export interface UploadState { status?: 'busy' | 'error' | 'done' | 'preview'; msg?: string; head?: string; preview?: { k: string; v: string }[] }
-/** What an import of jobs did: jobs added, rows left out (here already), linked to a registry company or not for having
- *  several of that name, with an amount kept as typed in the history; `plans` jobs added with a payment plan, `filled`
- *  jobs already here that got theirs. `batch` undoes it (undoImport). */
-export interface ImportResult { deals: number; skipped: number; linked: number; ambiguous: number; inexact: number; plans: number; filled: number; years: string[]; batch: string }
+/** What an import of jobs did: jobs added, rows left out (`skipped`: the job is here, or, `gone` of them, the team deleted
+ *  it since), linked to a registry company or not for having several of that name, with an amount kept as typed in the
+ *  history; `plans` jobs added with a payment plan, `filled` jobs already here that got theirs. `batch` undoes it
+ *  (undoImport). */
+export interface ImportResult { deals: number; skipped: number; gone: number; linked: number; ambiguous: number; inexact: number; plans: number; filled: number; years: string[]; batch: string }
+/** What undoing an import did: jobs removed, and of the jobs it had only given installments, those that gave them back
+ *  (`filled`) and those that keep them (`kept`: changed since, a receipt came in, or not this account's to change). */
+export interface ImportUndone { deals: number; filled: number; kept: number }
 /** The installments an import gave a job already here, and its steps before and after (undoImport). */
 interface ImportFill { id: string; pays: JobRecords['pays']; steps: Record<string, [DealStep, DealStep]> }
 
@@ -4109,7 +4113,7 @@ export class GccEngine {
    *  the last contact is derived from it (lastContact), so a note never rewrites the deal. The payer's
    *  result recorded by hand on a joint quotation already closed is its companies' too (those without one,
    *  as at the closing: fillJoint); returns how many companies got it. */
-  setStep(id: string, stage: string, st: DealStep, quiet = false, auto = false): number {
+  setStep(id: string, stage: string, st: DealStep, quiet = false, auto = false, asIs = false): number {
     const d = this.sales.deals[id];
     if (!d) return 0;
     // the note a receipt or a document fills in is the deal's (dstep/): an account that may record money
@@ -4118,7 +4122,7 @@ export class GccEngine {
     if (auto && !this.canDeal('edit.deal', d)) return 0;
     const k = `${id}/${stage}`;
     const n = (st.n || '').slice(0, NOTE_MAX);
-    const date = st.d || (n.trim() ? todayISO() : '');
+    const date = st.d || (n.trim() && !asIs ? todayISO() : ''); // (`asIs`: a step put back as it was)
     const cur = this.sales.steps[k] || { d: '', n: '' };
     if (cur.d === date && cur.n === n) return 0;
     // a note written for a document (auto) only replaces what this browser saw there: a teammate who
@@ -5944,7 +5948,11 @@ export class GccEngine {
   }
   /** What importing these rows would do, worked out by the import's own rules; nothing is saved. */
   importView(data: TrackerData[], fill = false): ImportView {
-    return importView(this.sales, data, { fill, today: todayISO(), may: (d) => this.canDeal('edit.pay', d) });
+    return importView(this.sales, data, { fill, today: todayISO(), may: (d) => this.canDeal('edit.pay', d), mayFill: (d) => this.canFill(d) });
+  }
+  /** Giving a job that is here a file's installments, or taking them back, writes them and its PAY steps. */
+  private canFill(d: Deal) {
+    return this.canDeal('edit.pay', d) && this.canDeal('edit.deal', d);
   }
   private importTrackerData(data: TrackerData[], fill: boolean): ImportResult {
     const S = this.sales, me = this.me(), at = new Date().toISOString();
@@ -5955,7 +5963,7 @@ export class GccEngine {
       const k = norm(c.name);
       if (k && !isLocalId(c.id)) (named.get(k) || named.set(k, new Set()).get(k)!).add(this.canonical(c.id));
     });
-    let deals = 0, skipped = 0, linked = 0, ambiguous = 0, inexact = 0, plans = 0, filled = 0, linkedAny = false;
+    let deals = 0, skipped = 0, gone = 0, linked = 0, ambiguous = 0, inexact = 0, plans = 0, filled = 0, linkedAny = false;
     const listsAdded: Partial<Record<keyof SalesCfg, string[]>> = {}, fills: ImportFill[] = [];
     data.forEach((t) => {
       // lists: keep ours, add what the file has that we don't (remembered, so an undo can take them out). The
@@ -5969,16 +5977,18 @@ export class GccEngine {
         this.setSalesList(k, [...S.cfg[k], ...extra]);
         (listsAdded[k] || (listsAdded[k] = [])).push(...extra.filter((x) => S.cfg[k].includes(x)));
       });
-      let added = 0, planned = 0, more = 0;
+      let added = 0, planned = 0, more = 0, lost = 0;
       matchRows(S, t).forEach((r, i) => {
         const { c, id } = r;
         // already imported (now or before), deleted by the team since (never brought back — unless the
         // deletion was an undone import), or tracked by hand
         if (r.state !== 'new') {
           skipped++;
-          const f = fill && r.deal && this.canDeal('edit.pay', r.deal) ? fillOf(S, r, { by: me, at }) : null;
+          if (r.state === 'gone') lost++;
+          const f = fill && r.deal && this.canFill(r.deal) ? fillOf(S, r, { by: me, at }) : null;
           if (f && typeof f !== 'string') {
             fills.push(this.fillPlan(r.deal!, f));
+            if (this.keepTyped(r.deal!, c)) inexact++;
             more++;
           }
           return;
@@ -6020,33 +6030,39 @@ export class GccEngine {
         }
         // an amount like "50,000-80,000" counts as its lower end, one without a day not at all: what was typed is
         // kept in the history
-        const raw = [c.forecastText && `Forecast เดิม "${c.forecastText}"`, c.actualText && `Actual เดิม "${c.actualText}"`, ...(c.old || [])].filter(Boolean).join(SAVED_SEP);
-        if (raw) {
-          inexact++;
-          this.salesLog(d, 'จำนวนเงินจากไฟล์เดิม', raw + ' — ตรวจตัวเลขอีกครั้ง');
-        }
+        if (this.keepTyped(d, c)) inexact++;
         if (Object.keys(pays).length) planned++;
         added++;
       });
       deals += added;
       plans += planned;
       filled += more;
+      gone += lost;
+      const left = t.clients.length - added - more - lost;
       this.salesLog(
         { id: '', client: '' }, 'นำเข้างานจากไฟล์',
-        [`ปี ${t.year}`, `เพิ่ม ${added} ราย`, t.clients.length > added && `ข้าม ${t.clients.length - added} รายที่มีอยู่แล้ว`, planned && `ตั้งแผนชำระ ${planned} ราย`, more && `เติมงวดให้รายที่มีอยู่แล้ว ${more} ราย`].filter(Boolean).join(SAVED_SEP),
+        [`ปี ${t.year}`, `เพิ่ม ${added} ราย`, left && `ข้าม ${left} รายที่มีอยู่แล้ว`, lost && `ข้าม ${lost} รายที่ทีมเคยลบ`, planned && `ตั้งแผนชำระ ${planned} ราย`, more && `เติมงวดให้รายที่มีอยู่แล้ว ${more} ราย`].filter(Boolean).join(SAVED_SEP),
       );
     });
     if (linkedAny) this.persist('plinks', this.plinks);
     this.saveSales();
     this.importLists[batch] = listsAdded;
     this.importFills[batch] = fills;
-    return { deals, skipped, linked, ambiguous, inexact, plans, filled, years: data.map((x) => x.year), batch };
+    return { deals, skipped, gone, linked, ambiguous, inexact, plans, filled, years: data.map((x) => x.year), batch };
+  }
+  /** What a row says that its job does not take over goes to the job's history (keptOf), once. */
+  private keepTyped(d: Deal, c: TrackerClient): boolean {
+    const typed = keptOf(c);
+    if (!typed.length) return false;
+    const has = new Set(Object.values(this.sales.log).filter((l) => l.deal === d.id).map((l) => l.detail));
+    typed.forEach((x) => !has.has(x) && this.salesLog(d, 'จำนวนเงินจากไฟล์เดิม', x));
+    return true;
   }
   /** Give a job that has no plan a file's installments (fillOf). Create-only: what a teammate set meanwhile stands. */
   private fillPlan(d: Deal, f: Pick<JobRecords, 'pays' | 'steps'>): ImportFill {
     const S = this.sales, was: ImportFill = { id: d.id, pays: f.pays, steps: {} };
     Object.entries(f.pays).forEach(([p, l]) => {
-      S.pays[`${d.id}/${p}`] = l;
+      S.pays[`${d.id}/${p}`] = { ...l };
       this.op(keyOf.dpay(d.id, p), { ...l }, { nx: true, revive: true });
     });
     Object.entries(f.steps).forEach(([p, st]) => {
@@ -6065,14 +6081,14 @@ export class GccEngine {
     return Object.values(this.sales.deals).filter((d) => d.imp === batch);
   }
   /** Undo an import: its deals are removed for the whole team, and the installments it gave to jobs that were here
-   *  (those nobody changed since). Unlike deleting by hand, the same file can be imported again afterwards. Returns how
-   *  many deals. */
-  undoImport(batch: string) {
+   *  (those nobody changed since). Unlike deleting by hand, the same file can be imported again afterwards. Returns what
+   *  it really did; null: this account may not. */
+  undoImport(batch: string): ImportUndone | null {
     if (!this.can('set.data')) {
       this.deny();
-      return 0;
+      return null;
     }
-    const S = this.sales, ds = this.importedBy(batch), at = new Date().toISOString();
+    const S = this.sales, ds = this.importedBy(batch), at = new Date().toISOString(), did: ImportUndone = { deals: ds.length, filled: 0, kept: 0 };
     this.batchOps(() => {
       ds.forEach((d) => {
         this.deleteDealNow(d, 'ยกเลิกการนำเข้า');
@@ -6081,7 +6097,7 @@ export class GccEngine {
         S.undone[d.id] = at;
         this.op(keyOf.dundo(d.id), at);
       });
-      (this.importFills[batch] || []).forEach((x) => this.unfillPlan(x));
+      (this.importFills[batch] || []).forEach((x) => S.deals[x.id] && did[this.unfillPlan(x) ? 'filled' : 'kept']++);
       // the sections / SOURCE / Services / stages the import added, unless something uses them now
       const added = this.importLists[batch] || {};
       (Object.keys(added) as (keyof SalesCfg)[]).forEach((k) => {
@@ -6095,22 +6111,24 @@ export class GccEngine {
     delete this.importLists[batch];
     delete this.importFills[batch];
     this.saveSales();
-    return ds.length;
+    return did;
   }
-  /** Take back what fillPlan gave a job, while its plan is still exactly that and no document came in on it. */
-  private unfillPlan(x: ImportFill) {
-    const S = this.sales, d = S.deals[x.id], now = d ? planLines(S, d) || [] : [];
-    const same = now.length === Object.keys(x.pays).length && now.every((l) => JSON.stringify(l.line) === JSON.stringify(x.pays[l.stage]));
-    if (!d || !same || docsOf(S, d.id).some(countsActual) || !this.canDeal('edit.pay', d)) return;
+  /** Take back what fillPlan gave a job, while its plan is still exactly that and no document came in on it. False: the job
+   *  keeps it. */
+  private unfillPlan(x: ImportFill): boolean {
+    const S = this.sales, d = S.deals[x.id], now = planLines(S, d) || [], val = (l: PayLine | undefined) => JSON.stringify(toPay(l));
+    const same = now.length === Object.keys(x.pays).length && now.every((l) => val(l.line) === val(x.pays[l.stage]));
+    if (!same || docsOf(S, d.id).some(countsActual) || !this.canFill(d)) return false;
     Object.keys(x.pays).forEach((p) => {
       delete S.pays[`${d.id}/${p}`];
       this.op(keyOf.dpay(d.id, p));
     });
     Object.entries(x.steps).forEach(([p, [was, now]]) => {
       const st = stepOf(S, d.id, p);
-      if (st.d === now.d && st.n === now.n) this.setStep(d.id, p, was, true, true);
+      if (st.d === now.d && st.n === now.n) this.setStep(d.id, p, was, true, true, true);
     });
     this.salesLog(d, 'ลบแผนชำระ', 'ยกเลิกการนำเข้า');
+    return true;
   }
   /** CSV (opens in Excel) of a year's tracker table, like the old tracker's export. */
   exportSalesCsv(year: string, deals: Deal[]) {
