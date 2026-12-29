@@ -110,8 +110,11 @@ export function pickSays(rec: readonly StRec[]): string {
   ].filter(Boolean).join(' | ');
 }
 
-/** What a pick does to the job's Forecast (read after its amount: "81,868 บาท จะแยกไปอยู่กับ Waiting …"). */
-export function moveSays(from: CustSt, to: CustSt): string {
+/** What a pick does to the job's Forecast (read after its amount: "81,868 บาท จะแยกไปอยู่กับ Waiting …"). A joint
+ *  quotation's is its companies' (jointParts): once all of them have withdrawn it is with those, whatever is picked. */
+export function moveSays(s: SalesState, d: Deal, from: CustSt, to: CustSt): string {
+  const co = s.jqt?.[d.id] ? jointOf(s, d)?.members || [] : [];
+  if (co.length && co.every((x) => dealResult(s, x.deal) === 'NO')) return `ยังอยู่กับ ${ST_WORD.lost} เพราะทุกบริษัทถอนตัวแล้ว`;
   if (ST_APART.includes(to)) return `${from === to ? 'อยู่กับ' : 'จะแยกไปอยู่กับ'} ${ST_WORD[to]} ไม่นับใน Forecast รวม`;
   return ST_APART.includes(from) ? 'จะกลับมานับใน Forecast รวม' : 'ยังนับใน Forecast รวม';
 }

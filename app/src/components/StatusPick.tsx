@@ -198,7 +198,7 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
         <div className="fval-foot">
           <span className="pop-sum" role="status">
             <AskSays moved={moved} lack={lack}>
-              {to && fc != null && <span><b>{fmtMoney(Math.round(fc)) || '0'} บาท</b> {moveSays(from, to)}</span>}
+              {to && fc != null && <span><b>{fmtMoney(Math.round(fc)) || '0'} บาท</b> {moveSays(S, d, from, to)}</span>}
               {also && <span>{also}</span>}
             </AskSays>
           </span>

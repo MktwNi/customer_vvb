@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { STATUS_KEY, markRec } from './custStatus';
+import { CUST_STS, STATUS_KEY, markRec, type CustSt } from './custStatus';
 import { afterPick, contactSays, movedSays, moveSays, pickSays, pickWrites, remindSays, savedSays, standingOf, undoneSays, waitAsked, waitChips } from './statusPick';
-import { custStatus, emptySales, newDeal, type Deal, type SalesState } from './sales';
+import { custStatus, emptySales, newDeal, statusSums, type Deal, type SalesState } from './sales';
 
 const T = '2026-12-29';
 const deal = (id: string, p: Partial<Deal> = {}): Deal => newDeal({ id, client: 'บริษัท ' + id, year: '2569', ...p }, 'me', '2026-12-20T03:00:00.000Z');
@@ -128,12 +128,30 @@ describe('a customer somebody changes while a question about them is open', () =
   });
 });
 
-it('what a pick does to Forecast รวม', () => {
-  expect(moveSays('quoted', 'wait')).toBe('จะแยกไปอยู่กับ Waiting ไม่นับใน Forecast รวม');
-  expect(moveSays('wait', 'wait')).toBe('อยู่กับ Waiting ไม่นับใน Forecast รวม');
-  expect(moveSays('wait', 'lost')).toBe('จะแยกไปอยู่กับ ไม่ได้งาน ไม่นับใน Forecast รวม');
-  expect(moveSays('lost', 'talk')).toBe('จะกลับมานับใน Forecast รวม');
-  expect(moveSays('talk', 'quoted')).toBe('ยังนับใน Forecast รวม');
+describe('what a pick does to Forecast รวม', () => {
+  it('of a job', () => {
+    const says = (from: CustSt, to: CustSt) => moveSays(state(), deal('a'), from, to);
+    expect(says('quoted', 'wait')).toBe('จะแยกไปอยู่กับ Waiting ไม่นับใน Forecast รวม');
+    expect(says('wait', 'wait')).toBe('อยู่กับ Waiting ไม่นับใน Forecast รวม');
+    expect(says('wait', 'lost')).toBe('จะแยกไปอยู่กับ ไม่ได้งาน ไม่นับใน Forecast รวม');
+    expect(says('lost', 'talk')).toBe('จะกลับมานับใน Forecast รวม');
+    expect(says('talk', 'quoted')).toBe('ยังนับใน Forecast รวม');
+  });
+  it('of a joint quotation: the whole amount goes with the pick while a company is in it; once all have withdrawn it stays with ไม่ได้งาน, as the sums have it', () => {
+    const quotation = (...own: string[]): SalesState => ({
+      ...state(Object.fromEntries(own.map((n, i) => [`m${i}/CLOSED DEAL`, { d: '2026-12-05', n }]))),
+      deals: Object.fromEntries([deal('a', { forecast: 9000 }), ...own.map((_, i) => deal('m' + i))].map((d) => [d.id, d])),
+      jqt: { a: { title: 'ใบเสนอราคาร่วม', at: '1', by: 'me' } },
+      jqm: Object.fromEntries(own.map((_, i) => [`a/m${i}`, { share: null, pct: null, at: '' + i, by: 'me' }])),
+    });
+    const go = (S: SalesState, to: CustSt) => {
+      const { from, rec } = pickWrites(S, S.deals.a, to, T, { day: '2027-01-04', why: '' }), x = afterPick(S, 'a', rec), at = statusSums(x, Object.values(x.deals), T);
+      return { says: moveSays(S, S.deals.a, from, to), at: CUST_STS.filter((k) => at[k].fc).map((k) => `${k} ${at[k].fc}`).join() };
+    };
+    expect(go(quotation('NO', ''), 'wait')).toEqual({ says: 'จะแยกไปอยู่กับ Waiting ไม่นับใน Forecast รวม', at: 'wait 9000' });
+    expect(go(quotation('NO', ''), 'talk')).toEqual({ says: 'ยังนับใน Forecast รวม', at: 'talk 9000' });
+    for (const to of ['talk', 'quoted', 'won', 'wait'] as const) expect(go(quotation('NO', 'NO'), to)).toEqual({ says: 'ยังอยู่กับ ไม่ได้งาน เพราะทุกบริษัทถอนตัวแล้ว', at: 'lost 9000' });
+  });
 });
 
 it('the days offered fall on working days, each once', () => {

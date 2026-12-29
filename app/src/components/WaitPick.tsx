@@ -64,7 +64,7 @@ function NextPick({ ask, onClose }: { ask: WaitAsk; onClose: () => void }) {
       label={done ? `ติดต่อ ${name} แล้ว` : `วันติดต่อใหม่ของ ${name}`}
       say={(
         <>
-          {to !== 'wait' && fc != null && <span><b>{fmtMoney(Math.round(fc)) || '0'} บาท</b> {moveSays(from, to)}</span>}
+          {to !== 'wait' && fc != null && <span><b>{fmtMoney(Math.round(fc)) || '0'} บาท</b> {moveSays(S, d, from, to)}</span>}
           {also && <span>{also}</span>}
         </>
       )}
