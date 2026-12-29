@@ -4407,8 +4407,12 @@ export class GccEngine {
         this.saveSales();
         n++;
       }
+      // (or alone, where what came after it was so already)
       const act = u.act && S.acts?.[`${u.act.deal}/${u.act.id}`];
-      if (act && n && this.canDelAct(act)) this.delAct(act.deal, act.id);
+      if (act && (n || !(u.st.length + u.kept.length)) && this.canDelAct(act)) {
+        this.delAct(act.deal, act.id);
+        n = n || 1;
+      }
       return n;
     });
   }

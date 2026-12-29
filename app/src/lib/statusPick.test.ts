@@ -182,5 +182,8 @@ describe('what is said in the tab Waiting', () => {
     expect(undoneSays(u(1), 0, 'ก')).toBe('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ');
     // (an account that may not delete a contact keeps the one it has just noted)
     expect(undoneSays(u(1), 1, 'ก', true)).toBe('เลิกทำแล้ว | ก กลับเป็นแบบเดิม | บันทึกการติดต่อยังอยู่ เพราะบัญชีนี้ลบบันทึกไม่ได้');
+    // (nothing but the contact was saved: there is nothing else to take back)
+    expect(undoneSays(u(0), 0, 'ก', true)).toBe('เลิกทำไม่ได้ เพราะบัญชีนี้ลบบันทึกการติดต่อไม่ได้');
+    expect(undoneSays(u(1), 0, 'ก', true)).toBe('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ');
   });
 });

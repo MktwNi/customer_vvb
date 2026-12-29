@@ -31,6 +31,7 @@ import { PlanYears, YearChip } from './PlanYears';
 // joint quotations (package quotes, item 7): the header's own panel, a member's line and stages
 import { jointHeadOf, jointOf, jointRole } from '../lib/sales';
 import { AGAIN_DAY, AGAIN_WORD, CYCLE_LABEL, CYCLE_YEAR_BLOCK, isCycleJob, keptLine, recontactErr, recontactOf } from '../lib/recontact';
+import { remindSays } from '../lib/statusPick';
 import { isJointNote, jointNo, strayDocs } from '../lib/joint';
 import { JointPanel, MemberBanner, MemberStage, MemberStrip } from './JointQt';
 // สัดส่วนรายได้ (package dash, items 8 and 9b)
@@ -592,6 +593,12 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
   const stray = strayDocs(S, d);
   const m = dealMoney(S, d);
   const late = overdueDays(S, d, today) != null;
+  // (the day to be reminded of a closed job's next one is saved as it is chosen: it says so, with its way back)
+  const again = (day: string) => {
+    const u = e.setAgain(d.id, day);
+    if (u) acts.say(remindSays(jobName(d), day, today, false), { ms: 9000, acts: [{ label: 'เลิกทำ', act: 'waitUndo', wait: u }] });
+    else acts.unsaved();
+  };
   const [pick, setPick] = useState('');
   // the stored stage being recorded: the one chosen with "แก้ไข" (a step's own, or an older stage's record read
   // into it), else the next step. Once the user is in its fields it is held (pick): a teammate's sync that moves
@@ -786,7 +793,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             <div className={'sl-closing' + (cv.ready ? ' ready' : '')} role={asking ? 'status' : undefined}>
               <b>{asking ? (t.result === 'NO' ? 'ผลการขายเป็น NO แล้ว ปิดงานเลยไหม?' : 'รับชำระครบทุกงวดแล้ว ปิดงานเลยไหม?') : CLOSE_TITLE}</b>
               <p>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''} งานอยู่ในแท็บ “ปิดงาน”${ro ? '' : ' เปิดกลับได้ที่ปุ่มด้านบน'}` : cv.text}</p>
-              {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && (ro ? recontactOf(S, d) && <p className="t-meta">{keptLine(recontactOf(S, d))}</p> : (recontactOf(S, d) || t.result === 'YES') && <KeptDate d={d} onSave={(v) => e.updateDeal(d.id, { recontact: v })} />)}
+              {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && (ro ? recontactOf(S, d) && <p className="t-meta">{keptLine(recontactOf(S, d))}</p> : (recontactOf(S, d) || t.result === 'YES') && <KeptDate d={d} onSave={again} />)}
               {/* the reason the เปิดรอบใหม่ button above is off for this account, in words (aria-describedby) */}
               {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && ro && <p id="dp-cycle-why" className="t-meta">บัญชีนี้แก้งานนี้ไม่ได้ จึงเปิดรอบใหม่ไม่ได้</p>}
               {cv.ready && !ro && d.jobStatus === 'open' && (

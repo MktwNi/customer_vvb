@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useApp, useEngineVersion, type ToastAct } from '../state';
 import { fmtN, todayISO } from '../lib/format';
-import { closeReady, dealResult, hasPlan, jointOf, jointRole, planOf, type Deal } from '../lib/sales';
+import { closeReady, custStatus, dealResult, hasPlan, jointOf, jointRole, planOf, type Deal } from '../lib/sales';
 import { jointCloseOf, jointLine } from '../lib/joint';
 import { closePrompt, jobName } from '../lib/salesUi';
 import { errText } from '../lib/teamSync';
@@ -9,13 +9,13 @@ import { docById, qtSentView } from '../lib/notify';
 import { refollowIds, refollowWord, undoSentNote } from '../lib/bulk';
 import { planDayLink } from '../lib/planCal';
 import { recvUndoText, undoReceive } from '../lib/attachPlan';
-import { keptLine } from '../lib/recontact';
+import { keptLine, recontactOf } from '../lib/recontact';
 import { CloseJob } from './CloseJob';
 import { CycleDialog } from './CycleDialog';
 import { WonDialog } from './WonDocs';
 import { missingN } from '../lib/wonDocs';
 import { ST_WORD } from '../lib/custStatus';
-import { undoneSays } from '../lib/statusPick';
+import { movedSays, standingOf, undoneSays, type Standing } from '../lib/statusPick';
 import { waitLink } from '../lib/waitList';
 
 /**
@@ -29,6 +29,15 @@ export function useSalesActs() {
   const say = (text: string, o: { acts?: ToastAct[]; ms?: number } = {}) => set((s) => ({ slToast: { text, acts: o.acts, ms: o.ms ?? 4000, n: (s.slToast?.n || 0) + 1 } }));
   /** One more button on the message that is up (none up: nothing). */
   const more = (a: ToastAct) => set((s) => (s.slToast ? { slToast: { ...s.slToast, acts: [...(s.slToast.acts || []), a] } } : {}));
+  /** Is the customer not as they stood when saving was pressed (`at`)? Accounting's question may come between the two, and
+   *  the team works on meanwhile: then it says so, and nothing is to be written. */
+  const moved = (id: string, at: Standing) => {
+    const today = todayISO(), says = movedSays(at, standingOf(e.sales, id, today), today);
+    if (says) say(`ยังไม่ได้บันทึก | ${says}`, { ms: 9000 });
+    return !!says;
+  };
+  /** Nothing was saved (a right taken away since the question was opened): it says so, never nothing. */
+  const unsaved = () => say(e.teamNote || 'ยังไม่ได้บันทึก ลองใหม่อีกครั้ง', { ms: 6000 });
   /** "รับชำระครบทุกงวดแล้ว ปิดงาน X เลยไหม?" with ปิดงาน / ไว้ก่อน; the deal's panel asks in its closing card too.
    *  A joint quotation is named by its payer and its quotation, with its companies: they close as one (its ปิดงาน
    *  opens the joint dialog), as the message after closing says. */
@@ -46,8 +55,9 @@ export function useSalesActs() {
     else if (done) say(done);
   };
   /** The result was just saved: NO (or a won deal with nothing left to receive) asks to close; a win
-   *  without a plan offers to set one up; a win with a plan says its due dates now count from today. */
-  const afterResult = (d: Deal, wasReady: boolean) => {
+   *  without a plan offers to set one up; a win with a plan says its due dates now count from today. `keep`: the message
+   *  that is up has a way back ("เลิกทำ"), so it stays under the dialog of missing papers, for when that is closed. */
+  const afterResult = (d: Deal, wasReady: boolean, keep = false) => {
     const today = todayISO(), r = dealResult(e.sales, d);
     // a company in a joint quotation has no plan of its own (the payer pays the whole quotation), and closes
     // with the whole quotation: never on its own, so it is not asked about
@@ -55,7 +65,7 @@ export function useSalesActs() {
     if (!wasReady && d.jobStatus === 'open' && closeReady(e.sales, d, today)) return prompt(d, 'result');
     if (r !== 'YES') return;
     // a win that lacks a document (lib/wonDocs.ts): what is missing, and an appointment to collect it
-    if (missingN(e.wonDocsOf(d))) return set({ wonDlg: d.id, slToast: null });
+    if (missingN(e.wonDocsOf(d))) return set(keep ? { wonDlg: d.id } : { wonDlg: d.id, slToast: null });
     if (!hasPlan(e.sales, d.id)) {
       if (!e.canDeal('edit.pay', d)) return;
       say('ได้งานแล้ว ตั้งแผนชำระเลยไหม? (ผลการขายยังไม่ใช่การปิดงาน)', { ms: 0, acts: [{ label: 'ตั้งแผนชำระ', act: 'plan', deal: d.id, primary: true }, { label: 'ไว้ก่อน', act: 'dismiss' }] });
@@ -70,12 +80,15 @@ export function useSalesActs() {
     if (hid) return set({ jqDlg: { k: 'close', hid }, slPrompt: null, slToast: null });
     set({ slConfirm: id, slPrompt: null, slToast: null });
   };
-  /** Move the job to the ปิดงาน tab; `keep`: the day to be reminded of its next one ('' none). */
+  /** Move the job to the ปิดงาน tab; `keep`: the day to be reminded of its next one ('' none). Nothing is written over what
+   *  somebody has done with it while the question was open. */
   const closeNow = (id: string, keep = '') => {
-    const d = e.sales.deals[id];
-    if (!d) return;
-    e.updateDeal(id, keep ? { jobStatus: 'closed', recontact: keep } : { jobStatus: 'closed' });
-    if (e.sales.deals[id]?.jobStatus !== 'closed') return; // refused (an account that can only read)
+    const d = e.sales.deals[id], was = d?.jobStatus;
+    if (was === 'open' && e.canDeal('edit.deal', d)) e.updateDeal(id, keep ? { jobStatus: 'closed', recontact: keep } : { jobStatus: 'closed' });
+    if (was !== 'open' || e.sales.deals[id].jobStatus !== 'closed') {
+      set({ slConfirm: null, slPrompt: null });
+      return say(!d ? 'งานนี้ถูกลบไปแล้ว' : was !== 'open' ? `${jobName(d)} ถูกปิดไปแล้ว` : e.teamNote || 'บัญชีนี้แก้งานนี้ไม่ได้ จึงปิดไม่ได้', { ms: 6000 });
+    }
     set((s) => {
       const open = { ...s.slOpen };
       delete open[id];
@@ -83,11 +96,11 @@ export function useSalesActs() {
         slOpen: open, slPrompt: null, slConfirm: null,
         deal: s.deal === id ? null : s.deal,
         slEdit: s.slEdit?.id === id ? null : s.slEdit,
-        slToast: { text: `ย้าย ${jobName(d)} ไปแท็บปิดงานแล้ว` + (keep ? ` | ${keptLine(keep)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'undo', deal: id }] },
+        slToast: { text: `ย้าย ${jobName(d)} ไปแท็บปิดงานแล้ว` + (keep ? ` | ${keptLine(keep)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'undo', deal: id, day: keep }] },
       };
     });
   };
-  return { say, more, prompt, after, afterResult, close, closeNow };
+  return { say, more, moved, unsaved, prompt, after, afterResult, close, closeNow };
 }
 
 /**
@@ -114,12 +127,14 @@ export function SalesMessages() {
   // a message goes after its time unless the pointer or the keyboard is on it (then when it leaves). Asked
   // of the message itself at each tick: a flag set on mouseenter / focus would stay set when the message is
   // removed under the pointer (its link clicked: ดูบริษัทที่ติดตาม, ดูตารางปี …), and hold every later one.
+  // (its time begins once the dialog of missing papers over it is closed: afterResult)
+  const under = !!ui.wonDlg;
   useEffect(() => {
-    if (!t || !t.ms) return;
+    if (!t || !t.ms || under) return;
     const n = t.n;
     const h = setInterval(() => !box.current?.matches(':hover, :focus-within') && set((s) => (s.slToast?.n === n ? { slToast: null } : {})), t.ms);
     return () => clearInterval(h);
-  }, [t?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [t?.n, under]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = (a: ToastAct) => {
     if (a.act === 'close' && a.deal) return acts.close(a.deal);
     if (a.act === 'closedTab') return go('sales', { slView: 'closed', slToast: null });
@@ -182,18 +197,22 @@ export function SalesMessages() {
     if (a.act === 'stUndo' && a.st) {
       const u = a.st, d = e.sales.deals[u.id], ok = e.undoCustStatus(u);
       set({ slPrompt: null });
-      return acts.say(ok ? `เลิกทำแล้ว | ${d ? jobName(d) : ''} ${u.from === u.to ? 'กลับเป็นแบบเดิม' : 'กลับเป็น ' + ST_WORD[u.from]}` : 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ', { ms: ok ? 4000 : 6000 });
+      // (as it reads now: a contact noted since has them talked to, whatever they were before)
+      return acts.say(ok ? `เลิกทำแล้ว | ${jobName(d)} ${u.from === u.to ? 'กลับเป็นแบบเดิม' : 'กลับเป็น ' + ST_WORD[custStatus(e.sales, d, todayISO())]}` : 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ', { ms: ok ? 4000 : 6000 });
     }
     // the same of the tab Waiting (tabs/SalesWait.tsx): a contact with what came after it, a day for one customer or several
     if (a.act === 'waitUndo' && a.wait) {
-      const u = a.wait, d = e.sales.deals[(u.st[0] || u.kept[0])?.id || u.act?.deal || ''], n = e.undoWait(u);
+      const u = a.wait, d = e.sales.deals[(u.st[0] || u.kept[0])?.id || u.act?.deal || ''], act = u.act && e.sales.acts?.[`${u.act.deal}/${u.act.id}`];
+      const noted = !!act && !e.canDelAct(act), n = e.undoWait(u);
       set({ slPrompt: null });
-      return acts.say(undoneSays(u, n, d ? jobName(d) : ''), { ms: n ? 4000 : 6000 });
+      return acts.say(undoneSays(u, n, d ? jobName(d) : '', noted), { ms: n && !noted ? 4000 : 6000 });
     }
+    // a job closed just now (closeNow): open again, unless somebody has opened it since, or set another day to be reminded on
     if (a.act === 'undo' && a.deal) {
-      e.updateDeal(a.deal, { jobStatus: 'open' });
       const d = e.sales.deals[a.deal];
-      return acts.say(d ? `เปิดงาน ${jobName(d)} อีกครั้งแล้ว` : 'เปิดงานอีกครั้งแล้ว', { ms: 3000 });
+      if (!d || d.jobStatus !== 'closed' || recontactOf(e.sales, d) !== (a.day || '')) return acts.say('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ', { ms: 6000 });
+      if (e.canDeal('edit.deal', d)) e.updateDeal(a.deal, { jobStatus: 'open' });
+      return e.sales.deals[a.deal].jobStatus === 'open' ? acts.say(`เปิดงาน ${jobName(d)} อีกครั้งแล้ว`, { ms: 3000 }) : acts.unsaved();
     }
     set({ slToast: null, slPrompt: null });
   };

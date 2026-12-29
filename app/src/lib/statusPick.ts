@@ -138,8 +138,8 @@ export function remindSays(name: string, day: string, today: string, met: boolea
 /** What is said once it is taken back (engine undoWait): `n` of them went back as they were; `noted`: the contact saved with
  *  it stays, as the account may not delete one. */
 export function undoneSays(u: WaitUndo, n: number, name: string, noted = false): string {
-  const all = Math.max(1, u.st.length + u.kept.length);
-  if (!n) return 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ';
+  const rest = u.st.length + u.kept.length, all = Math.max(1, rest);
+  if (!n) return noted && !rest ? 'เลิกทำไม่ได้ เพราะบัญชีนี้ลบบันทึกการติดต่อไม่ได้' : 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ';
   if (n < all) return `เลิกทำแล้ว ${fmtN(n)} ราย | อีก ${fmtN(all - n)} รายมีการแก้หลังจากนั้น จึงไม่ได้ย้อนกลับ`;
   return `เลิกทำแล้ว | ${all > 1 ? 'ทุกราย' : name + ' '}กลับเป็นแบบเดิม${noted ? ' | บันทึกการติดต่อยังอยู่ เพราะบัญชีนี้ลบบันทึกไม่ได้' : ''}`;
 }

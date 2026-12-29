@@ -168,6 +168,26 @@ describe('"เลิกทำ" of a contact', () => {
   });
 });
 
+describe('"เลิกทำ" of a contact alone: what came after it was so already (somebody had just saved the same)', () => {
+  const own = (e: GccEngine) => {
+    e.teamCfg = { url: 'https://script.google.com/macros/s/AKfycbyFake/exec', key: '', seq: 0, mode: 'accounts', u: 'mali' };
+    e.session = { url: e.teamCfg.url, u: 'mali', name: 'มาลี', role: 'own', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'own', caps: { 'view.sales': 'all', 'view.money': 'all', 'edit.deal': 'all' } as CapSet } as Session;
+  };
+  it('takes the contact away, and nothing else', () => {
+    const e = mk(), a = waiting(e, 'ก', '2027-01-15', 'รองบประมาณ'), k = kept(e, 'ข', '2027-12-01');
+    const u = e.contacted(a, { type: 'call', note: '' }, { to: 'wait', day: '2027-01-15', why: 'รองบประมาณ' })!, w = e.contacted(k, { type: 'call', note: '' }, { again: '2027-12-01' })!;
+    expect([acts(e, a).length, acts(e, k).length]).toEqual([1, 1]);
+    expect([e.undoWait(u), e.undoWait(w)]).toEqual([1, 1]);
+    expect([acts(e, a), acts(e, k), day(e, a), again(e, k)]).toEqual([[], [], { day: '2027-01-15', why: 'รองบประมาณ', state: 'ahead' }, '2027-12-01']);
+  });
+  it('is not done where the account may not delete one', () => {
+    const e = mk(), a = waiting(e, 'ก', '2027-01-15');
+    own(e);
+    const u = e.contacted(a, { type: 'call', note: '' }, { to: 'wait', day: '2027-01-15' })!;
+    expect([e.undoWait(u), acts(e, a).length, e.teamNote || '']).toEqual([0, 1, '']);
+  });
+});
+
 describe('a reminder that is changed or let go of without a contact', () => {
   it('another day, or none, and back', () => {
     const e = mk(), a = kept(e, 'ก', '2027-03-01');
