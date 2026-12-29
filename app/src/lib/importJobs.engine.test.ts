@@ -266,6 +266,40 @@ describe('what is already here', () => {
     expect(await A.importTracker(backup([without({ client: raw }), without({ client: 'บริษัท ตัวอย่างสี่ จำกัด', forecast: '70000' })]), Y)).toMatchObject({ deals: 1, skipped: 1 });
     expect(Object.values(A.sales.deals).filter((d) => d.forecast === 70000).map((d) => d.client)).toEqual(['บริษัท ตัวอย่างสี่ จำกัด']);
   });
+  it('a หมวด taken off the list since stays off: the same file again, or a newer one, adds only those of its new rows', async () => {
+    const [A, B] = await team();
+    const was = [...A.sales.cfg.sections], under = (client: string, sec: string) => [...row(client, '100,000', '', ''), sec];
+    const file = (...more: string[][]) => csv([under(ONE, 'รายชื่อเก่า'), under(TWO, 'รายชื่อเก่า'), ...more], [...HEAD, 'หมวด']);
+    await A.importTracker(file(), Y);
+    expect(A.sales.cfg.sections).toEqual([...was, 'รายชื่อเก่า']);
+    [ONE, TWO].forEach((c) => A.moveDeal(of(A, c)[0].id, 'อื่นๆ', null));
+    A.setSalesList('sections', was);
+    expect(await A.importTracker(file(), Y)).toMatchObject({ deals: 0, skipped: 2 });
+    await settle(A, B);
+    for (const e of [A, B]) expect(e.sales.cfg.sections).toEqual(was);
+    expect(await A.importTracker(file(under(THREE, 'งานสัมมนา')), Y)).toMatchObject({ deals: 1, skipped: 2 });
+    await settle(A, B);
+    for (const e of [A, B]) expect(e.sales.cfg.sections).toEqual([...was, 'งานสัมมนา']);
+  });
+  it('the old tracker\'s own lists come in whole with its first rows; after that only what a new row uses', async () => {
+    const [A] = await team();
+    const keys = ['sections', 'sources', 'services', 'stages'] as const, was = keys.map((k) => [...A.sales.cfg[k]]);
+    const added = () => keys.map((k, i) => A.sales.cfg[k].filter((x) => !was[i].includes(x)));
+    const one = { type: 'client', client: ONE, service: ['CFO'] };
+    const file = (...rows: object[]) =>
+      Object.assign(new Blob([JSON.stringify({ sources: ['สื่อหนึ่ง', 'สื่อสอง'], services: ['บริการหนึ่ง', 'บริการสอง'], progress: ['DEMO', 'VISIT'], rows: [{ type: 'section', name: 'รายชื่อเก่า' }, one, { type: 'section', name: 'งานสัมมนา' }, ...rows] })]), { name: 'backup.json' }) as File;
+    await A.importTracker(file(), Y);
+    expect(added()).toEqual([['รายชื่อเก่า', 'งานสัมมนา'], ['สื่อหนึ่ง', 'สื่อสอง'], ['บริการหนึ่ง', 'บริการสอง'], ['DEMO', 'VISIT']]);
+    A.moveDeal(of(A, ONE)[0].id, 'อื่นๆ', null);
+    keys.forEach((k, i) => A.setSalesList(k, was[i]));
+    expect(await A.importTracker(file(), Y)).toMatchObject({ deals: 0, skipped: 1 });
+    expect(added()).toEqual([[], [], [], []]);
+    const r = await A.importTracker(file({ type: 'client', client: TWO, source: ['สื่อสอง'], service: ['บริการสอง'], progress: { VISIT: { d: '2026-09-01', n: 'ไปพบแล้ว' } } }), Y);
+    expect([r.deals, r.skipped, added()]).toEqual([1, 1, [['งานสัมมนา'], ['สื่อสอง'], ['บริการสอง'], ['VISIT']]]);
+    // and taking that import back takes them off again
+    A.undoImport(r.batch);
+    expect(added()).toEqual([[], [], [], []]);
+  });
 });
 
 describe('undo, two people, rights', () => {
