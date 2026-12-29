@@ -342,8 +342,9 @@ describe('แผนโครงการ', () => {
     const form = (wbs: string, x: P = {}) => {
       const e = team(x), p = e.projectOf(e.projects()[0]), t = p.phases.flatMap((ph) => ph.tasks).find((i) => i.wbs === wbs)!;
       const h = draw(e, <TaskEditor pid="p1" p={p} t={t} onClose={() => {}} />);
-      const n = [/type="range"[^>]*value="(\d+)"/, /type="number"[^>]*value="(\d+)"/].map((re) => re.exec(h)?.[1]);
-      expect(n[0], wbs).toBe(n[1]);
+      const n = [/type="range"[^>]*value="(\d+)"/, /type="number"[^>]*value="(\d*)"/].map((re) => re.exec(h)?.[1]);
+      // (nobody has said: the field to type in is empty, its 0 pale)
+      expect(n[1], wbs).toBe(t.prSet || t.aEnd ? n[0] : '');
       return `${n[0]}: ${words(part(h, /<small class="cs-tq-n"><span[\s\S]*?<\/small>/) || part(h, /<small class="cs-tq-n">แผนถึง[\s\S]*?<\/small>/))}`;
     };
     expect(form('2.2')).toBe('0: แผนถึงวันนี้ 45%');
@@ -371,6 +372,10 @@ describe('the pages of all projects, while nobody has said how far a project is 
     const out = (x: P) => /<small class="(csx-g-out[^"]*)">([^<]*)</.exec(page(x, 'gantt'))?.slice(1).join(': ') ?? '';
     expect([{ r: { start: '2025-10-06' } }, { r: { start: '2027-06-01' } }, {}, { r: { start: '2025-10-06', status: 'hold' as const } }].map(out)).toEqual([
       'csx-g-out late: เลยวันเสร็จตามแผน 192 วัน', 'csx-g-out r: เริ่มในอีก 154 วัน', '', 'csx-g-out: พักไว้',
+    ]);
+    // from the day after the last of these months on, and up to the day before the first of them (they are ต.ค. to มี.ค.)
+    expect(['2027-03-31', '2027-04-01', '2026-01-17', '2026-01-16'].map((start) => out({ r: { start } }))).toEqual([
+      '', 'csx-g-out r: เริ่มในอีก 93 วัน', '', 'csx-g-out late: เลยวันเสร็จตามแผน 90 วัน',
     ]);
   });
   it('ภาพรวม and โครงการ: under way, at 0%, what is past its day late', () => {

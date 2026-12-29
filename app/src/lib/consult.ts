@@ -16,7 +16,7 @@
  * กำลังทำ from the first day of its plan, or of the work on it, and เสร็จ when every task is done (derived, recToProject).
  */
 import { addDays, daysBetween } from './format';
-import { weekStart } from './dateRange';
+import { isDay, weekStart } from './dateRange';
 import { shown } from './sep';
 
 /** Who does a task: GCC's team, the client, the verifier, or TGO (อบก.). The plan can be shown for one side only. */
@@ -418,7 +418,6 @@ export function planPct(t: Pick<Task, 'start' | 'end'>, today: string): number {
 }
 export const PROJ_NAME_MAX = 120;
 export const PROJ_CLIENT_MAX = 200;
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const STATUSES: ProjStatus[] = ['going', 'open', 'hold', 'done'];
 
 /** A record read from the team (or this browser): null when it does not read as a project. */
@@ -426,7 +425,7 @@ export function toProjRec(v: unknown): ProjRec | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
   const str = (x: unknown, n = 300) => (typeof x === 'string' ? x.slice(0, n) : '');
-  if (typeof o.id !== 'string' || !o.id || typeof o.tpl !== 'string' || !TPL_ID.test(o.tpl) || !ISO.test(str(o.start)) || !Array.isArray(o.phases)) return null;
+  if (typeof o.id !== 'string' || !o.id || typeof o.tpl !== 'string' || !TPL_ID.test(o.tpl) || !isDay(o.start) || !Array.isArray(o.phases)) return null;
   const phases: Phase[] = [];
   for (const ph of o.phases as unknown[]) {
     if (!ph || typeof ph !== 'object') return null;
@@ -435,12 +434,13 @@ export function toProjRec(v: unknown): ProjRec | null {
     const tasks: Task[] = [];
     for (const t0 of p.tasks as unknown[]) {
       const t = (t0 || {}) as Record<string, unknown>;
-      if (!ISO.test(str(t.start)) || !ISO.test(str(t.end))) return null;
+      if (!isDay(t.start) || !isDay(t.end)) return null;
       const pr = typeof t.pr === 'number' && isFinite(t.pr) ? Math.min(1, Math.max(0, t.pr)) : 0;
       tasks.push({ wbs: str(t.wbs, 20), name: str(t.name), owner: str(t.owner, 80), start: str(t.start), end: str(t.end), pr, deliver: t.deliver === true });
     }
-    phases.push({ no: typeof p.no === 'number' ? p.no : phases.length + 1, name: str(p.name), short: str(p.short, 80), tasks });
+    if (tasks.length) phases.push({ no: typeof p.no === 'number' ? p.no : phases.length + 1, name: str(p.name), short: str(p.short, 80), tasks });
   }
+  if (!phases.length) return null;
   const budget = typeof o.budget === 'number' && isFinite(o.budget) && o.budget >= 0 ? o.budget : 0;
   return {
     id: o.id, name: str(o.name, PROJ_NAME_MAX), client: str(o.client, PROJ_CLIENT_MAX), gid: typeof o.gid === 'number' && isFinite(o.gid) ? o.gid : null,
@@ -466,13 +466,13 @@ export function makeProject(x: { id: string; name: string; client: string; gid: 
 export interface TaskChange { wbs: string; pr?: number | null; start?: string; end?: string; owner?: string; aStart?: string; aEnd?: string }
 /**
  * Where a task's actual bar runs on the plan (แผนคู่จริง): from the day it really began (or finished, when only that is
- * known) to the day it really finished, or to today while it is under way. Late: finished, or still going, after the
- * plan's end. Null when no actual day is known.
+ * known) to the day it really finished, or to today while it is under way; done, and nobody has said on what day, to the end
+ * of its plan. Late: finished, or still going, after the plan's end. Null when no actual day is known.
  */
 export function actualSpan(t: Task, today: string): { from: string; to: string; late: boolean } | null {
   if (!t.aStart && !t.aEnd) return null;
-  const from = t.aStart || t.aEnd!;
-  const to = t.aEnd || (today > from ? today : from);
+  const from = t.aStart || t.aEnd!, open = t.pr >= 1 && t.end < today ? t.end : today;
+  const to = t.aEnd || (open > from ? open : from);
   return { from, to, late: to > t.end };
 }
 
@@ -492,12 +492,12 @@ export function toTaskProg(v: unknown): TaskProg | null {
   if (typeof o.pr !== 'number' || !isFinite(o.pr)) return null;
   const r: TaskProg = { pr: Math.min(1, Math.max(0, Math.round(o.pr * 100) / 100)), at: typeof o.at === 'string' ? o.at.slice(0, 40) : '', by: typeof o.by === 'string' ? o.by.slice(0, 80) : '' };
   // moved: both dates, the end not before the start (else the template's stand)
-  if (typeof o.start === 'string' && typeof o.end === 'string' && ISO.test(o.start) && ISO.test(o.end) && o.end >= o.start) [r.start, r.end] = [o.start, o.end];
+  if (isDay(o.start) && isDay(o.end) && o.end >= o.start) [r.start, r.end] = [o.start, o.end];
   if (typeof o.owner === 'string' && o.owner.trim()) r.owner = o.owner.trim().slice(0, 80);
   if (typeof o.set === 'boolean') r.set = o.set;
   // actual: either day alone, the finish not before the start
-  if (typeof o.aStart === 'string' && ISO.test(o.aStart)) r.aStart = o.aStart;
-  if (typeof o.aEnd === 'string' && ISO.test(o.aEnd) && !(r.aStart && o.aEnd < r.aStart)) r.aEnd = o.aEnd;
+  if (isDay(o.aStart)) r.aStart = o.aStart;
+  if (isDay(o.aEnd) && !(r.aStart && o.aEnd < r.aStart)) r.aEnd = o.aEnd;
   return r;
 }
 
@@ -516,21 +516,18 @@ export function recToProject(r: ProjRec, prog: Record<string, TaskProg> = {}, to
     const t: Task = { ...t0, owner: p?.owner || roleOwner(r, t0.owner), ...(role ? { role } : {}) };
     if (p) {
       if (p.start && p.end) [t.start, t.end] = [p.start, p.end];
-      if (p.aStart) t.aStart = p.aStart;
-      if (p.aEnd) t.aEnd = p.aEnd;
+      // a real day is one that has come: one put for later says nothing yet
+      if (p.aStart && (!today || p.aStart <= today)) t.aStart = p.aStart;
+      if (p.aEnd && (!today || p.aEnd <= today) && !(prPut(p) && p.pr < 1)) t.aEnd = p.aEnd; // (nor was it finished then, when less than all is done)
       t.upd = { at: p.at, by: p.by };
     }
     const put = prPut(p);
-    t.pr = put ? p!.pr : t.aEnd && (!today || t.aEnd <= today) ? 1 : 0;
+    t.pr = put ? p!.pr : t.aEnd ? 1 : 0;
     if (today) [t.prPlan, t.prSet] = [planPct(t, today), put];
     return t;
   }) }));
   const ts = phases.flatMap((ph) => ph.tasks);
-  let status = r.status;
-  if (status === 'open' || status === 'going') {
-    if (ts.length && ts.every((t) => t.pr >= 1)) status = 'done';
-    else if (ts.some((t) => t.pr > 0 || (!!today && (t.start <= today || (!!t.aStart && t.aStart <= today))))) status = 'going';
-  }
+  const status: ProjStatus = r.status === 'hold' ? 'hold' : ts.length && ts.every((t) => t.pr >= 1) ? 'done' : ts.some((t) => t.pr > 0 || (!!today && (t.start <= today || !!t.aStart))) ? 'going' : 'open';
   return { id: r.id, name: shown(r.name), client: r.client, owner: r.owner, status, tpl: r.tpl, priority: r.priority || '', level: r.level || '', phases, money: { budget: r.budget, billed: 0, paid: 0, exp: 0 }, ...(r.team ? { team: r.team } : {}) };
 }
 
@@ -582,6 +579,16 @@ export function handOver(p: Project, from: string, to: string): { wbs: string; o
   const who = to.trim();
   if (!from || !who || from === who) return [];
   return p.phases.flatMap((ph) => ph.tasks).filter((t) => t.pr < 1 && t.owner === from).map((t) => ({ wbs: t.wbs, owner: who }));
+}
+
+/**
+ * When a project gets another consultant or team (แก้ไขโครงการ): setTasks' changes, for when the project itself has been changed. Its
+ * tasks follow their role's person by themselves, so a finished one is given to the one who did it; and a plan made before the
+ * team has its consultant's name on the tasks themselves: those not done go to the new one.
+ */
+export function newHands(p: Project, owner: string, team: Team): TaskChange[] {
+  const other = (k: string) => { const was = roleOwner(p, k); return was !== k && was !== roleOwner({ owner, team }, k); };
+  return [...p.phases.flatMap((ph) => ph.tasks).filter((t) => t.pr >= 1 && t.role && other(t.role)).map((t) => ({ wbs: t.wbs, owner: t.owner })), ...handOver(p, p.owner, owner)];
 }
 
 /** แผนงานรวม's window: from the first of the month `back` months before today's, `n` months; where a day falls (0 to 1). */
