@@ -3,7 +3,7 @@
    tokens; sizes on the scale but for the big sum (design.guard.test.ts SIZE_KEPT). Laid out by the room the row has: a big
    card two rows high and two by two, then the big one over two by two, then on a phone one under the other, the words left
    and the picture right. What a card draws stands behind its words, a link or a button in it above the card's own button. */
-.cfk{container:cfk/inline-size;min-width:0}
+.cfk{container:cfk/inline-size;min-width:0;print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .cfk-g{display:grid;grid-template-columns:minmax(0,1.78fr) minmax(0,1fr) minmax(0,1fr);grid-auto-rows:minmax(204px,auto);gap:var(--sp-4)}
 .cfk-c{--x:20px;position:relative;isolation:isolate;overflow:hidden;min-width:0;padding:16px var(--x) 74px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(var(--card) 45%,#F8FAFF);box-shadow:var(--sh-card)}
 .three .cfk-c:last-child{grid-column:span 2}

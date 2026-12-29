@@ -6,6 +6,7 @@ import type { RecvUndo } from './lib/attachPlan';
 import { EMPTY_FILTERS, type Filters } from './lib/search';
 import { prefs, PREF } from './lib/storage';
 import { beYear, type SalesFilter } from './lib/sales';
+import type { OwedKind } from './lib/owed';
 import { withoutDate } from './lib/salesUi';
 import { SYSTEMS_ON } from './lib/uat';
 import { CS_PAGES, EV_PAGES, sysOf, type CsPage, type EvPage, type EvTab, type SysKey } from './lib/systems';
@@ -55,8 +56,11 @@ export interface UIState {
    *  (its month or quarter; null = the whole year), the card picked (the list shows only that money), and
    *  its own filter row. This browser only, never synced. */
   slLens: 'deal' | 'cash'; slCashMode: 'm' | 'q'; slCashPick: number | null; slCashShow: '' | 'got' | 'owed' | 'late' | 'undated'; slCashF: Omit<SalesFilter, 'year'>;
-  /** The month of slYear that ค้างรับรายลูกค้า shows, by due date (lib/owed.ts dueIn): "2027-02", UNSET what has none, '' the whole year. */
+  /** What of slYear ค้างรับรายลูกค้า shows (components/OwedPanel.tsx): what is due in one month ("2027-02"), one kind of it
+   *  (lib/owed.ts OwedKind), '' all of it; and the job open in it, '' its first one (on a phone none). */
   slOwedM: string;
+  slOwedTab: OwedKind | '';
+  slOwedJob: string;
   /** The Cashflow CSV dialog is open (from its list or the ⋯ menu). */
   slCashCsv: boolean;
   /** The month check under the Cashflow chart (lib/payCheck.ts): the month open (0–11 of the shown year),
@@ -162,7 +166,7 @@ const initial = (): UIState => {
     plColor: s.plColor === 'type' ? 'type' : 'cust', plOnlyT: '', plTypes: [],
     ddF: 'pending', ddPage: 0,
     mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
-    slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slOwedM: '', slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
+    slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slOwedM: '', slOwedTab: '', slOwedJob: '', slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
     person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', updAt: '', hideRelogin: false,
     bell: false, qtCheck: null, qtSig: '', jqDlg: null, cycleDlg: null,
@@ -229,7 +233,7 @@ export function AppProvider({ engine, children }: { engine: GccEngine; children:
         // "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570")
         if (n.slYear !== s.slYear && !('slCashPick' in patch)) n.slCashPick = null;
         if (n.slYear !== s.slYear && !('slChkM' in patch)) n.slChkM = null;
-        if (n.slYear !== s.slYear && !('slOwedM' in patch)) n.slOwedM = '';
+        if (n.slYear !== s.slYear) for (const k of ['slOwedM', 'slOwedTab', 'slOwedJob'] as const) if (!(k in patch)) n[k] = '';
         return n;
       }),
     [engine],

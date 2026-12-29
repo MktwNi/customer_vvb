@@ -179,6 +179,16 @@ describe('ยังไม่กำหนดวันรับ', () => {
     expect(tips(page(tracker(long), {}, VIEW))).toEqual(['บริษัท ตัวอย่างชื่อยาวมาก จำกัด (สาขาทดสอบ) | เปิดรายละเอียด']);
     expect(tips(page(tracker({ b: B, c: C, d: D })))).toEqual(['Company C | กำหนดวันรับ', 'ดูรายการที่ยังไม่กำหนดวันรับ']);
   });
+  it('money that has come in without its day is said apart, with the way to it: the tiles are of the jobs that need a date', () => {
+    // typed as received, with no day: 2,000 of a job that still owes 7,000, and all of another one's 5,000
+    const E: Job = { p: { forecast: 9000, actual: 2000 } }, F: Job = { p: { forecast: 5000, actual: 5000 } };
+    const c = und(page(tracker({ b: B, e: E, f: F })));
+    expect(words(c)).toBe('ยังไม่กำหนดวันรับ 22,000 บาท กำหนดวันรับ 3 งาน | ไม่อยู่ในยอดปี | รับแล้วแต่ไม่มีวันที่ 7,000 8,000 Company B 7,000 Company E');
+    expect(buttons(c)).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [false]');
+    expect(buttons(und(page(tracker({ b: B, e: E, f: F }), { slCashShow: 'undated' })))).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [true]');
+    // nothing else on the card: whose it is
+    expect(words(und(page(tracker({ f: F }))))).toBe('ยังไม่กำหนดวันรับ 5,000 บาท ดูรายการ 1 งาน | ไม่อยู่ในยอดปี | รับแล้วแต่ไม่มีวันที่ 5,000 5,000 Company F');
+  });
   it('who may not set a plan is offered the list instead', () => {
     expect(buttons(und(page(tracker({ b: B }), {}, VIEW)))[0]).toBe('ดูรายการ');
     expect(buttons(und(page(tracker({ b: B }), {}, EDIT)))[0]).toBe('กำหนดวันรับ');

@@ -1,45 +1,185 @@
-/* ค้างรับรายลูกค้า under the Cashflow cards (components/OwedTable.tsx): the page's list (cashflow.css .cf-list) on columns of
-   its own. A job with several installments to come keeps its name and its three amounts in one cell beside them all. */
-.ow .cf-s b{font-weight:500;color:var(--ink)}
-.ow-none{margin:12px 0 0;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
-/* the lines of the head take the room beside the picker, which goes under them on a phone, right over the rows it picks from */
-.ow .cf-h>div:first-child{flex:1 1 340px}
-.ow .cf-t{width:fit-content}
-.ow .cf-h .ow-none{margin-top:6px}
-/* what is still to come in the other years: a line breaks between its phrases (ow-w), a figure stays with its words */
-.ow-oth{margin-bottom:0;line-height:1.7}
-.ow-oth .lnk{font-size:inherit}
-.ow-w{white-space:nowrap}
-/* the bar of the title: as dark as its words, as the titles beside it write theirs, and midway between them in its letters */
-.ow .cf-t .bits>span>i{left:5.5px;color:inherit}
-.ow .csx-more{margin-top:14px}
-/* เดือนที่ครบกำหนด with a month picked: the look of a filter in use (filters.css .fchip.on) */
-.sel-btn.ow-pick.on{background-color:var(--tint);border-color:var(--tint-line)}
-.sel-btn.ow-pick.on .sel-v{color:var(--link);font-weight:500}
-.ow .cf-h+.mc-phl{margin-top:6px}
-/* whose money it is is never cut: a long name takes two lines, its services the next (one word longer than the column breaks) */
-.ow .cf-nm-l{flex-wrap:wrap;gap:2px 8px}
-.ow .cf-nm-b,.ow .cf-nm-s{white-space:normal;overflow:visible;overflow-wrap:anywhere}
-/* (10px wider than the card's text on each side: the names stand under the title, a row's tint reaches past them) */
-.cf-list.ow-list{width:calc(100% + 20px);margin-left:-10px}
-/* (room for the small print on one line: "Forecast 9,999,999.99", "ค้างทั้งหมด 9,999,999.99") */
-.ow-list col.o-amt{width:148px}.ow-list col.o-got{width:152px}.ow-list col.o-owed{width:158px}.ow-list col.o-due{width:178px}.ow-list col.o-st{width:164px}
-.cf-list.ow-list .o-due{padding-left:34px}
-.ow-list .r{font-variant-numeric:tabular-nums}
-.ow-list .r .cf-cell{align-items:flex-end}
-/* (the small print under an amount takes a second line before any of it is cut) */
-.ow-list .cf-cell small{white-space:normal;overflow:visible}
-.cf-list.ow-list tbody{cursor:pointer}
-.cf-list.ow-list tr.cf-row>*{padding-top:9px;padding-bottom:9px}
-/* several installments to come: the job on the line of the first, the next ones closer under it, no line between them */
-.cf-list.ow-list .ow-n [rowspan]{vertical-align:top;padding-top:11px}
-.ow-list .ow-n [rowspan] .cf-cell{min-height:40px;justify-content:center}
-.cf-list.ow-list tr.ow-more>td{height:48px;padding-top:0;padding-bottom:9px}
-@media (hover:hover){.cf-list.ow-list tbody:hover>tr>*{background:var(--tint)}}
-.cf-list.ow-list tfoot>tr>*{height:52px;padding-top:7px;padding-bottom:7px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-.cf-list.ow-list tfoot th{color:var(--ink-2)}
-@media (max-width:1240px){
-  /* (less of it: "Forecast 1,000,000", "ค้างทั้งหมด 1,000,000") */
-  .ow-list col.o-amt{width:130px}.ow-list col.o-got{width:132px}.ow-list col.o-owed{width:138px}.ow-list col.o-due{width:150px}.ow-list col.o-st{width:146px}
-  .cf-list.ow-list .o-due{padding-left:24px}
+/* ---- who still owes, under the Cashflow cards (components/OwedPanel.tsx; owner, 29 Dec 2569, on a drawing of the whole page): a
+   dark panel with its tabs in a notch of the page's own colour, the jobs in a box that scrolls ("ใช้เป็นแบบ scoll bar แทนได้มั้ย"), and
+   beside them the one picked, in the blue of the big card. Laid out by the room the panel has; on a phone (the component's own
+   960px) the tabs are four tiles and a job opens under its line. Small words on the blue are white, on shades of it deep enough
+   for them (4.5:1). */
+.owp{--pan:#141B33;--dim:#A9B3D1;--late:#FFB59D;--ring:#fff;container:owp/inline-size;position:relative;min-width:0;scroll-margin-top:calc(var(--sticky-top) + 16px);border-radius:30px;background:var(--pan);color:#fff;box-shadow:0 30px 60px -36px rgb(12 18 50/.75);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+.owp :focus-visible{outline-color:var(--ring)}
+.owp :is(dl,dd,ul){margin:0;padding:0;list-style:none}
+.owp .bits>span>i{color:#66719A}
+:where(.owp button:not(.sel-btn,.lnk)){font:inherit;color:inherit;border:0;cursor:pointer}
+
+/* the head: the title and what it comes to, the tabs, the month */
+.owp-h{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:14px 16px;padding:22px 18px 16px 28px}
+.owp-tt{grid-column:1/-1;min-width:0}
+.owp h3{width:fit-content;margin:0;font-size:var(--fs-section);font-weight:500;line-height:1.4}
+.owp h3 span{white-space:nowrap}
+.owp-tt .bits{font-size:var(--fs-sec);line-height:1.6;color:var(--dim)}
+.owp-tabs{display:flex;gap:8px;margin-left:-10px}
+.owp-tab{display:flex;align-items:center;gap:10px;height:42px;padding:0 8px 0 18px;border-radius:var(--r-pill);background:rgb(255 255 255/.08);color:#DDE6FF;font-size:var(--fs-body);white-space:nowrap;transition:background-color .12s}
+.owp-tab i{display:grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:var(--r-pill);background:rgb(255 255 255/.1);font-size:var(--fs-meta);font-style:normal;font-variant-numeric:tabular-nums}
+.owp-tab[aria-pressed=true]{background:linear-gradient(110deg,#1F5BD8,#3F6FE0);color:#fff;font-weight:500}
+.owp-tab[aria-pressed=true] i{background:#fff;color:var(--link)}
+.owp-tab:disabled{cursor:default;opacity:.72}
+@media (hover:hover){.owp-tab:hover:not(:disabled,[aria-pressed=true]){background:rgb(255 255 255/.16)}}
+/* the two lists it opens: the app's own drop-down in the colours of the panel (its list is the page's) */
+.sel-btn:is(.owp-mo,.owp-oy){--card:rgb(255 255 255/.06);--field:rgb(255 255 255/.2);--tint-line:rgb(255 255 255/.34);--hv:rgb(255 255 255/.14);--ink:#fff;--ink-2:#C6CEE6;--muted:#C6CEE6;--brand:#fff}
+.sel-btn:is(.owp-mo,.owp-oy):is(:focus-visible,[aria-expanded=true]){box-shadow:0 0 0 3px rgb(255 255 255/.24)}
+.sel-btn.owp-mo{height:42px;padding:0 14px 0 18px;justify-self:end}
+.sel-btn.owp-mo .sel-v{font-weight:500}
+.sel-btn.owp-oy{--card:transparent;--field:transparent;max-width:none;height:26px;margin:-4px -7px;padding:0 7px;gap:3px;border-radius:9px;font-size:inherit}
+
+/* the notch: the tabs hang from the top edge, on the page itself */
+@container owp (min-width:1140px){
+  .owp-h{align-items:start;padding-bottom:18px}
+  .owp-tt{grid-column:auto;max-width:calc(50cqw - 312px)}
+  .owp-tabs{--ring:var(--brand);--cut:24px;position:absolute;top:-1px;left:50%;margin:0;padding:0 12px 12px;border-radius:0 0 28px 28px;background:var(--frame);transform:translateX(-50%)}
+  .owp-tabs::before,.owp-tabs::after{content:'';position:absolute;top:0;width:calc(var(--cut) + 1px);height:var(--cut)}
+  .owp-tabs::before{right:calc(100% - 1px);background:radial-gradient(circle at 0 100%,transparent calc(var(--cut) - .5px),var(--frame) var(--cut))}
+  .owp-tabs::after{left:calc(100% - 1px);background:radial-gradient(circle at 100% 100%,transparent calc(var(--cut) - .5px),var(--frame) var(--cut))}
+  .owp-tab{background:var(--card);color:var(--ink-2);box-shadow:0 1px 3px rgb(20 32 80/.12)}
+  .owp-tab i{background:var(--neutral-bg,#EEF1F9)}
+  .owp-tab:disabled{opacity:1;color:var(--muted)}
+  .owp-tab:disabled i{background:none}
+}
+@container owp (min-width:1140px){@media (hover:hover){.owp-tab:hover:not(:disabled,[aria-pressed=true]){background:var(--tint)}}}
+
+/* the list beside the job, as high as it: what does not fit is scrolled to, by a bar that is always there, and fades out where it
+   goes on (the component keeps the line picked clear of both ends: 20px over it, 36px under it) */
+.owp-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.56fr);gap:16px;padding:0 18px 18px}
+.owp-l{position:relative;min-width:0;min-height:334px}
+/* (the page hands its own scrollbar-color down, which would switch the ::-webkit-scrollbar lines off) */
+.owp-x{--up:0px;--dn:0px;position:absolute;inset:0;overflow-y:auto;scroll-padding:20px 0 36px;scrollbar-color:auto}
+.owp-x>div{display:flex;flex-direction:column;gap:8px}
+.owp-l[data-long] .owp-x>div{padding-right:11px}
+.owp-l[data-past] .owp-x{--up:20px}
+.owp-l[data-more] .owp-x{--dn:36px}
+.owp-l[data-long] .owp-x{--fade:linear-gradient(transparent,#000 var(--up) calc(100% - var(--dn)),transparent) 0 0/calc(100% - 9px) 100% no-repeat,linear-gradient(#000 0 0) 100% 0/9px 100% no-repeat;-webkit-mask:var(--fade);mask:var(--fade)}
+.owp-x::-webkit-scrollbar{width:7px}
+.owp-x::-webkit-scrollbar-track{margin:6px 0;border-radius:var(--r-pill);background:rgb(255 255 255/.09)}
+.owp-x::-webkit-scrollbar-thumb{border-radius:var(--r-pill);background:#8A92AD}
+.owp-x::-webkit-scrollbar-thumb:hover{background:#B6BDD2}
+@supports not selector(::-webkit-scrollbar){.owp-x{scrollbar-width:thin;scrollbar-color:#8A92AD rgb(255 255 255/.09)}}
+/* a touch screen shows its bar only while a finger moves it: this one says at rest too that there is more */
+.owp-bar{display:none}
+@media (hover:none){
+  .owp-x{scrollbar-width:none}
+  .owp-x::-webkit-scrollbar{display:none}
+  .owp-l[data-long] .owp-bar{position:absolute;inset:8px 0 8px auto;display:block;width:4px;border-radius:var(--r-pill);background:rgb(255 255 255/.1);overflow:hidden}
+  .owp-bar::before{content:'';position:absolute;inset:var(--at) 0 auto;height:var(--len);border-radius:inherit;background:#8A92AD}
+}
+.owp-r{display:grid;grid-template-columns:42px minmax(0,1fr) auto minmax(76px,auto);align-items:center;gap:12px;width:100%;min-height:64px;padding:9px 18px 9px 11px;border-radius:20px;background:rgb(255 255 255/.05);text-align:left;transition:background-color .12s}
+.owp-r .co-ava{--info-bg:rgb(255 255 255/.14);color:#DDE6FF}
+.owp-n{min-width:0}
+.owp-n b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:var(--fs-body);font-weight:500;line-height:1.6;overflow-wrap:anywhere}
+.owp-n small{display:block;font-size:var(--fs-meta);line-height:1.55;color:var(--dim)}
+.owp-r.late small{color:var(--late)}
+.owp-k{padding:5px 13px;border-radius:var(--r-pill);background:rgb(255 255 255/.09);font-size:var(--fs-meta);color:#C6CEE6;white-space:nowrap}
+.owp-r.late .owp-k{background:rgb(255 120 80/.17);color:var(--late)}
+.owp-a{font-size:var(--fs-card);font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@media (hover:hover){.owp-r:hover{background:rgb(255 255 255/.1)}}
+.owp-r:is([aria-selected=true],[aria-expanded=true]){background:linear-gradient(100deg,#3F6FE0,#1F5BD8)}
+.owp-r:is([aria-selected=true],[aria-expanded=true]) .co-ava{--info-bg:#fff;color:var(--link)}
+.owp-r:is([aria-selected=true],[aria-expanded=true]) :is(small,.bits i){color:#fff}
+.owp-r:is([aria-selected=true],[aria-expanded=true]) .owp-k{background:#fff;color:var(--link);font-weight:500}
+.owp-r.late:is([aria-selected=true],[aria-expanded=true]) .owp-k{color:var(--bad)}
+.owp-r:focus-visible{outline-offset:-3px;border-radius:20px}
+
+/* the job */
+.owp-d{display:flex;flex-direction:column;min-width:0;padding:20px 24px 22px;border-radius:26px;background:radial-gradient(90% 120% at 100% 0,rgb(255 255 255/.06),transparent 62%),linear-gradient(150deg,#2C62DA,#1B50C4)}
+.owp-d dt{font-size:var(--fs-sec);line-height:1.5}
+.owp-w{display:grid;grid-template-columns:minmax(min-content,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:4px 18px}
+.owp-w dd{font-weight:500;line-height:1.5;overflow-wrap:anywhere}
+.owp-w>:first-child>dd:first-of-type{font-size:var(--fs-title);line-height:1.35;overflow-wrap:break-word}
+.owp-w dd.owp-f{font-weight:400}
+.owp-w.own{display:flex;flex-wrap:wrap;gap:4px 40px}
+.owp-w.own>:first-child{flex:1 0 100%;min-width:0}
+.owp-w.long>:first-child>dd:first-of-type{font-size:var(--fs-section);line-height:1.45}
+.owp-f{margin:0;font-size:var(--fs-sec);line-height:1.55}
+.owp .owp-f .bits>span>i{color:rgb(255 255 255/.6)}
+.owp-i{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(142px,(100% - 36px)/4),1fr));gap:12px;margin:12px 0 0!important}
+.owp-i li{display:flex;flex-direction:column;align-items:flex-start;min-width:0;min-height:134px;padding:11px 16px 13px!important;border-radius:20px;background:rgb(255 255 255/.1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.13)}
+.owp-i li>span{max-width:100%;overflow:hidden;font-size:var(--fs-sec);line-height:1.5;text-overflow:ellipsis;white-space:nowrap}
+.owp-i b{max-width:100%;font-size:var(--fs-title);font-weight:500;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap}
+.owp-i b.long{font-size:var(--fs-card);line-height:2.1}
+.owp-i em{margin-top:auto;padding:3px 11px;border-radius:var(--r-pill);background:rgb(9 27 94/.3);font-size:var(--fs-meta);font-style:normal;line-height:1.5;white-space:nowrap}
+.owp-i .late em{background:#fff;color:var(--bad);font-weight:500}
+.owp-i .act{padding:0!important;background:none;box-shadow:none}
+.owp .act button{display:flex;flex:1;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:100%;padding:8px;border:1.5px dashed rgb(255 255 255/.55);border-radius:inherit;background:none;font-size:var(--fs-sec);transition:background-color .12s}
+.owp-i+.owp-f{margin-top:10px}
+.owp-p{height:8px;margin:16px 0 0;border-radius:var(--r-pill);background:rgb(255 255 255/.24);overflow:hidden}
+.owp-p i{display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,rgb(255 255 255/.5),#fff)}
+.owp-e{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:auto;padding-top:12px}
+.owp-e dl{display:flex;flex-wrap:wrap;gap:4px 40px;margin-right:auto!important}
+.owp-e dd{font-size:var(--fs-section);font-weight:500;line-height:1.5;font-variant-numeric:tabular-nums}
+.owp-file{display:grid;place-items:center;flex:none;width:44px;height:44px;border:1px solid rgb(255 255 255/.45);border-radius:50%;background:rgb(255 255 255/.08);transition:background-color .12s}
+.owp-go{flex:none;height:44px;padding:0 28px;border-radius:var(--r-pill);background:#fff;color:var(--link);font-size:var(--fs-body);font-weight:500;transition:background-color .12s}
+@media (hover:hover){.owp :is(.act button,.owp-file):hover{background:rgb(255 255 255/.16)}.owp-go:hover{background:var(--tint-2)}}
+
+/* less room: how an amount stands is said under the name; the job's name on a line of its own */
+@container owp (max-width:1139.98px){
+  .owp-w{display:flex;flex-wrap:wrap;gap:4px 40px}
+  .owp-w>:first-child{flex:1 0 100%;min-width:0}
+}
+@container owp (max-width:1039.98px){
+  .owp-k{display:none}
+  .owp-r{grid-template-columns:42px minmax(0,1fr) auto}
+}
+
+/* nothing of what was picked */
+.owp-none{margin:0;padding:0 28px 26px;font-size:var(--fs-body);line-height:1.6;color:#DDE6FF}
+.owp-none .lnk{color:#fff;--hv:rgb(255 255 255/.14)}
+
+/* under 961px: no room for the list and the job side by side */
+@media (max-width:960px){
+  .owp-h{grid-template-columns:minmax(0,1fr);gap:14px;padding:20px 14px 12px}
+  .owp-tt{padding:0 8px}
+  .owp-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0}
+  .owp-tab{flex-direction:column-reverse;justify-content:center;gap:0;height:62px;padding:0 2px;border-radius:18px;font-size:var(--fs-meta)}
+  .owp-tab i,.owp-tab[aria-pressed=true] i{height:26px;padding:0;background:none;color:inherit;font-size:var(--fs-section);font-weight:500}
+  .sel-btn.owp-mo{justify-self:stretch;height:44px}
+  .sel-btn.owp-mo .sel-v{margin-left:auto}
+  .owp-b{display:block;padding:0 14px 14px}
+  .owp-l{min-height:0}
+  /* (as high as leaves the page's two bars and a little of the page in sight) */
+  .owp-x{position:relative;inset:auto;max-height:min(540px,68vh);max-height:clamp(320px,100svh - 156px,540px);scroll-margin:calc(var(--sticky-top) + 10px) 0 10px}
+  .owp-r{padding-right:16px}
+  .owp-d{padding:14px;border-radius:22px}
+  .owp-i{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .owp-i li{min-height:0;padding:10px 10px 11px!important;border-radius:16px}
+  .owp-i li>span{font-size:var(--fs-meta)}
+  .owp-i b,.owp-i b.long{font-size:var(--fs-card);line-height:1.5}
+  .owp-i em{margin-top:8px;padding:2px 8px}
+  /* the button to its plan: in what the tiles leave of their row, or a row of its own */
+  .owp-i .act:nth-child(3n+2){grid-column:span 2}
+  .owp-i .act:nth-child(3n+1){grid-column:1/-1}
+  .owp .act:nth-child(3n+1) button{flex-direction:row;height:44px}
+  .owp-e dl{gap:4px 24px}
+  .owp-e dd{font-size:var(--fs-card)}
+  .owp-go{flex:1 1 100%}
+}
+@media (max-width:960px){@container owp (max-width:356.98px){
+  .owp-i{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .owp-i .act:nth-child(2n){grid-column:auto}
+  .owp .act:nth-child(2n) button{flex-direction:column;height:auto}
+  .owp-i .act:nth-child(2n+1){grid-column:1/-1}
+  .owp .act:nth-child(2n+1) button{flex-direction:row;height:44px}
+}}
+@media (prefers-reduced-motion:reduce){.owp button{transition:none}}
+/* the reader's own few colours: what was told apart by its ground gets a line round it */
+@media (forced-colors:active){
+  .owp,.owp :is(.owp-tab,.owp-r,.owp-d,.owp-i li,.owp-go){border:1px solid CanvasText}
+  .owp-tabs::before,.owp-tabs::after{display:none}
+  .owp :is(.owp-tab[aria-pressed=true],.owp-r[aria-selected=true],.owp-r[aria-expanded=true]){outline:2px solid Highlight;outline-offset:-3px}
+  .owp-p{border:1px solid CanvasText}
+  .owp .sel-btn svg{color:CanvasText}
+  .owp-p i,.owp-bar::before{forced-color-adjust:none;background:CanvasText}
+}
+/* on paper the whole list, and nothing to scroll */
+@media print{
+  .owp-b{display:block}
+  .owp-l{min-height:0;margin-bottom:12px}
+  .owp-l .owp-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
+  .owp-l .owp-bar{display:none}
+  .owp :is(.owp-r,.owp-d,.owp-i li){break-inside:avoid}
 }

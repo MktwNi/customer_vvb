@@ -9,13 +9,14 @@ import { rangeTh, type Range } from '../lib/dateRange';
 import { shortName, trackerFields, liveCount } from '../lib/salesUi';
 import { cashCardWords, cashRows, crossYearTag, dayTh, instWords, monthYearTh, pickHint, splitExample, type CashCsvMode, type CashLens } from '../lib/cashUi';
 import { useMedia } from '../components/Sidebar';
+import { lessMotion } from '../components/motion';
 import { Kpi } from '../components/ui';
 import { Modal } from '../components/Dialog';
 import { FilterBar, sentence, type FVal } from '../components/FilterBar';
 import { CashCards } from '../components/CashCards';
 import { CashChart, CashKey } from '../components/CashChart';
 import { MonthCheck, YearCheck, useOpenMonth } from '../components/MonthCheck';
-import { OwedTable } from '../components/OwedTable';
+import { OwedPanel } from '../components/OwedPanel';
 import { ofEveryYear, owedRows } from '../lib/owed';
 import { cashCheckRows, chkRows, pageKeep, sumRows, ymOf } from '../lib/payCheck';
 // joint quotations (package quotes, item 7): the same money as สรุปผู้บริหาร under a person filter; customers per company
@@ -85,7 +86,7 @@ const toCashF = (F: SalesFilter): UIState['slCashF'] => {
  * The Sales Tracker's Cashflow tab (cash impl-note §4): each installment in the year it is received or
  * due, whatever the deal's year. The cards at the top (they narrow the list below; components/
  * CashCards.tsx), the filter row (it narrows the deals the money comes from), who still owes (components/
- * OwedTable.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
+ * OwedPanel.tsx), the chart by month or quarter (a month opens below), the month check for accounting (the year's money a month at a
  * time, or the whole year with the undated bucket after it; components/MonthCheck.tsx), the year table
  * "สรุปรายเดือน", and the CSV.
  */
@@ -93,6 +94,8 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const { engine: e, ui, set } = useApp();
   const ver = useEngineVersion();
   const phone = useMedia('(max-width: 760px)');
+  // (the tables of the two lists under the chart need more room than it does: on a tablet they are the lines of a phone)
+  const listPhone = useMedia('(max-width: 1080px)'), yearPhone = useMedia('(max-width: 960px)');
   const me = e.me();
   const F = normSalesFilter({ year, ...ui.slCashF, money: 'cash' });
   const base = filterDeals(S, { year, money: 'cash' }, today);
@@ -112,7 +115,19 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const filterWords = fields.filter((f) => value[f.key]?.v.length).map((f) => sentence(f, value[f.key]!)).join(' | ') || 'ผู้รับผิดชอบ ทุกคน';
   const up = (p: Partial<SalesFilter>) => set({ slCashF: toCashF({ ...F, ...p }) });
   const goYear = (y: string) => set({ slYear: y, slCashShow: '' });
-  const toList = () => requestAnimationFrame(() => document.getElementById('mc-card')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+  const down = (el?: Element | null) => el?.scrollIntoView({ block: 'start', behavior: lessMotion() ? 'auto' : 'smooth' });
+  const toList = () => requestAnimationFrame(() => down(document.getElementById('mc-card')));
+  const showList = (s: UIState['slCashShow']) => (set({ slCashShow: s, slChkSide: 'in' }), s && toList());
+  /** To the jobs that need a date, in the panel of who still owes; money that came in without its day is in the list alone. */
+  const toUndated = () => {
+    if (!Y.undated.some((l) => l.kind !== 'got')) return showList('undated');
+    set({ slOwedTab: 'undated', slOwedM: '', slOwedJob: '' });
+    requestAnimationFrame(() => {
+      const t = document.getElementById('ow-t');
+      t?.focus({ preventScroll: true });
+      down(t?.closest('section'));
+    });
+  };
 
   // the month check under the chart (lib/payCheck.ts): every deal's lines (a check whose line is gone is an
   // orphan only when no deal holds it); the card and the table show the year through this page's filters,
@@ -168,7 +183,8 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
         own={own}
         checked={sumRows(rows).ok}
         show={show}
-        onShow={(s) => (set({ slCashShow: s, slChkSide: 'in' }), s && toList())}
+        onShow={showList}
+        onUndated={toUndated}
         onOut={(f) => (set({ slChkSide: 'out', slXchkF: f, slChkM: 'y', slCashShow: '' }), toList())}
         goYear={goYear}
       />
@@ -183,7 +199,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           liveCount={(k, d) => liveCount(S, F, k, d, '', today)}
         />
       </div>
-      <OwedTable S={S} rows={owes} year={year} onYear={goYear} today={today} />
+      <OwedPanel S={S} rows={owes} year={year} onYear={goYear} today={today} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
@@ -208,13 +224,13 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
       </section>
       {side === 'out' && xo ? (
         <>
-          <ExpCheck S={S} rows={xo.rows} wide={xo.wide} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={phone} side={sideSeg} />
-          <ExpYearCheck S={S} rows={xo.rows} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={phone} side={sideSeg} />
+          <ExpCheck S={S} rows={xo.rows} wide={xo.wide} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={listPhone} side={sideSeg} />
+          <ExpYearCheck S={S} rows={xo.rows} team={xo.team} inRows={rows} inTeam={team} filter={filtered ? filterWords : ''} year={year} scope={scope} today={today} phone={yearPhone} side={sideSeg} />
         </>
       ) : (
         <>
-          <MonthCheck S={S} rows={rows} wide={wide} team={team} filter={filtered ? filterWords : ''} undated={Y.undated} year={year} scope={scope} show={show} today={today} phone={phone} tags={tags} side={sideSeg} outXl={outXl} />
-          <YearCheck S={S} rows={rows} team={team} filter={filtered ? filterWords : ''} year={year} scope={show ? 'y' : scope} today={today} phone={phone} side={sideSeg} outXl={outXl} />
+          <MonthCheck S={S} rows={rows} wide={wide} team={team} filter={filtered ? filterWords : ''} undated={Y.undated} year={year} scope={scope} show={show} today={today} phone={listPhone} tags={tags} side={sideSeg} outXl={outXl} />
+          <YearCheck S={S} rows={rows} team={team} filter={filtered ? filterWords : ''} year={year} scope={show ? 'y' : scope} today={today} phone={yearPhone} side={sideSeg} outXl={outXl} />
         </>
       )}
       {ui.slCashCsv && <CashExport S={S} year={year} lines={lines} Y={Y} X={X} filterWords={filterWords} onClose={() => set({ slCashCsv: false })} />}

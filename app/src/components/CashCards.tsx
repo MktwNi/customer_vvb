@@ -74,19 +74,22 @@ function Small({ cls = '', icon, label, value, zero, aside, sub, press, children
  * ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"): one big card with the money of the year, how much of it is in, and the
  * wave of its months; beside it, received, owed, what has no date yet, and for those who see the jobs' expenses (`X`) what is
  * left after them. The sums are the page's own (sales cashKpis, expenseMoney expKpis); a small card narrows the list below to
- * its money, and what it draws is worked out in lib/cashCards.ts. `owed`: what is still to come in, of every year.
+ * its money, and what it draws is worked out in lib/cashCards.ts. `owed`: what is still to come in, of every year; `onUndated`:
+ * to the jobs that need a date.
  */
-export function CashCards({ K, Y, owed, X, year, today, own, checked, show, onShow, onOut, goYear }: {
+export function CashCards({ K, Y, owed, X, year, today, own, checked, show, onShow, onUndated, onOut, goYear }: {
   K: CashKpis; Y: CashYear; owed: CashLine[]; X: ExpKpis | null; year: string; today: string;
   /** the year has jobs of its own */
   own: boolean;
   /** received lines accounting has confirmed */
   checked: number;
-  show: Show; onShow: (s: Show) => void; onOut: (f: 'all' | 'owed') => void; goYear: (y: string) => void;
+  show: Show; onShow: (s: Show) => void; onUndated: () => void; onOut: (f: 'all' | 'owed') => void; goYear: (y: string) => void;
 }) {
   const { engine: e, set } = useApp();
   const from = Object.keys(K.from).sort(), now = nowSlot('m', year, today), total = m0(K.total);
-  const run = runningGot(Y.months, year, today), bars = dueBars(owed, year), out = owedAround(owed, year), jobs = undatedJobs(Y.undated);
+  const run = runningGot(Y.months, year, today), bars = dueBars(owed, year), out = owedAround(owed, year);
+  // whose money needs a date; what has come in without its day needs none, and is said apart (alone on the card: whose it is)
+  const need = Y.undated.filter((l) => l.kind !== 'got'), came = Y.undated.filter((l) => l.kind === 'got').reduce((a, l) => a + l.amt, 0), jobs = undatedJobs(need.length ? need : Y.undated);
   /** A press picks the money of a card, the next one lets go of it. */
   const pick = (s: Exclude<Show, ''>, word: string) => ({ on: show === s, word, go: () => onShow(show === s ? '' : s) });
   const link = (text: string, sum: number, go: () => void, on?: boolean) => <button type="button" className="lnk" aria-pressed={on} onClick={go}>{text} <b>{m0(sum)}</b></button>;
@@ -103,7 +106,6 @@ export function CashCards({ K, Y, owed, X, year, today, own, checked, show, onSh
     if (!e.can('view.sales')) return tile(cls, amt, name, full, null);
     return tile(cls, amt, name, `${full} | ${plan ? 'กำหนดวันรับ' : 'เปิดรายละเอียด'}`, () => set({ deal: line.deal.id, ...(plan ? { dpPlan: 'edit' as const } : {}) }));
   };
-  const undatedList = () => onShow('undated');
   const left = X && netOf(X.got, X.paid).pct;
   return (
     <section className={'cfk' + (X ? '' : ' three')} aria-label={`เงินของปี ${year}`}>
@@ -155,13 +157,13 @@ export function CashCards({ K, Y, owed, X, year, today, own, checked, show, onSh
         {bars.length > 0 && <Bars bars={bars} />}
       </Small>
       <Small cls={' und' + (show === 'undated' ? ' on' : '')} icon="plan" label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} zero={!K.undated}
-        aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={undatedList}>{Y.undated.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
-        sub={jobs.length ? <Bits>{`${fmtN(jobs.length)} งาน`}{'ไม่อยู่ในยอดปี'}</Bits> : own ? `งานปี ${year} มีวันรับครบแล้ว` : `ยังไม่มีงานของปี ${year}`}>
+        aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={onUndated}>{need.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
+        sub={jobs.length ? <Bits>{`${fmtN(K.undatedDeals)} งาน`}{'ไม่อยู่ในยอดปี'}{came > 0 && link('รับแล้วแต่ไม่มีวันที่', came, () => onShow(show === 'undated' ? '' : 'undated'), show === 'undated')}</Bits> : own ? `งานปี ${year} มีวันรับครบแล้ว` : `ยังไม่มีงานของปี ${year}`}>
         {jobs.length > 0 && (
           <div className="cfk-tiles">
             {jobTile(' on', jobs[0])}
             {jobs.length === 2 && jobTile('', jobs[1])}
-            {jobs.length > 2 && tile('', jobs.slice(1).reduce((a, j) => a + j.amt, 0), `อีก ${fmtN(jobs.length - 1)} งาน`, 'ดูรายการที่ยังไม่กำหนดวันรับ', undatedList)}
+            {jobs.length > 2 && tile('', jobs.slice(1).reduce((a, j) => a + j.amt, 0), `อีก ${fmtN(jobs.length - 1)} งาน`, 'ดูรายการที่ยังไม่กำหนดวันรับ', onUndated)}
           </div>
         )}
       </Small>
