@@ -4,7 +4,7 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CashKpiRow, CsvBody, type CsvPick } from './SalesCash';
+import { CashKpiRow, CsvBody, LensMoney, type CsvPick } from './SalesCash';
 import { cashLensOf } from '../lib/cashUi';
 import type { Range } from '../lib/dateRange';
 import { expLines, expYear } from '../lib/expenseMoney';
@@ -68,6 +68,16 @@ describe('the cards over the table in “เงินเข้าตามปี
     const s = tracker({ a: IN, b: LATE, c: NEXT });
     expect(cards(s, YEAR, Q4).slice(0, 2)).toEqual(['เงินเข้า | ติดต่อ ต.ค. – ธ.ค. 50,000 บาท 1 รายการ | ล่าสุด 8 ธ.ค.', 'แผนรับเงินในช่วงนี้ 28,000 บาท เลยกำหนด 20,000 ถึงกำหนดเดือนนี้ 8,000']);
     expect(cards(s, YEAR, { from: '2026-04-01', to: '2026-06-30' }).slice(0, 2)).toEqual(['เงินเข้า | ติดต่อ เม.ย. – มิ.ย. 0 บาท ยังไม่มีเงินเข้าในช่วงนี้', 'แผนรับเงินในช่วงนี้ 0 บาท ไม่มีงวดที่รอรับในช่วงนี้']);
+  });
+});
+
+describe('a job\'s money in “เงินเข้าตามปี”', () => {
+  it('a job with no installment to count says so of what is counted: the year, or the ช่วงเวลา in it', () => {
+    const s = tracker({ a: { p: { forecast: 50000 }, pays: { PAY1: { amt: 50000, due: '2026-03-08' } } } }), all = Object.values(s.deals);
+    const of = (year: string, r: Range | null) => words(renderToStaticMarkup(<LensMoney L={cashLensOf(s, all, year, r, TODAY)} d={s.deals.a} col="fc" won />));
+    expect(of(YEAR, null)).toBe('50,000 งวด 1/1');
+    expect(of('2570', null)).toBe('— ไม่มีงวดในปีนี้');
+    expect(of(YEAR, { from: '2026-10-01', to: '2026-12-31' })).toBe('— ไม่มีงวดในช่วงนี้');
   });
 });
 

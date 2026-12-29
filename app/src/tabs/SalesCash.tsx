@@ -358,7 +358,7 @@ export function LensMoney({ L, d, col, won }: { L: CashLens; d: Deal; col: 'fc' 
   const all = ls.reduce((a, l) => a + l.amt, 0), got = ls.filter((l) => l.kind === 'got').reduce((a, l) => a + l.amt, 0);
   const owed = all - got, late = ls.some((l) => l.kind === 'owed' && l.status === 'late');
   if (col === 'fc') {
-    if (!ls.length) return <span className="sl-mn"><b className="none">—</b><small>{won ? 'ไม่มีงวดในปีนี้' : 'ยังไม่ได้งาน'}</small></span>;
+    if (!ls.length) return <span className="sl-mn"><b className="none">—</b><small>{!won ? 'ยังไม่ได้งาน' : L.range ? 'ไม่มีงวดในช่วงนี้' : 'ไม่มีงวดในปีนี้'}</small></span>;
     const of = ls[0].of, ns = ls.map((l) => l.n).filter((n) => n > 0);
     return <span className="sl-mn"><b>{fmtMoney(all)}</b><small className="sl-fig">{ns.length ? `${instWords(ns)}/${of}` : 'ไม่มีแผน'}</small></span>;
   }
