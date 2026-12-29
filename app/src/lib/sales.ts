@@ -2793,7 +2793,7 @@ function progressOf(p: unknown): Record<string, DealStep> {
     if (v == null) return;
     const st = typeof v === 'string' ? { d: '', n: v } : { d: isoDate((v as DealStep).d), n: String((v as DealStep).n ?? '') };
     const n = htmlToText(st.n).slice(0, NOTE_MAX);
-    if (n || st.d) out[k.replace(/\//g, '-')] = { d: st.d, n };
+    if (n || st.d) out[k.trim().replace(/\//g, '-')] = { d: st.d, n };
   });
   return out;
 }
@@ -2832,7 +2832,7 @@ export function parseTrackerJson(obj: unknown, year: string): TrackerData {
   let cur = '';
   (o.rows as Record<string, unknown>[]).forEach((r) => {
     if (r && r.type === 'section') {
-      cur = String(r.name || '');
+      cur = String(r.name || '').trim();
       if (cur && !sections.includes(cur)) sections.push(cur);
     } else if (r && typeof r === 'object') {
       const c = kept(clientOf(r, cur, monthFirst), r.type === 'client');
@@ -2866,7 +2866,7 @@ export function parseTrackerSheet(rows: Record<string, unknown>[]): TrackerData[
         }
       } else {
         // a file with a client column is the tracker's sheet, not some other list with a phone column
-        const c = kept(clientOf(r, String(r.section || ''), monthFirst), 'client' in r);
+        const c = kept(clientOf(r, String(r.section || '').trim(), monthFirst), 'client' in r);
         if (c) clients.push(c);
       }
     });
