@@ -12,7 +12,7 @@ import {
   type Deal, type DealDoc, type JointMember, type PayLine, type SalesFilterIn, type SalesState,
 } from './sales';
 import {
-  canMergeFrom, closeSummary, closedWord, isJointNote, jointCycle, jointHead, jointLabel, jointLine, jointNote, jointRows, jointShort, memberLine, memberShares, ownJob, parseShare, payerShort, pickParts, resultsWord, rowDeals, rowFate, rowMoneyDeals, shareOf,
+  canMergeFrom, closeSummary, closedWord, isJointNote, againDay, jointCycle, jointHead, jointLabel, jointLine, jointNote, jointRows, jointShort, memberLine, memberShares, ownJob, parseShare, payerShort, pickParts, resultsWord, rowDeals, rowFate, rowMoneyDeals, shareOf,
   sharesCheck, sharesWord, strayDocs,
 } from './joint';
 // the second review's fixes
@@ -608,11 +608,32 @@ describe('a new round of a joint quotation (เปิดรอบใหม่): 
     expect(cycle(s).go).toEqual([['b1', 'n1', null], ['b2', '', null], ['b3', '', null], ['b4', '', null]]);
   });
 
+  it('its own companies are no jobs beside it: one of 2570 closed in 2569 has nothing there yet', () => {
+    const s = world();
+    ['h', 'b1', 'b2', 'b3', 'b4'].forEach((id) => (s.deals[id].year = '2570'));
+    expect(cycle(s)).toMatchObject({ go: [['b1', '', null], ['b2', '', null], ['b3', '', null], ['b4', '', null]], own: [] });
+  });
+
   it('the row an earlier try of the same round made is used again, whatever its services are now', () => {
     const s = world(), id = cycleIdOf('b1', '2570');
     s.deals.h.service = ['CFP'];
     next(s, id, { client: 'เปลี่ยนชื่อแล้ว', service: ['CFO'], from: 'b1' });
     expect(cycle(s).go[0]).toEqual(['b1', id, null]);
+  });
+});
+
+describe('the day a closed joint quotation is kept until (againDay)', () => {
+  it('is its payer\'s, for every company that stayed in it; none while it is open, nor for one that withdrew', () => {
+    const s = world({ yes: true }), days = () => ['h', 'b1', 'b2', 'b3', 'b4'].map((id) => againDay(s, s.deals[id]));
+    s.steps['b2/CLOSED DEAL'] = { d: '2026-10-08', n: 'NO' };
+    s.deals.h.recontact = '2027-10-22';
+    expect(days()).toEqual(['', '', '', '', '']);
+    ['h', 'b1', 'b2', 'b3', 'b4'].forEach((id) => (s.deals[id].jobStatus = 'closed'));
+    expect(days()).toEqual(['2027-10-22', '2027-10-22', '', '2027-10-22', '2027-10-22']);
+    // (a day of a company's own, an old one's, says nothing: the quotation has one)
+    s.deals.h.recontact = '';
+    s.deals.b1.recontact = '2027-01-01';
+    expect(days()).toEqual(['', '', '', '', '']);
   });
 });
 

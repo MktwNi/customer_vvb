@@ -14,7 +14,7 @@ import { isQtVersion, qtVersions, qtView } from './quotes';
 import { ownersShort } from './owners';
 import { shortName } from './salesUi';
 import { jobCoKey, maySame } from './jobs';
-import { cycleIdOf } from './recontact';
+import { cycleIdOf, recontactOf } from './recontact';
 
 /** A company to put in a joint quotation: an existing row (`deal`, reused), or a new row for a registry
  *  company (`gid`) or a name typed (`name`); `like` = the row of the same company whose contact details a
@@ -409,6 +409,13 @@ export function closeSummary(s: SalesState, g: JointGroup, today: string) {
   return { rows, total: m.forecast, pay, fill: f.r, worked, n: g.members.filter((x) => x.deal.jobStatus === 'open').length + (g.head.jobStatus === 'open' ? 1 : 0), open: g.members.filter((x) => x.deal.jobStatus === 'open').length };
 }
 
+/** The day a closed job is to be asked again on: its own (lib/recontact.ts recontactOf), or, of a company that stayed in a joint
+ *  quotation, its payer's, which is for all of them. '' for none. */
+export function againDay(s: SalesState, d: Deal): string {
+  const p = payerDeal(s, d), day = d.jobStatus === 'closed' ? recontactOf(s, p) : '';
+  return day && p !== d && shareOf(s, d)?.out ? '' : day;
+}
+
 /** A company of a joint quotation's next round (jointCycle): its row until now, the row of the new year it goes on (null: a
  *  new one), and its part in % (null: nobody had typed one, an equal split again). */
 export interface CycleCo { from: Deal; row: Deal | null; pct: number | null }
@@ -422,7 +429,8 @@ export interface JointCycle { go: CycleCo[]; out: Deal[]; own: Deal[] }
  */
 export function jointCycle(s: SalesState, g: JointGroup, year: string, o: { canon?: (gid: number) => number; may?: (d: Deal) => boolean } = {}): JointCycle {
   return withActIndex(s, () => {
-    const rows = Object.values(s.deals).filter((d) => d.year === year && jointRole(s, d) !== 'header'), used = new Set<Deal>();
+    const mine = new Set(g.members.map((x) => x.deal)), used = new Set<Deal>();
+    const rows = Object.values(s.deals).filter((d) => d.year === year && !mine.has(d) && jointRole(s, d) !== 'header');
     const go: (CycleCo & { w: number })[] = [], out: Deal[] = [], own: Deal[] = [], parts = jointParts(s, g), gone = memberShares(s, g);
     g.members.forEach(({ deal: from }, i) => {
       if (gone[i].out) return void out.push(from);

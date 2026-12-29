@@ -55,7 +55,7 @@ import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type JointRole, type WorkOpts, type WorkTally } from './sales';
 import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, withMain, type NoAcct, type People } from './owners';
-import { canMergeFrom, closedCsvRows, csvRows, isJointNote, jointCycle, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type CsvRow, type JointCycle, type JointNew, type JointPick } from './joint';
+import { againDay, canMergeFrom, closedCsvRows, csvRows, isJointNote, jointCycle, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type CsvRow, type JointCycle, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
   type MailPerson, type MyNotify, type NotifyCfg, type NotifyLive, type NotifyStatus, type QtCheck, type QtCheckView, type QtSent, type QtSentCtx, type Scope,
@@ -72,7 +72,7 @@ import { clashSvc, companyCount, jobCoKey, maySame, sendState, svcClean, svcText
 // jobs from a file: the old Sales Tracker's, or the form
 import { fillOf, importView, keptOf, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
 import { openTrackerFile, readTracker, type TrackerFile, type Undated } from './trackerFile';
-import { AGAIN_DAY, CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, keptLine, nextErr, recontactErr, recontactOf } from './recontact';
+import { AGAIN_DAY, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleStuck, isCycleJob, keptLine, nextErr, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName } from './sales';
 // a customer's status: Waiting, back to talking, a quotation sent
 import { STATUS_KEY, ST_WORD, markRec, sameStep, type CustSt, type StUndo, type WaitUndo } from './custStatus';
@@ -4042,8 +4042,9 @@ export class GccEngine {
     // a follow-up date is a real date, today or later, and only on a closed job ('' clears it): anything else is not written
     if ('recontact' in patch && patch.recontact && (recontactErr(patch.recontact, todayISO()) || (patch.jobStatus ?? d.jobStatus) !== 'closed')) return;
     // a new cycle's job keeps its year (lib/recontact isCycleJob): its id is the cycle of its old job for that year
-    if (patch.year != null && patch.year !== d.year && isCycleJob(d)) {
-      this.teamNote = CYCLE_YEAR_BLOCK;
+    const stuck = patch.year != null && patch.year !== d.year ? cycleStuck(this.sales, d) : '';
+    if (stuck) {
+      this.teamNote = stuck;
       this.emit();
       return;
     }
@@ -4950,7 +4951,7 @@ export class GccEngine {
    *  (each must be a row this account may edit). */
   jointYearBlock(d: Deal): string {
     const S = this.sales, r = jointRole(S, d);
-    if (r !== 'plain' && isCycleJob(d)) return CYCLE_YEAR_BLOCK;
+    if (r !== 'plain' && isCycleJob(d)) return cycleStuck(S, d);
     if (r === 'member') {
       const head = jointOf(S, d)?.head;
       return this.canJoint() && (!head || this.canDeal('edit.deal', head)) ? '' : 'บริษัทนี้อยู่ในใบเสนอราคาร่วม ให้ผู้ที่แก้ไขใบเสนอราคาร่วมได้เอาออกก่อน แล้วจึงย้ายปี';
@@ -6665,7 +6666,7 @@ export class GccEngine {
         .concat([joint, m.forecast ?? '', m.fcConfirmed ? '✓' : '', m.actual ?? '', m.acConfirmed ? '✓' : '', docs.map((x) => `${KIND_TH[x.kind]} ${x.docNo || x.name}${x.amount != null ? ' ' + fmtMoney(x.amount) : ''}`).join(' | '), planCsv(S, d, today)].map(csvCell))
         .concat(counts ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
         // (a day that somebody has contacted them since is no longer one to do so on)
-        .concat([csvCell(recontactOf(S, d) || (wait?.state === 'used' ? '' : wait?.day)), csvCell((d.co || []).join(', ')), csvCell(wait?.why)])
+        .concat([csvCell(againDay(S, d) || (wait?.state === 'used' ? '' : wait?.day)), csvCell((d.co || []).join(', ')), csvCell(wait?.why)])
         .join(',');
     });
     return [head.map(csvCell).join(','), ...lines].join('\r\n');

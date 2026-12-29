@@ -295,6 +295,17 @@ describe('closed with a day to be reminded of its next round', () => {
     expect(pushes.get(A)!.filter((p) => p.some((k) => k.startsWith('deal/')))).toHaveLength(1);
   });
 
+  it('the file of the jobs (CSV) says the day at every row it is for, and at none that withdrew', async () => {
+    const [A] = await team();
+    const { hid, ids } = await made(A, null);
+    A.setStep(ids[4], CD, { d: '2026-09-20', n: 'NO' });
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    A.closeJoint(hid, DAY);
+    const [head, ...rows] = A.salesCsv([hid, ...ids].map((id) => A.sales.deals[id])).split('\r\n').map((x) => x.slice(1, -1).split('","'));
+    const at = head.indexOf('ติดต่อใหม่'), who = head.indexOf('POTENTIAL CLIENT');
+    expect(Object.fromEntries(rows.map((r) => [r[who], r[at]]))).toEqual({ [PAYER]: DAY, ...Object.fromEntries(NAMES.map((n, i) => [n, i === 4 ? '' : DAY])) });
+  });
+
   it('a day that is not one, or has passed, closes nothing', async () => {
     const [A] = await team();
     const { hid, ids } = await made(A, null);

@@ -254,7 +254,7 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     expect([keptDeals(A), keptDeals(B)]).toEqual([[], []]);
   });
 
-  it('refused, with nothing written: an open job, a year that is not later, a joint quotation\'s row', async () => {
+  it('refused, with nothing written: an open job, a year that is not later or not one', async () => {
     const L = await lead();
     const [c1, c2] = companies(L);
     const open = L.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO' });

@@ -20,6 +20,8 @@ import { beYear, jointRole, type Deal, type SalesState } from './sales';
 export const AGAIN_WORD = 'เตือนต่องาน';
 export const AGAIN_LABEL = 'เตือนต่องานปีหน้า';
 export const AGAIN_HINT = 'ผลยังเป็นได้งาน ยอดไม่เปลี่ยน ถึงวันแล้วขึ้นเตือนในแท็บ Waiting';
+/** The same of a joint quotation: one reminder, however many companies it has. */
+export const AGAIN_HINT_JOINT = 'เตือนครั้งเดียวทั้งใบ ' + AGAIN_HINT;
 export const AGAIN_DAY = 'วันที่เตือนต่องาน';
 export const CYCLE_LABEL = 'เปิดรอบใหม่';
 
@@ -126,5 +128,7 @@ export const cycleLogIdOf = (from: string, year: string, side: 'old' | 'next') =
  *  moved to another year would hold the id of the year it left, and a new cycle of that year would be refused for a job
  *  that is no longer there. */
 export const isCycleJob = (d: { id: string; year: string; from?: string }) => !!d.from && d.id === cycleIdOf(d.from, d.year);
-/** Why a new cycle's job cannot change its year (engine updateDeal and jointYearBlock, DealPanel). */
-export const CYCLE_YEAR_BLOCK = 'งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบลบงานนี้แล้วเปิดรอบใหม่ในปีที่ถูกต้อง';
+/** Why a new cycle's job cannot change its year (engine updateDeal and jointYearBlock, DealPanel), and how to take back one
+ *  started in the wrong year; '' for any other job. */
+export const cycleStuck = (s: SalesState, d: Deal) =>
+  isCycleJob(d) ? `งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบ${jointRole(s, d) === 'plain' ? 'ลบงานนี้' : 'ยกเลิกใบเสนอราคาร่วมนี้และลบแถวของแต่ละบริษัท'} แล้วเปิดรอบใหม่ในปีที่ถูกต้อง` : '';

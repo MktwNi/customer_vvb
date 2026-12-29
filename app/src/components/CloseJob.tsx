@@ -5,16 +5,16 @@ import { custStatus, dealResult, waitOf, type Deal } from '../lib/sales';
 import { ST_WORD } from '../lib/custStatus';
 import { pickSays, pickWrites, waitAsked } from '../lib/statusPick';
 import { closeSays, jobName } from '../lib/salesUi';
-import { AGAIN_DAY, AGAIN_HINT, AGAIN_LABEL, nextYear, recontactErr, yearLater } from '../lib/recontact';
+import { nextYear } from '../lib/recontact';
+import { AgainSwitch, useAgain } from './AgainSwitch';
 import { DialogActions, Modal } from './Dialog';
 import { Phrases } from './Th';
-import { DateField } from './ui';
 import { AskSays, WhenChips, WhyField, saveWord, useMoved, useSavePick } from './StatusPick';
 import { useSalesActs } from './SalesToast';
 
 /**
  * Closing a single job has one way, ปิดงาน (owner, 29 Dec 2569: "การปิดงานก็คือมีแค่ปิดงานอย่างเดียว"). It says first how the job
- * stands. One that was won can be reminded of its next one a year on (lib/recontact.ts): its result and its amounts stay, and
+ * stands. One that was won can be reminded of its next one a year on (AgainSwitch.tsx): its result and its amounts stay, and
  * on the day it is in the tab Waiting. For any other, where there is still a chance, Waiting stands in for closing. (A joint
  * quotation closes as one: components/JointQt.tsx JointClose.)
  */
@@ -23,27 +23,17 @@ interface Props { d: Deal; onClose: () => void }
 export function CloseJob({ d, onClose }: Props) {
   const { engine: e } = useApp();
   const acts = useSalesActs();
-  const S = e.sales, today = todayISO(), won = dealResult(S, d) === 'YES', next = nextYear(today);
-  // (its next job is there already: nothing to be reminded of, unless the person says so)
-  const has = won && !!e.cycleYearBlock(d, next);
-  const [again, setAgain] = useState(!has), [day, setDay] = useState(() => yearLater(today)), [instead, setInstead] = useState(false);
-  const err = won && again ? recontactErr(day, today) : '';
+  const S = e.sales, today = todayISO(), won = dealResult(S, d) === 'YES';
+  const again = useAgain(won, won ? e.cycleTaken(d, nextYear(today)) : '', today), [instead, setInstead] = useState(false);
   if (instead) return <WaitInstead d={d} onClose={onClose} />;
   const waits = custStatus(S, d, today) === 'wait';
   return (
     <Modal title="ปิดงานตอนนี้?" onClose={onClose} focus="dialog">
       {/* a form, so Enter confirms (display: contents keeps the dialog's layout) */}
-      <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (!err) acts.closeNow(d.id, won && again ? day : ''); }}>
+      <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (!again.err) acts.closeNow(d.id, again.day); }}>
         <p><Phrases>{closeSays(S, d, today, jobName(d))}</Phrases></p>
         {won ? (
-          <div className="cl-again">
-            <label className="cl-sw">
-              <span><b>{AGAIN_LABEL}</b><small><Phrases>{has ? `บริษัทนี้มีงานปี ${next} แล้ว` : AGAIN_HINT}</Phrases></small></span>
-              <input type="checkbox" role="switch" checked={again} onChange={() => setAgain(!again)} />
-            </label>
-            {again && <DateField value={day} onChange={setDay} label={AGAIN_DAY} min={today} />}
-            {err && <small role="alert" className="t-warn">{err}</small>}
-          </div>
+          <AgainSwitch a={again} />
         ) : (
           <p className="cl-still">
             ถ้ายังมีโอกาส <button type="button" className="lnk" onClick={() => setInstead(true)}>{waits ? 'ใส่วันติดต่อใหม่' : `เปลี่ยนเป็น ${ST_WORD.wait}`}</button> <Phrases>{waits ? 'แทนการปิด' : 'แล้วใส่วันติดต่อใหม่แทนการปิด'}</Phrases>
@@ -51,7 +41,7 @@ export function CloseJob({ d, onClose }: Props) {
         )}
         <DialogActions>
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-          <button type="submit" className="btn pri" disabled={!!err}>ปิดงาน</button>
+          <button type="submit" className="btn pri" disabled={!!again.err}>ปิดงาน</button>
         </DialogActions>
       </form>
     </Modal>
