@@ -5,7 +5,7 @@ import { daysBetween, fmtN } from '../lib/format';
 import { dueIn, dueOpts, inYear, kindOf, ofKind, otherYears, owedSum, type OwedKind, type OwedRow } from '../lib/owed';
 import { ownersLine, ownersShort } from '../lib/owners';
 import { ymTh } from '../lib/payCheck';
-import { fmtMoney, type CashLine, type SalesState } from '../lib/sales';
+import { fmtMoney, wholeBaht, type CashLine, type SalesState } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { quoteOf } from '../lib/wonDocs';
 import { Bits, SubBits } from './Bits';
@@ -20,14 +20,17 @@ import { useMedia } from './Sidebar';
 import { Th } from './Th';
 
 const m0 = (n: number) => fmtMoney(Math.round(n * 100) / 100) || '0';
-/** What several jobs come to: in whole baht, as the cards say it. */
-const whole = (n: number) => fmtMoney(Math.round(n)) || '0';
 /** The tabs over the list: each kind in full, and where there is less room. */
-const TABS: { k: OwedKind | ''; word: string; short?: string }[] = [{ k: '', word: 'ทั้งหมด' }, { k: 'late', word: 'เลยกำหนด' }, { k: 'wait', word: 'รอชำระ' }, { k: 'undated', word: 'ยังไม่กำหนดวัน', short: 'ยังไม่มีวัน' }];
+const TABS: { k: OwedKind | ''; word: string; short?: string }[] = [{ k: '', word: 'ทั้งหมด' }, { k: 'late', word: 'เลยกำหนด' }, { k: 'wait', word: 'รอรับ' }, { k: 'undated', word: 'ยังไม่กำหนดวัน', short: 'ยังไม่มีวัน' }];
 const wordOf = (k: OwedKind | '', short?: boolean) => TABS.find((t) => t.k === k)![short ? 'short' : 'word'] || TABS.find((t) => t.k === k)!.word;
 
 /** When the first of a job's money is due, under its name: all a line says of how it stands. */
 const whenOf = (l: CashLine, today: string) => (!l.date ? 'ยังไม่กำหนดวันรับ' : l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : l.date === today ? 'ครบกำหนดวันนี้' : `อีก ${fmtN(daysBetween(today, l.date))} วัน`);
+/** How many installments that is, when more than one: late in part, how many of them are ("1 ใน 3 งวด"). */
+const countOf = (r: OwedRow) => {
+  const n = r.lines.length, late = r.lines.filter((l) => l.status === 'late').length;
+  return n > 1 && `${late && late < n ? `${fmtN(late)} ใน ` : ''}${fmtN(n)} งวด`;
+};
 /** How one of its amounts stands (without a day: what stands where the day would says it already). */
 const standOf = (l: CashLine, today: string, short: boolean) =>
   l.kind === 'got' ? 'รับแล้ว' : !l.date ? '' : l.status === 'late' ? `${short ? 'เลย' : 'เลยกำหนด'} ${fmtN(l.lateDays)} วัน` : l.date === today ? 'วันนี้' : `อีก ${fmtN(daysBetween(today, l.date))} วัน`;
@@ -61,7 +64,7 @@ function Job({ S, r, year, today, phone, id }: { S: SalesState; r: OwedRow; year
       )}
       <ul className="owp-i">
         {r.all.map((l) => (
-          <li key={l.id} className={l.kind === 'got' ? 'got' : kindOf(l)}>
+          <li key={l.id} className={(l.kind === 'got' ? 'got' : kindOf(l)) + (m0(l.amt).length > 11 ? ' vast' : '')}>
             <span>{l.n > 0 ? instText(l) : instSub(l)}</span>
             <b className={m0(l.amt).length > 9 ? 'long' : undefined}>{m0(l.amt)}</b>
             <span>{l.date ? dayTh(l.date) : l.kind === 'got' ? 'ไม่มีวันที่รับ' : 'ยังไม่กำหนดวันรับ'}</span>
@@ -103,7 +106,7 @@ export function OwedPanel({ S, rows: every, year, onYear, today }: { S: SalesSta
   const month = mine.length ? ui.slOwedM : '', due = dueIn(mine, month), tab = due.length ? ui.slOwedTab : '';
   const rows = ofKind(due, tab), K = owedSum(rows);
   const cur = rows.find((r) => r.deal.id === ui.slOwedJob) || (phone ? undefined : rows[0]);
-  /** Another list: from its start, its first job open. */
+  /** Another month or kind picked: its list is a new one, from its start (the key of the Scroller below), its first job open. */
   const list = (p: { slOwedM?: string; slOwedTab?: OwedKind | '' }) => set({ ...p, slOwedJob: '' });
   const month1 = (m: string) => list({ slOwedM: m, slOwedTab: '' });
   // (a button that leads elsewhere goes with what it stood in: what it leads to takes the focus)
@@ -133,12 +136,12 @@ export function OwedPanel({ S, rows: every, year, onYear, today }: { S: SalesSta
     const l = r.lines[0], k = kindOf(l), on = r === cur, d = r.deal, c = d.gid != null ? e.company(d.gid) : undefined;
     const says = phone ? { 'aria-expanded': on, 'aria-controls': on ? id : undefined } : { role: 'tab', 'aria-selected': on, 'aria-controls': id, tabIndex: on ? 0 : -1 };
     return (
-      <button key={d.id} type="button" className={'owp-r ' + k} title={tipOf(S, d, l)} {...says} onClick={(ev) => {
+      <button key={d.id} type="button" className={'owp-r ' + k + (m0(r.owed).length > 9 ? ' long' : '')} title={tipOf(S, d, l)} {...says} onClick={(ev) => {
         if (phone) pressed.current = { el: ev.currentTarget, top: ev.currentTarget.getBoundingClientRect().top };
         set({ slOwedJob: phone && on ? '' : d.id });
       }}>
         <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={42} />
-        <span className="owp-n"><b><Th>{payerName(l, shortName)}</Th></b><small><Bits>{whenOf(l, today)}{r.lines.length > 1 && `${fmtN(r.lines.length)} งวด`}</Bits></small></span>
+        <span className="owp-n"><b><Th>{payerName(l, shortName)}</Th></b><small><Bits>{whenOf(l, today)}{countOf(r)}</Bits></small></span>
         <span className="owp-a"><span className="sr-only">ค้างรับ </span>{m0(r.owed)}</span>
       </button>
     );
@@ -150,12 +153,12 @@ export function OwedPanel({ S, rows: every, year, onYear, today }: { S: SalesSta
         <div className="owp-tt">
           <h3 id="ow-t" tabIndex={-1}>ค้างรับรายลูกค้า <span>{month ? ymTh(month) : `ปี ${year}`}</span></h3>
           <Bits>
-            {due.length > 0 && <span>{whole(K.owed)} บาท จาก {fmtN(K.jobs)} งาน</span>}
+            {due.length > 0 && <span>{wholeBaht(K.owed)} บาท จาก {fmtN(K.jobs)} งาน</span>}
             {!mine.length && (others.length ? 'ไม่มียอดค้างรับในปีนี้' : 'ไม่มียอดค้างรับในปีนี้และปีอื่น')}
             {others.length > 0 && (
               <Select
-                variant="tool" className="owp-oy" label="ปีอื่นที่ยังค้างรับ" value="" shown={`ปีอื่นอีก ${whole(rest)}`} ariaLabel={`ปีอื่นอีก ${whole(rest)} บาท เลือกดูปีอื่น`} width={300}
-                options={others.map((y) => ({ v: y.year, label: `ปี ${y.year}`, sub: `${fmtN(y.jobs)} งาน` + (y.late > 0 ? ` | เลยกำหนด ${whole(y.late)}` : ''), n: `${whole(y.owed)} บาท` }))}
+                variant="tool" className="owp-oy" label="ปีอื่นที่ยังค้างรับ" value="" shown={`ปีอื่นอีก ${wholeBaht(rest)}`} ariaLabel={`ปีอื่นอีก ${wholeBaht(rest)} บาท เลือกดูปีอื่น`} width={300}
+                options={others.map((y) => ({ v: y.year, label: `ปี ${y.year}`, sub: `${fmtN(y.jobs)} งาน` + (y.late > 0 ? ` | เลยกำหนด ${wholeBaht(y.late)}` : ''), n: `${wholeBaht(y.owed)} บาท` }))}
                 onChange={(y) => (onYear(y), focus('h3'))}
               />
             )}

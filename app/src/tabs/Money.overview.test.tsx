@@ -431,6 +431,11 @@ describe('เงินที่ต้องตาม', () => {
     expect(lines(h)).toHaveLength(3);
     expect(buttons(follow(page(ABC(), {}, ['view.money', 'view.cash'])))).toEqual(['ดูใน Cashflow']);
   });
+  it('with no line to press, the keyboard scrolls the list itself', () => {
+    const box = (h: string) => /<div class="scr mo-l"><div class="scr-x"([^>]*)>/.exec(h)![1];
+    expect(box(page(ABC(), {}, ['view.money']))).toBe(' tabindex="0" role="group" aria-label="เงินที่ต้องตาม"');
+    expect(box(page(ABC()))).toBe('');
+  });
   it('nothing owed: no list, only that', () => {
     expect(words(follow(page(tracker({ b: B }))))).toBe('เงินที่ต้องตาม ไม่มีเงินค้างรับ');
   });

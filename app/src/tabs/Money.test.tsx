@@ -135,7 +135,7 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
   const B: Job = { p: { forecast: 90000 }, pays: { PAY1: { amt: 30000, due: '2026-12-19' }, PAY2: { amt: 30000, due: '2026-12-31' }, PAY3: { amt: 30000 } } };
   it('a line for each job that owes, the longest late first: whose, how long, how much', () => {
     expect(jobs(page(tracker({ a: SOON, b: B, c: due('', 7000), d: due(TODAY, 400) })))).toEqual([
-      '[Company B เลยกำหนด 10 วัน | 3 งวด 90,000]', 'Company D ครบกำหนดวันนี้ 400', 'Company A อีก 1 วัน 50,000', 'Company C ยังไม่กำหนดวันรับ 7,000',
+      '[Company B เลยกำหนด 10 วัน | 1 ใน 3 งวด 90,000]', 'Company D ครบกำหนดวันนี้ 400', 'Company A อีก 1 วัน 50,000', 'Company C ยังไม่กำหนดวันรับ 7,000',
     ]);
   });
   it('the first one is open beside the list, another one once it is picked', () => {
@@ -233,20 +233,39 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
 describe('its tabs: all of it, what is late, what is not due yet, what has no date', () => {
   const s = () => tracker({ a: SOON, b: { p: { forecast: 90000 }, pays: { PAY1: { amt: 30000, due: '2026-12-19' }, PAY2: { amt: 30000, due: '2026-12-31' }, PAY3: { amt: 30000 } } }, c: due('', 7000) });
   it('how many jobs have such money: one with several kinds is in each', () => {
-    expect(tabs(page(s()))).toBe('[ทั้งหมด 3] เลยกำหนด 1 รอชำระ 2 ยังไม่กำหนดวัน 2');
+    expect(tabs(page(s()))).toBe('[ทั้งหมด 3] เลยกำหนด 1 รอรับ 2 ยังไม่กำหนดวัน 2');
   });
   it('one picked: those jobs, their money of that kind and its sum; the rest of the job stays in what is open beside them', () => {
     const h = page(s(), { slOwedTab: 'wait' });
-    expect(tabs(h)).toBe('ทั้งหมด 3 เลยกำหนด 1 [รอชำระ 2] ยังไม่กำหนดวัน 2');
+    expect(tabs(h)).toBe('ทั้งหมด 3 เลยกำหนด 1 [รอรับ 2] ยังไม่กำหนดวัน 2');
     expect(jobs(h)).toEqual(['[Company A อีก 1 วัน 50,000]', 'Company B อีก 2 วัน 30,000']);
     expect(head(h)).toBe('ค้างรับรายลูกค้า ปี 2569 80,000 บาท จาก 2 งาน');
     expect(job(page(s(), { slOwedTab: 'undated', slOwedJob: 'b' }))).toMatch(/งวด 1\/3 30,000 19 ธ.ค. 2569 เลยกำหนด 10 วัน .* ค้างรับทั้งงาน 90,000/);
   });
+  it('very long amounts have a place of their own where it is narrow: under the name in the list, two places of the row in the job', () => {
+    const h = page(tracker({ a: due('2026-12-30', 812345678.25), b: due('2026-12-30', 5678901.5), c: due('2026-12-30', 678901) }), {}, true), cls = (re: RegExp, x = h) => [...x.matchAll(re)].map((m) => m[1]);
+    expect(cls(/<button[^>]*class="(owp-r[^"]*)"/g)).toEqual(['owp-r wait long', 'owp-r wait long', 'owp-r wait']);
+    const open = (slOwedJob: string) => /<ul class="owp-i"><li class="([^"]*)"/.exec(page(tracker({ a: due('2026-12-30', 812345678.25), b: due('2026-12-30', 5678901.5) }), { slOwedJob }, true))![1];
+    expect([open('a'), open('b')]).toEqual(['wait vast', 'wait']);
+  });
+  it('late in part says how many of its installments are, late in all of them just how many', () => {
+    const t = s();
+    expect(jobs(page(t))[0]).toBe('[Company B เลยกำหนด 10 วัน | 1 ใน 3 งวด 90,000]');
+    t.pays!['b/PAY2'].due = '2026-12-26';
+    expect(jobs(page(t))[0]).toBe('[Company B เลยกำหนด 10 วัน | 2 ใน 3 งวด 90,000]');
+    expect(jobs(page(t, { slOwedTab: 'late' }))).toEqual(['[Company B เลยกำหนด 10 วัน | 2 งวด 60,000]']);
+  });
+  it('money due on a day to come is รอรับ on the whole page: here, on the cards and in the list of a month', () => {
+    const h = page(tracker({ a: HALF }), { slYear: '2570', slChkM: 'y' });
+    expect(tabs(h)).toBe('[ทั้งหมด 1] (เลยกำหนด 0) รอรับ 1 (ยังไม่กำหนดวัน 0)');
+    expect(h).toContain('title="รอรับ">อีก 31 วัน</span>');
+    for (const phone of [false, true]) expect(words(page(tracker({ a: HALF }), { slYear: '2570', slChkM: 'y' }, phone))).not.toContain('รอชำระ');
+  });
   it('one with nothing in it can’t be picked; the one that was, once its last money has come in, shows the way back', () => {
     const t = tracker({ a: SOON });
-    expect(tabs(page(t))).toBe('[ทั้งหมด 1] (เลยกำหนด 0) รอชำระ 1 (ยังไม่กำหนดวัน 0)');
+    expect(tabs(page(t))).toBe('[ทั้งหมด 1] (เลยกำหนด 0) รอรับ 1 (ยังไม่กำหนดวัน 0)');
     const h = page(t, { slOwedTab: 'late' });
-    expect(tabs(h)).toBe('ทั้งหมด 1 [เลยกำหนด 0] รอชำระ 1 (ยังไม่กำหนดวัน 0)');
+    expect(tabs(h)).toBe('ทั้งหมด 1 [เลยกำหนด 0] รอรับ 1 (ยังไม่กำหนดวัน 0)');
     expect(words(panel(h))).toMatch(/ไม่มียอดค้างรับที่เลยกำหนด \| ดูทั้งหมด$/);
   });
 });
@@ -313,7 +332,7 @@ describe('one month of it (owner, 29 Dec 2569: "เดี่ยวต้อง�
   it('a month: what is due in it, in the title, the sum, the tabs and the jobs', () => {
     const h = page(s(), FEB);
     expect(head(h)).toBe('ค้างรับรายลูกค้า กุมภาพันธ์ 2570 75,000 บาท จาก 2 งาน | ปีอื่นอีก 27,000');
-    expect(tabs(h)).toBe('[ทั้งหมด 2] (เลยกำหนด 0) รอชำระ 2 (ยังไม่กำหนดวัน 0)');
+    expect(tabs(h)).toBe('[ทั้งหมด 2] (เลยกำหนด 0) รอรับ 2 (ยังไม่กำหนดวัน 0)');
     expect(jobs(h)).toEqual(['[Company B อีก 34 วัน 5,000]', 'Company A อีก 38 วัน | 2 งวด 70,000']);
     expect(job(page(s(), { ...FEB, slOwedJob: 'a' }))).toContain('ค้างรับทั้งงาน 90,000');
   });
@@ -335,7 +354,7 @@ describe('on a phone', () => {
   });
   it('shorter words where there is less room, the same tabs, title and picker', () => {
     const h = page(s(), { slOwedJob: 'b' }, true);
-    expect(tabs(h)).toBe('[ทั้งหมด 2] เลยกำหนด 1 รอชำระ 1 (ยังไม่มีวัน 0)');
+    expect(tabs(h)).toBe('[ทั้งหมด 2] เลยกำหนด 1 รอรับ 1 (ยังไม่มีวัน 0)');
     expect(job(h)).toContain('งวด 1/1 27,000 20 ธ.ค. 2569 เลย 9 วัน');
     expect(head(h)).toBe('ค้างรับรายลูกค้า ปี 2569 77,000 บาท จาก 2 งาน');
     expect(at.lists['เดือนที่ครบกำหนด'].value).toBe('');
@@ -354,8 +373,8 @@ describe('the card ยังไม่กำหนดวันรับ leads to 
   it('in this panel, on its tab of them, whatever month and job it was on', () => {
     expect(press({ a: SOON, b: { p: { forecast: 8000 } } }, { slOwedM: '2026-12', slOwedJob: 'a' })).toEqual([{ slOwedTab: 'undated', slOwedM: '', slOwedJob: '' }]);
   });
-  it('money that has all come in, without its day, is no one’s to pay: the list under the chart has it', () => {
-    expect(press({ a: SOON, b: { p: { forecast: 40000, actual: 40000 } } })).toEqual([{ slCashShow: 'undated', slChkSide: 'in' }]);
+  it('money that has come in without its day is no one’s to pay: the list under the chart has it, in a group of its own', () => {
+    expect((page(tracker({ a: SOON, b: { p: { forecast: 40000, actual: 40000 } } })), at.cards.onShow('noday'), at.sets)).toEqual([{ slCashShow: 'noday', slChkSide: 'in', slChkF: 'all' }]);
   });
 });
 
@@ -363,12 +382,13 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
   /** December 2569: 50,000 in, 9,000 late; January 2570: 50,000 due. */
   const s = () => tracker({ a: HALF, b: due('2026-12-20', 9000) });
   /** What a card of the page says over its content: its title and the small print. */
-  const top = (h: string, id: string) => words(new RegExp(`<h3 class="cf-t" id="${id}">[\\s\\S]*?<span class="cf-s">[\\s\\S]*?</span>`).exec(h)![0]);
-  const bands = (h: string) => [...h.matchAll(/<tr class="cg-h">[\s\S]*?<\/tr>/g)].map((m) => words(m[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '')));
+  const top = (h: string, id: string) => words(new RegExp(`<h3 class="cf-t" id="${id}"[^>]*>[\\s\\S]*?<span class="cf-s">[\\s\\S]*?</span>`).exec(h)![0]);
+  const heads = (h: string, re: RegExp) => [...h.matchAll(re)].map((m) => words(m[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '')));
+  const bands = (h: string) => heads(h, /<tr class="cg-h">[\s\S]*?<\/tr>/g);
 
   it('the page says which is which under its name', () => {
     const said = (h: string) => words(/<h1 id="page-title">[\s\S]*?<\/p>/.exec(h)![0]);
-    expect(said(page(s(), { slYear: '2570' }))).toBe('Cashflow ปี 2570 เงินเข้านับเฉพาะเงินที่รับแล้ว | เงินที่ยังไม่รับแยกไว้เป็นแผนรับเงิน');
+    expect(said(page(s(), { slYear: '2570' }))).toBe('Cashflow ปี 2570 เงินเข้านับเฉพาะที่รับแล้ว | แผนรับเงินนับตามวันครบกำหนด');
   });
   it('the chart is called by the money the year has', () => {
     const chart = (ui: Partial<UIState>) => top(page(s(), ui), 'cf-chart-t'), small = 'เงินเข้านับตามวันที่รับเงิน | แผนรับเงินนับตามวันครบกำหนด';
@@ -395,6 +415,15 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
   });
   it('the list cut to the plan is called by its name', () => {
     expect(words(page(s(), { slCashShow: 'owed' }))).toContain('แสดงเฉพาะแผนรับเงิน | ทั้งปี 2569');
+  });
+  it('after the months of the year, what has no date: still owed, and apart from it what came in on a day nobody wrote down', () => {
+    const N = () => tracker({ a: HALF, b: { p: { forecast: 8000 } }, c: { p: { forecast: 9000, actual: 5000 } } });
+    const OWED = 'ยังไม่กำหนดวันรับ 2 งาน 12,000', CAME = 'รับแล้วแต่ไม่มีวันที่ 1 งาน 5,000', OUT = ' ไม่อยู่ในยอดปี';
+    expect(bands(page(N(), { slChkM: 'y' }))).toEqual(['ธันวาคม 2569 1 รายการ 50,000', OWED + OUT, CAME + OUT]);
+    expect(heads(page(N(), { slChkM: 'y' }, true), /<div class="cg-h">[\s\S]*?<\/div>/g)).toEqual(['ธันวาคม 2569 50,000 1 รายการ', 'ยังไม่กำหนดวันรับ 12,000 2 งาน | ไม่อยู่ในยอดปี', 'รับแล้วแต่ไม่มีวันที่ 5,000 1 งาน | ไม่อยู่ในยอดปี']);
+    // the one or the other alone, called by its name
+    expect([bands(page(N(), { slCashShow: 'undated' })), bands(page(N(), { slCashShow: 'noday' }))]).toEqual([[OWED + OUT], [CAME + OUT]]);
+    expect(words(page(N(), { slCashShow: 'noday' }))).toContain('แสดงเฉพาะเงินที่รับแล้วแต่ไม่มีวันที่ | ทั้งปี 2569');
   });
 });
 

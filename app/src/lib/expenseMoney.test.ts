@@ -112,6 +112,9 @@ describe('expense lines', () => {
   it('what is left of the money received, in whole percent: below nothing once more is paid than came in', () => {
     expect([netOf(100000, 35500), netOf(747000, 115785), netOf(1000, 1500), netOf(0, 500)].map((x) => x.pct)).toEqual([65, 85, -50, null]);
   });
+  it('…not 0 while a little is left or lost, nor 100 once a little went out (as the share of the money received)', () => {
+    expect([[60000, 60100], [60000, 59900], [60000, 100], [60000, 0], [60000, 60000]].map(([got, paid]) => netOf(got, paid).pct)).toEqual([-1, 1, 99, 100, 0]);
+  });
 });
 
 describe('by category, deal, person and unit', () => {
@@ -443,7 +446,7 @@ describe('the files', () => {
     // under its quotation's), as the Cashflow and month-check exports do; by default the job's own
     const svcOf = (d: Deal) => (d ? ['CFP'] : []);
     expect(expCsvRows('2569', X0, 'lines', false, qt, svcOf).rows.every((r) => r.at(-1) === 'CFP')).toBe(true);
-    expect(bothCsvRows('2569', cashRows(s, '2569', C, 'lines', false), C, X0, 'lines', false, qt, svcOf).rows.filter((r) => r[2] === 'เงินออก').every((r) => r.at(-1) === 'CFP')).toBe(true);
+    expect(bothCsvRows('2569', cashRows(s, '2569', C, 'lines', false), X0, 'lines', false, qt, svcOf).rows.filter((r) => r[2] === 'เงินออก').every((r) => r.at(-1) === 'CFP')).toBe(true);
     const xr = expChkRows(s, expLines(s), {}, SINCE).filter((r) => r.deal);
     expect(xr.length).toBeGreaterThan(0);
     const sh = expSheets(xr, [], true, qt, undefined, '', svcOf)[0].rows;
@@ -456,7 +459,7 @@ describe('the files', () => {
     expect(expCsvRows('2569', X0, 'quarter', false, qt).rows[2]).toEqual(['2569', 'ไตรมาส 3 (ก.ค.–ก.ย.)', 16000, 0, 3]);
     const und = expCsvRows('2568', expYear(expLines(s), '2568'), 'month', true, qt);
     expect(und.rows.at(-1)).toEqual(['2568', 'ยังไม่ระบุวันที่บิล', 0, 300, 1]);
-    const both = bothCsvRows('2569', cashRows(s, '2569', C, 'lines', false), C, X0, 'lines', false, qt);
+    const both = bothCsvRows('2569', cashRows(s, '2569', C, 'lines', false), X0, 'lines', false, qt);
     expect(both.rows.map((r) => [r[2], r[9]])).toEqual([['เงินเข้า', 100000], ['เงินออก', 10000], ['เงินออก', 2000], ['เงินออก', 4000], ['เงินเข้า', 100000], ['เงินออก', 25000], ['เงินออก', 6000]]);
     expect(both.head.length).toBe(both.rows[0].length);
   });
@@ -472,27 +475,38 @@ describe('the files', () => {
     const C = cashYear(cashLines(s, Object.values(s.deals), T), '2569'), X0 = expYear(expLines(s), '2569'), qt = () => '';
     expect([C.undated.length, X0.undated.length]).toEqual([1, 1]);
     const inM = cashRows(s, '2569', C, 'month', true);
-    const m = bothCsvRows('2569', inM, C, X0, 'month', true, qt);
-    expect(m.head).toEqual(['ปี (พ.ศ.)', 'เดือน', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'จ่ายแล้ว (บาท)', 'ค้างจ่าย (บาท)', 'คงเหลือสุทธิ (บาท)', 'จำนวนงวด', 'จำนวนรายการค่าใช้จ่าย']);
+    const m = bothCsvRows('2569', inM, X0, 'month', true, qt);
+    expect(m.head).toEqual(['ปี (พ.ศ.)', 'เดือน', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'จ่ายแล้ว (บาท)', 'ค้างจ่าย (บาท)', 'คงเหลือสุทธิ (บาท)', 'จำนวนงวด', 'จำนวนรายการค่าใช้จ่าย', 'ยังไม่กำหนดวันรับ (บาท)']);
     expect(m.rows.every((r) => r.length === m.head.length)).toBe(true);
     // each month's money in is the in-only file's (received, late, still to come)
     expect(m.rows.slice(0, 12).map((r) => r.slice(2, 5))).toEqual(inM.rows.slice(0, 12).map((r) => r.slice(2, 5)));
-    expect(m.rows[2]).toEqual(['2569', 'มี.ค. 2569', 60000, 0, 0, 0, 0, 60000, 1, 0]);
-    expect(m.rows[9]).toEqual(['2569', 'ต.ค. 2569', 100000, 0, 0, 25000, 6000, 75000, 1, 2]);
-    // the money with no date: the income's 40,000 (the in-only file's last row) and the bill's 500
-    expect(inM.rows.at(-1)).toEqual(['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 40000, 40000, 1]);
+    expect(m.rows[2]).toEqual(['2569', 'มี.ค. 2569', 60000, 0, 0, 0, 0, 60000, 1, 0, 0]);
+    expect(m.rows[9]).toEqual(['2569', 'ต.ค. 2569', 100000, 0, 0, 25000, 6000, 75000, 1, 2, 0]);
+    // the money with no date: the income's 40,000 (the in-only file's last row, in its own column too) and the bill's 500
+    expect(inM.rows.at(-1)).toEqual(['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 0, 0, 1, 40000]);
     expect(m.rows.slice(12)).toEqual([
-      ['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 40000, 0, 0, 0, 1, 0],
-      ['2569', 'ยังไม่ระบุวันที่บิล', 0, 0, 0, 0, 500, 0, 0, 1],
+      ['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 0, 0, 0, 0, 1, 0, 40000],
+      ['2569', 'ยังไม่ระบุวันที่บิล', 0, 0, 0, 0, 500, 0, 0, 1, 0],
     ]);
     // without them: the twelve months only
-    expect(bothCsvRows('2569', cashRows(s, '2569', C, 'month', false), C, X0, 'month', false, qt).rows).toHaveLength(12);
-    const q = bothCsvRows('2569', cashRows(s, '2569', C, 'quarter', true), C, X0, 'quarter', true, qt);
+    expect(bothCsvRows('2569', cashRows(s, '2569', C, 'month', false), X0, 'month', false, qt).rows).toHaveLength(12);
+    const q = bothCsvRows('2569', cashRows(s, '2569', C, 'quarter', true), X0, 'quarter', true, qt);
     expect(q.head[1]).toBe('ไตรมาส');
-    expect(q.rows[3]).toEqual(['2569', 'ไตรมาส 4 (ต.ค.–ธ.ค.)', 100000, 0, 0, 25000, 6000, 75000, 1, 2]);
+    expect(q.rows[3]).toEqual(['2569', 'ไตรมาส 4 (ต.ค.–ธ.ค.)', 100000, 0, 0, 25000, 6000, 75000, 1, 2, 0]);
     expect(q.rows.map((r) => r[1]).slice(4)).toEqual(['ยังไม่กำหนดวันรับ', 'ยังไม่ระบุวันที่บิล']);
     // the year adds up: the quarters' received and paid are the year's
     expect([q.rows.slice(0, 4).reduce((a, r) => a + (r[2] as number), 0), q.rows.slice(0, 4).reduce((a, r) => a + (r[5] as number), 0)]).toEqual([C.totals.got, X0.totals.paid]);
+    // what came in on a day nobody wrote down: a row of its own here as in the in-only file, and it is money in
+    s.deals.u2 = { ...s.deals.d1, id: 'u2', client: 'ไม่ทราบวันที่รับ', forecast: 7000, actual: 7000 };
+    s.steps['u2/CLOSED DEAL'] = { d: '2026-02-01', n: 'YES' };
+    const C2 = cashYear(cashLines(s, Object.values(s.deals), T), '2569');
+    expect(bothCsvRows('2569', cashRows(s, '2569', C2, 'month', true), X0, 'month', true, qt).rows.slice(12).map((r) => [r[1], r[2], r[7], r[8], r[10]])).toEqual([
+      ['ยังไม่กำหนดวันรับ', 0, 0, 1, 40000], ['รับแล้วแต่ไม่มีวันที่', 7000, 7000, 1, 0], ['ยังไม่ระบุวันที่บิล', 0, 0, 0, 0],
+    ]);
+    // line by line, what has no day is after all that has one, as the dialog says
+    const each = bothCsvRows('2569', cashRows(s, '2569', C2, 'lines', true), X0, 'lines', true, qt).rows;
+    expect(each.slice(-3).map((r) => [r[1], r[2], r[9], r[12]])).toEqual([['', 'เงินเข้า', 40000, 'ยังไม่กำหนดวันรับ'], ['', 'เงินเข้า', 7000, 'รับแล้ว'], ['', 'เงินออก', 500, 'ค้างจ่าย']]);
+    expect(each.slice(0, -3).every((r) => r[1])).toBe(true);
   });
 });
 

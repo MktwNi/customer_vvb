@@ -132,6 +132,19 @@ describe('the card Forecast รวม', () => {
   });
 });
 
+describe('a year without customers', () => {
+  it('tells of the installments other years\' jobs have in it, and only an account that sees Cashflow', () => {
+    const s = tracker({ won: EVERY.won }, (x) => {
+      x.pays = { 'won/PAY1': { amt: 800, pct: null, due: '2027-01-29', rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: ADDED, by: 'ทดสอบ' } };
+    });
+    const at70 = (caps?: CapId[]) => words(page(s, { slYear: '2570' }, caps));
+    expect(at70(READS)).toContain('ปี 2570 มีงวดเงินจากงานปี 2569 | ดูแบบเงินเข้าตามปี');
+    const without = at70(READS.filter((c) => c !== 'view.cash'));
+    expect(without).toContain('ยังไม่มีลูกค้าในตารางปี 2570');
+    expect(without).not.toMatch(/งวดเงิน|เงินเข้าตามปี/);
+  });
+});
+
 describe('the boxes over the table', () => {
   it('count every status and its Forecast, the two that stand apart in a card of their own', () => {
     expect(boxes(page(tracker(EVERY)))).toEqual({
@@ -158,6 +171,31 @@ describe('the boxes over the table', () => {
     const lens = boxes(page(tracker(EVERY), { slLens: 'cash' }));
     expect(lens.heads).toEqual(['งานที่กำลังทำ', 'แยกไว้ต่างหาก']);
     expect(lens.cells.every((c) => / ราย$/.test(c))).toBe(true);
+  });
+  it('in เงินเข้าตามปี an amount still to come in is called เงินเข้า nowhere: not by the columns, nor by the cards of a phone', () => {
+    const won = tracker({ won: EVERY.won }, (s) => {
+      const line = { pct: null, rel: null, how: '' as const, howT: '', note: '', got: null, full: false, fullAt: null, add: false, at: ADDED, by: 'ทดสอบ' };
+      s.pays = { 'won/PAY1': { ...line, amt: 300, due: '2026-12-08', rcv: '2026-12-08' }, 'won/PAY2': { ...line, amt: 500, due: '2027-01-29', rcv: '' } };
+    });
+    // (the names over the table, and those a reader is told in each group's own)
+    const table = page(won, { slLens: 'cash' }), head = (k: string, tag = 'td') => words(new RegExp(`<${tag} [^>]*class="${k}"[^>]*>([\\s\\S]*?)</${tag}>`).exec(table)![1]);
+    expect([head('k-fc'), head('k-ac')]).toEqual(['รวมถ้ารับครบ งวดในปี 2569 และรับแล้ว', 'รับแล้ว ในปี 2569']);
+    expect([head('k-fc', 'th'), head('k-ac', 'th')]).toEqual(['รวมถ้ารับครบ และรับแล้ว', 'รับแล้ว']);
+    expect(table.match(/title="รวม[^"]*"/g)).toEqual(['title="รวมถ้ารับครบปี 2569 ของหมวดนี้"', 'title="รวมที่รับแล้วในปี 2569 ของหมวดนี้"']);
+    at.phone = true;
+    expect([...page(won, { slLens: 'cash' }).matchAll(/<div class="sl-mc-m"><span>([^<]*)</g)].map((m) => m[1])).toEqual(['รวมถ้ารับครบปี 2569', 'รับแล้วในปี 2569']);
+  });
+  it('on a phone a joint quotation counts in เงินเข้าตามปี as the other cards do, and as its band on the table', () => {
+    const s = tracker({ pay: { p: fc(5000), steps: { 'CLOSED DEAL': ['2026-11-03', 'YES'] } }, m1: {}, m2: {} }, (x) => {
+      const line = { pct: null, rel: null, how: '' as const, howT: '', note: '', got: null, full: false, fullAt: null, add: false, at: ADDED, by: 'ทดสอบ' };
+      x.jqt = { pay: { title: 'ใบเสนอราคาร่วม', at: ADDED, by: 'ทดสอบ' } };
+      x.jqm = Object.fromEntries(['m1', 'm2'].map((id, i) => [`pay/${id}`, { share: null, pct: null, at: '2026-12-20T05:00:0' + i, by: 'ทดสอบ' }]));
+      x.pays = { 'pay/PAY1': { ...line, amt: 3000, due: '2026-12-08', rcv: '2026-12-08' }, 'pay/PAY2': { ...line, amt: 2000, due: '2027-01-29', rcv: '' } };
+    });
+    at.phone = true;
+    const money = (ui?: Partial<UIState>) => words(/<div class="jm-money">([\s\S]*?)<div class="jm-list">/.exec(page(s, ui))![1]);
+    expect(money({ slLens: 'cash' })).toMatch(/^รวมถ้ารับครบปี 2569 3,000 งวด 1\/2 รับแล้วในปี 2569 3,000 รับครบในปีนี้ สถานะ/);
+    expect(money()).toMatch(/^Forecast 5,000 นับครั้งเดียว สถานะ/);
   });
   it('are not there for a year without open jobs', () => {
     expect(page(tracker({ a: { p: fc(100, { jobStatus: 'closed', closedDate: '2026-12-01' }) } }))).not.toContain('class="cst"');

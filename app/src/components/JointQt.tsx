@@ -30,7 +30,7 @@ import { QtCheckLine } from './QtCheckSheet';
 import { StatusHead, StatusWord } from './StatusPick';
 import { checkedLine, waitShort } from '../lib/notify';
 import { useSalesActs } from './SalesToast';
-import { LensMoney } from '../tabs/SalesCash';
+import { LensCells, LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
 import { DealSvcRow } from './DealSvc';
 import { Bits, SubBits } from './Bits';
@@ -600,11 +600,12 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
 
 /**
  * A joint quotation on a phone (screen 15): one entry of its section: the quotation, the Forecast counted
- * once (as the view counts it: `attr`, lib/joint bandPart), its status with the quotation's check under it, and
- * its companies (a tap opens that company's row, where its steps are recorded); "รายละเอียด" opens the joint
- * quotation. The members are not repeated as cards of their own.
+ * once (as the view counts it: `attr`, lib/joint bandPart; in the lens "เงินเข้าตามปี", `cash`, what of it falls
+ * in the year), its status with the quotation's check under it, and its companies (a tap opens that company's
+ * row, where its steps are recorded); "รายละเอียด" opens the joint quotation. The members are not repeated as
+ * cards of their own.
  */
-export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>; attr?: boolean; onOpen: (id: string) => void }) {
+export function JointCard({ b, cash, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>; cash: CashLens | null; attr?: boolean; onOpen: (id: string) => void }) {
   const { engine: e } = useApp();
   const S = e.sales, g = b.g, h = g.head, today = todayISO(), money = e.can('view.money');
   const m = dealMoney(S, h), sent = sentDay(S, g), jh = jointHead(S, g);
@@ -618,7 +619,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
         <span className="jm-s"><SubBits w={[svcBit(jobServices(S, h)), jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)]} /></span>
       </div>
       <div className="jm-money">
-        {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
+        {!money ? null : cash ? <LensCells L={cash} d={h} won={dealResult(S, h) === 'YES'} /> : <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
         <div className="sl-mc-m"><span>สถานะ</span><HeadState S={S} g={g} ro={!e.canDeal('edit.deal', h)} compact /></div>
       </div>
       <div className="jm-list">

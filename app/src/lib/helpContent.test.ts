@@ -130,6 +130,36 @@ describe('help search', () => {
     for (const q of ['แผนรับเงิน', 'เงินที่ยังไม่ได้รับ', 'ค้างรับไม่เท่ากัน']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 
+  it('keeps to what the page of Cashflow shows: its words, its buttons, what its file holds, who may see it', () => {
+    const t = HELP_TOPICS.find((x) => x.id === 'sales-cashflow')!, step = (start: string) => t.steps.find((x) => x.startsWith(start)) || '', all = [t.summary, ...t.steps, ...t.tips].join(' ');
+    // money due on a day to come is รอรับ on the whole page, also on the tab (the plan's own card, in a job, says รอชำระ)
+    const news = WHATS_NEW.find((r) => r.id === '2026-12-29')!.items.filter((i) => i.area === 'Cashflow').map((i) => i.text).join(' ');
+    for (const said of [all, news]) expect(said).not.toContain('รอชำระ');
+    expect(step('แท็บของ “ค้างรับรายลูกค้า”')).toContain('“เลยกำหนด” “รอรับ” และ “ยังไม่กำหนดวัน”');
+    expect(step('แท็บของ “ค้างรับรายลูกค้า”')).toContain('“1 ใน 3 งวด”');
+    // the year button is not there with a single year; without a date money is in no year but its job's
+    expect(step('กดปุ่ม “ปี 2569”')).toContain('ถ้ามีข้อมูลปีเดียวจะไม่มีปุ่มนี้');
+    expect(t.tips.find((x) => x.startsWith('งวดที่รับแล้วนับตามวันที่รับจริง'))).toContain('เงินที่ไม่มีวันที่นับในปีของงาน');
+    // the chart: a phone lists some of the months; what a dot says of a month with more than one kind; no satang in its box
+    expect(step('กราฟแสดงทุกเดือน')).toMatch(/“รวมถ้ารับครบ”.*มือถือ.*เฉพาะเดือนที่มีเงิน เดือนปัจจุบัน และเดือนที่เลือก/);
+    expect(step('จุดบนเส้นกราฟ')).toMatch(/สีน้ำเงินคือรับแล้ว.*สีส้มคือมียอดเลยกำหนด.*วงโปร่งคือรอรับ.*เลยกำหนดก่อน.*มีวงรอบ/);
+    expect(all).not.toContain('สตางค์');
+    // the file: what has no date stands at its end, in a column of its own
+    expect(step('กด “ส่งออก CSV”')).toMatch(/ไม่มีวันที่อยู่ท้ายไฟล์.*“ยังไม่กำหนดวันรับ” แยกจากรอรับ/);
+    const out = HELP_TOPICS.find((x) => x.id === 'exp-cashflow')!.tips.find((x) => x.startsWith('ส่งออก CSV แบบ'))!;
+    for (const row of ['ยังไม่กำหนดวันรับ', 'รับแล้วแต่ไม่มีวันที่', 'ยังไม่ระบุวันที่บิล']) expect(out).toContain(`“${row}”`);
+    // on a phone the list of the jobs without a date is a button; and the page is for those who may see it
+    expect(news).toMatch(/บนมือถือกดปุ่ม กำหนดวันรับ/);
+    for (const id of ['sales-cashflow', 'sales-lens']) expect(HELP_TOPICS.find((x) => x.id === id)!.roles, id).toMatch(/^ทุกคนที่มีสิทธิ์ “ดู Cashflow”/);
+  });
+  it('says of the table counted by the year money falls in what its cards and columns say: เงินเข้า is what has come in', () => {
+    const t = HELP_TOPICS.find((x) => x.id === 'sales-lens')!, all = [t.summary, ...t.steps, ...t.tips].join(' ');
+    expect(all).toMatch(/“รวมถ้ารับครบ”.*“รับแล้ว”.*“เงินเข้าปี …” นับเฉพาะเงินที่รับแล้ว.*“แผนรับเงินปี …”.*“ยังไม่กำหนดวันรับ”/);
+    expect(all).toContain('“แผนรับเงินในช่วงนี้”');
+    expect(all).not.toMatch(/ค้างรับในช่วงนี้|เงินเข้ากี่งวด|งวดที่เงินเข้า|คอลัมน์เงินเปลี่ยนเป็น “เงินเข้า/);
+    expect(WHATS_NEW.find((r) => r.id === '2026-12-29')!.items.find((i) => i.area === 'Sales Tracker' && /เงินเข้าตามปี/.test(i.title!))!.text).toMatch(/นับเฉพาะเงินที่รับแล้ว.*แผนรับเงิน.*รวมถ้ารับครบ/);
+  });
+
   it('finds the statuses by the words people use for them, and none of the words that went away', () => {
     // "อาจจะต้องมี filter หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย อะไรแบบนั้น" (owner, 29 Dec 2569)
     for (const q of ['waiting', 'กำลังพูดคุย', 'เสนอราคาแล้ว', 'สถานะลูกค้า', 'เปลี่ยนสถานะ', 'แบ่งกลุ่มลูกค้า', 'มีโอกาสซื้อ', 'กำลังติดตาม'])

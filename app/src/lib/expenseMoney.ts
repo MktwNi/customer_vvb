@@ -21,13 +21,14 @@
  */
 import {
   LIST_KEYS, beOf, filterDeals, fmtMoney, holdPart, jointAttr, jointHeadOf, jointOf, jointParts, jointRole, moneyOwners, normSalesFilter,
-  type CashLine, type CashSum, type CashYear, type Deal, type JointGroup, type SalesFilterIn, type SalesState,
+  type CashLine, type CashYear, type Deal, type JointGroup, type SalesFilterIn, type SalesState,
 } from './sales';
 import type { ExpFile, JobExp } from './expense';
 import { lineParts, unitsOf, contribIn, type UnitCtx } from './contrib';
 import { inRange, type Range } from './dateRange';
 import { TH_M, dmTh, isoTh, localDay } from './format';
-import { Q_TH } from './cashUi';
+import { gotShare } from './cashCards';
+import { NO_DUE, Q_TH } from './cashUi';
 import { svcText } from './jobs';
 /** The services a job's line is sold under, for the บริการ column: the caller passes lib/sales.ts jobServices (a
  *  joint quotation's company under its quotation's, as the screens and the Cashflow export say); else its own. */
@@ -195,9 +196,10 @@ export function expIn(lines: ExpLine[], r: Range): ExpSum & { deals: number } {
 }
 
 /** What is left of the money received once the paid expenses are taken off, and how much of it that is (%,
- *  whole; null when nothing was received). */
+ *  whole; null when nothing was received): not 0 while some is left or lost, not 100 once some went out. */
 export function netOf(got: number, paid: number): { net: number; pct: number | null } {
-  return { net: r2(got - paid), pct: got > 0 ? Math.round(((got - paid) / got) * 100) : null };
+  const net = r2(got - paid);
+  return { net, pct: got <= 0 ? null : net < 0 ? Math.min(-1, Math.round((net / got) * 100)) : gotShare(net, got) };
 }
 /** "65%" ('—' when nothing was received). */
 export const pctWord = (p: number | null) => (p == null ? '—' : `${p}%`);
@@ -645,30 +647,33 @@ export function expCsvRows(be: string, X: ExpYear, mode: 'lines' | 'month' | 'qu
   return { head, rows: [...X.lines.map(line), ...(undated ? X.undated.map(line) : [])] };
 }
 /**
- * Money in and out in one file: `lines` one row per amount, the kind first ("เงินเข้า" / "เงินออก"), soonest
- * first. `month` / `quarter`: each period's money in as the in-only file has it (received, late, still to
- * come) beside its money out (paid, unpaid) and what is left (received − paid), then with `undated` the
- * money with no date: "ยังไม่กำหนดวันรับ" of the income and "ยังไม่ระบุวันที่บิล" of the bills, a row each when
- * there is any. `inRows`: sales cashRows of the same year and mode (its own columns: the in lines are
- * re-laid in the shared columns).
+ * Money in and out in one file: `lines` one row per amount, the kind first ("เงินเข้า" / "เงินออก"), soonest first. `month` /
+ * `quarter`: each period's money in as the in-only file has it (received, late, still to come) beside its money out (paid,
+ * unpaid) and what is left (received − paid); then with `undated` a row for each kind of money with no date: the in-only
+ * file's own, and "ยังไม่ระบุวันที่บิล" of the bills. `inRows`: sales cashRows of the same year and mode, its columns read by
+ * their names, so that the two files never come to say different sums.
  */
-export function bothCsvRows(be: string, inRows: { head: string[]; rows: (string | number)[][] }, Y: Pick<CashYear, 'months' | 'quarters' | 'lines' | 'undated'>, X: ExpYear, mode: 'lines' | 'month' | 'quarter', undated: boolean, qtNo: (d: Deal) => string, svcOf: SvcOf = ownSvc) {
+export function bothCsvRows(be: string, inRows: { head: string[]; rows: (string | number)[][] }, X: ExpYear, mode: 'lines' | 'month' | 'quarter', undated: boolean, qtNo: (d: Deal) => string, svcOf: SvcOf = ownSvc) {
+  const of = (r: (string | number)[], name: string) => r[inRows.head.indexOf(name)] ?? '';
   if (mode !== 'lines') {
-    const head = ['ปี (พ.ศ.)', mode === 'month' ? 'เดือน' : 'ไตรมาส', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'จ่ายแล้ว (บาท)', 'ค้างจ่าย (บาท)', 'คงเหลือสุทธิ (บาท)', 'จำนวนงวด', 'จำนวนรายการค่าใช้จ่าย'];
-    const row = (label: string, c: CashSum, x: ExpSum): (string | number)[] => [be, label, r2(c.got), r2(c.late), r2(c.wait), x.paid, x.unpaid, r2(c.got - x.paid), c.n, x.paidN + x.unpaidN];
-    const rows = mode === 'month' ? X.months.map((x, i) => row(`${TH_M[i]} ${be}`, Y.months[i], x)) : X.quarters.map((x, i) => row(`ไตรมาส ${i + 1} (${Q_TH[i]})`, Y.quarters[i], x));
-    if (undated && Y.undated.length) {
-      // as the in-only file: what came in without a date counts as received, the rest as still to come
-      const u: CashSum = { got: 0, late: 0, wait: 0, n: Y.undated.length };
-      Y.undated.forEach((l) => (l.kind === 'got' ? (u.got += l.amt) : (u.wait += l.amt)));
-      rows.push(row('ยังไม่กำหนดวันรับ', u, xs0()));
-    }
-    if (undated && X.undated.length) rows.push(row(X_UNDATED, { got: 0, late: 0, wait: 0, n: 0 }, undatedOut(X)));
+    const GOT = 'รับแล้ว (บาท)', LATE = 'เลยกำหนด (บาท)', WAIT = 'รอรับ (บาท)', N = 'จำนวนงวด', out = mode === 'month' ? X.months : X.quarters;
+    const head = ['ปี (พ.ศ.)', mode === 'month' ? 'เดือน' : 'ไตรมาส', GOT, LATE, WAIT, 'จ่ายแล้ว (บาท)', 'ค้างจ่าย (บาท)', 'คงเหลือสุทธิ (บาท)', N, 'จำนวนรายการค่าใช้จ่าย', NO_DUE];
+    const row = (r: (string | number)[], x: ExpSum): (string | number)[] => {
+      const n = (name: string) => +of(r, name);
+      return [r[0], r[1], n(GOT), n(LATE), n(WAIT), r2(x.paid), r2(x.unpaid), r2(n(GOT) - x.paid), n(N), x.paidN + x.unpaidN, n(NO_DUE)];
+    };
+    const rows = inRows.rows.map((r, i) => row(r, out[i] || xs0()));
+    if (undated && X.undated.length) rows.push(row([be, X_UNDATED], undatedOut(X)));
     return { head, rows };
   }
   const head = ['ปี (พ.ศ.)', 'เดือน', 'เงินเข้า / เงินออก', 'ลูกค้า', 'ปีของงาน', 'หมวด', 'ผู้รับผิดชอบ', 'งวด / หมวดค่าใช้จ่าย', 'รายละเอียด', 'ยอด (บาท)', 'ครบกำหนด / วันที่บิล', 'วันที่รับ / วันที่จ่าย', 'สถานะ', 'เลขใบเสนอราคา', 'บริการ'];
-  // the in rows as cashRows laid them: [ปี, เดือน, ลูกค้า, ปีของงาน, หมวด, ผู้รับผิดชอบ, งวด, ยอด, ครบกำหนด, วันที่รับ, สถานะ, เลขใบเสนอราคา, ใบเสนอราคาร่วม, บริการ]
-  const ins = inRows.rows.map((r) => ({ d: String(r[9] || r[8] || ''), row: [r[0], r[1], 'เงินเข้า', r[2], r[3], r[4], r[5], r[6], '', r[7], r[8], r[9], r[10], r[11], r[13] ?? ''] as (string | number)[] }));
+  const ins = inRows.rows.map((r) => {
+    const c = (name: string) => of(r, name);
+    return {
+      d: String(c('วันที่รับ') || c('ครบกำหนด')),
+      row: [c('ปี (พ.ศ.)'), c('เดือน'), 'เงินเข้า', c('ลูกค้า'), c('ปีของงาน'), c('หมวด'), c('ผู้รับผิดชอบ'), c('งวด'), '', c('ยอด (บาท)'), c('ครบกำหนด'), c('วันที่รับ'), c('สถานะ'), c('เลขใบเสนอราคา'), c('บริการ')],
+    };
+  });
   const outs = [...X.lines, ...(undated ? X.undated : [])].map((x) => ({
     d: x.date,
     row: [be, x.date ? `${TH_M[+x.date.slice(5, 7) - 1]} ${beOf(x.date)}` : '', 'เงินออก', expClient(x), x.dealYear, x.deal.section, x.deal.resp, x.c || NO_CAT, x.n, x.amt, x.bill, x.paid, expStatusWord(x), qtNo(x.deal), svcText(svcOf(x.deal))] as (string | number)[],

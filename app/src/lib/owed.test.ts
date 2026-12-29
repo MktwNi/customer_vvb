@@ -151,21 +151,21 @@ describe('the money of one year (owner, 29 Dec 2569, ปี 2572 picked above an
     expect(rows.map((r) => r.deal.id)).toEqual(['all', 'year']);
     expect(cut(inYear(rows, '2570'))).toEqual([['year', [400], 400, 500], ['all', [100], 100, 900]]);
   });
-  it('is what two cards of the year hold, to the satang: ค้างรับในปีนี้, and of ยังไม่กำหนดวันรับ what is still to come', () => {
+  it('is what two cards of the year hold, to the satang: แผนรับเงิน and ยังไม่กำหนดวันรับ', () => {
     const S = tracker({
       a: { p: { forecast: 60000.25 }, pays: { PAY1: P(33333.33, '2027-02-01'), PAY2: P(26666.92, '') } },
       b: { p: { year: '2570', forecast: 1000.75 }, pays: { PAY1: P(0.3, '2026-12-10'), PAY2: P(1000.45, '') } },
       shut: { p: { forecast: 8000.1, jobStatus: 'closed', closedDate: '2026-12-01' }, pays: { PAY1: P(8000.1, '2026-12-20') } },
-      // (received on a day nobody wrote down: that card holds it, it is not owed)
+      // (received on a day nobody wrote down: it is not owed)
       nodate: { p: { forecast: 9000, actual: 9000 } },
     });
     const lines = cashLines(S, all(S), T), sat = (n: number) => Math.round(n * 100) / 100;
     for (const y of ['2569', '2570', '2571']) {
       const card = cashKpis(cashYear(lines, y), y, T), K = owedSum(inYear(rowsOf(S), y));
-      expect([sat(K.owed - K.undated), K.late, K.undated], y).toEqual([sat(card.owed), sat(card.late), sat(card.undated - cashRecon(lines, y).gotUndated)]);
+      expect([sat(K.owed - K.undated), K.late, K.undated], y).toEqual([sat(card.plan), sat(card.late), sat(card.undated)]);
     }
     expect(owedSum(inYear(rowsOf(S), '2569'))).toMatchObject({ jobs: 3, owed: 34667.32, late: 8000.4, undated: 26666.92 });
-    expect([cashRecon(lines, '2569').gotUndated, sat(cashKpis(cashYear(lines, '2569'), '2569', T).undated)]).toEqual([9000, 35666.92]);
+    expect([cashRecon(lines, '2569').gotNoDay, sat(cashKpis(cashYear(lines, '2569'), '2569', T).undated)]).toEqual([9000, 26666.92]);
   });
   it('its months are the ones to choose from, after the whole of it', () => {
     expect(dueMonths(inYear(rowsOf(s()), '2569'))).toEqual([{ m: '2026-12', amt: 20000, jobs: 1 }]);
@@ -355,20 +355,20 @@ describe('the sum under the title', () => {
     old: { p: { year: '2568', forecast: 7000 }, pays: { PAY1: P(7000, '2026-01-15') } },
     none: { p: { forecast: 30000, actual: 5000 }, steps: { PAY1: '2026-12-01' } },
     shut: { p: { forecast: 8000, jobStatus: 'closed', closedDate: '2026-12-01' }, pays: { PAY1: P(8000, '2027-01-10') } },
-    // paid in full on a day nobody wrote down: it owes nothing, yet the undated card holds its 9,000
+    // paid in full on a day nobody wrote down: it owes nothing
     nodate: { p: { forecast: 9000, actual: 9000 } },
   });
   it('how many jobs, and the money in all, received, owed, late, undated and of closed jobs', () => {
     expect(owedSum(rowsOf(s()))).toEqual({ jobs: 5, total: 165000, got: 55000, owed: 110000, owedAll: 110000, late: 27000, undated: 25000, closed: 8000 });
   });
-  it('is the money the cards count as owed: every year’s ค้างรับ, and what of the undated card is still to come', () => {
+  it('is the money the cards count as owed: every year’s plan, and what has no due date', () => {
     const S = s(), lines = cashLines(S, all(S), T), sum = owedSum(rowsOf(S));
     expect(lines.filter((l) => l.kind === 'owed').reduce((a, l) => a + l.amt, 0)).toBe(sum.owed);
-    const cards = ['2568', '2569', '2570'].map((y) => ({ ...cashKpis(cashYear(lines, y), y, T), gotUndated: cashRecon(lines, y).gotUndated }));
-    expect(cards.reduce((a, k) => a + k.owed + k.undated - k.gotUndated, 0)).toBe(sum.owed);
+    const cards = ['2568', '2569', '2570'].map((y) => cashKpis(cashYear(lines, y), y, T));
+    expect(cards.reduce((a, k) => a + k.plan + k.undated, 0)).toBe(sum.owed);
     expect(cards.reduce((a, k) => a + k.late, 0)).toBe(sum.late);
-    expect(cards.reduce((a, k) => a + k.undated - k.gotUndated, 0)).toBe(sum.undated);
-    expect(cards.reduce((a, k) => a + k.gotUndated, 0)).toBe(9000);
+    expect(cards.reduce((a, k) => a + k.undated, 0)).toBe(sum.undated);
+    expect(cards.reduce((a, k) => a + k.gotNoDay, 0)).toBe(9000);
     // and the Sales Tracker's KPI, which leaves closed jobs out
     expect(receivables(S, all(S), T).receivable).toBe(sum.owed - sum.closed);
   });
@@ -450,9 +450,9 @@ describe('money planned on a job nobody has answered yet (owner, 29 Dec 2569, as
     const S = tracker({ h: { res: '', p: { client: 'Company P', resp: 'หมิว', forecast: 60000 }, pays: plan([60000, '2027-01-29']) }, m1: { res: '', pays: plan([5000, '2027-01-29']) }, m2: { res: '', p: { resp: 'มกร' } }, m3: { res: '', p: { resp: 'มกร' } } });
     S.jqt = { h: { title: 'CFP', at: AT, by: 'x' } };
     S.jqm = Object.fromEntries(['m1', 'm2', 'm3'].map((m, i) => [`h/${m}`, { share: null, pct: i ? null : 50, at: `2026-10-01T03:00:0${i}.000Z`, by: 'x' }]));
-    expect(asked(S).map((r) => [r.deal.id, r.owed])).toEqual([['h', 60000]]);
+    expect(asked(S).map((r) => [r.deal.id, r.owed, r.joint])).toEqual([['h', 60000, { members: 3, title: 'CFP' }]]);
     const F = normSalesFilter({ year: '2569', resp: 'มกร', money: 'cash' });
-    expect(askedRows(S, ofEveryYear(S, F, T), T, true).map((r) => [r.deal.id, r.owed])).toEqual([['h', 30000]]);
+    expect(askedRows(S, ofEveryYear(S, F, T), T, true).map((r) => [r.deal.id, r.owed, r.joint])).toEqual([['h', 30000, { members: 3, title: 'CFP', part: 2, keep: ['m2', 'm3'] }]]);
   });
   it('knows a day that is so long after the answer', () => {
     const S = tracker({ a: { res: '', pays: { PAY1: P(100, '', { rel: 30 }), PAY2: P(200, '') } } });

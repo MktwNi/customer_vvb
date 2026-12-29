@@ -5,7 +5,7 @@
    for them (4.5:1). */
 /* its own colours, in one set: light, where the drawing had navy (of that navy in the box of ภาพรวม the owner said "ไม่ค่อยชอบสีนี้เลย
    อ่อครับ"), with the page's words and drop-downs on it; the line and the job picked keep the blue */
-.owp{--pan:linear-gradient(180deg,#E4EDFE,#EEF4FF);--edge:#D3E0FB;--row-hv:#F7FAFF;--track:#D8E3FB;--thumb:#7E9BE2;--thumb-on:#5F82D8;--ring:var(--brand)}
+.owp{--pan:linear-gradient(180deg,#E4EDFE,#EEF4FF);--edge:#D3E0FB;--row-hv:#F7FAFF;--track:#D8E3FB;--thumb:#5479D6;--thumb-on:#3F62C4;--ring:var(--brand)}
 .owp{container:owp/inline-size;position:relative;min-width:0;scroll-margin-top:calc(var(--sticky-top) + 16px);border-radius:30px;background:var(--pan);box-shadow:inset 0 0 0 1px var(--edge),0 24px 48px -36px rgb(23 69 184/.35);print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .owp :focus-visible{outline-color:var(--ring)}
 .owp :is(dl,dd,ul){margin:0;padding:0;list-style:none}
@@ -43,9 +43,10 @@
 }
 
 /* the list beside the job, as high as it: what does not fit is scrolled to, by a bar that is always there, and fades out where it
-   goes on (the component keeps the line picked clear of both ends: 20px over it, 36px under it) */
+   goes on (the component keeps the line picked clear of both ends: 20px over it, 36px under it). Where it is narrow, on a phone
+   or beside a job, a long amount goes under the name rather than leave it no room */
 .owp-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.56fr);gap:16px;padding:0 18px 18px}
-.owp-l{--soft-up:20px;--soft-dn:36px;min-height:334px}
+.owp-l{container:owl/inline-size;--soft-up:20px;--soft-dn:36px;min-height:334px}
 .owp-l .scr-x>div{gap:8px}
 /* a box that scrolls (components/Scroller.tsx: here, and in a card over it, cash-cards.css): the soft ends of it and the colours
    of its bar are its own. (The page hands its own scrollbar-color down, which would switch the ::-webkit-scrollbar lines off) */
@@ -75,6 +76,11 @@
 .owp-n small{display:block;font-size:var(--fs-meta);line-height:1.55;color:var(--ink-2)}
 .owp-r.late small{color:var(--bad)}
 .owp-a{font-size:var(--fs-card);font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+@container owl (max-width:310px){
+  .owp-r.long{grid-template-columns:42px minmax(0,1fr);row-gap:2px}
+  .owp-r.long .co-ava{grid-row:span 2}
+  .owp-r.long .owp-a{text-align:left}
+}
 @media (hover:hover){.owp-r:hover{background:var(--row-hv)}}
 .owp-r:is([aria-selected=true],[aria-expanded=true]){--ring:#fff;background:linear-gradient(100deg,#3F6FE0,#1F5BD8);color:#fff}
 .owp-r:is([aria-selected=true],[aria-expanded=true]) .co-ava{--info-bg:#fff}
@@ -143,6 +149,8 @@
   .owp-i li>span{font-size:var(--fs-meta)}
   .owp-i b,.owp-i b.long{font-size:var(--fs-card);line-height:1.5}
   .owp-i em{margin-top:8px;padding:2px 8px}
+  /* (hundreds of millions with their satang: two places of the row) */
+  .owp-i .vast{grid-column:span 2}
   /* the button to its plan: in what the tiles leave of their row, or a row of its own */
   .owp-i .act:nth-child(3n+2){grid-column:span 2}
   .owp-i .act:nth-child(3n+1){grid-column:1/-1}
@@ -174,7 +182,7 @@
 .asm-c{grid-area:1/4/3/5;display:inline-flex;color:var(--muted);transition:transform .15s}
 .asm[open] .asm-c{transform:rotate(180deg)}
 .asm[open] .asm-h{border-radius:25px 25px 0 0}
-.asm-l{--track:var(--line);--thumb:#A9B7DD;--thumb-on:#8193C8;--soft-up:12px;--soft-dn:26px;margin:0 24px 14px;border-top:1px solid var(--line)}
+.asm-l{--track:var(--line);--thumb:#6F84C0;--thumb-on:#566BA8;--soft-up:12px;--soft-dn:26px;margin:0 24px 14px;border-top:1px solid var(--line)}
 .asm-l .scr-x{position:relative;inset:auto;max-height:clamp(236px,44vh,352px)}
 .asm-l .scr-x>div{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 28px;padding-top:2px}
 .asm-r{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;min-height:58px;padding:8px 10px;border:0;border-radius:12px;background:none;color:var(--ink);font:inherit;text-align:left}
@@ -209,8 +217,8 @@ button.asm-r{cursor:pointer;transition:background-color .12s}
 @media print{
   .owp-b{display:block}
   .owp-l{min-height:0;margin-bottom:12px}
-  .owp-l .scr-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
-  .asm-l .scr-x{max-height:none;overflow:visible;-webkit-mask:none;mask:none}
-  :is(.owp-l,.asm-l) .scr-bar{display:none}
+  /* every row of a list, no fade where the screen would scroll on, no bar (as strong as the rules of a list that scrolls) */
+  .scr .scr-x,.scr[data-long] .scr-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
+  .scr[data-long] .scr-bar{display:none}
   :is(.owp-r,.owp-d,.owp-i li,.asm-r){break-inside:avoid}
 }
