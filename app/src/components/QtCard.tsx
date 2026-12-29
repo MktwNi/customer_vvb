@@ -100,7 +100,7 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
   const cv = e.qtCheckFor(doc);
   const check = cv?.status === 'wait' && !e.checkBlock(doc) ? () => set({ qtCheck: doc.id, qtSig: '' }) : undefined;
   return (
-    <div className={'sl-docc qt' + (warn || (money && fcElse) ? ' warn' : '')}>
+    <div className={'sl-docc qt' + (warn || (money && fcElse) ? ' warn' : '')} data-doc={doc.id}>
       <div className="sl-docc-r">
         <DocThumb doc={doc} tick={tick} onOpen={() => open(doc)} />
         <div className="qt-h">
@@ -300,7 +300,9 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
     // a figure picked from the file keeps its basis; one typed over it is the user's own
     const b: DealDoc['basis'] = a === doc.amount && basis === 'manual' ? doc.basis : basis;
     e.updateDoc(d.id, doc.id, { amount: a, basis: b, docNo: docNo.trim().slice(0, 60), docDate, kind });
-    onDone(`แก้ไขข้อมูลใบเสนอราคา${docNo.trim() ? ' ' + docNo.trim() : ''} ฉบับที่ ${n} แล้ว${a != null ? ' | ' + fmtMoney(a) + ' บาท' : ''}`);
+    // (attached without an amount and given one: it is the Forecast from now on, engine.updateDoc)
+    const counts = doc.target !== 'forecast' && e.sales.docs[`${d.id}/${doc.id}`]?.target === 'forecast';
+    onDone(`แก้ไขข้อมูลใบเสนอราคา${docNo.trim() ? ' ' + docNo.trim() : ''} ฉบับที่ ${n} แล้ว${a != null ? ` | ${counts ? 'Forecast ' : ''}${fmtMoney(a)} บาท` : ''}`);
   };
   return (
     <form ref={box} className="qt-form" onSubmit={save} onKeyDown={(ev) => ev.key === 'Escape' && (ev.stopPropagation(), onDone())} aria-label={`แก้ไขข้อมูล ฉบับที่ ${n}`}>
