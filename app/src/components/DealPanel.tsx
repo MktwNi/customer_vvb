@@ -23,8 +23,8 @@ import { ReadOnly } from './ReadOnly';
 import { useSalesActs } from './SalesToast';
 import { Bead, beadOf, reachedOf } from './StageTrack';
 import { SelField, Select } from './Select';
-import { OwnerLink, OwnerPick, jobPeople, saveOwners } from './OwnerPick';
-import { ownersLine, withMain, type Owners } from '../lib/owners';
+import { OwnerLink, OwnerPick, jobPeople, saveOwners, ownersBits } from './OwnerPick';
+import { withMain, type Owners } from '../lib/owners';
 import { DateField, Status, labelCol } from './ui';
 import { commitFocus, isClosingBlur, useDialog } from './useDialog';
 import { PlanYears, YearChip } from './PlanYears';
@@ -48,6 +48,7 @@ import { SECTION_LABEL } from '../lib/jobs';
 import { savedOf, shown } from '../lib/sep';
 import { WonDocsCard } from './WonDocs';
 import { ProgressLine } from './ProgressLine';
+import { Bits } from './Bits';
 
 const TARGET_TH = { forecast: 'เป็น Forecast', actual: 'รวมใน Actual', none: 'ไม่นับยอด' };
 /** A document card's "นับเป็น" choices. */
@@ -503,7 +504,7 @@ export function DealPanel() {
           {/* the job's services (edited here only), then who; the company's other jobs of the year under it */}
           <DealSvcRow d={d} />
           <div className="dp-who">
-            <span className="dp-meta">{[ct.name, ct.phone, ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
+            <Bits className="dp-meta">{ct.name}{ct.phone}{ownersBits(d)}</Bits>
             <OwnerLink d={d} />
           </div>
           <OtherJobs d={d} />

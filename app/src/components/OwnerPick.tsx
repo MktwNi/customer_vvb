@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
-import { CO_MAX, isOwner, ownersOf, peopleNames, swapWords, withCo, withMain, type Owners, type People } from '../lib/owners';
+import { CO_MAX, isOwner, ownersItems, ownersOf, peopleNames, swapWords, withCo, withMain, type Owners, type People } from '../lib/owners';
 import { sameName } from '../lib/caps';
 import { fmtN } from '../lib/format';
 import type { Deal } from '../lib/sales';
@@ -9,6 +9,7 @@ import { useSalesActs } from './SalesToast';
 import { Av, Check, Pop, useHL } from './Pop';
 import { SelList } from './Select';
 import { Chevron } from './StageTrack';
+import { Th } from './Th';
 
 /** Which of the two a list picks: the ผู้ดูแลหลัก, or the ผู้ดูแลรอง. */
 export type OwnerTab = 'main' | 'co';
@@ -106,13 +107,14 @@ export function saveOwners(e: GccEngine, say: (text: string) => void, d: Deal, o
 /** Whom a job's people are picked from: the team, then whoever another job names (`first`: before them all). */
 export const jobPeople = (e: GccEngine, first: readonly string[] = []) => peopleNames([...first, ...e.crm.team], Object.values(e.sales.deals));
 
-/** The names in a narrow cell: the ผู้ดูแลหลัก, and under it a ผู้ดูแลรอง and how many more ("มาลี +1"). */
+/** The names in a narrow cell: the ผู้ดูแลหลัก, and under it a ผู้ดูแลรอง and how many more ("มาลี +1"). One alone: the name. */
 export function OwnerNames({ d, none }: { d: People; none: string }) {
   const [first, ...more] = d.co || [];
+  if (!first) return d.resp || none;
   return (
     <span className="own-n">
-      <span className="own-n1">{d.resp || none}</span>
-      {first && <small className="own-n2"><span>{first}</span>{more.length > 0 && <span className="own-nx">+{fmtN(more.length)}</span>}</small>}
+      <span className="own-n1">{d.resp}</span>
+      <small className="own-n2"><span>{first}</span>{more.length > 0 && <span className="own-nx">+{fmtN(more.length)}</span>}</small>
     </span>
   );
 }
@@ -190,6 +192,9 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
     </>
   );
 }
+
+/** Who looks after a job, for the line in the head of its panel (the items of a components/Bits; no word is cut in two). */
+export const ownersBits = (d: People) => (d.resp ? ownersItems(d) : ['ยังไม่มอบหมายผู้รับผิดชอบ']).map((x) => <Th key={x}>{x}</Th>);
 
 /** "เปลี่ยนผู้รับผิดชอบ" beside the names in the head of a job's panel (a joint quotation's too), for whoever may change them:
  *  on a phone the table's cell is not there, and this is the short way. */

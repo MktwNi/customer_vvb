@@ -101,6 +101,10 @@ describe('ผู้ดูแลรอง', () => {
 
 describe('the names in a narrow cell', () => {
   const cell = (d: { resp: string; co?: string[] }) => words(renderToStaticMarkup(<OwnerNames d={d} none="มอบหมาย" />));
+  it('one person alone is the name and nothing around it: the cell looks as it did before ผู้ดูแลรอง', () => {
+    expect(renderToStaticMarkup(<OwnerNames d={{ resp: 'สมชาย' }} none="มอบหมาย" />)).toBe('สมชาย');
+    expect(renderToStaticMarkup(<OwnerNames d={{ resp: '' }} none="มอบหมาย" />)).toBe('มอบหมาย');
+  });
   it('the main one, and under it who else: one name, and how many more', () => {
     expect(cell({ resp: 'สมชาย' })).toBe('สมชาย');
     expect(cell({ resp: 'สมชาย', co: ['มาลี'] })).toBe('สมชาย มาลี');

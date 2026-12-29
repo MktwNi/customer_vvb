@@ -27,6 +27,7 @@ import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
 import { ownersLine, ownersShort } from '../lib/owners';
+import { Th } from './Th';
 
 /**
  * The month check for accounting under the Cashflow chart ("ตรวจรับเงิน", cash impl-note "Follow-up: month
@@ -707,7 +708,7 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: ChkRow; onClose: ()
     <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small>{[subOf(S, d), ownersLine(d)].filter(Boolean).join(' | ')}</small></dd>
+        <dd><span>{d.client}</span><small><Th>{[subOf(S, d), ownersLine(d)].filter(Boolean).join(' | ')}</Th></small></dd>
         <dt>ยอด</dt>
         <dd><span>{m0(r.amt)} บาท</span><small>{basisWord(r)} | {inst.text} ({inst.sub})</small></dd>
         <dt>วันที่รับ</dt>

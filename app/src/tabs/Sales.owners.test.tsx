@@ -130,10 +130,17 @@ describe('the table', () => {
 
 describe('the job\'s own panel', () => {
   const field = (h: string, label: string) => h.split('<label').find((x) => words('<label' + x).startsWith(label)) || '';
+  /** the line under the name, up to the link that changes them */
+  const head = (h: string) => /<span class="bits dp-meta">[\s\S]*?(?=<button|<\/div>)/.exec(h)?.[0] || '';
   it('says who is which in its head', () => {
-    expect(words(/<span class="dp-meta">[\s\S]*?<\/span>/.exec(panel('a'))![0])).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย');
-    expect(words(/<span class="dp-meta">[\s\S]*?<\/span>/.exec(panel('b'))![0])).toBe('ผู้รับผิดชอบ มาลี');
-    expect(words(/<span class="dp-meta">[\s\S]*?<\/span>/.exec(panel('d'))![0])).toBe('ยังไม่มอบหมายผู้รับผิดชอบ');
+    expect(words(head(panel('a')))).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย');
+    expect(words(head(panel('b')))).toBe('ผู้รับผิดชอบ มาลี');
+    expect(words(head(panel('d')))).toBe('ยังไม่มอบหมายผู้รับผิดชอบ');
+  });
+  it('its line breaks between two of them, never inside a word, and leaves no bar at a line\'s end', () => {
+    const h = head(panel('a'));
+    expect(h.match(/<i aria-hidden="true">\|<\/i>/g)).toHaveLength(1); // (components/Bits: the bar goes with what follows it)
+    for (const w of ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง']) expect(h).toContain(`<span class="th-w">${w}</span>`);
   });
   it('changes them from its head, where the phone has no table cell to press; not by an account that may not', () => {
     const btn = (h: string) => /<button[^>]*id="dp-who"[\s\S]*?<\/button>/.exec(h)?.[0] || '';

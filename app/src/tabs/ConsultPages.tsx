@@ -116,7 +116,7 @@ export function CsDash({ projects, today, openP, onAdd }: { projects: Project[];
                 const m = dealMoney(e.sales, d), v = m.actual ?? m.forecast;
                 return (
                   <div className="csx-won" key={d.id}>
-                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), ownersShort(d), money && v ? `${fmtN(Math.round(v))} บาท` : ''].filter(Boolean).join(' | ')}</small></span>
+                    <span className="csx-tt"><b title={d.client}>{d.client}</b><small>{[d.service.join(' '), money && v ? `${fmtN(Math.round(v))} บาท` : '', ownersShort(d)].filter(Boolean).join(' | ')}</small></span>
                     {onAdd && <button type="button" className="btn csx-sm" onClick={() => set({ csAdd: d.id })}>เริ่มโครงการ</button>}
                   </div>
                 );

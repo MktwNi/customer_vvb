@@ -21,6 +21,7 @@ import { Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Check } from './Pop';
 import { useSalesActs } from './SalesToast';
+import { Th } from './Th';
 import { DateField, Status } from './ui';
 
 /**
@@ -519,7 +520,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
         <p className="xp-for">
           {shortName(d.client)}
           {jr === 'header' ? ' | ใบเสนอราคาร่วม' : jr === 'member' ? ' | บริษัทในใบเสนอราคาร่วม' : ''}
-          {d.resp ? ' | ' + ownersLine(d) : ''}
+          {d.resp && <Th>{' | ' + ownersLine(d)}</Th>}
         </p>
         <div className="xp-fld">
           <label htmlFor="xp-c">ประเภทค่าใช้จ่าย</label>

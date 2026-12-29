@@ -32,7 +32,9 @@ import { useSalesActs } from './SalesToast';
 import { LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
 import { DealSvcRow } from './DealSvc';
-import { OwnerLink, OwnerNames } from './OwnerPick';
+import { Bits } from './Bits';
+import { OwnerLink, OwnerNames, ownersBits } from './OwnerPick';
+import { Th } from './Th';
 import { ownersLine, ownersShort } from '../lib/owners';
 import { JobSvc } from './SvcChips';
 import { svcText } from '../lib/jobs';
@@ -768,13 +770,14 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
           {/* the quotation's services: its companies are sold under them */}
           <DealSvcRow d={d} />
           <div className="dp-who">
-            <span className="dp-meta">
-              {jh.qt}
-              {jh.label ? <> | {canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label}</> : ''}
-              {` | ${g.members.length} บริษัท | ${ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'}`}
-              {/* no name of its own yet: a link to give it one, after the data */}
-              {canJ && !jh.label && <> <TitleBox value={title} shown="" onSave={(v) => e.setJointTitle(hid, v)} /></>}
-            </span>
+            <Bits className="dp-meta">
+              <Th>{jh.qt}</Th>
+              {jh.label && (canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label)}
+              {`${g.members.length} บริษัท`}
+              {ownersBits(d)}
+            </Bits>
+            {/* no name of its own yet: a link to give it one, after the data */}
+            {canJ && !jh.label && <TitleBox value={title} shown="" onSave={(v) => e.setJointTitle(hid, v)} />}
             <OwnerLink d={d} />
           </div>
           <div className="dp-strip">

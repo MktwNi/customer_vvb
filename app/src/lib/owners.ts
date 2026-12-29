@@ -109,5 +109,7 @@ export const ownersText = (d: People | null | undefined) => ownersOf(d).join(', 
 /** "สมชาย +1": the main one and how many others, where there is no room for the names. */
 export const ownersShort = (d: People) => d.resp + (d.co?.length ? ` +${d.co.length}` : '');
 /** "ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี"; one person alone is "ผู้รับผิดชอบ สมชาย", nobody ''. */
-export const ownersLine = (d: People) =>
-  d.co?.length ? `ผู้ดูแลหลัก ${d.resp} | ผู้ดูแลรอง ${d.co.join(', ')}` : d.resp ? 'ผู้รับผิดชอบ ' + d.resp : '';
+export const ownersLine = (d: People) => ownersItems(d).join(' | ');
+/** The same as items of a line that is drawn with others (components/Bits). */
+export const ownersItems = (d: People): string[] =>
+  d.co?.length ? ['ผู้ดูแลหลัก ' + d.resp, 'ผู้ดูแลรอง ' + d.co.join(', ')] : d.resp ? ['ผู้รับผิดชอบ ' + d.resp] : [];

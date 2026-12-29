@@ -89,6 +89,7 @@ describe('a joint quotation', () => {
   it('its panel: the quotation\'s people in the head, with the way to change them, and each company\'s', () => {
     const h = show(() => <DealPanel />, { deal: 'h' });
     expect(words(h)).toContain('2 บริษัท | ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี');
+    expect(h).toContain('<span class="th-w">ผู้ดูแลหลัก</span>'); // (whole at the end of a phone's line)
     expect(words(/<button[^>]*id="dp-who"[\s\S]*?<\/button>/.exec(h)![0])).toBe('เปลี่ยนผู้รับผิดชอบ');
     expect(words(h)).toContain('ผู้รับผิดชอบ สมชาย +2');
     expect(words(h)).toMatch(/ผู้รับผิดชอบ สุดา (?!\+)/);
@@ -155,8 +156,8 @@ describe('the pages of a company and a person', () => {
 
 describe('งานที่ปรึกษา', () => {
   it('a job won that waits to become a project', () => {
-    expect(words(show(() => <Consult />))).toMatch(/รอเริ่มโครงการ .*Company J สมชาย \+1 \| 1,000 บาท/);
-    expect(words(show(() => <CsDash projects={[]} today="2026-12-28" openP={() => {}} />))).toMatch(/รอเริ่มโครงการ .*Company J สมชาย \+1 \| 1,000 บาท/);
+    expect(words(show(() => <Consult />))).toMatch(/รอเริ่มโครงการ .*Company J 1,000 บาท \| สมชาย \+1/);
+    expect(words(show(() => <CsDash projects={[]} today="2026-12-28" openP={() => {}} />))).toMatch(/รอเริ่มโครงการ .*Company J 1,000 บาท \| สมชาย \+1/);
   });
 });
 
