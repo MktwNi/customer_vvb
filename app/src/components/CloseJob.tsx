@@ -3,13 +3,13 @@ import { useApp } from '../state';
 import { todayISO } from '../lib/format';
 import { custStatus, dealResult, waitOf, type Deal } from '../lib/sales';
 import { ST_WORD } from '../lib/custStatus';
-import { pickSays, pickWrites } from '../lib/statusPick';
+import { pickSays, pickWrites, waitAsked } from '../lib/statusPick';
 import { closeSays, jobName } from '../lib/salesUi';
 import { AGAIN_DAY, AGAIN_HINT, AGAIN_LABEL, nextYear, recontactErr, yearLater } from '../lib/recontact';
 import { DialogActions, Modal } from './Dialog';
 import { Phrases } from './Th';
 import { DateField } from './ui';
-import { WhenChips, WhyField, useSavePick } from './StatusPick';
+import { AskSays, WhenChips, WhyField, saveWord, useMoved, useSavePick } from './StatusPick';
 import { useSalesActs } from './SalesToast';
 
 /**
@@ -61,23 +61,23 @@ export function CloseJob({ d, onClose }: Props) {
 /** Waiting in place of closing: when to contact them again, and what for (as the status picker asks it). */
 export function WaitInstead({ d, onClose }: Props) {
   const { engine: e } = useApp();
-  const savePick = useSavePick(), say = useId();
+  const savePick = useSavePick(), say = useId(), moved = useMoved(d.id);
   const S = e.sales, today = todayISO(), w = waitOf(S, d, today);
   const [day, setDay] = useState(w?.state === 'ahead' ? w.day : ''), [why, setWhy] = useState(w?.why || '');
-  const rec = pickWrites(S, d, 'wait', today, { day, why }).rec, lack = day ? recontactErr(day, today) : 'เลือกก่อนว่าจะติดต่อใหม่เมื่อไร';
-  const ready = !lack && rec.length > 0;
+  const asked = waitAsked(S, d, { day, why }, today), lack = asked.lack, pick = { day: asked.day, why };
+  const rec = pickWrites(S, d, 'wait', today, pick).rec, ready = !lack && !moved.off && rec.length > 0;
   return (
     <Modal title={w ? 'วันติดต่อใหม่' : `เปลี่ยนเป็น ${ST_WORD.wait}`} onClose={onClose} focus="dialog">
-      <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (ready) (onClose(), savePick(d, 'wait', { day, why })); }}>
+      <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (ready) (onClose(), savePick(d, 'wait', pick)); }}>
         <p><Phrases>{`งาน “${jobName(d)}” ${w ? 'อยู่' : 'จะไปอยู่'}ในแท็บ ${ST_WORD.wait} ${w ? '' : 'และ'}ถึงวันแล้วระบบจะเตือน`}</Phrases></p>
         <div className="wt-q">
           <WhenChips label="จะติดต่อใหม่เมื่อไร" day={day} onDay={setDay} today={today} date="วันที่จะติดต่อใหม่" />
           <WhyField value={why} onChange={setWhy} />
         </div>
-        <span className="cl-say" role="status" id={say}>{lack ? <span className="t-warn">{lack}</span> : pickSays(rec)}</span>
+        <span className="cl-say" role="status" id={say}><AskSays moved={moved} lack={lack}>{pickSays(rec)}</AskSays></span>
         <DialogActions>
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-          <button type="submit" className="btn pri" disabled={!ready} aria-describedby={say}>บันทึก</button>
+          <button type="submit" className="btn pri" disabled={!ready} aria-describedby={say}>{saveWord(moved)}</button>
         </DialogActions>
       </form>
     </Modal>

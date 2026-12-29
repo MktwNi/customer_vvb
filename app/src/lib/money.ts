@@ -71,7 +71,7 @@ export interface MoneyYear {
   total: KindSum;
   /** consulting projects typed in with no job: their value is in งานที่ปรึกษา's */
   ownValue: number; ownN: number;
-  /** how many amounts came in in the year */
+  /** how many installments money came in for in the year (of a job without a plan, how many amounts) */
   gotN: number;
   /** owed money of any year: as Cashflow lists it, and to chase, late first, then the soonest */
   owed: CashLine[];
@@ -163,7 +163,9 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
   const follow: FollowLine[] = owed
     .map((l) => ({ id: l.id, deal: l.deal, kind: kindOf.get(l.deal.id) || 'tr', code: l.code, amt: l.amt, due: l.due, status: l.status, lateDays: l.lateDays }))
     .sort((a, b) => b.lateDays - a.lateDays || (!a.due ? 1 : 0) - (!b.due ? 1 : 0) || a.due.localeCompare(b.due) || a.deal.client.localeCompare(b.deal.client, 'th'));
-  return { be, kinds, total, ownValue, ownN, gotN: Y.lines.filter((l) => l.kind === 'got').length, owed, follow };
+  // (an installment paid on two days has two lines there, and is one)
+  const gotN = new Set(Y.lines.filter((l) => l.kind === 'got').map((l) => (l.src === 'plan' ? `${l.deal.id}/${l.stage}` : l.id))).size;
+  return { be, kinds, total, ownValue, ownN, gotN, owed, follow };
 }
 
 /** The years to choose from: every year with a job, and this one, the newest first. */

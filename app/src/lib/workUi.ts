@@ -6,11 +6,18 @@
  * and their parity test (workUi.test.ts) read the same thing. Pure, no DOM.
  */
 import { fmtN } from './format';
-import { countedFc, filterDeals, fmtMoney, moneySum, receivables, statusSums, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
+import { csvRows } from './joint';
+import { countedFc, filterDeals, fmtMoney, inTable, moneySum, receivables, statusSums, withActIndex, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
 
 /** The ปิดงาน tab's rows for the table's filters `F`: its closed jobs (the quick views and the status are about open
  *  work, not applied there). Its tab counter is the jobs of these for the year alone ({ year }). */
 export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?: (d: Deal) => string): Deal[] => filterDeals(s, { ...F, quick: '', st: undefined, job: 'closed' }, today, hay);
+/** The jobs the table's file holds: the open ones its filters leave (`shown`: those who are Waiting too), then the closed ones,
+ *  which stand in a tab of their own (`closed`: that tab's); while a status or a quick view is picked, only those that are of it. */
+export function tableFileRows(shown: Deal[], closed: Deal[], F: Pick<SalesFilter, 'st' | 'quick'>): Deal[] {
+  const are = (st: Deal['jobStatus']) => shown.filter((d) => d.jobStatus === st);
+  return [...are('open'), ...(F.st || F.quick ? are('closed') : closed)];
+}
 
 /**
  * The list of สรุปผู้บริหาร's ทำงานให้แล้ว for its filters `F`: a date range is read on the day each job closed
@@ -31,8 +38,10 @@ export const lineText = (parts: LinePart[]) => parts.map((p) => p.join('')).join
  *  Forecast column sums to the two together. */
 export interface ClosedMoney { fc: number; ac: number; lostFc: number; owed: number }
 export function closedMoney(s: SalesState, deals: Deal[], today: string, attr = false): ClosedMoney {
-  const by = statusSums(s, deals, today, attr);
-  return { fc: countedFc(by), ac: moneySum(s, deals, attr).ac, lostFc: by.lost.fc, owed: receivables(s, deals, today, attr).receivable };
+  return withActIndex(s, () => {
+    const by = statusSums(s, deals, today, attr);
+    return { fc: countedFc(by), ac: moneySum(s, deals, attr).ac, lostFc: by.lost.fc, owed: receivables(s, deals, today, attr).receivable };
+  });
 }
 /**
  * The ปิดงาน tab's line: "ปิดแล้ว 6 งาน | ทำงานให้ 13 บริษัท | Forecast 1,725,000 | Actual 1,515,000", and "ค้างรับ 210,000" when
@@ -67,9 +76,19 @@ export function closedMeta(t: Pick<WorkTally, 'joint' | 'lost' | 'noResult'>, fi
 }
 /** The ปิดงาน export's menu line (its two count columns sum to these). */
 export const closedExportSub = (t: Pick<WorkTally, 'jobs' | 'worked'>) => `${fmtN(t.jobs)} งาน | ทำงานให้ ${fmtN(t.worked)} บริษัท | ตามตัวกรองของแท็บนี้`;
+/** Of the table's file: how many rows it has, and whether some of them stand in the tabs Waiting and ปิดงาน. */
+export function tableExportOf(s: SalesState, deals: Deal[], attr: boolean, today: string): { n: number; has: { wait: boolean; closed: boolean } } {
+  return withActIndex(s, () => {
+    const rows = csvRows(s, deals, attr), closed = (d: Deal) => d.jobStatus === 'closed';
+    return { n: rows.length, has: { wait: rows.some(({ d }) => !closed(d) && !inTable(s, d, today)), closed: rows.some(({ d }) => closed(d)) } };
+  });
+}
 /** The same line where the table is: the `n` jobs of the year its filters leave, of `total`. The file holds more than the
- *  table shows (those who are Waiting and the closed jobs stand in tabs of their own), and says so. */
-export const tableExportSub = (n: number, total: number) => `${n < total ? `${fmtN(n)} จาก ${fmtN(total)} รายการ ตามตัวกรอง` : `ทั้งปี ${fmtN(total)} รายการ`} | รวม Waiting และงานที่ปิดแล้ว`;
+ *  table shows (`has`: those who are Waiting and the closed jobs, which stand in tabs of their own), and says so. */
+export const tableExportSub = (n: number, total: number, has: { wait: boolean; closed: boolean }) => {
+  const more = [has.wait ? ' Waiting ' : '', has.closed ? 'งานที่ปิดแล้ว' : ''].filter(Boolean).join('และ').trimEnd();
+  return [n < total ? `${fmtN(n)} จาก ${fmtN(total)} รายการ ตามตัวกรอง` : `ทั้งปี ${fmtN(total)} รายการ`, more && 'รวม' + more].filter(Boolean).join(' | ');
+};
 /** And of the tab Waiting: `n` customers. */
 export const waitExportSub = (n: number) => `${fmtN(n)} ราย ตามตัวกรองของแท็บนี้ | ของทุกปี`;
 

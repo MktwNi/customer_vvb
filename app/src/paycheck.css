@@ -105,6 +105,7 @@
 .sl-pr .c-stat .mc-chk{margin-top:4px}
 .mc-pc-n{font-size:var(--fs-sec);color:var(--ink-2)}
 .sl-pr .mc-nbox{grid-column:2/-1}
+@container plan (max-width:560px){.sl-pr .mc-nbox{grid-column:1/-1}}
 .dp-strip .mc-chk{margin-top:4px}
 .dp-strip .mc-chk .chip{height:20px}
 .mc-np{display:flex;flex-direction:column;gap:10px;margin-top:4px}

@@ -1,5 +1,5 @@
 /** Small pure helpers behind the Sales Tracker screens (no DOM, so they are unit-tested). */
-import { TH_M, addDays, daysBetween, dmTh, fmtN, localDay, todayISO } from './format';
+import { TH_M, addDays, daysBetween, dmTh, fmtN, isoTh, localDay, todayISO } from './format';
 import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
   DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custResult, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, noWaitDay, overdueDays, payState, quoteSent, statusWord, stepOf, waitOf,
@@ -7,6 +7,7 @@ import {
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
 import { nameNorm } from './caps';
+import { daysWords, rcvWords } from './receipts';
 import { ownersOf } from './owners';
 import { withSvc } from './jobs';
 import { ST_WORD, type CustSt } from './custStatus';
@@ -344,14 +345,15 @@ export function diffText(P: Pick<PlanView, 'base' | 'diff'>) {
   return !P.diff ? 'เท่ากับ Forecast' : P.diff < 0 ? `น้อยกว่า Forecast ${fmtMoney(-P.diff)}` : `มากกว่า Forecast ${fmtMoney(P.diff)}`;
 }
 /** An installment's status: the word (a tinted chip for เลยกำหนด / ถึงกำหนด, else a dot + word) and the
- *  line under it ("รับ 19 ต.ค. | RC-2569-118", "รับเกินแผน 35,500", "78,000 จาก 80,250", "ครบกำหนด 11 ต.ค.", …). */
-export function lineStatusView(l: LineView, today: string): { kind: StatusKind | 'muted'; word: string; chip: boolean; sub: string } {
+ *  line under it ("รับ 19 ต.ค. | RC-2569-118", "รับเกินแผน 35,500", "78,000 จาก 80,250", "ครบกำหนด 11 ต.ค.", …). `listed`:
+ *  its payments stand under it (lib/planPays), so their days and papers are not said twice. */
+export function lineStatusView(l: LineView, today: string, listed = false): { kind: StatusKind | 'muted'; word: string; chip: boolean; sub: string } {
   const by = (kind: StatusKind | 'muted', word: string, sub: string, chip = false) => ({ kind, word, chip, sub });
   switch (l.status) {
     case 'paid':
       return by('ok', PAY_STATUS_TH.paid, [
-        l.rcvDate ? 'รับ ' + dmTh(l.rcvDate) : '',
-        l.doc ? 'จากเอกสาร ' + (l.doc.docNo || KIND_TH[l.doc.kind]) + (l.hand ? ' และบันทึกเอง' : '') : 'บันทึกเอง',
+        !listed && rcvWords(l, dmTh) && 'รับ ' + rcvWords(l, dmTh),
+        listed ? '' : l.doc ? 'จากเอกสาร ' + (l.doc.docNo || KIND_TH[l.doc.kind]) + (l.hand ? ' และบันทึกเอง' : '') : 'บันทึกเอง',
         l.got < l.amt ? fmtMoney(l.got) + ' (ถือว่าครบ)' : '',
         overPlan(l) ? 'รับเกินแผน ' + fmtMoney(overPlan(l)) : '',
       ].filter(Boolean).join(' | '));
@@ -368,6 +370,14 @@ export function lineStatusView(l: LineView, today: string): { kind: StatusKind |
     default:
       return by('muted', PAY_STATUS_TH.off, '');
   }
+}
+
+/** Money recorded by hand at an installment, said where the documents of its step show: on top of the ones counted there, or
+ *  the money itself when what is attached there does not count as money in; '' with none. */
+export function handText(l: LineView): string {
+  if (!(l.handGot > 0)) return '';
+  const n = l.docs.length > 0, what = n ? `บันทึกรับเงินเองอีก ${fmtMoney(l.handGot)} บาท` : `รับเงิน ${fmtMoney(l.handGot)} บาท บันทึกเอง`;
+  return [what, daysWords(l.hands.map((x) => x.d), isoTh), n ? 'ยังไม่มีใบเสร็จ' : 'เอกสารที่แนบที่นี่ไม่ได้นับเป็นเงินรับ'].filter(Boolean).join(' | ');
 }
 
 /**
@@ -504,7 +514,7 @@ export function closePrompt(s: SalesState, d: Deal, name: string, via: 'result' 
 /** What the closing dialog says first (components/CloseJob.tsx): how the job stands, and where closing takes it. */
 export function closeSays(s: SalesState, d: Deal, today: string, name: string) {
   const r = dealResult(s, d), left = r === 'YES' ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
-  const how = r === 'NO' ? 'ไม่ได้งาน' : r !== 'YES' ? 'ยังไม่มีผลการขาย' : left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ได้งานและรับชำระครบแล้ว';
+  const how = r === 'NO' ? 'ไม่ได้งาน' : r !== 'YES' ? 'ยังไม่มีผลการขาย' : left.length ? `ยังรับชำระไม่ครบ (${left.join(' | ')})` : dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ได้งานและรับชำระครบแล้ว';
   return `งาน “${name}” ${how} ปิดแล้วงานจะย้ายไปแท็บปิดงาน ${['YES', 'NO'].includes(r) ? '' : 'ยอดไม่นับใน Forecast รวม '}เปิดกลับได้`;
 }
 

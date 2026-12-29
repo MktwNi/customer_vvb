@@ -1,0 +1,28 @@
+/**
+ * The question before money accounting checked is changed (PayChk hitWords): what it says happens to the check, of an
+ * installment, or of one payment of an installment paid more than once.
+ */
+import type { ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { hitWords, type PayAsk } from './PayChk';
+import type { ChkRow, GuardHit } from '../lib/payCheck';
+
+const text = (n: ReactNode) => renderToStaticMarkup(<>{n}</>).replace(/<[^>]+>/g, '').replace(/[\s\u00a0]+/g, ' ').trim();
+const row = { key: 'w/PAY1', kind: 'got', dealId: 'w', lineId: 'PAY1', amt: 40000, date: '2026-09-30', ym: '2026-09', state: 'ok', rec: { s: 'ok', by: 'ฝน', at: '2026-10-06T03:00:00.000Z' } } as unknown as ChkRow;
+const say = (kind: PayAsk['kind'], h: Partial<GuardHit> = {}, verb = 'บันทึก') => text(hitWords({ kind, verb } as PayAsk, { r: row, ym: '2026-09', close: null, gone: false, part: false, added: false, out: '', to: null, ...h }));
+
+describe('the question before checked money is changed', () => {
+  it('an installment received at once', () => {
+    expect(say('edit')).toBe('ถ้าแก้ ยอด วันที่รับ หรือหลักฐานของงวดนี้จะเปลี่ยน งวดนี้จะกลับเป็น “รอตรวจ” และ ฝน จะเห็นว่าเปลี่ยนอะไร');
+    expect(say('delete', { gone: true }, 'ลบ')).toBe('ถ้าลบ เงินงวดนี้จะไม่นับเป็นเงินเข้าแล้ว และ ฝน จะเห็นรายการนี้ว่า “ยกเลิกหลังตรวจ” ในหน้า Cashflow เดือนกันยายน 2569 จนกว่าจะกดรับทราบ');
+  });
+  it('one payment of several: only that one waits again', () => {
+    const part = true;
+    expect(say('edit', { part })).toBe('ถ้าแก้ ยอด วันที่รับ หรือหลักฐานของเงินก้อนนี้จะเปลี่ยน เงินก้อนนี้จะกลับเป็น “รอตรวจ” และ ฝน จะเห็นว่าเปลี่ยนอะไร');
+    expect(say('attach', { part })).toContain('หลักฐานของเงินก้อนนี้จะเปลี่ยน เงินก้อนนี้จะกลับเป็น “รอตรวจ”');
+    expect(say('delete', { part, gone: true }, 'ลบ')).toContain('ถ้าลบ เงินก้อนนี้จะไม่นับเป็นเงินเข้าแล้ว และ ฝน จะเห็น');
+    expect(say('delete', { part }, 'ลบ')).toContain('ถ้าลบ ยอดหรือหลักฐานของเงินก้อนนี้จะเปลี่ยน เงินก้อนนี้จะกลับเป็น “รอตรวจ”');
+    expect(say('edit', { part, out: '2026-10', close: { by: 'ฝน', at: '2026-10-01T03:00:00.000Z' } as GuardHit['close'] })).toContain('และเงินก้อนนี้จะไปรอตรวจในเดือนตุลาคม 2569');
+  });
+});

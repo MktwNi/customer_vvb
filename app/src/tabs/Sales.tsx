@@ -44,7 +44,7 @@ import { cashLensOf, lensSum, yearMoneyLabel } from '../lib/cashUi';
 // boxes over the table, its groups, and the mark at a row's end that is pressed to change it
 import { ST_WORD } from '../lib/custStatus';
 import { callDue, countedFc, inTable, statusSums, type CallDue } from '../lib/sales';
-import { cutRows, groupKeyOf, groupLate, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
+import { byCompany, cutRows, groupKeyOf, groupSums, pastCut, statusGroups, type StGroup } from '../lib/statusGroups';
 import { GroupMeta, GroupMore, GroupName, StatusBoxes, WaitSign, groupWord, sumWord } from './SalesStatus';
 import { StatusMark } from '../components/StatusPick';
 import { StWord } from '../components/StIcon';
@@ -52,10 +52,10 @@ import { StWord } from '../components/StIcon';
 import { dueN, jobsOf, kindOf, ofKind, rowsN, waitDeals, waitFilter, waitN, waitRows, waitSign } from '../lib/waitList';
 import { WaitView } from './SalesWait';
 // joint quotations (package quotes, item 7): bands and member rows, counted once
-import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, moneySum, type QuoteF } from '../lib/sales';
-import { canMergeFrom, closedOrder, jointNo, jointRows, rowDeals, type JRow } from '../lib/joint';
+import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, type QuoteF } from '../lib/sales';
+import { canMergeFrom, closedOrder, jointNo, jointRows } from '../lib/joint';
 // the work count (jobs, companies worked for): the ปิดงาน tab's line and counter, its export
-import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows, tableExportSub, waitExportSub } from '../lib/workUi';
+import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows, tableExportOf, tableExportSub, tableFileRows, waitExportSub } from '../lib/workUi';
 import { JointBand, JointCard, JointClosedRows, JointShare } from '../components/JointQt';
 // units (package dash): the หน่วยงาน filter's set-up link
 import { UnitsDialog } from '../components/UnitsDialog';
@@ -135,7 +135,7 @@ export function Sales() {
   const rowsOf = (l: Deal[]) => withActIndex(S, () => l.filter((d) => inTable(S, d, today)));
   const openN = rowsOf(customersOf(S, tableYear)).length;
   // the ปิดงาน tab counts jobs: a joint quotation is one job however many companies it has (workTally)
-  const closedN = e.workTally(closedTabRows(S, { year }, today)).jobs;
+  const closedYear = closedTabRows(S, { year }, today), closedN = e.workTally(closedYear).jobs;
   const waits = useMemo(() => waitDeals(S, today), [ver, today]); // eslint-disable-line react-hooks/exhaustive-deps
   const [said, setSaid] = useState('');
   const waitTotal = waitN(S, waits, today), waitDue = dueN(S, waits, today);
@@ -181,7 +181,7 @@ export function Sales() {
             />}
             {e.can('edit.deal') && <AddJob />}
             {/* on the tabs ปิดงาน and Waiting it exports the tab's list; elsewhere the year's jobs, whichever tab they stand in */}
-            <MoreMenu year={year} deals={[...shown.filter((d) => d.jobStatus === 'open'), ...closedRows]} closed={view === 'closed' ? { deals: closedRows, attr: jointAttr(f) } : undefined} waits={view === 'wait' ? waits : undefined} />
+            <MoreMenu year={year} deals={tableFileRows(shown, closedRows, f)} total={tableFileRows(tableYear, closedYear, f).length} parts={byCompany(f)} attr={jointAttr(f)} closed={view === 'closed' ? closedRows : undefined} waits={view === 'wait' ? waits : undefined} />
           </div>
         }
       />
@@ -200,7 +200,7 @@ export function Sales() {
       <div className="sl-tabbar">
         <div role="tablist" aria-label="Sales Tracker" className="utabs">
           {tabs.map(([k, label, n, title]) => (
-            <button key={k} role="tab" aria-selected={view === k} aria-label={k === 'wait' && waitDue ? `${ST_WORD.wait} ${fmtN(waitTotal)} ราย ถึงวันติดต่อ ${fmtN(waitDue)} ราย` : undefined} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
+            <button key={k} role="tab" aria-selected={view === k} aria-label={k === 'wait' && waitDue ? `${ST_WORD.wait} ${fmtN(waitTotal)} ราย ถึงวันติดต่อ ${fmtN(waitDue)} ราย` : undefined} onClick={() => (k === 'cash' && cashMoved ? go('money', { mnTab: 'cash' }) : set({ slView: k, slWait: '' }))} title={k === 'cash' && cashMoved ? 'Cashflow อยู่ในหน้า การเงินรวม แล้ว' : title}>
               <span>{label}</span>
               {n != null && <span className="n">{fmtN(n)}</span>}
               {/* (as ค้างติดตาม over the table is red: they are not in the table to be counted there) */}
@@ -356,16 +356,19 @@ function AddJob() {
 }
 
 
-/** ⋯ beside เพิ่มลูกค้า. `closed`: the ปิดงาน tab is open: its export is that tab's list (closedCsv: closed rows
- *  in list order, a joint quotation's payer's row with the money once, the two count columns). `waits`: the tab Waiting
- *  is: its list as it is filtered, in its order. */
-function MoreMenu({ year, deals, closed, waits }: { year: string; deals: Deal[]; closed?: { deals: Deal[]; attr: boolean }; waits?: Deal[] }) {
+/** ⋯ beside เพิ่มลูกค้า. Its export is what the table's filters leave of the year (`deals`, of `total`), whichever tab each stands
+ *  in; with `closed` (the ปิดงาน tab is open) that tab's list (closedCsv: closed rows in list order, a joint quotation's payer's
+ *  row with the money once, the two count columns), with `waits` (the tab Waiting is) its list as it is filtered, in its order.
+ *  A joint quotation is counted by its companies there: in the table's with `parts` (byCompany), in the closed ones' with
+ *  `attr` (jointAttr), in Waiting always (those who wait). */
+function MoreMenu({ year, deals, total, parts, attr, closed, waits }: { year: string; deals: Deal[]; total: number; parts: boolean; attr: boolean; closed?: Deal[]; waits?: Deal[] }) {
   const { engine: e, ui, set } = useApp();
-  const yearTotal = Object.values(e.sales.deals).filter((d) => d.year === year).length;
+  const S = e.sales, today = todayISO();
   const { open, setOpen, close, btn, wrap, cls } = useMenu();
   // (counted while the menu is open)
-  const work = open && closed ? e.workTally(closed.deals, { attr: closed.attr }) : null, today = todayISO();
-  const listed = open && waits ? waitRows(e.sales, waitFilter(e.sales, ui.slF, today, e.contactHay, ofKind(waits, kindOf(waits, ui.slWaitKind))), today) : null;
+  const work = open && closed ? e.workTally(closed, { attr }) : null;
+  const listed = open && waits ? waitRows(S, waitFilter(S, ui.slF, today, e.contactHay, ofKind(waits, kindOf(waits, ui.slWaitKind))), today) : null;
+  const file = open && !work && !listed ? tableExportOf(S, deals, parts, today) : null;
   const [lists, setLists] = useState(false);
   const [units, setUnits] = useState(false);
   const [imp, setImp] = useState(false);
@@ -402,21 +405,23 @@ function MoreMenu({ year, deals, closed, waits }: { year: string; deals: Deal[];
               <small>รายงวด หรือสรุปรายเดือน / รายไตรมาส</small>
             </button>
           )}
-          {closed && work ? (
-            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportClosedCsv(year, closed.deals, closed.attr); }}>
+          {closed && work && (
+            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportClosedCsv(year, closed, attr); }}>
               ส่งออก CSV | งานที่ปิดแล้ว
               <small>{closedExportSub(work)}</small>
             </button>
-          ) : listed ? (
-            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv('Waiting', jobsOf(listed)); }}>
+          )}
+          {listed && (
+            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv('Waiting', jobsOf(listed), true); }}>
               ส่งออก CSV | {ST_WORD.wait}
               <small>{waitExportSub(rowsN(listed))}</small>
             </button>
-          ) : (
-            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv(year, deals); }}>
+          )}
+          {file && (
+            <button role="menuitem" className="menu-i" onClick={() => { close(); e.exportSalesCsv(year, deals, parts); }}>
               {/* the table's filters apply (also when another tab is open): say so */}
               ส่งออก CSV
-              <small>{tableExportSub(deals.length, yearTotal)}</small>
+              <small>{tableExportSub(file.n, total, file.has)}</small>
             </button>
           )}
           {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); setImp(true); }}>นำเข้างานจากไฟล์<small>Sales Tracker เดิม หรือแบบฟอร์ม Excel</small></button>}
@@ -667,7 +672,8 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
   // the lens "เงินเข้าตามปี": each deal's money in the year (a date range narrows it), and the cards over the
   // same money (the year's, or the range's: they say which)
   // a ผู้รับผิดชอบ / SOURCE / REFERRAL filter counts a joint quotation by the parts of its companies shown
-  const attr = jointAttr(F);
+  // (so does a status that is picked: each company has its own)
+  const attr = jointAttr(F), parts = byCompany(F);
   const cash = ui.slLens === 'cash' && e.can('view.cash') ? cashLensOf(S, all, ui.slYear, date?.r ?? null, today, attr) : null;
   // an account that may not edit deals: no adding, no stage notes, no edits in the rows (one that may
   // edit only its own deals gets each row's own answer, ForDeal)
@@ -865,19 +871,8 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
     if (id) toggle(id, !mobile);
   };
 
-  /** A group's counts (its customers: plain rows and joint quotations' members) and money (plain rows and
-   *  the joint quotations' headers, once; members carry none, but under a ผู้รับผิดชอบ / SOURCE / REFERRAL
-   *  filter a joint quotation counts the parts of its companies shown): of all its rows, shown or not. Whole baht, as the
-   *  boxes over the table: the rows have each figure as it is. */
-  const secSum = (rows: JRow[]) => {
-    const list = rowDeals(rows), held = [...rows.flatMap((r) => (r.k === 'band' && r.inList ? [r.g.head] : [])), ...list];
-    // ready to close, in jobs: a joint quotation once (it closes as one)
-    const rd = workTally(S, list.filter((d) => d.jobStatus === 'open' && closeReady(S, d, today))).jobs;
-    let { fc, ac } = moneySum(S, held, attr);
-    // the lens: the section's money in the year, and what of it came in
-    if (cash) ({ fc, ac } = lensSum(cash, moneyHolds(S, held, attr).map((h) => h.d)));
-    return { n: list.length, late: groupLate(S, rows, today), rd, fc: Math.round(fc), ac: Math.round(ac) };
-  };
+  // what stands at each group's name (in the lens: its money in the year, and what of it came in)
+  const sums = groupSums(S, groups, today, parts, cash ? (held) => lensSum(cash, moneyHolds(S, held, attr).map((h) => h.d)) : undefined);
 
   /** A new customer goes into a หมวด, and starts at ยังไม่เริ่ม: not where only another status is looked at. */
   const addable = (g: StGroup) => !ro && !g.st && (!F.st || F.st === 'new');
@@ -936,7 +931,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
       <div className="card sl-empty-card">
         <span className="card-t">ยังไม่มีลูกค้าในตารางปี {ui.slYear}</span>
         <span className="t-sec" style={{ lineHeight: 1.7 }}>
-          {ro ? 'เมื่อทีมเพิ่มลูกค้า รายการจะแสดงที่นี่' : <>กด <b>เพิ่มลูกค้า</b> เพื่อค้นหาบริษัทในทะเบียนหรือเพิ่มลูกค้าใหม่ | ถ้ามีข้อมูลใน Sales Tracker เดิม ใช้เมนู ⋯ แล้วเลือก นำเข้างานจากไฟล์</>}
+          {ro ? 'เมื่อทีมเพิ่มลูกค้า รายการจะแสดงที่นี่' : <>กด <b>เพิ่มงาน</b> เพื่อค้นหาบริษัทในทะเบียนหรือเพิ่มลูกค้าใหม่ | ถ้ามีข้อมูลใน Sales Tracker เดิม ใช้เมนู ⋯ แล้วเลือก นำเข้างานจากไฟล์</>}
         </span>
         {from.length > 0 && (
           <span className="t-sec cf-elsewhere">
@@ -989,7 +984,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
           {groups.map((g) => {
             const { key: sec, name } = g, list = rowsOf(g);
             const col = !!ui.slCollapsed[sec];
-            const sum = secSum(g.rows);
+            const sum = sums.get(sec)!;
             return (
               <section key={sec || '-'} className={'sl-mgroup' + (col ? ' closed' : '')} aria-label={groupWord(g)}>
                 <div className="sl-msec">
@@ -1002,7 +997,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
                     {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
                 </div>
-                {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} cash={cash} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
+                {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} cash={cash} attr={cash ? attr : parts} onOpen={(id) => tk.openPanel(id)} />))}
                 {!col && whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} phone />}
                 {!col && addable(g) && <button type="button" className="lnk sl-m-add" onClick={() => addIn(e, set, sec, ui.slYear)}>เพิ่มลูกค้าในหมวด {name}</button>}
               </section>
@@ -1025,7 +1020,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
             {groups.map((g, gi) => {
               const { key: sec, name } = g, list = rowsOf(g), kind = g.st ? 'กลุ่มนี้' : 'หมวดนี้', id = 'sl-sec-' + gi;
               const col = !!ui.slCollapsed[sec];
-              const sum = secSum(g.rows);
+              const sum = sums.get(sec)!;
               return (
                 <section key={sec || '-'} className={'sl-group' + (col ? ' closed' : '')} aria-labelledby={id}>
                   <div className="sl-sec">
@@ -1056,7 +1051,7 @@ function TableView({ e, S, F, deals, base, all, facets, waits, today, openN }: {
                           r.k === 'deal' ? (
                             <DealRows key={r.d.id} d={r.d} open={!!ui.slOpen[r.d.id]} />
                           ) : (
-                            <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={attr} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
+                            <JointBand key={'jq' + r.g.head.id} b={r} folded={!!jqFold[r.g.head.id]} onFold={() => foldJq(r.g.head.id)} ro={ro || !e.canDeal('edit.deal', r.g.head)} cash={cash} attr={cash ? attr : parts} onOpen={(id, plan) => tk.openPanel(id, plan)} onRevise={(id) => tk.attach(r.g.head, { at: 'quote', revise: id })}>
                               {!jqFold[r.g.head.id] && r.shown.map((d, i) => <DealRows key={d.id} d={d} open={!!ui.slOpen[d.id]} jm={i < r.shown.length - 1 ? 'tie' : 'tie end'} />)}
                             </JointBand>
                           ),

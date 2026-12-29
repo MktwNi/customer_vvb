@@ -51,7 +51,8 @@
 .wt-card .sl-s-tot b{font-variant-numeric:tabular-nums}
 .wt-many{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:0 24px 6px 0}
 .wt-many>b{min-width:150px;font-weight:500;font-size:var(--fs-card);color:var(--link)}
-.wt-many .lnk{font-size:var(--fs-sec)}
+/* (as wide as the longer of its two words, so that the days beside it keep their place) */
+.wt-many .lnk{min-width:67px;font-size:var(--fs-sec);text-align:start}
 .wt-many>.wt-do{margin-left:auto;display:flex;align-items:center;gap:8px}
 @container wt (max-width:966px){.wt-many>.wt-when{order:1;flex:1 0 100%}}
 .wt-when{display:flex;align-items:center;gap:10px}

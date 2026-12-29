@@ -6,7 +6,8 @@
  *
  * - One record per received line, `dchk/<dealId>/<lineId>` = {s:'ok'|'back', by, at, amt, d, f, note?}:
  *   `lineId` is the plan's PAY stage, `doc.<docId>` for an Actual document of a deal without a plan, or
- *   `typed` for a typed Actual. `amt`, `d`, `f` are the line as it was checked (received amount, received
+ *   `typed` for a typed Actual. An installment paid on several days has a line for each of them: they are told
+ *   apart by their first payment, `<stage>~<payment id>` (lineIds). `amt`, `d`, `f` are the line as it was checked (received amount, received
  *   date, the sorted ids of its Actual documents): a line that differs now is "รอตรวจ | เปลี่ยนหลังตรวจ",
  *   derived, nothing is written; a record no received line holds any more is an orphan, "ยกเลิกหลังตรวจ",
  *   until accounting acknowledges it (รับทราบ deletes it).
@@ -18,9 +19,12 @@
  *   on every record, the rest is this client's rule (plan.md §6).
  */
 import {
-  HOW_TH, PLAN_FIELDS, PLAN_MAX, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, planLines, planStart, targetForStage, toPay,
+  HOW_TH, PLAN_FIELDS, PLAN_MAX, attachStage, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, othersHeld, paidDocs, planLines, planOf, planStart, stepOf, targetForStage, toPay, withDay,
   type CashLine, type CashSum, type Deal, type DealDoc, type DealLog, type DocKind, type PayLine, type PlanInput, type SalesFilter, type SalesState,
 } from './sales';
+import { HAND, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
+import { isListed } from './planPays';
+import type { AttachEntry } from './attachPlan';
 import { sameName } from './caps';
 import { isOwner } from './owners';
 import { svcText } from './jobs';
@@ -96,13 +100,16 @@ const docIndex = (s: SalesState) => {
   return m;
 };
 /** The Actual documents behind a received line, newest first: a plan line's at its stage (as lineView
- *  counts them), a document line's own; none for a typed Actual. */
+ *  counts them; of an installment paid on several days, those of this line's day), a document line's own; none for a typed Actual. */
 export function lineDocs(s: SalesState, l: CashLine, ix?: Map<string, DealDoc[]>): DealDoc[] {
   if (l.kind !== 'got') return [];
   if (l.src === 'doc') return l.doc ? [l.doc] : [];
   if (l.src !== 'plan') return [];
-  const all = ix ? ix.get(l.deal.id) || [] : Object.values(s.docs).filter((x) => x.deal === l.deal.id);
-  return all.filter((x) => x.stage === l.stage && countsActual(x)).sort((a, b) => (b.cAt || b.at || '').localeCompare(a.cAt || a.at || ''));
+  const all = (ix ? ix.get(l.deal.id) || [] : Object.values(s.docs).filter((x) => x.deal === l.deal.id))
+    .filter((x) => x.stage === l.stage && countsActual(x)).sort((a, b) => (b.cAt || b.at || '').localeCompare(a.cAt || a.at || ''));
+  const own = new Set((l.paid || []).map((x) => x.doc?.id));
+  // (a document of 0 baht is no payment: it stays with those of the only day)
+  return l.paid && all.some((x) => x.amount && !own.has(x.id)) ? all.filter((x) => own.has(x.id)) : all;
 }
 /** What a check is about: the received amount, the received date and the evidence. */
 export interface PayFp { amt: number; d: string; f: string }
@@ -132,11 +139,17 @@ export function logsByDeal(s: SalesState): Map<string, DealLog[]> {
 }
 /** A history row that changed the typed Actual ("แก้ไข" naming the field Actual). */
 const typedRow = (x: DealLog) => x.action === 'แก้ไข' && /(^|, )Actual(,|$)/.test(x.detail || '');
+/** Who recorded the money by hand in a plan's received line, and when. `sure`: the amount itself says so; the only one there,
+ *  not kept one by one, is read from the line, whose last writer may only have changed the plan. */
+function handsBy(pl: PayLine | undefined, l: CashLine): { by: string; at: string; sure: boolean }[] {
+  const open = (l.paid || []).filter((x) => !x.doc).map((x) => x.id);
+  return pl && open.length ? handParts(pl).filter((x) => open.includes(x.id)).map((x) => ({ by: x.by, at: x.at || '', sure: !!pl.parts?.includes(x) })) : [];
+}
 /**
  * Who recorded a received line (the "บันทึกโดย" column, and whom the self-check stops), most recent first:
  * an Actual document's attacher (DealDoc.by, which an edit does not overwrite); for money received by hand
- * the author of the newest history row "รับชำระ <stage>" (PayLine.by is the last writer of the whole plan
- * line, so only for old data without that row); for a typed Actual the author of the newest history row
+ * who that amount says (HandPart.by), else the author of the newest history row "รับชำระ <stage>" (PayLine.by is
+ * the last writer of the whole plan line, so only for old data without that row); for a typed Actual the author of the newest history row
  * that changed it (else, old data, the deal's last writer).
  */
 export function recordersOf(s: SalesState, l: CashLine, logs: Map<string, DealLog[]>, docs = lineDocs(s, l)): string[] {
@@ -149,14 +162,12 @@ export function recordersOf(s: SalesState, l: CashLine, logs: Map<string, DealLo
   }
   // the documents and (a plan line) the hand receipt, the newest action first
   const who = docs.map((x) => ({ by: x.by, at: x.at || '' }));
-  if (l.src === 'plan') {
-    const pl = (s.pays || {})[`${l.deal.id}/${l.stage}`];
-    if (pl?.rcv && (!docs.length || pl.add)) {
+  if (l.src === 'plan')
+    for (const h of handsBy((s.pays || {})[`${l.deal.id}/${l.stage}`], l)) {
       // ("รับชำระ PAY1"; a plan of one is named as the screens show it, "รับชำระ PAY", since the steps changed)
-      const row = rows.find((x) => x.action === 'รับชำระ ' + l.stage || (!!l.code && x.action === 'รับชำระ ' + l.code));
-      who.push(row ? { by: row.by, at: row.at || '' } : { by: pl.by, at: pl.at || '' });
+      const row = h.sure ? undefined : rows.find((x) => x.action === 'รับชำระ ' + l.stage || (!!l.code && x.action === 'รับชำระ ' + l.code));
+      who.push(row ? { by: row.by, at: row.at || '' } : h);
     }
-  }
   who.sort((a, b) => b.at.localeCompare(a.at)).forEach((x) => add(x.by));
   return out;
 }
@@ -201,6 +212,42 @@ export interface ChkRow {
 
 /** What a line id is: a plan's stage, an Actual document of a deal without a plan, the typed Actual. */
 const idKind = (lineId: string) => (lineId === 'typed' ? 'typed' : lineId.startsWith('doc.') ? 'doc' : 'plan');
+/** Between an installment's stage and one of its payments in a line id ("PAY1~<document>", "PAY1~h"). */
+const PART = '~';
+/** The installment of a line id, whichever payment of it ("PAY1~h" → "PAY1"); any other id as it is. */
+export const stageOfLine = (lineId: string) => (idKind(lineId) === 'plan' && lineId.includes(PART) ? lineId.slice(0, lineId.lastIndexOf(PART)) : lineId);
+/** The payments of an installment's received line, by id ([] a line of another kind). */
+const paysOf = (l: CashLine | null) => (l?.src === 'plan' ? (l.paid || []).map((x) => x.id) : []);
+
+/** A received line on its way to a row: its documents, what a check of it is about, when the last payment in it came in. */
+interface Got { l: CashLine; docs: DealDoc[]; fp: PayFp; at: string }
+/** Whether a record of an installment is of this line of it: 4 as it was checked; 3 of its payment, changed since; 2 of a
+ *  document in it (which may be the receipt of money of two days); 1 it may stand in its place (recorded after the check, or
+ *  money of the same day or amount); 0 of another payment. */
+function claimOf(lineId: string, r: PayCheck, x: Got): number {
+  if (sameFp(r, x.fp)) return 4;
+  const f = r.f ? r.f.split(',') : [], pay = lineId.slice(stageOfLine(lineId).length + 1) || (f.length ? '' : HAND);
+  if (paysOf(x.l).includes(pay)) return 3;
+  if (x.docs.some((z) => f.includes(z.id))) return 2;
+  return x.at > r.at || r.d === x.fp.d || (r.amt != null && Math.abs(r.amt - x.fp.amt) < 0.005) ? 1 : 0;
+}
+/**
+ * The line ids of an installment's received lines (one a day, soonest first), and the records that are of none of them. A
+ * payment checked stays checked when another comes in on another day, and one cancelled leaves its own check behind
+ * ("ยกเลิกหลังตรวจ"), so each record goes to the line it was made of (claimOf), the newest first. A line without one is `<stage>`
+ * while the installment has no other, else `<stage>~<its first payment>`.
+ */
+function lineIds(stage: string, xs: Got[], recs: [string, PayCheck][]): { ids: string[]; gone: string[] } {
+  const ids = xs.map(() => ''), left = new Map([...recs].sort((a, b) => b[1].at.localeCompare(a[1].at)));
+  for (const n of [4, 3, 2, 1])
+    left.forEach((r, id) => {
+      const i = xs.findIndex((x, j) => !ids[j] && claimOf(id, r, x) === n);
+      if (i >= 0) (ids[i] = id), left.delete(id);
+    });
+  // (the same payment checked under two ids, by two browsers at once: the older record says nothing more)
+  const gone = [...left].filter(([id, r]) => !xs.some((x) => claimOf(id, r, x) > 1)).map(([id]) => id);
+  return { ids: ids.map((id, i) => id || (xs.length === 1 && !recs.some(([k]) => k === stage) ? stage : stage + PART + (paysOf(xs[i].l)[0] || i))), gone };
+}
 /** The received line among `cands` that money checked as `was` most likely counts under now: one on the
  *  same date with the same amount, else (`fresh`) a line of another kind no check holds yet, the nearest
  *  amount first. */
@@ -221,7 +268,7 @@ export function movedTo(s: SalesState, key: string, was: { amt: number | null; d
   const { dealId, lineId } = splitKey(key);
   if (!s.deals[dealId]) return null;
   // the line's own place is still there: the money was cancelled there, not moved
-  if (idKind(lineId) === 'plan' && (s.pays || {})[`${dealId}/${lineId}`]) return null;
+  if (idKind(lineId) === 'plan' && (s.pays || {})[`${dealId}/${stageOfLine(lineId)}`]) return null;
   if (idKind(lineId) === 'doc' && s.docs[`${dealId}/${lineId.slice(4)}`] && !hasPlan(s, dealId)) return null;
   return matchMove(lineId, was, rows.filter((r) => r.kind === 'got' && r.dealId === dealId && r.key !== key && r.state !== 'none'), (r) => !r.rec);
 }
@@ -235,6 +282,26 @@ export function chkRows(s: SalesState, lines: CashLine[], checks: Record<string,
   const logs = logsByDeal(s), ix = docIndex(s);
   const out: ChkRow[] = [];
   const held = new Set<string>();
+  // the received lines by installment (any other line is alone under its id), and the records of each
+  const got1 = new Map<string, Got[]>(), recs = new Map<string, [string, PayCheck][]>();
+  const push = <T,>(m: Map<string, T[]>, k: string, x: T) => (m.get(k) || m.set(k, []).get(k)!).push(x);
+  for (const l of lines) {
+    const id = l.date ? lineIdOf(l) : null;
+    if (!id) continue;
+    const docs = lineDocs(s, l, ix), pl = l.src === 'plan' ? (s.pays || {})[`${l.deal.id}/${l.stage}`] : undefined;
+    push(got1, `${l.deal.id}/${id}`, { l, docs, fp: fpOfLine(l, docs), at: [...docs.map((x) => x.cAt || x.at || ''), ...handsBy(pl, l).map((x) => x.at)].sort().pop() || '' });
+  }
+  Object.entries(checks).forEach(([k, r]) => {
+    const { dealId, lineId } = splitKey(k);
+    push(recs, `${dealId}/${stageOfLine(lineId)}`, [lineId, r]);
+  });
+  const idOf = new Map<CashLine, { x: Got; lineId: string }>();
+  got1.forEach((xs, k) => {
+    const { dealId, lineId } = splitKey(k), rs = recs.get(k) || [];
+    const { ids, gone } = xs[0].l.src === 'plan' ? lineIds(lineId, xs, rs) : { ids: xs.map(() => lineId), gone: [] };
+    xs.forEach((x, i) => idOf.set(x.l, { x, lineId: ids[i] }));
+    rs.forEach(([id]) => gone.includes(id) || held.add(`${dealId}/${id}`));
+  });
   for (const l of lines) {
     if (!l.date) continue;
     const ym = l.date.slice(0, 7);
@@ -242,11 +309,9 @@ export function chkRows(s: SalesState, lines: CashLine[], checks: Record<string,
       out.push({ key: l.id, kind: l.status === 'late' ? 'late' : 'owed', dealId: l.deal.id, deal: l.deal, lineId: '', line: l, amt: l.amt, date: l.date, ym, state: 'none', rec: null, fp: null, diff: null, by: [], docs: [] });
       continue;
     }
-    const lineId = lineIdOf(l);
-    if (!lineId) continue;
-    const key = l.deal.id + '/' + lineId;
-    held.add(key);
-    const docs = lineDocs(s, l, ix), fp = fpOfLine(l, docs);
+    const at = idOf.get(l);
+    if (!at) continue;
+    const { lineId, x: { docs, fp } } = at, key = l.deal.id + '/' + lineId;
     const r = checks[key] || null;
     let state: ChkState = 'wait', diff: FpDiff | null = null;
     if (l.date < since) state = 'none';
@@ -533,7 +598,7 @@ export function lineLabel(r: Pick<ChkRow, 'line' | 'lineId'>, s?: SalesState): s
     const id = r.lineId.slice(4), doc = s ? Object.values(s.docs).find((x) => x.id === id) : undefined;
     return doc ? docWord(doc) : 'เอกสาร';
   }
-  return r.lineId === 'typed' ? 'Actual พิมพ์เอง' : r.lineId;
+  return r.lineId === 'typed' ? 'Actual พิมพ์เอง' : stageOfLine(r.lineId);
 }
 /** The installment column: "งวด 1/2" or "ไม่มีแผน", and under it the stage or where the money came in. */
 export function instOf(r: ChkRow, s?: SalesState): { text: string; sub: string } {
@@ -541,11 +606,11 @@ export function instOf(r: ChkRow, s?: SalesState): { text: string; sub: string }
   if (r.line) return { text: instText(r.line), sub: r.line.src === 'typed' && r.line.stage ? 'รับที่ ' + (r.line.code || r.line.stage) : instSub(r.line) };
   // an orphan: the stage it was, or the document / typed Actual of a deal without a plan
   const stage = r.lineId !== 'typed' && !r.lineId.startsWith('doc.');
-  return { text: stage ? r.lineId : 'ไม่มีแผน', sub: stage ? 'งวดที่ยกเลิก' : lineLabel(r, s) };
+  return { text: stage ? stageOfLine(r.lineId) : 'ไม่มีแผน', sub: stage ? 'งวดที่ยกเลิก' : lineLabel(r, s) };
 }
 
 /** History rows that change a received line (not the checks themselves). */
-const CHANGE_RE = /^(รับชำระ |ยกเลิกการรับ |ถือว่ารับครบ |แนบ|แก้ไขเอกสาร|ลบเอกสาร|เปลี่ยนไฟล์เอกสาร|แก้แผนชำระ|ตั้งแผนชำระ|ลบแผนชำระ|อัปเดต PAY)/;
+const CHANGE_RE = /^(รับชำระ |แก้วันรับ |ยกเลิกการรับ |ถือว่ารับครบ |แนบ|แก้ไขเอกสาร|ลบเอกสาร|เปลี่ยนไฟล์เอกสาร|แก้แผนชำระ|ตั้งแผนชำระ|ลบแผนชำระ|อัปเดต PAY)/;
 /** The newest history row of the deal after the check that changed money: who and when, for the note. */
 export function changedBy(s: SalesState, r: ChkRow, logs = logsByDeal(s)): DealLog | null {
   if (!r.rec) return null;
@@ -618,8 +683,10 @@ export function dealChecks(s: SalesState, d: Deal, checks: Record<string, PayChe
 }
 /** " | บัญชีตรวจแล้ว 1 จาก 1 งวดที่รับ" for the plan's summary line ('' while nothing received is checkable). */
 export function planCheckWords(rows: ChkRow[]): string {
-  const got = rows.filter((r) => r.kind === 'got' && r.state !== 'none');
-  return got.length ? ` | บัญชีตรวจแล้ว ${got.filter((r) => r.state === 'ok').length.toLocaleString('en-US')} จาก ${got.length.toLocaleString('en-US')} งวดที่รับ` : '';
+  // (an installment paid on several days is checked once every payment of it is)
+  const inst = new Map<string, boolean>();
+  rows.forEach((r) => r.kind === 'got' && r.state !== 'none' && inst.set(stageOfLine(r.lineId), (inst.get(stageOfLine(r.lineId)) ?? true) && r.state === 'ok'));
+  return inst.size ? ` | บัญชีตรวจแล้ว ${[...inst.values()].filter(Boolean).length.toLocaleString('en-US')} จาก ${inst.size.toLocaleString('en-US')} งวดที่รับ` : '';
 }
 /** The line a document counts under: its stage on a deal with a plan, else the document's own. */
 export const docLineId = (s: SalesState, doc: Pick<DealDoc, 'id' | 'deal' | 'stage'>) => (hasPlan(s, doc.deal) ? doc.stage : 'doc.' + doc.id);
@@ -630,25 +697,33 @@ export const docLineId = (s: SalesState, doc: Pick<DealDoc, 'id' | 'deal' | 'sta
  *  closed one), `close` that month's close, `gone` it stops counting under its line ("ยกเลิกหลังตรวจ" once
  *  checked), `to` where that money counts instead when only its line id changes (a plan set on a deal
  *  without one), `out` the month a line of the closed month `ym` moves to ('' it stays), `added` new money
- *  landing in a closed month. */
-export interface GuardHit { r: ChkRow; ym: string; close: MonthClose | null; gone: boolean; added: boolean; out: string; to: ChkRow | null }
+ *  landing in a closed month; `part` it is one of the payments of an installment, now or once changed. */
+export interface GuardHit { r: ChkRow; ym: string; close: MonthClose | null; gone: boolean; part: boolean; added: boolean; out: string; to: ChkRow | null }
 /**
  * What to ask about before a change to a deal's money: its received lines the change touches that accounting
  * checked or sent back, or that are in (or land in) a closed month. `before`: the deal's rows now
  * (dealChecks). The change is either `after`, the deal's rows as they will be (compared by fingerprint, so
  * only a real change asks), or `lines`, the line ids it may touch when the result can't be worked out first
- * (a document still to be chosen in the attach dialog).
+ * (a document still to be chosen in the attach dialog; an installment's stage stands for every payment of it).
  */
 export function guardHits(before: ChkRow[], closes: Record<string, MonthClose>, by: { lines: string[] } | { after: ChkRow[] }): GuardHit[] {
   const out: GuardHit[] = [];
   const got = before.filter((r) => r.kind === 'got' && r.state !== 'none');
   const after = 'after' in by ? by.after.filter((x) => x.kind === 'got' && x.state !== 'none') : null;
+  // a line after the change: the one its payments are in (an installment's payments keep who they are when another comes or
+  // goes), else the one under its key
+  const pays = (a: ChkRow, r: ChkRow) => a.dealId === r.dealId && a.line?.stage === r.line?.stage && paysOf(a.line).some((id) => paysOf(r.line).includes(id));
+  const next = (r: ChkRow) => {
+    const own = (after || []).filter((a) => pays(a, r));
+    return own.find((a) => a.key === r.key) || own[0] || (after || []).find((a) => a.key === r.key && !got.some((z) => z !== r && pays(a, z)));
+  };
   // lines the change creates (a new line id): where money that leaves its old line id may count now
-  const fresh = (after || []).filter((a) => !got.some((r) => r.key === a.key));
+  const kept = new Set(got.map(next)), fresh = (after || []).filter((a) => !kept.has(a));
+  const part = (r: ChkRow) => [got, after || []].some((l) => l.filter((x) => r.line?.src === 'plan' && x.line?.src === 'plan' && x.dealId === r.dealId && x.line.stage === r.line.stage).length > 1);
   for (const r of got) {
     let ym = r.ym, gone = false, moved = '', to: ChkRow | null = null;
     if (after) {
-      const a = after.find((x) => x.key === r.key);
+      const a = next(r);
       if (a && sameFp(r.fp!, a.fp!)) continue;
       if (!a) {
         gone = true;
@@ -657,12 +732,12 @@ export function guardHits(before: ChkRow[], closes: Record<string, MonthClose>, 
         if (closes[ym]) moved = a.ym;
         else if (closes[a.ym]) ym = a.ym;
       }
-    } else if (!(by as { lines: string[] }).lines.includes(r.lineId)) continue;
+    } else if (!(by as { lines: string[] }).lines.includes(stageOfLine(r.lineId))) continue;
     const close = closes[ym] || null;
-    if (r.state === 'ok' || r.state === 'back' || close) out.push({ r, ym, close, gone, added: false, out: moved, to });
+    if (r.state === 'ok' || r.state === 'back' || close) out.push({ r, ym, close, gone, part: part(r), added: false, out: moved, to });
   }
   // new money landing in a closed month (not money that only moved to a new line id: said with its old line)
-  fresh.forEach((a) => closes[a.ym] && !out.some((h) => h.to?.key === a.key) && out.push({ r: a, ym: a.ym, close: closes[a.ym], gone: false, added: true, out: '', to: null }));
+  fresh.forEach((a) => closes[a.ym] && !out.some((h) => h.to?.key === a.key) && out.push({ r: a, ym: a.ym, close: closes[a.ym], gone: false, part: part(a), added: true, out: '', to: null }));
   return out;
 }
 /** An installment received on invoices only: every document counted at the stage is an invoice (an invoice
@@ -680,6 +755,19 @@ export function attachLines(s: SalesState, dealId: string, stage: string | undef
   if ((target ?? targetForStage(s.cfg, stage || '', k)) !== 'actual') return [];
   return hasPlan(s, dealId) ? (stage ? [stage] : []) : ['typed'];
 }
+/**
+ * What is asked before a document is attached from a button (`entry`), and when. `lines`: the received lines it may change,
+ * asked about before the file is picked. `late`: the installment was paid more than once, or in part, so a file changes one
+ * payment there or adds one: it is asked on saving, about what the file really changes (AttachPlan.next).
+ */
+export function attachAsk(s: SalesState, d: Deal, entry: AttachEntry, today: string): { stage: string; lines: string[]; late: boolean } {
+  if (entry.at !== 'pay') return { stage: '', lines: [], late: false };
+  const stage = entry.stage ?? (attachStage(s, d, { kind: 'receipt', target: 'actual' }, today) || '');
+  const l = planOf(s, d, today)?.lines.find((x) => x.stage === stage), late = !!l && isListed(l);
+  return { stage, lines: late ? [] : attachLines(s, d.id, stage || undefined, 'receipt', 'actual'), late };
+}
+const NOBODY = { at: '', by: '' };
+const withLine = (s: SalesState, id: string, stage: string, l: PayLine | null | undefined, today: string, of?: string): SalesState => (l ? othersHeld(s, { ...s, pays: { ...s.pays, [`${id}/${stage}`]: l } }, id, stage, today, of) : s);
 /** The sales state with one change made, for the question's before / after (shallow copies: the engine's
  *  state is not touched). */
 export const previewOf = {
@@ -692,19 +780,25 @@ export const previewOf = {
   },
   step: (s: SalesState, id: string, stage: string, v: { d: string; n: string }): SalesState => ({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: v } }),
   /** a document changed (null: deleted) */
-  doc: (s: SalesState, deal: string, docId: string, p: Partial<DealDoc> | null): SalesState => {
+  doc: (s: SalesState, deal: string, docId: string, p: Partial<DealDoc> | null, today: string): SalesState => {
     const k = `${deal}/${docId}`, docs = { ...s.docs };
     if (p && docs[k]) {
       docs[k] = { ...docs[k], ...p };
       if (docs[k].amount == null) docs[k].target = 'none';
     } else delete docs[k];
-    return { ...s, docs };
+    return othersHeld(s, { ...s, docs }, deal, s.docs[k]?.stage || '', today, docId);
   },
-  /** money received by hand at an installment (engine.markPaid) */
-  pay: (s: SalesState, id: string, stage: string, p: Partial<PayLine>): SalesState => {
-    const k = `${id}/${stage}`;
-    return s.pays[k] ? { ...s, pays: { ...s.pays, [k]: { ...s.pays[k], ...p } } } : s;
+  /** money received by hand at an installment (engine.markPaid), or cancelled there (engine.unmarkPaid) */
+  pay: (s: SalesState, id: string, stage: string, r: HandRecv, today: string): SalesState => {
+    const l = s.pays[`${id}/${stage}`];
+    return withLine(s, id, stage, l && lineRecv(l, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, r, NOBODY, '~new'), today, r.of);
   },
+  unpay: (s: SalesState, id: string, stage: string, of: string | undefined, today: string): SalesState => {
+    const l = s.pays[`${id}/${stage}`];
+    return withLine(s, id, stage, l && lineBack(l, paidDocs(s, id, stage), NOBODY, of), today);
+  },
+  /** the day of one payment there put right (engine.setPaidDay) */
+  day: (s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState => othersHeld(s, withDay(s, id, stage, of, d, today), id, stage, today, of),
   /**
    * a plan saved (engine.setPlan, the same rules): each listed stage takes its plan fields; on a deal's
    * first plan a PAY stage paid the old way (planStart) is received by hand on that day; a stage no longer
@@ -793,6 +887,11 @@ export const sheetLines = (rows: ChkRow[], owed: boolean) => [
   ...rows.filter((r) => r.kind === 'got' || (owed && (r.kind === 'late' || r.kind === 'owed'))),
   ...rows.filter((r) => r.kind === 'orphan'),
 ];
+/** How a line's money came in: as recorded with it by hand, else (a document, money still owed) as the plan says. */
+function howWords(pl: PayLine | undefined, l: CashLine): string {
+  const own = pl ? handParts(pl).filter((x) => x.how && l.paid?.some((z) => z.id === x.id)).map((x) => HOW_TH[x.how]) : [];
+  return [...new Set(own)].join(', ') || (pl?.how ? HOW_TH[pl.how] : '');
+}
 /** The closed month in the file's ปิดเดือน column: "ปิดแล้ว", and what changed after it. */
 const closeWord = (m: Pick<MonthRow, 'state' | 'drift'>) => (m.state === 'closed' ? 'ปิดแล้ว' + (m.drift?.flagged ? ' | ' + driftWords(m.drift) : '') : 'ยังไม่ปิด');
 /**
@@ -823,7 +922,7 @@ export function chkSheets(s: SalesState, rows: ChkRow[], months: MonthRow[], owe
     const held = r.state === 'ok' || r.state === 'back';
     return [
       ymTh(r.ym, true), l.joint ? `${d.client} (${jointWords(l.joint)})` : d.client, dealMoney(s, d).fcDoc?.docNo || '', instText(l) + (l.src === 'plan' ? ` (${l.code || l.stage})` : ''),
-      r.amt, basisWord(r), dateCell(l.rcv), dateCell(l.due), moneyWord(r), pl?.how ? HOW_TH[pl.how] : '',
+      r.amt, basisWord(r), dateCell(l.rcv), dateCell(l.due), moneyWord(r), howWords(pl, l),
       r.kind === 'got' ? (r.docs.length ? r.docs.map(docWord).join(', ') : 'ไม่มีไฟล์') : '', r.by.join(', '),
       checkWord(r), held ? r.rec!.by : '', held ? dateCell(localDay(r.rec!.at)) : null, r.state === 'back' ? r.rec!.note || '' : '', svc(d),
     ];

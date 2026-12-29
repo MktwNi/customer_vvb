@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { followStep, stepFollow, stepMoved, stepTyped, type StepEd, type StepFields } from './stepEditor';
+import { emptySales, newDeal, type DealDoc, type PayLine, type SalesState } from './sales';
+import { followStep, startDay, stepAt, stepFollow, stepMoved, stepTyped, type StepEd, type StepFields } from './stepEditor';
 
 const TODAY = '2026-10-12';
 // the phone card's and the table row's rule: the stage's note, its date (today when it has none, or a later one)
@@ -65,5 +66,36 @@ describe('an open stage editor when the stage changes', () => {
     expect(stepTyped(ed, planned)).toBe(false);
     expect(stepTyped(ed, fields)).toBe(true);
     expect(followStep(ed, { d: '2026-10-09', n: 'ใบเสนอราคา QT-A | 90,000 บาท' }, planned)).toEqual({ init: { d: '2026-10-09', n: 'ใบเสนอราคา QT-A | 90,000 บาท' }, note: 'ใบเสนอราคา QT-A | 90,000 บาท', date: TODAY });
+  });
+});
+
+describe('at a PAY step where money came in', () => {
+  const rule: StepFields = (s) => ({ note: s.n, date: startDay(s, TODAY) });
+  /** A won job with PAY1 of 100,000, and the receipts attached there: [day, amount]. */
+  const job = (step: [string, string] | null, ...docs: [string, number][]): SalesState => {
+    const s = emptySales();
+    s.deals.x = newDeal({ id: 'x', client: 'บริษัท ทดสอบ จำกัด', year: '2569' }, 'หมิว', '2026-08-01T03:00:00.000Z');
+    s.steps['x/CLOSED DEAL'] = { d: '2026-08-20', n: 'YES' };
+    s.pays['x/PAY1'] = { amt: 100000, pct: null, due: '2026-09-30', rel: null, how: 'transfer', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: '2026-08-21T03:00:00.000Z', by: 'หมิว' } as PayLine;
+    if (step) s.steps['x/PAY1'] = { d: step[0], n: step[1] };
+    docs.forEach(([docDate, amount], i) => (s.docs[`x/r${i}`] = { id: 'r' + i, deal: 'x', kind: 'receipt', name: 'r.pdf', mime: '', size: 1, fileId: '', docNo: '', docDate, amount, target: 'actual', detected: null, basis: 'total', stage: 'PAY1', at: `${docDate}T0${i}:00:00.000Z`, by: 'ปลา' } as DealDoc));
+    return s;
+  };
+  const at = (s: SalesState) => stepAt(s, 'x', 'PAY1', TODAY);
+  it('the date starts from the day received, not from today: the step’s own, else a payment’s', () => {
+    expect(startDay(at(job(['2026-09-28', 'ใบเสร็จ'], ['2026-09-27', 40000])), TODAY)).toBe('2026-09-28');
+    expect(startDay(at(job(null, ['2026-09-27', 40000])), TODAY)).toBe('2026-09-27');
+    expect(startDay(at(job(['2026-10-31', 'นัดรับเช็ค'], ['2026-09-27', 40000])), TODAY)).toBe('2026-09-27'); // booked ahead
+  });
+  it('nothing received: as at any step, its own day once it has come, else today', () => {
+    expect(startDay(at(job(['2026-09-28', 'โทรตาม'])), TODAY)).toBe('2026-09-28');
+    expect(startDay(at(job(null)), TODAY)).toBe(TODAY);
+    expect(startDay(at(job(['2026-10-31', 'นัดรับเช็ค'])), TODAY)).toBe(TODAY);
+  });
+  it('a teammate attaches the receipt while the editor is open and untouched: it follows, without asking', () => {
+    const before = at(job(null)), ed: StepEd = { init: before, ...rule(before) };
+    const live = at(job(['2026-09-27', 'ใบเสร็จ 40,000 บาท'], ['2026-09-27', 40000]));
+    expect(stepTyped(ed, rule)).toBe(false);
+    expect(followStep(ed, live, rule)).toEqual({ init: live, note: 'ใบเสร็จ 40,000 บาท', date: '2026-09-27' });
   });
 });

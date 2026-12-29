@@ -151,6 +151,11 @@ describe('a year without customers', () => {
     expect(without).toContain('ยังไม่มีลูกค้าในตารางปี 2570');
     expect(without).not.toMatch(/งวดเงิน|เงินเข้าตามปี/);
   });
+  it('says what to press by the name the button has', () => {
+    const t = words(page(tracker(EVERY), { slYear: '2570' }));
+    expect(t).toContain('กด เพิ่มงาน เพื่อ');
+    expect(t).not.toContain('กด เพิ่มลูกค้า');
+  });
 });
 
 describe('the boxes over the table', () => {

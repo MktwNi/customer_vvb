@@ -3,7 +3,7 @@ import { CAP, scopeWord } from './caps';
 import { CUST_STS, ST_APART, ST_DESC, ST_WORD } from './custStatus';
 import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
-import { RECON_AHEAD } from './notify';
+import { RECON_AHEAD, RECON_ALL, RECON_FEW } from './notify';
 import { AGAIN_LABEL, AGAIN_WORD } from './recontact';
 import { OVERDUE_DAYS, noWaitDay } from './sales';
 import { APART_SHOW } from './statusGroups';
@@ -103,6 +103,19 @@ describe('help search', () => {
     for (const id of ['sales-cashflow', 'sales-commission']) expect(say(id), id).not.toMatch(/VAT/);
     // the bills are with it
     for (const id of ['exp-cashflow', 'sales-expense-left']) for (const m of say(id).matchAll(/([^ ]*) ?\(?(?:ยอดตามเอกสาร )?\(?รวม VAT/g)) expect(m[1], id).toMatch(/บิล/);
+  });
+  it('says how one installment is paid several times: each payment on its own day, and where it is put right (owner, 29 Dec 2569: "แยกตามวันรับ")', () => {
+    const say = (id: string) => { const t = HELP_TOPICS.find((x) => x.id === id)!; return [t.summary, ...t.steps, ...t.tips].join(' '); };
+    for (const q of ['รับหลายครั้ง', 'จ่ายสองครั้ง', 'รับเงินเพิ่ม', 'แก้วันรับ']) expect(searchHelp(q).topics[0]?.id, q).toBe('sales-partial');
+    const part = say('sales-partial');
+    expect(part).toMatch(/“รับเงินเพิ่ม”.*วันที่.*ยอดของครั้งนั้น.*นับในเดือนที่รับจริง/);
+    expect(part).toMatch(/“แก้ไข”.*“ลบเงินก้อนนี้”.*“แก้วันรับ”/);
+    // (the form held one amount and one day for all of it before: never the whole sum typed over it now)
+    for (const id of ['sales-partial', 'sales-receive']) expect(say(id), id).not.toMatch(/ใส่ยอดรวมที่ได้รับ/);
+    expect(say('sales-receive')).toMatch(/“รับเงินเพิ่ม”.*“รับเงินไม่ครบงวด หรือรับหลายครั้ง”/);
+    expect(say('sales-cashflow')).toMatch(/งวดเดียวที่ลูกค้าจ่ายหลายครั้ง/);
+    expect(say('pay-month-check')).toMatch(/งวดที่ลูกค้าจ่ายหลายครั้ง.*แยกกันตามวันที่รับ/);
+    expect(WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === 'รับเงินหลายครั้งในงวดเดียว')!.text).toMatch(/รับเงินเพิ่ม.*วันที่รับจริง/);
   });
   it('says of the jobs without an answer that already have installments: a sum of its own, not in ค้างรับ until the answer is YES', () => {
     // "ไม่นับ แต่แสดงเป็นอีกยอดแยกกัน": yes (owner, 29 Dec 2569)
@@ -285,6 +298,36 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
     // whoever has not opened it yet is told that a pick moves the customer there
     expect(ST_DESC.wait).toContain('แท็บ Waiting');
   });
+  it('says where a day is given and where it is changed, on a computer and on a phone, and that what they wait for can be changed alone', () => {
+    // (the day of a row stands before its rows and is no button: tabs/SalesWait.tsx When, Why)
+    const t = words('sales-waiting');
+    expect(t).not.toMatch(/กดวันในแถว/);
+    expect(t).toMatch(/เปลี่ยนวันหรือเรื่องที่รอ: .*คอลัมน์ “รออะไรอยู่”.*มือถือ.*หน้ารายละเอียด/);
+    expect(t).toMatch(/แก้เฉพาะเรื่องที่รอ.*ไม่ต้องเลือกวันใหม่/);
+  });
+  it('says which place it opens on, whom it reminds of that were kept before, and when a save cannot be taken back', () => {
+    const t = words('sales-waiting');
+    expect(of('sales-waiting').steps[0]).toMatch(/ถึงวันแล้ว.*ยังไม่ใส่วัน.*เดือนที่ใกล้ที่สุด/);
+    expect(t).toMatch(/งานเก่าที่ตั้งวันติดต่อใหม่ไว้ตอนปิด/);
+    expect(t).toMatch(/“เลิกทำ”.*ยังไม่มีใครแก้/);
+    // the switch of closing is off by itself where the next job is there already (components/CloseJob.tsx)
+    expect(words('sales-close')).toMatch(/มีงานปีหน้าแล้ว.*สวิตช์.*ปิดไว้/);
+  });
+  it('says what a window that was left open tells of a teammate\'s change, and what its button is then', () => {
+    expect(words('sales-status')).toMatch(/เพิ่งมีคน.*“บันทึกทับ”/);
+  });
+  it('says what each file holds: the table\'s those Waiting and the closed ones too, unless a status is picked; the tab\'s its own', () => {
+    const t = [...of('sales-more').steps, ...of('sales-more').tips].join('\n');
+    expect(t).toMatch(/รวมลูกค้า Waiting และงานที่ปิดแล้ว/);
+    expect(t).toMatch(/เลือกสถานะ.*เฉพาะ/);
+    expect(t).toContain('“ส่งออก CSV | Waiting”');
+    // (the filters under which a joint quotation counts by its companies: lib/statusGroups byCompany)
+    expect(t).toMatch(/กรองตามผู้รับผิดชอบ SOURCE แหล่งที่มา หรือสถานะ แถวผู้จ่าย.*เฉพาะส่วนแบ่ง/);
+  });
+  it('says how a customer\'s name is changed in its job\'s page, and not by a boss', () => {
+    expect(all).not.toMatch(/ได้ที่หัวหน้า/);
+    expect(of('sales-panel').steps.find((x) => x.includes('แก้ชื่อ'))).toMatch(/กดที่ชื่อลูกค้า/);
+  });
   it('counts the tabs as they are, and sends nobody to a group at the table\'s end', () => {
     const tabs = of('sales-overview').steps.find((x) => x.startsWith('ด้านบนมี'))!;
     expect(tabs).toMatch(/^ด้านบนมี 5 แท็บ/);
@@ -299,6 +342,20 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
     expect(all).not.toMatch(/เก็บไว้ติดตาม/);
     expect(news.find((x) => x.title === 'ปิดงานปุ่มเดียว')!.text).toMatch(new RegExp(`${AGAIN_LABEL}.*Waiting`));
     for (const q of ['เก็บไว้ติดตาม', 'เตือนต่องานปีหน้า']) expect(ids(searchHelp(q).topics), q).toContain('sales-close');
+  });
+  it('says where the box Waiting leads in the article on the page too, and that money is not for every account', () => {
+    expect(of('sales-overview').steps.find((x) => x.includes('กล่องสถานะ'))).toMatch(/ในตาราง.*“Waiting”.*แท็บ “Waiting”/);
+    for (const id of ['sales-overview', 'sales-status', 'sales-waiting']) expect(of(id).roles, id).toContain('ยอดเงินเห็นเฉพาะบทบาทที่ดูยอดเงินได้');
+  });
+  it('says how many the bell lists before it sends the rest to the tab, as the bell does', () => {
+    expect(words('bell')).toContain(`มากกว่า ${RECON_ALL} รายการ จะแสดง ${RECON_FEW} รายการแรก`);
+  });
+  it('says that a joint quotation has no switch to be reminded by', () => {
+    // (the window that closes one is of its own: components/JointQt.tsx JointClose)
+    expect(of('sales-close').steps.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ใบเสนอราคาร่วมยังไม่มีสวิตช์นี้/);
+  });
+  it('tells in the news where the box Waiting leads', () => {
+    expect(news.find((x) => x.title === 'กล่องสถานะลูกค้า')!.text).toMatch(/กล่อง Waiting พาไปที่แท็บ Waiting/);
   });
   it('tells of the tab in the news, once, as it is now', () => {
     expect(news.filter((x) => x.title === 'แท็บ Waiting')).toHaveLength(1);

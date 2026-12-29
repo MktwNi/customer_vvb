@@ -108,7 +108,7 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     // the payer's row is filtered out of the list, yet the file has it: the job and คุณบี's company's part
     expect(bee.rows.some((d) => d.id === 'h')).toBe(false);
     expect([bee.csv.cell(0, 'POTENTIAL CLIENT'), bee.csv.cell(0, 'FORECAST (บาท)'), bee.csv.cell(0, 'นับเป็นงาน')]).toEqual([PAYER, '100000', '1']);
-    expect(bee.csv.cell(0, 'ใบเสนอราคาร่วม')).toContain('นับส่วนของ 1 บริษัทตามตัวกรอง');
+    expect(bee.csv.cell(0, 'ใบเสนอราคาร่วม')).toContain('นับส่วนของ 1 บริษัทในไฟล์นี้');
     // every person: the screens agree; the companies and the money add up to the whole, the jobs to more
     const all = screens(e);
     const people = ['หมิว', 'คุณบี', 'ปลา', 'มกร', 'คุณเอ'].map((p) => screens(e, { resp: { v: [p] } }));
@@ -246,9 +246,12 @@ describe('a joint quotation\'s companies given the payer\'s result at closing ar
 });
 
 describe('what the export says it holds', () => {
-  it('from the table: the jobs of the year its filters leave, those too that stand in other tabs', () => {
-    expect(tableExportSub(1200, 1200)).toBe('ทั้งปี 1,200 รายการ | รวม Waiting และงานที่ปิดแล้ว');
-    expect(tableExportSub(12, 1200)).toBe('12 จาก 1,200 รายการ ตามตัวกรอง | รวม Waiting และงานที่ปิดแล้ว');
+  it('from the table: the jobs of the year its filters leave, and those among them that stand in other tabs', () => {
+    expect(tableExportSub(1200, 1200, { wait: true, closed: true })).toBe('ทั้งปี 1,200 รายการ | รวม Waiting และงานที่ปิดแล้ว');
+    expect(tableExportSub(12, 1200, { wait: true, closed: true })).toBe('12 จาก 1,200 รายการ ตามตัวกรอง | รวม Waiting และงานที่ปิดแล้ว');
+    expect(tableExportSub(12, 1200, { wait: false, closed: true })).toBe('12 จาก 1,200 รายการ ตามตัวกรอง | รวมงานที่ปิดแล้ว');
+    expect(tableExportSub(12, 1200, { wait: true, closed: false })).toBe('12 จาก 1,200 รายการ ตามตัวกรอง | รวม Waiting');
+    expect(tableExportSub(12, 1200, { wait: false, closed: false })).toBe('12 จาก 1,200 รายการ ตามตัวกรอง');
   });
   it('from the tab Waiting: that list', () => {
     expect(waitExportSub(1200)).toBe('1,200 ราย ตามตัวกรองของแท็บนี้ | ของทุกปี');

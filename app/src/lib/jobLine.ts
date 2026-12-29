@@ -4,6 +4,7 @@
  * (tabs/SalesOpen.tsx); what a step is comes from dealSteps (lib/sales.ts).
  */
 import { daysBetween, dmTh, isoTh } from './format';
+import { rcvWords } from './receipts';
 import { fmtMoney, type DealSteps, type LineView, type StepView, type payState } from './sales';
 import { JOINT_PAID, overPlan, relText, type ClosingView } from './salesUi';
 
@@ -64,7 +65,8 @@ export function payWords(l: LineView, today: string, next: boolean): Bit[] {
   const out: Bit[] = [];
   if (l.status === 'off') return out;
   if (l.status === 'paid') {
-    if (l.rcvDate) out.push({ text: 'รับ ' + dayWords(l.rcvDate, today) });
+    const on = rcvWords(l, (d) => dayWords(d, today));
+    if (on) out.push({ text: 'รับ ' + on });
     if (overPlan(l)) out.push({ text: 'เกินแผน ' + fmtMoney(overPlan(l)), tone: 'warn' });
     else if (l.got < l.amt) out.push({ text: 'ถือว่ารับครบ' });
     return out;

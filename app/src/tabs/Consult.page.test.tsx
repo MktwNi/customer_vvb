@@ -178,6 +178,9 @@ describe('the white cards', () => {
     expect(money).toContain('width:50%');
     // part of an installment, the rest of it past its day
     expect(words(cards(page({ r: { deal: 'd1' }, sales: tracker({}, { PAY1: { amt: 90000, due: '2026-12-19', rcv: '2026-12-20', got: 30000 } }) }))[2])).toContain('งวดเดียว PAY | รับแล้ว 30,000 | เลยกำหนด 10 วัน 90,000 บันทึกรับเงิน');
+    // paid on two days: both are said
+    const parts = [{ id: 'h', d: '2026-09-28', amt: 30000, how: 'transfer' as const, at: AT, by: 'ทดสอบ' }, { id: 'h2', d: '2026-10-02', amt: 60000, how: 'transfer' as const, at: AT, by: 'ทดสอบ' }];
+    expect(words(cards(page({ r: { deal: 'd1' }, sales: tracker({}, { PAY1: { amt: 90000, due: '2026-10-05', rcv: '2026-10-02', got: 90000, parts } }) }))[2])).toContain('งวดเดียว PAY | รับแล้ว 28 ก.ย. และ 2 ต.ค. 90,000');
   });
   it('a job with no installments yet, a project with no job, and one with no value', () => {
     const bare = cards(page({ r: { deal: 'd1' } }))[2];

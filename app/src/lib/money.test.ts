@@ -118,6 +118,15 @@ describe('การเงินรวม', () => {
     const N = moneyYear(state(), [], '2570', today);
     expect([N.gotN, N.owed.length]).toEqual([0, 6]);
   });
+  it('an installment paid on two days is money of both, and one installment received, not two', () => {
+    const s = state(), was = moneyYear(s, [], '2569', today);
+    // w3's PAY1, 90,000 in June: 30,000 of it came in May
+    const k = 'w3/PAY1', l = s.pays![k];
+    s.pays![k] = { ...l, got: 90000, parts: [{ id: 'h', d: '2026-05-20', amt: 30000, how: 'transfer', at, by: 'x' }, { id: 'h2', d: l.rcv, amt: 60000, how: 'transfer', at, by: 'x' }] };
+    const Y = moneyYear(s, [], '2569', today);
+    expect([Y.total.got, Y.gotN]).toEqual([was.total.got, was.gotN]);
+    expect([Y.total.months[4].got, Y.total.months[5].got]).toEqual([was.total.months[4].got + 30000, was.total.months[5].got - 30000]);
+  });
   it('the newest year before one that jobs were won in, for a year that has none yet', () => {
     const s = state();
     expect(lastWon(s, [], '2570')).toEqual({ be: '2569', jobs: 6, value: 678000 });

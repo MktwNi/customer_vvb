@@ -13,6 +13,7 @@ import {
 import { JOINT_PAID, closingView, jobName, lineMeta, nextStepView, stageFig, stepEdit, stepLines } from '../lib/salesUi';
 import { PAY_SHOWN, bandOf, closeWords, dayWords, depthAt, frontOf, payWindow, payWords, stopsOf, type Bit, type Stop } from '../lib/jobLine';
 import { lensWhere } from '../lib/cashUi';
+import { recvWord } from '../lib/planPays';
 import { qtFigWords, qtView } from '../lib/quotes';
 import { shown } from '../lib/sep';
 import { Bits } from '../components/Bits';
@@ -257,12 +258,13 @@ function useBody(j: Job, list: (id: string) => void, open: string) {
         <Acts>
           {line.status === 'part' ? (
             <>
-              {receipt('btn sm pri')}
+              <button type="button" className="btn sm pri" onClick={() => tk.recv(d, line.stage)}>{recvWord(line)}</button>
+              {receipt('btn sm')}
               <button type="button" className="btn sm" onClick={() => { const r = e.setPayFull(d.id, line.stage, true); if (r) tk.acts.prompt(d, 'payment'); else tk.acts.say(`ถือว่ารับครบ ${line.code} แล้ว`); }}>ถือว่ารับครบ</button>
             </>
           ) : (
             <>
-              <button type="button" className="btn sm pri" onClick={() => tk.recv(d, line.stage)}>รับเงินแล้ว</button>
+              <button type="button" className="btn sm pri" onClick={() => tk.recv(d, line.stage)}>{recvWord(line)}</button>
               {receipt('btn sm')}
             </>
           )}

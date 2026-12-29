@@ -7,7 +7,7 @@ import { norm, readXlsxRows } from './core';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import {
-  dealMoney, dealResult, dealStatus, decodeTrackerText, emptySales, filterDeals, fixPhone, htmlToText, importId, importJobId, importKey, isoDate, lastContact, looseMoney, matchSource, money, newDeal, overdueDays,
+  beYear, dealMoney, dealResult, dealStatus, decodeTrackerText, emptySales, filterDeals, fixPhone, htmlToText, importId, importJobId, importKey, isoDate, lastContact, looseMoney, matchSource, money, newDeal, overdueDays,
   parseContact, parseCsv, parseTrackerJson, parseTrackerSheet, salesStats, trackerStatus, DEFAULT_SECTIONS, DEFAULT_SOURCES, type Deal, type SalesState, type TrackerClient,
 } from './sales';
 import { CUSTOM_ID_MIN, isLocalOnly } from './teamSync';
@@ -159,6 +159,22 @@ describe('sales tracker rules (same as the original tracker)', () => {
     expect(isLocalOnly('stage/900005')).toBe(true);
     expect(isLocalOnly(`stage/${CUSTOM_ID_MIN + 42}`)).toBe(false);
     expect(isLocalOnly('task/t', { gid: CUSTOM_ID_MIN + 7 })).toBe(false);
+  });
+});
+
+describe('the year turns at midnight where the browser is', () => {
+  afterAll(() => {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  });
+  it('on New Year\'s morning it is the new year, also for a job added then (the clock in UTC is still in the old one)', () => {
+    vi.stubEnv('TZ', 'Asia/Bangkok');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-31T16:59:00Z')); // 23:59 there
+    expect([beYear(), newDeal({ id: 'a', client: 'ก' }, 'me').year]).toEqual(['2569', '2569']);
+    vi.setSystemTime(new Date('2026-12-31T17:01:00Z')); // 00:01 there
+    expect([beYear(), newDeal({ id: 'a', client: 'ก' }, 'me').year]).toEqual(['2570', '2570']);
+    expect([beYear('2026-12-31'), newDeal({ id: 'a', client: 'ก' }, 'me', '2026-12-31T18:00:00.000Z').year]).toEqual(['2569', '2570']);
   });
 });
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { isoTh, todayISO } from '../lib/format';
-import { closeReady, fmtMoney, parseAmount, stageOk, stepOf, type Deal, type DealDoc } from '../lib/sales';
+import { closeReady, fmtMoney, parseAmount, stageOk, stepCode, stepOf, type Deal, type DealDoc } from '../lib/sales';
 import { KEEP_WHOLE, attachPlan, sameParty as sameParty0, type AttachChoice, type AttachEntry, type AttachPlan, type DocSaved as DocSaved0 } from '../lib/attachPlan';
 import { qtFacts } from '../lib/quotes';
 import type { DocFacts } from '../lib/docExtract';
@@ -11,6 +11,7 @@ import { DOC_ACCEPT, DOC_MAX_BYTES, docMime } from '../lib/teamFiles';
 import { DateField } from './ui';
 import { useSalesActs } from './SalesToast';
 import { ProgressLine } from './ProgressLine';
+import { askPay } from './PayChk';
 
 /** Browsers show PDF and common images in a tab; anything else (HEIC from an iPhone) is downloaded. */
 export const SHOWABLE = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/;
@@ -53,9 +54,10 @@ const OCR = 'อ่านจากภาพของเอกสาร…';
  * a note are small links; money that may be counted already is one sentence with a word tag and the safe
  * choice made. The plan is worked out again before saving: if the deal changed meanwhile (a sync, a
  * teammate), the new plan shows and nothing is saved on that click. `entry`: the button pressed;
- * `file`: picked or dropped.
+ * `file`: picked or dropped; `late`: a payment accounting checked that saving changes is asked about first
+ * (components/AttachProvider).
  */
-export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Deal; entry: AttachEntry; file: File; onClose: () => void }) {
+export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { deal: Deal; entry: AttachEntry; file: File; late?: boolean; onClose: () => void }) {
   const { engine: e, set } = useApp();
   useEngineVersion();
   const acts = useSalesActs();
@@ -151,7 +153,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
   };
 
   const readInfo = { facts, name: file.name || 'เอกสาร', size: file.size };
-  const plan: AttachPlan = attachPlan(e.sales, d, entry, readInfo, choice, today);
+  const plan: AttachPlan = attachPlan(e.sales, d, entry, readInfo, choice, today, e.canDeal('edit.pay', d));
   const reading = !!prog;
   // the scan question stays while its number is typed (S2)
   const scan = !reading && !bad && (plan.scan || scanUi);
@@ -178,13 +180,14 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
     chose.current = true;
     setChoice((x) => ({ ...x, ...c }));
   };
-  const save = async (over?: AttachChoice) => {
+  // (`asked`: the plan, by its key, that the question about checked money was answered for)
+  const save = (over?: AttachChoice, asked = '') => {
     if (saving === 'กำลังบันทึก…') return;
     const c = over ? { ...choice, ...over } : choice;
     const now = e.sales.deals[d.id];
     if (!now) return onClose();
     // worked out again on the deal as it is now: a change (a sync, a teammate) shows instead of saving
-    const p = attachPlan(e.sales, now, entry, readInfo, c, today);
+    const p = attachPlan(e.sales, now, entry, readInfo, c, today, e.canDeal('edit.pay', now));
     if (!over && p.key !== shown.current) {
       // seen now: the next click saves what is on the screen
       shown.current = p.key;
@@ -192,6 +195,13 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
       return;
     }
     if (p.primaryOff && !over) return;
+    if (late && p.next && asked !== p.key) {
+      const st = p.save?.stage;
+      return askPay(e, { d: now, after: p.next, kind: 'attach', title: 'แนบเอกสาร' + (st ? ' ' + stepCode(e.sales, now, st, today) : ''), verb: 'แนบเอกสาร', run: () => save(over, p.key) });
+    }
+    void store(p, now);
+  };
+  const store = async (p: AttachPlan, now: Deal) => {
     setSaving('กำลังบันทึก…');
     try {
       const was = closeReady(e.sales, now, today);
@@ -224,10 +234,10 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
   const enter = (ev: KeyboardEvent<HTMLInputElement>) => {
     if (ev.key !== 'Enter' || ev.nativeEvent.isComposing) return;
     ev.preventDefault();
-    if (!plan.primaryOff) void save();
+    if (!plan.primaryOff) save();
   };
   type Tile = AttachPlan['tiles'][number];
-  const pickTile = (t: Tile) => pick({ ...t.choice, count: undefined, stage: t.choice.stage });
+  const pickTile = (t: Tile) => pick({ ...t.choice, count: undefined, hand: undefined, stage: t.choice.stage });
   const tileKey = (ev: KeyboardEvent<HTMLDivElement>) => {
     const k = ev.key, step = k === 'ArrowRight' || k === 'ArrowDown' ? 1 : k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 0;
     if (!step) return;
@@ -460,12 +470,12 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
         {saving && <span role="status" className={saving.startsWith('บันทึกไม่') ? 'oa-err' : 'oa-hint'}>{saving}</span>}
         <div className="dlg-act oa-act">
           {plan.left && !reading && !bad && (
-            <button type="button" className="lnk left" onClick={() => (plan.left!.act === 'save' ? void save(plan.left!.choice) : setEditNo(true))}>{plan.left.label}</button>
+            <button type="button" className="lnk left" onClick={() => (plan.left!.act === 'save' ? save(plan.left!.choice) : setEditNo(true))}>{plan.left.label}</button>
           )}
           {bad && <button type="button" className="lnk left" onClick={() => again.current?.click()}>เลือกไฟล์อื่น</button>}
           <button type="button" className="quiet" onClick={onClose}>{reading || bad ? 'ยกเลิก' : plan.quiet}</button>
           {!reading && !bad && (
-            <button ref={pri} type="button" className="btn pri" disabled={plan.primaryOff || saving === 'กำลังบันทึก…'} onClick={() => void save()}>
+            <button ref={pri} type="button" className="btn pri" disabled={plan.primaryOff || saving === 'กำลังบันทึก…'} onClick={() => save()}>
               {plan.primary}
             </button>
           )}
