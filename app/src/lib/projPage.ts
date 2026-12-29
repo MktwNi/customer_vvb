@@ -1,7 +1,7 @@
 /**
  * What the page of one consulting project draws (tabs/Consult.tsx; owner, 29 Dec 2569, of the page before it: "เส้น timeline
- * ไม่สวยเลย"), worked out from its plan: the time the plan is drawn over, where each task stands on it and what is said beside
- * its mark, the work of the whole project as planned and as done, and the few words for its days. Figures and rules are
+ * ไม่สวยเลย"), worked out from its plan: the time the plan is drawn over, the bars of each phase and task on it and what is said
+ * beside them, the work of the whole project as planned and as done, and the few words for its days. Figures and rules are
  * lib/consult's.
  */
 import { TH_M, addDays, daysBetween, dmTh, dow, fmtN } from './format';
@@ -63,51 +63,81 @@ export function planScale(phases: Phase[], today: string): PlanScale {
   return { from, to, days, unit: week ? 'week' : 'month', ticks, at };
 }
 
-/** A task on the plan's time, all of it in % of that time. */
+/** Some days on the plan's time, in % of that time. `over`: they are over by today, so a bar drawn longer than they are, to be
+ *  seen, does not reach past today. */
+export interface PlanBar { left: number; width: number; over: boolean }
+/** The bars of a row. Work still open: `plan`, the days it has, pale, and as much of it deep as is done (`part`, 0 to 1), so what
+ *  goes as planned is deep up to today and what is behind stops short of today. Work that is done, or late and running on to
+ *  today: `real`, the days it took, deep, and `under` it a thin one of its plan where the two are plainly apart. */
+export interface PlanBars { plan?: PlanBar; part?: number; real?: PlanBar; under?: PlanBar }
+/** A task on the plan's time. */
 export interface PlanMark {
-  /** its days: those it really took once they are known, else those of the plan */
-  left: number; width: number;
-  /** so few days that it is drawn as a dot, on the middle of them */
-  dot: boolean;
-  /** where the line from the task before it comes in, and where the one to the next goes out */
-  into: number; out: number;
-  /** the plan's own days, where the real ones are plainly others */
-  plan?: { left: number; width: number };
-  /** where its words stand: right of it, left of it where there is no room, or on a bar that leaves no room at either end */
-  side: 'l' | 'r' | 'on';
+  bars: PlanBars;
   state: TaskState;
-  /** how much of its mark is over by today (0 to 1): deep, the rest pale as all that is still to come */
-  fill: number;
-  /** its days in words */
+  /** its days in words: those of its plan, which say when it is due; once it is done, those it really took */
   when: string;
   /** what is not as planned and still to be done: "เลยกำหนด 11 วัน", "ช้ากว่าแผน 20%" */
   say: string;
+  /** where its words stand: right of its bars, left of them where there is no room, or on them where neither end has any */
+  side: 'l' | 'r' | 'on';
   /** all of it, on pointing */
   tip: string;
 }
-/** Shorter than this, a task is a dot. */
-const DOT = 4.4;
-/** The plan's own days are drawn beside the real ones from this far apart: closer, the eye takes them for the same. */
+/** How far apart the plan's days and the real ones have to be seen, in % of the time, for both to be drawn: closer, the eye takes
+ *  them for the same. */
 const APART = 3;
-/** The room that the days in words need, with their years, and with what is not as planned after them. */
-const ROOM = 27, ROOM_YEARS = 40, ROOM_SAY = 44;
+/** The room of the plan's time, in em of the words beside its bars, where it has the least beside its list; and the least a bar is
+ *  drawn as (`--min`, proj.css). */
+export const ROOM = 27;
+const LEAST = 1.7;
+/** How wide a letter is, in em, as measured of those the words beside the bars are made of; any other: 0.61. */
+const WIDE: [RegExp, number][] = [[/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/, 0], [/\s/, 0.24], [/[.,]/, 0.28], [/เ/, 0.32], [/[าำ]/, 0.48], [/[พผ]/, 0.72], [/%/, 0.93]];
+/** How much room some words need, in em of their own size, with the edge round them (proj.css) and a little to spare. */
+export const wide = (t: string) => (t ? +[...t].reduce((n, c) => n + (WIDE.find(([x]) => x.test(c))?.[1] ?? 0.61), 0.8).toFixed(2) : 0);
 
-export function planMark(t: Task, s: PlanScale, today: string, hold: boolean): PlanMark {
-  const state = taskState(t, today, hold), a = actualSpan(t, today);
-  const box = (f: string, e: string) => ({ left: s.at(f), width: ((daysBetween(f, e) + 1) / s.days) * 100 });
-  const [f, e] = a ? [a.from, a.to] : [t.start, t.end], own = box(f, e), end = own.left + own.width, plan = box(t.start, t.end);
-  const dot = own.width < DOT, mid = own.left + own.width / 2;
+/** Today on the plan's time: the middle of its day. */
+export const nowAt = (s: PlanScale, today: string) => s.at(today) + 50 / s.days;
+/** The bar of some days, from the first to the last. */
+const barOf = (s: PlanScale, from: string, to: string, today: string): PlanBar => ({ left: s.at(from), width: ((daysBetween(from, to) + 1) / s.days) * 100, over: to <= today });
+/** Where bars are seen to begin and end, together (ProjPlan draws them so). */
+function seen(now: number, room: number, ...bars: (PlanBar | undefined)[]): [from: number, to: number] {
+  const at = bars.filter((x) => x !== undefined).map((x) => { const w = Math.max(x.width, (LEAST / room) * 100), l = Math.min(x.left, (x.over ? Math.min(100, now) : 100) - w); return [l, l + w]; });
+  return [Math.min(...at.map((x) => x[0])), Math.max(...at.map((x) => x[1]))];
+}
+/** The bars of work on the days it took. */
+function tookBars(plan: PlanBar, real: PlanBar, now: number, room: number): PlanBars {
+  const a = seen(now, room, plan), b = seen(now, room, real);
+  return { real, ...(Math.max(Math.abs(a[0] - b[0]), Math.abs(a[1] - b[1])) >= APART ? { under: plan } : {}) };
+}
+/** How far some tasks are on the days of their plan, 0 to 1 of these: up to the day by which the plan has done what is done. */
+function daysDone(ts: Task[], from: string, to: string, today: string): number {
+  const by = (d: string) => mean(ts, (t) => planPct(t, d)), done = mean(ts, (t) => Math.min(1, t.pr)), due = planOf(ts, today), next = (d: string) => addDays(d, 1);
+  let d = today;
+  if (done < due - 1e-6) for (d = addDays(from, -1); by(next(d)) <= done + 1e-6; ) d = next(d);
+  else if (done > due + 1e-6) for (d = today > from ? today : from; by(d) < done - 1e-6; ) d = next(d);
+  return Math.max(0, Math.min(1, (daysBetween(from, d) + 1) / (daysBetween(from, to) + 1)));
+}
+/** The bars of a phase. */
+export function phaseBars(ph: Phase, v: { from: string; to: string; pct: number }, s: PlanScale, today: string, room = ROOM): PlanBars {
+  const plan = barOf(s, v.from, v.to, today), took = v.pct >= 1 ? workDays(ph.tasks, today) : null;
+  if (took) return tookBars(plan, barOf(s, took.from, took.to, today), nowAt(s, today), room);
+  return v.pct > 0 ? { plan, part: daysDone(ph.tasks, v.from, v.to, today) } : { plan };
+}
+
+/** … and those of a task, with its words. `room`: how much the time has, in em of these. */
+export function planMark(t: Task, s: PlanScale, today: string, hold: boolean, room = ROOM): PlanMark {
+  const state = taskState(t, today, hold), a = actualSpan(t, today), late = state === 'late', now = nowAt(s, today), plan = barOf(s, t.start, t.end, today);
+  // what is late runs on to today; what nobody gave real days was done on those of its plan
+  const took = late ? barOf(s, a ? a.from : t.start, today, today) : state === 'done' ? (a ? barOf(s, a.from, a.to, today) : plan) : null;
+  const bars: PlanBars = took ? tookBars(plan, took, now, room) : { plan, ...(t.pr > 0 ? { part: t.pr } : {}) };
   const pr = Math.round(t.pr * 100), due = Math.round((t.prPlan ?? t.pr) * 100), over = t.aEnd ? daysBetween(t.end, t.aEnd) : 0;
-  const say = state === 'late' ? dueWords(t.end, today) : state === 'going' && t.prSet && pr < due && !hold ? `ช้ากว่าแผน ${due - pr}%` : '';
-  const long = s.days >= YEARS_FROM, span = (x: string, y: string) => spanShort(x, y, long ? today : undefined);
-  const need = (say ? ROOM_SAY : ROOM) + (long ? ROOM_YEARS - ROOM : 0), left = own.left, right = 100 - end;
+  const say = late ? dueWords(t.end, today) : state === 'going' && t.prSet && pr < due && !hold ? `ช้ากว่าแผน ${due - pr}%` : '';
+  const span = (x: string, y: string) => spanShort(x, y, s.days >= YEARS_FROM ? today : undefined), when = a && state === 'done' ? span(a.from, a.to) : span(t.start, t.end);
+  const [left, end] = seen(now, room, bars.plan, bars.real, bars.under), right = 100 - end, need = ((wide(when) + wide(say) + 0.35) / room) * 100;
   return {
-    ...own, dot, into: dot ? mid : left + 1, out: dot ? mid : end - 1, state, when: span(f, e), say,
-    fill: state === 'todo' ? 0 : state !== 'going' || a ? 1 : Math.min(1, Math.max(0, (s.at(today) + 100 / s.days - left) / own.width)),
-    ...(a && Math.max(Math.abs(plan.left - left), Math.abs(plan.left + plan.width - end)) >= APART ? { plan } : {}),
-    side: right >= need ? 'r' : left >= need ? 'l' : own.width >= need ? 'on' : right >= left ? 'r' : 'l',
+    bars, state, when, say, side: right >= need ? 'r' : left >= need ? 'l' : end - left >= need ? 'on' : right >= left ? 'r' : 'l',
     tip: [
-      `${t.wbs} ${t.name}`, `แผน ${span(t.start, t.end)}`, a && `จริง ${span(f, e)}${t.aEnd ? '' : ' (ยังไม่เสร็จ)'}`,
+      `${t.wbs} ${t.name}`, `แผน ${span(t.start, t.end)}`, a && `จริง ${span(a.from, a.to)}${t.aEnd ? '' : ' (ยังไม่เสร็จ)'}`,
       over > 0 && `ช้ากว่าแผน ${fmtN(over)} วัน`, `คืบหน้า ${pr}% ${t.prSet ? 'ใส่เอง' : 'คิดจากวันตามแผน'}`,
     ].filter(Boolean).join(' | '),
   };

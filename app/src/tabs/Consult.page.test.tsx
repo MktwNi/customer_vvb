@@ -220,12 +220,39 @@ describe('แผนโครงการ', () => {
     // no legend to learn first: no line of words over it that explains its colours
     expect(h).not.toMatch(/แถบสีคือ|cs-legend/);
   });
-  it('each phase over the time: the days worked on it, and under them those of its plan', () => {
-    const heads = [...page(MID).matchAll(/<h3[\s\S]*?(?=<div class="pjt-r )/g)].map((m) => [...m[0].matchAll(/<i class="(pjt-sp[^"]*)" style="left:([\d.]+)%;width:([\d.]+)%"/g)].map((x) => ({ cls: x[1], from: +x[2], to: +x[2] + +x[3] })));
-    expect(heads.map((x) => x.map((i) => i.cls))).toEqual([['pjt-sp did', 'pjt-sp'], ['pjt-sp did', 'pjt-sp'], ['pjt-sp'], ['pjt-sp'], ['pjt-sp']]);
-    const [did, plan] = heads[1], s = planScale(recToProject(rec(), {}, TODAY).phases, TODAY);
-    expect(did.to).toBeCloseTo(s.at(TODAY) + 100 / s.days); // (still at it)
-    expect(plan.to).toBeGreaterThan(did.to);
+  /** The bars drawn in a piece of the plan: which (`to` do, as done `is`, its plan `un`der that), and from where to where, in % of the time. */
+  const bars = (html: string) => [...html.matchAll(/<i class="pjt-b (\w+)" style="left:min\(([\d.]+)%[^"]*?;width:(?:max\(calc\()?max\(([\d.]+)%,var\(--min\)\)(?:\*([\d.]+)\),var\(--bit\)\))?"/g)].map((m) => ({ cls: m[1], from: +m[2], to: +m[2] + +m[3] * +(m[4] ?? 1) }));
+  it('a bar for each phase: its days pale, deep as far as its plan has what is done, so short of today when it is behind', () => {
+    const heads = [...page(MID).matchAll(/<h3[\s\S]*?(?=<div class="pjt-r )/g)].map((m) => bars(m[0])), s = planScale(recToProject(rec(), {}, TODAY).phases, TODAY);
+    expect(heads.map((x) => x.map((i) => i.cls))).toEqual([['is'], ['to', 'is'], ['to'], ['to'], ['to']]);
+    const [plan, did] = heads[1];
+    expect(did.from).toBe(plan.from);
+    expect(did.to).toBeLessThan(s.at(TODAY));
+    expect(plan.to).toBeGreaterThan(s.at(TODAY));
+    // … and of a project nobody says anything of, up to today
+    const [, [, as]] = [...page().matchAll(/<h3[\s\S]*?(?=<div class="pjt-r )/g)].map((m) => bars(m[0]));
+    expect(as.to).toBeCloseTo(s.at(TODAY) + 100 / s.days);
+  });
+  it('a bar for each task, and its days in words', () => {
+    const all = rows(page(MID)).map((r) => ({ no: r.says.split(' ')[0], cls: r.cls.split(' ')[0], bars: bars(r.html) }));
+    expect(all.map((r) => r.bars.map((x) => x.cls).join())).toEqual(all.map((r) => ({ done: 'is', late: 'is', going: 'to,is', todo: 'to' })[r.cls]));
+    const s = planScale(recToProject(rec(), {}, TODAY).phases, TODAY), [late] = all.find((r) => r.no === '2.3')!.bars;
+    expect(late.to).toBeCloseTo(s.at(TODAY) + 100 / s.days); // (still running on)
+    // done on other days than planned: a thin bar of its plan under it
+    expect(bars(rows(page({ prog: { 1.1: { pr: 1, aStart: '2026-10-05', aEnd: '2026-12-11' } } }))[0].html).map((x) => x.cls)).toEqual(['is', 'un']);
+  });
+  it('a bar too short to be seen is drawn longer, not past today when its days are over; its words stand clear of all of it', () => {
+    const all = rows(page(MID)), at = (no: string) => all.find((r) => r.says.startsWith(no))!.html;
+    const left = (no: string) => /class="pjt-b \w+" style="left:([^;"]*)/.exec(at(no))![1];
+    expect(left('2.1')).toMatch(/calc\(min\(100%,var\(--now\)\) - max\([\d.]+%,var\(--min\)\)\)/);
+    expect(left('2.4')).toMatch(/calc\(100% - max\([\d.]+%,var\(--min\)\)\)/);
+    for (const no of ['2.1', '2.3', '2.4']) expect(at(no)).toMatch(new RegExp(`class="pjt-w \\w+" role="cell" style="--from:min\\(${left(no).replace(/[()+]/g, '\\$&')}\\);--to:max\\(calc\\(${left(no).replace(/[()+]/g, '\\$&')} \\+ max`));
+  });
+  it('the two shades are told at the words themselves, no legend beside them', () => {
+    const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8');
+    expect(css).toMatch(/\.pjt-h small::before\{[^}]*background:var\(--pj-did\)/);
+    expect(css).toMatch(/\.pjt-h \.pjt-q small::before\{background:var\(--pj-plan\)/);
+    expect(css).toMatch(/\.pjt-b\.is\{background:var\(--pj-did\)\}/);
   });
   it('only what is late is in another colour', () => {
     const css = readFileSync(join(__dirname, '..', 'proj.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
@@ -242,12 +269,9 @@ describe('แผนโครงการ', () => {
     // all of a task on pointing at it, either way
     for (const h of [may, not]) expect(h).toContain('title="2.3 ตรวจสอบการบันทึกข้อมูลครั้งสุดท้าย | แผน 14 ถึง 18\u00a0ธ.ค. | คืบหน้า 40% ใส่เอง"');
   });
-  it('the soft line leads from each task of a phase to the next, and today stands in every row while the plan runs', () => {
-    const h = page(MID), all = rows(h);
-    const halves = all.map((r) => [/pjt-f up/.test(r.html), /pjt-f down/.test(r.html)].map(Number).join(''));
-    expect(halves.slice(0, 4)).toEqual(['01', '11', '11', '10']);
-    expect(halves.slice(4, 12)).toEqual(['01', '11', '11', '11', '11', '11', '11', '10']);
-    expect(all.every((r) => r.html.includes('<i class="pjt-now">'))).toBe(true);
+  it('today stands in every row while the plan runs', () => {
+    const h = page(MID);
+    expect(rows(h).every((r) => r.html.includes('<i class="pjt-now">'))).toBe(true);
     expect(h).toContain('>วันนี้</b>');
     const later = page({ r: { start: '2027-02-02' } });
     expect(later).not.toContain('pjt-now');
