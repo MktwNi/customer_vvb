@@ -234,8 +234,8 @@ describe('what a pick records', () => {
     expect([st(e, h), st(e, m)]).toEqual(['talk', 'talk']);
     await quote(e, h);
     expect([st(e, h), st(e, m)]).toEqual(['quoted', 'quoted']);
-    // the company's own record was never touched
-    expect(steps(e, m)).toEqual({ 'CLOSED DEAL': { d: '2026-12-20', n: 'YES' } });
+    // the company's own answer was never touched; what went out to it is the joint quotation (engine quoteJoint)
+    expect(steps(e, m)).toEqual({ 'CLOSED DEAL': { d: '2026-12-20', n: 'YES' }, QUOTATION: { d: T, n: 'ใบเสนอราคาร่วม QT-1' } });
   });
 });
 

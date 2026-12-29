@@ -6,13 +6,15 @@
  */
 import { dmTh, isoTh } from './format';
 import {
-  DEAL_STAGE, QUOTE_STAGE, apportion, countsActual, dealMoney, dealResult, docsOf, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointBase, jointCashLines, jointHeadOf, jointOf, jointParts, jointRole, jointSplit, jointWeights,
-  moneyHolds, payState, payerDeal, sectionsFor, stepOf, workTally,
+  DEAL_STAGE, QUOTE_STAGE, apportion, countsActual, dealMoney, dealResult, docsOf, filterDeals, fmtMoney, hasPlan, holdPart, jobServices, jointAttr, jointBase, jointCashLines, jointHeadOf, jointOf, jointParts, jointRole, jointSplit,
+  jointWeights, moneyHolds, payState, payerDeal, sectionsFor, stepOf, withActIndex, workTally,
   type CashLine, type Deal, type DealDoc, type JointGroup, type JointMember, type SalesFilterIn, type SalesState, type WorkTally,
 } from './sales';
 import { isQtVersion, qtVersions, qtView } from './quotes';
 import { ownersShort } from './owners';
 import { shortName } from './salesUi';
+import { jobCoKey, maySame } from './jobs';
+import { cycleIdOf, recontactOf } from './recontact';
 
 /** A company to put in a joint quotation: an existing row (`deal`, reused), or a new row for a registry
  *  company (`gid`) or a name typed (`name`); `like` = the row of the same company whose contact details a
@@ -405,6 +407,49 @@ export function closeSummary(s: SalesState, g: JointGroup, today: string) {
     : P ? (ps.left.length ? `รับจาก ${payer} ${P.paidN} จาก ${P.n} งวด | ค้าง ${fmtMoney(P.left)} บาท` : `รับจาก ${payer} ครบ ${P.n} จาก ${P.n} งวด | ${fmtMoney(P.got)} บาท`)
     : m.actual != null ? `รับจาก ${payer} ${fmtMoney(m.actual)} บาท` : `ยังไม่มีแผนชำระของ ${payer}`;
   return { rows, total: m.forecast, pay, fill: f.r, worked, n: g.members.filter((x) => x.deal.jobStatus === 'open').length + (g.head.jobStatus === 'open' ? 1 : 0), open: g.members.filter((x) => x.deal.jobStatus === 'open').length };
+}
+
+/** The day a closed job is to be asked again on: its own (lib/recontact.ts recontactOf), or, of a company that stayed in a joint
+ *  quotation, its payer's, which is for all of them. '' for none. */
+export function againDay(s: SalesState, d: Deal): string {
+  const p = payerDeal(s, d), day = d.jobStatus === 'closed' ? recontactOf(s, p) : '';
+  return day && p !== d && shareOf(s, d)?.out ? '' : day;
+}
+
+/** A company of a joint quotation's next round (jointCycle): its row until now, the row of the new year it goes on (null: a
+ *  new one), and its part in % (null: nobody had typed one, an equal split again). */
+export interface CycleCo { from: Deal; row: Deal | null; pct: number | null }
+export interface JointCycle { go: CycleCo[]; out: Deal[]; own: Deal[] }
+/**
+ * The next round of joint quotation `g` in `year` (เปิดรอบใหม่, engine newCycle): the companies that go along, in their order;
+ * `out`: those that had withdrawn, and stay behind; `own`: those left out for a job of that year that may be this very work
+ * (lib/jobs.ts maySame) and stands by itself: it has a quotation, money or a plan of its own, is closed, is in another joint
+ * quotation, or is not this account's to change (`may`). A row with none of that is the one its company goes on. Parts
+ * somebody typed go along as the % they were, of those who go (the baht were the old quotation's), and make 100.
+ */
+export function jointCycle(s: SalesState, g: JointGroup, year: string, o: { canon?: (gid: number) => number; may?: (d: Deal) => boolean } = {}): JointCycle {
+  return withActIndex(s, () => {
+    const mine = new Set(g.members.map((x) => x.deal)), used = new Set<Deal>();
+    const rows = Object.values(s.deals).filter((d) => d.year === year && !mine.has(d) && jointRole(s, d) !== 'header');
+    const go: (CycleCo & { w: number })[] = [], out: Deal[] = [], own: Deal[] = [], parts = jointParts(s, g), gone = memberShares(s, g);
+    g.members.forEach(({ deal: from }, i) => {
+      if (gone[i].out) return void out.push(from);
+      const id = cycleIdOf(from.id, year), k = jobCoKey(from, o.canon), svc = jobServices(s, from);
+      const there = rows.filter((d) => !used.has(d) && (d.id === id || (!!k && jobCoKey(d, o.canon) === k && maySame(svc, jobServices(s, d)))));
+      const row = there.find((d) => rowFate(s, d, '', o.may) === 'reuse') || null;
+      if (!row && there.length) return void own.push(from);
+      if (row) used.add(row);
+      go.push({ from, row, pct: null, w: parts[i] });
+    });
+    if (g.members.some((x) => x.m.share != null || x.m.pct != null)) {
+      const sum = go.reduce((a, x) => a + x.w, 0);
+      go.forEach((x) => (x.pct = sum ? Math.round((x.w / sum) * 1e4) / 100 : null));
+      const most = go.reduce<CycleCo | null>((m, x) => (!m || (x.pct || 0) > (m.pct || 0) ? x : m), null);
+      // (what the rounding leaves over goes to the largest)
+      if (sum && most) most.pct = Math.round((most.pct! + 100 - go.reduce((a, x) => a + x.pct!, 0)) * 100) / 100;
+    }
+    return { go: go.map(({ w: _w, ...x }) => x), out, own };
+  });
 }
 
 /** The line a member's panel opens with: "อยู่ในใบเสนอราคาร่วม QT-… (มจพ) | ร่วมกับอีก 3 บริษัท | ส่วนแบ่ง 321,000 (25%)". */

@@ -16,6 +16,8 @@ const MOST = 4;
 const OPENS = /^[([{“‘"']+$/, NO_WORD = /^[^\p{L}\p{N}\s]+$/u;
 /** (a word written as its first letters, "ธ.ค.", "(พ.ร.บ.": so far, and the next of them) */
 const DOTTED = /^[([{“‘"']*(?:[ก-ฮ]{1,2}\.)+$/, LETTERS = /^[ก-ฮ]{1,2}$/;
+/** (letters that are not said, "ท์", "กส์": the end of the word before them, never a word) */
+const SILENT = /^[ก-ฮ]{1,2}์/;
 
 /** The text in pieces a line may end between, spaces as pieces of their own; joined they are the text. Null: leave it to
  *  the browser (no Thai in it, or a browser that cannot tell words apart). */
@@ -49,7 +51,7 @@ export function thaiWords(text: string): string[] | null {
   for (const [i, w] of found.entries()) {
     const last = out[out.length - 1];
     const initials = DOTTED.test(last) && LETTERS.test(w) && !!found[i + 1]?.startsWith('.');
-    const joins = !!last?.trim() && !!w.trim() && (open || initials || (NO_WORD.test(w) && !OPENS.test(w)) || (!THAI.test(last) && !THAI.test(w)));
+    const joins = !!last?.trim() && !!w.trim() && (open || initials || SILENT.test(w) || (NO_WORD.test(w) && !OPENS.test(w)) || (!THAI.test(last) && !THAI.test(w)));
     if (joins) out[out.length - 1] = last + w;
     else out.push(w);
     open = OPENS.test(w);

@@ -272,6 +272,18 @@ describe('finished jobs to ask again', () => {
     expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '3 ราย Forecast 34', rows: 'jan1 jan2 again' });
     expect(seen(row(h, 'again'))).toContain('AGAIN — ต่องาน | ได้งานปี 2569');
   });
+  it('a joint quotation closed and kept is one row, its payer’s, with its companies counted and its amount once', () => {
+    const shut: Partial<Deal> = { jobStatus: 'closed', closedDate: '2026-12-01' };
+    const s = () => tracker({ h: { kept: '2027-01-05', steps: YES, p: { forecast: 900 } }, m1: { p: { ...shut, resp: 'มาลี' }, steps: YES }, m2: { p: shut, steps: YES }, m3: { p: shut, steps: YES } }, { h: ['m1', 'm2', 'm3'] });
+    const h = page(s());
+    expect(tabs(h)[1]).toMatch(/^Waiting/);
+    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '3 ราย ยอดงานเดิม 900', rows: 'h' });
+    expect(seen(row(h, 'h'))).toContain('H ร่วม 3 บริษัท — ต่องาน | ได้งานปี 2569');
+    // (found by whoever looks after one of them: that company's part, of how many)
+    const one = page(s(), { slF: { resp: { v: ['มาลี'] } } });
+    expect(list(one).beside).toBe('1 ราย ยอดงานเดิม 300');
+    expect(seen(row(one, 'h'))).toContain('H ร่วม 1 จาก 3 บริษัท');
+  });
   it('are told apart by a switch, there only while there are any', () => {
     const seg = (h: string) => [...(/<div class="seg"[\s\S]*?<\/div>/.exec(h)?.[0] || '').matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(([, a, t]) => (a.includes('aria-pressed="true"') ? '*' : '') + words(t));
     expect(seg(page(tracker(SOME)))).toEqual([]);
