@@ -140,6 +140,6 @@ export function dueOpts(rows: OwedRow[], picked: string, be: string): SelOpt[] {
   return [
     opt('', `ทั้งปี ${be}`, K.owed, K.jobs),
     ...ms.sort((a, b) => byMonth(a.m, b.m)).map((x) => opt(x.m, dueWord(x.m), x.amt, x.jobs)),
-    ...(dated ? [] : [{ v: 'none', label: 'ยังไม่มีเดือนให้เลือก', sub: 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', disabled: true }]),
+    ...(dated ? [] : [{ v: 'none', label: 'ยังไม่มีเดือนที่มียอดค้างรับ', sub: 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', disabled: true }]),
   ];
 }

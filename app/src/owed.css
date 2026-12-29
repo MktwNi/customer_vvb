@@ -6,10 +6,12 @@
 .ow .cf-h>div:first-child{flex:1 1 340px}
 .ow .cf-t{width:fit-content}
 .ow .cf-h .ow-none{margin-top:6px}
-/* what is still to come in the other years: a line breaks between its phrases, a figure stays with its words */
+/* what is still to come in the other years: a line breaks between its phrases (ow-w), a figure stays with its words */
 .ow-oth{margin-bottom:0;line-height:1.7}
 .ow-oth .lnk{font-size:inherit}
 .ow-w{white-space:nowrap}
+/* the bar of the title: as dark as its words, as the titles beside it write theirs, and midway between them in its letters */
+.ow .cf-t .bits>span>i{left:5.5px;color:inherit}
 .ow .csx-more{margin-top:14px}
 /* เดือนที่ครบกำหนด with a month picked: the look of a filter in use (filters.css .fchip.on) */
 .sel-btn.ow-pick.on{background-color:var(--tint);border-color:var(--tint-line)}
@@ -20,8 +22,8 @@
 .ow .cf-nm-b,.ow .cf-nm-s{white-space:normal;overflow:visible;overflow-wrap:anywhere}
 /* (10px wider than the card's text on each side: the names stand under the title, a row's tint reaches past them) */
 .cf-list.ow-list{width:calc(100% + 20px);margin-left:-10px}
-/* (o-owed has room for "ค้างทั้งหมด 1,234,567" on one line) */
-.ow-list col.o-amt{width:120px}.ow-list col.o-got{width:152px}.ow-list col.o-owed{width:152px}.ow-list col.o-due{width:178px}.ow-list col.o-st{width:164px}
+/* (room for the small print on one line: "Forecast 9,999,999.99", "ค้างทั้งหมด 9,999,999.99") */
+.ow-list col.o-amt{width:148px}.ow-list col.o-got{width:152px}.ow-list col.o-owed{width:158px}.ow-list col.o-due{width:178px}.ow-list col.o-st{width:164px}
 .cf-list.ow-list .o-due{padding-left:34px}
 .ow-list .r{font-variant-numeric:tabular-nums}
 .ow-list .r .cf-cell{align-items:flex-end}
@@ -37,6 +39,7 @@
 .cf-list.ow-list tfoot>tr>*{height:52px;padding-top:7px;padding-bottom:7px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .cf-list.ow-list tfoot th{color:var(--ink-2)}
 @media (max-width:1240px){
-  .ow-list col.o-amt{width:116px}.ow-list col.o-got{width:136px}.ow-list col.o-owed{width:120px}.ow-list col.o-due{width:150px}.ow-list col.o-st{width:146px}
+  /* (less of it: "Forecast 1,000,000", "ค้างทั้งหมด 1,000,000") */
+  .ow-list col.o-amt{width:130px}.ow-list col.o-got{width:132px}.ow-list col.o-owed{width:138px}.ow-list col.o-due{width:150px}.ow-list col.o-st{width:146px}
   .cf-list.ow-list .o-due{padding-left:24px}
 }

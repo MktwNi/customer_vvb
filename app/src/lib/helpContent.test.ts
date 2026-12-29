@@ -74,12 +74,13 @@ describe('help search', () => {
   it('says that the table of who still owes is of the year picked, and where the money of the other years is', () => {
     // "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570" (owner, 29 Dec 2569)
     const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, faq = HELP_FAQ.find((f) => f.id === 'who-owes')!.a;
-    expect(steps.some((x) => x.startsWith('ตาราง “ค้างรับรายลูกค้า” เปลี่ยนตามปีที่เลือก'))).toBe(true);
-    const news = WHATS_NEW.flatMap((r) => r.items).filter((i) => /ค้างรับ/.test(i.title || '')).map((i) => i.text).join(' ');
-    for (const said of [steps.join(' '), faq, news]) {
-      expect(said).toMatch(/ปีอื่นที่ยังค้างรับ/);
-      expect(said).not.toMatch(/รวมทุกปี|“ทุกเดือน”/);
-    }
+    // (and why a job of another year is in it)
+    expect(steps.find((x) => x.startsWith('ตาราง “ค้างรับรายลูกค้า” เปลี่ยนตามปีที่เลือก'))).toContain('งานของปีอื่นที่มีงวดในปีนั้นมีคำว่า “งานปี 2569” ใต้ชื่อลูกค้า');
+    const news = (title: string) => WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === title)!.text, table = news('ตารางค้างรับรายลูกค้า');
+    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/ปีอื่นที่ยังค้างรับ/);
+    for (const said of [steps.join(' '), faq, table, news('เลือกเดือนในตารางค้างรับ')]) expect(said).not.toMatch(/รวมทุกปี|“ทุกเดือน”/);
+    // the day it shows is the last one money came in, not each of them
+    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/รับล่าสุด/);
     for (const q of ['ปีอื่นที่ยังค้างรับ', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 

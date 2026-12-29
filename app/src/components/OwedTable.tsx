@@ -1,7 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
 import { useApp } from '../state';
 import { fmtN } from '../lib/format';
-import { beOf, fmtMoney, jobServices, type CashLine, type SalesState } from '../lib/sales';
+import { fmtMoney, jobServices, type CashLine, type SalesState } from '../lib/sales';
 import { dayTh, instText, payerName } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
 import { UNSET, dueIn, dueOpts, dueWord, inYear, otherYears, owedSum, type OwedRow } from '../lib/owed';
@@ -74,8 +74,9 @@ export function OwedTable({ S, rows: every, year, onYear, today }: { S: SalesSta
   const toYear = (y: string) => (onYear(y), focus('.cf-t'));
   const rows = dueIn(mine, month), K = owedSum(rows), shown = all ? rows : rows.slice(0, SHOW);
   const open = (r: OwedRow) => set({ deal: r.deal.id });
-  // the grey line: the quotation and หมวด, then what sets the job apart from the ones being worked on this year
-  const sub = (r: OwedRow) => [...subOf(S, r.deal, r.lines[0]), r.deal.jobStatus === 'closed' ? 'ปิดงานแล้ว' : '', r.deal.year === beOf(today) ? '' : `งานปี ${r.deal.year}`].filter(Boolean);
+  // the grey line: the quotation and หมวด, then what sets the job apart: closed, or of another year than the one on show (as
+  // the Sales Tracker marks them in its เงินเข้าตามปี)
+  const sub = (r: OwedRow) => [...subOf(S, r.deal, r.lines[0]), r.deal.jobStatus === 'closed' ? 'ปิดงานแล้ว' : '', r.deal.year === year ? '' : `งานปี ${r.deal.year}`].filter(Boolean);
   const name = (r: OwedRow) => (
     <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={(ev) => (ev.stopPropagation(), open(r))} title={`${tipOf(S, r.deal, r.lines[0])} | เปิดรายละเอียด`}><Th>{payerName(r.lines[0], shortName)}</Th></button>
   );
@@ -84,7 +85,7 @@ export function OwedTable({ S, rows: every, year, onYear, today }: { S: SalesSta
     <section ref={card} className="cf-card ow" aria-labelledby="ow-t">
       <div className="cf-h">
         <div>
-          <h3 className="cf-t" id="ow-t" tabIndex={-1}>ค้างรับรายลูกค้า | {month === UNSET ? `งานปี ${year} ที่ยังไม่กำหนดวันรับ` : month ? dueWord(month) : `ปี ${year}`}</h3>
+          <h3 className="cf-t" id="ow-t" tabIndex={-1}><Bits>ค้างรับรายลูกค้า{month === UNSET ? `งานปี ${year} ที่ยังไม่กำหนดวันรับ` : month ? dueWord(month) : `ปี ${year}`}</Bits></h3>
           {rows.length > 0 && (
             <span className="cf-s">
               <Bits>
@@ -94,20 +95,20 @@ export function OwedTable({ S, rows: every, year, onYear, today }: { S: SalesSta
               </Bits>
             </span>
           )}
-          {!mine.length && <p className="ow-none">{every.length ? `ปี ${year} ไม่มียอดค้างรับ` : 'ไม่มียอดค้างรับ'}</p>}
+          {!mine.length && <p className="ow-none">{`ปี ${year} ${every.length ? '' : 'และปีอื่น'}ไม่มียอดค้างรับ`}</p>}
           {other.years.length > 0 && <OtherYears of={other} onYear={toYear} />}
         </div>
         {mine.length > 0 && <Select variant="tool" className={'ow-pick' + (month ? ' on' : '')} prefix="เดือนที่ครบกำหนด" label="เดือนที่ครบกำหนด" value={month} options={dueOpts(mine, month, year)} onChange={pickMonth} search={false} width={300} align="end" />}
       </div>
       {!mine.length ? null : !rows.length ? (
-        <p className="ow-none"><Bits>{month === UNSET ? `งานปี ${year} มีวันครบกำหนดครบทุกงวดแล้ว` : `ไม่มียอดค้างรับที่ครบกำหนดใน ${dueWord(month)}`}<button type="button" className="lnk" onClick={wholeYear}>ดูทั้งปี {year}</button></Bits></p>
+        <p className="ow-none"><Bits>{month === UNSET ? `ไม่มียอดค้างรับของงานปี ${year} ที่ยังไม่กำหนดวันรับ` : `ไม่มียอดค้างรับที่ครบกำหนดใน ${dueWord(month)}`}<button type="button" className="lnk" onClick={wholeYear}>ดูทั้งปี {year}</button></Bits></p>
       ) : narrow ? (
         <div className="mc-phl">
           {shown.map((r) => (
             <div key={r.deal.id} className="mc-mi">
-              <div className="cf-mi-1">{name(r)}<span className="cf-amt">{m0(r.owed)}</span></div>
+              <div className="cf-mi-1">{name(r)}<span className="cf-amt"><span className="sr-only">ค้างรับ </span>{m0(r.owed)}</span></div>
               <div className="cf-mi-2">{svc(r)}<Bits>{sub(r)}</Bits></div>
-              <div className="cf-mi-2"><Bits>{`รับแล้ว ${m0(r.got)} จาก ${m0(r.total)}`}{gotDay(r)}</Bits></div>
+              <div className="cf-mi-2"><Bits>{`รับแล้ว\u00a0${m0(r.got)} จาก\u00a0${m0(r.total)}`}{gotDay(r)}</Bits></div>
               {[allWord(r), fcWord(r), offWord(r)].filter(Boolean).map((x) => <div key={x} className="cf-mi-2"><span>{x}</span></div>)}
               {r.lines.map((l) => (
                 <div key={l.id} className="cf-mi-2">
@@ -161,7 +162,7 @@ export function OwedTable({ S, rows: every, year, onYear, today }: { S: SalesSta
       {/* (what is counted: a job still without its YES owes nothing yet, the first thing looked for when one is missing; and how
            much of it closed jobs owe, which ค้างรับ of the open jobs in the line under the cards leaves out) */}
       <div className="cf-foot">
-        <Bits>{`นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว${K.closed > 0 ? ` ${m0(K.closed)}\u00a0บาท` : ''}`}{'ยอดตามเอกสาร รวม VAT'}{rows.length > 0 && !narrow && 'กดแถวเพื่อเปิดงาน'}</Bits>
+        <Bits><span>นับเฉพาะงานที่ได้งานแล้ว (YES) <span className="ow-w">{'รวมงานที่ปิดแล้ว' + (K.closed > 0 ? ` ${m0(K.closed)} บาท` : '')}</span></span>{'ยอดตามเอกสาร รวม VAT'}{rows.length > 0 && !narrow && 'กดแถวเพื่อเปิดงาน'}</Bits>
       </div>
     </section>
   );

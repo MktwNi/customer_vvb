@@ -144,6 +144,21 @@ describe('the money of one year (owner, 29 Dec 2569, ปี 2572 picked above an
     const rows = rowsOf(s()), years = ['2568', '2569', '2570', '2571', '2572'].map((y) => inYear(rows, y));
     expect(years.flatMap((y) => y.flatMap((r) => r.lines.map((l) => l.id))).sort()).toEqual(rows.flatMap((r) => r.lines.map((l) => l.id)).sort());
     for (const k of ['owed', 'late', 'undated'] as const) expect(years.reduce((a, y) => a + owedSum(y)[k], 0), k).toBe(owedSum(rows)[k]);
+    // added up by hand, and from Cashflow's own lines
+    const S = s();
+    expect(owedSum(rows).owed).toBe(20000 + 30000 + 5000 + 7000 + 900 + 40);
+    expect(cashLines(S, all(S), T).filter((l) => l.kind === 'owed').reduce((a, l) => a + l.amt, 0)).toBe(62940);
+  });
+  it('a year ends on 31 December: the day after is the next one’s; what is due today is not late yet', () => {
+    const rows = rowsOf(tracker({ a: { p: { forecast: 0.06 }, pays: { PAY1: P(0.01, T), PAY2: P(0.02, '2026-12-31'), PAY3: P(0.03, '2027-01-01') } } }));
+    expect(cut(inYear(rows, '2569'))).toEqual([['a', [0.01, 0.02], 0.03, 0.06]]);
+    expect(cut(inYear(rows, '2570'))).toEqual([['a', [0.03], 0.03, 0.06]]);
+    expect(otherYears(rows, '2570')).toEqual({ years: [{ year: '2569', amt: 0.03 }], late: 0, undated: 0 });
+  });
+  it('due on the same day of it, the one that owes the most in that year comes first, not the one that owes the most in all', () => {
+    const rows = rowsOf(tracker({ all: { p: { forecast: 900 }, pays: { PAY1: P(800, '2026-12-30'), PAY2: P(100, '2027-02-01') } }, year: { p: { forecast: 500 }, pays: { PAY1: P(100, '2026-12-30'), PAY2: P(400, '2027-02-01') } } }));
+    expect(rows.map((r) => r.deal.id)).toEqual(['all', 'year']);
+    expect(cut(inYear(rows, '2570'))).toEqual([['year', [400], 400, 500], ['all', [100], 100, 900]]);
   });
   it('is what two cards of the year hold, to the satang: ค้างรับในปีนี้, and of ยังไม่กำหนดวันรับ what is still to come', () => {
     const S = tracker({
@@ -159,6 +174,7 @@ describe('the money of one year (owner, 29 Dec 2569, ปี 2572 picked above an
       expect([sat(K.owed - K.undated), K.late, K.undated], y).toEqual([sat(card.owed), sat(card.late), sat(card.undated - cashRecon(lines, y).gotUndated)]);
     }
     expect(owedSum(inYear(rowsOf(S), '2569'))).toMatchObject({ jobs: 3, owed: 34667.32, late: 8000.4, undated: 26666.92 });
+    expect([cashRecon(lines, '2569').gotUndated, sat(cashKpis(cashYear(lines, '2569'), '2569', T).undated)]).toEqual([9000, 35666.92]);
   });
   it('its months are the ones to choose from, after the whole of it', () => {
     expect(dueMonths(inYear(rowsOf(s()), '2569'))).toEqual([{ m: '2026-12', amt: 20000, jobs: 1 }, { m: UNSET, amt: 7000, jobs: 1 }]);
@@ -258,7 +274,8 @@ describe('the money of one month (owner, 29 Dec 2569: "เดี่ยวต้�
     expect(offer(tracker({ d: HALF }), '2570', UNSET).map((o) => [o.v, o.sub])).toEqual([['', '1 งาน'], ['2027-01', '1 งาน'], [UNSET, 'ไม่มียอดค้างรับ']]);
   });
   it('with no due date in the year it says when the months will come, also while a month paid since is still picked', () => {
-    const hint = ['ยังไม่มีเดือนให้เลือก', 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', true];
+    // (words that hold beside the month still picked, which stands in the same list)
+    const hint = ['ยังไม่มีเดือนที่มียอดค้างรับ', 'เดือนขึ้นที่นี่เมื่อใส่วันครบกำหนดแล้ว', true];
     const at = (m: string) => offer(tracker({ c: { p: { forecast: 7000 } } }), '2569', m).map((o) => [o.label, o.sub, !!o.disabled]);
     expect(at('')).toEqual([['ทั้งปี 2569', '1 งาน', false], ['ยังไม่กำหนดวันรับ', '1 งาน', false], hint]);
     expect(at('2026-12')).toEqual([['ทั้งปี 2569', '1 งาน', false], ['ธันวาคม 2569', 'ไม่มียอดค้างรับ', false], ['ยังไม่กำหนดวันรับ', '1 งาน', false], hint]);
