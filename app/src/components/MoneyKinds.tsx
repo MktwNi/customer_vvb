@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FocusEvent, type KeyboardEvent, type PointerEvent } from 'react';
 import { Q_TH } from '../lib/cashUi';
 import { fmtN } from '../lib/format';
 import { KINDS, KIND_HOLDS, type InSum, type JobKind, type KindSum, type MoneyYear } from '../lib/money';
@@ -10,23 +10,39 @@ const pct = (x: number) => `${+(x * 100).toFixed(3)}%`;
 type Way = (k: JobKind) => { word: string; go: () => void } | null;
 
 /**
+ * Which of a few things has its tip open (`at`; `on(i)`: for the i-th of them, all inside `box`): the one a mouse is over, else the
+ * one the keyboard stands on or a tap opened (`held`), which a mouse passing by leaves open. Escape closes it, as do a second tap
+ * and a press anywhere else.
+ */
+function useTips<E extends HTMLElement>() {
+  type Of = number | null;
+  const box = useRef<E>(null), [{ over, held }, set] = useState<{ over: Of; held: Of }>({ over: null, held: null });
+  const hold = (i: Of) => set((s) => ({ ...s, held: i })), mouse = (i: Of) => (ev: PointerEvent) => ev.pointerType === 'mouse' && set((s) => ({ ...s, over: i }));
+  useEffect(() => {
+    if (held == null) return;
+    const off = (ev: Event) => !box.current?.contains(ev.target as Node) && hold(null);
+    document.addEventListener('pointerdown', off, true);
+    return () => document.removeEventListener('pointerdown', off, true);
+  }, [held == null]);
+  const on = (i: number) => ({
+    onPointerEnter: mouse(i), onPointerLeave: mouse(null),
+    // (a click of the mouse is no more than pointing)
+    onClick: () => set((s) => (s.over == null ? { ...s, held: s.held === i ? null : i } : s)),
+    onFocus: (ev: FocusEvent) => ev.target.matches(':focus-visible') && hold(i), onBlur: () => hold(null),
+    onKeyDown: (ev: KeyboardEvent) => ev.key === 'Escape' && set({ over: null, held: null }),
+  });
+  return { box, at: over ?? held, on };
+}
+
+/**
  * The quarters, and in each a column for every kind side by side, to compare them by (owner, 29 Dec 2569, of a line a kind: "กราฟมันดูยาก
  * ไม่เข้าใจอ่ะครับ ผมว่าใช้แบบเดิมก็ดีน่ะครับที่เปรียบเทียบบริการให้เห็น"): what came in, and on it, paler, what is only planned. Each column has its
  * sum over it, in few figures; pointing at a quarter, a tap or the keyboard shows all of it, and it is said in words.
  */
 function KindBars({ Y }: { Y: MoneyYear }) {
   const { be, kinds: K, total: T } = Y;
-  const [at, setAt] = useState<number | null>(null);
-  const box = useRef<HTMLDivElement>(null);
+  const { box, at, on } = useTips<HTMLDivElement>();
   const top = Math.max(...KINDS.flatMap(({ k }) => K[k].quarters.map((q) => q.got + q.owed)));
-  // (a tap leaves a quarter open: the next one anywhere else closes it)
-  useEffect(() => {
-    if (at == null) return;
-    const off = (ev: Event) => !box.current?.contains(ev.target as Node) && setAt(null);
-    document.addEventListener('pointerdown', off, true);
-    return () => document.removeEventListener('pointerdown', off, true);
-  }, [at == null]);
-  const mouse = (i: number | null) => (ev: PointerEvent) => ev.pointerType === 'mouse' && setAt(i);
   return (
     <div className="mo-ch" ref={box}>
       {Q_TH.map((months, i) => {
@@ -35,7 +51,7 @@ function KindBars({ Y }: { Y: MoneyYear }) {
         return (
           <div
             key={months} className={'mo-q' + (at === i ? ' on' : '')} role="img" tabIndex={0} aria-label={`ไตรมาส ${i + 1} ${months} ${be}: ${said || 'ไม่มีเงินเข้า'}`}
-            onPointerEnter={mouse(i)} onPointerLeave={mouse(null)} onClick={() => setAt(i)} onFocus={() => setAt(i)} onBlur={() => setAt(null)} onKeyDown={(ev: KeyboardEvent) => ev.key === 'Escape' && setAt(null)}
+            {...on(i)}
           >
             <div className="mo-cols" aria-hidden="true">
               {of.map(({ k, q }) => (
@@ -121,15 +137,15 @@ export function KindTable({ Y, way }: { Y: MoneyYear; way: Way }) {
 
 /** The money of the year by quarter and by kind of job: the columns, or the figures of them in a table. A year with nothing in yet has only a plan, and is called so. */
 export function MoneyKinds({ Y, way }: { Y: MoneyYear; way: Way }) {
-  const [table, setTable] = useState(false), [help, setHelp] = useState(false);
+  const [table, setTable] = useState(false), { box, at, on } = useTips<HTMLSpanElement>(), help = at != null;
   const { total: T } = Y, plan = T.late + T.wait > 0;
   return (
     <section className="mo-card" aria-labelledby="mo-k-t">
       <div className="mo-h">
         <div className="mn-k-h">
           <h2 id="mo-k-t">{T.got > 0 || !plan ? 'เงินเข้ารายไตรมาส' : 'แผนรับเงินรายไตรมาส'}</h2>
-          <span className="mn-help" onMouseLeave={() => setHelp(false)}>
-            <button type="button" className="mn-help-b" aria-label="แต่ละประเภทรวมอะไรบ้าง" aria-expanded={help} aria-controls="mn-help-t" onClick={() => setHelp(!help)}>?</button>
+          <span className="mn-help" ref={box} {...on(0)}>
+            <button type="button" className="mn-help-b" aria-label="แต่ละประเภทรวมอะไรบ้าง" aria-expanded={help} aria-controls={help ? 'mn-help-t' : undefined}>?</button>
             <span id="mn-help-t" role="tooltip" className={'mn-help-t' + (help ? ' on' : '')}>
               {KINDS.map(({ k, name }) => <span key={k}><b>{name}</b> {KIND_HOLDS[k]}</span>)}
             </span>
