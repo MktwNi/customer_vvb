@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { CUST_STS, markOf, markRec, STATUS_KEY, ST_APART, ST_DESC, ST_PICKS, ST_WORD, WHY_MAX, type StMark } from './custStatus';
-import { callDue, countedFc, custResult, custStatus, emptySales, filterDeals, moneySum, newDeal, normSalesFilter, overdueDays, salesStats, statusSums, statusWord, trackerStatus, waitDays, waitOf, type Deal, type DealAct, type DealDoc, type SalesFilterIn, type SalesState } from './sales';
+import { callDue, countedFc, custResult, custStatus, emptySales, filterDeals, moneySum, newDeal, normSalesFilter, overdueDays, salesStats, statusSums, statusWord, trackerStatus, waitOf, type Deal, type DealAct, type DealDoc, type SalesFilterIn, type SalesState } from './sales';
 import { liveCount, monthCounts, tableFilter, trackerFields } from './salesUi';
 import { closedTabRows, workCardRows } from './workUi';
 
@@ -235,20 +235,6 @@ describe('Forecast รวม: the first four, open or closed', () => {
     expect([st.forecast, st.actual, st.achieved, st.total, st.yes, st.no]).toEqual([1001111, 6, 0, 8, 2, 1]);
     expect([st.byResp['หมิว'].forecast, st.byResp['เอก'].forecast, st.byResp['หมิว'].actual, st.bySource.Event.forecast]).toEqual([10 + 1000, 1 + 100 + 1000000, 6, 1001111]);
     expect([st.bySource.Event.n, st.byResp['หมิว'].n]).toEqual([8, 4]);
-  });
-});
-
-describe('waitDays: whose day is still to come, or has come', () => {
-  it('open jobs of every year, a joint quotation once, the earliest first', () => {
-    const S = state([deal('a'), deal('b', { year: '2568' }), deal('c'), deal('d'), deal('e', { jobStatus: 'closed' }), deal('h'), deal('m1'), deal('m2')], {
-      ['a/' + STATUS_KEY]: mark('wait', '2027-01-04', 'รองบ'), ['b/' + STATUS_KEY]: mark('wait', '2026-12-20'), ['c/' + STATUS_KEY]: mark('wait'),
-      // called since: answered
-      ['d/' + STATUS_KEY]: mark('wait', '2026-12-20'), 'd/CONTACT': { d: '2026-12-21', n: '' },
-      ['e/' + STATUS_KEY]: mark('wait', '2027-01-04'), ['h/' + STATUS_KEY]: mark('wait', T),
-    });
-    S.jqt = { h: { title: 'ร่วม', at: '2026-12-20T03:00:00.000Z', by: 'me' } };
-    S.jqm = { 'h/m1': { share: null, pct: null, at: '1', by: 'me' }, 'h/m2': { share: null, pct: null, at: '2', by: 'me' } };
-    expect(waitDays(S, T).map((x) => [x.d.id, x.day, x.why, x.due])).toEqual([['b', '2026-12-20', '', true], ['h', T, '', true], ['a', '2027-01-04', 'รองบ', false]]);
   });
 });
 

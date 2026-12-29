@@ -205,6 +205,9 @@ describe('the names under it', () => {
     expect(list(h)).toMatchObject({ title: 'ยังไม่ใส่วัน', beside: '1 ราย ใส่วันแล้ว ถึงวันระบบจะเตือนให้ Forecast 5' });
     expect(seen(r.replace(/^[^>]*>/, ''))).toBe('ใส่วัน NONE — ขอเวลาคุยกับโรงงานก่อน ยังไม่ระบุ สมชาย 5');
     expect(r).toMatch(/title="โน้ตล่าสุด[^"]*ขอเวลาคุยกับโรงงานก่อน"/);
+    // (a button's own words are not read out where it has a label: the note is in it)
+    expect(buttons(r).pop()).toBe('โน้ตล่าสุด ขอเวลาคุยกับโรงงานก่อน ของ NONE เปลี่ยนวันติดต่อหรือเรื่องที่รอ');
+    expect(buttons(row(page(tracker({ bare: { day: '' } })), 'bare')).pop()).toBe('ยังไม่ได้ใส่ว่ารออะไรอยู่ ของ BARE เปลี่ยนวันติดต่อหรือเรื่องที่รอ');
   });
   it('what is pressed in a row is said in words, with no sign beside them, and needs no name over its column', () => {
     const h = page(tracker(SOME));
@@ -221,6 +224,24 @@ describe('the names under it', () => {
     expect(tabs(h)[1]).toBe('Waiting 2');
     expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '2 ราย Forecast 700', rows: 'h' });
     expect(seen(row(h, 'h'))).toContain('H ร่วม 2 บริษัท');
+  });
+  it('one found by some of its companies says of how many: its day is for all of them', () => {
+    const s = () => tracker({ h: { day: '2027-01-04' }, m1: { p: { resp: 'มาลี' } }, m2: {}, m3: {}, out: { p: { resp: 'มาลี' }, steps: { 'CLOSED DEAL': ['2026-12-01', 'NO'] } } }, { h: ['m1', 'm2', 'm3', 'out'] });
+    const slF = { resp: { v: ['มาลี'] } }, name = (h: string) => seen(/<span role="cell" class="wt-nm">([\s\S]*?)<\/span>\s*<span role="cell"/.exec(row(h, 'h'))?.[1] || '');
+    expect(name(page(s(), { slF }))).toBe('H ร่วม 1 จาก 3 บริษัท');
+    expect(name(page(s()))).toBe('H ร่วม 3 บริษัท');
+    at.phone = true;
+    expect(seen(page(s(), { slF }).split('class="wt-ul"')[1])).toContain('H ร่วม 1 จาก 3 บริษัท');
+  });
+  it('one whose companies all withdrew is still its payer to contact: counted one, with no “0 บริษัท”', () => {
+    const NO: Job['steps'] = { 'CLOSED DEAL': ['2026-12-01', 'NO'] };
+    const s = () => tracker({ h: { day: TODAY }, m1: { steps: NO }, m2: { steps: NO }, late: SOME.late }, { h: ['m1', 'm2'] });
+    const h = page(s());
+    expect(tabs(h)[1]).toBe('Waiting 2 2');
+    expect(list(h).beside).toMatch(/^2 ราย วันนี้ 1 \| เลยวันมาแล้ว 1 /);
+    expect(seen(row(h, 'h'))).toContain('H ใบเสนอราคาร่วม');
+    at.phone = true;
+    expect([h, page(s())].map((x) => / 0 บริษัท/.test(words(x)))).toEqual([false, false]);
   });
   it('hundreds of names: those in sight are drawn, all are counted', () => {
     const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => ['c' + i, { day: `2027-01-${String((i % 28) + 1).padStart(2, '0')}` }]));
@@ -322,9 +343,10 @@ describe('several at once', () => {
     expect(boxes(list(s, 'due', [...READS, 'edit.deal'], ['edit.deal']))).toEqual(['เลือก LATE off', 'เลือก NOW']);
   });
   it('the bar over them: how many, all or none, the day, and saving once both are chosen', () => {
-    const bar = (n: number, every = false) => renderToStaticMarkup(<ManyBar n={n} every={every} onAll={() => {}} onNone={() => {}} onSave={() => {}} onEnd={() => {}} today={TODAY} />).replace(/<!-- -->/g, '');
+    const bar = (n: number, every = false, onAll: (() => void) | undefined = () => {}) => renderToStaticMarkup(<ManyBar n={n} every={every} onAll={onAll} onSave={() => {}} onEnd={() => {}} today={TODAY} />).replace(/<!-- -->/g, '');
     expect(words(bar(0))).toBe('กดแถวเพื่อเลือกลูกค้า เลือกทั้งหมด ติดต่อใหม่ อีก 1 เดือน อีก 3 เดือน ต้นปีหน้า เลือกวันที่ ยกเลิก บันทึก');
-    expect(words(bar(12))).toContain('เลือกแล้ว 12 ราย เลือกทั้งหมด | ไม่เลือกเลย ติดต่อใหม่');
+    // (one button for both: it stays where the keyboard is)
+    expect(words(bar(12))).toContain('เลือกแล้ว 12 ราย เลือกทั้งหมด ติดต่อใหม่');
     expect(words(bar(600, true))).toContain('เลือกแล้ว 600 ราย ไม่เลือกเลย ติดต่อใหม่');
     expect(bar(12)).toMatch(/<button type="submit"[^>]*disabled=""[^>]*>บันทึก/);
   });

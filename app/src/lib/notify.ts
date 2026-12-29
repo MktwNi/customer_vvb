@@ -15,7 +15,7 @@
  *   update): quotations waiting for this checker, this person's own quotations sent back (or checked in the
  *   last 7 days), instalments late or due soon, and appointments due today or late.
  */
-import { DUE_SOON, QUOTE_STAGE, fmtMoney, jobServices, payDue, waitDays, type Deal, type DealDoc, type SalesState } from './sales';
+import { DUE_SOON, QUOTE_STAGE, fmtMoney, jobServices, payDue, type Deal, type DealDoc, type SalesState } from './sales';
 import { ST_WORD } from './custStatus';
 import { withSvc } from './jobs';
 import { TT } from './constants';
@@ -23,7 +23,8 @@ import { addDays, daysBetween, dmTh, localDay, pad } from './format';
 import { BUILTIN, can, resolveCaps, sameName, type CapId, type CapSet, type Grants } from './caps';
 import { isOwner, ownersOf, ownersShort } from './owners';
 import type { Task } from './types';
-import { AGAIN_WORD, recontactOf } from './recontact';
+import { AGAIN_WORD } from './recontact';
+import { rowJobs, waitDeals, waitRows } from './waitList';
 
 // ------------------------------------------------------------------ the check record
 
@@ -540,7 +541,6 @@ export const BELL_TITLE: Record<BellKind, string> = { chk: 'รอตรวจ',
 export const RECON_AHEAD = 7;
 /** Up to so many customers to contact again are all in the bell; of more, the few that have been due the longest. */
 const RECON_ALL = 6, RECON_FEW = 5;
-const byName = new Intl.Collator('th').compare;
 /** The right-hand cell: a time ("วันนี้ 09:40", "10 ต.ค.") or a status chip. */
 export interface BellRight { text: string; chip?: '' | 'info' | 'bad' | 'warn' }
 export interface BellRow {
@@ -748,36 +748,30 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
     }));
   }
 
-  // customers Waiting for a day (lib/sales waitDays) and finished jobs to be reminded of (lib/recontact.ts) whose day has
-  // come (counted) or comes within RECON_AHEAD days (shown): whoever looks after the job, or everyone's; the earliest first,
-  // and of many the first few. A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner, Dec 2569:
-  // "อยากให้ขึ้นเตือนด้วย")
+  // whom the tab Waiting lists (lib/waitList.ts: customers Waiting, and finished jobs to be reminded of) whose day has come
+  // (counted) or comes within RECON_AHEAD days (shown): of whoever looks after the job or a company of its joint quotation, or
+  // everyone's; the earliest first, and of many the first few. A row opens the job, where เปิดรอบใหม่ starts the next cycle
+  // (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   if (may('view.sales')) {
     const until = addDays(today, RECON_AHEAD);
-    // (`why`: what a Waiting one waits for; null = a finished job)
-    const all: { d: Deal; date: string; why: string | null }[] = [
-      ...Object.values(S.deals).map((d) => ({ d, date: recontactOf(S, d), why: null })),
-      ...waitDays(S, today).map((w) => ({ d: w.d, date: w.day, why: w.why })),
-    ];
-    const soon = all
-      .filter(({ d, date }) => date && date <= until && (team || isOwner(d, me)))
-      .sort((a, b) => a.date.localeCompare(b.date) || byName(a.d.client, b.d.client) || a.d.id.localeCompare(b.d.id));
+    const soon = waitRows(S, waitDeals(S, today), today).filter((r) => r.day && r.day <= until && (team || rowJobs(r).some((d) => isOwner(d, me))));
     const many = soon.length > RECON_ALL;
-    add('recon', (many ? soon.slice(0, RECON_FEW) : soon).map(({ d, date, why }) => {
-      const due = date <= today, word = why == null ? 'ถึงกำหนดวันนี้' : 'ถึงวันติดต่อ';
+    add('recon', (many ? soon.slice(0, RECON_FEW) : soon).map(({ d, day, again, idle, why }) => {
+      const due = day <= today, word = again ? 'ถึงกำหนดวันนี้' : 'ถึงวันติดต่อ';
+      // (nobody set the day of one left too long since they were contacted: it is said by that contact)
+      const when = again ? [`${AGAIN_WORD} ${dmTh(day)}`] : [ST_WORD.wait, idle ? 'ติดต่อล่าสุด ' + dmTh(addDays(today, -idle)) : 'ติดต่อใหม่ ' + dmTh(day), short(why)];
       return {
-        key: (why == null ? 'r:' : 'w:') + d.id,
+        key: (again ? 'r:' : 'w:') + d.id,
         kind: 'recon',
         title: bellName(S, d),
-        sub: [`งานปี ${d.year}`, ...(why == null ? [`${AGAIN_WORD} ${dmTh(date)}`] : [ST_WORD.wait, 'ติดต่อใหม่ ' + dmTh(date), short(why)]), team ? ownersShort(d) : ''].filter(Boolean).join(' | '),
-        right: due ? { text: date === today ? word : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
+        sub: [`งานปี ${d.year}`, ...when, team ? ownersShort(d) : ''].filter(Boolean).join(' | '),
+        right: due ? { text: idle ? `ค้าง ${idle} วัน` : day === today ? word : `เลยกำหนด ${daysBetween(day, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, day)} วัน` },
         count: due,
         go: { deal: d.id },
       } as BellRow;
     }));
     if (many) {
-      const due = soon.filter((x) => x.date <= today).length;
-      Object.assign(groups[groups.length - 1], { n: due, more: { n: (due > RECON_FEW ? due : soon.length) - RECON_FEW, day: soon[RECON_FEW].date } });
+      Object.assign(groups[groups.length - 1], { n: soon.filter((r) => r.day <= today).length, more: { n: soon.length - RECON_FEW, day: soon[RECON_FEW].day } });
     }
   }
   return { groups, count: groups.reduce((a, g) => a + g.n, 0) };

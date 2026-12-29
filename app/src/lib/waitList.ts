@@ -22,6 +22,8 @@ export interface WaitRow {
   g: JointGroup | null;
   /** the customers it stands for: itself, or the companies of the joint quotation that wait (those listed) */
   deals: Deal[];
+  /** the companies of the joint quotation that wait, listed or not: its day is for them all (0 for a job of its own) */
+  all: number;
   /** a closed job kept to be asked again */
   again: boolean;
   /** its result was YES */
@@ -62,7 +64,7 @@ export function custN(s: SalesState, deals: readonly Deal[], today: string): num
   return [...by].reduce((a, [d, n]) => a + Math.max(1, n || waiting(s, jointOf(s, d), today).length), 0);
 }
 /** The companies of a joint quotation that wait. */
-const waiting = (s: SalesState, g: JointGroup | null, today: string) => (g?.members || []).map((m) => m.deal).filter((d) => custStatus(s, d, today) === 'wait');
+const waiting = (s: SalesState, g: JointGroup | null, today: string) => (g?.members || []).map((m) => m.deal).filter((d) => d.jobStatus === 'open' && custStatus(s, d, today) === 'wait');
 /** The customers Waiting among these: the number on the tab. */
 export const waitN = (s: SalesState, deals: readonly Deal[], today: string) => custN(s, deals.filter((d) => d.jobStatus === 'open'), today);
 
@@ -76,15 +78,16 @@ export function waitFilter(s: SalesState, f: Partial<Omit<SalesFilter, 'year'>>,
   });
 }
 
-/** Whether one is to be contacted now: their day has come (a finished job's, to be asked again, too), or they were left too
- *  long since. */
-const isDue = (s: SalesState, d: Deal, today: string) => (isKept(d) ? isAgain(s, d) && recontactOf(s, d) <= today : !!callDue(s, d, today));
-/** How many of these are: as many as stand at "ถึงวันติดต่อ" in the tab. */
-export const dueN = (s: SalesState, deals: readonly Deal[], today: string) => withActIndex(s, () => deals.filter((d) => isDue(s, d, today)).length);
+/** How many of these are to be contacted now (their day has come, a finished job's to be asked again too, or they were left
+ *  too long since): as many as stand at "ถึงวันติดต่อ" in the tab. */
+export const dueN = (s: SalesState, deals: readonly Deal[], today: string) => rowsN(rowsOf(s, deals, today).filter((r) => r.day && r.day <= today));
 /** The customers to contact now, as the menu's badge and หน้าแรก count them ("ค้างติดตาม"): the table's of its year, and those
  *  of the tab Waiting, which is of every year. */
 export const toCallN = (s: SalesState, year: string, today: string) =>
-  withActIndex(s, () => Object.values(s.deals).filter((d) => (d.year === year || isKept(d) || custStatus(s, d, today) === 'wait') && isDue(s, d, today)).length);
+  withActIndex(s, () => {
+    const waits = waitDeals(s, today), apart = new Set(waits);
+    return Object.values(s.deals).filter((d) => d.year === year && !apart.has(d) && callDue(s, d, today)).length + dueN(s, waits, today);
+  });
 
 /** What the main table says of those Waiting, whom it does not list: how many its search or its lists leave, and beside
  *  "ค้างติดตาม" how many are to be contacted now (`due`). Of every year, as their tab is. null where there is nothing to say:
@@ -97,9 +100,8 @@ export function waitSign(s: SalesState, F: SalesFilter, today: string, hay?: (d:
   return n ? { n, due } : null;
 }
 
-const byName = new Intl.Collator('th').compare;
-/** The rows of these jobs by the day to contact them: the longest past first, those without a day last; one day by name. */
-export function waitRows(s: SalesState, deals: readonly Deal[], today: string): WaitRow[] {
+/** The rows of these jobs, in no order yet. */
+function rowsOf(s: SalesState, deals: readonly Deal[], today: string): WaitRow[] {
   return withActIndex(s, () => {
     const by = new Map<string, WaitRow>();
     for (const x of deals) {
@@ -108,18 +110,27 @@ export function waitRows(s: SalesState, deals: readonly Deal[], today: string): 
       if (!r) {
         const w = again ? null : waitOf(s, d, today), since = w?.met ? daysBetween(w.met, today) : 0, idle = since > OVERDUE_DAYS ? since : 0;
         r = {
-          d, g: jointRole(s, d) === 'header' ? jointOf(s, d) : null, deals: [], again, won: dealResult(s, d) === 'YES',
+          d, g: jointRole(s, d) === 'header' ? jointOf(s, d) : null, deals: [], all: 0, again, won: dealResult(s, d) === 'YES',
           day: again ? recontactOf(s, d) : idle ? addDays(w!.met!, OVERDUE_DAYS + 1) : w && !w.met ? w.day : '', used: w?.state === 'used', idle, why: w?.why || '',
         };
         by.set(d.id, r);
       }
       if (x !== d || !r.g) r.deals.push(x);
     }
-    // (found by its payer alone, a joint quotation is there whole)
-    by.forEach((r) => r.g && !r.deals.length && (r.deals = waiting(s, r.g, today)));
-    return [...by.values()].sort((a, b) => (a.day || '9').localeCompare(b.day || '9') || +!!a.idle - +!!b.idle || byName(a.d.client, b.d.client) || a.d.id.localeCompare(b.d.id));
+    by.forEach((r) => {
+      if (!r.g) return;
+      const all = waiting(s, r.g, today);
+      r.all = all.length;
+      // (found by its payer alone, a joint quotation is there whole)
+      if (!r.deals.length) r.deals = all;
+    });
+    return [...by.values()];
   });
 }
+const byName = new Intl.Collator('th').compare;
+/** They by the day to contact them: the longest past first, those without a day last; one day by name. */
+export const waitRows = (s: SalesState, deals: readonly Deal[], today: string): WaitRow[] =>
+  rowsOf(s, deals, today).sort((a, b) => (a.day || '9').localeCompare(b.day || '9') || +!!a.idle - +!!b.idle || byName(a.d.client, b.d.client) || a.d.id.localeCompare(b.d.id));
 
 /** The jobs whose money a row holds: a joint quotation's payer, then its companies. */
 export const rowJobs = (r: WaitRow): Deal[] => (r.g ? [r.d, ...r.deals] : [r.d]);

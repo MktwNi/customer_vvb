@@ -1,7 +1,7 @@
 /**
  * A day picked on หน้าแรก's calendar (tabs/Home.tsx), listed under it: the TGO round dates that fall on it, the customers
- * to contact again on it (Waiting for that day: lib/sales waitDays; or a finished job to be reminded of: lib/recontact.ts),
- * then its appointments of แผนติดต่อ by time. Pure, so the list and the calendar's dots agree.
+ * to contact again on it (as the tab Waiting has them, lib/waitList.ts: Waiting, or a finished job to be reminded of), then
+ * its appointments of แผนติดต่อ by time. Pure, so the list and the calendar's dots agree.
  */
 import { ST_WORD } from './custStatus';
 import { fmtN } from './format';

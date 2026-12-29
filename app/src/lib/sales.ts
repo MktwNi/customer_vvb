@@ -723,17 +723,6 @@ export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
  *  tab Waiting (lib/waitList.ts). */
 export const inTable = (s: SalesState, d: Deal, today: string) => d.jobStatus === 'open' && custStatus(s, d, today) !== 'wait';
 
-/** The open jobs Waiting for a day that is ahead, or has come with nobody having contacted them since (`due`): of every
- *  year (the day is often in the next one), a joint quotation once, by its payer's row; the earliest day first. */
-export function waitDays(s: SalesState, today: string): { d: Deal; day: string; why: string; due: boolean }[] {
-  const all = Object.values(s.deals).filter((d) => d.jobStatus === 'open');
-  return withActIndex(s, () => all.flatMap((d) => {
-    const w = jointRole(s, d) !== 'member' ? waitOf(s, d, today) : null;
-    return w && (w.state === 'ahead' || w.state === 'due') ? [{ d, day: w.day, why: w.why, due: w.state === 'due' }] : [];
-  }))
-    .sort((a, b) => a.day.localeCompare(b.day) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
-}
-
 /** Why a customer is to be contacted now: nobody has for more than OVERDUE_DAYS (`late`: `n` days since the last
  *  contact), or a Waiting customer's day has come (`day`: `n` days past it, 0 = today). */
 export interface CallDue { why: 'late' | 'day'; n: number }

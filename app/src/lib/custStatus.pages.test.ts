@@ -8,8 +8,9 @@ import { CUST_STS, markRec, ST_PICKS, ST_WORD, STATUS_KEY, type CustSt } from '.
 import { GccEngine } from './engine';
 import { bellItems, NOTIFY_CFG0 } from './notify';
 import { planRows } from './planList';
-import { callDue, custStatus, filterDeals, jointOf, salesStats, waitDays, type Deal } from './sales';
+import { callDue, custStatus, filterDeals, jointOf, salesStats, type Deal } from './sales';
 import { memoryStore } from './storage';
+import { waitDeals, waitRows } from './waitList';
 
 const T = '2026-12-29', YEAR = '2569';
 beforeAll(() => {
@@ -155,7 +156,7 @@ describe('the same customers on every page', () => {
     const due = [yesterday, today, far, a, b].sort();
     const companies = (id: string) => jointOf(S, S.deals[id])?.members.map((m) => m.deal.id).filter((m) => st(e, m) === 'wait') || [id];
     expect(Object.values(S.deals).filter((d) => callDue(S, d, T)?.why === 'day').map((d) => d.id).sort()).toEqual(due);
-    expect(waitDays(S, T).filter((w) => w.day <= T).flatMap((w) => companies(w.d.id)).sort()).toEqual(due);
+    expect(waitRows(S, waitDeals(S, T), T).filter((r) => r.day && r.day <= T).flatMap((r) => r.deals.map((d) => d.id)).sort()).toEqual(due);
     const bell = bellItems({ S, tasks: [], owners: {}, coName: () => '', me: '', caps: null, live: null, checks: {}, cfg: NOTIFY_CFG0, scope: 'team', today: T }).groups.find((g) => g.kind === 'recon')!;
     expect(bell.rows.filter((r) => r.count).flatMap((r) => companies(r.go.deal!)).sort()).toEqual(due);
     expect(bell.n).toBe(4);

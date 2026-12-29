@@ -122,6 +122,17 @@ describe('who is to be contacted now', () => {
     expect(dueN(s, waitDeals(s, T), T)).toBe(6);
     expect(rowsN(waitSlots(rowsOf(s), T).due.rows)).toBe(6);
   });
+  it('a joint quotation counts by its row, whomever a search finds of it: by its payer alone it is there whole', () => {
+    const due = (q: string) => dueN(s, waitFilter(s, { q }, T), T);
+    expect([due('บริษัท h'), due('บริษัท m'), due('บริษัท none')]).toEqual([2, 1, 0]);
+    // (a company closed by itself is no longer one to contact; one whose companies all withdrew is still its payer)
+    const shut = state({ h: { day: T }, m: {}, n: { p: { jobStatus: 'closed' } }, p: { day: T }, x: { steps: { 'CLOSED DEAL': ['2026-12-20', 'NO'] } } }, { h: ['m', 'n'], p: ['x'] });
+    const only = (id: string) => [shut.deals[id]];
+    expect([waitRows(shut, only('h'), T)[0].deals.map((d) => d.id), dueN(shut, only('h'), T), custN(shut, only('h'), T)]).toEqual([['m'], 1, 1]);
+    expect([waitRows(shut, only('p'), T)[0].deals, dueN(shut, only('p'), T), custN(shut, only('p'), T)]).toEqual([[], 1, 1]);
+    expect(toCallN(shut, '2569', T)).toBe(2);
+    expect(waitSign(shut, normSalesFilter({ year: '2569', quick: 'overdue' }), T)).toEqual({ n: 2, due: true });
+  });
   it('in the menu: the year of the table, and the tab Waiting, which is of every year', () => {
     expect(toCallN(s, '2569', T)).toBe(7);
     expect(toCallN(s, '2568', T)).toBe(7);

@@ -672,8 +672,7 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     put(1500, 100, () => '2026-10-01');
     expect(g().rows).toHaveLength(5);
     expect(g().rows.every((r) => r.right.text === 'เลยกำหนด 11 วัน')).toBe(true);
-    // (as many as the link shows: of those due, not those of the coming week)
-    expect(g().more).toEqual({ n: 1497, day: '2026-10-01' });
+    expect(g().more).toEqual({ n: 1501, day: '2026-10-01' });
     expect(g().n).toBe(1502);
     expect(bellItems(x).count).toBe(1502);
   });
@@ -686,6 +685,38 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     const g = bellItems(x).groups.find((y) => y.kind === 'recon')!;
     expect([g.rows.map((r) => r.count), g.n]).toEqual([[true, true, false, false, false], 2]);
     expect(g.more).toEqual({ n: 28, day: '2026-10-16' });
+  });
+  it('one contacted since its day and then left too long is due again, in the words of every other page', () => {
+    const x = kept(), s = x.S;
+    const met = (id: string, name: string, last: string, why = '') => {
+      deal(s, id, name, 'หมิว');
+      s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day: '2026-09-01', why });
+      s.steps[`${id}/CONTACT`] = { d: last, n: '' };
+    };
+    met('w1', 'บริษัท ช จำกัด', '2026-09-22', 'รองบปีหน้า'); // 20 days ago
+    met('w2', 'บริษัท ซ จำกัด', '2026-09-28'); // 14 days: not yet
+    const g = bellItems(x).groups.find((y) => y.kind === 'recon')!;
+    expect(g.rows.map((r) => r.key)).toEqual(['r:k2', 'w:w1', 'r:k1', 'r:k3']);
+    expect(g.rows[1]).toMatchObject({ sub: `งานปี 2569 | Waiting | ติดต่อล่าสุด ${dmTh('2026-09-22')} | รองบปีหน้า | หมิว`, right: { text: 'ค้าง 20 วัน', chip: 'warn' }, count: true, go: { deal: 'w1' } });
+    expect(g.n).toBe(3);
+  });
+  it('a joint quotation is one line, told to whoever looks after its payer or a company of it', () => {
+    const x = kept(), s = x.S;
+    ['h', 'm1', 'm2'].forEach((id, i) => deal(s, id, `บริษัท ${id}`, ['หมิว', 'เอก', 'โบว์'][i]));
+    s.steps[`h/${STATUS_KEY}`] = markRec({ st: 'wait', day: '2026-10-11', why: '' });
+    s.jqt = { h: { title: 'ร่วม', at: '2026-10-01T03:00:00.000Z', by: 'me' } };
+    s.jqm = { 'h/m1': { share: null, pct: null, at: '1', by: 'me' }, 'h/m2': { share: null, pct: null, at: '2', by: 'me' } };
+    const of = (me: string) => bellItems({ ...x, me, caps: SALES, scope: 'mine' }).groups.find((y) => y.kind === 'recon')?.rows.map((r) => r.key);
+    expect([of('หมิว'), of('เอก'), of('โบว์'), of('คนอื่น')]).toEqual([['r:k2', 'w:h'], ['w:h', 'r:k1', 'r:k3'], ['w:h'], undefined]);
+  });
+  it('as many as it leaves out: those of the coming week too, though the first of them is due', () => {
+    const x = kept(), s = x.S;
+    for (let i = 0; i < 5; i++) {
+      deal(s, 'm' + i, `บริษัท ${i} จำกัด`, 'หมิว');
+      s.steps[`m${i}/${STATUS_KEY}`] = markRec({ st: 'wait', day: i < 4 ? '2026-10-11' : '2026-10-16', why: '' });
+    }
+    const g = bellItems(x).groups.find((y) => y.kind === 'recon')!; // six due, two within the week
+    expect([g.rows.length, g.n, g.more]).toEqual([5, 6, { n: 3, day: '2026-10-12' }]);
   });
   it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
     expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);

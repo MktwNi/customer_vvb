@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AppProvider } from '../state';
+import { AppProvider, type UIState } from '../state';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { STATUS_KEY, markRec } from '../lib/custStatus';
@@ -15,8 +15,19 @@ import { Home } from '../tabs/Home';
 import { Sidebar } from './Sidebar';
 import { BottomBar } from './Sections';
 
+const at = vi.hoisted(() => ({ ui: {} as Partial<UIState> }));
+vi.mock('../state', async (importOriginal) => {
+  const m = await importOriginal<typeof import('../state')>();
+  const useApp: typeof m.useApp = () => {
+    const c = m.useApp();
+    return { ...c, ui: { ...c.ui, ...at.ui } };
+  };
+  return { ...m, useApp };
+});
+
 const LONG = '2026-11-01T05:00:00.000Z';
 beforeEach(() => {
+  at.ui = {};
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-29T05:00:00Z'));
 });
@@ -52,5 +63,32 @@ describe('how many customers are to be contacted now', () => {
   });
   it('on หน้าแรก', () => {
     expect(draw(<Home />).replace(/<[^>]+>/g, '')).toContain('3รายค้างติดตาม');
+  });
+  it('of the year the tracker is on: it opens there', () => {
+    at.ui = { slYear: '2567' };
+    expect(draw(<Sidebar open docked mobile={false} onClose={() => {}} />)).toContain('ค้างติดตาม 2 ราย');
+    expect(draw(<Home />).replace(/<[^>]+>/g, '')).toContain('2รายค้างติดตาม');
+  });
+});
+
+describe('the day of หน้าแรก’s calendar', () => {
+  const said = (add: (s: ReturnType<typeof emptySales>, put: (id: string, day: string, p?: Partial<Deal>) => void) => void) => {
+    const e = engine(), s = (e.sales = emptySales());
+    add(s, (id, day, p = {}) => {
+      s.deals[id] = newDeal({ id, client: 'Company ' + id, year: '2569', section: 'งานแสดงสินค้า', ...p }, 'ทดสอบ', LONG);
+      if (p.jobStatus !== 'closed') s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: '' });
+    });
+    return renderToStaticMarkup(<AppProvider engine={e}><Home /></AppProvider>).replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+  };
+  it('lists those whose day it is, one left too long among them, and a joint quotation once', () => {
+    const t = said((s, put) => {
+      put('due', '2026-12-29');
+      put('idle', '2026-12-01');
+      s.steps['idle/CONTACT'] = { d: '2026-12-14', n: '' }; // the fifteenth day since is today
+      put('fresh', '2026-12-01');
+      s.steps['fresh/CONTACT'] = { d: '2026-12-20', n: '' };
+      put('ahead', '2027-01-04');
+    });
+    expect(['due', 'idle', 'fresh', 'ahead'].map((x) => t.includes('Company ' + x))).toEqual([true, true, false, false]);
   });
 });
