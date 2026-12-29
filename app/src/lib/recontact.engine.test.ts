@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { cycleIdOf, recontactList } from './recontact';
+import { cycleIdOf, recontactOf } from './recontact';
 import type { Role } from './teamSync';
 import type { Company, Dataset, RoundRaw } from './types';
 
@@ -116,7 +116,7 @@ function companies(t: Tab): Company[] {
   t.e.B.companies.forEach((c) => n.set(c.name.trim(), (n.get(c.name.trim()) || 0) + 1));
   return t.e.B.companies.filter((c) => n.get(c.name.trim()) === 1 && !t.e.dealsOf(c.id).length && !t.e.peopleOf(c.id).length);
 }
-const keptDeals = (t: Tab) => recontactList(t.e.sales, Object.values(t.e.sales.deals)).map((d) => d.id);
+const keptDeals = (t: Tab) => Object.values(t.e.sales.deals).filter((d) => recontactOf(t.e.sales, d)).map((d) => d.id);
 
 describe('closing a single job and keeping it for a follow-up', () => {
   it('closed with a date: listed on the ปิดงาน tab for both browsers, one history line; cleared or reopened back to plain', async () => {
@@ -129,7 +129,7 @@ describe('closing a single job and keeping it for a follow-up', () => {
     // closed with a date a year on: kept
     A.e.updateDeal(d.id, { jobStatus: 'closed', recontact: '2027-10-22' });
     expect(keptDeals(A)).toEqual([d.id]);
-    expect(hist(A, d.id).at(-1)).toMatchObject({ action: 'ปิดงาน', detail: 'เก็บไว้ติดตาม · ติดต่อใหม่ 22 ต.ค. 2570' });
+    expect(hist(A, d.id).at(-1)).toMatchObject({ action: 'ปิดงาน', detail: 'เตือนต่องาน 22 ต.ค. 2570' });
     await settle(A, B, L);
     for (const t of [B, L]) {
       expect(t.e.sales.deals[d.id]).toMatchObject({ jobStatus: 'closed', recontact: '2027-10-22' });
@@ -182,7 +182,7 @@ describe('closing a single job and keeping it for a follow-up', () => {
     expect(L.e.sales.deals[hid].jobStatus).toBe('closed');
     expect(L.e.sales.deals[m.id].jobStatus).toBe('closed');
     // a company of a joint quotation has no date to keep, and neither row starts a new cycle
-    expect(recontactList(L.e.sales, Object.values(L.e.sales.deals))).toEqual([]);
+    expect(keptDeals(L)).toEqual([]);
     expect(L.e.newCycle(m.id, '2570')).toBeNull();
     expect(L.e.newCycle(hid, '2570')).toBeNull();
     expect(Object.values(L.e.sales.deals).some((x) => x.from === m.id)).toBe(false);
@@ -211,11 +211,11 @@ describe('closing a single job and keeping it for a follow-up', () => {
     A.e.updateDeal(d.id, { jobStatus: 'closed' });
     await settle(A, B, L);
     for (const t of [A, B, L]) expect(keptDeals(t)).toEqual([]);
-    expect(hist(A, d.id).at(-1)!.detail).not.toMatch(/เก็บไว้ติดตาม/);
+    expect(hist(A, d.id).at(-1)!.detail).not.toMatch(/เตือนต่องาน \d/); // (no closing line that says until when)
   });
 });
 
-describe('เปิดรอบใหม่: a new job for a later year, the old job unchanged', () => {
+describe('เปิดรอบใหม่: a new job for a later year, the old job unchanged but for the day it was kept until', () => {
   it('copies the company, contact, owner, section, sources and services; the old job keeps every field; two history lines', async () => {
     const L = await lead();
     const A = await member(L, 'aem', 'เอ', 'sales');
@@ -224,8 +224,8 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     const old = A.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO', service: ['CFO', 'CFP'], resp: 'เอ', contactName: 'คุณสมชาย', phone: '081-111-2222', email: 'somchai@example.com', referral: 'งานแนะนำ' });
     A.e.updateDeal(old.id, { jobStatus: 'closed', recontact: '2027-10-22', forecast: 300000 });
     await settle(A, B, L);
-    const before = structuredClone(A.e.sales.deals[old.id]);
-    const sheetBefore = rows('deal/' + old.id).length;
+    // (the day it was kept until ends with the cycle that day was for)
+    const { recontact: _day, ...before } = structuredClone(A.e.sales.deals[old.id]);
     const n = A.e.newCycle(old.id, '2570');
     expect(n).not.toBeNull();
     expect(n).toMatchObject({
@@ -234,9 +234,8 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     });
     expect(n!.forecast).toBeNull();
     expect(n!.recontact).toBeUndefined();
-    // the old job: not changed at all, only its history line
+    // the old job: its history line, and no day to be contacted again; nothing else of it is changed
     expect(A.e.sales.deals[old.id]).toEqual(before);
-    expect(rows('deal/' + old.id)).toHaveLength(sheetBefore);
     expect(hist(A, old.id).at(-1)).toMatchObject({ action: 'เปิดรอบใหม่ปี 2570' });
     expect(hist(A, n!.id)[0]).toMatchObject({ action: 'ต่อจากรอบปี 2569' });
     // nothing of the work is copied: no steps, documents, payments, plan or contacts
@@ -249,8 +248,9 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     expect(B.e.sales.deals[old.id]).toEqual(before);
     expect(rows('deal/' + n!.id).at(-1)!.v).toMatchObject({ from: old.id, year: '2570', client: c1.name });
     expect(hist(B, old.id).map((l) => l.action)).toContain('เปิดรอบใหม่ปี 2570');
-    // the list: the old job still kept until someone changes it (the new cycle does not clear it)
-    expect(keptDeals(B)).toEqual([old.id]);
+    // the list: the old job is not waited for any more, on any browser
+    expect(rows('deal/' + old.id).at(-1)!.v).not.toHaveProperty('recontact');
+    expect([keptDeals(A), keptDeals(B)]).toEqual([[], []]);
   });
 
   it('refused, with nothing written: an open job, a year that is not later, a joint quotation\'s row', async () => {
@@ -421,7 +421,7 @@ describe('a date on a job that a teammate reopens', () => {
       expect(keptDeals(t)).toEqual([]);
     }
     expect(String((rows('deal/' + d.id).at(-1)!.v as { recontact?: string }).recontact || '')).toBe('');
-    expect(hist(A, d.id).at(-1)!.detail).not.toMatch(/เก็บไว้ติดตาม/);
+    expect(hist(A, d.id).at(-1)!.detail).not.toMatch(/เตือนต่องาน \d/); // (no closing line that says until when)
   });
 });
 

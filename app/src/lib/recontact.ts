@@ -1,24 +1,25 @@
 /**
- * Keeping a closed job for a later follow-up (เก็บไว้ติดตาม) and starting its next cycle (เปิดรอบใหม่).
+ * Being reminded of a finished job's next one (เตือนต่องาน) and starting its next cycle (เปิดรอบใหม่).
  *
- * - A single job closed with "ปิดแต่เก็บไว้ติดตาม" keeps a recontact date (`recontact`, ISO). It is still a closed
- *   job (the ปิดงาน tab, the counts, สรุปผู้บริหาร); the tab lists those jobs at its top, รอติดต่อใหม่, by date.
- *   A job reopened loses its date; clearing the date returns it to a plain ปิดงาน.
+ * - A single job closed with a day to be reminded on (components/CloseJob.tsx) keeps that date (`recontact`, ISO). It is
+ *   still a closed job (the ปิดงาน tab, the counts, สรุปผู้บริหาร), its result and its amounts as they were; the tab Waiting
+ *   lists it among the customers to contact again (lib/waitList.ts). Those once closed with "ปิดแต่เก็บไว้ติดตาม" hold the same
+ *   date. A job reopened loses it; clearing it returns the job to a plain ปิดงาน.
  * - เปิดรอบใหม่ starts a NEW job of the same company for a later year (`from`: the job it continues). It takes the
  *   company, the contact details, who looks after it, where it sits and its services; nothing of the work (steps,
- *   documents, quotations, payments, the plan, the result). The old job is not changed beyond its history line.
+ *   documents, quotations, payments, the plan, the result). The old job is not changed beyond its history line and the
+ *   day it was kept until, which ends with the cycle it was for.
  * - A joint quotation (its header or a company of it) closes and reopens as one, as before: no recontact, no new cycle.
  * Pure functions only (no engine, no DOM).
  */
 import { isoTh, pad } from './format';
 import { beYear, jointRole, type Deal, type SalesState } from './sales';
 
-/** The closing choice, and the words around the date (plain Thai, lib/sales ปิดงาน). */
-export const KEEP_LABEL = 'ปิดแต่เก็บไว้ติดตาม';
-export const KEEP_HINT = 'จะขึ้นในรายการ “รอติดต่อใหม่” ตามวันที่';
-export const RECONTACT_LABEL = 'ติดต่อใหม่วันที่';
-export const WAIT_TITLE = 'รอติดต่อใหม่';
-export const DUE_WORD = 'ถึงกำหนดแล้ว';
+/** Its words, the same wherever they are read. */
+export const AGAIN_WORD = 'เตือนต่องาน';
+export const AGAIN_LABEL = 'เตือนต่องานปีหน้า';
+export const AGAIN_HINT = 'ผลยังเป็นได้งาน ยอดไม่เปลี่ยน ถึงวันแล้วขึ้นเตือนในแท็บ Waiting';
+export const AGAIN_DAY = 'วันที่เตือนต่องาน';
 export const CYCLE_LABEL = 'เปิดรอบใหม่';
 
 /** A real calendar date written yyyy-mm-dd, or '' (anything else, 2569-02-30 included). */
@@ -36,12 +37,12 @@ export function yearLater(iso: string): string {
   return `${y + 1}-${pad(m)}-${pad(Math.min(d, last))}`;
 }
 
-/** What is wrong with a recontact date typed for a job closed (or kept) today: '' when it is fine. A date
- *  already past makes no sense for a follow-up that is not yet made. */
+/** What is wrong with a day typed to contact a customer again, or to be reminded of a finished job: '' when it is fine. One
+ *  already past makes no sense for what is still to be done. */
 export function recontactErr(v: string, today: string): string {
-  if (!v) return 'ใส่วันที่ติดต่อใหม่';
+  if (!v) return 'ใส่วันที่ก่อน';
   if (!isoDay(v)) return 'วันที่ไม่ถูกต้อง';
-  if (v < today) return 'วันที่ติดต่อใหม่ต้องเป็นวันนี้หรือหลังจากนี้';
+  if (v < today) return 'เลือกวันนี้หรือวันหลังจากนี้';
   return '';
 }
 
@@ -51,26 +52,8 @@ export function recontactOf(s: SalesState, d: Pick<Deal, 'id' | 'jobStatus' | 'r
   return d.jobStatus === 'closed' && jointRole(s, d) === 'plain' ? isoDay(d.recontact) : '';
 }
 
-/** Is a recontact date due: on or before today. */
-export const recontactDue = (date: string, today: string) => !!date && date <= today;
-
-/**
- * The ปิดงาน tab's list (รอติดต่อใหม่): the closed single jobs with a recontact date, of every year, by the date
- * (the earliest first), then by company name, then by id so the order never changes between two reads.
- */
-export function recontactList(s: SalesState, deals: readonly Deal[]): Deal[] {
-  return deals
-    .map((d) => ({ d, date: recontactOf(s, d) }))
-    .filter((x) => !!x.date)
-    .sort((a, b) => a.date.localeCompare(b.date) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id))
-    .map((x) => x.d);
-}
-
-/** A list row's words for its date: "ถึงกำหนดแล้ว" on or before today, else '' (the date itself is shown). */
-export const dueWords = (date: string, today: string) => (recontactDue(date, today) ? DUE_WORD : '');
-
-/** The card's line for a kept job: "เก็บไว้ติดตาม | ติดต่อใหม่ 6 ต.ค. 2570". */
-export const keptLine = (date: string) => `เก็บไว้ติดตาม | ติดต่อใหม่ ${isoTh(date)}`;
+/** The line of a job that is kept: "เตือนต่องาน 6 ต.ค. 2570". */
+export const keptLine = (date: string) => `${AGAIN_WORD} ${isoTh(date)}`;
 
 /** The years a new cycle may start in: the tracker's years and the next year, each once, in order, and only those
  *  after the job's own year (a new cycle is a later job, never a second one in the same year). */

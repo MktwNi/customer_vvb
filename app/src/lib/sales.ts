@@ -79,7 +79,7 @@ export interface Deal {
   order: number;
   /** The import (from the old tracker) that added it, so that import can be undone. */
   imp?: string;
-  /** A closed single job kept for a follow-up: the date to contact again (ISO, lib/recontact.ts). '' or absent: plain ปิดงาน. */
+  /** The day to be reminded of a closed single job's next one (ISO, lib/recontact.ts). '' or absent: a plain ปิดงาน. */
   recontact?: string;
   /** The job this one continues as a new cycle (เปิดรอบใหม่): the old job's id. Absent for a job made any other way. */
   from?: string;
@@ -666,7 +666,7 @@ function quotedOn(s: SalesState, d: Pick<Deal, 'id'>, today: string): string {
  * - its result: NO is ไม่ได้งาน, YES is ได้งาน; a job closed without a YES was not won either;
  * - Waiting, when a person said so;
  * - back to talking, when a person said so and no quotation went out on a later day;
- * - เสนอราคาแล้ว once a quotation was sent (quoteSent), กำลังพูดคุย once anything is recorded, else ยังไม่เริ่ม.
+ * - เสนอราคา once a quotation was sent (quoteSent), กำลังคุย once anything is recorded, else ยังไม่เริ่ม.
  * A free note at CLOSE ("รอ", "Waiting List" in an old file) is a note, not a status.
  * A joint quotation has one status, its payer's row's, and its companies follow it: the payer's answer is theirs, and so
  * is what a person says of the whole (a mark on the payer's row). Two things a company says for itself: NO (it withdrew),
@@ -696,8 +696,8 @@ export function custResult(s: SalesState, d: Deal, today: string): 'YES' | 'NO' 
 export const statusWord = (s: SalesState, d: Deal, today: string) => (d.jobStatus === 'closed' && !custResult(s, d, today) ? 'ปิดงาน' : ST_WORD[custStatus(s, d, today)]);
 
 /** A Waiting customer's day to contact again: none set yet, still ahead, due (come, and nobody has contacted them since),
- *  or used (come, and somebody has: it needs a new day). */
-export interface WaitView { day: string; why: string; state: 'none' | 'ahead' | 'due' | 'used' }
+ *  or used (come, and somebody has, last on `met`: it needs a new day). */
+export interface WaitView { day: string; why: string; state: 'none' | 'ahead' | 'due' | 'used'; met?: string }
 /** What stands in the day's place while a Waiting customer has none to come: none was set yet, or the one set was
  *  answered. */
 export const noWaitDay = (w: Pick<WaitView, 'state'>) => (w.state === 'used' ? 'ยังไม่ใส่วันใหม่' : 'ยังไม่ใส่วันติดต่อ');
@@ -714,9 +714,14 @@ function waitContact(s: SalesState, d: Deal, today: string): string {
  *  company by one contact (waitContact). */
 export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
   if (custStatus(s, d, today) !== 'wait') return null;
-  const m = statusMark(s, payerDeal(s, d))!;
-  return { day: m.day, why: m.why, state: !m.day ? 'none' : m.day > today ? 'ahead' : waitContact(s, d, today) >= m.day ? 'used' : 'due' };
+  const m = statusMark(s, payerDeal(s, d))!, at = { day: m.day, why: m.why };
+  if (!m.day || m.day > today) return { ...at, state: m.day ? 'ahead' : 'none' };
+  const met = waitContact(s, d, today);
+  return met >= m.day ? { ...at, state: 'used', met } : { ...at, state: 'due' };
 }
+/** Does this job stand in the table ตารางติดตาม? Once closed it is in the tab ปิดงาน, and while its customer is Waiting in the
+ *  tab Waiting (lib/waitList.ts). */
+export const inTable = (s: SalesState, d: Deal, today: string) => d.jobStatus === 'open' && custStatus(s, d, today) !== 'wait';
 
 /** The open jobs Waiting for a day that is ahead, or has come with nobody having contacted them since (`due`): of every
  *  year (the day is often in the next one), a joint quotation once, by its payer's row; the earliest day first. */
@@ -751,7 +756,7 @@ export function callDue(s: SalesState, d: Deal, today: string, t?: DealSteps): C
   // (a company that withdrew from a joint quotation waits for it to close: nothing to follow up)
   // (a won job whose money is only counted twice is not one to call: payDone, not closeReady)
   if (st === 'lost' || payDone(s, d, today, t) || (st === 'won' && (jr === 'member' || hasPlan(s, d.id)))) return null;
-  const lc = (w ? waitContact(s, d, today) : lastContact(s, d, today)) || localDay(d.at || '');
+  const lc = (w ? w.met : lastContact(s, d, today)) || localDay(d.at || '');
   if (!lc || lc > today) return null;
   const n = Math.floor((Date.parse(today + 'T00:00:00') - Date.parse(lc + 'T00:00:00')) / 864e5);
   return isFinite(n) && n > OVERDUE_DAYS ? { why: 'late', n } : null;
@@ -1760,6 +1765,8 @@ export interface SalesFilter {
   result?: ResultF; date?: DateF | null;
   /** สถานะลูกค้า: one of the six (custStatus; the boxes over the table). About open work, as the quick views are. */
   st?: CustSt;
+  /** without the customers who are Waiting: the table ตารางติดตาม, as they stand in a tab of their own (lib/waitList.ts) */
+  noWait?: true;
   /** ใบเสนอราคา: sent (quoteSent) or not yet (the Sales Tracker's filter row; not สรุปผู้บริหาร's) */
   quote?: QuoteF;
   /** 'cash' (the table's lens "เงินเข้าตามปี", the Cashflow tab): a deal of another year counts in this one
@@ -1791,6 +1798,7 @@ export function normSalesFilter(f: SalesFilterIn): SalesFilter {
   if (f.quick && QUICKS.includes(f.quick)) out.quick = f.quick;
   if (f.st && CUST_STS.includes(f.st)) out.st = f.st;
   if (f.job) out.job = f.job;
+  if (f.noWait) out.noWait = true;
   for (const k of LIST_KEYS) {
     const v = f[k];
     const list = typeof v === 'string' ? (v ? [v] : []) : v && Array.isArray(v.v) ? [...new Set(v.v.filter((x) => typeof x === 'string'))] : [];
@@ -1902,6 +1910,23 @@ export function dateMatch(s: SalesState, d: Deal, r: Range, basis: DateBasis, to
   return xs[0];
 }
 
+/** What a search finds a deal by, every word of it: its own fields, what is written at its steps, installments and
+ *  contacts, the documents' numbers ("QT-2569-052") and a joint quotation's name (indexed once: `q` is asked of many deals
+ *  in one pass), and `more` words the caller reads for it. Nothing typed finds every deal. */
+export function searchOf(s: SalesState, q: string | undefined, today: string, more?: (d: Deal) => string): (d: Deal) => boolean {
+  const terms = (q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return () => true;
+  const nos = docNosByDeal(s);
+  return (d) => {
+    const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
+    const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
+    // (what a Waiting customer waits for, as its row says)
+    const why = statusMark(s, payerDeal(s, d))?.why ? waitOf(s, d, today)?.why : '';
+    const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, why, jointHay(s, d, nos), more ? more(d) : ''].join(' ').toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  };
+}
+
 /** Deals of a year that pass the filters, in section order then row order. `today` is a parameter for
  *  tests (the quick views and the date filter depend on it). `hay`: more words the search reads for a deal
  *  (its contacts, people linked to it: the engine's contactHay). */
@@ -1910,8 +1935,7 @@ export function filterDeals(s: SalesState, fIn: SalesFilterIn, today = todayISO(
 }
 function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d: Deal) => string): Deal[] {
   const f = normSalesFilter(fIn);
-  const q = (f.q || '').trim().toLowerCase();
-  const terms = q ? q.split(/\s+/) : [];
+  const found = searchOf(s, f.q, today, more);
   const secIx = new Map(s.cfg.sections.map((x, i) => [x, i]));
   const lists = LIST_KEYS.filter((k) => f[k]);
   // การรับเงิน reads the range on the money's own dates: received ones on paid, owed ones on due
@@ -1926,8 +1950,7 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
     return lines.get(d.id) || lines.set(d.id, cashLines(s, [d], today)).get(d.id)!;
   };
   const payR = f.pay ? range || { from: ce + '01-01', to: ce + '12-31' } : null;
-  // the search reads the documents' numbers ("QT-2569-052") and a joint quotation's name: indexed once per pass
-  const nos = terms.length ? docNosByDeal(s) : null;
+  const stands = (st: CustSt) => (!f.st || st === f.st) && !(f.noWait && st === 'wait');
   return Object.values(s.deals)
     .filter((d) => {
       if (d.year !== f.year && !(cash && linesOf(d).some((l) => l.date.startsWith(ce)))) return false;
@@ -1942,17 +1965,9 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       }
       if (f.quote && quoteSent(s, d, today) !== (f.quote === 'sent')) return false;
       if (f.quick && !quickMatch(s, d, f.quick, today)) return false;
-      if (f.st && custStatus(s, d, today) !== f.st) return false;
+      if ((f.st || f.noWait) && !stands(custStatus(s, d, today))) return false;
       if (range && !f.pay && !dateMatch(s, d, range, f.date!.basis, today)) return false;
-      if (terms.length) {
-        const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
-        const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
-        // (what a Waiting customer waits for, as its row says)
-        const why = statusMark(s, payer(d))?.why ? waitOf(s, d, today)?.why : '';
-        const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, why, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
-        if (!terms.every((t) => hay.includes(t))) return false;
-      }
-      return true;
+      return found(d);
     })
     .sort((a, b) => (secIx.get(a.section) ?? 1e9) - (secIx.get(b.section) ?? 1e9) || a.section.localeCompare(b.section) || a.order - b.order || a.at.localeCompare(b.at));
 }

@@ -30,7 +30,7 @@ import { commitFocus, isClosingBlur, useDialog } from './useDialog';
 import { PlanYears, YearChip } from './PlanYears';
 // joint quotations (package quotes, item 7): the header's own panel, a member's line and stages
 import { jointHeadOf, jointOf, jointRole } from '../lib/sales';
-import { CYCLE_LABEL, CYCLE_YEAR_BLOCK, RECONTACT_LABEL, isCycleJob, keptLine, recontactErr, recontactOf } from '../lib/recontact';
+import { AGAIN_DAY, AGAIN_WORD, CYCLE_LABEL, CYCLE_YEAR_BLOCK, isCycleJob, keptLine, recontactErr, recontactOf } from '../lib/recontact';
 import { isJointNote, jointNo, strayDocs } from '../lib/joint';
 import { JointPanel, MemberBanner, MemberStage, MemberStrip } from './JointQt';
 // สัดส่วนรายได้ (package dash, items 8 and 9b)
@@ -354,20 +354,20 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
 }
 
 /**
- * The date a closed job is kept to contact again (lib/recontact.ts), changed here or cleared back to a plain
- * ปิดงาน. A date that is not one, or already past, is not saved (said under the field); an empty field while the
- * date is typed is not a clearing (only ล้างวันที่ clears it).
+ * The day to be reminded of a closed job's next one (lib/recontact.ts), changed here or taken away (then a plain
+ * ปิดงาน). A date that is not one, or already past, is not saved (said under the field); an empty field while the
+ * date is typed does not take it away (only ไม่ต้องเตือน does).
  */
 function KeptDate({ d, onSave }: { d: Deal; onSave: (date: string) => void }) {
   const today = todayISO();
   const [err, setErr] = useState('');
   return (
     <div className="kept-date">
-      <span>{RECONTACT_LABEL}</span>
+      <span>{AGAIN_WORD}</span>
       <DateField
         value={d.recontact || ''}
-        label={RECONTACT_LABEL}
-        placeholder="ยังไม่ได้เก็บไว้ติดตาม"
+        label={AGAIN_DAY}
+        placeholder="ยังไม่ได้ตั้งวันเตือน"
         min={today}
         onChange={(v) => {
           if (!v) return;
@@ -376,7 +376,7 @@ function KeptDate({ d, onSave }: { d: Deal; onSave: (date: string) => void }) {
           if (!m && v !== d.recontact) onSave(v);
         }}
       />
-      <button type="button" className="quiet xs" disabled={!d.recontact} onClick={() => (setErr(''), onSave(''))}>ล้างวันที่</button>
+      <button type="button" className="quiet xs" disabled={!d.recontact} onClick={() => (setErr(''), onSave(''))}>ไม่ต้องเตือน</button>
       {err && <small role="alert" className="t-warn">{err}</small>}
     </div>
   );
@@ -423,7 +423,7 @@ export function DealPanel() {
   // installments in the deal's words: PAY (a single one), PAY1 … PAYn, "PAY ส่วนที่เหลือ" (the rest without a plan)
   const codes = (ids: string[]) => ids.map((p) => stepCode(S, d, p, today)).join(', ');
   const ready = d.jobStatus === 'open' && closeReady(S, d, today);
-  // a closed single job kept to contact again (lib/recontact.ts); '' for a plain ปิดงาน
+  // the day to be reminded of a closed single job's next one (lib/recontact.ts); '' for a plain ปิดงาน
   const kept = recontactOf(S, d);
   const c = d.gid != null ? e.company(d.gid) : undefined;
   const ct = e.dealContact(d);
@@ -786,7 +786,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             <div className={'sl-closing' + (cv.ready ? ' ready' : '')} role={asking ? 'status' : undefined}>
               <b>{asking ? (t.result === 'NO' ? 'ผลการขายเป็น NO แล้ว ปิดงานเลยไหม?' : 'รับชำระครบทุกงวดแล้ว ปิดงานเลยไหม?') : CLOSE_TITLE}</b>
               <p>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''} งานอยู่ในแท็บ “ปิดงาน”${ro ? '' : ' เปิดกลับได้ที่ปุ่มด้านบน'}` : cv.text}</p>
-              {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && (ro ? recontactOf(S, d) && <p className="t-meta">{keptLine(recontactOf(S, d))}</p> : <KeptDate d={d} onSave={(v) => e.updateDeal(d.id, { recontact: v })} />)}
+              {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && (ro ? recontactOf(S, d) && <p className="t-meta">{keptLine(recontactOf(S, d))}</p> : (recontactOf(S, d) || t.result === 'YES') && <KeptDate d={d} onSave={(v) => e.updateDeal(d.id, { recontact: v })} />)}
               {/* the reason the เปิดรอบใหม่ button above is off for this account, in words (aria-describedby) */}
               {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && ro && <p id="dp-cycle-why" className="t-meta">บัญชีนี้แก้งานนี้ไม่ได้ จึงเปิดรอบใหม่ไม่ได้</p>}
               {cv.ready && !ro && d.jobStatus === 'open' && (

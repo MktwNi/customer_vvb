@@ -17,8 +17,8 @@ const at = (x: number, of: number) => `${+((x / of) * 100).toFixed(3)}%`;
 // ------------------------------------------------------------------ what they draw (pictures of the figures beside them)
 
 /** A soft line over its own light, stretched over its box; `stops`: the shades of the line from its start to its end. */
-export function Soft({ cls, sums, of = sums.length, light, stops, children }: { cls: string; sums: number[]; /** the places there are: a line of fewer sums stops where they do */ of?: number; light: [string, number]; stops: [string, number][]; children?: (at: (i: number) => CSSProperties) => ReactNode }) {
-  const id = useId(), s = softWave(sums);
+export function Soft({ cls, sums, of = sums.length, top, light, stops, children }: { cls: string; sums: number[]; /** the places there are: a line of fewer sums stops where they do */ of?: number; /** the sum that reaches the top; without it the largest */ top?: number; light: [string, number]; stops: [string, number][]; children?: (at: (i: number) => CSSProperties) => ReactNode }) {
+  const id = useId(), s = softWave(sums, top);
   return (
     <div className={cls} style={{ '--w': at(sums.length, of) } as CSSProperties} aria-hidden="true">
       <svg viewBox={`0 0 ${s.width} 100`} preserveAspectRatio="none">

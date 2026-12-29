@@ -20,3 +20,16 @@ export function Th({ children }: { children: string }) {
     </>
   );
 }
+
+/** Thai said in phrases with a space between them ("ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้"): a line ends at such a space, not
+ *  inside a phrase that a line can hold; a "|" stays with what is on both its sides. */
+export const Phrases = ({ children }: { children: string }) => (
+  <>
+    {children.replace(/ \| /g, '\u00a0|\u00a0').split(' ').map((x, i) => (
+      <Fragment key={i}>
+        {i > 0 && ' '}
+        <span className="th-ph">{x}</span>
+      </Fragment>
+    ))}
+  </>
+);

@@ -11,6 +11,7 @@
 .bits .lnk{display:inline-block;min-height:0;padding:5px 0;margin:-5px 0}
 /* a word stays in one piece at the end of a line (components/Th.tsx) */
 .th-w{white-space:nowrap}
+.th-ph{display:inline-block;max-width:100%}
 .oj-mk{flex:none;display:block;position:relative;z-index:1}
 
 /* ---- on the table: one cell across it */

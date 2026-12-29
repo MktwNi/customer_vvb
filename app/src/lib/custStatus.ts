@@ -3,7 +3,10 @@
  * หรือการแบ่งกลุ่มลูกค้าว่า Waiting หรือ กำลังพูดคุย"; the look picked: the boxes over the table). Six words, in the order
  * every screen lists them:
  *
- *   ยังไม่เริ่ม | กำลังพูดคุย | เสนอราคาแล้ว | ได้งาน | Waiting | ไม่ได้งาน
+ *   ยังไม่เริ่ม | กำลังคุย | เสนอราคา | ได้งาน | Waiting | ไม่ได้งาน
+ *
+ * (Short ones: owner, 29 Dec 2569, of "เสนอราคาแล้ว" at a row's end: "คำมันยาวๆ อ่ะครับ ไม่สวยเลย".) Each has a mark of its
+ * own (components/StIcon.tsx), which stands alone in a row.
  *
  * The first four make Forecast รวม. Waiting and ไม่ได้งาน stand apart (ST_APART): the money of someone who may buy one
  * day is shown beside the total, never inside it, and a lost job's is not counted.
@@ -31,8 +34,8 @@ export const ST_PICKS: readonly CustSt[] = ['talk', 'quoted', 'won', 'wait', 'lo
 
 export const ST_WORD: Record<CustSt, string> = {
   new: 'ยังไม่เริ่ม',
-  talk: 'กำลังพูดคุย',
-  quoted: 'เสนอราคาแล้ว',
+  talk: 'กำลังคุย',
+  quoted: 'เสนอราคา',
   won: 'ได้งาน',
   wait: 'Waiting',
   lost: 'ไม่ได้งาน',
@@ -43,18 +46,16 @@ export const ST_DESC: Record<CustSt, string> = {
   talk: 'ติดต่อแล้ว ยังคุยกันอยู่',
   quoted: 'ส่งใบเสนอราคาแล้ว ลูกค้ากำลังตัดสินใจ',
   won: 'ลูกค้าตกลงซื้อแล้ว',
-  wait: 'คาดว่ามีโอกาสซื้อ รอติดต่อใหม่ตามวันที่ตั้งไว้',
+  wait: 'คาดว่ามีโอกาสซื้อ ย้ายไปรอในแท็บ Waiting',
   lost: 'ลูกค้าไม่ซื้อ',
 };
-/** Its mark (components/ui.tsx Status): ○ ● ● ✓ ◐ ■ */
-export const ST_KIND: Record<CustSt, 'neutral' | 'info' | 'ok' | 'warn' | 'closed'> = { new: 'neutral', talk: 'info', quoted: 'info', won: 'ok', wait: 'warn', lost: 'closed' };
 
 /** The stage name the mark is stored under. No stage of a team has it: a stage's name is typed by people. */
 export const STATUS_KEY = '@STATUS';
 /** The longest "รออะไรอยู่". */
 export const WHY_MAX = 200;
 /** What a person said about the status: Waiting (`day` to contact again, '' none; `why` what it waits for), back to
- *  talking since `day`, or, of a joint quotation, เสนอราคาแล้ว for all of it since `day`. */
+ *  talking since `day`, or, of a joint quotation, เสนอราคา for all of it since `day`. */
 export interface StMark { st: 'wait' | 'talk' | 'quoted'; day: string; why: string }
 
 const WAITING = 'WAITING', TALKING = 'TALKING', QUOTED = 'QUOTED';
@@ -85,4 +86,11 @@ export interface StUndo {
   to: CustSt;
   rec: { k: string; was: { d: string; n: string } | null; now: { d: string; n: string } | null }[];
   stage?: { gid: number; was: StageKey; now: StageKey };
+}
+/** What the tab Waiting just saved (engine setWaitDay, contacted, setAgain), so that "เลิกทำ" puts it back: the Waiting
+ *  customers' marks, the days that closed jobs are kept until, and the contact recorded with them. */
+export interface WaitUndo {
+  st: StUndo[];
+  kept: { id: string; was: string; now: string }[];
+  act?: { deal: string; id: string };
 }

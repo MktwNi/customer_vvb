@@ -3,7 +3,7 @@ import type { GccEngine } from './lib/engine';
 import type { FeedKey, StageKey } from './lib/types';
 import type { PlanSrc } from './lib/planList';
 import type { RecvUndo } from './lib/attachPlan';
-import type { StUndo } from './lib/custStatus';
+import type { StUndo, WaitUndo } from './lib/custStatus';
 import { groupKeyOf } from './lib/statusGroups';
 import { todayISO } from './lib/format';
 import { EMPTY_FILTERS, type Filters } from './lib/search';
@@ -53,7 +53,11 @@ export interface UIState {
   // Sales Tracker
   /** การเงินรวม's tab (tabs/Money.tsx): the summary, or Cashflow (moved here from the Sales Tracker, owner Dec 2569). */
   mnTab: 'sum' | 'cash';
-  slView: 'table' | 'cash' | 'closed' | 'log'; slYear: string; slF: Omit<SalesFilter, 'year'>; slCollapsed: Record<string, 1>;
+  slView: 'table' | 'wait' | 'cash' | 'closed' | 'log'; slYear: string; slF: Omit<SalesFilter, 'year'>; slCollapsed: Record<string, 1>;
+  /** The tab Waiting (tabs/SalesWait.tsx): the place of its wave that was pressed (lib/waitList.ts: 'due', "2027-01", 'later',
+   *  'none'; '' none yet), and whom it lists: everyone, those Waiting, the finished jobs to ask again. `slWaitAt`: the
+   *  customer it is being opened for, to be in sight there. */
+  slWait: string; slWaitKind: '' | 'wait' | 'again'; slWaitAt: string;
   /** How the table counts money ("นับยอด"): by the deal's year (as always) or "เงินเข้าตามปี" (each
    *  installment in the year it is received or due). The Cashflow tab: months or quarters, the bar picked
    *  (its month or quarter; null = the whole year), the card picked (the list shows only that money), and
@@ -76,6 +80,8 @@ export interface UIState {
   /** Deals whose stages are open under their row; deals whose done stages are unfolded ("แสดง"); the
    *  one stage editor open in the table. This browser only, never synced. */
   slOpen: Record<string, 1>; slShowAll: Record<string, 1>;
+  /** The joint cases folded among the closed jobs: "what is searched for|its header's id", so a new search shows what it finds in them. */
+  slCaseFold: Record<string, 1>;
   /** The editor open in the table / phone card: a stage's date and note, or (`act`) a new contact record at that stage. */
   slEdit: { id: string; stage: string; act?: 1 } | null;
   /** The one message at the bottom of the screen (saved, "ปิดงานเลยไหม?", moved to ปิดงาน). */
@@ -137,13 +143,15 @@ export interface UIState {
  *  (components/SalesToast.tsx). */
 export interface ToastAct {
   label: string;
-  act: 'close' | 'dismiss' | 'closedTab' | 'undo' | 'plan' | 'qtUndo' | 'jqUndo' | 'payUndo' | 'expUndo' | 'notify' | 'goTrack' | 'goSales' | 'goPlan' | 'sendUndo' | 'recvEdit' | 'recvUndo' | 'refollow' | 'stUndo';
+  act: 'close' | 'dismiss' | 'closedTab' | 'undo' | 'plan' | 'qtUndo' | 'jqUndo' | 'payUndo' | 'expUndo' | 'notify' | 'goTrack' | 'goSales' | 'goPlan' | 'sendUndo' | 'recvEdit' | 'recvUndo' | 'refollow' | 'stUndo' | 'waitUndo' | 'goWait';
   deal?: string; primary?: boolean; /** qtUndo: the document (`deal/docId`); sendUndo: the send (engine.lastSent.k); recvEdit / recvUndo: the installment */ k?: string;
   /** recvUndo: what the one tap changed, put back as it was (lib/attachPlan undoReceive) */
   recv?: RecvUndo;
   /** stUndo: what a status pick wrote, put back as it was (engine undoCustStatus) */
   st?: StUndo;
-  /** goSales: the table's year; goPlan: the day the calendar opens at */
+  /** waitUndo: what the tab Waiting wrote, for one customer or several, put back as it was (engine undoWait) */
+  wait?: WaitUndo;
+  /** goSales: the table's year; goPlan: the day the calendar opens at; goWait: the day the tab Waiting opens at */
   year?: string; day?: string;
   /** refollow: the companies a bulk unfollow took off (their ids), put back by เลิกทำ */
   ids?: number[];
@@ -170,7 +178,7 @@ const initial = (): UIState => {
     calM: '', calDay: '', plFeed: 'all', plStage: '', plOwner: '', perDay: 5, picked: {}, plLim: 60, plCust: '',
     plColor: s.plColor === 'type' ? 'type' : 'cust', plOnlyT: '', plTypes: [],
     ddF: 'pending', ddPage: 0,
-    mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slCollapsed: {}, slOpen: {}, slShowAll: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
+    mnTab: 'sum', slView: 'table', slYear: beYear(), slF: {}, slWait: '', slWaitKind: '', slWaitAt: '', slCollapsed: {}, slOpen: {}, slShowAll: {}, slCaseFold: {}, slEdit: null, slToast: null, slPrompt: null, slConfirm: null,
     slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slOwedM: '', slOwedTab: '', slOwedJob: '', slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
     person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', updAt: '', hideRelogin: false,

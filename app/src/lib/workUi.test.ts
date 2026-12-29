@@ -11,7 +11,7 @@ import { memoryStore } from './storage';
 import { DEAL_STAGE, basisDates, customersOf, filterDeals, followsPayer, jointAttr, jointOf, lastContactInfo, normSalesFilter, stepContactDay, stepOf, type SalesFilter, type SalesState } from './sales';
 import { liveCount, monthCounts, trackerFields } from './salesUi';
 import { closeSummary, closedJoint, closedOrder, payerShort } from './joint';
-import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows, jointCloseCount, lineText, workCardRows, workCardSub } from './workUi';
+import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows, jointCloseCount, lineText, tableExportSub, waitExportSub, workCardRows, workCardSub } from './workUi';
 import { IDS, PAYER, T, b82, none, world, yes10 } from './work.fixture';
 import type { DateF } from './dateRange';
 
@@ -230,5 +230,15 @@ describe('a joint quotation\'s companies given the payer\'s result at closing ar
     expect([followsPayer(e.sales, 'm2'), followsPayer(e.sales, 'm3'), followsPayer(e.sales, 'h'), followsPayer(e.sales, 'c1')]).toEqual([false, false, false, false]);
     expect([on(T).sort(), on('2026-10-05').filter((id) => !was.includes(id))]).toEqual([['h', 'm3'], ['m2']]);
     expect(lastContactInfo(e.sales, e.sales.deals.m2, T)).toMatchObject({ date: '2026-10-05', from: 'CLOSE' }); // CLOSED DEAL, as its step shows
+  });
+});
+
+describe('what the export says it holds', () => {
+  it('from the table: the jobs of the year its filters leave, those too that stand in other tabs', () => {
+    expect(tableExportSub(1200, 1200)).toBe('ทั้งปี 1,200 รายการ | รวม Waiting และงานที่ปิดแล้ว');
+    expect(tableExportSub(12, 1200)).toBe('12 จาก 1,200 รายการ ตามตัวกรอง | รวม Waiting และงานที่ปิดแล้ว');
+  });
+  it('from the tab Waiting: that list', () => {
+    expect(waitExportSub(1200)).toBe('1,200 ราย ตามตัวกรองของแท็บนี้ | ของทุกปี');
   });
 });

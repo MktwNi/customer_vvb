@@ -34,7 +34,7 @@ describe('sales tracker rules (same as the original tracker)', () => {
     expect(dealResult(S, b)).toBe('WAIT');
     expect([a, b, c, deal()].map((d) => dealStatus(S, d).started)).toEqual([true, true, true, false]);
     // the words of a line (lib/custStatus.ts); the result never says "ปิด": that is ปิดงาน
-    expect([a, b, c, deal()].map((d) => trackerStatus(S, d, '2026-10-06'))).toEqual(['ได้งาน', 'ปิดงาน | ขั้นล่าสุด CLOSE', 'กำลังพูดคุย | ขั้นล่าสุด CONTACT', 'ยังไม่เริ่ม']);
+    expect([a, b, c, deal()].map((d) => trackerStatus(S, d, '2026-10-06'))).toEqual(['ได้งาน', 'ปิดงาน | ขั้นล่าสุด CLOSE', 'กำลังคุย | ขั้นล่าสุด CONTACT', 'ยังไม่เริ่ม']);
     expect(overdueDays(S, a, '2026-10-06')).toBe(16); // since its CLOSED DEAL stage date, 2026-09-20
     expect(overdueDays(S, a, '2026-09-25')).toBeNull(); // ≤ 14 days
     expect(overdueDays(S, b, '2026-12-01')).toBeNull(); // closed jobs are never overdue
