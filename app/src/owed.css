@@ -30,13 +30,23 @@
 /* (the small print under an amount takes a second line before any of it is cut) */
 .ow-list .cf-cell small{white-space:normal;overflow:visible}
 .cf-list.ow-list tbody{cursor:pointer}
-.cf-list.ow-list tr.cf-row>*{padding-top:9px;padding-bottom:9px}
+/* the first line of every cell stands on one level, and so does the small print under it (owner, 29 Dec 2569: "ไม่เท่ากัน
+   ช่องค้างรับมันตกลงมา"): a cell of one line is not put in the middle of the row, and a line is as tall in one cell as in the next.
+   The name gives its cell that line, not the picture, which stands beside the name and its grey line (a name alone stands
+   midway to it); a status does by its words, not by the lower edge of its mark. */
+.cf-list.ow-list :is(tbody,tfoot)>tr>*{vertical-align:baseline;line-height:21px}
+.ow-list .cf-cell{line-height:inherit}
+.ow-list :is(.cf-nm-s,small,.st){line-height:19px}
+.ow-list .cf-nmw{align-items:flex-start}
+.ow-list .cf-nm{align-self:baseline;min-height:40px;justify-content:center}
+.ow-list .co-ava{margin-top:4px}
+.ow-list .st{align-items:baseline}
+.ow-list .st::before{align-self:center}
+.cf-list.ow-list tr.cf-row>*{padding-top:10px;padding-bottom:10px}
 /* several installments to come: the job on the line of the first, the next ones closer under it, no line between them */
-.cf-list.ow-list .ow-n [rowspan]{vertical-align:top;padding-top:11px}
-.ow-list .ow-n [rowspan] .cf-cell{min-height:40px;justify-content:center}
-.cf-list.ow-list tr.ow-more>td{height:48px;padding-top:0;padding-bottom:9px}
+.cf-list.ow-list tr.ow-more>td{padding-bottom:10px}
 @media (hover:hover){.cf-list.ow-list tbody:hover>tr>*{background:var(--tint)}}
-.cf-list.ow-list tfoot>tr>*{height:52px;padding-top:7px;padding-bottom:7px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.cf-list.ow-list tfoot>tr>*{height:52px;padding-top:15px;padding-bottom:7px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 .cf-list.ow-list tfoot th{color:var(--ink-2)}
 @media (max-width:1240px){
   /* (less of it: "Forecast 1,000,000", "ค้างทั้งหมด 1,000,000") */

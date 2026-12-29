@@ -289,6 +289,16 @@ describe('design system guard', () => {
     }
     expect(rules.find((r) => r.sel === '.sl-sec-name')!.body).toMatch(/color:var\(--brand-deep\)/);
   });
+  it('the first line of every cell of ค้างรับรายลูกค้า stands on one level (owner, 29 Dec 2569: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
+    const cells = cssRules(noComments(FILES.find((f) => f.rel === 'owed.css')!.src)).filter((r) => r.sel.includes('.ow-list')), of = (sel: string) => cells.find((r) => r.sel === sel)?.body ?? '';
+    // the jobs, their later installments and the sum: each cell by its first words, not in the middle of the row (cashflow.css)…
+    expect(of('.cf-list.ow-list :is(tbody,tfoot)>tr>*')).toMatch(/vertical-align:baseline/);
+    // …which are the name and not the picture beside it, the status and not its mark
+    expect(of('.ow-list .cf-nm')).toMatch(/align-self:baseline/);
+    expect(of('.ow-list .st')).toMatch(/align-items:baseline/);
+    // and nothing takes an amount or a date out of the line again
+    expect(cells.filter((r) => /vertical-align:(?!baseline)/.test(r.body) || (/\.cf-cell/.test(r.sel) && /justify-content|min-height|padding|margin/.test(r.body))).map((r) => r.sel)).toEqual([]);
+  });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));
     // allowed: the company name in index.css, the band name, the wordmark
