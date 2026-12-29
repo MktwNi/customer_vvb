@@ -112,9 +112,17 @@ describe('deal status words (dot + word + one grey line)', () => {
       return [v.kind, v.word, v.sub, v.ready];
     };
     expect(w({})).toEqual(['neutral', 'ยังไม่เริ่ม', 'เพิ่มเมื่อ 6 ต.ค.', false]);
-    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/CALL2': { d: '2026-10-05', n: 'คุยแล้ว' } })).toEqual(['info', 'กำลังติดตาม', 'ล่าสุด CONTACT', false]);
-    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/FOLLOW': { d: '2026-10-05', n: 'โทรตาม' } })).toEqual(['info', 'กำลังติดตาม', 'ล่าสุด FOLLOW', false]);
-    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'รอผู้บริหารอนุมัติ' } })).toEqual(['warn', 'รอผล', 'รอผู้บริหารอนุมัติ', false]);
+    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/CALL2': { d: '2026-10-05', n: 'คุยแล้ว' } })).toEqual(['info', 'กำลังพูดคุย', 'ล่าสุด CONTACT', false]);
+    expect(w({ 'x/CALL1': { d: '2026-10-01', n: '' }, 'x/FOLLOW': { d: '2026-10-05', n: 'โทรตาม' } })).toEqual(['info', 'กำลังพูดคุย', 'ล่าสุด FOLLOW', false]);
+    expect(w({ 'x/QUOTATION': { d: '2026-10-05', n: '' } })).toEqual(['info', 'เสนอราคาแล้ว', 'ล่าสุด QUOTATION', false]);
+    // a note at CLOSE is not a result: the status is what the steps say, the note its line
+    expect(w({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'รอผู้บริหารอนุมัติ' } })).toEqual(['info', 'กำลังพูดคุย', 'รอผู้บริหารอนุมัติ', false]);
+    // Waiting: the day to contact again, come or not, or none
+    const wait = (day: string) => ({ 'x/QUOTATION': { d: '2026-09-05', n: '' }, 'x/@STATUS': { d: day, n: 'WAITING: รองบ' } });
+    expect(w(wait('2027-01-04'))).toEqual(['warn', 'Waiting', 'ติดต่อใหม่ 4 ม.ค.', false]);
+    expect(w(wait('2028-03-01'))).toEqual(['warn', 'Waiting', 'ติดต่อใหม่ มี.ค. 2571', false]);
+    expect(w(wait('2026-10-08'))).toEqual(['warn', 'Waiting', 'ถึงวันติดต่อแล้ว', false]);
+    expect(w(wait(''))).toEqual(['warn', 'Waiting', 'ยังไม่ใส่วันติดต่อ', false]);
     expect(w(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 })).toEqual(['ok', 'ได้งาน', 'รับแล้ว 1/2 งวด', false]);
     // no plan: a single PAY; recorded, it is paid when no amount says less came in
     expect(w({ ...YES, 'x/PAY1': { d: '2026-09-01', n: 'โอน' } })).toEqual(['ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน', true]);
@@ -131,7 +139,7 @@ describe('deal status words (dot + word + one grey line)', () => {
     const { S, d } = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } });
     d.jobStatus = 'closed';
     d.closedDate = '2026-10-02';
-    expect(statusView(S, d, TODAY)).toMatchObject({ tone: 'closed', word: 'ไม่ได้งาน', sub: 'ปิดงานแล้ว 2 ต.ค.', ready: false });
+    expect(statusView(S, d, TODAY)).toMatchObject({ st: 'lost', word: 'ไม่ได้งาน', sub: 'ปิดงานแล้ว 2 ต.ค.', ready: false });
   });
 });
 
@@ -153,6 +161,9 @@ describe('the next-step pill', () => {
     expect(n({ 'x/CALL2': { d: '2026-10-12', n: '' } })).toEqual(['planned', 'CONTACT', 'นัด 12 ต.ค.']);
     expect(n({ 'x/CALL1': { d: '2026-09-01', n: 'x' } })).toEqual(['overdue', 'QUOTATION', 'ส่งใบเสนอราคา']);
     expect(n({ 'x/CALL1': { d: '2026-10-07', n: 'x' } })).toEqual(['next', 'QUOTATION', 'ส่งใบเสนอราคา']);
+    // a Waiting customer has nothing late before its day
+    expect(n({ 'x/CALL1': { d: '2026-09-01', n: 'x' }, 'x/@STATUS': { d: '2026-10-09', n: 'WAITING' } })).toEqual(['next', 'QUOTATION', 'ส่งใบเสนอราคา']);
+    expect(n({ 'x/CALL1': { d: '2026-09-01', n: 'x' }, 'x/@STATUS': { d: '2026-10-08', n: 'WAITING' } })).toEqual(['overdue', 'QUOTATION', 'ส่งใบเสนอราคา']);
     expect(n({ 'x/CONTACT': { d: '2026-10-07', n: 'x' }, 'x/QUOTATION': { d: '2026-10-07', n: 'QT' } })).toEqual(['next', 'FOLLOW', 'ติดตามผล']);
     const { S, d } = one({ 'x/CALL1': { d: '2026-10-07', n: 'x' } });
     expect(nextStepView(S, d, TODAY)).toMatchObject({ code: 'QUOTATION', th: 'ส่งใบเสนอราคา', date: '', label: 'ถัดไป QUOTATION ส่งใบเสนอราคา — บันทึกวันที่และโน้ต' });

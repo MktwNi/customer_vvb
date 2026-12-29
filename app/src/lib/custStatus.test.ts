@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CUST_STS, markOf, markRec, STATUS_KEY, ST_APART, ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type StMark } from './custStatus';
-import { callDue, custStatus, emptySales, inForecast, newDeal, overdueDays, waitOf, type Deal, type DealAct, type DealDoc, type SalesState } from './sales';
+import { callDue, custStatus, emptySales, filterDeals, inForecast, newDeal, normSalesFilter, overdueDays, trackerStatus, waitOf, type Deal, type DealAct, type DealDoc, type SalesFilterIn, type SalesState } from './sales';
+import { liveCount, tableFilter } from './salesUi';
+import { closedTabRows, workCardRows } from './workUi';
 
 const T = '2026-12-29';
 const deal = (id: string, p: Partial<Deal> = {}): Deal => newDeal({ id, client: 'บริษัท ' + id, year: '2569', ...p }, 'me', '2026-12-20T03:00:00.000Z');
@@ -174,5 +176,40 @@ describe('waitOf and callDue: Waiting is silent until its day', () => {
       'b/CONTACT': { d: '2026-12-14', n: '' }, 'c/CLOSED DEAL': { d: '2026-10-02', n: 'NO' }, 'e/CONTACT': { d: '2026-12-15', n: '' },
     });
     expect(['a', 'b', 'c', 'd', 'e'].map((id) => callDue(S, S.deals[id], T))).toEqual([{ why: 'late', n: 89 }, { why: 'late', n: 15 }, null, null, null]);
+  });
+});
+
+describe('the status as a filter', () => {
+  const S = () => state([deal('a'), deal('b'), deal('c'), deal('d'), deal('e'), deal('z', { jobStatus: 'closed' }), deal('y', { jobStatus: 'closed' })], {
+    'b/CONTACT': { d: '2026-12-21', n: '' }, 'c/QUOTATION': { d: '2026-12-21', n: '' }, ['d/' + STATUS_KEY]: mark('wait', '2027-01-04'), 'e/CLOSED DEAL': { d: T, n: 'NO' }, 'z/CLOSED DEAL': { d: T, n: 'YES' },
+  });
+  const ids = (f: Partial<SalesFilterIn>) => filterDeals(S(), { year: '2569', job: 'open', ...f }, T).map((d) => d.id);
+  it('keeps the rows of that status', () => {
+    expect(CUST_STS.map((st) => ids({ st }).join())).toEqual(['a', 'b', 'c', '', 'd', 'e']);
+    expect(ids({ job: '', st: 'won' })).toEqual(['z']);
+  });
+  it('a value that is none is dropped, an old quick view too: nothing hides rows without saying so', () => {
+    expect(normSalesFilter({ year: '2569', st: 'wait' })).toEqual({ year: '2569', st: 'wait' });
+    for (const st of ['', 'WAIT', 'x'] as unknown as 'wait'[]) expect(normSalesFilter({ year: '2569', st })).toEqual({ year: '2569' });
+    for (const quick of ['notstarted', 'active', 'x'] as unknown as 'overdue'[]) expect(normSalesFilter({ year: '2569', quick })).toEqual({ year: '2569' });
+    expect(normSalesFilter({ year: '2569', quick: 'overdue' }).quick).toBe('overdue');
+  });
+  it('is about open work: the ปิดงาน tab does not read it, the counts in the pickers do', () => {
+    const s = S(), F = normSalesFilter({ year: '2569', st: 'wait' });
+    expect(closedTabRows(s, F, T).map((d) => d.id).sort()).toEqual(['y', 'z']);
+    expect(liveCount(s, F, 'resp', null, 'open', T)).toBe(1);
+    expect(liveCount(s, F, 'resp', null, 'closed', T)).toBe(2);
+    // สรุปผู้บริหาร has no such filter: what was worked for is not narrowed by one left over
+    expect(workCardRows(s, F, T).some((d) => d.id === 'z')).toBe(true);
+    expect(tableFilter(F)).toEqual({ st: 'wait' });
+  });
+});
+
+describe('the one line of a job elsewhere', () => {
+  it('its status, and what goes with it', () => {
+    const S = state([deal('a'), deal('b'), deal('c'), deal('d', { jobStatus: 'closed' })], {
+      'a/QUOTATION': { d: '2026-12-21', n: '' }, ['b/' + STATUS_KEY]: mark('wait', '2027-01-04', 'รองบ'), ['c/' + STATUS_KEY]: mark('wait'), 'd/CLOSED DEAL': { d: T, n: 'YES' },
+    });
+    expect(['a', 'b', 'c', 'd'].map((id) => trackerStatus(S, S.deals[id], T))).toEqual(['เสนอราคาแล้ว | ขั้นล่าสุด QUOTATION', 'Waiting | ติดต่อใหม่ 4 ม.ค. 2570', 'Waiting | ยังไม่ใส่วันติดต่อ', 'ปิดงาน | ผล YES']);
   });
 });

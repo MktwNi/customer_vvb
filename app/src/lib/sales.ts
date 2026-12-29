@@ -13,7 +13,7 @@
  * Pure functions only (no DOM) so everything here is unit-tested.
  */
 import { norm } from './core';
-import { addDays, daysBetween, localDay, pad, todayISO } from './format';
+import { addDays, daysBetween, isoTh, localDay, pad, todayISO } from './format';
 import { ceOf, inRange, isDay, monthEnd, normDateF, resolveDate, type DateBasis, type DateF, type Range } from './dateRange';
 import type { NotifyCfg, QtCheck } from './notify';
 import type { MonthClose, PayCheck, PayChkCfg } from './payCheck';
@@ -28,7 +28,7 @@ import {
 } from './steps';
 export * from './steps';
 import { SAVED_SEP, shown } from './sep';
-import { ST_APART, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
+import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -612,21 +612,9 @@ export function dealResult(s: SalesState, d: Deal): 'YES' | 'NO' | 'WAIT' | '' {
   return v === 'YES' ? 'YES' : v === 'NO' ? 'NO' : v ? 'WAIT' : '';
 }
 
-/** The deal's result and status in words. `started`: something is recorded at one of its steps (an older stage
- *  read into one too), or a contact record (a call, an e-mail, a meeting) was made. */
-export function dealStatus(s: SalesState, d: Deal) {
-  const r = dealResult(s, d);
-  const started = startedAt(s, d);
-  // the result never uses the word "ปิด": ปิดงาน is what moves a job to the ปิดงาน tab
-  const overall =
-    d.jobStatus === 'closed' ? 'ปิดงาน'
-    : r === 'YES' ? 'ได้งาน'
-    : r === 'NO' ? 'ไม่ได้งาน'
-    : r === 'WAIT' ? stepOf(s, d.id, DEAL_STAGE).n.trim()
-    : started ? 'กำลังดำเนินการ'
-    : 'ยังไม่เริ่ม';
-  return { result: r, overall, started };
-}
+/** The deal's result, and whether work on it has started: something is recorded at one of its steps (an older stage
+ *  read into one too), or a contact record (a call, an e-mail, a meeting) was made. Its status in words: custStatus. */
+export const dealStatus = (s: SalesState, d: Deal) => ({ result: dealResult(s, d), started: startedAt(s, d) });
 
 /** Something is recorded at one of its steps (an older stage read into one too), or a contact record was made. */
 function startedAt(s: SalesState, d: Pick<Deal, 'id'>): boolean {
@@ -679,6 +667,8 @@ export const inForecast = (s: SalesState, d: Deal, today: string): boolean => !S
 /** A Waiting customer's day to contact again: none set yet, still ahead, due (come, and nobody has contacted them since),
  *  or used (come, and somebody has: it needs a new day). */
 export interface WaitView { day: string; why: string; state: 'none' | 'ahead' | 'due' | 'used' }
+/** What stands in the day's place while a Waiting customer has none to come (state none, or used). */
+export const NO_WAIT_DAY = 'ยังไม่ใส่วันติดต่อ';
 /** What a Waiting customer waits for, null for any other. A joint quotation's day is its payer's; a contact with the
  *  payer answers it for every company, one with a company for that company (and for the quotation's own row). */
 export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
@@ -1052,14 +1042,14 @@ export function docMismatch(x: Pick<DealDoc, 'amount' | 'detected' | 'kept'>): {
  *  "Forecast ที่พิมพ์ไว้", "ยอดที่รับ"); an English word is set off with a space, as everywhere in the app. */
 export const mismatchText = (doc: number, fig: number, what: string) => `ยอดในเอกสาร ${fmtMoney(doc)} บาท ไม่ตรงกับ${/^[A-Za-z]/.test(what) ? ' ' : ''}${what} ${fmtMoney(fig)} บาท (ต่าง ${fmtMoney(Math.abs(Math.round((doc - fig) * 100) / 100))})`;
 
-/** One line for a deal: its status, and the result when the job is closed ("ปิดงาน" alone doesn't say whether it was won), else the stage reached. */
+/** One line for a deal: its status (custStatus), and what goes with it: the installments received of a won job's plan,
+ *  the day a Waiting customer is contacted again, else the stage reached. A closed job is "ปิดงาน" with its result
+ *  (the word alone doesn't say whether it was won). */
 export function trackerStatus(S: SalesState, d: Deal, today = todayISO()) {
-  const st = dealStatus(S, d);
-  const res = st.result === 'YES' || st.result === 'NO' ? st.result : '';
-  const last = lastStage(S, d, today);
-  const plan = d.jobStatus === 'open' && res === 'YES' ? planOf(S, d, today) : null;
-  const overall = plan ? `ได้งาน | รับแล้ว ${plan.paidN}/${plan.n} งวด` : st.overall.length > 40 ? st.overall.slice(0, 40) + '…' : st.overall; // a waiting note can be long
-  return [overall, d.jobStatus === 'closed' && res ? 'ผล ' + res : '', !res && last ? 'ขั้นล่าสุด ' + last : ''].filter(Boolean).join(' | ');
+  const res = dealResult(S, d), last = lastStage(S, d, today), stage = last ? 'ขั้นล่าสุด ' + last : '';
+  if (d.jobStatus === 'closed') return ['ปิดงาน', res === 'YES' || res === 'NO' ? 'ผล ' + res : stage].filter(Boolean).join(' | ');
+  const st = custStatus(S, d, today), w = waitOf(S, d, today), plan = st === 'won' ? planOf(S, d, today) : null;
+  return [ST_WORD[st], plan ? `รับแล้ว ${plan.paidN}/${plan.n} งวด` : w ? (w.day ? 'ติดต่อใหม่ ' + isoTh(w.day) : NO_WAIT_DAY) : st === 'won' || st === 'lost' ? '' : stage].filter(Boolean).join(' | ');
 }
 
 // ------------------------------------------------------------------ payment plan (dpay records)
@@ -1674,20 +1664,20 @@ export function countGuard(
 }
 
 /** Quick views of the table: what needs doing (combined with the other filters). `paylate` is reached
- *  from the KPI ค้างรับ ("เลยกำหนด"): won deals with an installment past its due date. */
-export type QuickView = '' | 'overdue' | 'notstarted' | 'active' | 'payment' | 'ready' | 'paylate';
+ *  from the KPI ค้างรับ ("เลยกำหนด"): won deals with an installment past its due date. (Where a customer stands is
+ *  the filter `st`.) */
+export type QuickView = '' | 'overdue' | 'payment' | 'ready' | 'paylate';
+const QUICKS: QuickView[] = ['', 'overdue', 'payment', 'ready', 'paylate'];
 export function quickMatch(s: SalesState, d: Deal, q: QuickView, today: string) {
   if (!q) return true;
   if (q === 'overdue') return overdueDays(s, d, today) != null;
   // (a joint quotation is ready as one: its header and its companies when its payer is, closeReady; the
   // view counts it once, workTally jobs)
   if (q === 'ready') return d.jobStatus === 'open' && closeReady(s, d, today);
-  const st = dealStatus(s, d);
-  if (q === 'notstarted') return !st.started;
-  if (q === 'active') return st.started && (st.result === '' || st.result === 'WAIT');
-  if (q === 'paylate') return st.result === 'YES' && !!payState(s, d, today).plan?.late.length;
+  if (dealResult(s, d) !== 'YES') return false;
+  if (q === 'paylate') return !!payState(s, d, today).plan?.late.length;
   // won, and an installment (a PAY stage, or a line of the plan) is still to be received
-  return st.result === 'YES' && payState(s, d, today).left.length > 0;
+  return payState(s, d, today).left.length > 0;
 }
 
 export type { DateBasis, DateF } from './dateRange';
@@ -1717,6 +1707,8 @@ export interface SalesFilter {
   /** หน่วยงาน (package dash): the units a deal's money goes to (lib/contrib.ts dealUnits; NONE = ยังไม่ระบุหน่วยงาน) */
   unit?: ListF;
   result?: ResultF; date?: DateF | null;
+  /** สถานะลูกค้า: one of the six (custStatus; the boxes over the table). About open work, as the quick views are. */
+  st?: CustSt;
   /** ใบเสนอราคา: sent (quoteSent) or not yet (the Sales Tracker's filter row; not สรุปผู้บริหาร's) */
   quote?: QuoteF;
   /** 'cash' (the table's lens "เงินเข้าตามปี", the Cashflow tab): a deal of another year counts in this one
@@ -1744,7 +1736,8 @@ const RESULTS: ResultF[] = ['', 'YES', 'NO', 'WAIT', 'EMPTY'];
 export function normSalesFilter(f: SalesFilterIn): SalesFilter {
   const out: SalesFilter = { year: f.year };
   if (f.q) out.q = f.q;
-  if (f.quick) out.quick = f.quick;
+  if (f.quick && QUICKS.includes(f.quick)) out.quick = f.quick;
+  if (f.st && CUST_STS.includes(f.st)) out.st = f.st;
   if (f.job) out.job = f.job;
   for (const k of LIST_KEYS) {
     const v = f[k];
@@ -1890,6 +1883,7 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       }
       if (f.quote && quoteSent(s, d, today) !== (f.quote === 'sent')) return false;
       if (f.quick && !quickMatch(s, d, f.quick, today)) return false;
+      if (f.st && custStatus(s, d, today) !== f.st) return false;
       if (range && !f.pay && !dateMatch(s, d, range, f.date!.basis, today)) return false;
       if (terms.length) {
         const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);

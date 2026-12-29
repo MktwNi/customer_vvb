@@ -520,7 +520,7 @@ function Toolbar({ S, F, yearDeals, base, today, job, shown, total }: { S: Sales
   const mine = !!me && !!F.resp && !F.resp.not && F.resp.v.length === 1 && F.resp.v[0] === me;
   const quick = F.quick || '';
   const seg = quick === 'paylate' ? 'payment' : quick;
-  const views: [QuickView, string][] = [['', 'ทั้งหมด'], ['overdue', 'ค้างติดตาม'], ['notstarted', 'ยังไม่เริ่ม'], ['active', 'กำลังติดตาม'], ['payment', 'รอชำระเงิน'], ['ready', 'พร้อมปิดงาน']];
+  const views: [QuickView, string][] = [['', 'ทั้งหมด'], ['overdue', 'ค้างติดตาม'], ['payment', 'รอชำระเงิน'], ['ready', 'พร้อมปิดงาน']];
   const pick = (q: QuickView) => up({ quick: q }, { slCollapsed: {} });
   // the quick views' counts: one pass each over the rows, the contact records indexed once (ค้างติดตาม reads them);
   // พร้อมปิดงาน counts jobs (a joint quotation closes as one: once, lib/sales workTally)
@@ -1478,7 +1478,7 @@ function StatusCell({ d, compact, bare, t }: { d: Deal; compact?: boolean; bare?
       {od != null ? (
         <Status kind="urgent" chip title={`${sv.word}${sv.sub ? ' | ' + sv.sub : ''} | ไม่ได้ติดต่อเกิน 14 วัน`}>ค้าง {fmtN(od)} วัน</Status>
       ) : (
-        <Status kind={sv.kind} title={sv.sub && (bare || sv.tone === 'wait') ? sv.sub : undefined}>{sv.word}</Status>
+        <Status kind={sv.kind} title={bare && sv.sub ? sv.sub : undefined}>{sv.word}</Status>
       )}
       <MissBadge d={d} />
       {!compact &&

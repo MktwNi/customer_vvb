@@ -8,9 +8,9 @@
 import { fmtN } from './format';
 import { filterDeals, fmtMoney, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
 
-/** The ปิดงาน tab's rows for the table's filters `F`: its closed jobs (the quick views are about open work,
- *  not applied there). Its tab counter is the jobs of these for the year alone ({ year }). */
-export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?: (d: Deal) => string): Deal[] => filterDeals(s, { ...F, quick: '', job: 'closed' }, today, hay);
+/** The ปิดงาน tab's rows for the table's filters `F`: its closed jobs (the quick views and the status are about open
+ *  work, not applied there). Its tab counter is the jobs of these for the year alone ({ year }). */
+export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?: (d: Deal) => string): Deal[] => filterDeals(s, { ...F, quick: '', st: undefined, job: 'closed' }, today, hay);
 
 /**
  * The list of สรุปผู้บริหาร's ทำงานให้แล้ว for its filters `F`: a date range is read on the day each job closed
@@ -19,7 +19,7 @@ export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?
  * worked for of this list (workTally with jointAttr(F)).
  */
 export const workCardRows = (s: SalesState, F: SalesFilter, today: string): Deal[] =>
-  filterDeals(s, { ...F, quick: '', pay: undefined, date: F.date ? { ...F.date, basis: 'closed' } : null }, today);
+  filterDeals(s, { ...F, quick: '', st: undefined, pay: undefined, date: F.date ? { ...F.date, basis: 'closed' } : null }, today);
 /** Its small line: what it counts, in the period picked (`q` a quarter picked, else `ranged` any range). */
 export const workCardSub = (q: number, ranged: boolean) => `ได้งานและ${q ? `ปิดในไตรมาส ${q}` : ranged ? 'ปิดในช่วงนี้' : 'ปิดงานแล้ว'} | ไม่นับซ้ำ`;
 

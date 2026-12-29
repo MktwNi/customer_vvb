@@ -8,7 +8,7 @@ import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import {
   dealMoney, dealResult, dealStatus, decodeTrackerText, emptySales, filterDeals, fixPhone, htmlToText, importId, importJobId, importKey, isoDate, lastContact, looseMoney, matchSource, money, newDeal, overdueDays,
-  parseContact, parseCsv, parseTrackerJson, parseTrackerSheet, salesStats, DEFAULT_SECTIONS, DEFAULT_SOURCES, type Deal, type SalesState, type TrackerClient,
+  parseContact, parseCsv, parseTrackerJson, parseTrackerSheet, salesStats, trackerStatus, DEFAULT_SECTIONS, DEFAULT_SOURCES, type Deal, type SalesState, type TrackerClient,
 } from './sales';
 import { CUSTOM_ID_MIN, isLocalOnly } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
@@ -32,10 +32,9 @@ describe('sales tracker rules (same as the original tracker)', () => {
     const S = state([a, b, c], { 'a/CLOSED DEAL': { d: '2026-09-20', n: ' yes ' }, 'c/CALL1': { d: '2026-10-02', n: '' }, 'b/CLOSED DEAL': { d: '', n: 'รอผู้บริหาร' } });
     expect(dealResult(S, a)).toBe('YES');
     expect(dealResult(S, b)).toBe('WAIT');
-    expect(dealStatus(S, a).overall).toBe('ได้งาน'); // the result never says "ปิด": that is ปิดงาน
-    expect(dealStatus(S, b).overall).toBe('ปิดงาน');
-    expect(dealStatus(S, c).overall).toBe('กำลังดำเนินการ');
-    expect(dealStatus(S, deal()).overall).toBe('ยังไม่เริ่ม');
+    expect([a, b, c, deal()].map((d) => dealStatus(S, d).started)).toEqual([true, true, true, false]);
+    // the words of a line (lib/custStatus.ts); the result never says "ปิด": that is ปิดงาน
+    expect([a, b, c, deal()].map((d) => trackerStatus(S, d, '2026-10-06'))).toEqual(['ได้งาน', 'ปิดงาน | ขั้นล่าสุด CLOSE', 'กำลังพูดคุย | ขั้นล่าสุด CONTACT', 'ยังไม่เริ่ม']);
     expect(overdueDays(S, a, '2026-10-06')).toBe(16); // since its CLOSED DEAL stage date, 2026-09-20
     expect(overdueDays(S, a, '2026-09-25')).toBeNull(); // ≤ 14 days
     expect(overdueDays(S, b, '2026-12-01')).toBeNull(); // closed jobs are never overdue
