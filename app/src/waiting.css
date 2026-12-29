@@ -38,14 +38,12 @@
 /* a low window: a lower wave, more names */
 @media (max-height:899px){.wt:not(.ph) .wt-months{padding-top:66px}.wt:not(.ph) .wt-wave{height:62px}.wt:not(.ph) .wt-nil{inset:20px 0 auto}}
 
-/* ---- the card under it: what stands over the names, or the bar that gives several of them one day */
-.wt-card{padding:16px 14px 14px 22px}
-.wt-card>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 14px;min-height:28px;padding-right:24px}
-.wt-card h3{margin:0;font-size:var(--fs-card);font-weight:500;color:var(--ink)}
-.wt-card h3 i{margin:0 5px;font-style:normal;font-weight:400;color:#C3CBDD}
-.wt-card h3 b{font-weight:500}
-:is(.wt-by,.wt-fc){font-size:var(--fs-sec);color:var(--ink-2)}
-.wt-fc{margin-left:auto;font-variant-numeric:tabular-nums}
+/* ---- the sheet under it, drawn as the other lists' groups are (index.css .sl-sec): a name, how many, what is late among them,
+   the sum; the columns over a dark line; plain rows. Or the bar that gives several of them one day */
+.wt-card{padding:14px 14px 14px 22px}
+.wt-card>header{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 10px;padding-right:24px}
+.wt-by{font-size:var(--fs-body);color:var(--ink-2)}
+.wt-card .sl-s-tot b{font-variant-numeric:tabular-nums}
 .wt-many{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;padding:0 24px 6px 0}
 .wt-many>b{min-width:150px;font-weight:500;font-size:var(--fs-card);color:var(--link)}
 .wt-many .lnk{font-size:var(--fs-sec)}
@@ -81,7 +79,7 @@
 .wt-r{display:grid;grid-template-columns:var(--cols);gap:0 18px;align-items:baseline;font-size:var(--fs-body);color:var(--ink)}
 .wt-r:not(.hd){cursor:pointer;position:absolute;left:0;right:0;height:var(--row);padding-top:7px;line-height:23px}
 .wt-r :is([role=cell],[role=columnheader]){min-width:0}
-.wt-r.hd{position:sticky;top:0;z-index:2;flex:none;height:36px;line-height:36px;white-space:nowrap;background:var(--card);box-shadow:0 1px 0 var(--divider);font-size:var(--fs-meta);color:var(--muted)}
+.wt-r.hd{position:sticky;top:0;z-index:2;flex:none;height:36px;line-height:36px;white-space:nowrap;background:var(--card);border-bottom:2px solid var(--ink);font-size:var(--fs-meta);color:var(--muted)}
 .wt-r .r{text-align:right;font-variant-numeric:tabular-nums}
 .wt-r .s{font-size:var(--fs-sec);color:var(--ink-2)}
 .wt-r .s.nil{color:var(--muted)}
@@ -105,10 +103,6 @@ button.wt-w{cursor:pointer}
 .wt-co>:is(a,span){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
 .wt-co a{color:var(--link);text-decoration:none}
 .wt-add{font-size:var(--fs-sec)}
-.wt-ok{cursor:pointer;display:grid;place-items:center;width:30px;height:30px;margin:0;padding:0;border:0;border-radius:50%;background:var(--tint-2);color:var(--link);transition:background-color .12s,color .12s}
-@media (hover:hover){.wt-ok:hover{background:linear-gradient(145deg,#6A97F5,#1849C6 82%);color:#fff}}
-/* (level with the first line of its row, and none of it: it would push the words down) */
-.wt-r>.wt-tk{align-self:start;justify-self:end;margin:-3px 10px 0 0}
 /* being chosen: the whole row is what is pressed */
 .tick .wt-nm{gap:12px}
 .tick .wt-nm>.ckb{align-self:flex-start}
@@ -139,9 +133,11 @@ button.wt-w{cursor:pointer}
 .wt-dots{display:flex;justify-content:center;gap:6px;padding-top:4px}
 .wt-dots i{width:6px;height:6px;border-radius:3px;background:#D5DEF2;transition:width .15s}
 .wt-dots .on{width:18px;background:var(--brand)}
-.ph .wt-card{padding:14px 16px 6px}
-.ph .wt-card>header{padding-right:0}
-.wt-ul{list-style:none;margin:4px 0 0;padding:0}
+/* (the sheet goes from one side of the screen to the other, a group's head under its dark line: index.css .sl-mlist) */
+.ph .wt-card{margin:4px calc(-1*var(--main-px)) 0;padding:18px var(--main-px) 6px;border-width:1px 0;border-radius:0;box-shadow:none}
+.ph .wt-card>header{padding:11px 0;border-top:2px solid var(--ink);border-bottom:1px solid var(--field)}
+.ph .wt-by{order:1;flex:1 0 100%}
+.wt-ul{list-style:none;margin:0;padding:0}
 .wt-ul>li{display:flex;align-items:center;gap:12px;min-height:62px;border-top:1px solid var(--divider)}
 .wt-ul>li:first-child{border-top:0}
 .wt-ul>li{padding:7px 0}
@@ -149,8 +145,10 @@ button.wt-w{cursor:pointer}
 .wt-tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:23px}
 .wt-tx>.bits{flex-wrap:nowrap;font-size:var(--fs-sec);color:var(--ink-2)}
 .wt-tx>.bits>span:not(:last-child){flex:none}
-.ph .wt-ok{width:40px;height:40px}
-.wt-call{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--tint-2);color:var(--link)}
+/* (flat marks, a thumb's place each, the last one's sign at the end of the line) */
+.wt-mk{cursor:pointer;flex:none;display:grid;place-items:center;width:44px;height:44px;margin:0;padding:0;border:0;background:none;color:var(--link)}
+.wt-mk+.wt-mk{margin-left:-12px}
+.wt-mk:last-child{margin-right:-12px}
 .wt-end{height:1px}
 @media (min-width:600px){.ph .wt-months{width:100%}.wt-dots{display:none}}
 /* (a phone's row of tabs has room for one count: the open tab's) */
@@ -165,11 +163,11 @@ button.wt-w{cursor:pointer}
 .wt-q>label.cst-lab{margin-top:6px}
 .wt-q .seg.sl-seg2{flex-wrap:nowrap}
 
-@media (forced-colors:active){.wt-s[aria-pressed=true],.wt-r.on,.wt-r[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}.wt-ok{border:1px solid ButtonText}}
-@media (prefers-reduced-motion:reduce){.wt-s,.wt-ok,.wt-dots i{transition:none}}
+@media (forced-colors:active){.wt-s[aria-pressed=true],.wt-r.on,.wt-r[aria-current=true]{outline:2px solid Highlight;outline-offset:-2px}}
+@media (prefers-reduced-motion:reduce){.wt-s,.wt-dots i{transition:none}}
 /* on paper every row stands in the page (SalesWait.tsx draws them all for it), a day over its rows */
 @media print{
-  .wt-tools .lnk,.wt-ok,.wt-list .scr-bar{display:none!important}
+  .wt-tools .lnk,[data-wt=done],.wt-list .scr-bar{display:none!important}
   .wt-strip{display:none}
   .wt-list{height:auto}
   .wt-list .scr-x{position:static;overflow:visible;-webkit-mask:none;mask:none}

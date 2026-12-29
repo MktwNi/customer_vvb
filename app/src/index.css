@@ -1577,8 +1577,8 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
    rather than being cut; below 1400px the หมวด, ผู้รับผิดชอบ and date columns give the names room */
 .sl-ltable .sl-nm-b{white-space:normal}
 @media (max-width:1400px){.sl-ltable col.w-sec{width:12%}.sl-ltable col.w-resp{width:10%}.sl-ltable col.w-dt{width:104px}}
-.sl-ltable th{height:44px;font-size:var(--fs-meta);font-weight:400;color:var(--muted);text-align:left;border-bottom:1px solid var(--line);padding:0 8px}
-.sl-ltable td{padding:10px 8px;border-bottom:1px solid var(--divider);vertical-align:middle;overflow:hidden;text-overflow:ellipsis}
+.sl-ltable th{height:44px;font-size:var(--fs-meta);font-weight:400;color:var(--muted);text-align:left;border-bottom:2px solid var(--ink);padding:0 8px}
+.sl-ltable td{padding:10px 8px;border-bottom:1px solid var(--divider);vertical-align:baseline;overflow:hidden;text-overflow:ellipsis}
 .sl-ltable tr:last-child td{border-bottom:0}
 .sl-ltable .r{text-align:right}
 .sl-ltable tbody tr{transition:background-color .12s}

@@ -247,9 +247,9 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
         <ManyBar n={rowsN(chosen)} every={chosen.length === may.length} onAll={() => setPicks(new Set(may.map((r) => r.d.id)))} onNone={() => setPicks(new Set())} onSave={saveMany} onEnd={endMany} today={today} />
       ) : (
         <header>
-          <h3>{at.title}{done || at.key === 'none' ? ' ' : <i> | </i>}<b>{fmtN(at.n)}</b> ราย</h3>
+          <h3 className="sl-sec-name">{at.title}</h3> <span className="sl-s-n">{fmtN(at.n)} ราย</span>
           {beside}
-          {money && !phone && at.n > 0 && <span className="wt-fc">{sum.word} {m0(sum.n) || '0'}</span>}
+          {money && at.n > 0 && <span className="sl-s-tot">{sum.word} <b>{m0(sum.n) || '0'}</b></span>}
         </header>
       )}
       {!at.n ? <NobodyLeft at={at} next={next} onNext={() => next && go(next.key)} /> : phone ? <Cards {...p} /> : <Names {...p} />}
@@ -345,7 +345,7 @@ function Names(p: NamesProps) {
           <span role="columnheader">ผู้ติดต่อ</span>
           <span role="columnheader">ผู้รับผิดชอบ</span>
           {money && <span role="columnheader" className="r">Forecast</span>}
-          {done && <span role="columnheader" className="r">ติดต่อแล้ว</span>}
+          {done && <span role="columnheader"><span className="sr-only">ติดต่อแล้ว</span></span>}
         </div>
         <div className="wt-body" role="presentation" ref={box} style={{ height: rows.length * ROW }}>
           {groups.filter((g) => g.at < to && g.at + g.rows.length > from).map((g) => (
@@ -396,7 +396,7 @@ function Row({ x, n, top, money, done, tick, onAsk }: { x: Said; n: number; top:
       </span>
       <span role="cell" className="wt-ow" title={x.ownTip || undefined}>{x.own ? <b><Th>{x.own}</Th></b> : <span className="nil">ยังไม่ระบุ</span>}</span>
       {money && <span role="cell" className={'r' + (r.again || !x.fc ? ' nil' : '')} title={r.again && x.fc ? `ยอดของงานเดิมปี ${d.year}` : undefined}>{x.fc || '—'}</span>}
-      {done && <span role="cell" className="wt-tk">{may && <DoneBtn x={x} onAsk={onAsk} />}</span>}
+      {done && <span role="cell" className="r">{may && <DoneBtn x={x} onAsk={onAsk} />}</span>}
     </div>
   );
 }
@@ -414,7 +414,10 @@ function Why({ x, may, onAsk }: AskProps & { may: boolean }) {
   return <button type="button" className={'wt-w' + (cls && ' ' + cls)} data-wt="why" aria-haspopup="dialog" aria-label={says} title={x.tip || 'กดเพื่อใส่ว่ารออะไรอยู่'} onClick={(ev) => onAsk('day', r.d, ev.currentTarget)}>{said}</button>;
 }
 const DayBtn = ({ x, onAsk }: AskProps) => <button type="button" className="lnk wt-add" data-wt="day" aria-haspopup="dialog" aria-label={`${x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}ติดต่อ ${x.name}`} onClick={(ev) => onAsk('day', x.r.d, ev.currentTarget)}>{x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}</button>;
-const DoneBtn = ({ x, onAsk }: AskProps) => <button type="button" className="wt-ok" data-wt="done" aria-haspopup="dialog" aria-label={`ติดต่อ ${x.name} แล้ว`} title="ติดต่อแล้ว" onClick={(ev) => onAsk('done', x.r.d, ev.currentTarget)}><Icon name="check" size={16} /></button>;
+/** Somebody contacted them: in words at a row's end, a flat mark where a phone's line has no room for the words. */
+const DoneBtn = ({ x, onAsk, mark }: AskProps & { mark?: boolean }) => (
+  <button type="button" className={mark ? 'wt-mk' : 'lnk wt-add'} data-wt="done" aria-haspopup="dialog" aria-label={`ติดต่อแล้ว ${x.name}`} onClick={(ev) => onAsk('done', x.r.d, ev.currentTarget)}>{mark ? <Icon name="check" size={20} /> : 'ติดต่อแล้ว'}</button>
+);
 
 /** On a phone: forty names (or as many as reach the one it begins at), and forty more each time the end of them comes near. */
 const MORE = 40;
@@ -448,8 +451,8 @@ function Card({ x, done, onAsk }: AskProps & { done: boolean }) {
           {text && <span className={'wt-1' + (r.won ? ' won' : '')}><Th>{text}</Th></span>}
         </Bits>
       </span>
-      {done && may && <DoneBtn x={x} onAsk={onAsk} />}
-      {by.call && <a className="wt-call" href={by.call} aria-label={`โทรหา ${by.name ? by.name + ' ของ ' : ''}${name}`}><Icon name="phone" size={18} /></a>}
+      {done && may && <DoneBtn mark x={x} onAsk={onAsk} />}
+      {by.call && <a className="wt-mk" href={by.call} aria-label={`โทรหา ${by.name ? by.name + ' ของ ' : ''}${name}`}><Icon name="phone" size={20} /></a>}
     </li>
   );
 }

@@ -4,6 +4,7 @@
  * months to press, whose names stand under the one pressed and what a row says, on a computer and on a phone, for an account
  * that edits, one that only reads and one without amounts. Made-up companies and amounts; react-dom/server, no DOM.
  */
+import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, type UIState } from '../state';
@@ -152,7 +153,7 @@ describe('the wave of the months', () => {
   it('a month pressed shows its customers alone', () => {
     const h = page(tracker(SOME), { slWait: '2027-01' });
     expect(slots(h)).toEqual(['2 ถึงวันติดต่อ', '*2 ม.ค. 2570', '1 ถัดไป 2571', '1 ยังไม่ใส่วัน']);
-    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570 | 2 ราย', rows: 'jan1 jan2' });
+    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '2 ราย Forecast 34', rows: 'jan1 jan2' });
   });
   it('one that everybody has left stays (lib/waitList.ts holdSlot), says so, and shows the way to the next', () => {
     const w = waitSlots(waitRows(tracker(SOME), waitDeals(tracker(SOME), TODAY), TODAY), TODAY);
@@ -177,20 +178,20 @@ describe('the wave of the months', () => {
 describe('the names under it', () => {
   it('who is due: how many today and how many late, their Forecast, a row for each', () => {
     expect(list(page(tracker(SOME)))).toEqual({
-      title: 'ถึงวันติดต่อ 2 ราย', beside: 'วันนี้ 1 | เลยวันมาแล้ว 1 Forecast 1,200',
+      title: 'ถึงวันติดต่อ', beside: '2 ราย วันนี้ 1 | เลยวันมาแล้ว 1 Forecast 1,200',
       cols: 'วันติดต่อ ลูกค้า บริการ รออะไรอยู่ ผู้ติดต่อ ผู้รับผิดชอบ Forecast ติดต่อแล้ว', rows: 'late now',
     });
   });
   it('a row says when, who, the service, what for, whom to call, whose it is and the Forecast', () => {
     const r = row(page(tracker(SOME)), 'late');
-    expect(words(r.replace(/^[^>]*>/, ''))).toBe('เลยมา 9 วัน LATE CFO, CFP รองบประมาณ คุณวันดี 081-234-5678 สมชาย 1,000');
+    expect(words(r.replace(/^[^>]*>/, ''))).toBe('เลยมา 9 วัน LATE CFO, CFP รองบประมาณ คุณวันดี 081-234-5678 สมชาย 1,000 ติดต่อแล้ว');
     expect(r).toContain('href="tel:0812345678"');
     expect(r).toContain('title="บริษัท LATE จำกัด"');
   });
   it('one contacted since their day and then left too long is due again, said as everywhere: how long, no day that was set', () => {
     // (the second one becomes too long today: that is no "today" anyone has set)
     const h = page(tracker({ ...SOME, idle: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-10', ''] } }, just: { day: '2026-12-01', steps: { FOLLOW: ['2026-12-14', ''] } } }));
-    expect(list(h)).toMatchObject({ title: 'ถึงวันติดต่อ 4 ราย', beside: 'วันนี้ 1 | เลยวันมาแล้ว 3 Forecast 1,200', rows: 'late idle now just' });
+    expect(list(h)).toMatchObject({ title: 'ถึงวันติดต่อ', beside: '4 ราย วันนี้ 1 | เลยวันมาแล้ว 3 Forecast 1,200', rows: 'late idle now just' });
     expect(eye(h)).toEqual(['เลยมา 9 วัน', 'ค้าง 19 วัน', 'วันนี้', 'ค้าง 15 วัน']);
     expect(words(row(h, 'idle').replace(/^[^>]*>/, ''))).toMatch(/^ค้าง 19 วัน IDLE /);
   });
@@ -201,9 +202,15 @@ describe('the names under it', () => {
   });
   it('a customer without a day: a button to give one, and the last thing noted where nobody wrote what it waits for', () => {
     const h = page(tracker(SOME), { slWait: 'none' }), r = row(h, 'none');
-    expect(list(h)).toMatchObject({ title: 'ยังไม่ใส่วัน 1 ราย', beside: 'ใส่วันแล้ว ถึงวันระบบจะเตือนให้ Forecast 5' });
+    expect(list(h)).toMatchObject({ title: 'ยังไม่ใส่วัน', beside: '1 ราย ใส่วันแล้ว ถึงวันระบบจะเตือนให้ Forecast 5' });
     expect(seen(r.replace(/^[^>]*>/, ''))).toBe('ใส่วัน NONE — ขอเวลาคุยกับโรงงานก่อน ยังไม่ระบุ สมชาย 5');
     expect(r).toMatch(/title="โน้ตล่าสุด[^"]*ขอเวลาคุยกับโรงงานก่อน"/);
+  });
+  it('what is pressed in a row is said in words, with no sign beside them, and needs no name over its column', () => {
+    const h = page(tracker(SOME));
+    expect(row(h, 'late')).not.toContain('<svg');
+    expect(words(/<button[^>]*data-wt="done"[^>]*>([\s\S]*?)<\/button>/.exec(row(h, 'late'))![1])).toBe('ติดต่อแล้ว');
+    expect(seen(/<div class="wt-r hd"[\s\S]*?<\/div>/.exec(h)![0])).toBe('วันติดต่อ ลูกค้า บริการ รออะไรอยู่ ผู้ติดต่อ ผู้รับผิดชอบ Forecast');
   });
   it('a service nobody has set is a dash in its column, marked for the narrow page to leave out', () => {
     const cell = (id: string) => /<span role="cell" class="(s wt-sv[^"]*)"[^>]*>([^<]*)</.exec(row(page(tracker(SOME)), id))!.slice(1);
@@ -212,13 +219,13 @@ describe('the names under it', () => {
   it('a joint quotation is one row, named by its payer, counted by its companies', () => {
     const h = page(tracker({ h: { day: '2027-01-04', p: { forecast: 700 } }, m1: {}, m2: {} }, { h: ['m1', 'm2'] }));
     expect(tabs(h)[1]).toBe('Waiting 2');
-    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570 | 2 ราย', beside: 'Forecast 700', rows: 'h' });
+    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '2 ราย Forecast 700', rows: 'h' });
     expect(seen(row(h, 'h'))).toContain('H ร่วม 2 บริษัท');
   });
   it('hundreds of names: those in sight are drawn, all are counted', () => {
     const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => ['c' + i, { day: `2027-01-${String((i % 28) + 1).padStart(2, '0')}` }]));
     const h = page(tracker(many)), n = list(h).rows.split(' ').length;
-    expect(list(h).title).toBe('ม.ค. 2570 | 600 ราย');
+    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '600 ราย Forecast 0' });
     expect(n).toBeGreaterThan(20);
     expect(n).toBeLessThan(60);
     expect(h).toContain('aria-rowcount="601"');
@@ -241,7 +248,7 @@ describe('the names under it', () => {
 describe('finished jobs to ask again', () => {
   it('stand among them by their day, as such; their old amount is no Forecast', () => {
     const h = page(tracker(KEPT), { slWait: '2027-01' });
-    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570 | 3 ราย', beside: 'Forecast 34', rows: 'jan1 jan2 again' });
+    expect(list(h)).toMatchObject({ title: 'ม.ค. 2570', beside: '3 ราย Forecast 34', rows: 'jan1 jan2 again' });
     expect(seen(row(h, 'again'))).toContain('AGAIN — ต่องาน | ได้งานปี 2569');
   });
   it('are told apart by a switch, there only while there are any', () => {
@@ -274,7 +281,7 @@ describe('the filters are the table’s own', () => {
 describe('what an account may do', () => {
   it('one that edits: ticks who was contacted, changes a day, several at once', () => {
     const h = page(tracker(SOME));
-    expect(buttons(row(h, 'late'))).toEqual(['รองบประมาณ ของ LATE เปลี่ยนวันติดต่อหรือเรื่องที่รอ', 'ติดต่อ LATE แล้ว']);
+    expect(buttons(row(h, 'late'))).toEqual(['รองบประมาณ ของ LATE เปลี่ยนวันติดต่อหรือเรื่องที่รอ', 'ติดต่อแล้ว LATE']);
     expect(h).toContain('เลือกหลายราย');
     // (the tick is for those due: nobody is ticked off in a month to come)
     expect(buttons(row(page(tracker(SOME), { slWait: '2027-01' }), 'jan2'))).toEqual(['รอผู้บริหารอนุมัติ ของ JAN2 เปลี่ยนวันติดต่อหรือเรื่องที่รอ']);
@@ -290,7 +297,7 @@ describe('what an account may do', () => {
   });
   it('one without amounts: no Forecast', () => {
     const h = page(tracker(SOME), {}, READS.filter((c) => c !== 'view.money'));
-    expect(list(h)).toMatchObject({ beside: 'วันนี้ 1 | เลยวันมาแล้ว 1', cols: 'วันติดต่อ ลูกค้า บริการ รออะไรอยู่ ผู้ติดต่อ ผู้รับผิดชอบ' });
+    expect(list(h)).toMatchObject({ beside: '2 ราย วันนี้ 1 | เลยวันมาแล้ว 1', cols: 'วันติดต่อ ลูกค้า บริการ รออะไรอยู่ ผู้ติดต่อ ผู้รับผิดชอบ' });
   });
 });
 
@@ -346,6 +353,18 @@ describe('on a phone', () => {
     expect(li[0][2]).toMatch(/<a [^>]*href="tel:0812345678"[^>]*aria-label="โทรหา คุณวันดี ของ LATE"/);
     expect(li[1][2]).not.toContain('tel:');
     expect(h).not.toContain('role="table"');
+  });
+  it('two flat marks at the end of a line, contacted and call, each with its words for a screen reader', () => {
+    const li = /<li data-id="late">([\s\S]*?)<\/li>/.exec(phone(tracker(SOME)))![1];
+    expect([...li.matchAll(/<(?:a|button) [^>]*class="wt-mk"[^>]*>/g)].map((m) => /aria-label="([^"]*)"/.exec(m[0])![1])).toEqual(['ติดต่อแล้ว LATE', 'โทรหา คุณวันดี ของ LATE']);
+    // (a round pale ground under each of them, row after row, was turned down on 29 Dec)
+    const css = readFileSync(new global.URL('../waiting.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const own = [...css.matchAll(/([^{}]*)\{([^{}]*)\}/g)].filter((m) => m[1].includes('.wt-mk') && !m[1].includes(':hover'));
+    expect(own.length).toBeGreaterThan(0);
+    for (const m of own) expect(m[2], m[1]).not.toMatch(/background:(?!none)|gradient/);
+  });
+  it('its head says the sum too, as the head of a group does', () => {
+    expect(list(phone(tracker(SOME)))).toMatchObject({ title: 'ถึงวันติดต่อ', beside: '2 ราย วันนี้ 1 | เลยวันมาแล้ว 1 Forecast 1,200' });
   });
   it('hundreds of names: some to begin with, the rest as the page goes down', () => {
     const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => ['c' + i, { day: '2027-01-04' }])), h = phone(tracker(many));

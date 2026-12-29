@@ -10,6 +10,8 @@
 @media (forced-colors:active){.st-i{forced-color-adjust:none}}
 /* one with its word */
 .st-w{display:inline-flex;align-items:center;gap:8px;min-width:0;white-space:nowrap}
+/* (its line is the word's, not the mark's foot: what stands beside it keeps to it) */
+.st-w>span{align-self:baseline}
 
 /* ---- the boxes: what Forecast รวม counts in one card, what stands apart in another; a hairline between two boxes, the
    one pressed in the table's pale blue. The cards share a line while a box holds its count and its sum side by side. */

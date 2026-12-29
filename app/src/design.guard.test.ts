@@ -325,6 +325,13 @@ describe('design system guard', () => {
     // a head's name on the line of its first sum, where the second stands under it
     expect(of('.sl-sec:has(.k2-ac:not(.none))')).toMatch(/align-items:baseline/);
   });
+  it('and so do those of the closed jobs; its columns stand over a dark line, as those of the table and of Waiting beside it do', () => {
+    const rules = cssRules(FILES.filter((f) => ['index.css', 'waiting.css', 'status.css'].includes(f.rel)).map((f) => noComments(f.src)).join('\n')), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.sl-ltable td')).toMatch(/vertical-align:baseline/);
+    for (const sel of ['.sl-ltable th', '.wt-r.hd']) expect(of(sel), sel).toMatch(/border-bottom:2px solid var\(--ink\)/);
+    // (the mark of a result before its word: the line is the word's)
+    expect(of('.st-w>span')).toMatch(/align-self:baseline/);
+  });
   it('an amount beside a name in a list keeps its width: on the narrowest phone the name turns over, never the figure ("43,68" over "0")', () => {
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'cash-groups.css')!.src)), own = rules.filter((r) => r.sel === '.cg-m1>.cf-amt').map((r) => r.body).join(';');
     expect(own).toMatch(/flex:none/);
