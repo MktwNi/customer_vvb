@@ -2,6 +2,14 @@
    its own. A job with several installments to come keeps its name and its three amounts in one cell beside them all. */
 .ow .cf-s b{font-weight:500;color:var(--ink)}
 .ow-none{margin:12px 0 0;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
+/* the lines of the head take the room beside the picker, which goes under them on a phone, right over the rows it picks from */
+.ow .cf-h>div:first-child{flex:1 1 340px}
+.ow .cf-t{width:fit-content}
+.ow .cf-h .ow-none{margin-top:6px}
+/* what is still to come in the other years: a line breaks between its phrases, a figure stays with its words */
+.ow-oth{margin-bottom:0;line-height:1.7}
+.ow-oth .lnk{font-size:inherit}
+.ow-w{white-space:nowrap}
 .ow .csx-more{margin-top:14px}
 /* เดือนที่ครบกำหนด with a month picked: the look of a filter in use (filters.css .fchip.on) */
 .sel-btn.ow-pick.on{background-color:var(--tint);border-color:var(--tint-line)}

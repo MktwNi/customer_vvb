@@ -238,7 +238,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
           liveCount={(k, d) => liveCount(S, F, k, d, '', today)}
         />
       </div>
-      <OwedTable S={S} rows={owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F))} today={today} />
+      <OwedTable S={S} rows={owedRows(S, ofEveryYear(S, F, today), today, jointAttr(F))} year={year} onYear={goYear} today={today} />
       <section className="cf-card" aria-labelledby="cf-chart-t">
         <div className="cf-h">
           <div>
