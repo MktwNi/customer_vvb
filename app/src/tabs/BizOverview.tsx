@@ -82,7 +82,8 @@ export interface BizPageProps {
   proved: { fc: number; ac: number } | null;
   /** With a range in ช่วงเวลา or the filter การรับเงิน: that money, in place of all the jobs received. */
   paid?: CashCard | null;
-  /** What the year still has to come in, by the day it is due, and the part of it that is late (null without the money). */
+  /** What the year still has to come in, with a due date or without one, as Cashflow counts it, and the part of it that is late
+   *  (null without the money). */
   owed?: { amt: number; late: number } | null;
   /** The contacts of the last weeks; null when today is outside the period picked. */
   contacts?: ExecWeek[] | null;

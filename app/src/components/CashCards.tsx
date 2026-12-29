@@ -9,7 +9,6 @@ import { shortName } from '../lib/salesUi';
 import { softWave } from '../lib/softLine';
 import { Bits } from './Bits';
 import { Wave } from './CashChart';
-import { Icon, type IconName } from './icons';
 import { Scroller } from './Scroller';
 
 type Show = UIState['slCashShow'];
@@ -55,13 +54,12 @@ type Press = { on: boolean; word: string; go: () => void } | false;
 const Hit = ({ press, says }: { press?: Press; says: string }) => press ? <button type="button" className="cfk-hit" aria-pressed={press.on} aria-label={`${says} บาท | ${press.word}`} title={press.word} onClick={press.go} /> : null;
 
 /** One of the small ones. `press`: the whole card is the button. */
-export function Small({ cls = '', icon, label, value, zero, aside, sub, press, children }: { cls?: string; icon: IconName; label: string; value: string; zero?: boolean; aside?: ReactNode; sub: ReactNode; press?: Press; children?: ReactNode }) {
+export function Small({ cls = '', label, value, zero, aside, sub, press, children }: { cls?: string; label: string; value: string; zero?: boolean; aside?: ReactNode; sub: ReactNode; press?: Press; children?: ReactNode }) {
   return (
     <div className={'cfk-c' + cls + (press && press.on ? ' on' : '')}>
       <Hit press={press} says={`${label} ${value}`} />
       <div className="cfk-w">
         <span className="cfk-l">{label}</span>
-        <span className="cfk-i" aria-hidden="true"><Icon name={icon} /></span>
         <span className="cfk-r"><span className={'cfk-v' + (zero ? ' zero' : '')}>{value} <small>บาท</small></span>{aside}</span>
         <span className="cfk-s">{sub}</span>
       </div>
@@ -118,7 +116,6 @@ export function CashCards({ K, Y, others, X, year, today, own, filtered, checked
         <Hit press={gotIn} says={`เงินเข้าปี ${year} ${got}`} />
         <div className="cfk-w">
           <span className="cfk-l">เงินเข้าปี {year}</span>
-          <span className="cfk-i" aria-hidden="true"><Icon name="baht" /></span>
           <span className="cfk-r"><span className="cfk-v" style={{ '--em': +figEm(got).toFixed(2) } as CSSProperties}>{got} <small>บาท</small></span></span>
           <span className="cfk-s">{K.gotN ? <Bits>{`${fmtN(K.gotN)} รายการ`}{`บัญชีตรวจแล้ว ${fmtN(checked)}`}</Bits> : 'ยังไม่มีเงินเข้าในปีนี้'}</span>
         </div>
@@ -134,7 +131,7 @@ export function CashCards({ K, Y, others, X, year, today, own, filtered, checked
           </div>
         )}
       </div>
-      <Small cls=" plan" icon="plan" label={`แผนรับเงินปี ${year}`} value={m0(K.plan)} zero={!K.plan} press={K.plan > 0 && pick('owed', 'ดูเฉพาะงวดที่ยังไม่ได้รับ')}
+      <Small cls=" plan" label={`แผนรับเงินปี ${year}`} value={m0(K.plan)} zero={!K.plan} press={K.plan > 0 && pick('owed', 'ดูเฉพาะงวดที่ยังไม่ได้รับ')}
         sub={
           <>
             <Bits>
@@ -154,7 +151,7 @@ export function CashCards({ K, Y, others, X, year, today, own, filtered, checked
         }>
         {plan.length > 0 && <Plan months={plan} />}
       </Small>
-      <Small cls={' und' + (show === 'undated' || show === 'noday' ? ' on' : '')} icon="alert" label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} zero={!K.undated}
+      <Small cls={' und' + (show === 'undated' || show === 'noday' ? ' on' : '')} label="ยังไม่กำหนดวันรับ" value={m0(K.undated)} zero={!K.undated}
         aside={jobs.length > 0 && <button type="button" className="cfk-go" onClick={onUndated}>{Y.undated.some(mayPlan) ? 'กำหนดวันรับ' : 'ดูรายการ'}</button>}
         sub={
           <Bits>
@@ -167,7 +164,7 @@ export function CashCards({ K, Y, others, X, year, today, own, filtered, checked
         {jobs.length > 0 && <Scroller key={year} cls="cfk-us" still={!e.can('view.sales')} role="list" aria-label="งานที่ยังไม่กำหนดวันรับ">{jobs.map(row)}</Scroller>}
       </Small>
       {X && (
-        <Small cls=" net" icon="wallet" label="คงเหลือสุทธิ" value={m0(X.net)} zero={!X.net} sub={<Bits>{<>เงินออก {paid('จ่ายแล้ว', X.paid, 'all')}</>}{paid('ค้างจ่าย', X.unpaid, 'owed')}</Bits>}>
+        <Small cls=" net" label="คงเหลือสุทธิ" value={m0(X.net)} zero={!X.net} sub={<Bits>{<>เงินออก {paid('จ่ายแล้ว', X.paid, 'all')}</>}{paid('ค้างจ่าย', X.unpaid, 'owed')}</Bits>}>
           <div className="cfk-p">
             <span>{left == null ? 'ยังไม่มีเงินเข้าในปีนี้' : left < 0 ? 'จ่ายมากกว่าเงินที่รับ' : <>เหลือ <b>{left}%</b> ของเงินที่รับ</>}</span>
             {left != null && <i className="cfk-line" aria-hidden="true"><i style={{ width: `${Math.max(0, left)}%` }} /></i>}
