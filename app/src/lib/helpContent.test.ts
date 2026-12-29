@@ -4,7 +4,7 @@ import { CUST_STS, ST_APART, ST_DESC, ST_WORD } from './custStatus';
 import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
 import { RECON_AHEAD, RECON_ALL, RECON_FEW } from './notify';
-import { AGAIN_LABEL, AGAIN_WORD } from './recontact';
+import { AGAIN_LABEL, AGAIN_WORD, CYCLE_LABEL } from './recontact';
 import { OVERDUE_DAYS, noWaitDay } from './sales';
 import { APART_SHOW } from './statusGroups';
 import { waitSlots } from './waitList';
@@ -350,9 +350,14 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
   it('says how many the bell lists before it sends the rest to the tab, as the bell does', () => {
     expect(words('bell')).toContain(`มากกว่า ${RECON_ALL} รายการ จะแสดง ${RECON_FEW} รายการแรก`);
   });
-  it('says that a joint quotation has no switch to be reminded by', () => {
-    // (the window that closes one is of its own: components/JointQt.tsx JointClose)
-    expect(of('sales-close').steps.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ใบเสนอราคาร่วมยังไม่มีสวิตช์นี้/);
+  it('says that a joint quotation is reminded of once for all its companies, and starts its next round as one', () => {
+    expect(all).not.toMatch(/ยังไม่มีสวิตช์นี้/);
+    expect(of('sales-close').steps.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ใบเสนอราคาร่วมเตือนครั้งเดียวทั้งใบ/);
+    const j = of('sales-joint-qt').steps;
+    expect(j.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ครั้งเดียวทั้งใบ/);
+    for (const id of ['sales-close', 'sales-joint-qt']) expect(of(id).steps.find((x) => x.includes(`“${CYCLE_LABEL}”`)), id).toMatch(/ทุกบริษัท|พร้อมผู้จ่าย/);
+    for (const q of ['เปิดรอบใหม่', 'งานปีหน้า']) expect(ids(searchHelp(q).topics), q).toEqual(expect.arrayContaining(['sales-close', 'sales-joint-qt']));
+    expect(news.find((x) => x.title === 'ปิดงานปุ่มเดียว')!.text).toMatch(/ใบเสนอราคาร่วมเตือนครั้งเดียวทั้งใบ/);
   });
   it('tells in the news where the box Waiting leads', () => {
     expect(news.find((x) => x.title === 'กล่องสถานะลูกค้า')!.text).toMatch(/กล่อง Waiting พาไปที่แท็บ Waiting/);

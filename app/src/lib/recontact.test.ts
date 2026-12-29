@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AGAIN_LABEL, CYCLE_LABEL, CYCLE_YEAR_BLOCK, cycleBlock, cycleDefault, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleYears, isCycleJob, isoDay, keptLine, nextErr, nextYear, recontactErr, recontactOf, yearLater,
+  AGAIN_LABEL, CYCLE_LABEL, cycleBlock, cycleDefault, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleStuck, cycleYears, isCycleJob, isoDay, keptLine, nextErr, nextYear, recontactErr, recontactOf, yearLater,
 } from './recontact';
 import { emptySales, newDeal, toDeal, type Deal, type SalesState } from './sales';
 
@@ -66,15 +66,12 @@ describe('the day a job is kept until', () => {
     expect(['kept', 'plain', 'open', 'bad'].map((id) => recontactOf(s, s.deals[id]))).toEqual(['2027-03-01', '', '', '']);
   });
 
-  it('leaves out a joint quotation\'s header and its companies, whatever they carry', () => {
+  it('of a joint quotation is its payer\'s row\'s, one for the whole of it: a company\'s row has none, whatever it carries', () => {
     const s = emptySales();
     deal(s, 'head', { jobStatus: 'closed', recontact: '2026-10-01' });
-    deal(s, 'member', { jobStatus: 'closed', recontact: '2026-10-01', gid: 9001 });
-    deal(s, 'single', { jobStatus: 'closed', recontact: '2026-10-05', gid: 9002 });
+    deal(s, 'member', { jobStatus: 'closed', recontact: '2026-10-05', gid: 9001 });
     joint(s, 'head', ['member']);
-    expect(recontactOf(s, s.deals.single)).toBe('2026-10-05');
-    expect(recontactOf(s, s.deals.member)).toBe('');
-    expect(recontactOf(s, s.deals.head)).toBe('');
+    expect([recontactOf(s, s.deals.head), recontactOf(s, s.deals.member)]).toEqual(['2026-10-01', '']);
   });
 
   it('a job reopened, or with no date, has none', () => {
@@ -98,7 +95,7 @@ describe('a new cycle (เปิดรอบใหม่)', () => {
     expect(nextYear('2026-10-22')).toBe('2570');
   });
 
-  it('is refused for an open job and for a joint quotation\'s row, and says why', () => {
+  it('is refused for an open job, and says why; a joint quotation starts one as a whole, from its payer\'s row', () => {
     const s = emptySales();
     deal(s, 'open', { jobStatus: 'open' });
     deal(s, 'closed', { jobStatus: 'closed' });
@@ -106,9 +103,9 @@ describe('a new cycle (เปิดรอบใหม่)', () => {
     deal(s, 'member', { jobStatus: 'closed', gid: 9001 });
     joint(s, 'head', ['member']);
     expect(cycleBlock(s, s.deals.open)).toContain('ปิดงานก่อน');
-    expect(cycleBlock(s, s.deals.head)).toContain('ใบเสนอราคาร่วม');
-    expect(cycleBlock(s, s.deals.member)).toContain('ใบเสนอราคาร่วม');
     expect(cycleBlock(s, s.deals.closed)).toBe('');
+    expect(cycleBlock(s, s.deals.head)).toBe('');
+    expect(cycleBlock(s, s.deals.member)).toBe('ใบเสนอราคาร่วมเปิดรอบใหม่ทั้งใบที่แถวของผู้จ่าย');
   });
 
   it('copies the company, contact, owner, referral, section, sources and services; nothing of the work', () => {
@@ -154,7 +151,15 @@ describe('the new job\'s id: one per old job and year, the same on every browser
     expect(isCycleJob({ id: cy, year: '2571', from: 'job-1' })).toBe(false);
     expect(isCycleJob({ id: 'job-1', year: '2570' })).toBe(false);
     expect(isCycleJob({ id: 'job-2', year: '2570', from: 'job-1' })).toBe(false);
-    expect(CYCLE_YEAR_BLOCK).toMatch(/ย้ายปีไม่ได้/);
+  });
+
+  it('one stays in its year, and says how to undo one started in the wrong year: the job deleted, or the joint quotation cancelled and its companies\' rows deleted', () => {
+    const s = emptySales(), cy = (from: string) => ({ id: cycleIdOf(from, '2570'), year: '2570', from });
+    const one = deal(s, cy('a').id, cy('a')), head = deal(s, cy('b').id, cy('b')), co = deal(s, cy('c').id, cy('c'));
+    joint(s, head.id, [co.id]);
+    expect(cycleStuck(s, one)).toBe('งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบลบงานนี้ แล้วเปิดรอบใหม่ในปีที่ถูกต้อง');
+    for (const d of [head, co]) expect(cycleStuck(s, d)).toBe('งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบยกเลิกใบเสนอราคาร่วมนี้และลบแถวของแต่ละบริษัท แล้วเปิดรอบใหม่ในปีที่ถูกต้อง');
+    expect(cycleStuck(s, deal(s, 'plain'))).toBe('');
   });
 });
 

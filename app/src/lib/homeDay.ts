@@ -12,7 +12,7 @@ import type { Round, Task } from './types';
 export const TGO_DATES = [['doc', 'ส่งเอกสารภายใน'], ['fee', 'ชำระค่าธรรมเนียม'], ['ann', 'ประกาศผล']] as const;
 
 /** A finished job to be reminded of, or (`wait`) a customer Waiting, `why` what for: its company's name, its year and the
- *  day. `n`: the customers it stands for, as the tab Waiting counts them (a joint quotation's companies that wait; else 1). */
+ *  day. `n`: the customers it stands for, as the tab Waiting counts them (a joint quotation's companies the day is for; else 1). */
 export interface KeptJob { id: string; name: string; year: string; date: string; wait?: boolean; why?: string; n?: number }
 
 /** One line of a day under the calendar: an appointment of แผนติดต่อ, a date of a TGO round, a customer to contact again

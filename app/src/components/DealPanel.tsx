@@ -33,10 +33,10 @@ import { PlanPays, RecvForm } from './PlanPays';
 import { HOWS, fixOpen, formAt, isListed, recvWord } from '../lib/planPays';
 // joint quotations (package quotes, item 7): the header's own panel, a member's line and stages
 import { jointHeadOf, jointOf, jointRole } from '../lib/sales';
-import { AGAIN_DAY, AGAIN_WORD, CYCLE_LABEL, CYCLE_YEAR_BLOCK, isCycleJob, keptLine, recontactErr, recontactOf } from '../lib/recontact';
-import { remindSays } from '../lib/statusPick';
-import { isJointNote, jointNo, strayDocs } from '../lib/joint';
+import { CYCLE_LABEL, cycleStuck, keptLine, recontactOf } from '../lib/recontact';
+import { againDay, isJointNote, jointNo, strayDocs } from '../lib/joint';
 import { JointPanel, MemberBanner, MemberStage, MemberStrip } from './JointQt';
+import { KeptDate } from './KeptDate';
 // สัดส่วนรายได้ (package dash, items 8 and 9b)
 import { ShareCard } from './ShareCard';
 import { StatusHead } from './StatusPick';
@@ -356,35 +356,6 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
   );
 }
 
-/**
- * The day to be reminded of a closed job's next one (lib/recontact.ts), changed here or taken away (then a plain
- * ปิดงาน). A date that is not one, or already past, is not saved (said under the field); an empty field while the
- * date is typed does not take it away (only ไม่ต้องเตือน does).
- */
-function KeptDate({ d, onSave }: { d: Deal; onSave: (date: string) => void }) {
-  const today = todayISO();
-  const [err, setErr] = useState('');
-  return (
-    <div className="kept-date">
-      <span>{AGAIN_WORD}</span>
-      <DateField
-        value={d.recontact || ''}
-        label={AGAIN_DAY}
-        placeholder="ยังไม่ได้ตั้งวันเตือน"
-        min={today}
-        onChange={(v) => {
-          if (!v) return;
-          const m = recontactErr(v, today);
-          setErr(m);
-          if (!m && v !== d.recontact) onSave(v);
-        }}
-      />
-      <button type="button" className="quiet xs" disabled={!d.recontact} onClick={() => (setErr(''), onSave(''))}>ไม่ต้องเตือน</button>
-      {err && <small role="alert" className="t-warn">{err}</small>}
-    </div>
-  );
-}
-
 // ------------------------------------------------------------------ the panel
 
 /** Attach a document: the button's entry (lib/attachPlan) says what it is; with a dropped `file` the dialog
@@ -426,8 +397,8 @@ export function DealPanel() {
   // installments in the deal's words: PAY (a single one), PAY1 … PAYn, "PAY ส่วนที่เหลือ" (the rest without a plan)
   const codes = (ids: string[]) => ids.map((p) => stepCode(S, d, p, today)).join(', ');
   const ready = d.jobStatus === 'open' && closeReady(S, d, today);
-  // the day to be reminded of a closed single job's next one (lib/recontact.ts); '' for a plain ปิดงาน
-  const kept = recontactOf(S, d);
+  // the day to be reminded of a closed job's next one (a company's: its joint quotation's); '' for a plain ปิดงาน
+  const kept = againDay(S, d);
   const c = d.gid != null ? e.company(d.gid) : undefined;
   const ct = e.dealContact(d);
   // (a document for the Actual at a stage accounting checked, or of a closed month: asked first, useAttach)
@@ -595,12 +566,6 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
   const stray = strayDocs(S, d);
   const m = dealMoney(S, d);
   const late = overdueDays(S, d, today) != null;
-  // (the day to be reminded of a closed job's next one is saved as it is chosen: it says so, with its way back)
-  const again = (day: string) => {
-    const u = e.setAgain(d.id, day);
-    if (u) acts.say(remindSays(jobName(d), day, today, false), { ms: 9000, acts: [{ label: 'เลิกทำ', act: 'waitUndo', wait: u }] });
-    else acts.unsaved();
-  };
   const [pick, setPick] = useState('');
   // the stored stage being recorded: the one chosen with "แก้ไข" (a step's own, or an older stage's record read
   // into it), else the next step. Once the user is in its fields it is held (pick): a teammate's sync that moves
@@ -791,7 +756,7 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             <div className={'sl-closing' + (cv.ready ? ' ready' : '')} role={asking ? 'status' : undefined}>
               <b>{asking ? (t.result === 'NO' ? 'ผลการขายเป็น NO แล้ว ปิดงานเลยไหม?' : 'รับชำระครบทุกงวดแล้ว ปิดงานเลยไหม?') : CLOSE_TITLE}</b>
               <p>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''} งานอยู่ในแท็บ “ปิดงาน”${ro ? '' : ' เปิดกลับได้ที่ปุ่มด้านบน'}` : cv.text}</p>
-              {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && (ro ? recontactOf(S, d) && <p className="t-meta">{keptLine(recontactOf(S, d))}</p> : (recontactOf(S, d) || t.result === 'YES') && <KeptDate d={d} onSave={again} />)}
+              {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && (ro ? recontactOf(S, d) && <p className="t-meta">{keptLine(recontactOf(S, d))}</p> : (recontactOf(S, d) || t.result === 'YES') && <KeptDate d={d} />)}
               {/* the reason the เปิดรอบใหม่ button above is off for this account, in words (aria-describedby) */}
               {d.jobStatus === 'closed' && jointRole(S, d) === 'plain' && ro && <p id="dp-cycle-why" className="t-meta">บัญชีนี้แก้งานนี้ไม่ได้ จึงเปิดรอบใหม่ไม่ได้</p>}
               {cv.ready && !ro && d.jobStatus === 'open' && (
@@ -1411,8 +1376,9 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
   /** ปีของงาน: a joint quotation's company leaves it, its header takes every company along (asked first). */
   const setYear = (y: string) => {
     if (y === d.year) return;
-    // a new cycle's job keeps its year (lib/recontact isCycleJob); the engine refuses the same move
-    if (isCycleJob(d)) return acts.say(CYCLE_YEAR_BLOCK);
+    // a new cycle's job keeps its year (lib/recontact cycleStuck); the engine refuses the same move
+    const stuck = cycleStuck(S, d);
+    if (stuck) return acts.say(stuck);
     // the send's duplicate check first: a company that already has this service in y does not take the job
     const clash = e.jobYearClash(d, y);
     if (clash) return acts.say(clash);

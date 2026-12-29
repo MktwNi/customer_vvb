@@ -59,10 +59,11 @@ function tracker(cos: Record<string, Job> = { a: {}, b: {}, c: {} }, own: Record
   more?.(s);
   return s;
 }
-function page(s: SalesState, ui: Partial<UIState> = {}) {
+function page(s: SalesState, ui: Partial<UIState> = {}, can?: GccEngine['can']) {
   const e = new GccEngine();
   e.store = memoryStore();
   e.sales = s;
+  if (can) e.can = can; // (the account's rights)
   e.loading = false;
   at.ui = { slYear: YEAR, slView: 'closed', ...ui };
   return renderToStaticMarkup(<AppProvider engine={e}><Sales /></AppProvider>).replace(/<!-- -->/g, '');
@@ -83,7 +84,17 @@ describe('a joint case among the closed jobs', () => {
   it('has a row of its own cells, as any job: the payer and its quotation, หมวด, who looks after it, how it ended, the sums, the day', () => {
     const s = tracker(undefined, {}, (x) => void (x.deals.pay.co = ['สมชาย']));
     s.pays['pay/PAY1'] = toPay({ amt: 300000, due: '2026-10-05', rcv: '2026-10-05', got: 300000 })!;
-    expect(row(page(s), 'pay').map(seen)).toEqual(['Company PAY ใบเสนอราคาร่วม 3 บริษัท | QT-2569-091 | CFP กาแฟ', 'สสว.', 'มาลี สมชาย', 'ได้งาน', '300,000', '300,000', '13 ต.ค. 2569', 'เปิดงานอีกครั้ง']);
+    expect(row(page(s), 'pay').map(seen)).toEqual(['Company PAY ใบเสนอราคาร่วม 3 บริษัท | QT-2569-091 | CFP กาแฟ', 'สสว.', 'มาลี สมชาย', 'ได้งาน', '300,000', '300,000', '13 ต.ค. 2569', 'เปิดรอบใหม่ เปิดงานอีกครั้ง']);
+  });
+  it('kept to be reminded of its next round: says the day once, on its own row, and stands as it did', () => {
+    const h = page(tracker({ a: {}, b: { p: { recontact: '2027-01-01' } }, c: {} }, {}, (s) => void (s.deals.pay.recontact = '2027-10-13')));
+    expect(seen(row(h, 'pay')[NAME])).toBe('Company PAY ใบเสนอราคาร่วม 3 บริษัท | QT-2569-091 | CFP กาแฟ เตือนต่องาน 13 ต.ค. 2570');
+    for (const co of ['a', 'b', 'c']) expect(words(row(h, co).join(' ')), co).not.toMatch(/เตือนต่องาน|เปิดรอบใหม่/);
+  });
+  it('has no next round to start while the payer\'s row is open, and an account that may not change it has no way to either', () => {
+    const some = page(tracker({ a: {}, b: { p: { jobStatus: 'open', closedDate: '' } } }, {}, (s) => Object.assign(s.deals.pay, { jobStatus: 'open', closedDate: '' })));
+    expect(seen(row(some, 'pay')[7])).toBe('เปิดงานอีกครั้ง');
+    expect(seen(row(page(tracker(), {}, (c) => c.startsWith('view.')), 'pay')[7])).toBe('');
   });
   it('says how many companies it holds on the button that folds them away and brings them back', () => {
     const fold = (h: string) => /<button[^>]*class="jq-fold[^"]*"[^>]*>/.exec(row(h, 'pay')[NAME])![0], names = (h: string) => rows(h).map((r) => words(cells(r)[0]).slice(0, 11).trim());
