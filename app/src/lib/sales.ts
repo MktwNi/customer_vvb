@@ -431,6 +431,7 @@ export function looseMoney(v: unknown): { value: number | null; exact: boolean }
   const m = /(\d+(?:\.\d+)?)\s*(ล้าน|แสน|หมื่น|พัน|mb|k|m(?![a-z]))?/.exec(t);
   if (!m) return { value: null, exact: false };
   const n = parseFloat(m[1]) * (m[2] ? UNIT[m[2]] : 1);
+  if (!isFinite(n)) return { value: null, exact: false };
   // "1.5 ล้าน" alone is exact; anything else around the number (a range, a note) is not
   const exact = !!m[2] && t.replace(/[\s฿~≈]|บาท|thb|ประมาณ/g, '') === (m[1] + m[2]).replace(/\s/g, '');
   return { value: Math.round(n * 100) / 100, exact };
@@ -2555,23 +2556,27 @@ const monthOf = (w: string) => {
   const t = w.toLowerCase().replace(/[\s.]/g, '');
   return 1 + MONTH_WORDS.findIndex(([th, en], i) => t === th || t === TH_M[i].replace(/\./g, '') || (t.length > 2 && en.startsWith(t)));
 };
+/** A cell's text, Thai digits as 0 to 9. */
+const arabic = (v: unknown) => String(v ?? '').replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).trim();
 /** A year of two digits: 69 is พ.ศ. 2569, 26 is 2026. */
 const fullYear = (y: string) => (y.length > 2 ? +y : +y >= 40 ? 2500 + +y : 2000 + +y);
 /** yyyy-mm-dd from what a date becomes in a sheet download, or as people type it: ISO text, d/m/yyyy (Thai sheets;
  *  every form also with a Buddhist-era year or two digits of it), m/d/yyyy when the day can't be a month, a month by
- *  its name, or an Excel serial number. '' when it is none of these, or a day no calendar has. */
+ *  its name, or an Excel serial number (of a Buddhist-era year too: 31/1/2570 typed into a date cell). '' when it is
+ *  none of these, or a day no calendar has. */
 export function isoDate(v: unknown): string {
   return dateOf(v, false);
 }
 /** isoDate, reading n/n/yyyy as m/d/yyyy when `monthFirst` (the file's dates were saved that way: monthFirstOf). */
 export function dateOf(v: unknown, monthFirst: boolean): string {
-  const s = String(v ?? '').replace(/[๐-๙]/g, (c) => String(c.charCodeAt(0) - 0x0e50)).trim();
+  const s = arabic(v);
   const ok = (y: number, m: number, d: number) => {
     if (y > 2400) y -= 543;
     const dt = new Date(Date.UTC(y, m - 1, d));
     return y > 1900 && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? `${y}-${pad2(m)}-${pad2(d)}` : '';
   };
-  let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  // (a time or words may follow, not a digit or a word stuck to it)
+  let m = /^(\d{4})-(\d{2})-(\d{2})(?=$|T|[^\dA-Za-zก-๙])/.exec(s);
   if (m) return ok(+m[1], +m[2], +m[3]);
   m = DMY.exec(s);
   if (m) {
@@ -2584,20 +2589,22 @@ export function dateOf(v: unknown, monthFirst: boolean): string {
   if (m) return ok(fullYear(m[3]), monthOf(m[2]), +m[1]);
   m = WORD_D_Y.exec(s);
   if (m) return ok(+m[3], monthOf(m[1]), +m[2]);
-  if (/^\d{5}(\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) {
+  if (/^\d{5,6}(\.\d+)?$/.test(s)) {
     // Excel day count from 1899-12-30
-    return new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5).toISOString().slice(0, 10);
+    const day = new Date(Date.UTC(1899, 11, 30) + Math.floor(+s) * 864e5), y = day.getUTCFullYear();
+    if ((+s > 20000 && +s < 80000) || (y > 2500 && y < 2700)) return ok(y, day.getUTCMonth() + 1, day.getUTCDate());
   }
   return '';
 }
 /** Whether a file's n/n/yyyy dates (`dates`: every date cell of it) are m/d/yyyy. Excel writes all the dates of
  *  a CSV in one order (the computer's), so one that can only be read one way decides for all: "10/13/2026" → m/d,
- *  so "10/7/2026" is 7 October too. Thai d/m when no date decides it; date by date when they disagree.
+ *  so "10/7/2026" is 7 October too. Thai d/m when no date decides it; date by date when they disagree. A day no
+ *  calendar has ("02/31/26") decides nothing.
  *  Stage dates are left out: they sit inside the progress JSON text, which Excel doesn't rewrite. */
 export function monthFirstOf(dates: unknown[]): boolean {
   let dm = false, md = false;
   dates.forEach((v) => {
-    const m = DMY.exec(String(v ?? '').trim());
+    const m = dateOf(v, false) ? DMY.exec(arabic(v)) : null;
     if (m && +m[1] > 12) dm = true;
     if (m && +m[2] > 12) md = true;
   });
@@ -2612,11 +2619,13 @@ export function fixPhone(v: unknown): string {
   return /^[1-9]\d{7,8}$/.test(s) ? '0' + s : s;
 }
 
+/** An e-mail inside a text (its parts no longer than one's may be: a very long word without "@" costs no time). */
+export const MAIL_IN = /[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{1,255}\.[A-Za-z]{2,}/;
 /** Name / phone / e-mail from the old tracker's single "contact" text (rows from before it had
  *  three fields), the way the old tracker split it. */
 export function parseContact(v: unknown): { name: string; phone: string; email: string } {
   const s = String(v ?? '');
-  const email = (/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/.exec(s) || [''])[0];
+  const email = (MAIL_IN.exec(s) || [''])[0];
   let rest = s.replace(email, ' ');
   const phone = (/0\d[\d\s-]{6,}\d/.exec(rest) || [''])[0].trim();
   rest = rest.replace(phone, ' ');
@@ -2653,7 +2662,7 @@ function clientOf(r: Record<string, unknown>, section: string, monthFirst: boole
     source: list(r.source), service: list(r.service), progress: progressOf(r.progress), src: r,
   };
 }
-const NO_NAME = '(ไม่มีชื่อ)';
+export const NO_NAME = '(ไม่มีชื่อ)';
 /** The row to import, or null for a row with nothing typed in it. A client row of the old tracker
  *  (`clientRow`) without a client or contact name but with anything else (a phone, an amount, a stage
  *  note, a closed job…) is kept under "(ไม่มีชื่อ)" — the old tracker shows and sums it. Contact date
@@ -2768,13 +2777,14 @@ export function parseCsv(text: string): Record<string, string>[] {
   return body.map((r) => Object.fromEntries(H.map((h, i) => [h, r[i] ?? ''])));
 }
 /** The rows of a CSV as cells (parseCsv without the header step), blank lines too: row i is line i + 1 of the file
- *  (a line break inside quotes aside). */
-export function csvGrid(text: string): string[][] {
+ *  (a line break inside quotes aside). `by`: the separator, when it is known. `open` is told the line of a quote that is
+ *  never closed: every row after it is in its cell. */
+export function csvGrid(text: string, by = '', open?: (line: number) => void): string[][] {
   const t = text.replace(/^﻿/, '');
   const head0 = t.split(/\r?\n|\r/, 1)[0].replace(/"[^"]*"/g, '');
-  const sep = [';', '\t'].reduce((a, s) => (head0.split(s).length > head0.split(a).length ? s : a), ',');
+  const sep = by || [';', '\t'].reduce((a, s) => (head0.split(s).length > head0.split(a).length ? s : a), ',');
   const rows: string[][] = [];
-  let row: string[] = [], cell = '', q = false;
+  let row: string[] = [], cell = '', q = false, at = 0;
   for (let i = 0; i < t.length; i++) {
     const ch = t[i];
     if (q) {
@@ -2784,7 +2794,7 @@ export function csvGrid(text: string): string[][] {
           i++;
         } else q = false;
       } else cell += ch;
-    } else if (ch === '"') q = true;
+    } else if (ch === '"') (q = true), (at = i);
     else if (ch === sep) {
       row.push(cell);
       cell = '';
@@ -2800,6 +2810,7 @@ export function csvGrid(text: string): string[][] {
     row.push(cell);
     rows.push(row);
   }
+  if (q) open?.(t.slice(0, at).split(/\r?\n|\r/).length);
   return rows;
 }
 

@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { norm } from './core';
-import { emptyCfg, isoDate, type TrackerClient, type TrackerPay } from './sales';
+import { emptyCfg, isoDate, monthFirstOf, parseAmount, type TrackerClient, type TrackerPay } from './sales';
 import { FORM_NAME, formSheets, openTrackerFile, payColumn, readTracker, sheetsWithPays } from './trackerFile';
 import { xlsxBlob } from './xlsx';
 
@@ -29,18 +29,39 @@ describe('dates as people and Excel write them', () => {
   });
   it('a date with a part missing, or one no calendar has, is no date', () => {
     expect(['28 ก.พ.', 'ก.พ. 2569', 'สิ้นเดือน ก.พ. 2569', '30 ก.พ. 2569', '2026-13-45', '31/2/26'].map(isoDate)).toEqual(Array(6).fill(''));
+    // nor is one with something stuck to its end; a time, or words after a space, may follow
+    expect(['2026-02-100', '2026-02-10ยกเลิก'].map(isoDate)).toEqual(['', '']);
+    expect(['2026-02-10T17:00:00.000Z', '2026-02-10 09:30', '2026-02-10, เงินสด'].map(isoDate)).toEqual(Array(3).fill('2026-02-10'));
   });
+  it('a พ.ศ. year typed into a date cell of Excel (it holds a day of the year 2570)', () => {
+    const cell = (y: number, m: number, d: number) => String((Date.UTC(y, m - 1, d) - Date.UTC(1899, 11, 30)) / 864e5);
+    expect([cell(2570, 1, 31), cell(2569, 12, 1), cell(2026, 10, 31)].map(isoDate)).toEqual(['2027-01-31', '2026-12-01', '2026-10-31']);
+    // Excel knows a 29 February 2568, the calendar of 2025 does not
+    expect(isoDate(cell(2568, 2, 29))).toBe('');
+  });
+  it('which of n/n/yyyy is the month: Thai digits tell it too, a day no calendar has does not', () => {
+    expect(monthFirstOf(['๑๐/๑๓/๒๕๖๙', '๑๐/๗/๒๕๖๙'])).toBe(true);
+    expect(monthFirstOf(['02/31/26', '10/7/2026'])).toBe(false);
+  });
+  it('a number too long to be an amount is none', () => expect(parseAmount('9'.repeat(330) + 'k')).toBeUndefined());
 });
 
 describe('payColumn: what a column of installments holds, by its header', () => {
   it.each([
     ['PAY1', 1, 'cell'], ['PAY 2', 2, 'cell'], ['pay3', 3, 'cell'],
     ['งวด 1', 1, 'amt'], ['งวดที่ ๒', 2, 'amt'], ['งวด 1 ยอดตามแผน', 1, 'amt'], ['PAY1 ยอดตามแผน', 1, 'amt'], ['งวดที่ 2 ยอดที่ต้องจ่าย', 2, 'amt'], ['ยอดตามแผน งวด 3', 3, 'amt'],
-    ['งวด 1 (บาท)', 1, 'amt'], ['งวด 1 จำนวนเงิน', 1, 'amt'], ['Installment 2 amount', 2, 'amt'], ['PAY1 amount due', 1, 'amt'],
-    ['งวด 1 ครบกำหนด', 1, 'due'], ['PAY1 กำหนดจ่าย', 1, 'due'], ['วันครบกำหนดงวดที่ 1', 1, 'due'], ['กำหนดชำระเงิน งวด 2', 2, 'due'], ['งวด 1 วันที่ต้องจ่าย', 1, 'due'], ['งวด 12 วันที่', 12, 'due'], ['PAY2 due date', 2, 'due'],
-    ['งวด 1 ยอดที่รับแล้ว', 1, 'got'], ['PAY1 ยอดจ่ายจริง', 1, 'got'], ['งวด 1 รับจริง', 1, 'got'], ['PAY1 paid amount', 1, 'got'],
-    ['งวด 1 วันที่รับ', 1, 'rcv'], ['PAY1 วันที่จ่าย', 1, 'rcv'], ['งวด 1 วันที่รับเงิน', 1, 'rcv'], ['วันที่โอน งวด 2', 2, 'rcv'], ['PAY2 paid date', 2, 'rcv'],
+    ['งวด 1 (บาท)', 1, 'amt'], ['งวด 1 จำนวนเงิน', 1, 'amt'], ['งวด 1 จำนวน', 1, 'amt'], ['Installment 2 amount', 2, 'amt'], ['PAY1 amount due', 1, 'amt'],
+    ['งวด 1 ครบกำหนด', 1, 'due'], ['PAY1 กำหนดจ่าย', 1, 'due'], ['วันครบกำหนดงวดที่ 1', 1, 'due'], ['กำหนดชำระเงิน งวด 2', 2, 'due'], ['งวด 1 วันที่ต้องจ่าย', 1, 'due'], ['งวด 12 วันที่', 12, 'due'], ['PAY2 due date', 2, 'due'], ['งวด 1 วันที่คาดว่าจะได้รับ', 1, 'due'],
+    ['งวด 1 ยอดที่รับแล้ว', 1, 'got'], ['PAY1 ยอดจ่ายจริง', 1, 'got'], ['งวด 1 รับจริง', 1, 'got'], ['PAY1 paid amount', 1, 'got'], ['งวด 1 เงินเข้า', 1, 'got'],
+    ['งวด 1 วันที่รับ', 1, 'rcv'], ['PAY1 วันที่จ่าย', 1, 'rcv'], ['งวด 1 วันที่รับเงิน', 1, 'rcv'], ['วันที่โอน งวด 2', 2, 'rcv'], ['PAY2 paid date', 2, 'rcv'], ['งวด 1 วันที่เงินเข้า', 1, 'rcv'], ['งวด 1 วันที่เงินเข้าบัญชี', 1, 'rcv'],
   ] as const)('%s', (h, n, k) => expect(payColumn(h)).toEqual({ n, k }));
+  it.each([
+    'งวด 1 ยอดที่ยังไม่ได้รับ', 'งวด 1 ยังไม่จ่าย', 'งวด 1 ยอดรอรับ', 'งวด 1 ผู้รับผิดชอบ', 'งวด 1 จำนวนวันเครดิต', 'งวด 1 สัดส่วน (%)', 'งวด 1 ภาษีมูลค่าเพิ่ม', 'งวด 1 ยอดหัก ณ ที่จ่าย', 'งวด 1 บัญชีที่รับเงิน',
+    'Payment 1 unpaid amount', 'Installment 1 outstanding amount', 'PAY1 not received', 'PAY1 credit days', 'PAY1 VAT 7%',
+    'งวด 1 เลยกำหนด (วัน)', 'งวด 1 วันที่วางบิล', 'งวด 1 วันที่ส่งมอบงาน', 'PAY1 invoice date', 'งวด 1 จำนวนครั้ง',
+  ])('%s is none: words like those of money received or due, that say something else', (h) => expect(payColumn(h)).toBeNull());
+  it.each(['งวด 1 ยอดรวม VAT 7%', 'งวด 1 ยอดก่อนภาษี', 'งวด 1 (รวม VAT 7%)', 'งวด 1 ยอดไม่รวมภาษีมูลค่าเพิ่ม', 'งวด 1 ยอดหลังหัก ณ ที่จ่าย', 'Installment 1 amount (incl. VAT)'])('%s is an amount, whatever of its tax it says', (h) =>
+    expect(payColumn(h)).toEqual({ n: 1, k: 'amt' }));
   it.each(['งวด', 'จำนวนงวด', 'งวด 1 คงเหลือ', 'งวด 1 หมายเหตุ', 'งวด 1 สถานะ', 'งวด 13 ยอดตามแผน', 'งวด 0', 'ยอดตามแผน', 'FORECAST', 'CALL1'])('%s is none', (h) => expect(payColumn(h)).toBeNull());
 });
 
@@ -76,14 +97,14 @@ describe('installments of a row', () => {
     expect(c.pays).toEqual([P(1, null, '2026-10-31'), P(2, 50000, '2026-09-30', '', null, 'ในไฟล์ที่นำเข้ายอดรับเขียนว่า "รอใบกำกับ" วันที่ 2026-09-29')]);
     expect(c.look).toEqual(['งวด 1 อ่านยอดตามแผนไม่ได้ ("ครึ่งหนึ่ง") ใส่งวดไว้โดยยังไม่มียอด', 'งวด 2 อ่านยอดที่รับไม่ได้ ("รอใบกำกับ") ใส่ไว้เป็นรอรับ', 'รวมทุกงวด 50,000 ไม่เท่ากับ FORECAST 100,000 ค้างรับคิดจากงวด']);
     // "50%" is a share, not an amount (Excel saves it as 0.5)
-    expect((await job('100,000', '', ['50%', ''], ['0.5', ''])).look).toEqual(['งวด 1 อ่านยอดตามแผนไม่ได้ ("50%")', 'งวด 2 อ่านยอดตามแผนไม่ได้ ("0.5")', 'ไม่มียอดของงวดไหนเลย จึงยังไม่ตั้งแผนชำระ']);
+    expect((await job('100,000', '', ['50%', ''], ['0.5', ''])).look).toEqual(['งวด 1 อ่านยอดตามแผนไม่ได้ ("50%")', 'งวด 2 อ่านยอดตามแผนไม่ได้ ("0.5")', 'ไม่มียอดตามแผนที่อ่านได้ จึงยังไม่ตั้งแผนชำระ']);
   });
   it('a due date without an amount beside installments that have one: a line to fill in; due dates alone make no plan', async () => {
     const c = await job('100,000', '', ['50,000', '2026-10-31'], ['', '2026-11-30']);
     expect(c.pays).toEqual([P(1, 50000, '2026-10-31'), P(2, null, '2026-11-30')]);
     expect(c.look).toEqual(['งวด 2 มีวันครบกำหนดแต่ไม่มียอด', 'รวมทุกงวด 50,000 ไม่เท่ากับ FORECAST 100,000 ค้างรับคิดจากงวด']);
     const d = await job('100,000', '', ['', '2026-10-31'], ['', '2026-11-30']);
-    expect([d.pays, d.look]).toEqual([undefined, ['ไม่มียอดของงวดไหนเลย จึงยังไม่ตั้งแผนชำระ']]);
+    expect([d.pays, d.look]).toEqual([undefined, ['งวด 1 มีวันครบกำหนด 31 ต.ค. 2569 แต่ไม่มียอดตามแผน', 'งวด 2 มีวันครบกำหนด 30 พ.ย. 2569 แต่ไม่มียอดตามแผน', 'ไม่มียอดตามแผนที่อ่านได้ จึงยังไม่ตั้งแผนชำระ']]);
   });
   it('part of an installment received, an Actual typed otherwise, installments off the Forecast: said, not changed', async () => {
     const c = await job('100,000', '60,000', ['50,000', '2026-08-31', '48,500', '2026-08-28'], ['45,000', '2026-11-30']);
@@ -93,9 +114,28 @@ describe('installments of a row', () => {
     // an Actual of 0, or a baht of rounding, is nothing to look at
     expect((await job('100,000.50', '0', ['50,000', '2026-08-31', '', '2026-08-28'], ['50,000', '2026-11-30'])).look).toBeUndefined();
   });
+  it('more received than planned is said', async () => {
+    expect((await job('100,000', '', ['50,000', '2026-08-31', '52,000', '2026-08-28'], ['50,000', '2026-11-30'])).look).toEqual(['งวด 1 รับ 52,000 มากกว่าแผน 50,000']);
+  });
+  it('a due date, or a planned amount nobody can read, beside part of the money: no plan that says the rest is not owed', async () => {
+    const NO_PLAN = 'ไม่มียอดตามแผนที่อ่านได้ จึงยังไม่ตั้งแผนชำระ';
+    const a = await job('100,000', '', ['', 'สิ้นเดือน', '20,000', '2026-08-28']);
+    expect([a.pays, a.actual, a.progress.PAY1]).toEqual([undefined, 20000, { d: '2026-08-28', n: '20,000' }]);
+    expect(a.look).toEqual(['งวด 1 อ่านวันครบกำหนดไม่ได้ ("สิ้นเดือน")', NO_PLAN, 'ACTUAL ในไฟล์เป็น 0 หรือว่าง ใช้ยอดรับตามงวดรวม 20,000']);
+    const b = await job('100,000', '20,000', ['ครึ่งหนึ่ง', '2026-08-31', '20,000', '2026-08-28']);
+    expect([b.pays, b.actual, b.look]).toEqual([undefined, 20000, ['งวด 1 อ่านยอดตามแผนไม่ได้ ("ครึ่งหนึ่ง")', 'งวด 1 มีวันครบกำหนด 31 ส.ค. 2569 แต่ไม่มียอดตามแผน', NO_PLAN]]);
+    // all of the Forecast came in: that is the plan
+    const c = await job('50,000', '', ['ครึ่งหนึ่ง', '2026-08-31', '50,000', '2026-08-28']);
+    expect([c.pays, c.look]).toEqual([[P(1, 50000, '2026-08-31', '2026-08-28', 50000)], ['งวด 1 อ่านยอดตามแผนไม่ได้ ("ครึ่งหนึ่ง") ใช้ยอดที่รับ 50,000']]);
+  });
   it('0 and "-" are nothing typed', async () => {
     const c = await job('50,000', '0', ['50,000', '2026-10-31', '0', '-'], ['0', '-', '-', '']);
     expect([c.pays, c.look]).toEqual([[P(1, 50000, '2026-10-31')], undefined]);
+  });
+  it('a day received with "0" beside it is not "received as planned": it waits', async () => {
+    const c = await job('50,000', '', ['50,000', '2026-08-31', '0', '2026-08-28']);
+    expect(c.pays).toEqual([P(1, 50000, '2026-08-31', '', null, 'ในไฟล์ที่นำเข้ายอดรับเขียนว่า "0" วันที่ 2026-08-28')]);
+    expect(c.look).toEqual(['งวด 1 ยอดที่รับเป็น 0 แต่มีวันที่รับ 28 ส.ค. 2569 ใส่ไว้เป็นรอรับ']);
   });
   it('a plan of three amounts typed as words of money, up to PAY12', async () => {
     const head = ['ลูกค้า', 'FORECAST', 'งวด 1', 'งวด 1 วันที่', 'งวด 2', 'งวด 12'];
@@ -120,9 +160,45 @@ describe('a file that says only what came in', () => {
     expect([c.pays, c.actual, c.look]).toEqual([undefined, 40000, undefined]);
     const z = await got('100,000', '0', '[2026-07-10] 40,000', '');
     expect([z.pays, z.actual, z.look]).toEqual([undefined, 40000, ['ACTUAL ในไฟล์เป็น 0 หรือว่าง ใช้ยอดรับตามงวดรวม 40,000']]);
-    expect((await got('100,000', '60,000', '[2026-07-10] 40,000', '')).look).toEqual(['ACTUAL 60,000 ไม่เท่ากับยอดรับตามงวด 40,000 ใช้ ACTUAL ตามไฟล์']);
-    // without a plan the app has one day for the whole Actual, the last: said
-    expect((await got('100,000', '50,000', '[2026-07-10] 40,000', '[2026-08-10] 10,000')).look).toEqual(['รับเงินคนละวัน 2 ครั้ง แต่ไม่มียอดตามแผน Cashflow จึงนับรวมที่วันล่าสุด 10 ส.ค. 2569']);
+    // to the satang: one short is still owed
+    const s = await got('100,000', '99,999.99', '[2026-07-10] 99,999.99', '');
+    expect([s.pays, s.actual]).toEqual([undefined, 99999.99]);
+  });
+  it('an Actual of more than what its days account for: the rest has no day, so it waits, or counts when the one who imports says so', async () => {
+    const c = await got('100,000', '60,000', '[2026-07-10] 40,000', '');
+    expect([c.actual, c.actualText, c.look]).toEqual([40000, '60,000', ['ACTUAL 60,000 ไม่เท่ากับยอดรับตามงวด 40,000 ใช้ยอดตามงวด เก็บตัวเลขเดิมไว้ในประวัติของงาน']]);
+    const d = await asTyped('100,000', '60,000', '[2026-07-10] 40,000', '');
+    expect([d.actual, d.actualText, d.look]).toEqual([60000, '', ['ACTUAL 60,000 ไม่เท่ากับยอดรับตามงวด 40,000 ใช้ ACTUAL ตามไฟล์']]);
+    expect((await one('wait', ['100,000', '60,000', '[2026-07-10] 40,000', ''])).undated).toEqual({ jobs: 1, sum: 20000, wait: true });
+    // less than its days say: the smaller of the two, as typed
+    expect((await got('100,000', '30,000', '[2026-07-10] 40,000', '')).actual).toBe(30000);
+  });
+  it('several receipts of a larger Forecast: each in its own month, and what is left an installment more', async () => {
+    const c = await got('300,000', '200,000', '[2026-07-10] 100,000', '[2026-08-10] 100,000');
+    expect(c.pays).toEqual([P(1, 100000, '', '2026-07-10', 100000), P(2, 100000, '', '2026-08-10', 100000), P(3, 100000, '', '', null, 'ส่วนที่เหลือจาก FORECAST ไฟล์ที่นำเข้าไม่มียอดตามแผนของงวดนี้')]);
+    expect(c.look).toEqual(['รับแล้ว 200,000 จาก FORECAST 300,000 ใส่ส่วนที่เหลือ 100,000 เป็นงวด 3 ที่ยังไม่มีวันครบกำหนด']);
+    // a tax held back by the payer (3 %) is not owed: no plan, and the app has one day for the whole Actual, the last
+    const w = await got('107,000', '104,000', '[2026-07-10] 52,000', '[2026-08-10] 52,000');
+    expect([w.pays, w.actual, w.look]).toEqual([undefined, 104000, ['รับเงินคนละวัน 2 ครั้ง แต่ไม่มียอดตามแผน Cashflow จึงนับรวมที่วันล่าสุด 10 ส.ค. 2569']]);
+  });
+  it('one PAY step holds what came in while some is owed: two done steps would say it is all paid', async () => {
+    const c = await got('100,000', '40,000', '[2026-07-10] 40,000', 'รอวางบิล');
+    expect([c.pays, c.actual, c.progress.PAY1, c.progress.PAY2]).toEqual([undefined, 40000, { d: '2026-07-10', n: '40,000' }, undefined]);
+    expect([c.old, c.look]).toEqual([['PAY2 เดิม "รอวางบิล"'], ['PAY2 ("รอวางบิล") ย้ายไปไว้ในประวัติของงาน เพราะยังค้างรับ 60,000']]);
+    const d = await asTyped('100,000', '50,000', '40,000', '10,000');
+    expect([d.actual, d.progress.PAY1, d.progress.PAY2, d.old]).toEqual([50000, { d: '', n: '40,000' }, undefined, ['PAY2 เดิม "10,000"']]);
+    // nothing owed: every step stays as it was
+    expect((await asTyped('50,000', '50,000', '40,000', '10,000')).progress).toMatchObject({ PAY1: { d: '', n: '40,000' }, PAY2: { d: '', n: '10,000' } });
+  });
+  it('a day that cannot be read, or has not come yet, is no day to count money on, whoever says what', async () => {
+    const a = await asTyped('100,000', '', '[2026-02-31] 50,000', '');
+    expect([a.pays, a.actual, a.progress.PAY1, a.old, a.look]).toEqual([undefined, null, undefined, ['PAY1 เดิม "[2026-02-31] 50,000"'], ['งวด 1 อ่านวันที่รับไม่ได้ ("2026-02-31") ' + NOT_YET]]);
+    const b = await asTyped('100,000', '50,000', '[2026-12-30] 50,000', '');
+    expect([b.actual, b.actualText, b.look]).toEqual([null, '50,000', ['งวด 1 วันที่รับ 30 ธ.ค. 2569 ยังมาไม่ถึง ' + NOT_YET]]);
+    const c = await asTyped('100,000', '80,000', '[2026-07-10] 50,000', '[2026-12-30] 30,000');
+    expect([c.actual, c.actualText, c.look]).toEqual([50000, '80,000', ['งวด 2 วันที่รับ 30 ธ.ค. 2569 ยังมาไม่ถึง ' + NOT_YET]]);
+    // money beside it that only lacks its day still counts when told to
+    expect((await asTyped('100,000', '80,000', '50,000', '[2026-12-30] 30,000')).actual).toBe(50000);
   });
   it('without a day it is not received yet (the owner\'s rule): one installment that waits, as the Forecast has it', async () => {
     const c = await got('20,800', '20,800', '20800', '');
@@ -145,9 +221,11 @@ describe('a file that says only what came in', () => {
     const z = await asTyped('100,000', '', '40,000', '');
     expect([z.pays, z.actual, z.look]).toEqual([undefined, 40000, ['ACTUAL ในไฟล์เป็น 0 หรือว่าง ใช้ยอดรับตามงวดรวม 40,000', ...say('40,000')]]);
   });
-  it('nobody says: it waits in a file that dates other money, and counts in one that dates none (an Actual is all such a file has)', async () => {
-    const plain = await one(undefined, ['100,000', '40,000', '', ''], ['50,000', '', '', '']);
+  it('nobody says: it waits in a file with a place for the days, used or not, and counts in one without (an Actual is all it has)', async () => {
+    const plain = await read(csv([['ลูกค้า', 'FORECAST', 'ACTUAL'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000', '40,000'], ['บริษัท ตัวอย่างสอง จำกัด', '50,000', '']]));
     expect([plain.undated, plain.data[0].clients[0].actual]).toEqual([{ jobs: 1, sum: 40000, wait: false }, 40000]);
+    const none = await one(undefined, ['100,000', '40,000', '', '']);
+    expect([none.undated, none.data[0].clients[0].actual]).toEqual([{ jobs: 1, sum: 40000, wait: true }, null]);
     const some = await one(undefined, ['100,000', '40,000', '', ''], ['50,000', '50,000', '[2026-07-10] 50,000', ''], ['20,000', '20,000', '20000', '']);
     expect([some.undated, some.data[0].clients.map((c) => c.actual)]).toEqual([{ jobs: 2, sum: 60000, wait: true }, [null, 50000, null]]);
     // the same rows, turned the other way: the same jobs are asked about
@@ -161,12 +239,40 @@ describe('a file that says only what came in', () => {
   it('words at PAY1, and a 0 there: the words stay its note, the 0 is nothing', async () => {
     const c = await got('100,000', '', '[2026-07-10] รอใบกำกับ', '0');
     expect([c.pays, c.progress.PAY1, c.progress.PAY2, c.look]).toEqual([undefined, { d: '2026-07-10', n: 'รอใบกำกับ' }, undefined, undefined]);
-    // (the app reads a typed Actual as come in on the day of the last PAY step that has words)
-    expect((await got('100,000', '100,000', '[2026-07-10] โอนแล้ว', '')).actual).toBe(100000);
+    // the app reads a typed Actual as come in on the day of the last PAY step: said, when the step has only words
+    const d = await got('100,000', '100,000', '[2026-07-10] โอนแล้ว', '');
+    expect([d.actual, d.look]).toEqual([100000, ['ACTUAL 100,000 นับเป็นรับแล้วในวันที่ของ PAY1 10 ก.ค. 2569 ("โอนแล้ว")']]);
   });
   it('amounts and days in columns of their own, nothing planned: the PAY steps get them, so the money has its day', async () => {
     const c = await job('100,000', '', ['', '', '40,000', '2026-07-10']);
     expect([c.pays, c.actual, c.progress.PAY1]).toEqual([undefined, 40000, { d: '2026-07-10', n: '40,000' }]);
+  });
+  it('a day received with no amount: the typed Actual came in on it; without an Actual it is named', async () => {
+    const c = await job('100,000', '40,000', ['', '', '', '2026-07-10']);
+    expect([c.pays, c.actual, c.progress.PAY1, c.look]).toEqual([undefined, 40000, { d: '2026-07-10', n: '' }, ['ACTUAL 40,000 นับเป็นรับแล้วในวันที่ของ PAY1 10 ก.ค. 2569']]);
+    const d = await job('100,000', '', ['', '', '', '2026-07-10']);
+    expect([d.pays, d.actual, d.progress.PAY1, d.old, d.look]).toEqual([undefined, null, undefined, ['PAY1 เดิม "[2026-07-10]"'], ['งวด 1 มีวันที่รับ 10 ก.ค. 2569 แต่ไม่มียอด']]);
+  });
+  it('money without a day beside money with one, when told to count it: Cashflow has the last day for both, and it is said', async () => {
+    const c = await asTyped('100,000', '80,000', '[2026-07-10] 50,000', '30,000');
+    expect([c.pays, c.actual, c.progress.PAY1, c.progress.PAY2]).toEqual([undefined, 80000, { d: '2026-07-10', n: '50,000' }, undefined]);
+    expect(c.look).toEqual(['งวด 2 มียอดรับ 30,000 แต่ไม่มีวันที่รับ นับเป็นรับแล้ว Cashflow จึงนับรวมที่วันล่าสุด 10 ก.ค. 2569', 'PAY2 ("30,000") ย้ายไปไว้ในประวัติของงาน เพราะยังค้างรับ 20,000']);
+  });
+  it('a PAY step with a later day and only words does not take the money to its month', async () => {
+    // 3 % held back: nothing is owed, so the steps stay, but the app dates the whole Actual by the last one
+    const c = await got('107,000', '104,000', '[2026-07-10] 104,000', '[2026-08-10] ได้ใบหัก ณ ที่จ่ายแล้ว');
+    expect([c.actual, c.progress.PAY1, c.progress.PAY2]).toEqual([104000, { d: '2026-07-10', n: '104,000' }, undefined]);
+    expect([c.old, c.look]).toEqual([['PAY2 เดิม "[2026-08-10] ได้ใบหัก ณ ที่จ่ายแล้ว"'], ['PAY2 ("ได้ใบหัก ณ ที่จ่ายแล้ว") ย้ายไปไว้ในประวัติของงาน เพราะเงินเข้าวันที่ 10 ก.ค. 2569']]);
+  });
+  it('an Actual of words beside receipts: the receipts count, and the words are kept', async () => {
+    const c = await got('100,000', 'รอสรุป', '[2026-07-10] 40,000', '');
+    expect([c.actual, c.actualText, c.look]).toEqual([40000, 'รอสรุป', ['ACTUAL เขียนว่า "รอสรุป" ใช้ยอดรับตามงวดรวม 40,000 เก็บข้อความเดิมไว้ในประวัติของงาน']]);
+  });
+  it('one of those that waits keeps what was typed too, and one that cannot be read is named', async () => {
+    const c = await job('100,000', '', ['', '', '40,000', '']);
+    expect([c.pays, c.actual, c.old, c.look]).toEqual([undefined, null, ['PAY1 เดิม "40,000"'], ['งวด 1 มียอดรับ 40,000 แต่ไม่มีวันที่รับ ' + NOT_YET]]);
+    const d = await job('100,000', '', ['', '', '40,000', '2026-07-10'], ['', '', 'รอใบกำกับ', '2026-08-10']);
+    expect([d.actual, d.old, d.look?.[0]]).toEqual([40000, ['PAY2 เดิม "[2026-08-10] รอใบกำกับ"'], 'งวด 2 อ่านยอดที่รับไม่ได้ ("รอใบกำกับ")']);
   });
 });
 
@@ -194,6 +300,37 @@ describe('the old tracker\'s backup (JSON)', () => {
     const r = await read(json([client({ forecast: '40000', actual: '40000', progress: { PAY1: { d: '2026-07-10', n: '40,000' }, CALL1: 'โทรแล้ว' } })]));
     expect([r.plans, r.data[0].clients[0].pays]).toEqual([false, [P(1, 40000, '', '2026-07-10', 40000)]]);
   });
+  it('a receipt only its schedule knows: the PAY step gets its day, for the money to have one', async () => {
+    const paid = { forecast: '100000', actual: '', paymentSchedule: { PAY1: { ...blank, actualAmount: '25000', paidDate: '2026-01-10' } } };
+    const [a, b] = await rowsOf(json([client(paid), client({ ...paid, client: 'บริษัท ตัวอย่างสอง จำกัด', progress: { PAY1: { d: '', n: 'โอนเข้าบัญชี' } } })]));
+    expect([a.pays, a.actual, a.progress.PAY1]).toEqual([undefined, 25000, { d: '2026-01-10', n: '25,000' }]);
+    expect([b.actual, b.progress.PAY1]).toEqual([25000, { d: '2026-01-10', n: 'โอนเข้าบัญชี' }]);
+  });
+  it('its two places for a receipt fill each other in; where they disagree the schedule counts, and it is said', async () => {
+    const say = async (schedule: object, PAY1: object) => {
+      const [c] = await rowsOf(json([client({ forecast: '25000', actual: '', progress: { PAY1 }, paymentSchedule: { PAY1: { ...blank, plannedAmount: '25000', ...schedule } } })]));
+      return [c.pays, c.look];
+    };
+    const D = '2026-01-10', on = P(1, 25000, '', D, 25000);
+    expect(await say({ actualAmount: '25000' }, { d: D, n: '25,000 บาท' })).toEqual([[on], undefined]);
+    expect(await say({ paidDate: D }, { d: '', n: '25,000' })).toEqual([[on], undefined]);
+    // words are no amount: received as planned
+    expect(await say({ paidDate: D }, { d: D, n: 'โอนแล้ว' })).toEqual([[P(1, 25000, '', D)], undefined]);
+    expect(await say({ actualAmount: '25000', paidDate: D }, { d: D, n: '30,000' })).toEqual([[on], ['งวด 1 ในไฟล์มียอดรับสองค่า 25,000 กับ 30,000 ใช้ 25,000']]);
+    expect(await say({ actualAmount: '25000', paidDate: D }, { d: '2026-01-12', n: '25,000' })).toEqual([[on], ['งวด 1 ในไฟล์มีวันที่รับสองวัน 10 ม.ค. 2569 กับ 12 ม.ค. 2569 ใช้ 10 ม.ค. 2569']]);
+    // another amount's day is not this one's
+    expect((await say({ actualAmount: '25000' }, { d: D, n: '30,000' }))[0]).toEqual([P(1, 25000, '', '', null, 'ในไฟล์ที่นำเข้ามียอดรับ 25,000 แต่ไม่มีวันที่รับ')]);
+  });
+  it('a schedule that is broken is said, not passed over', async () => {
+    const BROKEN = 'อ่านงวดเงินของแถวนี้ไม่ได้ ข้อมูลงวดในไฟล์เสีย (paymentSchedule)';
+    const rows = await rowsOf(json([client({ paymentSchedule: '{"PAY1":' }), client({ client: 'บริษัท ตัวอย่างสอง จำกัด', paymentSchedule: [1, 2] }), client({ client: 'บริษัท ตัวอย่างสาม จำกัด', actual: '', paymentSchedule: '' })]));
+    expect(rows.map((c) => c.look?.includes(BROKEN) || false)).toEqual([true, true, false]);
+  });
+  it('money without a day counts where no row has a PAY step or a schedule', async () => {
+    const plain = await read(json([client({}), client({ client: 'บริษัท ตัวอย่างสอง จำกัด', progress: { CALL1: { d: '2026-01-05', n: 'โทรแล้ว' } } })]));
+    expect([plain.undated.wait, plain.data[0].clients[0].actual]).toEqual([false, 25000]);
+    expect((await read(json([client({ paymentSchedule: { PAY1: blank } })]))).undated.wait).toBe(true);
+  });
   it('the year its name says, not the digits of a date or a number in it', async () => {
     const hint = async (name: string) => (await openTrackerFile(json([client({})], name))).yearHint;
     for (const name of ['tracker_2569.json', 'Sales2569.json', '2569-12-29.json', 'ปี 2569 (แก้).json']) expect(await hint(name)).toBe('2569');
@@ -202,6 +339,8 @@ describe('the old tracker\'s backup (JSON)', () => {
   it('is not some other JSON', async () => {
     await expect(openTrackerFile(file('x.json', '{"foo":1}'))).rejects.toThrow('ไม่ใช่ไฟล์สำรองของ Sales Tracker');
     await expect(openTrackerFile(file('x.json', '{"rows":'))).rejects.toThrow('ไฟล์ JSON นี้อ่านไม่ได้');
+    // what nobody thought of is said in the reader's language too
+    await expect(openTrackerFile(json([client({ phone: { toString: 42 } })]))).rejects.toThrow('เปิดไฟล์นี้ไม่ได้');
   });
 });
 
@@ -323,10 +462,95 @@ describe('a table made by hand, and the form', () => {
     expect(x.data[0].clients).toHaveLength(1);
     expect(x.data[0].clients[0]).toMatchObject({ no: '1', section: 'Retention', pays: [P(1, 50000, '', '2026-02-10', 50000), P(2, 50000, '2026-10-31')] });
   });
+  it('a client column called "client" does not make it the tracker\'s Google Sheet', async () => {
+    const t = await openTrackerFile(csv([['client', 'ปี', 'มูลค่างาน', 'ผล', 'Actual'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '2570', '100,000', 'YES', '50,000']]));
+    const r = readTracker(t, '2569', emptyCfg(), TODAY);
+    expect([t.kind, t.needsYear, r.data[0].year]).toEqual(['table', false, '2570']);
+    expect(r.data[0].clients[0]).toMatchObject({ forecast: 100000, actual: 50000, progress: { 'CLOSED DEAL': { d: '', n: 'YES' } } });
+  });
+  it('a year is a number of its own, and one: else the row goes to the year picked, and says so', async () => {
+    const t = await openTrackerFile(csv([['ลูกค้า', 'ปี'], ...['2569 (2026)', '20251201', '2569/2570'].map((y, i) => [`บริษัท ตัวอย่างที่ ${i + 1} จำกัด`, y])]));
+    const r = readTracker(t, '2571', emptyCfg(), TODAY);
+    expect(t.needsYear).toBe(true);
+    expect(r.data.map((d) => [d.year, d.clients.map((c) => c.look)])).toEqual([['2569', [undefined]], ['2571', [['ปีเขียนว่า "20251201" ใส่ไว้ที่ปี 2571'], ['ปีเขียนว่า "2569/2570" ใส่ไว้ที่ปี 2571']]]]);
+  });
+  it('a closing date nobody can read does not close the job', async () => {
+    const HEAD = ['ลูกค้า', 'สถานะงาน', 'วันที่ปิดงาน'];
+    const [a, b, c] = await rowsOf(csv([HEAD, ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'เปิด', 'ปลายปี'], ['บริษัท ตัวอย่างสอง จำกัด', '', '31/3/2569'], ['บริษัท ตัวอย่างสาม จำกัด', 'ปิดงาน', 'ปลายปี']]));
+    expect([a.jobStatus, a.look]).toEqual(['open', ['อ่านวันที่ปิดงานไม่ได้ ("ปลายปี")']]);
+    expect([b.jobStatus, b.closedDate, c.jobStatus, c.closedDate]).toEqual(['closed', '2026-03-31', 'closed', '']);
+    // nor does one beside a status that says it is open
+    const [d] = await rowsOf(csv([HEAD, ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'เปิด', '31/3/2569']]));
+    expect([d.jobStatus, d.closedDate, d.look]).toEqual(['open', '', ['สถานะงานเขียนว่า "เปิด" จึงไม่ได้ใช้วันที่ปิดงาน 31 มี.ค. 2569']]);
+  });
+  it('a header that comes twice is read once, the first; the other is named, in a sheet too', async () => {
+    const twice = (more: string[], cells: string[]) => csv([['client', ...more, 'งวด 1', 'งวด 1'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', ...cells, '50,000', '']]);
+    for (const f of [twice(['FORECAST'], ['50,000']), twice(['forecast', 'progress'], ['50,000', '{}'])]) {
+      const r = await read(f);
+      expect(r.data[0].clients[0].pays).toEqual([P(1, 50000)]);
+    }
+    expect((await read(csv([['ลูกค้า', 'งวด 1', 'งวด 1'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '50,000', '60,000']]))).unread).toEqual(['งวด 1']);
+  });
+  it('an amount alone in its row is no heading, and one without a client goes in under "(ไม่มีชื่อ)", named', async () => {
+    const rows = await rowsOf(csv([
+      ['NO.', 'ลูกค้า', 'FORECAST', 'งวด 1'],
+      ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000', '50,000'], ['', '', '', '75,000'], ['', '', '30,000', ''], ['2', 'บริษัท ตัวอย่างสอง จำกัด', '60,000', ''],
+    ]));
+    expect(rows.map((c) => [c.client, c.section, c.forecast, c.pays?.[0].amt])).toEqual([['บริษัท ตัวอย่างหนึ่ง จำกัด', '', 100000, 50000], ['(ไม่มีชื่อ)', '', null, 75000], ['(ไม่มีชื่อ)', '', 30000, undefined], ['บริษัท ตัวอย่างสอง จำกัด', '', 60000, undefined]]);
+    expect(rows.map((c) => c.look?.includes('แถวนี้ไม่มีชื่อลูกค้า') || false)).toEqual([false, true, true, false]);
+  });
+  it('the sum at a table\'s foot is no job, by its word or by being the sum', async () => {
+    const T = [['NO.', 'ลูกค้า', 'FORECAST', 'ACTUAL'], ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000', ''], ['2', 'บริษัท รวมตัวอย่าง จำกัด', '60,000', '10,000']];
+    const foot = async (...r: string[]) => {
+      const x = await read(csv([...T, r]));
+      return [x.data[0].clients.length, x.notes];
+    };
+    expect(await foot('รวม', '', '160,000', '10,000')).toEqual([2, ['ไม่ได้นำแถวผลรวมเข้ามา 1 แถว (รวม)']]);
+    expect(await foot('', 'รวมทั้งหมด', '160,000', '10,000')).toEqual([2, ['ไม่ได้นำแถวผลรวมเข้ามา 1 แถว (รวมทั้งหมด)']]);
+    expect(await foot('', 'Total:', '', '10,000')).toEqual([2, ['ไม่ได้นำแถวผลรวมเข้ามา 1 แถว (Total:)']]);
+    expect(await foot('', '', '160,000', '10,000')).toEqual([2, ['ไม่ได้นำแถวผลรวมเข้ามา 1 แถว (160,000)']]);
+    expect(await foot('3', '', '150,000', '')).toEqual([3, []]);
+  });
+  it('nor is the sum of a section, and none of them asks which year it is of', async () => {
+    const t = await openTrackerFile(csv([
+      ['ปี', 'ลูกค้า', 'FORECAST'], ['=== TGO ==='], ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000'], ['2569', 'บริษัท ตัวอย่างสอง จำกัด', '60,000'], ['', 'รวม TGO', '160,000'],
+      ['=== Partner ==='], ['2569', 'บริษัท ตัวอย่างสาม จำกัด', '30,000'], ['2569', 'รวมมิตร', '50,000'], ['', '', '80,000'], ['', 'รวม', '240,000'],
+    ]));
+    const r = readTracker(t, '', emptyCfg(), TODAY);
+    expect([t.needsYear, r.notes]).toEqual([false, ['ไม่ได้นำแถวผลรวมเข้ามา 3 แถว (รวม TGO | 80,000 | รวม)']]);
+    expect(r.data.map((d) => [d.year, d.clients.map((c) => [c.client, c.section])])).toEqual([
+      ['2569', [['บริษัท ตัวอย่างหนึ่ง จำกัด', 'TGO'], ['บริษัท ตัวอย่างสอง จำกัด', 'TGO'], ['บริษัท ตัวอย่างสาม จำกัด', 'Partner'], ['รวมมิตร', 'Partner']]],
+    ]);
+  });
+  it('more cells than headers (an amount with a comma and no quotes): named, for its figures may sit one off', async () => {
+    const [a, b] = await rowsOf(file('a.csv', 'ลูกค้า,FORECAST\nบริษัท ตัวอย่างหนึ่ง จำกัด,25,000\nบริษัท ตัวอย่างสอง จำกัด,"30,000",\n'));
+    expect([a.forecast, a.look]).toEqual([25, ['แถวนี้มีช่องเกินหัวตาราง ("000") ตัวเลขอาจเลื่อนช่อง']]);
+    expect([b.forecast, b.look]).toEqual([30000, undefined]);
+  });
+  it('a title over a table whose cells are parted by ";"', async () => {
+    const [c] = await rowsOf(file('a.csv', 'รายงานงานขาย, ปี 2569\nลูกค้า;FORECAST\nบริษัท ตัวอย่างหนึ่ง จำกัด;100,000\n'));
+    expect([c.client, c.forecast]).toEqual(['บริษัท ตัวอย่างหนึ่ง จำกัด', 100000]);
+  });
+  it('a cell of very many letters is read all the same', async () => {
+    const [c] = await rowsOf(csv([['ลูกค้า', 'ผู้ติดต่อ'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'a'.repeat(120000)]]));
+    expect(c.contactName).toHaveLength(120000);
+  });
   it('the tracker\'s Google Sheet takes the same columns', async () => {
     const f = csv([['year', 'section', 'client', 'forecast', 'progress', 'งวด 1', 'งวด 1 ครบกำหนด'], ['2568', 'TGO', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '1,000', '{}', '1,000', '31/10/2569']]);
     const t = await openTrackerFile(f), r = readTracker(t, '', emptyCfg(), TODAY);
     expect([t.kind, t.needsYear, r.data[0].year, r.data[0].clients[0].pays]).toEqual(['sheet', false, '2568', [P(1, 1000, '2026-10-31')]]);
+  });
+  it('a row of it whose steps are broken is named; of a column that comes twice the first is read', async () => {
+    const r = await read(csv([['client', 'forecast', 'progress', 'forecast'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '50,000', '{"PAY1":', ''], ['บริษัท ตัวอย่างสอง จำกัด', '60,000', '', '70,000']]));
+    expect(r.data[0].clients.map((c) => [c.forecast, c.look])).toEqual([[50000, ['อ่านขั้นตอนของแถวนี้ไม่ได้ ข้อมูลในไฟล์เสีย (progress)']], [60000, undefined]]);
+    expect(r.unread).toEqual(['forecast']);
+  });
+  it('and only its newest snapshot says whether it has days for its money', async () => {
+    const r = await read(csv([
+      ['year', 'client', 'forecast', 'actual', 'progress', 'syncId'],
+      ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '50,000', '40,000', '{"PAY1":{"d":"2026-01-10","n":"40,000"}}', 'S1'], ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '50,000', '40,000', '{}', 'S2'],
+    ]));
+    expect([r.undated, r.data[0].clients.map((c) => c.actual)]).toEqual([{ jobs: 1, sum: 40000, wait: false }, [40000]]);
   });
 });
 
@@ -335,6 +559,8 @@ describe('files it does not read say why', () => {
     ['another kind of file', file('a.pdf', 'x'), 'รองรับไฟล์'],
     ['a list of people', csv([['name', 'phone', 'email'], ['ก', '0812345678', 'a@b.co']]), 'ไม่พบคอลัมน์ชื่อลูกค้า'],
     ['nothing under the header', csv([['ลูกค้า', 'FORECAST']]), 'ยังไม่มีรายการลูกค้าในไฟล์'],
+    ['a quote opened and never closed, which swallows the rows after it', file('a.csv', 'ลูกค้า,FORECAST\nบริษัท ตัวอย่างหนึ่ง จำกัด,"100\nบริษัท ตัวอย่างสอง จำกัด,200\n'), 'เครื่องหมายคำพูด (") เปิดไว้แต่ไม่ปิด เริ่มที่บรรทัด 2'],
+    ['an .xlsx that is none', file('a.xlsx', 'PK\u0003\u0004 broken'), 'ไม่ใช่ไฟล์ .xlsx ที่เปิดได้'],
     ['an empty file', file('a.csv', ''), 'ไม่พบคอลัมน์ชื่อลูกค้า'],
     ['one row an installment', csv([['ลูกค้า', 'งวด', 'ยอดตามแผน', 'กำหนดจ่าย'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'PAY1', '50,000', '2026-10-31']]), 'งานละ 1 แถว'],
     ['the export of this app', csv([['NO.', 'หมวด', 'POTENTIAL CLIENT', 'รหัสบริษัท', 'แผนชำระ'], ['1', 'TGO', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '1', 'PAY 1,000']]), 'ไฟล์ที่ส่งออกจากระบบนี้'],

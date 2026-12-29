@@ -4,23 +4,29 @@
  *
  * What it may be:
  *   json   the old tracker's backup ("สำรองข้อมูล (JSON)"): every row, each with its paymentSchedule. It says no year.
- *   sheet  the old tracker's Google Sheet downloaded as CSV / Excel (columns client, progress …), a year on each row.
+ *   sheet  the old tracker's Google Sheet downloaded as CSV / Excel (columns client, progress, syncId …), a year on each
+ *          row.
  *   table  a table with words for its header: the old tracker's own CSV, the form below, one made by hand.
  * In a sheet and a table an installment is a few columns named by its number (payColumn): "งวด 1 ยอดตามแผน",
  * "งวด 1 ครบกำหนด", "งวด 1 ยอดที่รับแล้ว", "งวด 1 วันที่รับ", up to 12; the old tracker's own "PAY1" holds what came
  * in ("[2026-02-10] 25,000 บาท") and says nothing of what was planned.
  *
- * What becomes of them (withPays) decides nothing for the owner: money is received only with a day it came in on (owner,
- * 29 Dec 2569: what is not sure goes in, not as received yet), anything else waits, unless the one who imports says
- * it counts (Undated); what cannot be read stays empty and is named (TrackerClient.look); installments that say only what
- * came in become the plan when they cover the Forecast, else the job keeps no plan and shows its rest as owed, as every
- * job without one.
+ * What becomes of them (readPays) decides nothing for the owner:
+ *   - Money is received only with a day it came in on (the owner's rule: what is not sure goes in, but not as received).
+ *     What has no day waits, unless the one who imports says it counts (Undated); a day nobody can read, or one that has
+ *     not come yet, never counts.
+ *   - A job gets a plan from amounts planned; without them from what came in, where that is all of the Forecast, or where
+ *     it came in several times (each in its own month, and the rest one installment more). Due dates alone make none.
+ *   - A job without a plan has one Actual. The app dates it by its last PAY step, and takes two filled ones for a job paid
+ *     in full: so while some is owed one stays.
+ *   - What cannot be read stays empty and is named (TrackerClient.look); what the job does not take over goes to its
+ *     history (TrackerClient.old).
  */
 import { joinAm } from './core';
 import { isoTh, todayISO } from './format';
 import { sheetGrid, sheetNames } from './registryXlsx';
 import {
-  DEAL_STAGE, DEFAULT_SERVICES, DEFAULT_SOURCES, PLAN_MAX, beYear, csvGrid, dateOf, decodeTrackerText, fmtMoney, importKey, monthFirstOf, parseAmount, parseTrackerJson, parseTrackerSheet, svcKey,
+  DEAL_STAGE, DEFAULT_SERVICES, DEFAULT_SOURCES, MAIL_IN, NO_NAME, PLAN_MAX, csvGrid, dateOf, decodeTrackerText, fmtMoney, importKey, monthFirstOf, parseAmount, parseTrackerJson, parseTrackerSheet, svcKey, whtRate,
   type DealStep, type SalesCfg, type TrackerClient, type TrackerData, type TrackerPay,
 } from './sales';
 import { colName, type XCell, type XSheet } from './xlsx';
@@ -63,24 +69,38 @@ const headText = (h: string) => clean(h).replace(/[๐-๙]/g, (c) => String(c.c
 /** What a column says of an installment: planned amount, due date, amount received, day received, or the old
  *  tracker's one cell of what came in ("[2026-02-10] 25,000"). */
 export type PayKind = 'amt' | 'due' | 'got' | 'rcv' | 'cell';
-/** The kind of an installment's column by the words beside its number. */
+/** Words that make a column something else, however much like an installment's money the rest of it reads. */
+const NOT_PAY =
+  /เหลือ|ค้าง|รอ\s*(?:รับ|จ่าย|ชำระ|เก็บ|โอน|เงิน)|ยังไม่|ไม่ได้|เกินกำหนด|เลยกำหนด|หมายเหตุ|สถานะ|วิธี|ช่องทาง|เลขที่|ใบ|บิล|ผู้|เครดิต|บัญชี|ธนาคาร|หัก|ภาษี|สัดส่วน|ร้อยละ|%|note|remark|status|balance|outstanding|remaining|pending|overdue|unpaid|\bnot\b|method|percent|credit|bank|account|invoice|receipt|bill|vat|\btax/;
+/** What an amount says of its tax ("รวม VAT 7%", "ก่อนหัก ณ ที่จ่าย"): nothing on what the column is. */
+const OF_TAX =
+  /(?:ยัง)?(?:ไม่)?(?:รวม|ก่อน|หลัง)\s*(?:หัก)?\s*(?:ภาษี(?:มูลค่าเพิ่ม)?|vat)?\s*(?:ณ ?ที่ ?จ่าย)?(?:\s*\d+(?:\.\d+)?\s*%)?|(?:incl|excl|before|after|\+)[a-z.]*\s*(?:of\s*)?(?:vat|tax|wht)(?:\s*\d+(?:\.\d+)?\s*%)?/g;
+/** The kind of an installment's column by the words beside its number. null: none that is read (it is named, unread). */
 function payKind(t: string): PayKind | null {
-  if (/เหลือ|ค้าง|หมายเหตุ|สถานะ|วิธี|ช่องทาง|เลขที่|ใบ|note|remark|status|balance|method/.test(t)) return null;
+  if (NOT_PAY.test(t)) return null;
   const plan = /ต้อง|แผน|กำหนด|ครบ|จะ|คาด|นัด|plan|due|expect/.test(t);
   // ("กำหนดจ่าย" is a day; "ยอดครบกำหนด", "amount due" an amount)
-  if (/วัน|เมื่อ|date/.test(t) || (/กำหนด|ครบ|due/.test(t) && !/ยอด|จำนวน|บาท|amount/.test(t))) return !plan && /รับ|จ่าย|ชำระ|โอน|จริง|แล้ว|received|paid|actual/.test(t) ? 'rcv' : 'due';
-  if (!plan && /รับ|จริง|แล้ว|received|paid|actual/.test(t)) return 'got';
-  return /ยอด|จำนวน|เงิน|บาท|แผน|มูลค่า|amount|plan|thb/.test(t) ? 'amt' : null;
+  if (/วัน|เมื่อ|date/.test(t) || (/กำหนด|ครบ|due/.test(t) && !/ยอด|จำนวน|บาท|amount/.test(t))) {
+    if (plan) return 'due';
+    if (/รับ|จ่าย|ชำระ|โอน|เข้า|จริง|แล้ว|received|paid|actual/.test(t)) return 'rcv';
+    // a day of something else ("วันที่ส่งมอบ") is not when it is due
+    return /^(?:วัน(?:ที่)?|เมื่อ|date)$/.test(t.replace(/\(.*?\)|[\s:]/g, '')) ? 'due' : null;
+  }
+  if (!plan && /รับ|เข้า|จริง|แล้ว|received|paid|actual/.test(t)) return 'got';
+  return /ยอด|จำนวน(?!วัน|ครั้ง)|เงิน|บาท|แผน|มูลค่า|amount|plan|thb/.test(t) ? 'amt' : null;
 }
 /** The installment a header names and what of it the column holds, or null. A bare "PAY1" is the old tracker's cell of
  *  what came in; a bare "งวด 1" the amount planned. */
 export function payColumn(h: string): { n: number; k: PayKind } | null {
   const t = headText(h), m = /(pay(?:ment)?|งวด(?:ที่)?|instal?lment)\s*(?:no\.?\s*|#\s*)?(\d{1,2})(?!\d)/.exec(t);
   if (!m || !+m[2] || +m[2] > PLAN_MAX) return null;
-  const rest = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(/^[\s():/|._-]+|[\s():/|._-]+$/g, '');
+  const rest = (t.slice(0, m.index) + ' ' + t.slice(m.index + m[0].length)).replace(OF_TAX, ' ').replace(/(เข้า|โอน)\s*บัญชี/, '$1').replace(/^[\s():/|._-]+|[\s():/|._-]+$/g, '');
   const k = rest ? payKind(rest) : m[1].startsWith('pay') ? 'cell' : 'amt';
   return k && { n: +m[2], k };
 }
+/** A file's columns of installments: of two that say the same the first (the other is named, unread). */
+const payColumns = (head: string[]) =>
+  head.flatMap((h, i) => (payColumn(h) ? [{ i, ...payColumn(h)! }] : [])).filter((p, j, all) => all.findIndex((x) => x.n === p.n && x.k === p.k) === j);
 
 type Field = 'no' | 'year' | 'section' | 'client' | 'contact' | 'phone' | 'email' | 'resp' | 'referral' | 'contactDate' | 'jobStatus' | 'closedDate' | 'source' | 'service' | 'forecast' | 'actual' | 'result' | 'resultDate';
 /** A table's columns by their headers: the old tracker's, this app's, and the plain words for them. */
@@ -120,12 +140,11 @@ interface Cols {
 }
 const named = (list: string[], h: string) => list.find((x) => svcKey(joinAm(x)) === svcKey(clean(h)));
 function columnsOf(head: string[], cfg: Lists): Cols {
-  const c: Cols = { f: {}, pay: [], stage: [], tick: [] };
+  const c: Cols = { f: {}, pay: payColumns(head), stage: [], tick: [] };
   const srcs = [...cfg.sources, ...DEFAULT_SOURCES], svcs = [...cfg.services, ...DEFAULT_SERVICES];
   head.forEach((h, i) => {
-    if (!h.trim()) return;
-    const p = payColumn(h), f = fieldOf(h);
-    if (p) return void (c.pay.some((x) => x.n === p.n && x.k === p.k) || c.pay.push({ i, ...p }));
+    if (!h.trim() || payColumn(h)) return;
+    const f = fieldOf(h);
     if (f) return void (c.f[f] ?? (c.f[f] = i));
     const st = /^(call|follow) ?(\d)$/.exec(headText(h)), own = named(cfg.stages, h);
     if (st || own || headText(h) === 'quotation') return void c.stage.push({ i, name: st ? st[1].toUpperCase() + st[2] : own || 'QUOTATION' });
@@ -141,8 +160,20 @@ const headRow = (grid: string[][]) => grid.slice(0, 15).findIndex((r) => r.some(
 // ------------------------------------------------------------------ opening a file
 
 const NO_ROWS = 'ยังไม่มีรายการลูกค้าในไฟล์นี้';
+const BROKEN = 'เปิดไฟล์นี้ไม่ได้ ไฟล์อาจเสียหรือดาวน์โหลดมาไม่ครบ ลองบันทึกใหม่แล้วเลือกอีกครั้ง';
+/** Columns only the old tracker's Google Sheet has: one of them beside "client" tells it from a table with English
+ *  headers. */
+const SHEET_ONLY = ['contactName', 'contactDate', 'jobStatus', 'closedDate', 'statusJob', 'statusDeal', 'statusOverall', 'progress', 'paymentSchedule', 'syncId', 'config'];
 /** Open a file and say what it is. Throws, in words for the person who picked it, when it cannot be imported. */
 export async function openTrackerFile(f: File): Promise<TrackerFile> {
+  try {
+    return await opened(f);
+  } catch (e) {
+    // (what nobody thought of comes in English)
+    throw /[ก-๙]/.test(e instanceof Error ? e.message : '') ? e : new Error(BROKEN);
+  }
+}
+async function opened(f: File): Promise<TrackerFile> {
   const low = (f.name || '').toLowerCase();
   const t: TrackerFile = { name: f.name || '', kind: 'table', needsYear: true, yearHint: /(?:^|\D)(25[4-9]\d)(?!\d)/.exec(low)?.[1] || '', head: [], rows: [] };
   if (low.endsWith('.json')) {
@@ -155,9 +186,12 @@ export async function openTrackerFile(f: File): Promise<TrackerFile> {
     parseTrackerJson(o, ''); // (says so when it is some other JSON)
     Object.assign(t, { kind: 'json', json: o });
   } else {
-    let grids: string[][][];
-    if (low.endsWith('.csv')) grids = [csvGrid(decodeTrackerText(await f.arrayBuffer()).text)];
-    else if (low.endsWith('.xlsx')) grids = await Promise.all((await sheetNames(f)).map(async (s) => (await sheetGrid(f, s)).map((r) => r.cells)));
+    let grids: string[][][] = [];
+    if (low.endsWith('.csv')) {
+      const text = decodeTrackerText(await f.arrayBuffer()).text;
+      // the separator is the first line's, then (a title stands over the table) any that gives a header
+      for (const by of ['', ',', ';', '\t']) if (!grids.some((g) => headRow(g) >= 0)) grids = [csvGrid(text, by, noEnd)];
+    } else if (low.endsWith('.xlsx')) grids = await Promise.all((await sheetNames(f)).map(async (s) => (await sheetGrid(f, s)).map((r) => r.cells)));
     else if (low.endsWith('.xls')) throw new Error('ไฟล์ .xls รุ่นเก่า: เปิดใน Excel แล้วบันทึกเป็น .xlsx ก่อน');
     else throw new Error('รองรับไฟล์ .json (สำรองข้อมูลจาก Sales Tracker เดิม) .csv และ .xlsx');
     // (a workbook: the first sheet with a client column)
@@ -166,57 +200,68 @@ export async function openTrackerFile(f: File): Promise<TrackerFile> {
     const at = headRow(grid);
     t.head = grid[at].map((h) => clean(h));
     t.rows = grid.slice(at + 1).filter((r) => r.some((x) => x.trim()));
-    if (t.head.includes('client')) t.kind = 'sheet';
+    if (t.head.includes('client') && t.head.some((h) => SHEET_ONLY.includes(h))) t.kind = 'sheet';
     if (t.head.includes('รหัสบริษัท') && t.head.includes('แผนชำระ')) throw new Error('ไฟล์นี้เป็นไฟล์ที่ส่งออกจากระบบนี้ ทำไว้เปิดดูใน Excel นำเข้ากลับไม่ได้');
     if (t.head.some((h) => /^(งวด(ที่)?|installment)$/.test(headText(h))) && !t.head.some(payColumn) && t.head.some((h) => payKind(headText(h))))
       throw new Error('ไฟล์นี้ใส่งวดละ 1 แถว แต่ระบบอ่านงานละ 1 แถว ให้ใส่แต่ละงวดเป็นคอลัมน์ เช่น "งวด 1 ยอดตามแผน" "งวด 1 ครบกำหนด" "งวด 2 ยอดตามแผน"');
-    const y = yearCol(t);
-    t.needsYear = y < 0 || t.rows.some((r) => !yearOf(r[y]) && r.filter((x) => x.trim()).length > 1);
   }
-  if (!readTracker(t, beYear(), { sources: [], services: [], stages: [] }, todayISO()).data.some((x) => x.clients.length)) throw new Error(NO_ROWS);
+  // read once with no year to give: the jobs that need one are under NO_YEAR
+  const { data } = readTracker(t, NO_YEAR, { sources: [], services: [], stages: [] }, todayISO());
+  if (!data.some((x) => x.clients.length)) throw new Error(NO_ROWS);
+  t.needsYear = data.some((x) => x.year === NO_YEAR && x.clients.length);
   return t;
 }
-const yearCol = (t: TrackerFile) => t.head.findIndex((h) => fieldOf(h) === 'year');
-/** A row's year as Buddhist-era text: "2570", "2027", "พ.ศ. 2570"; '' when it is none. */
-const yearOf = (v: string | undefined) => {
-  const m = /(20|25)\d\d/.exec(headText(v || ''));
-  return !m ? '' : m[1] === '20' ? String(+m[0] + 543) : m[0];
+const NO_YEAR = '?';
+const noEnd = (line: number) => {
+  throw new Error(`ไฟล์ CSV นี้มีเครื่องหมายคำพูด (") เปิดไว้แต่ไม่ปิด เริ่มที่บรรทัด ${line} แถวหลังจากนั้นจึงอ่านไม่ได้ ลองเปิดใน Excel แล้วบันทึกเป็น .xlsx`);
+};
+/** A row's year as Buddhist-era text: "2570", "2027", "พ.ศ. 2570", "2569 (2026)"; '' when it is none, or two of them. */
+const yearOf = (v: string) => {
+  const all = [...headText(v).matchAll(/(?:^|\D)((?:20|25)\d\d)(?!\d)/g)].map((m) => (+m[1] < 2400 ? +m[1] + 543 : +m[1]));
+  return new Set(all).size === 1 ? String(all[0]) : '';
 };
 
 // ------------------------------------------------------------------ reading it
 
-/** An installment as the file has it: texts, as typed. `kept`: what came in is also the note of its PAY step. */
-interface RawPay { n: number; amt: string; due: string; got: string; rcv: string; kept?: boolean }
+/** An installment as the file has it: texts, as typed. `step`: the PAY step the row has for it (the old tracker writes
+ *  what came in there too). */
+interface RawPay { n: number; amt: string; due: string; got: string; rcv: string; step?: DealStep }
 const noPay = (n: number): RawPay => ({ n, amt: '', due: '', got: '', rcv: '' });
-/** What a row carries beside the tracker's own columns, for withPays. */
-interface RowMore { pays: RawPay[]; raw: { client: string; contactName: string }; no?: string; warn: string[] }
+/** What a row carries beside the tracker's own columns, for withPays. `dates`: a row of the old tracker that has a place
+ *  for the days its money came in. */
+interface RowMore { pays: RawPay[]; raw: { client: string; contactName: string }; no?: string; warn: string[]; dates?: boolean }
 
 /** The rows of a file, by year (`year` where it says none), with each job's installments as its payment plan. `undated`
- *  not said: money without a day waits in a file that dates other money; it counts in one that dates none, where an
- *  Actual is all there is. */
+ *  not said: money without a day waits in a file with a place for its days; it counts in one without, where an Actual is
+ *  all there is. */
 export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: string, undated?: Undated): TrackerRead {
   const out: TrackerRead = { data: [], plans: false, unread: [], notes: [], undated: { jobs: 0, sum: 0, wait: undated === 'wait' } };
   // one order for the days of the whole file (Excel saves them all one way)
-  let mf = false;
+  let mf = false, dayCols = false;
   const more = new Map<unknown, RowMore>();
   if (t.kind === 'json') {
     const rows = t.json!.rows as Record<string, unknown>[];
     const isRow = (r: unknown): r is Record<string, unknown> => !!r && typeof r === 'object' && (r as Record<string, unknown>).type !== 'section';
-    const pays = new Map(rows.filter(isRow).map((r) => [r, scheduleOf(r)]));
-    mf = monthFirstOf(rows.filter(isRow).flatMap((r) => [r.contactDate, r.closedDate, ...pays.get(r)!.flatMap((p) => [p.due, p.rcv])]));
+    const own = new Map(rows.filter(isRow).map((r) => [r, scheduleOf(r)]));
+    mf = monthFirstOf(rows.filter(isRow).flatMap((r) => [r.contactDate, r.closedDate, ...own.get(r)!.pays.flatMap((p) => [p.due, p.rcv])]));
     out.plans = rows.some((r) => isRow(r) && !!r.paymentSchedule);
-    out.data = [parseTrackerJson({ ...t.json, rows: rows.map((r) => (isRow(r) ? tidy(r, pays.get(r)!) : r)) }, year)];
+    out.data = [parseTrackerJson({ ...t.json, rows: rows.map((r) => (isRow(r) ? tidy(r, own.get(r)!.pays, own.get(r)) : r)) }, year)];
   } else {
     const c = t.kind === 'sheet' ? sheetCols(t.head) : columnsOf(t.head, cfg);
     const F = t.kind === 'sheet' ? ['contactDate', 'closedDate'].map((x) => t.head.indexOf(x)) : [c.f.contactDate, c.f.closedDate, c.f.resultDate];
     mf = monthFirstOf(t.rows.flatMap((r) => [...F, ...c.pay.filter((p) => p.k === 'due' || p.k === 'rcv').map((p) => p.i)].map((i) => (i != null && i >= 0 ? r[i] : ''))));
     out.plans = c.pay.some((p) => p.k === 'amt' || p.k === 'due') || t.head.includes('paymentSchedule');
-    const rows = t.kind === 'sheet' ? t.rows.map((r) => sheetRow(t.head, r, c.pay)) : tableRows(t, c, cfg, out);
-    rows.forEach((r) => (r.year = yearOf(String(r.year ?? '')) || year));
+    dayCols = c.pay.some((p) => p.k === 'rcv' || p.k === 'cell');
+    const rows = t.kind === 'sheet' ? t.rows.map((r) => sheetRow(r, c.pay)) : tableRows(c);
+    rows.forEach((r) => {
+      const typed = clean(r.year), y = yearOf(typed);
+      if (typed && !y) more.get(r)!.warn.push(`ปีเขียนว่า "${typed}" ใส่ไว้ที่ปี ${year}`);
+      r.year = y || year;
+    });
     out.data = parseTrackerSheet(rows);
     out.unread = unreadOf(t, c);
   }
-  if (!undated) out.undated.wait = [...more.values()].some((x) => x.pays.some((p) => dayOf(p.rcv, mf)));
+  if (!undated) out.undated.wait = dayCols || out.data.some((d) => d.clients.some((c) => more.get(c.src)?.dates));
   out.data.forEach((d) => (d.clients = d.clients.map(withPays)));
   return out;
 
@@ -224,32 +269,46 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
   function tidy(r: Record<string, unknown>, pays: RawPay[], x: Partial<RowMore> = {}): Record<string, unknown> {
     const text = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, typeof v === 'string' && k !== 'progress' && k !== 'paymentSchedule' && k !== 'config' ? clean(v) : v]));
     const row = { ...text, client: clean(r.client).replace(/\s+/g, ' '), contactDate: dateOf(clean(r.contactDate), mf), closedDate: dateOf(clean(r.closedDate), mf) };
-    more.set(row, { pays, raw: { client: String(r.client ?? '').trim(), contactName: String(r.contactName ?? '').trim() }, warn: [], ...x });
+    more.set(row, { warn: [], ...x, pays, raw: { client: String(r.client ?? '').trim(), contactName: String(r.contactName ?? '').trim() } });
     return row;
   }
-  function sheetRow(head: string[], r: string[], cols: Cols['pay']) {
-    const o: Record<string, unknown> = Object.fromEntries(head.map((h, i) => [h, r[i] ?? '']));
-    return tidy(o, merged(scheduleOf(o), cellsOf(r, cols)));
+  /** What a CSV row has beyond the header: one of its cells may be two (an amount with a comma and no quotes). */
+  function wide(r: string[]): string[] {
+    const over = /\.csv$/i.test(t.name) ? r.slice(t.head.length).map(clean).filter(Boolean) : [];
+    return over.length ? [`แถวนี้มีช่องเกินหัวตาราง (${over.map((x) => `"${x}"`).join(' ')}) ตัวเลขอาจเลื่อนช่อง`] : [];
   }
-  function tableRows(tf: TrackerFile, c: Cols, lists: Lists, into: TrackerRead) {
+  function sheetRow(r: string[], cols: Cols['pay']) {
+    // (of a column that comes twice the first)
+    const o: Record<string, unknown> = Object.fromEntries(t.head.map((h, i) => [h, r[i] ?? '']).reverse()), own = scheduleOf(o);
+    return tidy(o, merged(own.pays, cellsOf(r, cols)), { dates: own.dates, warn: [...wide(r), ...own.warn] });
+  }
+  function tableRows(c: Cols) {
     const rows: Record<string, unknown>[] = [], cell = (r: string[], i?: number) => (i == null ? '' : clean(r[i]));
-    const svcs = [...lists.services, ...DEFAULT_SERVICES], srcs = [...lists.sources, ...DEFAULT_SOURCES];
+    const svcs = [...cfg.services, ...DEFAULT_SERVICES], srcs = [...cfg.sources, ...DEFAULT_SOURCES];
     const items = (v: string, all: string[]) => v.split(/[,;|\n]/).map((x) => x.trim()).filter(Boolean).map((x) => named(all, x) || x);
+    const money = new Set([c.f.forecast, c.f.actual, ...c.pay.map((x) => x.i)]);
     let section = '', broken = 0;
-    for (const r of tf.rows) {
-      const filled = r.map((_, i) => i).filter((i) => clean(r[i]));
-      // a row of one cell, not the client's, is the heading of the rows under it: "=== Retention ==="
-      const lone = filled.length === 1 && (filled[0] !== c.f.client || /^=+.*=+$/.test(cell(r, filled[0]))) ? cell(r, filled[0]) : '';
-      if (/^#[A-Z/]+[?!]?$/.test(lone)) {
-        section = '';
-        broken++;
+    // the Forecasts so far, of the table and of its section: a row that is their sum is no job
+    const sums = { all: { n: 0, sum: 0 }, part: { n: 0, sum: 0 } }, totals: string[] = [];
+    for (const r of t.rows) {
+      const filled = r.map((_, i) => i).filter((i) => clean(r[i])), v = (f: Field) => cell(r, c.f[f]), name = v('client'), fc = parseAmount(v('forecast')) || 0;
+      const isSum = fc > 0 && [sums.all, sums.part].some((x) => x.n > 1 && sat(x.sum) === sat(fc));
+      const word = (name ? [name] : filled.filter((i) => !money.has(i)).map((i) => cell(r, i))).find((x) => SUM.test(x));
+      if (word || (isSum && (name ? SUM_OF.test(name) : !v('contact')))) {
+        totals.push(word || name || v('forecast'));
+        sums.part = { n: 0, sum: 0 };
         continue;
       }
-      if (lone && /[^\d\s.]/.test(lone)) {
-        section = lone.replace(/^=+\s*|\s*=+$/g, '');
+      // a row of one cell, neither the client's nor an amount, is the heading of the rows under it: "=== Retention ==="
+      const lone = filled.length === 1 && !money.has(filled[0]) && (filled[0] !== c.f.client || /^=+.*=+$/.test(name)) ? cell(r, filled[0]) : '', lost = /^#[A-Z/]+[?!]?$/.test(lone);
+      if (lost || /[A-Za-zก-ฮ]/.test(lone)) {
+        section = lost ? '' : lone.replace(/^=+\s*|\s*=+$/g, '');
+        if (lost) broken++;
+        sums.part = { n: 0, sum: 0 };
         continue;
       }
-      const v = (f: Field) => cell(r, c.f[f]), warn: string[] = [];
+      if (fc) [sums.all, sums.part].forEach((x) => (x.n++, (x.sum += fc)));
+      const warn = wide(r);
       const day = (f: Field) => {
         const d = dateOf(v(f), mf);
         if (v(f) && !d) warn.push(`อ่าน${DATE_TH[f]}ไม่ได้ ("${v(f)}")`);
@@ -262,14 +321,17 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
       const res = stepOfCell(v('result')), won = day('resultDate');
       progress[DEAL_STAGE] = { d: won || res.d, n: /^(yes|ได้(งาน)?)$/i.test(res.n) ? 'YES' : /^(no|ไม่ได้(งาน)?)$/i.test(res.n) ? 'NO' : res.n };
       c.pay.filter((x) => x.k === 'cell').forEach((x) => (progress['PAY' + x.n] = stepOfCell(cell(r, x.i))));
-      // ("เปิด" holds "ปิด" too)
-      const closed = /^(ปิด|closed)/i.test(v('jobStatus')) || !!v('closedDate');
-      const closedOn = day('closedDate') || dateOf(v('jobStatus').replace(/^(ปิดงาน|ปิด|closed)( ?เมื่อ)?\s*/i, ''), mf);
+      // closed by its status ("เปิด" holds "ปิด" too), or by a closing date where the status does not say it is open
+      const st = v('jobStatus'), ended = day('closedDate') || dateOf(st.replace(/^(ปิดงาน|ปิด|closed)( ?เมื่อ)?\s*/i, ''), mf);
+      const closed = /^(ปิด|closed)/i.test(st) || (!!ended && !/^(เปิด|open|ยังไม่)/i.test(st));
+      if (ended && !closed) warn.push(`สถานะงานเขียนว่า "${st}" จึงไม่ได้ใช้วันที่ปิดงาน ${isoTh(ended)}`);
+      // a row with nothing but installments is a job too (what the tracker's own columns hold is seen to by its parser)
+      const bare = !name && !one.name && c.pay.some((x) => /[^\s0.–—-]/.test(cell(r, x.i)));
       rows.push(
         tidy(
           {
-            year: v('year'), section: v('section') || section, client: c.f.client == null ? '' : r[c.f.client] ?? '', contactName: one.name, phone: one.phone, email: one.email, resp: v('resp'), referral: v('referral'),
-            contactDate: day('contactDate'), jobStatus: closed ? 'closed' : 'open', closedDate: closedOn, forecast: v('forecast'), actual: v('actual'),
+            year: v('year'), section: v('section') || section, client: bare ? NO_NAME : c.f.client == null ? '' : r[c.f.client] ?? '', contactName: one.name, phone: one.phone, email: one.email, resp: v('resp'), referral: v('referral'),
+            contactDate: day('contactDate'), jobStatus: closed ? 'closed' : 'open', closedDate: closed ? ended : '', forecast: v('forecast'), actual: v('actual'),
             source: [...new Set([...items(v('source'), srcs), ...ticks('source')])], service: [...new Set([...items(v('service'), svcs), ...ticks('service')])], progress,
           },
           cellsOf(r, c.pay),
@@ -277,7 +339,8 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
         ),
       );
     }
-    if (broken) into.notes.push(`หัวข้อหมวด ${broken} แถวเสียตอนบันทึกจาก Excel (#NAME?) งานใต้หัวข้อนั้นจึงยังไม่มีหมวด`);
+    if (broken) out.notes.push(`หัวข้อหมวด ${broken} แถวเสียตอนบันทึกจาก Excel (#NAME?) งานใต้หัวข้อนั้นจึงยังไม่มีหมวด`);
+    if (totals.length) out.notes.push(`ไม่ได้นำแถวผลรวมเข้ามา ${totals.length} แถว (${totals.join(' | ')})`);
     return rows;
   }
   /** The job with its installments: its plan, its Actual, and what to look at. */
@@ -286,13 +349,16 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
     if (!x) return c;
     const key = importKey({ ...c, ...x.raw }), was = x.raw.client || x.raw.contactName ? key : importKey(c);
     const r = readPays(x.pays, { forecast: c.forecast, actual: c.actual, actualText: c.actualText, day: (s) => dayOf(s, mf), today, wait: out.undated.wait });
+    // (a step keeps its own words, as the tracker's parser has them)
+    const steps = Object.entries(r.steps).map(([p, s]) => [p, s && { d: s.d, n: c.progress[p]?.n || s.n }] as const);
     const progress = Object.fromEntries(
-      Object.entries({ ...c.progress, ...r.steps }).filter(([p, s]) => s && !(/^PAY\d+$/.test(p) && !s.d && /^0*(\.0*)?$/.test(s.n.trim()))),
+      Object.entries({ ...c.progress, ...Object.fromEntries(steps) }).filter(([p, s]) => s && !(/^PAY\d+$/.test(p) && !s.d && /^0*(\.0*)?$/.test(s.n.trim()))),
     ) as TrackerClient['progress'];
     if (r.undated) (out.undated.jobs++, (out.undated.sum = sat(out.undated.sum + r.undated)));
     const wrote = (h: string, v: string, n: number | null) => `${h} เขียนว่า "${v}" ${n == null ? 'อ่านเป็นตัวเลขไม่ได้ เว้นว่างไว้' : `ใช้ ${fmtMoney(n)}`} เก็บข้อความเดิมไว้ในประวัติของงาน`;
     const look = [
-      ...x.warn, ...(c.forecastText ? [wrote('FORECAST', c.forecastText, c.forecast)] : []), ...(c.actualText && r.actual === c.actual ? [wrote('ACTUAL', c.actualText, c.actual)] : []), ...r.look,
+      ...(c.client === NO_NAME ? ['แถวนี้ไม่มีชื่อลูกค้า'] : []), ...x.warn, ...(c.forecastText ? [wrote('FORECAST', c.forecastText, c.forecast)] : []),
+      ...(c.actualText && r.actual === c.actual ? [wrote('ACTUAL', c.actualText, c.actual)] : []), ...r.look,
     ];
     return {
       ...c, progress, actual: r.actual, actualText: r.actualText, ...(was !== importKey(c) ? { was } : {}), ...(x.no ? { no: x.no } : {}),
@@ -300,62 +366,73 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
     };
   }
 }
+/** The words of a row that sums up the ones over it; and how such a row may begin ("รวม TGO"), which only its amount tells
+ *  from a client's name. */
+const SUM = /^(?:(?:ยอด|ผล)?รวม(?:ทั้งหมด|ทั้งสิ้น|เงิน|ยอด|สุทธิ)?|(?:grand |sub ?)?total|sum)\s*:?$/i, SUM_OF = /^(?:(?:ยอด|ผล)?รวม|(?:grand |sub ?)?total|sum)/i;
 /** A day typed for an installment as yyyy-mm-dd; '' when it is none, or not of this century (a slip of the keyboard). */
 const dayOf = (s: string, monthFirst: boolean) => {
   const d = none(s) ? '' : dateOf(clean(s), monthFirst);
   return d > '2000' && d < '2100' ? d : '';
 };
 
-/** The installments of a row of the old tracker: its paymentSchedule, and what came in from the notes of PAY1 …
- *  (a row from before installments; both hold the same where both are there). */
-function scheduleOf(r: Record<string, unknown>): RawPay[] {
-  const obj = (v: unknown) => {
-    try {
-      return ((typeof v === 'string' ? JSON.parse(v || '{}') : v) || {}) as Record<string, unknown>;
-    } catch {
-      return {};
-    }
+/** A cell of JSON as the object it holds, {} for none; undefined: it is broken, or something else. */
+const jsonOf = (v: unknown): Record<string, unknown> | undefined => {
+  try {
+    const o: unknown = (typeof v === 'string' ? JSON.parse(v || '{}') : v) ?? {};
+    return typeof o === 'object' && (!Array.isArray(o) || !o.length) ? (o as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
+};
+/** The installments of a row of the old tracker: its paymentSchedule, and what came in once more in the PAY steps of its
+ *  progress (all a row from before installments has). */
+function scheduleOf(r: Record<string, unknown>): { pays: RawPay[]; warn: string[]; dates: boolean } {
+  const by = new Map<number, RawPay>(), s = (v: unknown) => (v == null ? '' : clean(v)), plan = jsonOf(r.paymentSchedule), steps = jsonOf(r.progress);
+  const each = (o: Record<string, unknown> | undefined, put: (n: number, v: unknown) => RawPay) =>
+    Object.entries(o || {}).forEach(([k, v]) => {
+      const n = +(/^pay\s*(\d{1,2})$/i.exec(k)?.[1] || 0);
+      if (n && n <= PLAN_MAX) by.set(n, put(n, v));
+    });
+  each(plan, (n, v) => {
+    const x = (v || {}) as Record<string, unknown>;
+    return { n, amt: s(x.plannedAmount), due: s(x.dueDate), got: s(x.actualAmount), rcv: s(x.paidDate) };
+  });
+  each(steps, (n, v) => {
+    const st = (typeof v === 'string' ? { d: '', n: v } : v || {}) as DealStep;
+    return { ...(by.get(n) || noPay(n)), step: { d: s(st.d), n: s(st.n) } };
+  });
+  return {
+    pays: [...by.values()].sort((a, b) => a.n - b.n), dates: by.size > 0,
+    warn: [...(plan ? [] : ['อ่านงวดเงินของแถวนี้ไม่ได้ ข้อมูลงวดในไฟล์เสีย (paymentSchedule)']), ...(steps ? [] : ['อ่านขั้นตอนของแถวนี้ไม่ได้ ข้อมูลในไฟล์เสีย (progress)'])],
   };
-  const by = new Map<number, RawPay>(), no = (k: string) => +(/^pay\s*(\d{1,2})$/i.exec(k)?.[1] || 0), s = (v: unknown) => (v == null ? '' : clean(v));
-  Object.entries(obj(r.paymentSchedule)).forEach(([k, v]) => {
-    const x = (v || {}) as Record<string, unknown>, n = no(k);
-    if (n && n <= PLAN_MAX) by.set(n, { n, amt: s(x.plannedAmount), due: s(x.dueDate), got: s(x.actualAmount), rcv: s(x.paidDate), kept: true });
-  });
-  Object.entries(obj(r.progress)).forEach(([k, v]) => {
-    const n = no(k), x = by.get(n) || noPay(n), st = typeof v === 'string' ? { d: '', n: v } : ((v || {}) as DealStep);
-    if (n && n <= PLAN_MAX && !x.got && !x.rcv) by.set(n, { ...x, got: s(st.n), rcv: s(st.d), kept: true });
-  });
-  return [...by.values()].sort((a, b) => a.n - b.n);
 }
 /** The installments a sheet's or a table's columns give a row. */
 function cellsOf(r: string[], cols: Cols['pay']): RawPay[] {
   const by = new Map<number, RawPay>();
-  // (the old tracker's own cell last: columns that say it apart win)
-  [...cols].sort((a, b) => +(a.k === 'cell') - +(b.k === 'cell')).forEach(({ i, n, k }) => {
+  cols.forEach(({ i, n, k }) => {
     const v = clean(r[i]), x = by.get(n) || by.set(n, noPay(n)).get(n)!;
-    if (k !== 'cell') x[k] = v;
-    else if (!x.got && !x.rcv) {
-      const s = stepOfCell(v);
-      Object.assign(x, { got: s.n, rcv: s.d, kept: true });
-    }
+    if (k === 'cell') x.step = stepOfCell(v);
+    else x[k] = v;
   });
   return [...by.values()].sort((a, b) => a.n - b.n);
 }
-/** Two readings of the same installments: what the first leaves empty comes from the second. */
+/** A sheet's schedule and its own columns: what the schedule leaves empty comes from the columns (a day only with the same
+ *  amount). */
 const merged = (a: RawPay[], b: RawPay[]): RawPay[] =>
   [...new Set([...a, ...b].map((x) => x.n))].sort((x, y) => x - y).map((n) => {
-    const p = a.find((x) => x.n === n) || noPay(n), q = b.find((x) => x.n === n) || noPay(n), hand = p.got || p.rcv ? p : q;
-    return { n, amt: p.amt || q.amt, due: p.due || q.due, got: hand.got, rcv: hand.rcv, kept: hand.kept };
+    const p = a.find((x) => x.n === n) || noPay(n), q = b.find((x) => x.n === n) || noPay(n), other = !!p.got && !!q.got && amountOf(p.got) !== amountOf(q.got);
+    return { n, amt: p.amt || q.amt, due: p.due || q.due, got: p.got || q.got, rcv: p.rcv || (other ? '' : q.rcv), step: p.step || q.step };
   });
 /** The Google Sheet's own columns are read by parseTrackerSheet; beside them only installments. */
-const sheetCols = (head: string[]): Cols => ({ f: {}, stage: [], tick: [], pay: head.flatMap((h, i) => (payColumn(h) ? [{ i, ...payColumn(h)! }] : [])) });
-const SHEET_COLS = ['year', 'section', 'client', 'contact', 'contactName', 'phone', 'email', 'resp', 'referral', 'contactDate', 'jobStatus', 'closedDate', 'statusJob', 'statusDeal', 'statusOverall', 'forecast', 'actual', 'source', 'service', 'progress', 'paymentSchedule', 'syncId', 'config', 'id', 'no', 'order', 'updatedAt'];
-/** The columns that hold something and are not read. */
+const sheetCols = (head: string[]): Cols => ({ f: {}, stage: [], tick: [], pay: payColumns(head) });
+const SHEET_COLS = [...SHEET_ONLY, 'year', 'section', 'client', 'contact', 'phone', 'email', 'resp', 'referral', 'forecast', 'actual', 'source', 'service', 'id', 'no', 'order', 'updatedAt'];
+/** The columns that hold something and are not read (of two with one name the second). */
 function unreadOf(t: TrackerFile, c: Cols): string[] {
   const read = new Set([...Object.values(c.f), ...c.pay.map((x) => x.i), ...c.stage.map((x) => x.i), ...c.tick.map((x) => x.i)]);
-  const width = Math.max(t.head.length, ...t.rows.map((r) => r.length));
+  if (t.kind === 'sheet') SHEET_COLS.forEach((h) => read.add(t.head.indexOf(h)));
+  const width = t.rows.reduce((w, r) => Math.max(w, r.length), t.head.length);
   return Array.from({ length: width }, (_, i) => i)
-    .filter((i) => !read.has(i) && !(t.kind === 'sheet' && SHEET_COLS.includes(t.head[i])) && t.rows.some((r) => r.filter((x) => x.trim()).length > 1 && clean(r[i])))
+    .filter((i) => !read.has(i) && t.rows.some((r) => clean(r[i]) && r.filter((x) => x.trim()).length > 1))
     .map((i) => t.head[i] || `คอลัมน์ ${colName(i)} (ไม่มีหัวคอลัมน์)`);
 }
 
@@ -365,7 +442,6 @@ function stepOfCell(v: string): DealStep {
   return m ? { d: m[1], n: v.slice(m[0].length).trim() } : { d: '', n: v };
 }
 
-const MAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/;
 const TEL = /\+?\d[\d-]{6,}\d(?:\s*(?:ต่อ|ext\.?|#)\s*\d+)?/;
 /** The one cell the old tracker joins its three contact fields in, "name / phone / e-mail", taken apart again, the ways
  *  people filled those fields: a number and an e-mail with nothing between, the same text in two of them, a name in the
@@ -375,8 +451,8 @@ function contactOf(cell: string): { name: string; phone: string; email: string }
   parts.forEach((p, i) => {
     if (!p || parts.indexOf(p) < i) return;
     const g = /^(0\d{1,2}-?\d{3}-?\d{3,4})([A-Za-z].*)$/.exec(p);
-    if (g && MAIL.exec(g[2])?.[0] === g[2]) return void (phone.push(g[1]), mail.push(g[2]));
-    if (MAIL.exec(p)?.[0] === p) return void mail.push(p);
+    if (g && MAIL_IN.exec(g[2])?.[0] === g[2]) return void (phone.push(g[1]), mail.push(g[2]));
+    if (MAIL_IN.exec(p)?.[0] === p) return void mail.push(p);
     if (i && /^[+\d\-\s,()#]*(?:ต่อ\s*\d+)?$/.test(p) && /\d{4}/.test(p)) return void phone.push(p.replace(/\s*,\s*/g, ', '));
     const tel = i ? TEL.exec(p)?.[0] : '';
     if (tel) phone.push(tel.trim());
@@ -388,7 +464,7 @@ function contactOf(cell: string): { name: string; phone: string; email: string }
     const m = !to.length && re.exec(text)?.[0];
     if (m) (to.push(m.trim()), (text = text.replace(m, '')));
   };
-  take(MAIL, mail);
+  take(MAIL_IN, mail);
   take(TEL, phone);
   return { name: text.replace(/\s+/g, ' ').replace(/\s*,(\s*,)+/g, ',').replace(/^[ ,]+|[ ,]+$/g, ''), phone: phone.join(', '), email: mail.join(', ') };
 }
@@ -412,97 +488,152 @@ const amountOf = (s: string) => {
   return n === 0 ? null : n != null && n < 1 ? undefined : n;
 };
 const sat = (n: number) => Math.round(n * 100) / 100;
+const NOT_YET = 'จึงยังไม่นับเป็นเงินที่รับแล้ว เก็บตัวเลขเดิมไว้ในประวัติของงาน';
+
+/** An installment with its texts read: planned `a`, due `d`, received `g`, on the day `r`. null and '' = nothing typed,
+ *  undefined = something nobody can read. */
+interface Line extends RawPay {
+  a: number | null | undefined; d: string | undefined; g: number | null | undefined; r: string | undefined;
+  /** 0 is typed for what came in */
+  zero: boolean;
+  /** what the file says came in, word for word: its own columns, then its PAY step */
+  said: string[];
+}
+/** What an installment's own words leave empty comes from its PAY step (but words are no amount to one that has the day,
+ *  and another amount's day is not this one's). Where the two disagree its own count, and `look` says so. */
+function lineOf(p: RawPay, x: PayCtx, look: string[]): Line {
+  const day = (s: string) => (none(s) ? '' : x.day(s) || undefined), text = (d: string, n: string) => [none(d) ? '' : `[${d}]`, none(n) ? '' : n].filter(Boolean).join(' ');
+  const s = p.step || { d: '', n: '' }, own = amountOf(p.got), its = amountOf(s.n), d1 = day(p.rcv), d2 = day(s.d), two = !!own && !!its && own !== its;
+  if (two) look.push(`งวด ${p.n} ในไฟล์มียอดรับสองค่า ${fmtMoney(own)} กับ ${fmtMoney(its)} ใช้ ${fmtMoney(own)}`);
+  if (d1 && d2 && d1 !== d2) look.push(`งวด ${p.n} ในไฟล์มีวันที่รับสองวัน ${isoTh(d1)} กับ ${isoTh(d2)} ใช้ ${isoTh(d1)}`);
+  const got = own === null && !none(s.n) && (its || none(p.rcv)) ? s.n : p.got, rcv = none(p.rcv) && !two ? s.d : p.rcv, g = amountOf(got);
+  return {
+    ...p, got, rcv, step: text(s.d, s.n) ? s : undefined, a: amountOf(p.amt), d: day(p.due), g, r: day(rcv), zero: g === null && !none(got),
+    said: [...new Set([text(p.rcv, p.got), text(s.d, s.n)])].filter(Boolean),
+  };
+}
+
 /** The rules at the head of this file, for one job. */
 function readPays(raw: RawPay[], x: PayCtx): PaysRead {
-  const look: string[] = [], keep = { actual: x.actual, actualText: x.actualText, look, steps: {} as PaysRead['steps'], old: [] as string[], undated: 0 };
-  /** A day typed: '' = none; undefined = words that are no day. */
-  const day = (s: string) => (none(s) ? '' : x.day(s) || undefined);
-  const L = raw
-    .map((p) => ({ ...p, a: amountOf(p.amt), d: day(p.due), g: amountOf(p.got), r: day(p.rcv) }))
-    // words at the old PAY1 with nothing planned there are its step's note, not an installment; nor is a 0
-    .filter((p) => p.a !== null || p.d !== '' || p.g != null || ((p.r !== '' || p.g !== null) && !p.kept));
-  type Line = (typeof L)[number];
-  const sum = (ps: Line[]) => sat(ps.reduce((s, p) => s + (p.g || 0), 0)), typed = x.actualText || fmtMoney(x.actual);
-  const NOT_YET = 'จึงยังไม่นับเป็นเงินที่รับแล้ว เก็บตัวเลขเดิมไว้ในประวัติของงาน';
-  /** Received on a day that has come. */
-  const isIn = (p: Line) => !!p.r && p.r <= x.today && p.g !== undefined;
-  /** What is wrong with the day of one that is not. */
+  const look: string[] = [], old: string[] = [], steps: PaysRead['steps'] = {}, lines = raw.map((p) => lineOf(p, x, look));
+  const come = (r: string | undefined) => !!r && r <= x.today, sum = (ps: Line[]) => sat(ps.reduce((s, p) => s + (p.g || 0), 0));
+  /** Came in on a day that has come (nothing typed for how much: as planned). */
+  const isIn = (p: Line) => come(p.r) && p.g !== undefined && !p.zero;
+  /** What is wrong with the day of one that did not. */
   const unsure = (p: Line) => (p.r === '' ? `มียอดรับ ${fmtMoney(p.g!)} แต่ไม่มีวันที่รับ` : p.r === undefined ? `อ่านวันที่รับไม่ได้ ("${p.rcv}")` : `วันที่รับ ${isoTh(p.r)} ยังมาไม่ถึง`);
-  /** Without a plan. The app then has one Actual, on the day of the last PAY step that came in. */
-  const plain = (): PaysRead => {
-    const ins = L.filter((p) => isIn(p) && p.g), off = L.filter((p) => !isIn(p) && p.g), dated = sum(ins), all = sum([...ins, ...off]);
-    ins.filter((p) => !p.kept).forEach((p) => (keep.steps['PAY' + p.n] = { d: p.r!, n: fmtMoney(p.g!) }));
-    const hasDay = !!ins.length || raw.some((p) => p.kept && (day(p.rcv) || '9') <= x.today);
-    keep.undated = x.actual && !hasDay ? x.actual : sum(off);
-    if (x.wait) {
-      // (its words out of the step: a PAY step with words is a paid one)
-      off.filter((p) => p.kept).forEach((p) => {
-        keep.steps['PAY' + p.n] = null;
-        keep.old.push(`PAY${p.n} เดิม "${p.rcv ? `[${p.rcv}] ` : ''}${p.got}"`);
-      });
-      if (x.actual && !hasDay) return { ...keep, actual: null, actualText: typed, look: [...look, `ACTUAL ${typed} ไม่มีวันที่รับ ${NOT_YET}`] };
-      off.forEach((p) => look.push(`งวด ${p.n} ${unsure(p)} ${NOT_YET}`));
-    }
-    let actual = x.actual, text = x.actualText;
-    const came = x.wait ? dated : all;
-    if (!x.actual && came) {
-      actual = came;
-      look.push(`ACTUAL ในไฟล์เป็น 0 หรือว่าง ใช้ยอดรับตามงวดรวม ${fmtMoney(came)}`);
-    } else if (x.actual && dated && Math.abs(came - x.actual) >= 1) {
-      const part = x.wait && !!off.length;
-      look.push(`ACTUAL ${typed} ไม่เท่ากับยอดรับตามงวด ${fmtMoney(came)} ${part ? 'ใช้ยอดตามงวด' : 'ใช้ ACTUAL ตามไฟล์'}`);
-      if (part) [actual, text] = [came, typed];
-    }
-    if (actual && !hasDay) look.push(`ACTUAL ${x.actual ? typed : fmtMoney(actual)} ไม่มีวันที่รับ นับเป็นรับแล้ว แต่ไม่อยู่ในเดือนไหนของ Cashflow`);
-    const days = [...new Set(ins.map((p) => p.r!))].sort();
-    if (days.length > 1) look.push(`รับเงินคนละวัน ${days.length} ครั้ง แต่ไม่มียอดตามแผน Cashflow จึงนับรวมที่วันล่าสุด ${isoTh(days[days.length - 1])}`);
-    return { ...keep, actual, actualText: text };
-  };
-  if (!L.length) return plain();
-  if (!L.some((p) => p.a != null || p.g != null)) {
-    L.forEach((p) => {
-      if (p.a === undefined) look.push(`งวด ${p.n} อ่านยอดตามแผนไม่ได้ ("${p.amt}")`);
-      if (p.g === undefined && !p.kept) look.push(`งวด ${p.n} อ่านยอดที่รับไม่ได้ ("${p.got}")`);
+  const last = (ps: Line[]) => ps.reduce<Line | undefined>((a, p) => (a && a.r! > p.r! ? a : p), undefined);
+
+  // What the file says came in: on a day; on none (`bare`); on one that is no day, or has not come yet (`lost`). `noted`:
+  // a day that has come, with words or nothing for the amount: the typed Actual's, where there is one.
+  const ins = lines.filter((p) => p.g && isIn(p)), bare = lines.filter((p) => p.g && p.r === ''), lost = lines.filter((p) => p.g && p.r !== '' && !isIn(p));
+  const noted = lines.filter((p) => come(p.r) && !p.g && !p.zero), dated = sum(ins), typed = x.actualText || fmtMoney(x.actual), actual = x.actual || 0;
+  // The Actual with a day to it, and with what has none: the typed one, as far as the installments bear it out.
+  const upTo = (most: number) => (actual && (actual <= most || (most && actual - most < 1)) ? actual : most);
+  const byNote = !lost.length && !!noted.length && actual - dated >= 1, sure = byNote ? actual : upTo(dated);
+  const said = sat(dated + sum(bare)), all = lost.length ? upTo(said) : actual || said, undated = sat(all - sure), value = x.wait ? sure : all;
+
+  // (words at the old PAY1 with nothing planned there are its step's note, not an installment; nor is a 0)
+  const L = lines.filter((p) => p.a !== null || p.d !== '' || p.g || (!p.step && (p.g === undefined || p.r !== '')));
+  // Nothing planned: what came in is the plan where nothing of the Forecast is left out, or where it came in several times
+  // and one more installment can hold the rest; not where the Actual counts money that has no day.
+  const forecast = x.forecast || 0, paid = sum(L), rest = sat(forecast - paid), end = Math.max(0, ...L.map((p) => p.n)), planned = L.some((p) => p.a), known = x.wait || !undated;
+  const more = !planned && known && rest > 0 && ins.length > 1 && Math.abs(sure - dated) < 1 && end < PLAN_MAX && !whtRate(forecast, paid);
+  return planned || more || (known && paid > 0 && rest <= 0) ? plan() : plain();
+
+  function plan(): PaysRead {
+    let got = 0, any = false;
+    const pays = L.map((p): TrackerPay => {
+      const amt = p.a ?? p.g ?? null, line: TrackerPay = { n: p.n, amt, due: p.d || '', rcv: '', got: null, note: '' }, say = (s: string) => look.push(`งวด ${p.n} ${s}`);
+      if (p.a === undefined) say(`อ่านยอดตามแผนไม่ได้ ("${p.amt}") ${p.g ? `ใช้ยอดที่รับ ${fmtMoney(p.g)}` : 'ใส่งวดไว้โดยยังไม่มียอด'}`);
+      if (p.d === undefined) say(`อ่านวันครบกำหนดไม่ได้ ("${p.due}") ใส่งวดไว้โดยยังไม่มีวัน`);
+      if (p.a === null && p.g == null) say(p.d ? 'มีวันครบกำหนดแต่ไม่มียอด' : 'มีวันที่รับแต่ไม่มียอด');
+      if (isIn(p) && amt != null) {
+        any = true;
+        got = sat(got + (p.g ?? amt));
+        const left = p.g ? sat(amt - p.g) : 0;
+        if (left) say(`รับ ${fmtMoney(p.g)} ${left > 0 ? `จากแผน ${fmtMoney(amt)} ยังนับค้างรับ ${fmtMoney(left)}` : `มากกว่าแผน ${fmtMoney(amt)}`}`);
+        return { ...line, rcv: p.r!, got: p.g ?? null };
+      }
+      // said to be received, but not surely: it waits, with what the file says as its note
+      if (p.g !== null || p.r !== '') {
+        const words = p.g === undefined || p.zero;
+        line.note = 'ในไฟล์ที่นำเข้า' + (words ? `ยอดรับเขียนว่า "${p.got}"${none(p.rcv) ? '' : ` วันที่ ${p.rcv}`}` : [p.g ? `มียอดรับ ${fmtMoney(p.g)}` : '', p.r === '' ? 'แต่ไม่มีวันที่รับ' : `วันที่รับเขียนว่า "${p.rcv}"`].filter(Boolean).join(' '));
+        if (p.step && p.g) steps['PAY' + p.n] = null; // (the note has it: a PAY step with words is a paid one)
+        if (p.g === undefined) say(`อ่านยอดที่รับไม่ได้ ("${p.got}") ใส่ไว้เป็นรอรับ`);
+        else if (p.zero && come(p.r)) say(`ยอดที่รับเป็น 0 แต่มีวันที่รับ ${isoTh(p.r!)} ใส่ไว้เป็นรอรับ`);
+        else if (!isIn(p)) say(`${unsure(p)} ใส่ไว้เป็นรอรับ`);
+      }
+      return line;
     });
-    look.push('ไม่มียอดของงวดไหนเลย จึงยังไม่ตั้งแผนชำระ');
-    return plain();
-  }
-  if (!L.some((p) => p.a !== null || p.d !== '')) {
-    const off = L.filter((p) => !isIn(p));
-    // only what came in, less than the Forecast: a plan of it would say nothing more is owed
-    if ((x.forecast && sum(L) < x.forecast - 1) || (off.length && !x.wait)) return plain();
-    keep.undated = sum(off);
-  }
-  let got = 0, any = false;
-  const pays = L.map((p): TrackerPay => {
-    const amt = p.a === undefined ? null : (p.a ?? p.g ?? null), line: TrackerPay = { n: p.n, amt, due: p.d || '', rcv: '', got: null, note: '' };
-    const say = (s: string) => look.push(`งวด ${p.n} ${s}`);
-    if (p.a === undefined) say(`อ่านยอดตามแผนไม่ได้ ("${p.amt}") ใส่งวดไว้โดยยังไม่มียอด`);
-    if (p.d === undefined) say(`อ่านวันครบกำหนดไม่ได้ ("${p.due}") ใส่งวดไว้โดยยังไม่มีวัน`);
-    if (p.a === null && p.g == null) say(p.d ? 'มีวันครบกำหนดแต่ไม่มียอด' : 'มีวันที่รับแต่ไม่มียอด');
-    if (isIn(p) && (amt != null || p.g != null)) {
-      any = true;
-      got = sat(got + (p.g ?? amt!));
-      if (p.g != null && amt != null && sat(amt - p.g) > 0) say(`รับ ${fmtMoney(p.g)} จากแผน ${fmtMoney(amt)} ยังนับค้างรับ ${fmtMoney(sat(amt - p.g))}`);
-      return { ...line, rcv: p.r!, got: p.g ?? null };
+    if (more) {
+      pays.push({ n: end + 1, amt: rest, due: '', rcv: '', got: null, note: 'ส่วนที่เหลือจาก FORECAST ไฟล์ที่นำเข้าไม่มียอดตามแผนของงวดนี้' });
+      look.push(`รับแล้ว ${fmtMoney(dated)} จาก FORECAST ${fmtMoney(forecast)} ใส่ส่วนที่เหลือ ${fmtMoney(rest)} เป็นงวด ${end + 1} ที่ยังไม่มีวันครบกำหนด`);
     }
-    // said to be received, but not surely: it waits, with what the file says as its note
-    if (p.g !== null || p.r !== '') {
-      const how = p.g === undefined ? `ยอดรับเขียนว่า "${p.got}"${none(p.rcv) ? '' : ` วันที่ ${p.rcv}`}` : [p.g != null ? `มียอดรับ ${fmtMoney(p.g)}` : '', p.r === '' ? 'แต่ไม่มีวันที่รับ' : `วันที่รับเขียนว่า "${p.rcv}"`].filter(Boolean).join(' ');
-      line.note = 'ในไฟล์ที่นำเข้า' + how;
-      if (p.kept && p.g != null) keep.steps['PAY' + p.n] = null; // (the note has it: a PAY step with words is a paid one)
-      if (p.g === undefined) say(`อ่านยอดที่รับไม่ได้ ("${p.got}") ใส่ไว้เป็นรอรับ`);
-      else if (!isIn(p)) say(`${unsure(p)} ใส่ไว้เป็นรอรับ`);
+    const total = sat(pays.reduce((s, p) => s + (p.amt || 0), 0)), of = { pays, look, old, steps, undated: planned ? 0 : undated };
+    if (x.forecast != null && Math.abs(total - x.forecast) >= 1) look.push(`รวมทุกงวด ${fmtMoney(total)} ไม่เท่ากับ FORECAST ${fmtMoney(x.forecast)} ค้างรับคิดจากงวด`);
+    // nothing in the plan dates the typed Actual: not received either
+    if (actual && !any) {
+      look.push(`ACTUAL ${typed} ไม่มีวันที่รับ ${NOT_YET}`);
+      return { ...of, actual: null, actualText: typed };
     }
-    return line;
-  });
-  const total = sat(pays.reduce((s, p) => s + (p.amt || 0), 0));
-  if (x.forecast != null && Math.abs(total - x.forecast) >= 1) look.push(`รวมทุกงวด ${fmtMoney(total)} ไม่เท่ากับ FORECAST ${fmtMoney(x.forecast)} ค้างรับคิดจากงวด`);
-  if (!x.actual) return { ...keep, pays };
-  // nothing in the plan dates the typed Actual: not received either
-  if (!any) return { ...keep, pays, actual: null, actualText: typed, look: [...look, `ACTUAL ${typed} ไม่มีวันที่รับ ${NOT_YET}`] };
-  if (Math.abs(got - x.actual) >= 1) look.push(`ACTUAL ${typed} ไม่เท่ากับยอดรับตามงวด ${fmtMoney(got)} ใช้ยอดตามงวด`);
-  return { ...keep, pays };
+    // (with a plan the app counts what came in with its installments, whatever the Actual typed)
+    if (actual && Math.abs(got - actual) >= 1) look.push(`ACTUAL ${typed} ไม่เท่ากับยอดรับตามงวด ${fmtMoney(got)} ใช้ยอดตามงวด`);
+    return { ...of, actual: x.actual, actualText: x.actualText };
+  }
+
+  function plain(): PaysRead {
+    const of = (p: Line) => 'PAY' + p.n, say = (p: Line, s: string) => look.push(`งวด ${p.n} ${s}`);
+    lines.forEach((p) => {
+      if (p.a === undefined) say(p, `อ่านยอดตามแผนไม่ได้ ("${p.amt}")`);
+      if (p.d === undefined) say(p, `อ่านวันครบกำหนดไม่ได้ ("${p.due}")`);
+      if (p.d) say(p, `มีวันครบกำหนด ${isoTh(p.d)} แต่ไม่มียอดตามแผน`);
+      if (p.g === undefined && !p.step) say(p, `อ่านยอดที่รับไม่ได้ ("${p.got}")`);
+    });
+    if (lines.some((p) => p.a === undefined || p.d !== '')) look.push('ไม่มียอดตามแผนที่อ่านได้ จึงยังไม่ตั้งแผนชำระ');
+
+    // The PAY steps: what came in gets its day; what waits leaves them, for one with words is a paid one to the app.
+    const on = byNote ? last([...noted, ...ins]) : last(ins), waits = x.wait ? [...bare, ...lost] : lost;
+    const toOld = (p: Line) => {
+      steps[of(p)] = null;
+      old.push(`${of(p)} เดิม ${p.said.map((t) => `"${t}"`).join(' กับ ')}`);
+    };
+    ins.forEach((p) => (steps[of(p)] = { d: p.r!, n: p.step?.n || fmtMoney(p.g!) }));
+    if (!x.wait) bare.forEach((p) => p.step || (steps[of(p)] = { d: '', n: fmtMoney(p.g!) }));
+    if (byNote) steps[of(on!)] = { d: on!.r!, n: on!.step?.n || (on!.g ? fmtMoney(on!.g) : '') };
+    lines.filter((p) => waits.includes(p) || (!p.step && p !== on && (p.g === undefined || noted.includes(p)))).forEach(toOld);
+    noted.filter((p) => !p.step && p !== on && p.g === null).forEach((p) => say(p, `มีวันที่รับ ${isoTh(p.r!)} แต่ไม่มียอด`));
+
+    // The Actual, and what is said of it.
+    const told = (ps: Line[]) => ps.forEach((p) => say(p, `${unsure(p)} ${NOT_YET}`));
+    let text = x.actualText;
+    if (actual && actual - value >= 1) {
+      text = typed;
+      // (the installments that wait say it all where they are what it has more)
+      const same = waits.length > 0 && Math.abs(actual - value - sum(waits)) < 1;
+      told(same || value ? waits : lost);
+      if (!same) look.push(`ACTUAL ${typed} ${value ? `ไม่เท่ากับยอดรับตามงวด ${fmtMoney(value)} ใช้ยอดตามงวด เก็บตัวเลขเดิมไว้ในประวัติของงาน` : `ไม่มีวันที่รับ ${NOT_YET}`}`);
+    } else {
+      const counted = x.wait ? dated : said, day = on && isoTh(on.r!);
+      told(waits);
+      if (!actual && value) look.push(text ? `ACTUAL เขียนว่า "${text}" ใช้ยอดรับตามงวดรวม ${fmtMoney(value)} เก็บข้อความเดิมไว้ในประวัติของงาน` : `ACTUAL ในไฟล์เป็น 0 หรือว่าง ใช้ยอดรับตามงวดรวม ${fmtMoney(value)}`);
+      if (byNote) look.push(`ACTUAL ${typed} นับเป็นรับแล้วในวันที่ของ ${of(on!)} ${day}${on!.step?.n ? ` ("${on!.step.n}")` : ''}`);
+      else if (actual && dated && Math.abs(actual - counted) >= 1) look.push(`ACTUAL ${typed} ไม่เท่ากับยอดรับตามงวด ${fmtMoney(counted)} ใช้ ACTUAL ตามไฟล์`);
+      if (value && !on) look.push(`ACTUAL ${actual ? typed : fmtMoney(value)} ไม่มีวันที่รับ นับเป็นรับแล้ว แต่ไม่อยู่ในเดือนไหนของ Cashflow`);
+      else if (!x.wait) bare.forEach((p) => say(p, `${unsure(p)} นับเป็นรับแล้ว Cashflow จึงนับรวมที่วันล่าสุด ${day}`));
+    }
+    const days = new Set(ins.map((p) => p.r)).size;
+    if (days > 1 && !byNote) look.push(`รับเงินคนละวัน ${days} ครั้ง แต่ไม่มียอดตามแผน Cashflow จึงนับรวมที่วันล่าสุด ${isoTh(on!.r!)}`);
+
+    // One PAY step while some is owed, and none after the day the money came in: the app dates the Actual by the last.
+    const step = (p: Line) => (steps[of(p)] === undefined ? p.step : steps[of(p)]), owed = sat(forecast - value), short = owed > 0 && !whtRate(forecast, value);
+    const full = lines.filter((p) => /[^0.\s]/.test(step(p)?.n || '') || come(x.day(step(p)?.d || ''))), stay = on || full.find((p) => come(p.r)) || full[0];
+    full.filter((p) => p !== stay && (short || (on && x.day(step(p)!.d) > on.r!))).forEach((p) => {
+      const s = step(p)!;
+      toOld(p);
+      look.push(`${of(p)} ("${s.n || isoTh(x.day(s.d))}") ย้ายไปไว้ในประวัติของงาน เพราะ${short ? `ยังค้างรับ ${fmtMoney(owed)}` : `เงินเข้าวันที่ ${isoTh(on!.r!)}`}`);
+    });
+    return { actual: value || null, actualText: text, look, old, steps, undated };
+  }
 }
 
 // ------------------------------------------------------------------ the files to fill in
