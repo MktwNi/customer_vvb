@@ -128,24 +128,25 @@ describe('การเงินรวม', () => {
     expect(cashflowYears(s, '2569', today)).not.toContain('2567');
     expect(cashflowYears(s, '2569', today, { shown: '2567' })).toEqual(['2579', '2570', '2569', '2568', '2567', '2566', '2565', '2564']);
   });
-  it('the list of them says what comes in in each, through the page’s filter: the sum its card then shows', () => {
+  it('the list of them says what has come in in each, and apart from it what is only a plan, through the page’s filter: the sums its cards then show', () => {
     const s = state();
     // (a bill of 2571 brings that year for those who see expenses; nothing comes in in it)
     s.exp!['w1/x3'] = { c: 'ค่าเดินทาง', amt: 900, d: '2028-01-05', paid: '', by: 'x', at };
-    const total = (y: string, f = {}) => cashKpis(cashYear(viewCashLines(s, normSalesFilter({ year: y, ...f, money: 'cash' }), today), y), y, today).total;
+    const K = (y: string, f = {}) => cashKpis(cashYear(viewCashLines(s, normSalesFilter({ year: y, ...f, money: 'cash' }), today), y), y, today);
     const opts = cashYearOpts(s, '2569', today, { exp: true });
+    expect(K('2569').owed).toBeGreaterThan(0);
     expect(opts.map((o) => [o.v, o.label, o.sub, o.n])).toEqual([
       ['2571', 'ปี 2571', undefined, 'ไม่มีเงินเข้า'],
-      ['2570', 'ปี 2570', undefined, '47,500 บาท'],
-      ['2569', 'ปี 2569', 'ปีนี้', `${fmtN(total('2569'))} บาท`],
+      ['2570', 'ปี 2570', 'แผนรับเงิน 47,500', 'ยังไม่มีเงินเข้า'],
+      ['2569', 'ปี 2569', `ปีนี้ | แผนรับเงิน ${fmtN(K('2569').owed)}`, `${fmtN(K('2569').got)} บาท`],
       ['2568', 'ปี 2568', undefined, 'ไม่มีเงินเข้า'], // (its one job was paid in 2569)
     ]);
     const f = { service: { v: ['VVB'] } };
     const some = cashYearOpts(s, '2569', today, { filter: f });
     expect(some.map((o) => o.v)).toEqual(['2570', '2569', '2568']);
     expect(some[0].n).toBe('ไม่มีเงินเข้า');
-    expect(some[1].n).toBe(`${fmtN(total('2569', f))} บาท`);
-    expect(total('2569', f)).toBeLessThan(total('2569'));
+    expect(some[1].n).toBe(`${fmtN(K('2569', f).got)} บาท`);
+    expect(K('2569', f).total).toBeLessThan(K('2569').total);
   });
   it("a project's money is its job's installments; one with no job has its own value only", () => {
     const s = state();

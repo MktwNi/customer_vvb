@@ -14,7 +14,8 @@
 .mc-fig-v.zero{color:var(--muted);font-weight:400}
 .mc-fig-f{font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
 .mc-fig-f .lnk{font-size:var(--fs-meta)}
-.mc-prog{margin-top:16px;padding:14px 18px;border-radius:var(--r-inner);background:var(--tint);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:center}
+/* (the words at its right may be long, the lines that wait in every other month: they turn over and leave the left its own) */
+.mc-prog{margin-top:16px;padding:14px 18px;border-radius:var(--r-inner);background:var(--tint);display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);gap:8px 24px;align-items:center}
 .mc-prog-t{font-size:var(--fs-body);color:var(--ink);line-height:1.5}
 .mc-prog-t b{font-weight:500}
 .mc-nw{white-space:nowrap}

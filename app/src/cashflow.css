@@ -13,7 +13,10 @@
 :is(.cf-sw,.cf-dot).got{background:var(--bar)}
 :is(.cf-sw,.cf-dot).late{background:var(--mark-no)}
 :is(.cf-sw,.cf-dot).wait{background:var(--card);--in:inset 0 0 0 2.5px #5B84E4}
-@media (forced-colors:active){.cf-sw,.cf-dot,.cf-wv svg{forced-color-adjust:none}}
+/* its two lines in the legend: what has come in, and what it comes to by the plan */
+.cf-sl{flex:none;width:20px;height:3px;border-radius:var(--r-pill);background:linear-gradient(90deg,#5F88E6,var(--brand))}
+.cf-sl.plan{background:#96B2F0}
+@media (forced-colors:active){.cf-sw,.cf-sl,.cf-dot,.cf-wv svg{forced-color-adjust:none}}
 
 /* ---- the Cashflow tab */
 .cf-hint b{font-weight:500;color:var(--ink)}
@@ -36,6 +39,7 @@
 .cf-wv+.cf-wv{box-shadow:none}
 .cf-wv svg{display:block;width:100%;height:100%;overflow:visible}
 .cf-wl{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.cf-wv .cf-wl.plan{stroke-width:2.2}
 .cf-wv .cf-dot{--halo:0 0 transparent;position:absolute;margin:-5px;box-shadow:var(--in),0 0 0 2.5px var(--card),var(--halo);transition:box-shadow .12s}
 .cf-wv .cf-dot.on{--halo:0 0 0 7px rgb(31 91 216/.18)}
 .cf-none{margin:0;font-size:var(--fs-sec);color:var(--muted);text-align:center}
@@ -55,8 +59,10 @@
 .zero .cf-n{color:var(--muted)}
 .cf-col.now .cf-n{padding:0 12px;border-radius:var(--r-pill);background:var(--tint-2);font-weight:500;color:var(--link)}
 .cf-col.now.pick .cf-n{background:var(--card)}
-:is(.cf-col,.cf-hr) b{font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
-.cf-col b{margin-top:2px}
+:is(.cf-col,.cf-hr) :is(b,.cf-pl){font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+:is(.cf-col,.cf-hr) .cf-pl{font-weight:400;color:var(--ink-2)} /* only planned: never as strong as what is in */
+:is(.cf-col,.cf-hr) .cf-pl.late{color:var(--bad)}
+.cf-col :is(b,.cf-pl){margin-top:2px}
 :is(.cf-col,.cf-hr) :is(em,small){font-style:normal;font-size:var(--fs-meta);line-height:1.45;color:var(--muted);font-variant-numeric:tabular-nums}
 :is(.cf-col,.cf-hr) em.late{color:var(--bad)}
 .cf-col em>span{display:inline-block;white-space:nowrap}

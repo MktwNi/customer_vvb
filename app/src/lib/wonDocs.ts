@@ -1,5 +1,5 @@
 import { addDays, dow } from './format';
-import { QUOTE_STAGE, dealMoney, dealResult, docsOf, hasPlan, jointOf, jointRole, moneyHidden, stepOf, type Deal, type SalesState } from './sales';
+import { QUOTE_STAGE, dealMoney, dealResult, docsOf, hasPlan, jointOf, jointRole, moneyHidden, stepOf, type Deal, type DealDoc, type SalesState } from './sales';
 import { noteNo } from './joint';
 import { qtView } from './quotes';
 import { fcFig } from './salesUi';
@@ -38,6 +38,13 @@ export const typedNo = (note: string) => [noteNo(note), ...[...note.matchAll(TYP
 
 /** The quotation attached to a job: the version its card is about, else the newest one filed elsewhere (เอกสารอื่น). */
 const quotationOf = (s: SalesState, d: Deal) => qtView(s, d).head?.doc || docsOf(s, d.id).filter((x) => x.kind === 'quotation').pop();
+
+/** The quotation of a job, a joint one of its payer's: its number (of the file, else the one typed at QUOTATION; '' without)
+ *  and its file. */
+export function quoteOf(s: SalesState, d: Deal): { no: string; doc?: DealDoc } {
+  const doc = quotationOf(s, d);
+  return { no: doc?.docNo || typedNo(stepOf(s, d.id, QUOTE_STAGE).n), doc };
+}
 
 /**
  * Whether the quotation confirms the amount, and what it still waits for (owner, 29 Dec 2569: "ทำไมแนบไปแล้วแต่ระบบยังบอกขาดอยู่"):

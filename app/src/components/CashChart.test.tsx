@@ -1,7 +1,8 @@
 /**
  * Cashflow's chart as one soft wave (owner, 29 Dec 2569, of the slim bars with a line laid over them: "ไม่สวยเลยอ่ะครับ …
  * เหมือนแท่งๆอะไรไม่รู้", and the pick of three: แบบ A คลื่นนุ่ม, no bars). What must hold: the wave is of the same sums as the
- * figures under it, a dot stands on every month with money and says its kind, and every month stays a button.
+ * figures under it, a dot stands on every month with money and says its kind, every month stays a button, and money that has
+ * not come in is never part of what has ("มันไม่ควรเป็นเงินเข้ามั้ยอ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ"): a paler line behind, its own word.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -13,7 +14,7 @@ import { emptySales, newDeal, type CashSum } from '../lib/sales';
 import { memoryStore } from '../lib/storage';
 import { AppProvider } from '../state';
 import { CashView } from '../tabs/SalesCash';
-import { CashChart, CashKey, type OutSum } from './CashChart';
+import { CashChart, CashKey, chartTitle, type OutSum } from './CashChart';
 
 const sum = (got = 0, late = 0, wait = 0): CashSum => ({ got, late, wait, n: [got, late, wait].filter(Boolean).length });
 /** A made-up year: February received; May the most, part of it late; August received and to come; November to come. */
@@ -32,13 +33,13 @@ const text = (html: string) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' '
 /** The waves of a drawing (money in, then money out): their html, each with its dots. */
 const waves = (html: string) => html.split('<div class="cf-wv').slice(1);
 /** Every point the wave's line runs through, in the drawing's units (100 a month, 100 from the floor to the largest sum). */
-const line = (html: string) => {
-  const d = html.match(/<path class="cf-wl" d="([^"]+)"/)?.[1] ?? '';
+const line = (html: string, plan = '') => {
+  const d = html.match(new RegExp(`<path class="cf-wl${plan && ' plan'}" d="([^"]+)"`))?.[1] ?? '';
   let y = 0;
   return [...d.matchAll(/(?:M|C\S+ \S+ )(-?[\d.]+),(-?[\d.]+)|H([\d.]+)/g)].map((m) => (m[3] ? [+m[3], y] : [+m[1], (y = +m[2])]));
 };
 /** The shades of the line along the year: how much of it shows (0 or 1) at both ends and at every month between. */
-const shows = (html: string) => [...(html.match(/<linearGradient id="[^"]*l"[\s\S]*?<\/linearGradient>/)?.[0] ?? '').matchAll(/stop-opacity="(\d)"/g)].map((m) => +m[1]);
+const shows = (html: string, key = 'l') => [...(html.match(new RegExp(`<linearGradient id="[^"]*${key}"[\\s\\S]*?</linearGradient>`))?.[0] ?? '').matchAll(/stop-opacity="(\d)"/g)].map((m) => +m[1]);
 /** Each dot: its kind, and where it stands, in % of the drawing. */
 const dots = (html: string) => [...html.matchAll(/<i class="cf-dot ([^"]*)" style="left:([\d.]+)%;top:([\d.]+)%"/g)].map((m) => [m[1], Math.round(+m[2]), Math.round(+m[3])]);
 /** What a month's button shows under the wave, by its place. */
@@ -48,15 +49,26 @@ const CSS = ['cashflow.css', 'expense-money.css'].map((f) => readFileSync(join(_
 const RULES = [...CSS.replace(/@[^{]+\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ on: m[1].split(/,(?![^(]*\))/).map((x) => x.trim()), css: m[2] }));
 
 describe('the wave of the money in', () => {
-  it('is one line through the sum of every month, level from edge to edge', () => {
-    // January has none and is on the floor; May is the most; December has none
-    expect(line(draw())).toEqual([[0, 100], [50, 100], [150, 70], [250, 100], [350, 100], [450, 0], [550, 100], [650, 100], [750, 65], [850, 100], [950, 100], [1050, 50], [1150, 100], [1200, 100]]);
-    expect(line(draw({ data: QUARTERS, mode: 'q' }))).toEqual([[0, 70], [50, 70], [150, 0], [250, 65], [350, 50], [400, 50]]);
+  it('is one line through what came in in every month, level from edge to edge', () => {
+    // January has none and is on the floor; of May's 400,000, the most of the year, 300,000 is in; November has only a plan
+    expect(line(draw())).toEqual([[0, 100], [50, 100], [150, 70], [250, 100], [350, 100], [450, 25], [550, 100], [650, 100], [750, 80], [850, 100], [950, 100], [1050, 100], [1150, 100], [1200, 100]]);
+    expect(line(draw({ data: QUARTERS, mode: 'q' }))).toEqual([[0, 70], [50, 70], [150, 25], [250, 80], [350, 100], [400, 100]]);
+  });
+
+  it('behind it, on the same scale, a paler one of what the months come to once the plan is in', () => {
+    expect(line(draw(), 'plan')).toEqual([[0, 100], [50, 100], [150, 70], [250, 100], [350, 100], [450, 0], [550, 100], [650, 100], [750, 65], [850, 100], [950, 100], [1050, 50], [1150, 100], [1200, 100]]);
+    const h = draw();
+    expect(h.indexOf('cf-wl plan')).toBeLessThan(h.indexOf('class="cf-wl"')); // (drawn first: the money that is in lies over it)
+    // all of it in: that line alone; none of it: the plan's alone
+    const all = draw({ data: YEAR.map((c) => sum(c.got)) }), none = draw({ data: YEAR.map((c) => sum(0, 0, c.got)) });
+    expect([line(all).length, line(all, 'plan').length]).toEqual([14, 0]);
+    expect([line(none).length, line(none, 'plan').length]).toEqual([0, 14]);
   });
 
   it('fades out where a month has nothing, and at both ends', () => {
-    expect(shows(draw())).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]);
-    expect(shows(draw({ data: QUARTERS, mode: 'q' }))).toEqual([0, 1, 1, 1, 1, 0]);
+    expect(shows(draw())).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0]);
+    expect(shows(draw(), 'p')).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0]);
+    expect(shows(draw({ data: QUARTERS, mode: 'q' }))).toEqual([0, 1, 1, 1, 0, 0]);
   });
 
   it('has no bars, no axis and nothing dotted, in this year, a past one and one to come', () => {
@@ -65,55 +77,65 @@ describe('the wave of the money in', () => {
     expect(CSS).not.toMatch(/\.cf-(stack|ostack|grid|yl|veil|line)\b|\.trk\b/);
   });
 
-  it('a dot stands on every month with money, at its sum, and tells the kind: late before still to come before received', () => {
-    expect(dots(draw())).toEqual([['got', 13, 70], ['late', 38, 0], ['wait', 63, 65], ['wait', 88, 50]]);
-    const all = YEAR.map((c, i) => (i === 2 ? sum(10, 10, 10) : c));
+  it('a dot stands on what came in in a month, and one on its plan, which tells the kind: late before still to come', () => {
+    expect(dots(draw())).toEqual([['got', 13, 70], ['got', 38, 25], ['late', 38, 0], ['got', 63, 80], ['wait', 63, 65], ['wait', 88, 50]]);
+    const all = YEAR.map((c, i) => (i === 2 ? sum(0, 10, 10) : c));
     expect(dots(draw({ data: all }))[1][0]).toBe('late');
-    expect(dots(draw({ data: QUARTERS, mode: 'q' }))).toEqual([['got', 13, 70], ['late', 38, 0], ['wait', 63, 65], ['wait', 88, 50]]);
-    // the one picked is lit
-    expect(dots(draw({ pick: 4 })).map((d) => d[0])).toEqual(['got', 'late on', 'wait', 'wait']);
+    // the month picked is lit, both of them
+    expect(dots(draw({ pick: 4 })).map((d) => d[0])).toEqual(['got', 'got on', 'late on', 'got', 'wait', 'wait']);
+    // too near each other for two: the one that still needs an eye
+    expect(dots(draw({ data: YEAR.map((_, i) => (i === 1 ? sum(100000, 0, 5000) : sum())) }))).toEqual([['wait', 13, 0]]);
   });
 
   it('a year with no money says so in place of the wave, and its months stay', () => {
     for (const phone of [false, true]) {
       const h = draw({ data: NONE, phone });
       expect(h).not.toMatch(/<svg|cf-dot (got|late|wait)|NaN|Infinity/);
-      expect(text(h)).toContain('ยังไม่มีเงินเข้าในปีนี้');
+      expect(text(h)).toContain('ยังไม่มีเงินเข้าและแผนรับเงินในปีนี้');
     }
     expect(count(draw({ data: NONE }), '<button')).toBe(12);
   });
 });
 
 describe('under the wave', () => {
-  it('every month has its name and its sum in whole baht; what of it is late or still to come is said in words', () => {
+  it('every month has its name and what came in in it, in whole baht; what is late or still to come is said apart, in words', () => {
     const h = draw();
     expect(count(h, '<button')).toBe(12);
     expect(under(h, 0)).toBe('ม.ค.');
     expect(under(h, 1)).toBe('ก.พ. 120,000');
-    expect(under(h, 4)).toBe('พ.ค. 400,000 เลยกำหนด 100,000');
-    expect(under(h, 7)).toBe('ส.ค. 140,000 รอรับ 60,000 ยังไม่จบ');
-    // the whole of it waits: its dot and the sum say it, once
-    expect(under(h, 10)).toBe('พ.ย. 200,000');
-    // the whole of it is late: the word, not the sum a second time
+    expect(under(h, 4)).toBe('พ.ค. 300,000 เลยกำหนด 100,000');
+    expect(under(h, 7)).toBe('ส.ค. 80,000 รอรับ 60,000 ยังไม่จบ');
+    // nothing of it is in: the sum with its word, not a second time
+    expect(under(h, 10)).toBe('พ.ย. 200,000 รอรับ');
     expect(under(draw({ data: YEAR.map((c, i) => (i === 1 ? sum(0, 48600) : c)) }), 1)).toBe('ก.พ. 48,600 เลยกำหนด');
     expect(under(draw({ data: YEAR.map((c, i) => (i === 1 ? sum(0, 20000, 5000) : c)) }), 1)).toBe('ก.พ. 25,000 เลยกำหนด 20,000 รอรับ 5,000');
+  });
+
+  it('the bold figure is money that is in, on a computer and on a phone: a plan never is one', () => {
+    const bold = (h: string) => [...h.matchAll(/<b>([\s\S]*?)<\/b>/g)].map((m) => text(m[1].replace(/<small[\s\S]*?<\/small>/g, '')));
+    for (const phone of [false, true]) {
+      expect(bold(draw({ phone })).filter((x) => x !== '—')).toEqual(['120,000', '300,000', '80,000']);
+      expect([...draw({ phone }).matchAll(/class="cf-pl( late)?">/g)].map((m) => m[1] ?? '')).toEqual(['']);
+      expect(draw({ phone, data: YEAR.map((_, i) => (i === 1 ? sum(0, 48600) : sum())) })).toContain('class="cf-pl late"');
+    }
   });
 
   it('the month today is in says it is not over, and so does the quarter; no other does, nor any of another year', () => {
     expect(under(draw({ today: '2026-06-10' }), 5)).toBe('มิ.ย. ยังไม่จบ');
     const q = draw({ data: QUARTERS, mode: 'q' });
-    expect([0, 1, 2, 3].map((i) => under(q, i))).toEqual(['ไตรมาส 1 ม.ค.–มี.ค. 120,000', 'ไตรมาส 2 เม.ย.–มิ.ย. 400,000 เลยกำหนด 100,000', 'ไตรมาส 3 ก.ค.–ก.ย. 140,000 รอรับ 60,000 ยังไม่จบ', 'ไตรมาส 4 ต.ค.–ธ.ค. 200,000']);
+    expect([0, 1, 2, 3].map((i) => under(q, i))).toEqual(['ไตรมาส 1 ม.ค.–มี.ค. 120,000', 'ไตรมาส 2 เม.ย.–มิ.ย. 300,000 เลยกำหนด 100,000', 'ไตรมาส 3 ก.ค.–ก.ย. 80,000 รอรับ 60,000 ยังไม่จบ', 'ไตรมาส 4 ต.ค.–ธ.ค. 200,000 รอรับ']);
     for (const today of ['2027-02-01', '2025-12-30']) for (const phone of [false, true]) expect(draw({ today, phone })).not.toContain('ยังไม่จบ');
   });
 
   it('every month stays a button that says its money to the satang, to a screen reader too', () => {
     const h = draw({ pick: 4 });
-    expect(h).toContain('aria-label="กุมภาพันธ์ 2569: รวม 120,000.4 บาท | รับแล้ว 120,000.4"');
-    expect(h).toContain('aria-label="พฤษภาคม 2569: รวม 400,000 บาท | รับแล้ว 300,000 | เลยกำหนด 100,000"');
-    expect(h).toContain('aria-label="สิงหาคม 2569 (ยังไม่จบ): รวม 140,000 บาท | รับแล้ว 80,000 | รอรับ 60,000"');
+    expect(h).toContain('aria-label="กุมภาพันธ์ 2569: รับแล้ว 120,000.4 บาท"');
+    expect(h).toContain('aria-label="พฤษภาคม 2569: รับแล้ว 300,000 บาท | เลยกำหนด 100,000 | รวมถ้ารับครบ 400,000"');
+    expect(h).toContain('aria-label="สิงหาคม 2569 (ยังไม่จบ): รับแล้ว 80,000 บาท | รอรับ 60,000 | รวมถ้ารับครบ 140,000"');
+    expect(h).toContain('aria-label="พฤศจิกายน 2569: ยังไม่มีเงินเข้า | รอรับ 200,000"');
     expect(h).toContain('aria-label="มกราคม 2569: ไม่มีเงินเข้า"');
     expect([count(h, 'aria-pressed="true"'), count(h, 'aria-current="date"')]).toEqual([1, 1]);
-    expect(draw({ data: QUARTERS, mode: 'q' })).toContain('aria-label="ไตรมาส 3 | ก.ค.–ก.ย. 2569 (ยังไม่จบ): รวม 140,000 บาท');
+    expect(draw({ data: QUARTERS, mode: 'q' })).toContain('aria-label="ไตรมาส 3 | ก.ค.–ก.ย. 2569 (ยังไม่จบ): รับแล้ว 80,000 บาท');
     // the wave is a picture of them: nothing a screen reader stops at
     expect(waves(h).every((w) => /^[^>]*aria-hidden="true"/.test(w))).toBe(true);
   });
@@ -151,7 +173,7 @@ describe('on a phone', () => {
   it('a small wave, and under it a row for every month with money, this month and the one picked', () => {
     const h = draw({ phone: true, today: '2026-06-10' });
     expect(line(h).length).toBe(14);
-    expect([0, 1, 2, 3, 4].map((i) => under(h, i))).toEqual(['ก.พ. 120,000', 'พ.ค. 400,000 เลยกำหนด 100,000', 'มิ.ย. ยังไม่จบ —', 'ส.ค. 140,000 รอรับ 60,000', 'พ.ย. 200,000']);
+    expect([0, 1, 2, 3, 4].map((i) => under(h, i))).toEqual(['ก.พ. 120,000', 'พ.ค. 300,000 เลยกำหนด 100,000', 'มิ.ย. ยังไม่จบ —', 'ส.ค. 80,000 รอรับ 60,000', 'พ.ย. 200,000 รอรับ']);
     expect(count(h, '<button')).toBe(5);
     expect(count(draw({ phone: true, pick: 2, today: '2027-02-01' }), '<button')).toBe(5);
     // the quarters are four, with money or without
@@ -160,7 +182,7 @@ describe('on a phone', () => {
 
   it('a row says the same as on a computer, to a screen reader too, and calls back with its month', () => {
     const h = draw({ phone: true, pick: 7 });
-    expect(h).toContain('aria-label="สิงหาคม 2569 (ยังไม่จบ): รวม 140,000 บาท | รับแล้ว 80,000 | รอรับ 60,000"');
+    expect(h).toContain('aria-label="สิงหาคม 2569 (ยังไม่จบ): รับแล้ว 80,000 บาท | รอรับ 60,000 | รวมถ้ารับครบ 140,000"');
     expect([count(h, 'aria-pressed="true"'), count(h, 'aria-current="date"')]).toEqual([1, 1]);
     // each row has the dot of its month in the wave
     expect([...h.matchAll(/<i class="cf-dot ([a-z]+)"><\/i>/g)].map((m) => m[1])).toEqual(['got', 'late', 'wait', 'wait']);
@@ -174,7 +196,7 @@ describe('with money out', () => {
   it('its own wave runs under the floor, on the scale of the money in', () => {
     const h = draw({ out: OUT }), [up, down] = waves(h);
     expect(waves(h)).toHaveLength(2);
-    expect(dots(up)).toEqual([['got', 13, 70], ['late', 38, 0], ['wait', 63, 65], ['wait', 88, 50]]);
+    expect(dots(up)).toEqual(dots(draw()));
     expect(dots(down)).toEqual([['xpaid', 38, 0], ['xdue', 46, 96]]);
     // 400,000 in over 500,000 out
     const [a, b] = high(h);
@@ -185,12 +207,12 @@ describe('with money out', () => {
 
   it('a month says what goes out under what comes in, and the screen reader hears both', () => {
     const h = draw({ out: OUT });
-    expect(under(h, 4)).toBe('พ.ค. 400,000 เลยกำหนด 100,000 ออก 500,000');
+    expect(under(h, 4)).toBe('พ.ค. 300,000 เลยกำหนด 100,000 ออก 500,000');
     expect(under(h, 5)).toBe('มิ.ย. ออก 20,000');
-    expect(h).toContain('aria-label="พฤษภาคม 2569: เงินเข้า 400,000 บาท | รับแล้ว 300,000 | เลยกำหนด 100,000 | เงินออก 500,000 บาท | เงินออก จ่ายแล้ว 500,000"');
+    expect(h).toContain('aria-label="พฤษภาคม 2569: รับแล้ว 300,000 บาท | เลยกำหนด 100,000 | รวมถ้ารับครบ 400,000 | เงินออก 500,000 บาท | เงินออก จ่ายแล้ว 500,000"');
     expect(h).toContain('aria-label="มิถุนายน 2569: ไม่มีเงินเข้า | เงินออก 20,000 บาท | ค้างจ่าย 20,000"');
     const m = draw({ out: OUT, phone: true });
-    expect(under(m, 1)).toBe('พ.ค. 400,000 เลยกำหนด 100,000 ออก 500,000');
+    expect(under(m, 1)).toBe('พ.ค. 300,000 เลยกำหนด 100,000 ออก 500,000');
     expect(under(m, 2)).toBe('มิ.ย. — ออก 20,000');
   });
 
@@ -209,13 +231,26 @@ describe('with money out', () => {
 
 describe('the legend', () => {
   const words = (h: string) => [...h.matchAll(/<\/i>([^<]+)<\/span>/g)].map((m) => m[1]);
-  it('names the dots the year has, and no other', () => {
+  it('names the lines and the dots the year has, and no other', () => {
     const key = (data: CashSum[], out?: OutSum[]) => renderToStaticMarkup(<CashKey data={data} out={out} />);
-    expect(words(key(YEAR))).toEqual(['รับแล้ว', 'เลยกำหนด', 'รอรับ']);
+    expect(words(key(YEAR))).toEqual(['รับแล้ว', 'แผนรับเงิน', 'เลยกำหนด', 'รอรับ']);
     expect(words(key(YEAR.map((c) => sum(c.got))))).toEqual(['รับแล้ว']);
-    expect(words(key(YEAR, YEAR.map((c) => ({ paid: c.got, unpaid: 0 }))))).toEqual(['รับแล้ว', 'เลยกำหนด', 'รอรับ', 'เงินออก จ่ายแล้ว']);
+    expect(words(key(YEAR.map((c) => sum(0, 0, c.got))))).toEqual(['แผนรับเงิน', 'รอรับ']);
+    expect(words(key(YEAR, YEAR.map((c) => ({ paid: c.got, unpaid: 0 }))))).toEqual(['รับแล้ว', 'แผนรับเงิน', 'เลยกำหนด', 'รอรับ', 'เงินออก จ่ายแล้ว']);
     expect(words(key(NONE, YEAR.map(() => ({ paid: 1, unpaid: 1 }))))).toEqual(['เงินออก จ่ายแล้ว', 'ค้างจ่าย']);
     expect(key(NONE)).toBe('');
+  });
+});
+
+describe('what the chart is called', () => {
+  it('by the money the year has: a year with only a plan is not called money in', () => {
+    const got = YEAR.map((c) => sum(c.got)), plan = YEAR.map((c) => sum(0, 0, c.got)), out = YEAR.map(() => ({ paid: 1, unpaid: 0 }));
+    expect(chartTitle(got, null, 'm')).toBe('เงินเข้ารายเดือน');
+    expect(chartTitle(YEAR, null, 'm')).toBe('เงินเข้าและแผนรับเงินรายเดือน');
+    expect(chartTitle(plan, null, 'q')).toBe('แผนรับเงินรายไตรมาส');
+    expect(chartTitle(got, out, 'm')).toBe('เงินเข้าและเงินออกรายเดือน');
+    expect(chartTitle(YEAR, out, 'm')).toBe('เงินเข้า แผนรับเงิน และเงินออกรายเดือน');
+    expect(chartTitle(NONE, null, 'm')).toBe('เงินเข้ารายเดือน');
   });
 });
 
@@ -232,12 +267,12 @@ describe('on the page', () => {
     return renderToStaticMarkup(<AppProvider engine={e}><CashView S={S} today={today} year="2569" /></AppProvider>);
   };
 
-  it('the words under the chart speak of months, not of bars or dots of a line', () => {
+  it('the words under the chart speak of months, not of bars or dots of a line, and claim nothing of VAT (owner, 29 Dec 2569: the sums are typed after tax withheld)', () => {
     const html = page('2026-03-20');
     const chart = html.slice(html.indexOf('aria-labelledby="cf-chart-t"')); // (the owed table over it has a foot of its own)
     const foot = text(chart.match(/<div class="cf-foot">([\s\S]*?)<\/div>/)![1]);
-    expect(foot).toBe('นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | ยอดตามเอกสาร รวม VAT | กดเดือนเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง');
-    expect(text(html)).toContain('เท่ากับยอด มี.ค. ในกราฟ');
+    expect(foot).toBe('นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | กดเดือนเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง');
+    expect(text(html)).toContain('ยอดตรงกับ มี.ค. ในกราฟ');
     expect(text(html)).not.toMatch(/เส้นประ|แท่ง/);
   });
 });

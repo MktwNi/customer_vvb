@@ -7,7 +7,7 @@ import { MONTHS_TH, dayTh, instSub, instText, payerName } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
 import {
   CHK_F, PREVIEW_HEAD, basisWord, canConfirm, canReclose, canReturn, canTick, canUndo, carriedLate, chipOf, chkCounts, chkFileName, chkMatch, chkSheets, docWord, driftWords, instOf, isSelf, logsByDeal, mineToFix, noteOf,
-  sheetPreview, sumRows, sumTotal, waitingElsewhere, yearCheck, ymOf, ymTh, type ChkF, type ChkRow, type MonthRow,
+  sheetPreview, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh, type ChkF, type ChkRow, type MonthRow,
 } from '../lib/payCheck';
 import { xlsxBlob } from '../lib/xlsx';
 import { CashGroups, TICK_ALL, type CashGroup, type ListCol } from './CashGroups';
@@ -43,7 +43,11 @@ import { Th } from './Th';
 
 type Show = UIState['slCashShow'];
 const m0 = (n: number) => fmtMoney(Math.round(n * 100) / 100) || '0';
-const SHOW_WORD: Record<Exclude<Show, ''>, string> = { got: 'รับแล้ว', owed: 'ค้างรับในปีนี้', late: 'เลยกำหนด', undated: 'ยังไม่กำหนดวันรับ' };
+const SHOW_WORD: Record<Exclude<Show, ''>, string> = { got: 'รับแล้ว', owed: 'แผนรับเงิน', late: 'เลยกำหนด', undated: 'ยังไม่กำหนดวันรับ' };
+/** Of a month's money what has not come in: a plan, whether late or still to come. */
+const planOf = (c: { late: number; owed: number }) => c.late + c.owed;
+/** The items of a line of words, none of them cut where the line ends; the bar after one stays with it. */
+const uncut = (line: string) => line.split(' | ').map((w, i, all) => <Fragment key={i}>{i > 0 && ' '}<span className="mc-nw">{w}{i < all.length - 1 && ' |'}</span></Fragment>);
 /** The KPI card picked above narrows the list (the year's money of that kind). */
 const showMatch = (r: ChkRow, show: Show) => (show === 'got' ? r.kind === 'got' : show === 'owed' ? r.kind === 'late' || r.kind === 'owed' : show === 'late' ? r.kind === 'late' : show === 'undated' ? false : true);
 
@@ -107,14 +111,13 @@ export function LineStatus({ l, today, inline }: { l: CashLine; today: string; i
   return <span className="cf-cell"><Status kind="neutral">รอชำระ</Status>{left && <small>{left}</small>}</span>;
 }
 
-/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. The button opens the
- *  plan alone, also in a row that opens its job (OwedTable). */
-export function UndatedAct({ l }: { l: CashLine }) {
+/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. */
+function UndatedAct({ l }: { l: CashLine }) {
   const { engine: e, set } = useApp();
   if (l.kind === 'got') return <span className="cf-cell"><Status kind="ok">รับแล้ว</Status><small>ไม่มีวันที่รับ</small></span>;
   const plan = l.src === 'plan';
   if (!e.canDeal('edit.pay', l.deal)) return <span className="cf-mute">{plan ? 'ยังไม่กำหนดวันครบกำหนด' : 'ยังไม่มีแผนชำระ'}</span>;
-  return <button type="button" className="lnk" onClick={(ev) => (ev.stopPropagation(), set({ deal: l.deal.id, dpPlan: 'edit' }))}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
+  return <button type="button" className="lnk" onClick={() => set({ deal: l.deal.id, dpPlan: 'edit' })}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
 }
 /** Under an undated amount: what it comes from ("Forecast 250,000 | รับแล้ว 125,000"). */
 function undatedWhy(S: SalesState, l: CashLine) {
@@ -132,7 +135,7 @@ const jointSub = (S: SalesState, l: CashLine | null | undefined) => {
   return l ? jointLineParts(l, g ? jointNo(S, g) : dealMoney(S, l.deal).fcDoc?.docNo) : [];
 };
 /** The grey line under a client, in parts: its quotation number (a joint quotation's line: the quotation, jointSub) and หมวด. */
-export const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
+const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
 /** The name's tooltip: the client's whole name, a joint quotation's line with its quotation and its part. */
 export const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' | ');
 /**
@@ -228,14 +231,14 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   const whole = monthRow ? monthRow.team : sum;
 
   const title = ym ? `ตรวจรับเงิน | ${ymTh(ym)}` : `ตรวจรับเงิน | ทั้งปี ${year}`;
-  const n = sum.gotN + sum.lateN + sum.owedN;
-  const sub = `${fmtN(n)} รายการ | รวม ${m0(sumTotal(sum))} บาท | ${ym ? `เท่ากับยอด ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดเงินเข้าทั้งปี'}`;
+  // (no one sum of what is in and what is only planned: the figures under it have both)
+  const sub = `${fmtN(sum.gotN + sum.lateN + sum.owedN)} รายการ | ยอดตรงกับ${ym ? ` ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'การ์ดเงินเข้าและแผนรับเงินด้านบน'}`;
   const monthOpts = [
     { v: 'y', label: `ทั้งปี ${year}`, n: fmtN(rows.filter((r) => r.kind !== 'orphan').length) + ' รายการ' },
     ...MONTH_IDX.map((i) => {
       const c = sumRows(rows.filter((r) => r.ym === ymOf(ce, i)));
       const w = c.wait + c.changed;
-      return { v: String(i), label: ymTh(ymOf(ce, i)), sub: c.got || c.owed || c.late ? `เข้าแล้ว ${m0(c.got)}${w ? ` | รอตรวจ ${w}` : ''}` : 'ไม่มีเงินเข้า', n: c.gotN + c.lateN + c.owedN ? fmtN(c.gotN + c.lateN + c.owedN) : '' };
+      return { v: String(i), label: ymTh(ymOf(ce, i)), sub: [c.got && `เข้าแล้ว ${m0(c.got)}`, planOf(c) && `แผนรับเงิน ${m0(planOf(c))}`, w && `รอตรวจ ${w}`].filter(Boolean).join(' | ') || 'ไม่มีเงินเข้า', n: c.gotN + c.lateN + c.owedN ? fmtN(c.gotN + c.lateN + c.owedN) : '' };
     }),
   ];
   const monthPick = (
@@ -257,10 +260,10 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
     <button type="button" className="btn sm" title={fw ? CLOSE_ALL : undefined} onClick={() => closeMonth(ym)}>ปิดเดือน</button>
   );
 
-  // the three figures (they add up to the bar)
+  // the three figures (they add up to the month's sums in the chart)
   // other years' links ("ดูปี 2568"): this year's lines open in the year scope, an earlier year's in its own
   const yearLinks = (ys: { be: string; n: number }[], f: ChkF) =>
-    ys.filter((x) => x.be !== year).map((x) => <Fragment key={x.be}> | <button type="button" className="lnk" onClick={() => openYear(x.be, f)}>ดูปี {x.be}</button></Fragment>);
+    ys.filter((x) => x.be !== year).map((x) => <Fragment key={x.be}>{'\u00a0| '}<button type="button" className="lnk" onClick={() => openYear(x.be, f)}>ดูปี {x.be}</button></Fragment>);
   const carried = ym ? carriedLate(wide, ym) : { n: 0, amt: 0, years: [] };
   const carriedWords = `ค้างจากเดือนก่อน ${fmtN(carried.n)} รายการ | ${m0(carried.amt)} บาท`;
   const carriedTxt = carried.n ? (
@@ -327,7 +330,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   // how far accounting has got
   const pct = sum.amt ? Math.min(100, Math.round((sum.okAmt / sum.amt) * 100)) : 0;
   const elsewhere = ym ? waitingElsewhere(wide, ym) : { n: 0, months: [], years: [], words: '' };
-  const elseWords = `รอตรวจในเดือนอื่น ${fmtN(elsewhere.n)} รายการ | ${elsewhere.words}`;
+  const elseWords = uncut(`รอตรวจในเดือนอื่น ${fmtN(elsewhere.n)} รายการ | ${elsewhere.words}`);
   // with a filter: what of the month outside it still stops the close
   const outside = fw && ym && !close ? whole.n - whole.ok + whole.orphans - (sum.n - sum.ok + sum.orphans) : 0;
   const none = inScope.some((r) => r.kind === 'got' && r.state === 'none');
@@ -409,7 +412,8 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   } else
     MONTH_IDX.forEach((i) => {
       const rs = list.filter((r) => r.ym === ymOf(ce, i));
-      if (rs.length) groups.push({ key: 'm' + i, name: ymTh(ymOf(ce, i)), rows: rs, right: '' });
+      const c = sumRows(rs), plan = planOf(c);
+      if (rs.length) groups.push({ key: 'm' + i, name: ymTh(ymOf(ce, i)), rows: rs, right: !plan ? '' : c.got ? `รับแล้ว ${m0(c.got)} | ยังไม่ได้รับ ${m0(plan)}` : 'ยังไม่ได้รับ' });
     });
   const shownGroups = groups.filter((g) => g.rows.length);
   const und = !ym && f === 'all' && (show === '' || show === 'undated') ? undated : [];
