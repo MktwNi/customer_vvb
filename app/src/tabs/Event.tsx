@@ -1200,9 +1200,9 @@ function RealAfterRun({ r, os, today }: { r: Run; os: Order[]; today: string }) 
   );
 }
 
-/** A run's plan phase by phase, each phase a card of its own on the page's ground and the columns' names once over them all
- *  (owner, 29 Dec 2569, of a band of colour between the groups of a list: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย"). `rows`: a row's
- *  four cells; a phone sets them on two lines (event.css .ev-parts). */
+/** A run's plan phase by phase: one plain register on a white sheet, the columns' names once at its top, each phase under a dark
+ *  line of its own (owner, 29 Dec 2569, of a band of colour between the groups of a list: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย", and of a
+ *  card a group: "ไม่เอาเหมือน ai มาๆเลยครับ"). `rows`: a row's four cells; a phone sets them on two lines (event.css .ev-parts). */
 function Phases({ title, id, sub, cols, list }: { title: string; id: string; sub: string; cols: string[]; list: { name: string; n: string; rows: ReactNode[][] }[] }) {
   return (
     <section className="ev-parts" aria-labelledby={id}>
@@ -1210,19 +1210,21 @@ function Phases({ title, id, sub, cols, list }: { title: string; id: string; sub
         <h2 id={id}>{title}</h2>
         <span className="ev-sec-sub">{sub}</span>
       </div>
-      <div className="ev-names" aria-hidden="true">{cols.map((c) => <span key={c}>{c}</span>)}</div>
-      {list.map((ph, i) => {
-        const pid = `${id}-${i + 1}`;
-        return (
-          <section key={ph.name} className="card ev-part" aria-labelledby={pid}>
-            <h3 className="ev-grp" id={pid}>{ph.name} <small>{ph.n}</small></h3>
-            <table className="ev-tbl" aria-labelledby={pid}>
-              <thead><tr>{cols.map((c) => <th key={c} scope="col"><span className="sr-only">{c}</span></th>)}</tr></thead>
-              <tbody>{ph.rows.map((r, k) => <tr key={k}>{r.map((x, m) => <td key={m}>{x}</td>)}</tr>)}</tbody>
-            </table>
-          </section>
-        );
-      })}
+      <div className="card ev-sheet">
+        <div className="ev-names" aria-hidden="true">{cols.map((c) => <span key={c}>{c}</span>)}</div>
+        {list.map((ph, i) => {
+          const pid = `${id}-${i + 1}`;
+          return (
+            <section key={ph.name} className="ev-part" aria-labelledby={pid}>
+              <h3 className="ev-grp" id={pid}>{ph.name} <small>{ph.n}</small></h3>
+              <table className="ev-tbl" aria-labelledby={pid}>
+                <thead><tr>{cols.map((c) => <th key={c} scope="col"><span className="sr-only">{c}</span></th>)}</tr></thead>
+                <tbody>{ph.rows.map((r, k) => <tr key={k}>{r.map((x, m) => <td key={m}>{x}</td>)}</tr>)}</tbody>
+              </table>
+            </section>
+          );
+        })}
+      </div>
     </section>
   );
 }
@@ -1242,10 +1244,11 @@ function Checklist({ r, plan, today, real, canEdit }: { r: Run; plan: Project; t
         name: `${ph.no}. ${ph.name}`,
         n: `เสร็จ ${ph.tasks.filter((t) => t.pr >= 1).length} จาก ${ph.tasks.length}`,
         rows: ph.tasks.map((t) => {
-          const st = taskState(t, today, hold), word = <Status kind={TASK_KIND[st]}>{st === 'going' ? `${pct(t.pr, 1)}%` : TASK_TH[st]}</Status>;
+          // (how late it is stands once in the row, by its state: "เลย 16 วัน")
+          const st = taskState(t, today, hold), word = <Status kind={TASK_KIND[st]}>{st === 'going' ? `${pct(t.pr, 1)}%` : st === 'late' ? dueWords(t.end, today).replace('เลยกำหนด', 'เลย') : TASK_TH[st]}</Status>;
           return [
             <><span className="ev-wbs">{t.wbs}</span> {t.name}{t.deliver && <small className="ev-t2">ส่งมอบให้ผู้เรียน</small>}</>,
-            <Bits className="ev-due">{tWords(t.end, r.start, r.end)}{dmTh(t.end)}{st !== 'done' && <small>{dueWords(t.end, today)}</small>}</Bits>,
+            <Bits className="ev-due">{tWords(t.end, r.start, r.end)}{dmTh(t.end)}{st !== 'done' && st !== 'late' && <small>{dueWords(t.end, today)}</small>}</Bits>,
             t.owner,
             tick ? (
               <label className="ev-tick">

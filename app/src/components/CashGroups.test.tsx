@@ -1,7 +1,9 @@
 /**
- * The lists of Cashflow told in groups (components/CashGroups.tsx): each group a white card of its own under the card of
- * the figures, as on the Sales Tracker, never under a band of colour (owner, 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลยอ่ะครับ").
- * Made-up companies and amounts; react-dom/server, no DOM.
+ * The lists of Cashflow told in groups (components/CashGroups.tsx): one plain register on the card of the figures, as a
+ * printed ledger, its groups told apart by a dark line, the size of their names and empty space. No band of colour (owner,
+ * 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลยอ่ะครับ") and nothing of the kit every generated page has: a card a group, letter
+ * circles, tags and pills in every row, grey boxes ("ไม่เอาเหมือน ai มาๆเลยครับ"). Made-up companies and amounts;
+ * react-dom/server, no DOM.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +11,7 @@ import { AppProvider, type UIState } from '../state';
 import { CashView } from '../tabs/SalesCash';
 import { ALL_CAPS, BUILTIN, type CapSet } from '../lib/caps';
 import { GccEngine } from '../lib/engine';
-import { emptySales, newDeal, type PayLine, type SalesState } from '../lib/sales';
+import { emptySales, newDeal, type DealDoc, type PayLine, type SalesState } from '../lib/sales';
 import { memoryStore } from '../lib/storage';
 import type { Session } from '../lib/teamSync';
 
@@ -62,8 +64,26 @@ function tracker(): SalesState {
   };
   return s;
 }
+const doc = (deal: string, id: string, p: Partial<DealDoc>): DealDoc => ({ id, deal, kind: 'quotation', name: `${id}.pdf`, mime: 'application/pdf', size: 1, fileId: 'F-' + id, docNo: '', docDate: '2026-11-01', amount: 200000, target: 'forecast', detected: 200000, basis: 'total', stage: 'QUOTATION', at: AT, by: 'ผู้บันทึก', ...p });
+/** What some rows have besides: a's services and its quotation's number, b's receipt; c pays for three companies on one
+ *  quotation; a's payment sent back with a note, November's changed after its check; an installment of 2570 on d. */
+function more(s: SalesState) {
+  s.deals.a.service = ['CFO', 'CFP'];
+  s.docs['a/qa'] = doc('a', 'qa', { docNo: 'QT-2569-007' });
+  s.docs['b/rb'] = doc('b', 'rb', { kind: 'receipt', docNo: 'RC-2569-015', docDate: '2026-12-15', amount: 120000, target: 'actual', stage: 'PAY1' });
+  s.docs['c/qc'] = doc('c', 'qc', { docNo: 'QT-2569-052' });
+  s.jqt = { c: { title: 'CFP Company C', at: AT, by: 'ผู้บันทึก' } };
+  s.jqm = {};
+  for (const id of ['c1', 'c2', 'c3']) {
+    s.deals[id] = newDeal({ id, client: `Company ${id.toUpperCase()}`, year: YEAR, section: 'Partner', resp: 'ทดสอบ', order: 50 }, 'ทดสอบ', AT);
+    s.jqm[`c/${id}`] = { share: null, pct: null, at: AT, by: 'ผู้บันทึก' };
+  }
+  s.pays['d/PAY2'] = { ...s.pays['d/PAY1'], amt: 1000, due: '2027-01-20' };
+  s.pchk!['a/PAY1'] = { s: 'back', by: 'หัวหน้าบัญชี', at: AT, amt: 43680, d: '2026-12-08', f: '', note: 'ยอดในสลิปไม่ตรง | ช่วยดูอีกครั้ง' };
+  s.pchk!['a/PAY2'] = { s: 'ok', by: 'หัวหน้าบัญชี', at: AT, amt: 9000, d: '2026-11-08', f: '' };
+}
 /** Cashflow of the year: December open unless said otherwise, read by an account that checks money. */
-function page(ui: Partial<UIState> = {}, caps: CapSet = ALL_CAPS) {
+function page(ui: Partial<UIState> = {}, caps: CapSet = ALL_CAPS, set?: (s: SalesState) => void) {
   at.ui = { slYear: YEAR, slChkM: 11, ...ui };
   const e = new GccEngine(), url = 'https://script.google.com/macros/s/x/exec';
   e.store = memoryStore();
@@ -71,6 +91,7 @@ function page(ui: Partial<UIState> = {}, caps: CapSet = ALL_CAPS) {
   e.teamCfg = { url, key: '', seq: 0, mode: 'accounts', u: 'acc' };
   e.session = { url, u: 'acc', name: 'บัญชี', role: 'admin', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'r1', caps } as Session;
   e.sales = tracker();
+  set?.(e.sales);
   return renderToStaticMarkup(<AppProvider engine={e}><CashView S={e.sales} today={TODAY} year={YEAR} /></AppProvider>).replace(/<!-- -->/g, '');
 }
 
@@ -85,92 +106,196 @@ function parts(h: string, mark: string): string[] {
 const words = (h: string) => h.replace(/<wbr\/>/g, '').replace(/<span class="th-w">([^<]*)<\/span>/g, '$1').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0]+/g, ' ').trim();
 /** What only a reader is told, taken out: what the eye reads. */
 const seen = (h: string) => words(h.replace(/<span class="sr-only">[^<]*<\/span>/g, ' '));
-/** The whole of the check, its card of figures and tools, and its groups. */
-const check = (h: string) => parts(h, 'id="mc-card"')[0] || '';
-const top = (h: string) => parts(check(h), 'class="cf-card mc-card')[0] || '';
-const groups = (h: string) => parts(check(h), 'class="cf-card cg-card"');
+/** The card of the check, its list, and the list's groups: the table's bodies, or a section each where the columns have no room. */
+const card = (h: string) => parts(h, 'id="mc-card"')[0] || '';
+const table = (h: string) => parts(card(h), 'class="cg[ "]')[0] || '';
+const groups = (h: string) => (table(h).startsWith('<table') ? parts(table(h), 'aria-labelledby="cg-').filter((x) => x.startsWith('<tbody')) : parts(card(h), 'class="cg-g"'));
 const heads = (h: string) => groups(h).map((g) => seen(parts(g, 'class="cg-h"')[0]));
-const rowsIn = (h: string) => groups(h).map((g) => (g.match(/<tr class="cf-row/g) || g.match(/class="mc-mi/g) || []).length);
+const rows = (h: string) => groups(h).map((g) => [...parts(g, 'class="cg-r"'), ...parts(g, 'class="cg-m"')].map(seen));
+const rowsIn = (h: string) => rows(h).map((g) => g.length);
+/** The tips of a row: what the words in it say more of when pointed at. */
+const tips = (h: string) => [...h.matchAll(/ title="([^"]*)"/g)].map((m) => m[1].replace(/\u00a0/g, ' '));
 
 /** The names of the boxes to tick, in their order. */
-const boxes = (h: string) => [...check(h).matchAll(/<button[^>]*class="ckb mc-cb[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+const boxesIn = (h: string) => [...h.matchAll(/<button[^>]*class="ckb mc-cb[^>]*aria-label="([^"]*)"/g)].map((m) => m[1]);
+const boxes = (h: string) => boxesIn(card(h));
+/** The row of the columns' names. */
+const names = (h: string) => /<thead[\s\S]*?<\/thead>/.exec(card(h))![0];
 
 const DEC = ['เงินเข้าแล้ว 2 รายการ 163,680 ตรวจแล้ว 1 | รอตรวจ 1', 'เลยกำหนด 1 รายการ 60,000 ยังไม่ได้รับ', 'รอรับ 1 รายการ 49,000 ลูกค้ายังไม่จ่าย', 'ยกเลิกหลังตรวจ 1 รายการ 7,000 ไม่นับในยอด'];
+const YEARS = ['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680 รับแล้ว 163,680 | ยังไม่ได้รับ 109,000', 'ยังไม่กำหนดวันรับ 1 งาน 25,000 ไม่อยู่ในยอดปี'];
 
-describe('ตรวจรับเงิน, its groups', () => {
-  it('a month: each group is a card of its own under the card of the figures, its name, how many and its sum on top', () => {
+describe('ตรวจรับเงิน, its register', () => {
+  it('a month: one table on the card of the figures, a body a group, its name, how many and its sum over its lines', () => {
     const h = page();
     expect(heads(h)).toEqual(DEC);
     expect(rowsIn(h)).toEqual([2, 1, 1, 1]);
-    // the card over them keeps the title, the figures and the tools, and no list
-    expect(top(h)).toContain('id="mc-t"');
-    expect(top(h)).toContain('aria-label="แสดงรายการ"');
-    expect(top(h)).not.toMatch(/<table|cg-/);
-    expect(check(h).indexOf('cg-card')).toBeGreaterThan(check(h).indexOf(top(h)) + top(h).length - 1);
+    expect(card(h).match(/<table/g)).toHaveLength(1);
+    // under the title, the figures and the tools, on the one card there is
+    expect(card(h)).toMatch(/^<section class="cf-card mc-card"/);
+    expect(card(h).match(/cf-card/g)).toHaveLength(1);
+    for (const x of ['id="mc-t"', 'class="mc-figs"', 'aria-label="แสดงรายการ"']) expect(card(h).indexOf(x), x).toBeGreaterThan(0);
+    for (const x of ['id="mc-t"', 'class="mc-figs"', 'aria-label="แสดงรายการ"']) expect(card(h).indexOf(x), x).toBeLessThan(card(h).indexOf('<table'));
   });
-  it('the whole year: a card a month, then the money without a day', () => {
-    const h = page({ slChkM: 'y' });
-    expect(heads(h)).toEqual(['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680 รับแล้ว 163,680 | ยังไม่ได้รับ 109,000', 'ยังไม่กำหนดวันรับ 1 งาน 25,000 ไม่อยู่ในยอดปี']);
+  it('the whole year: a group a month, then the money without a day', () => {
+    expect(heads(page({ slChkM: 'y' }))).toEqual(YEARS);
   });
-  it('a card and its table go by the name of its heading', () => {
+  it('a group goes by the name of its heading, and the table by the card\'s', () => {
     for (const h of [page(), page({ slChkM: 'y' })]) {
       expect(groups(h).length).toBeGreaterThan(2);
       const ids = groups(h).map((g) => {
         const id = /<h4 class="sl-sec-name" id="([^"]+)"/.exec(g)![1];
         expect(g.split('>')[0]).toContain(`aria-labelledby="${id}"`);
-        expect(/<table[^>]*>/.exec(g)![0]).toContain(`aria-labelledby="${id}"`);
-        // the head stands over the table: no row of the list is a head
-        expect(/<table[\s\S]*<\/table>/.exec(g)![0]).not.toMatch(/sl-sec-name|cg-h/);
+        // the head is the first of the group's rows, and the only one
+        expect(g).toMatch(/^<tbody[^>]*><tr class="cg-h">/);
+        expect(g.match(/class="cg-h"/g)).toHaveLength(1);
         return id;
       });
       expect(new Set(ids).size).toBe(ids.length);
+      expect(table(h).split('>')[0]).toContain('aria-labelledby="mc-t"');
     }
   });
-  it('the names of the columns stand once over the cards, with the box that ticks every line; each table names them for a reader', () => {
-    const NAMES = ['ลูกค้า / งาน', 'งวด', 'ยอด (บาท)', 'วันที่', 'หลักฐาน', 'สถานะ'];
-    const h = page(), bar = parts(check(h), 'class="cg-names"');
-    expect(bar).toHaveLength(1);
-    expect(seen(bar[0])).toBe(NAMES.join(' '));
-    expect(bar[0]).toContain('aria-label="เลือกทุกรายการที่รอตรวจ"');
-    // laid out in the columns of the tables under it, and no table of data itself
-    expect(bar[0]).toContain('role="presentation"');
-    expect(bar[0]).not.toMatch(/<th[ >]/);
-    for (const g of [...bar, ...groups(h)]) expect(g.match(/<col[ /]/g)).toHaveLength(NAMES.length + 1);
-    for (const g of groups(h)) {
-      const thead = /<thead[\s\S]*?<\/thead>/.exec(g)![0];
-      expect([...thead.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((m) => words(m[1]))).toEqual(['เลือก', ...NAMES]);
-      expect(seen(thead)).toBe('');
-    }
+  it('the columns are named once, at the top, with the box that ticks every line', () => {
+    const NAMES = ['ลูกค้า', 'งวด', 'ยอด (บาท)', 'วันที่', 'ผู้บันทึก / ผู้ดูแล', 'หลักฐาน', 'สถานะ'];
+    const h = page(), thead = names(h);
+    expect(card(h).match(/<thead/g)).toHaveLength(1);
+    expect([...thead.matchAll(/<th scope="col"[^>]*>([\s\S]*?)<\/th>/g)].map((m) => seen(m[1]))).toEqual(NAMES);
+    expect(boxesIn(thead)).toEqual(['เลือกทุกรายการที่รอตรวจ']);
+    // every row of the table fills those columns, no more and no less
+    const cells = (tr: string) => [...tr.matchAll(/<t[dh]\b([^>]*)>/g)].reduce((n, m) => n + +(/colspan="(\d+)"/i.exec(m[1])?.[1] || 1), 0);
+    expect(table(h).match(/<col[ /]/g)).toHaveLength(NAMES.length + 1);
+    for (const g of [thead, ...groups(h), ...groups(page({ slChkM: 'y' }))]) for (const tr of g.split('<tr').slice(1)) expect(cells(tr), seen('<tr' + tr)).toBe(NAMES.length + 1);
   });
-  it('for an account that only reads: no boxes to tick, and no column named for them', () => {
+  it('for an account that only reads: no boxes to tick and nothing to press but the names', () => {
     const h = page({}, BUILTIN.viewer.c);
     expect(heads(h)).toEqual(DEC);
     expect(boxes(h)).toEqual([]);
     expect(boxes(page())).toHaveLength(2);
-    expect(words(/<thead[\s\S]*?<\/thead>/.exec(groups(h)[0])![0])).toBe('ลูกค้า / งาน งวด ยอด (บาท) วันที่ หลักฐาน สถานะ');
+    expect(rows(h)[0]).toEqual(['Company A 1/2 43,680 รับ 8 ธ.ค. ผู้บันทึก ไม่มีไฟล์ รอตรวจ', 'Company B 1/1 120,000 รับ 15 ธ.ค. ผู้บันทึก ไม่มีไฟล์ ตรวจแล้ว']);
   });
-  it('a sum says what it is to a reader: there is no column over it', () => {
+  it('a sum says what it is to a reader: its column is far above it', () => {
     expect(words(parts(groups(page())[0], 'class="cg-h"')[0])).toBe('เงินเข้าแล้ว 2 รายการ รวม 163,680 บาท ตรวจแล้ว 1 | รอตรวจ 1');
   });
-  it('the round sign says which kind of money it is, beside its name; a month has none', () => {
-    const signs = (h: string) => groups(h).map((g) => /<span class="cg-sign (\w+)" aria-hidden="true"><svg/.exec(g)?.[1] || '');
-    expect(signs(page())).toEqual(['in', 'late', 'wait', 'off']);
-    expect(signs(page({ slChkM: 'y' }))).toEqual(['', '', 'date']);
-    expect(signs(page({ slChkSide: 'out' }))).toEqual(['out', 'wait']);
-  });
-  it('with nothing to list, the card of the figures says so and no card follows', () => {
+  it('with nothing to list, the card says so and has no table', () => {
     const h = page({ slChkM: 0 });
-    expect(top(h)).toContain('class="cf-empty"');
-    expect(check(h)).not.toMatch(/cg-card|cg-names/);
+    expect(card(h)).toContain('class="cf-empty"');
+    expect(card(h)).not.toMatch(/<table|class="cg/);
   });
-  it('on a phone: the same cards and the same heads, with the month\'s buttons in the card over them', () => {
+  it('where the columns have no room, the same groups and lines one under another, with the month\'s buttons', () => {
     at.wide = 390;
     const h = page();
-    expect(heads(h)).toEqual(DEC);
+    expect(heads(h)).toEqual(['เงินเข้าแล้ว 163,680 2 รายการ | ตรวจแล้ว 1 | รอตรวจ 1', 'เลยกำหนด 60,000 1 รายการ | ยังไม่ได้รับ', 'รอรับ 49,000 1 รายการ | ลูกค้ายังไม่จ่าย', 'ยกเลิกหลังตรวจ 7,000 1 รายการ | ไม่นับในยอด']);
     expect(rowsIn(h)).toEqual([2, 1, 1, 1]);
-    expect(check(h)).not.toContain('<table');
-    expect(top(h)).toContain('ดาวน์โหลด Excel เดือนนี้');
-    expect(heads(page({ slChkM: 'y' }))).toEqual(['พฤศจิกายน 2569 1 รายการ 10,000', 'ธันวาคม 2569 5 รายการ 272,680 รับแล้ว 163,680 | ยังไม่ได้รับ 109,000', 'ยังไม่กำหนดวันรับ 1 งาน 25,000 ไม่อยู่ในยอดปี']);
+    expect(card(h)).not.toContain('<table');
+    expect(card(h)).toContain('ดาวน์โหลด Excel เดือนนี้');
+    expect(heads(page({ slChkM: 'y' }))).toEqual(['พฤศจิกายน 2569 10,000 1 รายการ', 'ธันวาคม 2569 272,680 5 รายการ | รับแล้ว 163,680 | ยังไม่ได้รับ 109,000', 'ยังไม่กำหนดวันรับ 25,000 1 งาน | ไม่อยู่ในยอดปี']);
+    for (const g of groups(h)) expect(g.split('>')[0]).toContain(`aria-labelledby="${/<h4 class="sl-sec-name" id="([^"]+)"/.exec(g)![1]}"`);
+  });
+});
+
+describe('a line of it is plain words in one row', () => {
+  it('on a computer: whose, which installment, how much, when, who, the evidence and how it stands, then what can be done', () => {
+    expect(rows(page())).toEqual([
+      ['Company A 1/2 43,680 รับ 8 ธ.ค. ผู้บันทึก ไม่มีไฟล์ รอตรวจ ตรวจแล้ว ส่งกลับแก้ไข', 'Company B 1/1 120,000 รับ 15 ธ.ค. ผู้บันทึก ไม่มีไฟล์ ตรวจแล้ว'],
+      ['Company C 1/1 60,000 ครบกำหนด 10 ธ.ค. ทดสอบ เลยกำหนด 19 วัน'],
+      ['Company D 1/1 49,000 ครบกำหนด 30 ธ.ค. ทดสอบ ถึงกำหนด 1 วัน'],
+      ['Company D PAY9 7,000 รับ 5 ธ.ค. ยกเลิกหลังตรวจ รับทราบ'],
+    ]);
+  });
+  it('on a phone: the name and the amount, the rest under them, how it stands with its buttons', () => {
+    at.wide = 390;
+    expect(rows(page())).toEqual([
+      ['Company A 43,680 งวด 1/2 | รับ 8 ธ.ค. | ผู้บันทึก | ไม่มีไฟล์ รอตรวจ ตรวจแล้ว ส่งกลับแก้ไข', 'Company B 120,000 งวด 1/1 | รับ 15 ธ.ค. | ผู้บันทึก | ไม่มีไฟล์ ตรวจแล้ว'],
+      ['Company C 60,000 งวด 1/1 | ครบกำหนด 10 ธ.ค. | ทดสอบ เลยกำหนด 19 วัน'],
+      ['Company D 49,000 งวด 1/1 | ครบกำหนด 30 ธ.ค. | ทดสอบ ถึงกำหนด 1 วัน'],
+      ['Company D 7,000 PAY9 | รับ 5 ธ.ค. บัญชี ตรวจไว้เมื่อ 20 ธ.ค. ที่ยอด 7,000 บาท รับ 5 ธ.ค. 2569 | ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว ยกเลิกหลังตรวจ รับทราบ'],
+    ]);
+  });
+  it('has nothing of the kit: no letter circles, no tags, no pills, no round signs, no boxes', () => {
+    for (const wide of [1440, 1024, 390]) for (const ui of [{}, { slChkM: 'y' }, { slChkSide: 'out' }, { slChkSide: 'out', slChkM: 'y' }] as Partial<UIState>[]) {
+      at.wide = wide;
+      const list = groups(page(ui, ALL_CAPS, more)).join('');
+      expect(list.length).toBeGreaterThan(500);
+      expect(list).not.toMatch(/class="(?:[^"]* )?(?:co-ava|svts?|chip|cg-sign|mc-nbox|cf-card|st)(?: [^"]*)?"/);
+    }
+  });
+  it('the services and the quotation\'s number stand after the name; what is out of the ordinary goes under it', () => {
+    const h = page({}, ALL_CAPS, more), name = (g: number, i = 0) => seen(parts(groups(h)[g], 'class="cg-nm"')[i]);
+    expect(name(0)).toBe('Company A CFO, CFP | QT-2569-007');
+    expect(name(1)).toBe('Company C ใบเสนอราคาร่วม QT-2569-052 | 3 บริษัท');
+    expect(name(2)).toBe('Company D ข้ามปี: งวด 2 อยู่ปี 2570');
+    expect(parts(groups(h)[0], 'class="cg-u"')).toHaveLength(0);
+    expect([1, 2].map((g) => parts(groups(h)[g], 'class="cg-u"').length)).toEqual([1, 1]);
+  });
+  it('what an accountant asks to be fixed is a line of text under it, as they wrote it', () => {
+    for (const wide of [1440, 390]) {
+      at.wide = wide;
+      const h = page({}, ALL_CAPS, more), note = parts(groups(h)[0], 'class="cg-note"');
+      expect(words(note[0])).toBe('สิ่งที่ต้องแก้ ยอดในสลิปไม่ตรง | ช่วยดูอีกครั้ง');
+      // who asked, when, and of whom: when pointed at (the job's own page has it in words)
+      expect(tips(note[0])).toEqual(['สิ่งที่ต้องแก้ จาก หัวหน้าบัญชี | 20 ธ.ค. | ส่งถึง ผู้บันทึก']);
+    }
+    at.wide = 1440;
+    // a line without a note has no empty row under it (it would stand further from the next than the others)
+    expect(parts(table(page()), 'class="cg-x"').map(words)).toEqual([expect.stringMatching(/^บัญชี ตรวจไว้เมื่อ 20 ธ.ค. ที่ยอด 7,000 บาท/)]);
+    expect(parts(table(page({ slChkSide: 'out' })), 'class="cg-x"')).toHaveLength(0);
+  });
+  it('a line changed after its check says what changed; one cancelled says who had checked it, without its status again', () => {
+    const y = groups(page({ slChkM: 'y' }, ALL_CAPS, more)), dec = groups(page({}, ALL_CAPS, more));
+    expect(parts(y[0], 'class="cg-note"').map(words)).toEqual(['เปลี่ยนหลังตรวจ ยอดจาก 9,000 เป็น 10,000 บาท | หัวหน้าบัญชี ตรวจไว้เมื่อ 20 ธ.ค. ที่ยอด 9,000 บาท']);
+    expect(parts(dec[3], 'class="cg-note"').map(words)).toEqual(['บัญชี ตรวจไว้เมื่อ 20 ธ.ค. ที่ยอด 7,000 บาท รับ 5 ธ.ค. 2569 | ตอนนี้ไม่ได้นับเป็นเงินเข้าแล้ว']);
+  });
+  it('the evidence: its file to open, by its number', () => {
+    for (const wide of [1440, 390]) {
+      at.wide = wide;
+      const h = page({}, ALL_CAPS, more);
+      expect(rows(h)[0][1]).toMatch(/ใบเสร็จ RC-2569-015/);
+      expect(groups(h)[0]).toMatch(/<button type="button" class="lnk"[^>]*>(?:<[^>]+>)*ใบเสร็จ/);
+    }
+  });
+  it('what left the row is told when it is pointed at: the whole name and หมวด, the step, what the amount is, the year, who checked it', () => {
+    const h = page({}, ALL_CAPS, more), [a, b] = parts(groups(h)[0], 'class="cg-r"');
+    expect(tips(a)).toEqual(['Company A | หมวด Partner | เปิดรายละเอียด', 'PAY1', 'บันทึกเอง', 'รับ 8 ธ.ค. 2569', 'บันทึกโดย ผู้บันทึก', 'ส่งกลับโดย หัวหน้าบัญชี 20 ธ.ค.']);
+    expect(tips(b)).toContain('ใบเสร็จ | ลงวันที่ 15 ธ.ค.');
+    expect(tips(parts(groups(page())[0], 'class="cg-r"')[1])).toContain('ตรวจโดย บัญชี 20 ธ.ค.');
+  });
+  it('leaves no bar at the end of a line where it turns over (components/Bits.tsx), on a computer or a phone', () => {
+    const BAR = '<i aria-hidden="true">|</i>';
+    for (const wide of [1440, 390]) for (const ui of [{}, { slChkM: 'y' }, { slChkSide: 'out' }, { slChkSide: 'out', slChkM: 'y' }] as Partial<UIState>[]) {
+      at.wide = wide;
+      // (what a person wrote in a note stays as they wrote it)
+      const list = groups(page(ui, ALL_CAPS, more)).join('').replace(/<q>[\s\S]*?<\/q>/g, '');
+      expect(list).toContain(BAR);
+      expect(words(list.replaceAll(BAR, ''))).not.toContain('|');
+    }
+  });
+});
+
+describe('money without a day', () => {
+  it('says what is to be done; how its amount comes about only where some of it is in', () => {
+    const some = (s: SalesState) => void (s.deals.f = { ...newDeal({ id: 'f', client: 'Company F', year: YEAR, section: 'Partner', resp: 'ทดสอบ', order: 9, forecast: 250000 }, 'ทดสอบ', AT), actual: 100000 }, s.steps['f/CLOSED DEAL'] = { d: '2026-11-03', n: 'YES' });
+    const und = (wide: number) => ((at.wide = wide), rows(page({ slChkM: 'y' }, ALL_CAPS, some)).at(-1)!);
+    expect(und(1440)[0]).toBe('Company E 1/1 25,000 ยังไม่กำหนด ทดสอบ กำหนดวันครบกำหนด');
+    expect(und(1440).find((x) => /^Company F/.test(x) && /ตั้งแผน/.test(x))).toBe('Company F Forecast 250,000 | รับแล้ว 100,000 ไม่มีแผน 150,000 ยังไม่กำหนด ทดสอบ ตั้งแผนชำระ');
+    expect(und(390)[0]).toBe('Company E 25,000 งวด 1/1 | ยังไม่กำหนด | ทดสอบ กำหนดวันครบกำหนด');
+  });
+});
+
+describe('what stands over the list', () => {
+  it('the filter is flat tabs with their counts, as the tabs of the Sales Tracker', () => {
+    const f = parts(card(page()), 'aria-label="แสดงรายการ"')[0];
+    expect(f).toMatch(/^<div class="utabs /);
+    expect(words(f)).toBe('ทั้งหมด 5 รอตรวจ 1 ตรวจแล้ว 1 ส่งกลับแก้ไข 0 รอรับ 1 เลยกำหนด 1');
+    expect(f.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(parts(card(page({ slChkSide: 'out' })), 'aria-label="แสดงรายการเงินออก"')[0]).toMatch(/^<div class="utabs /);
+  });
+  it('how far the check has got, on one line over the bar: what the tabs count is not said twice, and nothing is explained', () => {
+    const prog = (ui: Partial<UIState> = {}, caps: CapSet = ALL_CAPS) => words(parts(card(page(ui, caps)), 'class="mc-prog"')[0]);
+    expect(prog()).toBe('บัญชีตรวจแล้ว 1 จาก 2 รายการ | 120,000 จาก 163,680 บาท รอตรวจในเดือนอื่น 1 รายการ | พ.ย.');
+    expect(prog({ slChkM: 'y' })).toBe('บัญชีตรวจแล้ว 1 จาก 3 รายการ | 120,000 จาก 173,680 บาท');
+    expect(prog({ slChkSide: 'out' })).toBe('บัญชีตรวจเงินออกแล้ว 0 จาก 2 รายการ | 0 จาก 4,500 บาท');
+    // (who may not check is still told whose work it is)
+    expect(prog({ slChkM: 'y' }, BUILTIN.viewer.c)).toBe('บัญชีตรวจแล้ว 1 จาก 3 รายการ | 120,000 จาก 173,680 บาท ฝ่ายบัญชีเป็นผู้ตรวจ | คุณดูสถานะได้อย่างเดียว');
   });
 });
 
@@ -179,60 +304,42 @@ describe('the lines of a phone in a wider window (a tablet, where the columns ha
     const at1 = (wide: number, ui: Partial<UIState> = {}) => ((at.wide = wide), page(ui));
     const IN = ['เลือกทุกรายการที่รอตรวจ', 'เลือก Company A 43,680 บาท'];
     expect(boxes(at1(1440))).toEqual(IN);
-    expect(check(at1(1080))).not.toContain('<table');
+    expect(card(at1(1080))).not.toContain('<table');
     expect(boxes(at1(1080))).toEqual(IN);
-    expect(seen(parts(check(at1(1080)), 'class="cg-all"')[0])).toBe('เลือกทุกรายการที่รอตรวจ');
-    expect(check(at1(1080, { slChkM: 0 }))).not.toContain('cg-all');
+    expect(seen(parts(card(at1(1080)), 'class="cg-all"')[0])).toBe('เลือกทุกรายการที่รอตรวจ');
+    expect(card(at1(1080, { slChkM: 0 }))).not.toContain('cg-all');
     // a phone as before: the money in is checked line by line, the money out may be ticked line by line
     expect(boxes(at1(760))).toEqual([]);
     expect([1440, 1080, 760].map((w) => boxes(at1(w, { slChkSide: 'out' })).length)).toEqual([3, 3, 2]);
   });
 });
 
-describe('a line on a computer', () => {
-  it('leaves no bar at its end where it has to turn over: the grey line under a name, the head of a note, the words beside a sum', () => {
-    const BAR = '<i aria-hidden="true">|</i>';
-    for (const ui of [{}, { slChkM: 'y' }, { slChkSide: 'out' }, { slChkSide: 'out', slChkM: 'y' }] as Partial<UIState>[]) {
-      // (what a person wrote in a note stays as they wrote it)
-      const list = groups(page(ui)).join('').replace(/<p>[\s\S]*?<\/p>/g, '');
-      expect(list).toContain(BAR);
-      expect(words(list.replaceAll(BAR, ''))).not.toContain('|');
-    }
-    // under a name: its parts in their order, the chip of a job over two years before them
-    const under = (h: string) => parts(check(h), 'class="cf-nm-s"').map((x) => words(x));
-    expect(under(page({ slChkSide: 'out' }))).toEqual(['Partner | ทดสอบ', 'Partner | ทดสอบ', 'Partner | ทดสอบ']);
-  });
-});
-
-describe('a line on a phone', () => {
-  it('leaves no bar at the end or the start of a line: the bars belong to its items (components/Bits.tsx)', () => {
-    at.wide = 390;
-    const small = (h: string) => parts(check(h), 'class="cf-mi-2"');
-    const said = (h: string) => small(h).map((x) => words(x)).filter((x) => x.includes('|'));
-    const inn = page(), year = page({ slChkM: 'y' }), out = page({ slChkSide: 'out' });
-    expect(said(inn)).toEqual([
-      'งวด 1/2 | รับ 8 ธ.ค. | บันทึกโดย ผู้บันทึก', 'หลักฐาน ไม่มีไฟล์ | บันทึกเอง', 'งวด 1/1 | รับ 15 ธ.ค. | บันทึกโดย ผู้บันทึก', 'หลักฐาน ไม่มีไฟล์ | บันทึกเอง',
-      'งวด 1/1 | ครบกำหนด 10 ธ.ค.', 'งวด 1/1 | ครบกำหนด 30 ธ.ค.', 'PAY9 | รับ 5 ธ.ค.',
-    ]);
-    expect(said(out)).toEqual(['จ่าย 2 ธ.ค. | บันทึกโดย ผู้บันทึก', 'จ่าย 4 ธ.ค. | บันทึกโดย ผู้บันทึก', 'บิล 5 ธ.ค. | บันทึกโดย ผู้บันทึก', 'ค้างจ่าย | บิลมา 24 วันแล้ว']);
-    for (const h of [inn, year, out]) for (const x of small(h)) expect(words(x.replace(/<i aria-hidden="true">\|<\/i>/g, ''))).not.toContain('|');
-  });
-});
-
-describe('ตรวจเงินออก, its groups', () => {
-  it('the same cards as the money in', () => {
+describe('ตรวจเงินออก, its register', () => {
+  const NOTED = (s: SalesState) => void ((s.exp!['a/x1'].n = 'ค่าน้ำมันไประยอง'), (s.exp!['a/x2'].file = { name: 'bill-lab.pdf', mime: 'application/pdf', size: 1, fileId: 'F-x2' } as never));
+  it('the same as the money in: one table, a body a group, a line in one row', () => {
     const h = page({ slChkSide: 'out' });
     expect(heads(h)).toEqual(['จ่ายแล้ว 2 รายการ 4,500 รอตรวจ 2', 'ค้างจ่าย 1 รายการ 900 ยังไม่ได้จ่าย ไม่นับในยอดจ่ายแล้ว']);
-    expect(rowsIn(h)).toEqual([2, 1]);
-    expect(top(h)).toContain('id="xo-t"');
-    expect(top(h)).not.toMatch(/<table|cg-/);
-    expect(seen(parts(check(h), 'class="cg-names"')[0])).toBe('ลูกค้า / งาน ค่าใช้จ่าย ยอด (บาท) วันที่ บิล / ใบเสร็จ สถานะ');
+    expect(card(h)).toMatch(/^<section class="cf-card mc-card" id="mc-card" aria-labelledby="xo-t"/);
+    expect(seen(names(h))).toBe('ลูกค้า ค่าใช้จ่าย ยอด (บาท) วันที่ ผู้บันทึก ใบเสร็จ สถานะ');
+    expect(rows(h)).toEqual([
+      ['Company A ค่าเดินทาง 3,000 จ่าย 2 ธ.ค. ผู้บันทึก ไม่มีไฟล์ รอตรวจ ตรวจแล้ว ส่งกลับแก้ไข', 'Company A ค่าแล็บ 1,500 จ่าย 4 ธ.ค. ผู้บันทึก ไม่มีไฟล์ รอตรวจ ตรวจแล้ว ส่งกลับแก้ไข'],
+      ['Company B ค่าที่พัก 900 บิล 5 ธ.ค. ผู้บันทึก ไม่มีไฟล์ ค้างจ่าย 24 วัน'],
+    ]);
     expect(heads(page({ slChkSide: 'out', slChkM: 'y' }))).toEqual(['ธันวาคม 2569 3 รายการ 5,400 จ่ายแล้ว 4,500 | ค้างจ่าย 900']);
+  });
+  it('the note on a bill goes under what it was for, and its file is there to open', () => {
+    const [a, b] = rows(page({ slChkSide: 'out' }, ALL_CAPS, NOTED))[0];
+    expect(a).toMatch(/^Company A ค่าเดินทาง ค่าน้ำมันไประยอง 3,000 /);
+    expect(b).toMatch(/ ผู้บันทึก เปิดไฟล์ รอตรวจ /);
+    expect(page({ slChkSide: 'out' }, ALL_CAPS, NOTED)).toContain('title="bill-lab.pdf"');
   });
   it('on a phone too', () => {
     at.wide = 390;
-    const h = page({ slChkSide: 'out' });
-    expect(heads(h)).toEqual(['จ่ายแล้ว 2 รายการ 4,500 รอตรวจ 2', 'ค้างจ่าย 1 รายการ 900 ยังไม่ได้จ่าย ไม่นับในยอดจ่ายแล้ว']);
-    expect(rowsIn(h)).toEqual([2, 1]);
+    const h = page({ slChkSide: 'out' }, ALL_CAPS, NOTED);
+    expect(heads(h)).toEqual(['จ่ายแล้ว 4,500 2 รายการ | รอตรวจ 2', 'ค้างจ่าย 900 1 รายการ | ยังไม่ได้จ่าย ไม่นับในยอดจ่ายแล้ว']);
+    expect(rows(h)[0]).toEqual([
+      'Company A 3,000 ค่าเดินทาง | ค่าน้ำมันไประยอง | จ่าย 2 ธ.ค. | ผู้บันทึก | ไม่มีไฟล์ รอตรวจ ตรวจแล้ว ส่งกลับแก้ไข',
+      'Company A 1,500 ค่าแล็บ | จ่าย 4 ธ.ค. | ผู้บันทึก | เปิดไฟล์ รอตรวจ ตรวจแล้ว ส่งกลับแก้ไข',
+    ]);
   });
 });

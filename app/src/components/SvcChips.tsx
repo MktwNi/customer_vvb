@@ -1,4 +1,5 @@
 import { Icon } from './icons';
+import { Th } from './Th';
 import { useId, useRef, useState } from 'react';
 import { SVC_TYPE_LABEL, chipTitle, chipVars, svcGroups, svcType, typeOfService, type CustTypes } from '../lib/svcType';
 import { NO_SVC, SVC_ADD, SVC_LABEL, addSvcName, svcClean, svcCount, svcKey, svcOptions, svcText } from '../lib/jobs';
@@ -47,6 +48,18 @@ export function JobSvc({ svc, none = true, className = '', label = true, max = 0
     </span>
   );
 }
+
+/** The same in a row of a list, after its name: plain words ("CFO, CFP"), nothing drawn round them (owner, 29 Dec 2569, of
+ *  rows full of tags: "ไม่เอาเหมือน ai มาๆเลยครับ"). */
+export function SvcWords({ svc }: { svc: readonly string[] }) {
+  const w = svcText(svcClean(svc));
+  return w ? <span className="sl-svc" title={`${SVC_LABEL} ${w}`}><span className="sr-only">{SVC_LABEL} </span>{w}</span> : null;
+}
+/** … as an item of a line (components/Bits), which may turn over: false when there is none, so that no bar stands for it. */
+export const svcBit = (svc: readonly string[]) => {
+  const w = svcText(svcClean(svc));
+  return !!w && <span><span className="sr-only">{SVC_LABEL} </span><Th>{w}</Th></span>;
+};
 
 /** Does this key press submit the add field? Enter does, except the Enter that only commits a Thai (IME)
  *  composition: Chrome reports it while composing (isComposing), Safari as keyCode 229. */

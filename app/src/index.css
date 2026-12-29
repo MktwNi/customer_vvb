@@ -1,6 +1,6 @@
 /* ---- design system "Soft brand, quiet content" (simple-design/final/design-system.md): two weights
    (400 to read, 500 to name and count; 600 only on the หมวด band name and on a company's name where it is
-   the title of a row, card or panel: .co-name at the end), eight sizes, colour only when it means
+   the title of a row, card or panel: .co-name at the end), nine sizes, colour only when it means
    something. The tokens are on :root below; src/design.guard.test.ts keeps the code on them. */
 body{margin:0;background:var(--frame);color:var(--ink);font-family:'IBM Plex Sans Thai',sans-serif;font-size:14px;-webkit-font-smoothing:antialiased}
 input,select,button,textarea{font-family:inherit}
@@ -753,9 +753,9 @@ button.kpi{cursor:pointer}
   --hero:linear-gradient(135deg,#1745B8 0%,#1F5BD8 100%);
   --on-hero-2:#E3EAFB;
 
-  /* ---- type: eight sizes, two weights (600 only on the หมวด band name and .co-name) */
+  /* ---- type: nine sizes (--fs-group: only the name of a list's group), two weights (600 only on that name, its sums and .co-name) */
   --fs-meta:12px; --fs-sec:13px; --fs-body:14px; --fs-card:16px;
-  --fs-section:18px; --fs-title:24px; --fs-kpi:28px; --fs-hero:40px;
+  --fs-section:18px; --fs-group:20px; --fs-title:24px; --fs-kpi:28px; --fs-hero:40px;
   --fw-read:400; --fw-name:500; --fw-band:600;
   --lh-body:1.6; --lh-row:1.45; --lh-head:1.35; --lh-num:1.2;
 
@@ -1261,14 +1261,14 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-nomatch{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:var(--fs-body);color:var(--ink-2)}
 .sl-empty-card{padding:24px 26px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
 
-/* ---- the table: every group in a white card of its own on the page's ground, the columns' names once over them all
-   (owner, 29 Dec 2569, of the band of colour that parted them before: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย"). Each card holds a
-   real <table> of the same ten columns (fixed layout, a <colgroup>). Column widths are CSS variables on .sl-cols, switched
-   by container queries on .sl-card, so the names, a card's head and its rows line up at every width; a column that
-   folds keeps its <col> at 0px (colspans never change). .sl-card is the list, no card itself: its 11px at each side are a
-   card's edge and padding, so it is as wide as the tables are. No sideways scroll: the page scroller holds what
-   stays in sight. */
-.sl-card{--sl-sec-h:58px;container:sl-box/inline-size;padding:0 11px}
+/* ---- the table: one plain register on a white sheet, as Cashflow's lists (cash-groups.css): the columns' names once at the
+   top, over each group a dark line, its name, large, and its sums, a thin line, then its rows, and an empty space before
+   the next. No band of colour and no card a group (owner, 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย", "ไม่เอาเหมือน ai มาๆเลยครับ").
+   Each group holds a real <table> of the same ten columns (fixed layout, a <colgroup>). Column widths are CSS variables on
+   .sl-cols, switched by container queries on .sl-card (the sheet), so the names, a group's head and its rows line up at
+   every width; a column that folds keeps its <col> at 0px (colspans never change). No sideways scroll: the page scroller
+   holds what stays in sight. */
+.sl-card{--sl-sec-h:55px;container:sl-box/inline-size;padding:4px 24px 20px;background:#fff;border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card)}
 .sl-table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:var(--fs-body);color:var(--ink)}
 .sl-cols{--w-chev:40px;--w-resp:84px;--w-src:96px;--w-stage:188px;--w-last:92px;--w-fc:104px;--w-ac:104px;--w-st:156px;--w-act:40px}
 .sl-table col.w-chev{width:var(--w-chev)}.sl-table col.w-resp{width:var(--w-resp)}.sl-table col.w-src{width:var(--w-src)}
@@ -1308,43 +1308,37 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
   .sl-sub-last,.sl-table .sl-nm.one>.sl-sub-last{display:inline}
   .sl-nx em{display:none}
 }
-/* the columns' names: 12/400 muted on the page's ground, each over its column. They stay at the top of the page, opaque and
-   above every card: a row never shows through them, nor the cards' edges and shadow beside it (the 6px more at each
-   side). Their last 4px cover the round corners of the head that stays right under them. */
-.sl-head{position:sticky;top:var(--sticky-top);z-index:8;margin:0 -17px;padding:0 17px 4px;background:var(--frame)}
-.sl-head td{height:44px;font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
-/* …and in each card's table for a reader (and on paper), taking no room */
+/* the columns' names: 13/400 muted, each over its column. They stay at the top of the page, over the rows that go by. */
+.sl-head{position:sticky;top:var(--sticky-top);z-index:8;background:#fff}
+.sl-head td{height:44px;font-size:var(--fs-sec);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
+/* …and in each group's table for a reader (and on paper), taking no room */
 .sl-names th{height:0;padding:0;border:0}
 .sl-table thead small{display:block;font-size:var(--fs-meta);color:var(--muted)}
 .sl-table thead .k-resp{white-space:normal;line-height:1.35}
 .sl-th2{white-space:nowrap}
 .sl-th-name{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sl-allbtn{font-size:var(--fs-meta)}
-/* a group: white, with the edge, the rounding and the shadow of every card. Its head says its name large (18/600 beside a
-   row's 14/500), how many it holds and what is to be done, and its sums under Forecast / Actual; one hairline parts it
-   from the rows. No colour and no box in a box (owner, Dec 2569: of a grey box with a blue edge "มันดูเป็น ai เกินไป",
-   of a plain white line "แบบนี้ดูยาก", of a band of colour "ไม่ชอบ…เลย"). The head stays in sight under the columns' names
-   while its rows go by. */
-.sl-group{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);margin:16px -11px 0;padding:0 10px 8px}
+/* a group: its head says its name (20/600 beside a row's 14/600), how many it holds and what is to be done, and its sums
+   under Forecast / Actual. It stays in sight under the columns' names, its dark line with it, while its rows go by. */
+.sl-group{margin-top:34px}
 .sl-head+.sl-group{margin-top:0}
-.sl-sec{position:sticky;top:calc(var(--sticky-top) + var(--sl-head-h,44px));z-index:5;display:flex;align-items:center;min-height:var(--sl-sec-h);margin:0 -10px;padding:0 10px;background:#fff;border-radius:19px 19px 12px 12px}
-.sl-sec::after{content:'';position:absolute;left:10px;right:10px;bottom:0;height:1px;background:var(--divider)}
-/* (rounded below too: at the end of its card it stands over the card's own round corners) */
-/* folded: the head alone */
-.sl-group.closed{padding-bottom:0}
-.sl-group.closed>.sl-sec{position:static;border-radius:19px}
-.sl-group.closed>.sl-sec::after{content:none}
+/* folded: the head alone, one under another */
+.sl-group.closed+.sl-group{margin-top:0}
+.sl-group.closed>.sl-sec{position:static}
+.sl-group:last-child{border-bottom:1px solid var(--field)}
+.sl-sec{position:sticky;top:calc(var(--sticky-top) + var(--sl-head-h,44px));z-index:5;display:flex;align-items:center;min-height:var(--sl-sec-h);background:#fff;border-top:2px solid var(--ink);border-bottom:1px solid var(--field)}
+.sl-group.closed>.sl-sec{border-bottom:0}
 /* (the fold's mark in the rows' own column, the name over their names) */
 .sl-s-in{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:0 8px}
 .sl-sec .sl-caret{width:22px;height:22px;margin:0 calc(var(--w-chev)/2 - 13px) 0 calc(var(--w-chev)/2 - 19px)}
 .sl-caret{cursor:pointer;flex:none;width:28px;height:28px;margin-left:8px;border-radius:50%;border:0;color:var(--ink-2);display:grid;place-items:center;padding:0}
 .sl-caret svg{transition:transform .15s}
 .sl-group.closed .sl-caret svg,.sl-mgroup.closed .sl-caret svg{transform:rotate(-90deg)}
-.sl-sec-name{margin:0;font-size:var(--fs-section);font-weight:600;color:var(--ink);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sl-sec-name{margin:0;font-size:var(--fs-group);font-weight:600;color:var(--ink);line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sl-s-n,.sl-s-od,.sl-s-rd{flex:none;font-size:var(--fs-body);color:var(--muted);white-space:nowrap}
 .sl-s-od{color:var(--bad)}.sl-s-rd{color:var(--ok)}
-.sl-s-sum{font-size:var(--fs-card);font-weight:600;color:var(--ink);white-space:nowrap}
-.sl-s-sum.none{color:var(--muted);font-weight:400}
+.sl-s-sum{font-size:var(--fs-section);font-weight:600;color:var(--ink);white-space:nowrap}
+.sl-s-sum.none{font-size:var(--fs-card);color:var(--muted);font-weight:400}
 /* (the room of the status and the ⋯ menu) */
 .sl-s-add{flex:none;width:calc(var(--w-st) + var(--w-act));text-align:right;padding-right:12px}
 .sl-addbtn{font-size:var(--fs-sec);opacity:0;transition:opacity .12s}
@@ -1353,7 +1347,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 
 /* ---- a deal row: the whole row opens its steps (a click that is not on one of its controls) */
 .sl-row{cursor:pointer}
-.sl-row>*{height:48px;border-top:1px solid var(--divider);transition:background-color .12s;scroll-margin-top:calc(var(--sl-head-h,44px) + var(--sl-sec-h) + 10px)}
+.sl-row>*{height:48px;border-top:1px solid var(--line);transition:background-color .12s;scroll-margin-top:calc(var(--sl-head-h,44px) + var(--sl-sec-h) + 10px)}
 .sl-row:first-child>*,.sl-gap+.sl-row>*{border-top-color:transparent}
 .sl-row:hover>*,.sl-row:has(:focus-visible)>*{background:var(--tint)}
 /* controls on a tinted row tint one step deeper, so they still show */
@@ -1389,26 +1383,20 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 }
 .sl-table .k-name{overflow:hidden}
 .sl-nmw{display:flex;align-items:center;gap:10px;min-width:0}
-.sl-row.cur .co-ava,.sl-mc.cur .co-ava{background:#fff}
 .sl-nm{display:flex;flex-direction:column;align-items:flex-start;min-width:0;gap:1px;flex:1}
 /* a customer's name: .co-name gives its type (dense in a table); this rule only its layout */
 .sl-nm-b{cursor:pointer;border:0;padding:0;font:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.45}
 @media (hover:hover){.sl-nm-b:hover{color:var(--link)}}
 .sl-nm-s{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;display:flex;gap:6px;align-items:baseline;line-height:1.5;min-width:0;max-width:100%;overflow:hidden}
-.sl-nm-s>.sl-ct{overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sl-nm-s>:not(.sl-ct){flex:none}
-.sl-nm-s>.sl-sub-last{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.sl-nm-s>*{flex:none}
 .sl-tg{color:var(--link)}
 .sl-tg.bad{color:var(--bad)}
 /* "อาจซ้ำ": a soft amber word (two rows of one company and one service in the year), never red */
 .sl-tg.warn{color:var(--warn)}
-/* a row without a service, where its company has another row this year: a muted word, not a chip */
-.sl-tg.none{color:var(--muted)}
-/* a closed job's name, its services on a line under it (the ปิดงาน tab): two chips, then "อีก 2" */
+/* a closed job's name, its services on a line under it (the ปิดงาน tab) */
 .sl-cl-nm{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .sl-cl-nm>.sl-nm-b{max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sl-cl-nm>.svts.js{flex-wrap:nowrap;max-width:100%}
-.sl-tg::after{content:' |';color:var(--muted)}
+.sl-cl-nm>.sl-svc{max-width:100%}
 @media (pointer:coarse){.sl-nm-b{min-height:24px}.sl-closeb,.sl-mlist :is(.lnk,.quiet),.sl-tools :is(.lnk,.quiet){display:inline-flex;align-items:center;min-height:28px}}
 /* ผู้รับผิดชอบ: the name; read-only as text */
 .sl-owner{position:relative;display:inline-flex;align-items:center;max-width:calc(100% + 12px);padding:4px 6px;margin:0 -6px;border-radius:8px;font-size:var(--fs-body);color:var(--ink);cursor:pointer;transition:background-color .12s,box-shadow .12s}
@@ -1426,11 +1414,11 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-stw .pg{grid-column:1/-1;grid-row:2;max-width:none}
 /* the next step: its code on a tint chip (red when late, amber when due), then its name; no pill, no border */
 .sl-nx{cursor:pointer;display:inline-flex;align-items:center;gap:8px;max-width:100%;height:auto;padding:0;border:0;background:none;color:var(--ink);font:inherit;font-size:var(--fs-body);line-height:1.4;white-space:nowrap;min-width:0}
-.sl-nx b{font-size:var(--fs-meta);font-weight:500;letter-spacing:.02em;color:var(--link);background:var(--tint);border-radius:6px;padding:2px 7px;flex:none}
+.sl-nx b{font-size:var(--fs-meta);font-weight:500;letter-spacing:.03em;color:var(--link);flex:none}
 .sl-nx em{font-style:normal;overflow:hidden;text-overflow:ellipsis;min-width:0}
 @media (hover:hover){button.sl-nx:hover em{text-decoration:underline;text-underline-offset:3px}}
-.sl-nx.late b{background:var(--bad-bg);color:var(--bad)}
-.sl-nx.due b{background:var(--warn-bg);color:var(--warn)}
+.sl-nx.late b{color:var(--bad)}
+.sl-nx.due b{color:var(--warn)}
 .sl-nx.txt,.sl-nx.ro{cursor:default;border:0;background:none;padding:0;height:auto;line-height:1.5}
 .sl-nx.txt{color:var(--muted)}
 .sl-nx.txt.ok{color:var(--ok)}
@@ -1533,34 +1521,40 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-legend>span{display:inline-flex;gap:6px;align-items:center}
 .sl-foot{margin:-10px 0 0;font-size:var(--fs-sec);color:var(--muted);line-height:1.7}
 
-/* ---- phones (<= 760px): one card per deal, the same circles, money pair and words */
-.sl-mlist{display:flex;flex-direction:column;gap:30px}
-.sl-mtools{display:flex;justify-content:space-between;align-items:center;font-size:var(--fs-sec);color:var(--ink-2)}
-.sl-mgroup{display:flex;flex-direction:column;gap:10px}
-.sl-msec{position:sticky;top:var(--sticky-top);z-index:6;margin:0 calc(-1 * var(--main-px))}
-/* a group's head over its cards, on the page's ground from one side of the screen to the other (they go by under it): its
-   name as large as the table's, the sum on the same line, the fold's mark and the sum on the cards' inner edges */
-.sl-msec-bar{display:flex;align-items:baseline;gap:8px;min-height:42px;padding:10px calc(var(--main-px) + 17px) 2px var(--main-px);background:var(--frame);min-width:0}
-.sl-msec-bar .sl-caret{align-self:flex-start;margin:-1px 0 -3px 8px}
+/* ---- phones (<= 760px): the same register from one side of the screen to the other: the groups under their dark lines, a job
+   an entry of plain lines under the one before */
+.sl-mlist{margin:0 calc(-1*var(--main-px));padding:0 var(--main-px) 14px;background:#fff;border-block:1px solid var(--line)}
+.sl-mtools{display:flex;justify-content:space-between;align-items:center;min-height:46px;font-size:var(--fs-sec);color:var(--ink-2)}
+.sl-mgroup{display:flex;flex-direction:column}
+.sl-mgroup:not(.closed)+.sl-mgroup{margin-top:28px}
+.sl-mlist>.sl-mgroup:first-child{margin-top:18px}
+/* (the head stays in sight, its dark line with it, while its entries go by) */
+.sl-msec{position:sticky;top:var(--sticky-top);z-index:6}
+.sl-msec-bar{display:flex;align-items:baseline;gap:8px;min-height:54px;padding:11px 0;background:#fff;border-top:2px solid var(--ink);border-bottom:1px solid var(--field);min-width:0}
+.sl-mgroup.closed .sl-msec-bar{border-bottom:0}
+.sl-msec-bar .sl-caret{align-self:flex-start;margin:0 0 0 -6px}
 .sl-s-tx{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .sl-msec .sl-sec-name{flex:none;white-space:normal}
 .sl-s-tot{margin-left:auto;flex:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
-.sl-s-tot b{font-size:var(--fs-card);font-weight:600;color:var(--ink)}
-.sl-m-add{align-self:flex-start;font-size:var(--fs-sec)}
+.sl-s-tot b{font-size:var(--fs-section);font-weight:600;color:var(--ink)}
+.sl-m-add{align-self:flex-start;margin-top:10px;font-size:var(--fs-sec)}
 @media (max-width:760px){html:has(.sl-msec){scroll-padding-top:calc(var(--sticky-top) + 66px)}}
-.sl-mc{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);padding:14px 16px;display:flex;flex-direction:column;gap:12px;box-shadow:var(--sh-card);min-width:0}
-.sl-mc.cur{background:var(--tint-2);border-color:var(--tint-2)}
-/* the card's head opens its steps: the card tints under the pointer, its controls a step deeper */
+/* (as wide as the screen, for its tint; the thin line over it is as long as the dark one) */
+.sl-mc,.jm{position:relative;margin:0 calc(-1*var(--main-px));padding:13px var(--main-px) 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+:is(.sl-mc,.jm)::before{content:'';position:absolute;top:0;left:var(--main-px);right:var(--main-px);border-top:1px solid var(--line)}
+.sl-msec+:is(.sl-mc,.jm)::before{content:none}
+.sl-mc.cur{background:var(--tint-2)}
+/* its head opens its steps: the entry tints under the pointer, its controls a step deeper */
 @media (hover:hover){.sl-mc{transition:background-color .12s}.sl-mc:hover{background:var(--tint);--hv:var(--hv2)}.sl-mc.cur:hover{background:var(--hv2)}}
 .sl-mc-h{display:flex;gap:10px;align-items:flex-start;cursor:pointer;min-width:0}
 .sl-mc-t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
 .sl-mc-t .sl-nm-b{white-space:normal;line-height:1.4}
-.sl-mc-t .sl-nm-s{white-space:normal;flex-wrap:wrap;row-gap:2px}
+.sl-mc-t .sl-nm-s{white-space:normal;flex-wrap:wrap;gap:2px 10px;overflow:visible}
+.sl-mc-t .sl-nm-s>.bits{flex:0 1 auto;min-width:0}
 .sl-mc-st{flex:none;padding-top:2px}
 .sl-mc .pg{max-width:none}
-.sl-mc-money{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sl-mc-m{background:var(--frame);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;line-height:1.45;min-width:0}
-.sl-mc.cur .sl-mc-m{background:#fff}
+.sl-mc-money{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.sl-mc-m{display:flex;flex-direction:column;line-height:1.5;min-width:0}
 .sl-mc-m span{font-size:var(--fs-meta);color:var(--muted)}
 .sl-mc-m b{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
 .sl-mc-m b.none{color:var(--muted);font-weight:400}
@@ -2646,7 +2640,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-table .sl-nm.one>.sl-svc-in{flex:1 1 0;min-width:0;overflow:hidden;container:sl-svcin/inline-size}
 /* (left a sliver, none of it: a lone "…" or "T…" is noise) */
 @container sl-svcin (max-width:30px){.sl-svc-in>.sl-svc{visibility:hidden}}
-.sl-table .sl-nm.one>.sl-tg::after{content:none}
 .sl-table .sl-nm.one>.sl-tg{font-size:var(--fs-sec)}
 .sl-svc-in,.sl-nm.one>.sl-sub-last{display:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
 .sl-svc{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
@@ -2659,7 +2652,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
    code in its colour, late in red and due in amber, words and line alike */
 .sl-table .sl-stw{display:block;position:relative;min-width:0}
 .sl-table .sl-stw .sl-nx{gap:6px;line-height:1.3;max-width:100%}
-.sl-table .sl-stw .sl-nx b{background:none;padding:0;border-radius:0;letter-spacing:.03em}
 .sl-table .sl-stw .sl-nx em,.sl-table .sl-stw .sl-nx.txt{font-size:var(--fs-sec);color:var(--ink-2)}
 .sl-table .sl-stw .sl-nx.late :is(b,em){color:var(--bad)}
 .sl-table .sl-stw .sl-nx.due :is(b,em){color:var(--warn)}

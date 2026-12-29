@@ -214,13 +214,6 @@ const PATHS = {
       <path d="M6.5 9.5h.01M17.5 14.5h.01" />
     </>
   ),
-  // a clock: money the customer has yet to pay (components/CashGroups.tsx)
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7v5l3.2 2" />
-    </>
-  ),
   // the sign of the baht: the money of a year (components/CashCards.tsx)
   baht: <path d="M8.5 6.5h4.700a2.75 2.75 0 0 1 0 5.5H8.5zM8.5 12h5.400a2.75 2.75 0 0 1 0 5.5H8.5zM11.5 4v2.5M11.5 17.5V20" />,
   // a wallet: what is left of the money received (the same)

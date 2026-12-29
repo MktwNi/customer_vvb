@@ -1,8 +1,8 @@
 /* ---- the month check for accounting ("ตรวจรับเงินรายเดือน", package cash; components/MonthCheck.tsx):
    the month card under the Cashflow chart, the year table "สรุปรายเดือน", the return and Excel dialogs, the
    deal panel's chip per received line and its confirm. The app's tokens and classes only (.cf-card,
-   .cf-list, .seg, .chip, .ckb, .btn, .lnk, .dlg); the chips are the quotation check's (neutral / info, never
-   red, amber or green); the lines stand under the card in cards of their own, one a group (cash-groups.css). */
+   .cf-list, .utabs, .chip, .ckb, .btn, .lnk, .dlg). What stands on the card is lines and words, no box in it; its
+   list is cash-groups.css. */
 .mc-tools-r{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .mc-figs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px;border-top:1px solid var(--divider);border-bottom:1px solid var(--divider)}
 .mc-fig{padding:14px 20px 14px 0;display:flex;flex-direction:column;gap:2px;min-width:0}
@@ -14,62 +14,43 @@
 .mc-fig-v.zero{color:var(--muted);font-weight:400}
 .mc-fig-f{font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
 .mc-fig-f .lnk{font-size:var(--fs-meta)}
-/* (the words at its right may be long, the lines that wait in every other month: they turn over and leave the left its own) */
-.mc-prog{margin-top:16px;padding:14px 18px;border-radius:var(--r-inner);background:var(--tint);display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);gap:8px 24px;align-items:center}
+/* how far the check has got: a line of words over the bar, and what waits elsewhere at its right (it may be long, the lines
+   that wait in every other month: it turns over and leaves the left its own) */
+.mc-prog{margin-top:18px;display:grid;grid-template-columns:minmax(0,1fr) fit-content(58%);align-items:baseline;gap:7px 24px}
 .mc-prog-t{font-size:var(--fs-body);color:var(--ink);line-height:1.5}
 .mc-prog-t b{font-weight:500}
 .mc-nw{white-space:nowrap}
 /* (the bar between the count and the money: on a phone they are two lines, and no line ends in a bar) */
 .mc-bar{font-style:normal;white-space:pre-wrap}
-.mc-prog .pg{grid-column:1;height:8px}
-.mc-prog-r{grid-column:2;grid-row:1 / span 2;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font-size:var(--fs-sec);color:var(--ink-2);text-align:right}
+.mc-prog .pg{grid-column:1/-1;height:5px}
+.mc-prog-r{display:flex;flex-direction:column;align-items:flex-end;gap:2px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5;text-align:right}
 .mc-prog-r .lnk{font-size:var(--fs-sec);text-align:right}
-.mc-prog-n{grid-column:1 / -1;font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
-.mc-ro{font-size:var(--fs-sec);color:var(--muted);line-height:1.5}
-.mc-tools{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin-top:16px}
-.mc-tools .seg{flex-wrap:wrap}
-
-/* the line list: the Cashflow list's table, a tick column and a status column more */
-.cf-list.mc-list td:nth-child(4),.cf-list.mc-list th:nth-child(4){padding-left:10px}
-.cf-list.mc-list td.mc-dt,.cf-list.mc-list th.mc-dt{padding-left:22px}
-.cf-list.mc-list td.mc-dt .cf-cell>span:first-child{white-space:nowrap}
-/* (a long name with "+2" after it takes a second line: how many more is never cut off) */
-.cf-list.mc-list td.mc-dt .cf-cell>small{white-space:normal}
-.cf-list.mc-list.ro tr:is(.cf-row,.mc-note)>td:first-child{padding:0}
-/* a row opens nothing by itself (its name does): ticking and checking happen in it */
-.cf-list.mc-list tr.cf-row{cursor:default}
-.cf-list.mc-list tr.cf-row>*{height:64px;padding-top:8px;padding-bottom:8px}
-.mc-list td.mc-cbc,.mc-list th.mc-cbc{padding:0 0 0 12px}
-.mc-list tr.mc-sel>*{background:var(--tint-2)}
-@media (hover:hover){.cf-list.mc-list tr.mc-sel:hover>*{background:var(--tint-2)}}
+.mc-ro{color:var(--muted)}
+/* the filter: the app's flat tabs, on the lines' own edge */
+.mc-f{gap:26px;margin-top:18px}
+.mc-f>button{padding:10px 0 9px;border-radius:0}
+@media (hover:hover){.mc-f>button:hover{background-color:transparent;color:var(--link)}}
 .mc-cb{vertical-align:middle}
 .mc-cb:disabled{opacity:.45}
-.mc-amt{align-items:flex-end}
-.mc-st{display:flex;flex-direction:column;gap:5px;align-items:flex-start;min-width:0}
-.mc-chk{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
-.mc-meta{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
-.mc-acts{display:inline-flex;align-items:center;gap:12px;flex-wrap:wrap}
-.mc-acts .btn.xs{height:28px;padding:0 12px}
-.mc-acts .lnk,.mc-ev .lnk{font-size:var(--fs-sec)}
-.mc-ev{display:flex;flex-direction:column;align-items:flex-start;line-height:1.45;min-width:0}
-.mc-ev small{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
-.mc-orph .cf-amt{color:var(--ink-2);font-weight:400}
-.cf-list.mc-list tr.mc-note>td{height:auto;padding:0 10px 14px;border-top:0}
-.cf-list.mc-list tr.mc-note+tr.cf-row>*{border-top:1px solid var(--divider)}
-.mc-nbox{padding:10px 14px;border-radius:var(--r-inner);background:var(--neutral-bg);display:flex;flex-direction:column;gap:2px}
-.mc-nh{font-size:var(--fs-meta);color:var(--ink-2);line-height:1.5}
-.mc-nbox p{margin:0;font-size:var(--fs-sec);color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
-.mc-nbox .lnk{font-size:var(--fs-sec);align-self:flex-start;margin-top:2px}
-.mc-bulk{margin-top:12px;display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px 12px 10px 18px;border-radius:var(--r-inner);background:var(--tint-2);border:1px solid var(--tint-line)}
+/* what is ticked, and what can be done with all of it at once */
+.mc-bulk{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
 .mc-bulk-t{font-size:var(--fs-body);color:var(--ink)}
 .mc-bulk-t b{font-weight:500}
 .mc-bulk .sp{flex:1}
 .mc-bulk .btn.sm{height:36px}
-.mc-closed{margin-top:16px;display:flex;flex-direction:column;gap:4px;padding:12px 18px;border-radius:var(--r-inner);background:var(--neutral-bg);font-size:var(--fs-sec);color:var(--ink-2);line-height:1.55}
+.mc-closed{margin-top:16px;display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.55}
 .mc-closed-1{display:flex;gap:6px 16px;align-items:center;flex-wrap:wrap}
 .mc-closed b{font-weight:500;color:var(--ink)}
 .mc-closed .lnk{font-size:var(--fs-sec)}
 .mc-closed .sp{flex:1}
+
+/* a check in the job's own page (PayChk.tsx, ExpCard.tsx): its chip with who and when, the note under it */
+.mc-chk{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mc-meta{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
+.mc-nbox{padding:10px 14px;border-radius:var(--r-inner);background:var(--neutral-bg);display:flex;flex-direction:column;gap:2px}
+.mc-nh{font-size:var(--fs-meta);color:var(--ink-2);line-height:1.5}
+.mc-nbox p{margin:0;font-size:var(--fs-sec);color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
+.mc-nbox .lnk{font-size:var(--fs-sec);align-self:flex-start;margin-top:2px}
 
 /* the year table */
 .cf-list.mc-yt col.y-m{width:auto}.cf-list.mc-yt col.y-n{width:136px}.cf-list.mc-yt col.y-c{width:230px}.cf-list.mc-yt col.y-x{width:196px}
@@ -133,7 +114,7 @@
 .mc-cf p{margin:0;line-height:1.6}
 .mc-cf .mc-nbox p{font-size:var(--fs-sec)}
 
-/* a phone: the figures as rows, the month and the filter as select chips, one card per line */
+/* a phone: the figures as rows, the month and the filter as select chips */
 .mc-ph .mc-figs{grid-template-columns:1fr;border-bottom:0}
 .mc-ph .mc-fig{padding:12px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:baseline}
 .mc-ph .mc-fig+.mc-fig{padding-left:0;border-left:0;border-top:1px solid var(--divider)}
@@ -141,19 +122,12 @@
 .mc-ph .mc-fig-v{grid-column:2;grid-row:1;font-size:var(--fs-section);text-align:right}
 .mc-ph .mc-fig-v small{font-size:var(--fs-sec)}
 .mc-ph .mc-fig-f{grid-column:1 / -1}
-.mc-ph .mc-prog{grid-template-columns:1fr;padding:12px 14px;margin-top:6px}
+.mc-ph .mc-prog{grid-template-columns:1fr;margin-top:6px}
 .mc-ph .mc-prog-t .mc-bar{display:none}
 .mc-ph .mc-prog-t .mc-nw{display:block}
-.mc-ph .mc-prog-r{grid-column:1;grid-row:auto;align-items:flex-start;text-align:left}
+.mc-ph .mc-prog-r{align-items:flex-start;text-align:left}
 .mc-ph .mc-prog-r .lnk{text-align:left}
-.mc-mi{display:flex;flex-direction:column;gap:4px;padding:12px 4px;border-bottom:1px solid var(--divider)}
-.mc-mi:last-child{border-bottom:0}
-.mc-mi .mc-st{flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 12px}
-.mc-mi .mc-nbox{margin-top:4px}
-.mc-evl{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 8px}
 .mc-ph-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:14px}
 .mc-ph-row>*{flex:1 1 auto;min-width:0}
 .mc-ph-sel{width:100%}
 .mc-ph-x{width:100%}
-/* the cross-year chip leads the second line (the name keeps the first line whole) */
-.mc-list .cf-nm-s .chip.cf-tag{height:18px;padding:0 8px}

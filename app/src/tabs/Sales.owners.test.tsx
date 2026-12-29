@@ -129,9 +129,10 @@ describe('the table', () => {
   it('the phone\'s card: the main one and how many more', () => {
     at.phone = true;
     const h = sales();
-    const card = (id: string) => words(/<span class="sl-ct">([\s\S]*?)<\/span>/.exec(new RegExp(`<article[^>]*data-id="${id}"[\\s\\S]*?</article>`).exec(h)![0])![1]);
-    expect(card('a')).toBe('สมชาย +2 | ยังไม่ได้ติดต่อ');
-    expect(card('d')).toBe('ยังไม่มอบหมาย | ยังไม่ได้ติดต่อ');
+    // (the line under the name; its services lead it)
+    const card = (id: string) => words(/<span class="sl-nm-s">([\s\S]*?)<\/span><\/div>/.exec(new RegExp(`<article[^>]*data-id="${id}"[\\s\\S]*?</article>`).exec(h)![0])![1]);
+    expect(card('a')).toContain('สมชาย +2 | ยังไม่ได้ติดต่อ');
+    expect(card('d')).toContain('ยังไม่มอบหมาย | ยังไม่ได้ติดต่อ');
   });
   it('the closed jobs name them the same way', () => {
     const tr = sales({ slView: 'closed' }).split('<tr>').find((r) => r.includes('Company E'))!;

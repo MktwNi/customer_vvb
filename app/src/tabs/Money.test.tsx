@@ -364,7 +364,7 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
   const s = () => tracker({ a: HALF, b: due('2026-12-20', 9000) });
   /** What a card of the page says over its content: its title and the small print. */
   const top = (h: string, id: string) => words(new RegExp(`<h3 class="cf-t" id="${id}">[\\s\\S]*?<span class="cf-s">[\\s\\S]*?</span>`).exec(h)![0]);
-  const bands = (h: string) => [...h.matchAll(/<div class="cg-h">[\s\S]*?(?=<table)/g)].map((m) => words(m[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '')));
+  const bands = (h: string) => [...h.matchAll(/<tr class="cg-h">[\s\S]*?<\/tr>/g)].map((m) => words(m[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '')));
 
   it('the page says which is which under its name', () => {
     const said = (h: string) => words(/<h1 id="page-title">[\s\S]*?<\/p>/.exec(h)![0]);
@@ -401,7 +401,7 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
 describe('what waits for accounting in other months', () => {
   it('no month of it is cut at the end of a line, and no line of it starts with a bar', () => {
     const got = (day: string): Job => ({ p: { forecast: 1000 }, pays: { PAY1: { amt: 1000, due: day, rcv: day } } });
-    const right = (slYear: string) => /<span class="mc-prog-r">[\s\S]*?(?=<span class="mc-prog-n">)/.exec(page(tracker({ a: got('2026-11-08'), b: got('2026-12-08'), c: got('2026-12-09'), d: got('2026-10-08') }), { slYear, slChkM: slYear === '2570' ? 0 : 11 }))![0];
+    const right = (slYear: string) => /<span class="mc-prog-r">[\s\S]*?(?=<\/div>)/.exec(page(tracker({ a: got('2026-11-08'), b: got('2026-12-08'), c: got('2026-12-09'), d: got('2026-10-08') }), { slYear, slChkM: slYear === '2570' ? 0 : 11 }))![0];
     const whole = (h: string) => [...h.matchAll(/<span class="mc-nw">([^<]*)<\/span>/g)].map((m) => m[1]);
     expect(whole(right('2570'))).toEqual(['รอตรวจในเดือนอื่น 4 รายการ |', 'ต.ค. 2569 1 |', 'พ.ย. 2569 1 |', 'ธ.ค. 2569 2']);
     expect(whole(right('2569'))).toEqual(['รอตรวจในเดือนอื่น 2 รายการ |', 'ต.ค. 1 |', 'พ.ย. 1']);
@@ -411,7 +411,7 @@ describe('what waits for accounting in other months', () => {
 
 describe('the lists under the chart', () => {
   it('a tablet has the lines of a phone: at its width one table cuts its names and the other one is pushed out of the page', () => {
-    const form = (h: string) => [/<table class="cf-list mc-list/.test(h) ? 'table' : /class="mc-box mc-ph"/.test(h) ? 'lines' : '', /<table class="cf-list mc-yt/.test(h) ? 'table' : /class="mc-yl"/.test(h) ? 'lines' : ''].join(' ');
+    const form = (h: string) => [/<table class="cg[ "]/.test(h) ? 'table' : /class="cg cg-ph"/.test(h) ? 'lines' : '', /<table class="cf-list mc-yt/.test(h) ? 'table' : /class="mc-yl"/.test(h) ? 'lines' : ''].join(' ');
     const s = tracker({ a: SOON });
     s.exp = { 'a/e1': { c: 'ค่าเดินทาง', amt: 900, d: '2026-12-10', paid: '2026-12-11', at: AT, by: 'ทดสอบ' } };
     for (const slChkSide of ['in', 'out'] as const) {

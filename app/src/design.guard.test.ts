@@ -33,7 +33,7 @@ const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replac
 // every number in a value (13.5px counts as 13.5, not 13)
 const nums = (g: string) => [...g.matchAll(/(?<![\w.-])\d+(?:\.\d+)?/g)].map((m) => +m[0]);
 
-const SCALE = new Set([12, 13, 14, 16, 18, 24, 28, 40]);
+const SCALE = new Set([12, 13, 14, 16, 18, 20, 24, 28, 40]);
 // CSS rules allowed off-system: a group's head, its name and its sums (600), and the Montserrat wordmark (700, 19–22px)…
 const BAND = /^(\.sl-msec\s+)?\.sl-sec-name$|^\.sl-s-sum$|^\.sl-s-tot b$|^\.ev-grp$/;
 const WORDMARK = /^(\.brand-word|\.tb-brand-text b|\.auth-logo b)$/;
@@ -285,26 +285,33 @@ describe('design system guard', () => {
     expect(fill).toMatch(/opacity:calc\(\.\d+ \+ \.\d+\*var\(--p\)\)/);
     expect([...new Set([...fill.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].sort()).toEqual(['--brand', '--brand-deep', '--p']);
   });
-  it('a group of a list stands in a white card of its own, never under a band of colour (owner, 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย")', () => {
+  it('the groups of a list are parted by a dark line, space and a large name: no band of colour, no card of their own (owner, 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย", "ไม่เอาเหมือน ai มาๆเลยครับ")', () => {
     const rules = FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src)).map((r) => ({ ...r, rel: f.rel })));
     const of = (sel: string) => rules.filter((r) => r.sel.split(',').some((x) => x.trim() === sel)).map((r) => r.body).join(';');
-    // the card is every card's: white, one hairline all round, the same rounding and shadow
-    for (const card of ['.sl-group']) {
-      expect(of(card), card).toMatch(/background:(#fff|var\(--card\))/);
-      expect(of(card), card).toMatch(/border:1px solid var\(--line\)/);
-      expect(of(card), card).toMatch(/border-radius:var\(--r-card\)/);
-      expect(of(card), card).toMatch(/box-shadow:var\(--sh-card\)/);
+    // the line over each group, the same in every list: Cashflow's table and its lines on a phone, the Sales Tracker's (on the
+    // head, which stays in sight while its rows go by), a checklist's
+    const OVER = ['.cg-h>td', '.cg-g', '.sl-sec', '.sl-msec-bar', '.ev-part'];
+    for (const sel of OVER) expect(of(sel), sel).toMatch(/border-top:2px solid var\(--ink\)/);
+    // a group and its head are the sheet they stand on: white at most, no edge at a side, no round corner, no shadow
+    const GROUP = /(?:^|[\s>])(?:tr)?\.(?:sl-group|sl-mgroup|sl-sec|sl-msec|sl-msec-bar|ev-part|ev-grp|cg-g|cg-h)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
+    const PLAIN = new Set(['#fff', 'var(--card)', 'none', 'transparent']);
+    const mine = rules.flatMap((r) => r.sel.split(',').filter((x) => GROUP.test(x.trim())).map((x) => ({ name: `${r.rel} ${x.trim()}`, body: r.body })));
+    const drift = (re: RegExp, ok = (_: string) => false) => mine.flatMap(({ name, body }) => [...body.matchAll(re)].filter((m) => !ok(m[1].trim())).map((m) => `${name} ${m[0]}`));
+    expect(drift(/(?<![\w-])background(?:-color)?:([^;}]+)/g, (v) => PLAIN.has(v))).toEqual([]);
+    expect(drift(/(?<![\w-])border(?:-left|-right)?:([^;}]+)/g, (v) => /^(?:0|none)$/.test(v))).toEqual([]);
+    expect(drift(/(?<![\w-])border-radius:([^;}]+)/g, (v) => v === '0')).toEqual([]);
+    expect(drift(/(?<![\w-])box-shadow:([^;}]+)/g, (v) => v === 'none')).toEqual([]);
+    // and so is a row: no card, no box of colour round a figure or a word in it
+    for (const sel of ['.cg-r>td', '.cg-m', '.sl-mc', '.sl-mc-m', '.sl-nx b', '.jm']) {
+      const own = of(sel);
+      expect(own, sel).not.toBe('');
+      expect([...own.matchAll(/(?<![\w-])(?:background(?:-color)?|border|border-radius|box-shadow):([^;}]+)/g)].filter((m) => !/^(?:0|none|#fff|transparent)$/.test(m[1].trim())).map((m) => `${sel} ${m[0]}`)).toEqual([]);
     }
-    // its head is as white as the card, or the page's ground where it stands over its cards: no colour, no coloured edge
-    const HEAD = /(?:^|[\s>])(?:tr)?\.(?:sl-sec|sl-msec|sl-msec-bar|ev-grp|cg-h)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
-    const PLAIN = new Set(['#fff', 'var(--card)', 'var(--frame)', 'none', 'transparent']);
-    const heads = rules.flatMap((r) => r.sel.split(',').filter((x) => HEAD.test(x.trim())).map((x) => ({ name: `${r.rel} ${x.trim()}`, body: r.body })));
-    expect([...new Set(heads.map((h) => /\.(?:sl-sec|sl-msec(?:-bar)?|ev-grp|cg-h)(?![\w-])/.exec(h.name)![0]))].sort()).toEqual(['.cg-h', '.ev-grp', '.sl-msec', '.sl-msec-bar', '.sl-sec']);
-    expect(heads.flatMap(({ name, body }) => [...body.matchAll(/(?<![\w-])background(?:-color)?:([^;}]+)/g)].filter((m) => !PLAIN.has(m[1].trim())).map((m) => `${name} ${m[0]}`))).toEqual([]);
-    expect(heads.filter(({ body }) => /border-(?:left|right|top)(?:-color)?:|box-shadow:(?!none)/.test(body)).map((h) => h.name)).toEqual([]);
-    // the name in the darkest ink, not in a colour
-    expect(of('.sl-sec-name')).toMatch(/color:var\(--ink\)/);
-    // the bands that were, and their colour, are nowhere any more (Cashflow's were the last)
+    // the name: one size over everything else in a list, in the darkest ink, not in a colour; its sum a size under it
+    expect(of(':root')).toMatch(/--fs-group:20px/);
+    for (const sel of ['.sl-sec-name', '.ev-grp']) { expect(of(sel), sel).toMatch(/font-size:var\(--fs-group\)/); expect(of(sel), sel).toMatch(/(?<![\w-])color:var\(--ink\)/); }
+    for (const sel of ['.sl-s-sum', '.sl-s-tot b']) expect(of(sel), sel).toMatch(/font-size:var\(--fs-section\)/);
+    // the bands that were, and their colour, are nowhere any more
     expect(FILES.flatMap(({ rel, src }) => [...noComments(src).matchAll(/--group(?![\w-])|(?<![\w-])cf-m?band(?![\w-])/g)].map((m) => `${rel} ${m[0]}`))).toEqual([]);
   });
   it('the amounts of a job’s installments in ค้างรับรายลูกค้า stand on one level (owner, 29 Dec 2569, of the table it was: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {

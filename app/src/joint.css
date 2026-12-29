@@ -5,7 +5,10 @@
    "these rows belong together" (no tinted box, no coloured edge: owner, Dec 2569, "มันดูเป็น ai เกินไป"). */
 
 /* ---------- the payer's line in the tracker table (a row of 10 cells, like a deal's) ---------- */
-.jq-band>*{height:60px;border-top:1px solid var(--divider)}
+.jq-band>*{height:60px;border-top:1px solid var(--line)}
+/* (its cells' first lines on one level: the name, the day it was sent, the sums, the status) */
+.sl-table .jq-band>*{vertical-align:baseline;padding-top:9px}
+.sl-table .jq-band>:is(.k-chev,.k-act){vertical-align:top;padding-top:6px}
 .jq-band:first-child>*,.sl-gap+.jq-band>*{border-top-color:transparent}
 .jq-band .sl-caret{margin:0 auto}
 .jq-band.folded .sl-caret svg{transform:rotate(-90deg)}
@@ -163,18 +166,16 @@
 .jx-n b{font-weight:500;color:var(--ink)}
 @media (max-width:520px){.jx-r{grid-template-columns:minmax(0,1fr) 96px 88px}.jx-by{padding-left:14px}}
 
-/* ---------- a phone: one card per joint quotation ---------- */
-.jm{background:#fff;border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+/* ---------- a phone: an entry as a job's (index.css .sl-mc), its companies listed a step in under it ---------- */
 .jm-h{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
-/* the payer (.co-name dense: a company's type), whole as a phone card's name is; the quotation under it */
+/* the payer (.co-name dense: a company's type), whole as a job's name is; its services and the quotation under it */
 .jm-nm{cursor:pointer;border:0;padding:0;background:none;line-height:1.4;text-align:left;max-width:100%;overflow-wrap:anywhere}
-.jm-l1{display:flex;align-items:baseline;gap:8px;min-width:0;max-width:100%}
-.jm-l1 .jm-nm{min-width:0}
 .jm-s{font-size:var(--fs-sec);color:var(--ink-2)}
-.jm-money{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.jm-money{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .jm-money .jq-st{padding-top:2px}
-.jm-list{display:flex;flex-direction:column;border-top:1px solid var(--divider)}
-.jm-r{cursor:pointer;display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--divider);background:transparent;padding:10px 2px;font:inherit;text-align:left;color:var(--ink)}
+.jm-money .sl-mn{align-items:flex-start}
+.jm-list{display:flex;flex-direction:column;margin-left:14px;border-top:1px solid var(--line)}
+.jm-r{cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);background:transparent;padding:10px 0;font:inherit;text-align:left;color:var(--ink)}
 .jm-t{display:flex;flex-direction:column;min-width:0;line-height:1.4}
 .jm-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .jm-t small,.jm-a small{font-size:var(--fs-meta);color:var(--muted)}

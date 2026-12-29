@@ -103,44 +103,21 @@
 /* what the list shows: a card or a month picked */
 .cf-show{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 
-/* the instalment list (desktop) */
+/* the year's table (MonthCheck.tsx, ExpCash.tsx .mc-yt: paycheck.css) */
 .cf-list{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;margin-top:12px;font-size:var(--fs-body);color:var(--ink)}
-.cf-list col.c-inst{width:136px}.cf-list col.c-amt{width:112px}.cf-list col.c-due{width:146px}.cf-list col.c-rcv{width:128px}.cf-list col.c-st{width:150px}
 .cf-list th,.cf-list td{padding:0 10px;text-align:left;font-weight:400;vertical-align:middle}
 .cf-list thead th{height:40px;font-size:var(--fs-meta);color:var(--muted);border-bottom:1px solid var(--line);white-space:nowrap}
 .cf-list .r{text-align:right}
-.cf-list td.c-due,.cf-list th.c-due{padding-left:26px}
 .cf-list tr.cf-row>*{height:62px;border-top:1px solid var(--divider)}
 .cf-list tr.cf-row{cursor:pointer}
 @media (hover:hover){.cf-list tr.cf-row:hover>*{background:var(--tint)}}
-/* (words beside a group's sum: components/CashGroups.tsx, cash-groups.css) */
-.cf-bs{display:block;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cf-bs .bad{color:var(--bad)}
-.cf-nmw{display:flex;align-items:center;gap:12px;min-width:0}
-.cf-nm{display:flex;flex-direction:column;min-width:0}
-.cf-nm-l{display:flex;align-items:center;gap:8px;min-width:0}
-/* the customer's name: .co-name dense gives its type (also on a phone, under the 16px bands), this rule only
-   its layout */
-.cf-nm-b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;border:0;background:none;padding:0;line-height:inherit;text-align:left;cursor:pointer}
-/* the grey line under it (MonthCheck.tsx SubLine) turns over between its parts */
-.cf-nm-s{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
-.cf-nm-s .bits{min-width:0}
 .cf-cell{display:flex;flex-direction:column;align-items:flex-start;line-height:1.45;min-width:0}
 .cf-cell small{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .cf-amt{font-weight:500;font-variant-numeric:tabular-nums}
 .cf-mute{color:var(--muted)}
-.chip.cf-tag{flex:none}
 .cf-row .lnk{font-size:var(--fs-sec)}
-.cf-empty{margin-top:12px;border:1px dashed var(--field);border-radius:var(--r-inner);padding:16px 18px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
+.cf-empty{margin-top:16px;font-size:var(--fs-body);color:var(--ink-2);line-height:1.6}
 .cf-empty b{font-weight:500;color:var(--ink)}
-
-/* the instalment list on a phone: one short card per amount */
-.cf-mi{display:flex;flex-direction:column;gap:3px;padding:12px 4px;border-bottom:1px solid var(--divider);cursor:pointer}
-.cf-mi:last-child{border-bottom:0}
-.cf-mi-1{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
-.cf-mi-1 .cf-nm-b{flex:1}
-.cf-mi-1 .cf-amt{flex:none}
-.cf-mi-2{font-size:var(--fs-sec);color:var(--ink-2);display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 
 /* the CSV dialog */
 .cf-dlg .cf-fl{font-size:var(--fs-sec);color:var(--ink-2);margin-bottom:6px}

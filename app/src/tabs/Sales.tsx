@@ -12,6 +12,7 @@ import { rangeTh, resolveDate, type DateBasis } from '../lib/dateRange';
 import { pageOk, useMedia } from '../components/Sidebar';
 import { Kpi, Notice, PageHead, Status } from '../components/ui';
 import { Bits } from '../components/Bits';
+import { Th } from '../components/Th';
 import { CoAvatar } from '../components/CoAvatar';
 import { Icon } from '../components/icons';
 import { Modal } from '../components/Dialog';
@@ -57,7 +58,7 @@ import { ImportJobs } from '../components/ImportJobs';
 import { followRows } from '../lib/follow';
 import { followedBatch, followedMenuWords } from '../lib/bulk';
 import { dupRows, dupTitle, named, rowsPerCo, svcText } from '../lib/jobs';
-import { JobSvc } from '../components/SvcChips';
+import { SvcWords, svcBit } from '../components/SvcChips';
 import { jobName } from '../lib/salesUi';
 import { shown } from '../lib/sep';
 import { MissBadge } from '../components/WonDocs';
@@ -1138,14 +1139,6 @@ function SvcText({ d }: { d: Deal }) {
   if (named(svc)) return <span className="sl-svc" title={'บริการ ' + svcText(svc)}>{svcText(svc)}</span>;
   return tk.multi(d) ? <span className="sl-svc none">ไม่ระบุบริการ</span> : null;
 }
-/** A row's services in its line under the name (lib/jobs.ts): the chips (`max` of them, then "อีก 2"); without a
- *  service, "ไม่ระบุบริการ" only where the company has another row this year to tell it from. */
-function RowSvc({ d, max = 1 }: { d: Deal; max?: number }) {
-  const tk = useTk();
-  const svc = jobServices(tk.S, d);
-  if (named(svc)) return <JobSvc svc={svc} none={false} max={max} />;
-  return tk.multi(d) ? <span className="sl-tg none" title="งานนี้ยังไม่ได้เลือกบริการ เลือกได้ที่ “แก้บริการ” ในหน้ารายละเอียด">ไม่ระบุบริการ</span> : null;
-}
 /** ผู้รับผิดชอบ: the names as text (the ผู้ดูแลหลัก, a ผู้ดูแลรอง under it), the picker under the pointer (one avatar per row:
  *  the company's; the people's initials are in the list). Its list renders only while open, so a long table costs nothing. */
 function Owner({ d }: { d: Deal }) {
@@ -1575,7 +1568,6 @@ function DealCard({ d }: { d: Deal }) {
   const { e, S, today, ro } = tk;
   const open = !!ui.slOpen[d.id];
   const cur = tk.cur === d.id;
-  const c = d.gid != null ? e.company(d.gid) : undefined;
   const t = dealSteps(S, d, today);
   const m = dealMoney(S, d);
   const lc = lastContactInfo(S, d, today).date;
@@ -1619,16 +1611,17 @@ function DealCard({ d }: { d: Deal }) {
   return (
     <article className={'sl-mc' + (cur ? ' cur' : '')} aria-current={cur ? 'true' : undefined} data-id={d.id} aria-label={d.client}>
       <div className="sl-mc-h">
-        <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={34} />
         <div className="sl-mc-t">
           <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => tk.openPanel(d.id)} aria-label={`${d.client} เปิดรายละเอียด`}>{name}</button>
           <span className="sl-nm-s">
-            {tk.dup(d) && <span className="sl-tg warn" title={dupTitle(d, tk.dup(d)!)}>อาจซ้ำ</span>}
-            {cur && <span className="sl-tg">เปิดล่าสุด</span>}
-            {/* (the card's line wraps: every service is shown) */}
-            <RowSvc d={d} max={0} />
-            {tk.cash && d.year !== tk.year && <span className="sl-tg">งานปี {d.year}</span>}
-            <CardWhen d={d} lc={lc} />
+            {/* ("ไม่ระบุบริการ" only where the company has another row this year to tell it from, as SvcText) */}
+            <Bits>
+              {tk.dup(d) && <span className="t-warn" title={dupTitle(d, tk.dup(d)!)}>อาจซ้ำ</span>}
+              {cur && <span className="t-link">เปิดล่าสุด</span>}
+              {svcBit(jobServices(S, d)) || (tk.multi(d) && 'ไม่ระบุบริการ')}
+              {tk.cash && d.year !== tk.year && <span className="t-link">งานปี {d.year}</span>}
+              {cardWhen(tk, d, lc)}
+            </Bits>
             {/* (a Waiting customer's day that has come is said under its status) */}
             {due?.why === 'late' && <span className="st urgent em">{callWord(due)}</span>}
           </span>
@@ -1668,26 +1661,16 @@ function DealCard({ d }: { d: Deal }) {
   );
 }
 
-/** The card's line under the name: "หมิว +1 | ติดต่อ 5 ต.ค.", with a contact range "| ในช่วงนี้ 20 ก.ย." when
- *  that is not the last contact; another date basis: "หมิว | ครบกำหนด 15 ต.ค. | PAY1 | อีก 3 วัน". */
-function CardWhen({ d, lc }: { d: Deal; lc: string }) {
-  const { S, today, date } = useTk();
+/** Of the line under the name on a phone: "หมิว +1 | ติดต่อ 5 ต.ค.", with a contact range "| ในช่วงนี้ 20 ก.ย." when that is not
+ *  the last contact; another date basis: "หมิว | ครบกำหนด 15 ต.ค. | PAY1 | อีก 3 วัน". */
+function cardWhen({ S, today, date }: ReturnType<typeof useTk>, d: Deal, lc: string): ReactNode[] {
   const who = d.resp ? ownersShort(d) : 'ยังไม่มอบหมาย';
   const x = date ? dateMatch(S, d, date.r, date.basis, today) : null;
   if (date && x && date.basis !== 'contact') {
     const rel = basisRel(x, date.basis, today);
-    return (
-      <span className="sl-ct">
-        {who} | {BASIS_TH[date.basis].short} {dmTh(x.d)} | {whatShort(x, date.basis)} | <span className={rel.tone ? 't-' + rel.tone : undefined}>{rel.text}</span>
-      </span>
-    );
+    return [<Th key="w">{who}</Th>, `${BASIS_TH[date.basis].short} ${dmTh(x.d)}`, whatShort(x, date.basis), rel.text && <span key="r" className={rel.tone ? 't-' + rel.tone : undefined}>{rel.text}</span>];
   }
-  return (
-    <span className="sl-ct">
-      {who} | {lc ? 'ติดต่อ ' + dmTh(lc) : 'ยังไม่ได้ติดต่อ'}
-      {x && x.d !== lc && <span className="t-link"> | ในช่วงนี้ {dmTh(x.d)}</span>}
-    </span>
-  );
+  return [<Th key="w">{who}</Th>, lc ? 'ติดต่อ ' + dmTh(lc) : 'ยังไม่ได้ติดต่อ', x && x.d !== lc && <span key="x" className="t-link">ในช่วงนี้ {dmTh(x.d)}</span>];
 }
 
 // ------------------------------------------------------------------ closed + log
@@ -1748,7 +1731,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                 const m = dealMoney(S, d), r = dealResult(S, d);
                 return (
                   <tr key={d.id}>
-                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><JobSvc svc={jobServices(S, d)} none={false} max={2} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
+                    <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><SvcWords svc={jobServices(S, d)} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
                     <td className="c-opt" title={ownersTitle(e, d) || undefined}><OwnerNames d={d} none="—" /></td>
                     <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'closed' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
