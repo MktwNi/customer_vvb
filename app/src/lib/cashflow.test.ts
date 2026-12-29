@@ -393,7 +393,10 @@ describe('the chart and the help centre', () => {
     // a phone has nothing to point with, so pointing is said to be a computer's
     expect(steps('sales-cashflow')).toMatch(/เส้นคลื่นลากผ่านยอดรวมของแต่ละเดือนหรือไตรมาส.*จุดสีน้ำเงินคือรับแล้ว.* บนคอมชี้ที่เดือนเพื่อดู/);
     expect(steps('exp-cashflow')).toMatch(/คลื่นสีเขียวอมฟ้าด้านล่างคือเงินออก.* บนคอมชี้ที่เดือนเพื่อดู/);
-    for (const id of ['sales-cashflow', 'exp-cashflow', 'pay-month-check']) expect(steps(id)).not.toMatch(/แท่ง|เส้นประ|เส้นศูนย์/);
+    // (of the chart: the card ค้างรับในปีนี้ over it does have small bars)
+    const chart = HELP_TOPICS.filter((t) => ['sales-cashflow', 'exp-cashflow', 'pay-month-check'].includes(t.id)).flatMap((t) => t.steps.filter((x) => x.includes('กราฟ')));
+    expect(chart.length).toBeGreaterThanOrEqual(3);
+    for (const x of chart) expect(x).not.toMatch(/แท่ง|เส้นประ|เส้นศูนย์/);
   });
   it('finds the Cashflow topic', () => {
     expect(searchHelp('Cashflow').topics[0].id).toBe('sales-cashflow');

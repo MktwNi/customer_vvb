@@ -279,18 +279,3 @@ describe('ค้างรับรายลูกค้า, one month of it (own
     expect(words(card(h))).toContain('Company A 70,000 Partner รับแล้ว 0 จาก 90,000 ค้างทั้งหมด 90,000 ครบกำหนด 5 ก.พ. 2570 | งวด 2/3 | 30,000 รอชำระ | อีก 38 วัน ครบกำหนด 25 ก.พ. 2570 | งวด 3/3 | 40,000');
   });
 });
-
-describe('the line under the cards', () => {
-  const line = (h: string) => words(/<p class="cf-recon">[\s\S]*?<\/p>/.exec(h)![0]);
-  it('says what else the undated card holds: closed jobs still owing, money received with no date', () => {
-    const open: Job = { p: { forecast: 200000 } }, shut: Job = { p: { forecast: 48880, jobStatus: 'closed', closedDate: '2026-12-01' } }, nodate: Job = { p: { forecast: 50000, actual: 50000 } };
-    const said = 'ค้างรับของงานปี 2569 ทั้งหมด 200,000 บาท แบ่งเป็น ในปีนี้ 0 | ยังไม่กำหนดวันรับ 200,000';
-    expect(line(page(tracker({ open })))).toBe(said);
-    expect(line(page(tracker({ open, shut })))).toBe(said + ' | การ์ดยังไม่กำหนดวันรับรวม งานปิดแล้วที่ยังค้าง 48,880 ด้วย');
-    expect(line(page(tracker({ open, shut, nodate })))).toBe(said + ' | การ์ดยังไม่กำหนดวันรับรวม งานปิดแล้วที่ยังค้าง 48,880 และ เงินที่รับแล้วแต่ไม่มีวันที่ 50,000 ด้วย');
-  });
-  it('and, as before, what else the card of the year holds', () => {
-    const h = page(tracker({ a: HALF, shut: { p: { jobStatus: 'closed', closedDate: '2026-12-01', forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2026-12-20' } } } }));
-    expect(line(h)).toBe('ค้างรับของงานปี 2569 ทั้งหมด 50,000 บาท แบ่งเป็น ในปีนี้ 0 | ปี 2570 50,000 | การ์ดค้างรับในปีนี้รวม งานปิดแล้วที่ยังค้าง 9,000 ด้วย');
-  });
-});

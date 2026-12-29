@@ -1,26 +1,13 @@
 /* ---- job expenses in the money views (lib/expenseMoney.ts; components/ExpCash.tsx, ExpDash.tsx, CashChart.tsx
-   the money out's wave): the Cashflow tab's money out (cards, the chart, the switch เงินเข้า / เงินออก,
+   the money out's wave): the Cashflow tab's money out (the chart, the switch เงินเข้า / เงินออก,
    the out side of the month check and its year table, the CSV) and ค่าใช้จ่ายและคงเหลือ of สรุปผู้บริหาร.
-   The app's tokens and classes only (.kpi, .cf-card, .cf-list, .mc-*, .seg, .qt); sizes on
+   The app's tokens and classes only (.cf-card, .cf-list, .mc-*, .seg, .qt); sizes on
    the scale, weights 400 / 500. Money out has one calm colour of its own (validated against the brand blue
    and the late colour for colour-blind readers), never red: red is late money; it always comes with a word. */
 :root{--cash-out:#009494;--cash-out-wait:#D4EEEC}
 :is(.cf-sw,.cf-dot).xpaid{background:var(--cash-out)}
 :is(.cf-sw,.cf-dot).xdue{background:var(--card);--in:inset 0 0 0 2.5px #3DB0AE}
 .cf-wv.out .cf-dot.on{--halo:0 0 0 7px rgb(0 148 148/.18)}
-
-/* the cards of money out (a row under the money in, the same grid) */
-.kpis.xo-kpis{margin-top:-2px}
-.xo-kpis .xo-net{grid-column:span 2}
-.xo-net .kpi-f{display:flex;flex-direction:column;gap:0}
-.xo-net-w b{font-weight:500;color:var(--ink)}
-.xo-bar{display:flex;gap:2px;height:8px;margin-top:8px;border-radius:var(--r-pill);overflow:hidden;background:var(--bar-track)}
-.xo-bar i{display:block;height:100%;min-width:2px}
-.xo-bar i.ex,.xo-bar-k i.ex{background:var(--cash-out)}
-.xo-bar i.nt,.xo-bar-k i.nt{background:var(--bar)}
-.xo-bar-k{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;font-size:var(--fs-meta);color:var(--ink-2);line-height:1.4}
-.xo-bar-k span{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.xo-bar-k i{display:inline-block;width:10px;height:10px;border-radius:3px;flex:none}
 
 /* the switch เงินเข้า / เงินออก, under the month check's title */
 .xo-side{margin-top:14px;display:flex;min-width:0}
@@ -53,4 +40,3 @@
   .qt-narrow.xo-qt th:first-child{width:22%}
   .qt-narrow.xo-qt th:nth-child(3){width:28%}
 }
-@media (forced-colors:active){.xo-bar i,.xo-bar-k i{forced-color-adjust:none}}
