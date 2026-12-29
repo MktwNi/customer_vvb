@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, type UIState } from '../state';
 import { MissBadge, WonDialog, WonDocsCard, useFix } from './WonDocs';
+import { QtForm } from './QtCard';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { DEAL_STAGE, QUOTE_STAGE, emptySales, newDeal, type Deal, type DealDoc, type SalesState } from '../lib/sales';
@@ -117,6 +118,23 @@ describe('where the buttons go', () => {
     press(e, 'quote', (x) => got.push(x))!();
     press(e, 'plan')!();
     expect([got, at.set]).toEqual([[], [{ deal: 'h', wonDlg: null }, { deal: 'h', dpPlan: 'edit', wonDlg: null }]]);
+  });
+});
+
+describe('the quotation\'s own form, where the amount is given', () => {
+  const form = (p: Partial<DealDoc>) => {
+    const e = engine((s) => (s.docs['a/q1'] = quote('a', p)));
+    return words(html(e, (d) => <QtForm d={d} doc={e.sales.docs['a/q1']} n={1} onDone={() => {}} />));
+  };
+  it('without an amount: it says first that the amount given becomes the Forecast', () => {
+    const w = form({ amount: null, detected: null, target: 'none', basis: 'manual' });
+    expect(w).toContain('ใส่ยอดแล้วบันทึก ยอดนี้จะเป็น Forecast ของงาน');
+    expect(w).not.toContain('ยอดนี้เป็นยอดที่พิมพ์');
+  });
+  it('with one: which of the document\'s figures it is, as before', () => {
+    const w = form({});
+    expect(w).toContain('ยอดนี้เป็นรวม VAT | กด “อ่านค่าจากไฟล์อีกครั้ง”');
+    expect(w).not.toContain('จะเป็น Forecast');
   });
 });
 

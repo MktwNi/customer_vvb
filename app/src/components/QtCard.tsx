@@ -325,6 +325,8 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
         </span>
         <SelField className="qt-lab" text="ประเภทเอกสาร" value={kind} onChange={(x) => setKind(x as DocKind)} options={(Object.keys(KIND_TH) as DocKind[]).map((k) => ({ v: k, label: KIND_TH[k] }))} />
       </div>
+      {/* (engine.updateDoc: attached without an amount, it becomes the Forecast once it has one) */}
+      {doc.amount == null && kind === 'quotation' && <p className="qt-form-n">ใส่ยอดแล้วบันทึก ยอดนี้จะเป็น Forecast ของงาน</p>}
       {reading && <span className="qt-form-n" role="status">{reading}</span>}
       {opts.length > 0 ? (
         <div className="qt-basis" role="radiogroup" aria-label="ใช้ยอดไหน">
@@ -339,7 +341,7 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
         </div>
       ) : (
         <p className="qt-form-n">
-          ยอดนี้เป็น{BASIS_WORD[doc.basis]} | กด “อ่านค่าจากไฟล์อีกครั้ง” เพื่อเลือกยอดรวม VAT ก่อน VAT หรือหลังหัก ณ ที่จ่าย
+          {doc.amount != null && <>ยอดนี้เป็น{BASIS_WORD[doc.basis]} | </>}กด “อ่านค่าจากไฟล์อีกครั้ง” เพื่อเลือกยอดรวม VAT ก่อน VAT หรือหลังหัก ณ ที่จ่าย
         </p>
       )}
       {err && <span className="t-bad qt-form-n" role="alert">{err}</span>}
