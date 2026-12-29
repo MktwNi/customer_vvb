@@ -129,6 +129,7 @@ export const cycleLogIdOf = (from: string, year: string, side: 'old' | 'next') =
  *  that is no longer there. */
 export const isCycleJob = (d: { id: string; year: string; from?: string }) => !!d.from && d.id === cycleIdOf(d.from, d.year);
 /** Why a new cycle's job cannot change its year (engine updateDeal and jointYearBlock, DealPanel), and how to take back one
- *  started in the wrong year; '' for any other job. */
+ *  started in the wrong year ('' for any other job): of a joint quotation the rows made with it go, never one of that year
+ *  that was there before and was taken along (lib/joint.ts jointCycle). */
 export const cycleStuck = (s: SalesState, d: Deal) =>
-  isCycleJob(d) ? `งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบ${jointRole(s, d) === 'plain' ? 'ลบงานนี้' : 'ยกเลิกใบเสนอราคาร่วมนี้และลบแถวของแต่ละบริษัท'} แล้วเปิดรอบใหม่ในปีที่ถูกต้อง` : '';
+  isCycleJob(d) ? `งานรอบใหม่ย้ายปีไม่ได้ | ถ้าเปิดผิดปี ให้ผู้ดูแลระบบ${jointRole(s, d) === 'plain' ? 'ลบงานนี้' : 'ยกเลิกใบเสนอราคาร่วมนี้ และลบเฉพาะแถวที่สร้างพร้อมใบนี้'} แล้วเปิดรอบใหม่ในปีที่ถูกต้อง` : '';

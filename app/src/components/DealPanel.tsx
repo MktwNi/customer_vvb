@@ -34,7 +34,7 @@ import { HOWS, asShown, fixOpen, formAt, formOf, isListed, recvWord } from '../l
 // joint quotations (package quotes, item 7): the header's own panel, a member's line and stages
 import { jointHeadOf, jointOf, jointRole } from '../lib/sales';
 import { CYCLE_LABEL, cycleStuck, keptLine, recontactOf } from '../lib/recontact';
-import { againDay, isJointNote, jointNo, strayDocs } from '../lib/joint';
+import { againDay, jointNo, strayDocs, wroteNote } from '../lib/joint';
 import { JointPanel, MemberBanner, MemberStage, MemberStrip } from './JointQt';
 import { KeptDate } from './KeptDate';
 // สัดส่วนรายได้ (package dash, items 8 and 9b)
@@ -603,7 +603,7 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
   const reached = reachedOf(views.map((v) => ({ state: beadOf(v) })));
   const cv = closingView(S, d, today, ro, t);
   const asking = ui.slPrompt === d.id && cv.ready && d.jobStatus === 'open';
-  const jm = jointRole(S, d) === 'member';
+  const jm = jointRole(S, d) === 'member' ? jointOf(S, d) : null;
   const canPlan = money && e.canDeal('edit.pay', d);
   let futDone = false;
   return (
@@ -688,7 +688,7 @@ export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             );
           } else {
             // a note a document or "รับเงินแล้ว" wrote, or the joint quotation's on its company: not repeated
-            const showNote = !!s.n && !docs.some((z) => z.auto?.n === s.n) && !(pl && isPaidNote(s.n)) && !(jm && v.kind === 'quote' && isJointNote(s.n));
+            const showNote = !!s.n && !docs.some((z) => z.auto?.n === s.n) && !(pl && isPaidNote(s.n)) && !(jm && v.kind === 'quote' && wroteNote(S, jm, s.n));
             body = (
               <>
                 {v.kind === 'close' && (st === 'yes' || st === 'no' || st === 'wait') ? (

@@ -29,7 +29,7 @@ export function CloseJob({ d, onClose }: Props) {
   const waits = custStatus(S, d, today) === 'wait';
   return (
     <Modal title="ปิดงานตอนนี้?" onClose={onClose} focus="dialog">
-      {/* a form, so Enter confirms (display: contents keeps the dialog's layout) */}
+      {/* a form, so Enter in its date or on its switch confirms (display: contents keeps the dialog's layout) */}
       <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (!again.err) acts.closeNow(d.id, again.day); }}>
         <p><Phrases>{closeSays(S, d, today, jobName(d))}</Phrases></p>
         {won ? (

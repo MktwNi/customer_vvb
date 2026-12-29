@@ -1,7 +1,8 @@
 /**
  * Where a line of Thai text may end. A browser finds the words of Thai with a dictionary, which cuts some of them in the
  * middle: "ของบริษัทฯ" as ขอ|งบ|ริ|ษัทฯ, "รายละเอียด" as ราย|ละเอียด. Here a word with ฯ is found as if the ฯ were not
- * there, and the words of the sales notes that the dictionary cuts stay whole. components/Th.tsx draws them.
+ * there, and the words of the sales notes and of company names that the dictionary cuts stay whole. components/Th.tsx draws
+ * them.
  */
 const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('th', { granularity: 'word' }) : null;
 /** (letters and their marks: ฿ and the Thai digits are not words) */
@@ -9,10 +10,16 @@ const THAI = /[\u0E01-\u0E3A\u0E40-\u0E4E]/;
 const WHOLE = new Set(
   ('รายละเอียด สิ้นเดือน ใบสั่งซื้อ ใบเสนอราคา ใบแจ้งหนี้ ใบเสร็จ ใบกำกับภาษี ต้องเตรียม ชำระเงิน เซ็นสัญญา ฟุตพริ้นท์ ที่ปรึกษา เจ้าหน้าที่ ' +
     'ผู้จัดการ งบประมาณ เพิ่มเติม เปรียบเทียบ วันที่ เลขที่ ทวนสอบ ตรวจสอบ วางบิล นัดหมาย ข้อเสนอ ประสานงาน สิ่งแวดล้อม ' +
-    'ผู้ดูแลหลัก ผู้ดูแลรอง ผู้รับผิดชอบ มอบหมาย').split(' '),
+    'ผู้ดูแลหลัก ผู้ดูแลรอง ผู้รับผิดชอบ มอบหมาย ' +
+    // of company names: those it cuts that the register has most often
+    'สำนักงานใหญ่ คอมพานี ไทยแลนด์ อินเตอร์เนชั่นแนล เอ็นจิเนียริ่ง เอ็นจิเนียริง แมนูแฟคเจอริ่ง คอนสตรัคชั่น โฮลดิ้ง โฮลดิ้งส์ เทรดดิ้ง ' +
+    'อินเตอร์เทรด อินเตอร์กรุ๊ป เอ็นเตอร์ไพรส์ เอ็นเตอร์ไพร์ส ดีเวลลอปเม้นท์ มาร์เก็ตติ้ง โลจิสติกส์ เซอร์วิสเซส โซลูชั่นส์ ซิสเต็มส์ อินโนเวชั่น ' +
+    'อินดัสทรี อินดัสทรีส์ อินดัสตรี อินดัสตรี้ อินดัสตรีส์ อินดัสเตรียล อินดัสเทรียล โปรดักส์ โปรดักท์ บรรจุภัณฑ์ แพคเกจจิ้ง แพ็คเกจจิ้ง พริ้นติ้ง เพลทติ้ง ' +
+    'พรีซิชั่น แมชชีนเนอรี่ แมททีเรียล เมทัล อลูมิเนียม รับเบอร์ เคมีคอล เท็กซ์ไทล์ การ์เม้นท์ จิวเวลรี่ พาราวู้ด สตาร์ช ฟูดส์ อะโกร มารีน ออยล์ ทูลส์ พาร์ท ' +
+    'เพาเวอร์ พาวเวอร์ เอ็นเนอร์ยี่ โซลาร์ โซล่า วอเตอร์ ออโต้ ออโตโมบิล ออโตโมทีฟ โตโยต้า สมาร์ท สตาร์ แกรนด์ เบสท์ ยูเนี่ยน ดับบลิว อิมปอร์ต เอ็กซ์ปอร์ต').split(' '),
 );
 /** the most pieces the dictionary cuts one of them into */
-const MOST = 4;
+const MOST = 5;
 const OPENS = /^[([{“‘"']+$/, NO_WORD = /^[^\p{L}\p{N}\s]+$/u;
 /** (a word written as its first letters, "ธ.ค.", "(พ.ร.บ.": so far, and the next of them) */
 const DOTTED = /^[([{“‘"']*(?:[ก-ฮ]{1,2}\.)+$/, LETTERS = /^[ก-ฮ]{1,2}$/;

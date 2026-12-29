@@ -21,13 +21,17 @@ describe('the words of a Thai text', () => {
     expect(cut('ผู้ดูแลรอง มาลี')).toBe('ผู้ดูแลรอง/ /มาลี');
     expect(cut('ยังไม่มอบหมายผู้รับผิดชอบ')).toBe('ยัง/ไม่/มอบหมาย/ผู้รับผิดชอบ');
   });
+  it('keeps the words of company names whole that the dictionary cuts (คอม|พา|นี, โฮ|ลดิ้ง, แมนู|แฟค|เจ|อริ่|ง)', () => {
+    expect(cut('ตัวอย่าง คอมพานี (สำนักงานใหญ่)')).toBe('ตัวอย่าง/ /คอมพานี/ /(สำนักงานใหญ่)');
+    for (const w of 'โฮลดิ้ง โฮลดิ้งส์ เอ็นจิเนียริ่ง อินเตอร์เนชั่นแนล เทรดดิ้ง แมนูแฟคเจอริ่ง อินดัสเตรียล คอนสตรัคชั่น โลจิสติกส์ เซอร์วิสเซส บรรจุภัณฑ์'.split(' ')) expect(cut(`ตัวอย่าง ${w} (ไทยแลนด์)`)).toBe(`ตัวอย่าง/ /${w}/ /(ไทยแลนด์)`);
+  });
   it('keeps a bracket, a comma and a full stop with the word they belong to', () => {
     expect(cut('คุยแล้ว (ฝ่ายผลิต), โทรใหม่')).toBe('คุย/แล้ว/ /(ฝ่าย/ผลิต),/ /โทร/ใหม่');
     expect(cut('ลูกค้ารอผล...')).toBe('ลูกค้า/รอ/ผล...');
   });
   it('never begins a line with letters that are not said (the dictionary: เม้น|ท์, สติ|กส์)', () => {
     expect(cut('แมเนจเม้นท์')).toBe('แมเนจ/เม้นท์');
-    expect(cut('โลจิสติกส์')).toBe('โล/จิ/สติกส์');
+    expect(cut('บอลลิสติกส์')).toBe('บอล/ลิ/สติกส์');
     expect(cut('พระสงฆ์')).toBe('พระ/สงฆ์'); // (said: a word of its own)
   });
   it('leaves a run of Latin letters and digits in one piece', () => {
