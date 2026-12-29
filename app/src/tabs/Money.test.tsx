@@ -78,7 +78,7 @@ function page(s: SalesState, ui: Partial<UIState> = {}, phone: boolean | number 
   Object.assign(at, { ui: { mnTab: 'cash', slYear: YEAR, ...ui }, wide: typeof phone === 'number' ? phone : phone ? 390 : 1440, sets: [], lists: {} });
   return renderToStaticMarkup(<AppProvider engine={app(s, caps)}><Money /></AppProvider>).replace(/<!-- -->/g, '');
 }
-/** What stands beside the page's title: the years ภาพรวม offers as buttons, '' without; the one button of Cashflow's. */
+/** What stands beside the page's title: years as buttons in a row, '' without; the one button that opens the list of them. */
 const years = (h: string) => [...(/<div[^>]*aria-label="ปี"[\s\S]*?<\/div>/.exec(h)?.[0] || '').matchAll(/>ปี (\d{4})</g)].map((m) => m[1]).join(' ');
 const yearPill = (h: string) => {
   const b = /<button[^>]*class="sel-btn head[^>]*>[\s\S]*?<\/button>/.exec(h.slice(0, h.indexOf('role="tablist"') < 0 ? undefined : h.indexOf('role="tablist"')))?.[0] || '';
@@ -102,8 +102,8 @@ describe('the year of the page', () => {
   it('no list to open while there is only this year', () => {
     expect(yearPill(page(tracker({ a: due('2026-12-20') })))).toBe('');
   });
-  it('ภาพรวม keeps the years of its jobs', () => {
-    expect(years(page(tracker({ a: HALF, b: { p: { year: '2568', forecast: 1000 } } }), { mnTab: 'sum' }))).toBe('2569 2568');
+  it('ภาพรวม has the same button, and the same year', () => {
+    expect(yearPill(page(tracker({ a: HALF }), { mnTab: 'sum', slYear: '2570' }))).toBe('ปี 2570 (พ.ศ.) | listbox | ปี 2570');
   });
 });
 
@@ -152,9 +152,10 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
     expect(job(h)).toBe('ลูกค้า Company A หมวด Partner ผู้รับผิดชอบ ทดสอบ งวด 1/4 50,000 8 ธ.ค. 2569 รับแล้ว งวด 2/4 50,000 25 ธ.ค. 2569 เลยกำหนด 4 วัน งวด 3/4 40,000 29 ม.ค. 2570 อีก 31 วัน งวด 4/4 10,000 ยังไม่กำหนดวันรับ กำหนดวันครบกำหนด ยอดทั้งหมด 150,000 รับแล้ว 50,000 ค้างรับทั้งงาน 100,000 เปิดงาน');
     expect(panel(h)).toMatch(/class="owp-p"[^>]*><i style="width:33.333%"/);
   });
-  it('a name with a word its column would cut in two has a line of its own, a long one in smaller letters too', () => {
+  it('a name too long for its column shares its line with the number alone, a longer one in smaller letters too', () => {
     const cls = (client: string) => /<dl class="([^"]*)"/.exec(panel(page(tracker({ a: due('2026-12-20', 1000, { client }) }))))![1];
-    expect(['บริษัท ตัวอย่าง เอ จำกัด', 'ตัวอย่าง เอ็นไวรอนเมนทัล', 'มหาวิทยาลัยตัวอย่าง วิทยาเขตตัวอย่าง'].map(cls)).toEqual(['owp-w', 'owp-w own', 'owp-w own long']);
+    // (as one sees it: the vowels and marks over and under a letter take no room of their own)
+    expect(['บริษัท ตัวอย่าง เอ จำกัด', 'ร้านเบเกอรี่เฮ้าส์', 'ตัวอย่าง เอ็นไวรอนเมนทัล', 'มหาวิทยาลัยตัวอย่าง วิทยาเขตตัวอย่าง'].map(cls)).toEqual(['owp-w', 'owp-w', 'owp-w own', 'owp-w own long']);
   });
   it('one that owes all of it here says no more than that; money that came in without a day says so', () => {
     expect(job(page(tracker({ a: SOON })))).toContain('ยอดทั้งหมด 100,000 รับแล้ว 50,000 ค้างรับ 50,000 เปิดงาน');
@@ -167,13 +168,17 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
     expect(act({ p: { forecast: 80000 } })).toEqual(['ตั้งแผนชำระ', 'เปิดงาน']);
     expect(act(SOON, READS)).toEqual(['เปิดงาน']);
   });
-  it('the quotation: its number, of its file or typed, and the file to open for whoever may', () => {
+  // (owner, 29 Dec 2569, of the number: "สลับอันนี้ไปไว้ด้านซ้ายได้มั้ยครับ เอาชื่อองค์กรไว้ข้างหลัง")
+  it('the quotation: its number first and the customer after it, of its file or typed, and the file to open for whoever may', () => {
     const s = tracker({ a: SOON });
     s.steps['a/QUOTATION'] = { d: '2026-11-01', n: 'QT2026000001 ส่งแล้ว' };
-    expect(job(page(s))).toContain('Company A ใบเสนอราคา QT2026000001 หมวด Partner');
+    expect(job(page(s))).toMatch(/^ใบเสนอราคา QT2026000001 ลูกค้า Company A หมวด Partner ผู้รับผิดชอบ ทดสอบ งวด/);
+    expect(panel(page(s))).toContain('<dl class="owp-w qt">');
+    expect(job(page(s, {}, true))).toBe('');
+    expect(job(page(s, { slOwedJob: 'a' }, true))).toMatch(/^QT2026000001 \| หมวด Partner \| ผู้รับผิดชอบ ทดสอบ งวด/);
     expect(buttons(panel(page(s)))).not.toContain('เปิดไฟล์ใบเสนอราคา');
     s.docs['a/q1'] = { id: 'q1', deal: 'a', kind: 'quotation', name: 'q.pdf', mime: 'application/pdf', size: 1, fileId: '', docNo: 'QT2026000002', docDate: '2026-11-02', amount: 100000, target: 'forecast', detected: 100000, basis: 'total', stage: 'QUOTATION', at: AT, by: 'x' } as unknown as DealDoc;
-    expect(job(page(s))).toContain('ใบเสนอราคา QT2026000002');
+    expect(job(page(s))).toMatch(/^ใบเสนอราคา QT2026000002 ลูกค้า Company A /);
     expect(buttons(panel(page(s, {}, false, READS))).slice(-2)).toEqual(['เปิดไฟล์ใบเสนอราคา', 'เปิดงาน']);
     expect(buttons(panel(page(s, {}, false, READS.filter((k) => k !== 'docs.open'))))).not.toContain('เปิดไฟล์ใบเสนอราคา');
   });
@@ -359,7 +364,7 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
   const s = () => tracker({ a: HALF, b: due('2026-12-20', 9000) });
   /** What a card of the page says over its content: its title and the small print. */
   const top = (h: string, id: string) => words(new RegExp(`<h3 class="cf-t" id="${id}">[\\s\\S]*?<span class="cf-s">[\\s\\S]*?</span>`).exec(h)![0]);
-  const bands = (h: string) => [...h.matchAll(/<tr class="cf-band">[\s\S]*?<\/tr>/g)].map((m) => words(m[0]));
+  const bands = (h: string) => [...h.matchAll(/<tr class="cg-h">[\s\S]*?<\/tr>/g)].map((m) => words(m[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '')));
 
   it('the page says which is which under its name', () => {
     const said = (h: string) => words(/<h1 id="page-title">[\s\S]*?<\/p>/.exec(h)![0]);
@@ -396,7 +401,7 @@ describe('money that has come in, and money that is only planned (owner, 29 Dec 
 describe('what waits for accounting in other months', () => {
   it('no month of it is cut at the end of a line, and no line of it starts with a bar', () => {
     const got = (day: string): Job => ({ p: { forecast: 1000 }, pays: { PAY1: { amt: 1000, due: day, rcv: day } } });
-    const right = (slYear: string) => /<span class="mc-prog-r">[\s\S]*?(?=<span class="mc-prog-n">)/.exec(page(tracker({ a: got('2026-11-08'), b: got('2026-12-08'), c: got('2026-12-09'), d: got('2026-10-08') }), { slYear, slChkM: slYear === '2570' ? 0 : 11 }))![0];
+    const right = (slYear: string) => /<span class="mc-prog-r">[\s\S]*?(?=<\/div>)/.exec(page(tracker({ a: got('2026-11-08'), b: got('2026-12-08'), c: got('2026-12-09'), d: got('2026-10-08') }), { slYear, slChkM: slYear === '2570' ? 0 : 11 }))![0];
     const whole = (h: string) => [...h.matchAll(/<span class="mc-nw">([^<]*)<\/span>/g)].map((m) => m[1]);
     expect(whole(right('2570'))).toEqual(['รอตรวจในเดือนอื่น 4 รายการ |', 'ต.ค. 2569 1 |', 'พ.ย. 2569 1 |', 'ธ.ค. 2569 2']);
     expect(whole(right('2569'))).toEqual(['รอตรวจในเดือนอื่น 2 รายการ |', 'ต.ค. 1 |', 'พ.ย. 1']);
@@ -406,7 +411,7 @@ describe('what waits for accounting in other months', () => {
 
 describe('the lists under the chart', () => {
   it('a tablet has the lines of a phone: at its width one table cuts its names and the other one is pushed out of the page', () => {
-    const form = (h: string) => [/<table class="cf-list mc-list/.test(h) ? 'table' : /class="cf-card mc-card[^"]* mc-ph"/.test(h) ? 'lines' : '', /<table class="cf-list mc-yt/.test(h) ? 'table' : /class="mc-yl"/.test(h) ? 'lines' : ''].join(' ');
+    const form = (h: string) => [/<table class="cg[ "]/.test(h) ? 'table' : /class="cg cg-ph"/.test(h) ? 'lines' : '', /<table class="cf-list mc-yt/.test(h) ? 'table' : /class="mc-yl"/.test(h) ? 'lines' : ''].join(' ');
     const s = tracker({ a: SOON });
     s.exp = { 'a/e1': { c: 'ค่าเดินทาง', amt: 900, d: '2026-12-10', paid: '2026-12-11', at: AT, by: 'ทดสอบ' } };
     for (const slChkSide of ['in', 'out'] as const) {

@@ -13,7 +13,7 @@ import { GccEngine } from '../lib/engine';
 import { PREF } from '../lib/storage';
 import { addDays, todayISO } from '../lib/format';
 import { checkRecOf, checksOf, evData, giveKey, ordersCsv, seenKey, toEvVal, type EvVal, type RunRec } from '../lib/evStore';
-import { PAY_TH, type Order } from '../lib/event';
+import { PAY_TH, RUN_PLAN, type Order } from '../lib/event';
 import { checkCsv, runPeople } from '../lib/evCheckin';
 import type { CapId } from '../lib/caps';
 import type { EvPage, EvTab } from '../lib/systems';
@@ -138,10 +138,12 @@ describe('a run, step by step to its day', () => {
     expect(html).toContain('ทำแล้ว 4 จาก 6 ขั้น');
     expect(html).toMatch(/<li class="now" aria-current="step">.*?ซ้อมเช็กอินด้วยมือถือ/);
   });
-  it('Checklist: the day of the plan and its date, the bar between them left out where a phone sets them on two lines', () => {
+  it('Checklist: the day of the plan, its date and what is left of it on one line, no bar left hanging where it has to break', () => {
     const { e, r } = team();
     const html = runPage(e, r.id, 'task');
-    expect(html).toMatch(/<td>T-60<i class="ev-bar"> \| <\/i>\d{1,2}\s[^<]+<small/);
+    expect(html).toMatch(/<td><span class="bits ev-due"><span>T-1<\/span><span><i aria-hidden="true">\|<\/i>\d{1,2}\s[^<]+<\/span><span><i aria-hidden="true">\|<\/i><small>อีก \d+ วัน<\/small><\/span><\/span><\/td>/);
+    // (the separator once had the class of the charts' rows: each stood on a line of its own, and a phone hid the charts)
+    expect(html).not.toContain('ev-bar');
     // the run's status after its place and day: its own mark, no bar before it
     expect(html).toMatch(/อีก \d+ วัน <span class="st /);
   });
@@ -191,6 +193,36 @@ describe('a run, step by step to its day', () => {
     expect(html).toMatch(/type="checkbox" aria-label="1.1 [^"]*" checked=""/);
     expect(html).not.toMatch(/type="checkbox" aria-label="1.2 [^"]*" checked=""/);
     expect(runPage(e, r.id, 'task', false)).not.toContain('type="checkbox"');
+  });
+  it('Checklist: one sheet, every phase a part of it, no card of its own, named by its heading, which counts what is done; its columns named for a reader', () => {
+    const { e, r } = team();
+    e.setRunStep(r.id, '1.1', 1);
+    const html = runPage(e, r.id, 'task'), words = (h: string) => h.replace(/<wbr\/>/g, '').replace(/<[^>]+>/g, ' ').replace(/[\s\u00a0]+/g, ' ').trim();
+    expect(html.match(/<div class="card ev-sheet">/g)).toHaveLength(1);
+    const sheet = html.slice(html.indexOf('<div class="card ev-sheet">'));
+    const parts = sheet.split('<section class="ev-part"').slice(1).map((x) => x.split('</section>')[0]);
+    expect(parts).toHaveLength(RUN_PLAN.length);
+    for (const x of parts) expect(x).not.toMatch(/class="(?:[^"]* )?card[ "]/);
+    parts.forEach((x, i) => {
+      const id = /<h3 class="ev-grp" id="([^"]+)">/.exec(x)![1], n = RUN_PLAN[i].steps.length;
+      expect(words(/<h3[\s\S]*?<\/h3>/.exec(x)![0])).toBe(`${i + 1}. ${RUN_PLAN[i].name} เสร็จ ${i ? 0 : 1} จาก ${n}`);
+      expect(x.split('>')[0]).toContain(`aria-labelledby="${id}"`);
+      expect(/<table[^>]*>/.exec(x)![0]).toContain(`aria-labelledby="${id}"`);
+      expect([...x.matchAll(/<th scope="col"><span class="sr-only">([^<]*)<\/span><\/th>/g)].map((m) => m[1])).toEqual(['งาน', 'ครบกำหนด', 'ผู้รับผิดชอบ', 'สถานะ']);
+      expect(x.match(/<tr>/g)).toHaveLength(n + 1);
+    });
+    // the eye reads the columns' names once, at the top of the sheet
+    expect(html.match(/<div class="ev-names" aria-hidden="true">/g)).toHaveLength(1);
+    expect(sheet.indexOf('class="ev-names"')).toBeLessThan(sheet.indexOf('<section class="ev-part"'));
+  });
+  it('Checklist: few words a task: how late it is is said once, by its state; one still to come says the days left beside its day', () => {
+    const { e, r } = team(addDays(TODAY, 30)); // T-60 was thirty days ago, T-1 is in twenty nine
+    e.setRunStep(r.id, '1.1', 1);
+    const html = runPage(e, r.id, 'task');
+    const row = (w: string) => html.split('<tr>').find((x) => x.includes(`<span class="ev-wbs">${w}</span>`))!.replace(/<span class="th-w">([^<]*)<\/span>/g, '$1').replace(/<i aria-hidden="true">\|<\/i>/g, ' | ').replace(/<wbr\/>/g, '').replace(/<\/td><td>/g, ' ; ').replace(/<[^>]+>/g, '').replace(/[\s\u00a0]+/g, ' ').trim();
+    expect(row('1.1')).toMatch(/ ; T-60 \| \d+ \S+ ; ฝ่ายจัดงาน ; เสร็จ$/);
+    expect(row('1.4')).toMatch(/ ; T-46 \| \d+ \S+ ; ฝ่ายจัดงาน ; เลย 16 วัน$/);
+    expect(row('3.2')).toMatch(/ ; T-1 \| \d+ \S+ \| อีก 29 วัน ; บัญชี ; ยังไม่เริ่ม$/);
   });
   it('การเข้าเรียน: from the check-ins, ขาด for a session gone by; the certificate line once the run is over', () => {
     const { e, r } = team(addDays(TODAY, -3)); // days 1 and 2 were three and two days ago

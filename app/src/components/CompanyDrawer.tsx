@@ -238,7 +238,7 @@ export function CompanyDrawer() {
         {/* a white head: what it is, the name, then one line (the sales status lives in the Sales Tracker card) */}
         <div className="dr-head">
           <div className="dr-meta">
-            <span>{[c.code, D.type[c.type], 'กลุ่ม ' + (c.tgt + 1), srcWords(c.src).join(' | ')].filter(Boolean).join(' | ')}</span>
+            <SubBits w={[c.code, D.type[c.type], 'กลุ่ม ' + (c.tgt + 1), ...srcWords(c.src)]} />
             <span style={{ display: 'flex', gap: 8, flex: 'none' }}>
               {!ro && <button onClick={() => (watched ? watchIds.forEach((id) => e.toggleWatch(id)) : e.toggleWatch(c.id))} aria-pressed={watched} className="btn sm">{watched ? 'ติดตามอยู่' : 'ติดตาม'}</button>}
               <button onClick={close} aria-label="ปิด" className="dlg-x"><Icon name="close" size={18} /></button>

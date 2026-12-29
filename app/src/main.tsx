@@ -40,6 +40,8 @@ import './owed.css';
 import './expense.css';
 // job expenses in the money views: Cashflow's money out, the out side of the month check, สรุปผู้บริหาร's row
 import './expense-money.css';
+// the lines of Cashflow's month check in cards, one a group (components/CashGroups)
+import './cash-groups.css';
 // many search results at once: the boxes, เลือกทั้งหมด and the bar over the list (components/BulkBar)
 import './bulk.css';
 // นำเข้างานจากไฟล์ (components/ImportJobs.tsx)
@@ -51,6 +53,8 @@ import './consult.css';
 // คอร์สอบรม & Event (tabs/Event.tsx)
 import './event.css';
 import './systems.css';
+// ภาพรวม of การเงินรวม (tabs/Money): its cards, the kinds by quarter, what to chase
+import './money.css';
 // the greeting after signing in and the profile picture that moves (components/Welcome, PocketAva, PhotoDialog)
 import './welcome.css';
 import { SYSTEMS_ON, UAT } from './lib/uat';

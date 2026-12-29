@@ -136,13 +136,14 @@ describe('a job\'s expenses and money', () => {
   });
   it('Cashflow\'s month: an installment still owed names the main one and how many more', () => {
     const h = words(show((e) => <CashView S={e.sales} today="2026-12-28" year={YEAR} />));
-    expect(h).toMatch(/ครบกำหนด 30 ธ\.ค\. ผู้รับผิดชอบ สมชาย \+1/);
+    expect(h).toMatch(/30 ธ\.ค\. สมชาย \+1 /);
   });
-  it('and an expense paid out in it too', () => {
+  it('an expense paid out in it says who looks after its job when its name is pointed at', () => {
     const set = (e: GccEngine) => {
       e.sales.exp = { 'j/x1': { c: 'ค่าแล็บ', amt: 500, d: '2026-12-05', paid: '2026-12-05', by: 'ทดสอบ', at: WHEN } };
     };
-    expect(words(show((e) => <CashView S={e.sales} today="2026-12-28" year={YEAR} />, { slChkSide: 'out' }, { set }))).toContain('Partner | สมชาย +1');
+    const h = show((e) => <CashView S={e.sales} today="2026-12-28" year={YEAR} />, { slChkSide: 'out' }, { set }).replaceAll('\u00a0', ' ');
+    expect(/<button type="button" class="cg-b[^>]*title="([^"]*)"/.exec(h)![1]).toMatch(/หมวด Partner \| ผู้ดูแลหลัก สมชาย \| ผู้ดูแลรอง \S+ \| เปิดรายละเอียด$/);
   });
 });
 

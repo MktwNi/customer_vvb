@@ -84,13 +84,15 @@
 /* the job */
 .owp-d{--ring:#fff;display:flex;flex-direction:column;min-width:0;padding:20px 24px 22px;border-radius:26px;background:radial-gradient(90% 120% at 100% 0,rgb(255 255 255/.06),transparent 62%),linear-gradient(150deg,#2C62DA,#1B50C4);color:#fff}
 .owp-d dt{font-size:var(--fs-sec);line-height:1.5}
-.owp-w{display:grid;grid-template-columns:minmax(min-content,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:4px 18px}
+.owp-w{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,118px) minmax(0,92px);gap:6px 24px}
+.owp-w.qt{grid-template-columns:fit-content(210px) minmax(0,1fr) minmax(0,118px) minmax(0,92px)}
 .owp-w dd{font-weight:500;line-height:1.5;overflow-wrap:anywhere}
-.owp-w>:first-child>dd:first-of-type{font-size:var(--fs-title);line-height:1.35;overflow-wrap:break-word}
+.owp-w .big>dd:first-of-type{font-size:var(--fs-title);line-height:1.35}
+.owp-w .co>dd:first-of-type{overflow-wrap:break-word}
+.owp-w.long .co>dd:first-of-type{padding:3px 0;font-size:var(--fs-section);line-height:1.45}
 .owp-w dd.owp-f{font-weight:400}
-.owp-w.own{display:flex;flex-wrap:wrap;gap:4px 40px}
-.owp-w.own>:first-child{flex:1 0 100%;min-width:0}
-.owp-w.long>:first-child>dd:first-of-type{font-size:var(--fs-section);line-height:1.45}
+.owp-w.own{grid-template-columns:fit-content(210px) minmax(0,1fr)}
+.owp-w.own:not(.qt) .co{grid-column:1/-1}
 .owp-f{margin:0;font-size:var(--fs-sec);line-height:1.55}
 .owp .owp-f .bits>span>i{color:rgb(255 255 255/.6)}
 .owp-i{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(142px,(100% - 36px)/4),1fr));gap:12px;margin:12px 0 0!important}
@@ -112,10 +114,10 @@
 .owp-go{flex:none;height:44px;padding:0 28px;border-radius:var(--r-pill);background:#fff;color:var(--link);font-size:var(--fs-body);font-weight:500;transition:background-color .12s}
 @media (hover:hover){.owp :is(.act button,.owp-file):hover{background:rgb(255 255 255/.16)}.owp-go:hover{background:var(--tint-2)}}
 
-/* less room: the job's name on a line of its own */
+/* less room: what is not the number or the name on a line under them */
 @container owp (max-width:1139.98px){
-  .owp-w{display:flex;flex-wrap:wrap;gap:4px 40px}
-  .owp-w>:first-child{flex:1 0 100%;min-width:0}
+  .owp-w,.owp-w.qt{grid-template-columns:fit-content(210px) minmax(0,1fr)}
+  .owp-w:not(.qt) .co{grid-column:1/-1}
 }
 
 /* nothing of what was picked */

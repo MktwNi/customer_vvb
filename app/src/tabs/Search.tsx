@@ -1,5 +1,6 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { scrollTop, useApp, useEngineVersion, useNarrow } from '../state';
+import { SubBits } from '../components/Bits';
 import { CONFIG, CST, FEEDS, GDESC, SRCC, STG, stageOf } from '../lib/constants';
 import { fmtN, isoTh, ymTh } from '../lib/format';
 import { CLEAR_FILTERS, MULTI, filterAll, joinVals, splitVals, type Filters } from '../lib/search';
@@ -358,7 +359,7 @@ export function Search() {
           <div style={{ minWidth: 900 }}>
             <div className="sx-head thead" style={{ gridTemplateColumns: coCols }}>
               {headTick}
-              <span>บริษัท</span><span>จังหวัด | อุตสาหกรรม</span><span>แหล่งข้อมูล</span><span>CFO</span><span>GI</span><span>ติดต่อ | สถานะการขาย</span>
+              <span>บริษัท</span><span><SubBits w={['จังหวัด', 'อุตสาหกรรม']} /></span><span>แหล่งข้อมูล</span><span>CFO</span><span>GI</span><span>ติดต่อ | สถานะการขาย</span>
             </div>
             {(sl as Company[]).map((c) => {
               const cv = cfoView(c), rt = rndText(c);

@@ -61,18 +61,12 @@
 
 /* ---- the group that stands apart: the status's mark before its name, what is not counted in words after its counts */
 .sl-sec-name>.st-i{display:inline-block;vertical-align:-3px;margin-right:8px}
-.cst-note{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cst-note{font-size:var(--fs-body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 @container sl-box (max-width:979px){.sl-sec .cst-note{display:none}}
-/* (on a phone the words before the sum say it; what is to be done goes on a line of its own under the name) */
+/* (on a phone the words before the sum say it) */
 .sl-msec .cst-note{display:none}
-.sl-msec-bar.apart{flex-wrap:wrap;gap:0 8px}
-.sl-msec-bar.apart>.sl-s-tx{display:contents}
-.sl-msec .sl-sec-name{flex:0 1 auto;min-width:0}
-.sl-msec-bar.apart::after{content:'';order:1;flex:0 0 100%;height:0}
-.sl-msec-bar.apart :is(.sl-s-od,.sl-s-rd){order:2}
-.sl-msec-bar.apart .sl-s-n+*{margin-left:44px}
 .cst-more{font-size:var(--fs-sec)}
-.cst-more-r>td{height:48px;border-top:1px solid var(--divider)}
+.cst-more-r>td{height:48px;border-top:1px solid var(--line)}
 .sl-mgroup>.cst-more{align-self:center;padding:4px 8px}
 
 /* ---- the mark, pressed to change the status: alone at the end of a row and at the corner of a card, a round place to press;
@@ -84,48 +78,37 @@
 .cst-b.at-head{padding:0 6px;margin-left:-6px;border-radius:8px}
 /* (a finger needs more than the row's mark) */
 @media (pointer:coarse){.cst-b.at-row:not(.ro)::after{content:'';position:absolute;inset:-5px;border-radius:50%}}
-/* on a card a customer's services wrap, every one shown */
-.sl-mc .sl-nm-s>.svts.js{flex:0 1 auto}
 .sl-mc-st{padding-top:0}
 /* at the head of a job's page: what a customer waits for on two lines */
 .dp-strip small.cst-why{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 
 /* ---- the table's last column, two in one under "สถานะ | เอกสาร": the marks under each other, what a won job lacks ("ขาด 2") or
    the check of a joint quotation at its right */
-.sl-table{--w-stage:172px;--w-st:112px}
-@container sl-box (min-width:1070px){.sl-table{--w-stage:190px;--w-last:104px;--w-ac:112px;--w-st:122px}}
+.sl-cols{--w-stage:172px;--w-st:112px}
+@container sl-box (min-width:1070px){.sl-cols{--w-last:104px}}
+@container sl-box (min-width:1200px){.sl-cols{--w-stage:190px;--w-ac:112px;--w-st:122px}}
 /* (the room the status word left goes to who looks after the job, whole there too) */
-@container sl-box (max-width:1069px){.sl-table{--w-resp:84px}}
-@container sl-box (max-width:979px){.sl-table{--w-st:104px}}
+@container sl-box (max-width:1069px){.sl-cols{--w-resp:84px}}
+@container sl-box (max-width:979px){.sl-cols{--w-st:104px}}
 /* (another date in the place of the last contact: what it was and how long ago stand under it, whole) */
-@container sl-box (min-width:821px){.sl-table.dated{--w-stage:172px;--w-last:128px}}
+@container sl-box (min-width:821px){.sl-cols.dated{--w-stage:172px;--w-last:128px}}
 .sl-table .k-st{padding-left:12px}
-.cst-two{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:center}
+.cst-two{display:grid;grid-template-columns:44px minmax(0,1fr);align-items:baseline}
 .cst-two>:first-child{justify-self:center}
 .cst-two>:nth-child(2){justify-self:end}
-/* (1px: smaller letters, on the line of the others) */
-.cst-two>:is(.wd-badge,.jq-ck){margin:1px 0 0;font-size:var(--fs-sec);line-height:21px;white-space:nowrap}
+/* (a mark has no letters to stand on the row's line with: it is set round the middle of a line that has none to see) */
+.cst-b.at-row::before{content:'\200b';width:0;margin-right:-6px;font-size:var(--fs-body);line-height:21px}
+.cst-two>:is(.wd-badge,.jq-ck){margin:0;font-size:var(--fs-sec);white-space:nowrap}
 .cst-two>.wd-badge::before{display:none}
 .jq-ck{color:var(--ink-2)}
-
-/* ---- the first line of every column of a row on one level, whatever stands under it (owner, 29 Dec 2569, of a figure in the
-   middle of its row: "มันตกลงมา"); the mark's middle on that of the words */
-.sl-table .sl-row>*{vertical-align:baseline;padding-top:10px;padding-bottom:0;line-height:21px}
-.sl-table .sl-row>:is(.k-chev,.k-act,.k-st){vertical-align:top;padding-top:6px}
-.sl-table .sl-row>.k-act{padding-top:5px}
-.sl-table .sl-row>.k-resp>*{min-height:0;height:auto;border-block:0;padding-block:0;margin-block:0;line-height:21px;align-items:flex-start}
-.sl-table .sl-mbtn{margin-block:-2px}
-.sl-table .sl-ac2{margin-top:0;line-height:16px}
-/* "ค้าง 36 วัน" in the last contact's place stands on the line as the days of the others do; beside the name, where that
-   column is folded or has the days of another filter, it is red too */
-.sl-table .sl-bdate{gap:0}
-.sl-table .sl-cdate>.st{display:inline;font-size:var(--fs-body);line-height:21px}
+/* "ค้าง 36 วัน" in the last contact's place stands as the days of the others do; beside the name, where that column is folded,
+   it is red too, and there at every width where the column has the days of another filter (index.css .sl-nm-in) */
+.sl-table .sl-cdate>.st{display:inline;font-size:var(--fs-body)}
 .sl-table .sl-cdate>.st::before{display:inline-block;width:9px;height:9px;margin-right:6px}
-.sl-table .sl-sub-last.late{color:var(--bad)}
-.sl-sub-last>i{font-style:normal;color:var(--muted)}
-.sl-table .sl-nm.one>.sl-sub-last.late.on{display:inline}
-/* (there only a day does: "ยังไม่ได้ติดต่อ" left the name two letters) */
-.sl-table .sl-nm.one>.sl-sub-last.nc{display:none}
+.sl-nm-in .sl-sub-last.late{color:var(--bad)}
+.sl-nm-in:has(>span>.sl-sub-last.on){display:flex}
+.sl-nm-in>span:has(>.sl-sub-last.on){display:block}
+@container sl-box (min-width:1070px){.sl-nm-in:has(>span>.on)>span:not(:has(>.on)){display:none}}
 
 /* ---- the picker: the five a person can pick, what Waiting needs under it, what the pick does at its foot */
 .pop.cst-pop{padding:8px;overflow:hidden}

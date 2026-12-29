@@ -209,8 +209,8 @@ textarea.fld.rl-ta{height:auto;min-height:76px;padding:9px 12px;line-height:1.55
 /* the page head keeps its height on every section (only บัญชีผู้ใช้ has a page button) */
 .rl-top .pg-row{min-height:40px}
 /* the Sales Tracker table without ดูยอดเงิน: the money columns fold to nothing (their <col> at 0px) */
-.sl-table.sl-nomoney{--w-fc:0px;--w-ac:0px}
-.sl-table.sl-nomoney :is(.k-fc,.k-ac,.k-m2){padding:0;visibility:hidden;overflow:hidden}
+.sl-nomoney{--w-fc:0px;--w-ac:0px}
+.sl-nomoney :is(.k-fc,.k-ac){padding:0;visibility:hidden;overflow:hidden}
 /* the result notice of a request */
 .rl-res b{font-weight:500;color:var(--ink)}
 /* states of a section that needs the script's update, and small helpers */

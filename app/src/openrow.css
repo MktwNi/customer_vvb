@@ -85,7 +85,7 @@
 .oj-line:has(>:nth-child(7)){--oj-pay:172px;--oj-li:14px auto auto 1fr auto;--oj-day:2/2/auto/-1}
 
 /* ---- the one place under the line: a step's editor, a new contact, a step's contacts */
-.oj-pane{--hv:var(--hv2);background:var(--tint);margin:0 -24px 0 -48px;padding:14px 24px 16px 48px;scroll-margin:calc(var(--sl-head-h,52px) + 56px) 0 24px}
+.oj-pane{--hv:var(--hv2);background:var(--tint);margin:0 -24px 0 -48px;padding:14px 24px 16px 48px;scroll-margin:calc(var(--sl-head-h,44px) + var(--sl-sec-h) + 10px) 0 24px}
 .oj-ph{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;min-height:32px;margin-bottom:8px}
 .oj-ph b{font-size:var(--fs-body);color:var(--ink)}
 .oj-ph>.lnk{margin-left:auto}

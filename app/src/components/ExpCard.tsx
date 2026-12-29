@@ -132,9 +132,11 @@ function Summary({ j, comm, jr }: { j: JobSum; comm: number | null; jr: 'plain' 
   return (
     <div className="xp-sum">
       <p className="xp-line">
-        {j.inc > 0 ? <>เงินเข้า <b>{m0(j.inc)}</b></> : <span className="t-muted">ยังไม่มีเงินเข้า</span>}
-        {' | '}ค่าใช้จ่าย <b className="xp-out">{m0(t.out)}</b>
-        {j.inc > 0 && <> | <span className="xp-nw">คงเหลือ <b>{m0(j.after)}</b>{pctWord(j.afterPct)}</span></>}
+        <Bits>
+          {j.inc > 0 ? <span>เงินเข้า <b>{m0(j.inc)}</b></span> : <span className="t-muted">ยังไม่มีเงินเข้า</span>}
+          <span>ค่าใช้จ่าย <b className="xp-out">{m0(t.out)}</b></span>
+          {j.inc > 0 && <span className="xp-nw">คงเหลือ <b>{m0(j.after)}</b>{pctWord(j.afterPct)}</span>}
+        </Bits>
       </p>
       {B && (
         <span

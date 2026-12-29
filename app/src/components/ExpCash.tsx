@@ -3,28 +3,25 @@ import { useApp } from '../state';
 import type { GccEngine } from '../lib/engine';
 import { daysBetween, dmTh, fmtN, localDay } from '../lib/format';
 import { dealMoney, fmtMoney, jobServices, type SalesState } from '../lib/sales';
-import { JobSvc } from './SvcChips';
+import { svcText } from '../lib/jobs';
 import { MONTHS_TH, dayTh } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
 import {
-  canConfirm, canReclose, canReturn, canTick, canUndo, chipOf, chkMatch, isSelf, isWaiting, mineToFix, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh,
+  canReclose, canTick, chkMatch, isWaiting, mineToFix, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh,
   type ChkRow, type MonthRow,
 } from '../lib/payCheck';
 import { NO_CAT, X_CHK_F, carriedOwed, expNoteOf, netOf, pctWord, rowWhat, type ExpLine, type XChkF, type XRow } from '../lib/expenseMoney';
-import { CoAvatar } from './CoAvatar';
+import { CashGroups, TICK_ALL, cashNote, checkActs, checkState, type CashGroup, type CashRow } from './CashGroups';
 import { DialogActions, Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Select } from './Select';
-import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
-import { Band, ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
-// a joint quotation's money-out line named as its money-in line is: "ใบเสนอราคาร่วม QT-… | 4 บริษัท"
-import { SubLine } from './MonthCheck';
+import { ExcelDialog, TickBox, useOpenMonth } from './MonthCheck';
 import { ProgressLine } from './ProgressLine';
 import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
-import { ownersLine, ownersShort } from '../lib/owners';
+import { ownersLine } from '../lib/owners';
 import { SubBits } from './Bits';
 
 /**
@@ -95,17 +92,6 @@ export async function openOutBill(e: Pick<GccEngine, 'expBill'>, x: Pick<ExpLine
   }
 }
 
-interface Ctl {
-  me: string;
-  checker: boolean;
-  tickOn: (r: XRow) => boolean;
-  toggle: (k: string) => void;
-  check: (rs: XRow[]) => void;
-  undo: (r: XRow) => void;
-  ret: (r: XRow) => void;
-  ack: (r: XRow) => void;
-}
-
 /**
  * The out side of the month card: the month (or the year) of money out with three figures (paid, still to
  * pay, and what is left of the money received), how much accounting has checked, the filter, and the
@@ -113,8 +99,9 @@ interface Ctl {
  * `rows`: the year's out rows through the page's filter; `wide` the filter over every year; `team` every
  * row (closing covers the whole month); `inRows` / `inTeam` the income side's, for the money left and the file.
  */
-export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year, scope, today, phone, side }: {
-  S: SalesState; rows: XRow[]; wide: XRow[]; team: XRow[]; inRows: ChkRow[]; inTeam: ChkRow[]; filter: string; year: string; scope: number | 'y'; today: string; phone: boolean; side: ReactNode;
+export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year, scope, today, phone, ticks, side }: {
+  S: SalesState; rows: XRow[]; wide: XRow[]; team: XRow[]; inRows: ChkRow[]; inTeam: ChkRow[]; filter: string; year: string; scope: number | 'y'; today: string; phone: boolean;
+  /** the box that ticks every line (not on a phone) */ ticks: boolean; side: ReactNode;
 }) {
   const { engine: e, ui, set } = useApp();
   const acts = useSalesActs();
@@ -249,30 +236,22 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
   const pct = sum.amt ? Math.min(100, Math.round((sum.okAmt / sum.amt) * 100)) : 0;
   const elsewhere = ym ? waitingElsewhere(wide, ym) : { n: 0, months: [], years: [], words: '' };
   const outside = fw && ym && !close ? whole.n - whole.ok + whole.orphans - (sum.n - sum.ok + sum.orphans) : 0;
-  const none = inScope.some((r) => r.kind === 'got' && r.state === 'none');
   const roNote = !checker ? 'ฝ่ายบัญชีเป็นผู้ตรวจ | คุณดูสถานะได้อย่างเดียว' : block === 'name' ? 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูลก่อน จึงจะตรวจได้' : '';
   const prog = (
     <div className="mc-prog">
       {sum.n ? (
-        <>
-          <span className="mc-prog-t">บัญชีตรวจเงินออกแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b><i className="mc-bar"> | </i><span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
-          <ProgressLine p={pct / 100} label={`บัญชีตรวจแล้ว ${pct}% ของค่าใช้จ่ายที่จ่ายแล้ว`} />
-        </>
+        <span className="mc-prog-t">บัญชีตรวจเงินออกแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b><i className="mc-bar"> | </i><span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
       ) : (
         <span className="mc-prog-t">{sum.gotN ? 'ค่าใช้จ่ายในช่วงนี้อยู่ก่อนเดือนที่เริ่มตรวจ ไม่ต้องตรวจ' : `ยังไม่มีค่าใช้จ่ายที่จ่ายให้ตรวจ${ym ? 'ในเดือนนี้' : 'ในปีนี้'}`}</span>
       )}
-      <span className="mc-prog-r">
-        {sum.wait + sum.changed > 0 && <span>รอตรวจ {fmtN(sum.wait + sum.changed)} รายการ</span>}
-        {sum.back > 0 && <span>ส่งกลับแก้ไข {fmtN(sum.back)} รายการ</span>}
-        {sum.orphans > 0 && <span>ยกเลิกหลังตรวจ {fmtN(sum.orphans)} รายการ</span>}
-        {elsewhere.n > 0 && <span>รอตรวจในเดือนอื่น {fmtN(elsewhere.n)} รายการ | {elsewhere.words}</span>}
-        {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ | ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
-        {roNote && <span className="mc-ro">{roNote}</span>}
-      </span>
-      <span className="mc-prog-n">
-        บัญชีตรวจเฉพาะค่าใช้จ่ายที่จ่ายแล้ว เทียบกับบัญชีธนาคารและบิล | บิลค้างจ่ายจะเข้ามาให้ตรวจเมื่อมีคนบันทึกว่าจ่ายแล้ว | คนที่บันทึกค่าใช้จ่ายตรวจรายการของตัวเองไม่ได้
-        {none && ` | ค่าใช้จ่ายที่จ่ายก่อน ${ymTh(e.payChkCfg().since.slice(0, 7))} ไม่ต้องตรวจ`}
-      </span>
+      {(elsewhere.n > 0 || outside > 0 || roNote) && (
+        <span className="mc-prog-r">
+          {elsewhere.n > 0 && <span>รอตรวจในเดือนอื่น {fmtN(elsewhere.n)} รายการ | {elsewhere.words}</span>}
+          {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ | ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
+          {roNote && <span className="mc-ro">{roNote}</span>}
+        </span>
+      )}
+      {sum.n > 0 && <ProgressLine p={pct / 100} label={`บัญชีตรวจแล้ว ${pct}% ของค่าใช้จ่ายที่จ่ายแล้ว`} />}
     </div>
   );
 
@@ -281,14 +260,12 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
       <Select variant="tool" prefix="แสดง" label="แสดงรายการ" value={f} shown={`${X_CHK_F.find((x) => x.id === f)!.label} | ${fmtN(counts[f])} รายการ`} search={false} className="mc-ph-sel" options={X_CHK_F.map((x) => ({ v: x.id, label: x.label, n: fmtN(counts[x.id]) }))} onChange={(v) => set({ slXchkF: v as XChkF })} />
     </div>
   ) : (
-    <div className="mc-tools">
-      <div className="seg sl-seg" role="group" aria-label="แสดงรายการเงินออก">
-        {X_CHK_F.map((x) => (
-          <button key={x.id} type="button" aria-pressed={f === x.id} onClick={() => set({ slXchkF: x.id })}>
-            {x.label}<span className="n">{fmtN(counts[x.id])}</span>
-          </button>
-        ))}
-      </div>
+    <div className="utabs mc-f" role="group" aria-label="แสดงรายการเงินออก">
+      {X_CHK_F.map((x) => (
+        <button key={x.id} type="button" aria-pressed={f === x.id} onClick={() => set({ slXchkF: x.id })}>
+          {x.label} <span className="n">{fmtN(counts[x.id])}</span>
+        </button>
+      ))}
     </div>
   );
 
@@ -318,10 +295,37 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
     });
   const shown = groups.filter((g) => g.rows.length);
   const sumOf = (g: { key: string; rows: XRow[] }) => g.rows.filter((r) => (g.key === 'orphan') === (r.kind === 'orphan')).reduce((a, r) => a + r.amt, 0);
-  const ctl: Ctl = { me, checker: may, tickOn: (r) => sel.has(r.key), toggle, check, undo, ret: setRet, ack: (r) => (e.ackExpOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) };
+  const since = ymTh(e.payChkCfg().since.slice(0, 7));
+  // a line as the register shows it, as the money-in lines are (MonthCheck)
+  const row = (r: XRow): CashRow => {
+    const d = r.deal, x = r.x, owed = r.kind === 'owed', by = r.by.join(', ') || 'ไม่ระบุ', when = owed ? 'บิล ' : 'จ่าย ';
+    const open = d ? () => set({ deal: d.id }) : undefined;
+    // a joint quotation's expense says whose: the quotation's ("ใบเสนอราคาร่วม QT-… | 4 บริษัท"), or one company's of it
+    const j = d ? x?.joint : null, g = d && j ? jointOf(S, d) : null;
+    const days = r.date && r.date <= today ? daysBetween(r.date, today) : 0;
+    return {
+      key: r.key,
+      tick: may && canTick(r, me) && <TickBox on={sel.has(r.key)} label={`เลือก ${d ? shortName(d.client) + ' ' : ''}${rowWhat(r)} ${m0(r.amt)} บาท`} onClick={() => toggle(r.key)} />,
+      name: { w: d ? shortName(d.client) : 'งานที่ถูกลบ', tip: d ? [d.client, d.section && 'หมวด ' + d.section, ownersLine(d), 'เปิดรายละเอียด'].filter(Boolean).join(' | ') : '' }, open,
+      svc: d ? svcText(jobServices(S, d)) : '', no: d && !j ? dealMoney(S, d).fcDoc?.docNo : '',
+      under: j ? jointLineParts({ joint: j }, g ? jointNo(S, g) : '') : [],
+      what: { w: x ? x.c || NO_CAT : 'รายการที่ลบแล้ว', sub: x?.n || (x?.joint?.part ? `ส่วนของ ${x.joint.part} บริษัท จากบิล ${m0(x.full)}` : '') },
+      amt: r.amt, amtTip: r.kind === 'orphan' ? 'ยอดตอนที่ตรวจ' : 'ตามบิล รวม VAT',
+      day: { w: when + dmTh(r.date), tip: when + dayTh(r.date) },
+      who: r.kind === 'orphan' ? undefined : { w: by, is: 'บันทึกโดย', tip: 'บันทึกโดย ' + by },
+      file: x && <Bill x={x} />,
+      // (a bill not paid yet is never red: red is late money)
+      state: owed ? { w: days ? `ค้างจ่าย ${fmtN(days)} วัน` : 'ค้างจ่าย', tip: days ? 'นับจากวันที่ในบิล' : r.date > today ? 'บิลยังไม่ถึงวันที่' : 'บิลลงวันที่วันนี้' } : checkState(r, since),
+      acts: may && checkActs(r, me, { check: () => check([r]), back: () => setRet(r), undo: () => undo(r), ack: () => (e.ackExpOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) }),
+      note: cashNote(r, expNoteOf(r), r.kind === 'got' && r.state === 'back' && !may && d && mineToFix(r, me) ? open : undefined),
+    };
+  };
+  const shownList: CashGroup[] = shown.map((g) => ({ key: g.key, name: g.name, count: `${fmtN(g.rows.length)} รายการ`, sum: sumOf(g), right: g.right, rows: g.rows.map(row) }));
+  // (a phone has the box that ticks every line only where the money in has it too)
+  const tickAll = may && (!phone || (ticks && tickable.length > 0)) && <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label={TICK_ALL} onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />;
 
   return (
-    <section className={'cf-card mc-card xo-card' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="xo-t">
+    <section className={'cf-card mc-card' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="xo-t">
       <div className="cf-h">
         <div>
           <h3 className="cf-t" id="xo-t">{title}</h3>
@@ -336,39 +340,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
       {prog}
       {filter}
       {bulk}
-      {phone ? (
-        <div className="mc-phl">
-          {shown.map((g) => (
-            <Fragment key={g.key}>
-              <div className="cf-mband xo-band">
-                <span className="cf-bnw"><span className="sl-sec-name cf-bn">{g.name}</span><span className="cf-bc">{fmtN(g.rows.length)} รายการ</span></span>
-                <span className="cf-bsum">{m0(sumOf(g))}</span>
-              </div>
-              {g.rows.map((r) => <PhoneRow key={r.key} S={S} r={r} today={today} ctl={ctl} />)}
-            </Fragment>
-          ))}
-        </div>
-      ) : (
-        shown.length > 0 && (
-          <table className={'cf-list mc-list xo-list' + (ctl.checker ? '' : ' ro')} aria-label={title}>
-            <colgroup><col className="c-cb" /><col /><col className="c-cat" /><col className="c-amt" /><col className="c-date" /><col className="c-ev" /><col className="c-st" /></colgroup>
-            <thead>
-              <tr>
-                <th className="mc-cbc">{ctl.checker && <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label="เลือกทุกรายการที่รอตรวจ" onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />}</th>
-                <th>ลูกค้า / งาน</th><th>ค่าใช้จ่าย</th><th className="r">ยอด (บาท)</th><th className="mc-dt">วันที่</th><th>บิล / ใบเสร็จ</th><th>สถานะ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((g) => (
-                <Fragment key={g.key}>
-                  <Band name={g.name} count={`${fmtN(g.rows.length)} รายการ`} sum={sumOf(g)} right={g.right} />
-                  {g.rows.map((r) => <Row key={r.key} S={S} r={r} today={today} ctl={ctl} />)}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        )
-      )}
+      <CashGroups names={{ what: 'ค่าใช้จ่าย', who: 'ผู้บันทึก', file: 'ใบเสร็จ' }} groups={shownList} phone={phone} all={tickAll} by="xo-t" cls=" out" />
       {!shown.length && <div className="cf-empty">{inScope.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีค่าใช้จ่ายที่จ่ายและไม่มีบิลค้างจ่าย` : `ยังไม่มีค่าใช้จ่ายของงานในปี ${year} | บันทึกค่าใช้จ่ายได้ที่การ์ด “ค่าใช้จ่ายของงาน” ในรายละเอียดงาน`}</div>}
       {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
@@ -390,144 +362,12 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
   );
 }
 
-/** The client and the job: a joint quotation's expense says whose (the quotation's, or one company's). */
-function XName({ S, r }: { S: SalesState; r: XRow }) {
-  const { engine: e, set } = useApp();
-  const d = r.deal;
-  const c = d && d.gid != null ? e.company(d.gid) : undefined;
-  const j = r.x?.joint;
-  // a joint quotation's, with its number, as the money-in lines of the same card (review): "ใบเสนอราคาร่วม
-  // QT-… | 4 บริษัท[ | ส่วนของ 1 บริษัท]"; one company's "บริษัทในใบเสนอราคาร่วม QT-…" (cashUi jointLineParts)
-  const g = d && j ? jointOf(S, d) : null;
-  const sub = !d ? ['งานนี้ถูกลบแล้ว'] : j ? jointLineParts({ joint: j }, g ? jointNo(S, g) : '') : [dealMoney(S, d).fcDoc?.docNo || '', d.section];
-  const name = d ? shortName(d.client) : 'งานที่ถูกลบ';
-  return (
-    <span className="cf-nmw">
-      <CoAvatar name={c?.name || d?.client || 'งาน'} web={c?.web} set={c?.set} size={32} />
-      <span className="cf-nm">
-        <span className="cf-nm-l">
-          {d ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={`${d.client} เปิดรายละเอียด`}>{name}</button> : <span className="cf-nm-b co-name dense">{name}</span>}
-          {d && <JobSvc svc={jobServices(S, d)} none={false} />}
-        </span>
-        <SubLine w={[...sub, d ? ownersShort(d) : ''].filter(Boolean)} wrap={!!j} />
-      </span>
-    </span>
-  );
-}
-
-/** The bill: its file (opens it, for those who may open attached documents), or "ไม่มีไฟล์". */
-function Bill({ x }: { x: ExpLine | null }) {
+/** The bill: its file (opens it, for those who may open attached documents), or that there is none. */
+function Bill({ x }: { x: ExpLine }) {
   const { engine: e } = useApp();
-  if (!x) return <span className="cf-mute">—</span>;
-  if (!x.file) return <span className="mc-ev"><span className="cf-mute">ไม่มีไฟล์</span></span>;
+  if (!x.file) return <span className="cg-w mute">ไม่มีไฟล์</span>;
   const name = x.file.name;
-  return (
-    <span className="mc-ev">
-      {e.can('docs.open') ? <button type="button" className="lnk xo-bill" title={`เปิดไฟล์ ${name}`} onClick={() => void openOutBill(e, x)}>บิล / ใบเสร็จ</button> : <span>บิล / ใบเสร็จ</span>}
-      <small title={name}>{name}</small>
-    </span>
-  );
-}
-
-/** A bill not paid yet: ค้างจ่าย (never red) and how long since its date. */
-function Unpaid({ r, today, inline }: { r: XRow; today: string; inline?: boolean }) {
-  const days = r.date && r.date <= today ? daysBetween(r.date, today) : null;
-  const w = days == null ? 'บิลยังไม่ถึงวันที่' : days === 0 ? 'บิลลงวันที่วันนี้' : `บิลมา ${fmtN(days)} วันแล้ว`;
-  if (inline) return <Status kind="neutral">ค้างจ่าย | {w}</Status>;
-  return <span className="cf-cell"><Status kind="neutral">ค้างจ่าย</Status><small>{w}</small></span>;
-}
-
-function StatusCell({ r, today, ctl }: { r: XRow; today: string; ctl: Ctl }) {
-  if (r.kind === 'owed') return <Unpaid r={r} today={today} />;
-  const c = chipOf(r);
-  if (!c) return <span className="cf-mute">ก่อนเริ่มตรวจ</span>;
-  const acts: ReactNode[] = [];
-  if (ctl.checker) {
-    if (r.kind === 'orphan') acts.push(<button key="a" type="button" className="btn xs" onClick={() => ctl.ack(r)}>รับทราบ</button>);
-    else {
-      if (canConfirm(r, ctl.me)) acts.push(<button key="c" type="button" className="btn xs" onClick={() => ctl.check([r])}>ตรวจแล้ว</button>);
-      if (canReturn(r, ctl.me)) acts.push(<button key="r" type="button" className="lnk" onClick={() => ctl.ret(r)}>ส่งกลับแก้ไข</button>);
-      if (r.state === 'ok' && canUndo(r.rec, ctl.me, Date.now())) acts.push(<button key="u" type="button" className="lnk" onClick={() => ctl.undo(r)}>เลิกทำ</button>);
-    }
-  }
-  return (
-    <span className="mc-st">
-      <span className="mc-chk"><span className={c.cls}>{c.word}</span>{c.meta && <span className="mc-meta">{c.meta}</span>}</span>
-      {acts.length > 0 && <span className="mc-acts">{acts}</span>}
-      {ctl.checker && isSelf(r, ctl.me) && r.kind === 'got' && r.state !== 'ok' && r.state !== 'none' && <span className="mc-meta">คุณบันทึกเอง ให้คนอื่นตรวจ</span>}
-    </span>
-  );
-}
-
-function NoteBox({ r, ctl }: { r: XRow; ctl: Ctl }) {
-  const { set } = useApp();
-  const note = expNoteOf(r);
-  if (!note) return null;
-  const fix = r.state === 'back' && r.kind === 'got' && !ctl.checker && r.deal && mineToFix(r, ctl.me);
-  return (
-    <div className="mc-nbox">
-      <span className="mc-nh">{note.head}</span>
-      {note.body && <p>{note.body}</p>}
-      {fix && <button type="button" className="lnk" onClick={() => set({ deal: r.deal!.id })}>เปิดงานเพื่อแก้ไข</button>}
-    </div>
-  );
-}
-
-function Row({ S, r, today, ctl }: { S: SalesState; r: XRow; today: string; ctl: Ctl }) {
-  const tick = ctl.checker && canTick(r, ctl.me);
-  const on = tick && ctl.tickOn(r);
-  const x = r.x;
-  const paid = r.kind === 'got' || r.kind === 'orphan';
-  const hasNote = !!expNoteOf(r);
-  return (
-    <>
-      <tr className={'cf-row' + (on ? ' mc-sel' : '') + (r.kind === 'orphan' ? ' mc-orph' : '')}>
-        <td className="mc-cbc">{tick && <TickBox on={on} label={`เลือก ${r.deal ? shortName(r.deal.client) : ''} ${rowWhat(r)} ${m0(r.amt)} บาท`} onClick={() => ctl.toggle(r.key)} />}</td>
-        <td><XName S={S} r={r} /></td>
-        <td><span className="cf-cell"><span className="xo-cat" title={x?.c || ''}>{x ? x.c || NO_CAT : 'รายการที่ลบแล้ว'}</span><small title={x?.n || ''}>{x?.n || (x?.joint?.part ? `ส่วนของ ${x.joint.part} บริษัท จากบิล ${m0(x.full)}` : '')}</small></span></td>
-        <td className="r"><span className="cf-cell mc-amt"><span className="cf-amt">{m0(r.amt)}</span><small>{r.kind === 'orphan' ? 'ตอนตรวจ' : 'ตามบิล รวม VAT'}</small></span></td>
-        <td className="mc-dt">
-          {paid ? (
-            <span className="cf-cell"><span>จ่าย {dayTh(r.date)}</span><small>{r.kind === 'orphan' ? 'ไม่นับเป็นเงินออกแล้ว' : 'บันทึกโดย ' + (r.by.join(', ') || 'ไม่ระบุ')}</small></span>
-          ) : (
-            <span className="cf-cell"><span>บิล {dayTh(r.date)}</span><small>บันทึกโดย {r.by.join(', ') || 'ไม่ระบุ'}</small></span>
-          )}
-        </td>
-        <td><Bill x={x} /></td>
-        <td><StatusCell r={r} today={today} ctl={ctl} /></td>
-      </tr>
-      {hasNote && (
-        <tr className={'mc-note' + (on ? ' mc-sel' : '')}>
-          <td />
-          <td colSpan={6}><NoteBox r={r} ctl={ctl} /></td>
-        </tr>
-      )}
-    </>
-  );
-}
-
-function PhoneRow({ S: _S, r, today, ctl }: { S: SalesState; r: XRow; today: string; ctl: Ctl }) {
-  const { set } = useApp();
-  const x = r.x;
-  const paid = r.kind === 'got' || r.kind === 'orphan';
-  const tick = ctl.checker && canTick(r, ctl.me);
-  const on = tick && ctl.tickOn(r);
-  return (
-    <div className={'mc-mi' + (on ? ' xo-sel' : '')}>
-      <div className="cf-mi-1">
-        {r.deal ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: r.deal!.id })} title={r.deal.client}>{shortName(r.deal.client)}</button> : <span className="cf-nm-b co-name dense">งานที่ถูกลบ</span>}
-        <span className="cf-amt">{m0(r.amt)}</span>
-      </div>
-      <div className="cf-mi-2"><span>{x ? x.c || NO_CAT : 'รายการที่ลบแล้ว'}{x?.n ? ` | ${x.n}` : ''}</span></div>
-      <div className="cf-mi-2"><span>{paid ? `จ่าย ${dmTh(r.date)}` : `บิล ${dmTh(r.date)}`}{r.by.length ? ` | บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
-      {x && <div className="cf-mi-2"><Bill x={x} /></div>}
-      <div className="cf-mi-2">
-        {tick && <TickBox on={on} label={`เลือก ${rowWhat(r)} ${m0(r.amt)} บาท`} onClick={() => ctl.toggle(r.key)} />}
-        {r.kind === 'owed' ? <Unpaid r={r} today={today} inline /> : <StatusCell r={r} today={today} ctl={ctl} />}
-      </div>
-      <NoteBox r={r} ctl={ctl} />
-    </div>
-  );
+  return e.can('docs.open') ? <button type="button" className="lnk" title={name} onClick={() => void openOutBill(e, x)}>เปิดไฟล์</button> : <span title={name}>มีไฟล์</span>;
 }
 
 /** "ส่งกลับแก้ไข" of an expense: its facts and a note (required) to whoever recorded it. */

@@ -1,4 +1,5 @@
 import { Fragment, useLayoutEffect, useState } from 'react';
+import { Bits } from '../components/Bits';
 import { WhatsNewMenu } from '../components/WhatsNewMenu';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
@@ -44,7 +45,9 @@ const byTime = (a: Task, b: Task) => (a.time || '99').localeCompare(b.time || '9
 const byWhen = (a: Task, b: Task) => a.date.localeCompare(b.date) || byTime(a, b);
 /** A card's words, each phrase between spaces kept whole when it fits a line: Thai has no spaces between words, so the browser
  *  otherwise breaks inside a word it doesn't know (เช็ | กอิน). A phrase longer than the line still wraps inside itself. */
-const phrases = (t: string) => t.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="hm-ph">{w}</span></Fragment>);
+const phrase = (t: string) => t.split(' ').map((w, i) => <Fragment key={i}>{i > 0 && ' '}<span className="hm-ph">{w}</span></Fragment>);
+/** (items with a bar between them: where the line breaks, the bar goes, components/Bits) */
+const phrases = (t: string) => (t.includes(' | ') ? <Bits>{t.split(' | ').map((x, i) => <Fragment key={i}>{phrase(x)}</Fragment>)}</Bits> : phrase(t));
 
 /**
  * หน้าแรก (owner, Nov 2569: "หลัง Login ผมอยากให้ขึ้นมาเป็นหน้าแบบนี้"), above the systems since the owner's pick B (Dec 2569,
@@ -150,7 +153,7 @@ export function Home() {
     );
   };
   const payRow = (x: (typeof payDue)[number]) => (
-    <button key={x.id} type="button" className="hm-it" onClick={() => (e.can('view.sales') ? set({ deal: x.deal.id, dpPlan: '' }) : go('money'))}>
+    <button key={x.id} type="button" className="hm-it" onClick={() => (e.can('view.sales') ? set({ deal: x.deal.id, dpPlan: '' }) : go('money', { slYear: be }))}>
       <span className="hm-it-tm money">รับเงิน</span>
       <span className="hm-it-t"><b>{x.deal.client}</b><small>{x.code || 'ค้างรับ'} | {fmtN(Math.round(x.amt))} บาท | การเงินรวม</small></span>
     </button>
@@ -173,7 +176,7 @@ export function Home() {
       rows: [
         ...csItems.filter((x) => x.t.end <= today).map(csRow),
         ...(payLate.length ? [
-          <button key="pay-late" type="button" className="hm-it" onClick={() => go('money')}>
+          <button key="pay-late" type="button" className="hm-it" onClick={() => go('money', { slYear: be })}>
             <span className="hm-it-tm money late">เลยกำหนด</span>
             <span className="hm-it-t"><b>เลยกำหนดรับ {fmtN(payLate.length)} งวด</b><small>รวม {fmtN(Math.round(payLate.reduce((a, x) => a + x.amt, 0)))} บาท | การเงินรวม</small></span>
           </button>,
@@ -273,7 +276,7 @@ export function Home() {
           <section className="card hm-card" aria-labelledby="hm-money-t">
             <div className="hm-sec">
               <h2 id="hm-money-t">การเงินรวม ปี {be}</h2>
-              <button type="button" className="lnk" onClick={() => go('money')}>เปิด</button>
+              <button type="button" className="lnk" onClick={() => go('money', { slYear: be })}>เปิด</button>
             </div>
             <dl className="hm-m3">
               <div><dt>มูลค่างานที่ได้</dt><dd>{fmtN(Math.round(M.total.value))}</dd></div>

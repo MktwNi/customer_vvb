@@ -114,10 +114,10 @@ function boxes(h: string) {
     cells: [...b.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(([, a, t]) => (a.includes('aria-pressed="true"') ? '*' : '') + words(t)),
   };
 }
-/** The groups of the table: each head in words, and the rows under it by their names. */
+/** The groups of the table, a card each: its head in words (as the eye reads it), and the rows under it by their names. */
 const groups = (h: string) =>
-  h.split('<tbody class="sl-group').slice(1).map((g) => {
-    const x = g.split('</tbody>')[0], head = /<tr class="sl-sec">([\s\S]*?)<\/tr>/.exec(x)![1];
+  h.split('<section class="sl-group').slice(1).map((g) => {
+    const x = g.split('</section>')[0], head = x.slice(x.indexOf('<div class="sl-sec">')).split('<table')[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '');
     return { head: words(head), rows: [...x.matchAll(/<tr class="sl-row[^>]*data-id="([^"]*)"/g)].map((m) => m[1]).join(' '), more: words(/<tr class="cst-more-r">([\s\S]*?)<\/tr>/.exec(x)?.[1] || '') };
   });
 const rowOf = (h: string, id: string) => new RegExp(`<tr class="sl-row[^>]*data-id="${id}"[\\s\\S]*?</tr>`).exec(h)?.[0] || '';
@@ -276,7 +276,7 @@ describe('a row', () => {
     const x = h();
     expect(ids.map((id) => mark(status(x, id)))).toEqual(['new', 'talk', 'talk', 'quoted', 'won', 'lost']);
     expect(ids.map((id) => words(status(x, id)))).toEqual(['', '', '', '', 'ขาด 3', '']);
-    expect(words(/<th class="k-st">([\s\S]*?)<\/th>/.exec(x)![1])).toBe('สถานะ เอกสาร');
+    expect(words(/<td class="k-st"[^>]*>([\s\S]*?)<\/td>/.exec(x)![1])).toBe('สถานะ เอกสาร');
   });
   it('is pressed to change it, said to a reader with the customer it is of', () => {
     const b = /<button[^>]*data-cst="quoted"[^>]*>/.exec(status(h(), 'quoted'))![0];
@@ -295,26 +295,26 @@ describe('a row', () => {
     expect(words(cell(page(tracker(EVERY), {}, READS), 'lost', 'k-stage'))).toMatch(/^ไม่ต้องติดตามต่อ \d\/\d$/);
   });
   it('calls for a customer left too long, in the column of the last contact, and beside the name where that is folded', () => {
-    const x = h(), last = (id: string) => words(cell(x, id, 'k-last')), beside = (y: string, id: string) => /<span class="(sl-sub-last[^"]*)"[^>]*>([\s\S]*?)<\/span>/.exec(cell(y, id, 'k-name'))!.slice(1, 3).map(words);
+    const x = h(), last = (id: string) => words(cell(x, id, 'k-last')), beside = (y: string, id: string) => /<span class="(sl-sub-last[^"]*)"[^>]*>(?:<span class="sr-only">[^<]*<\/span>)?([^<]*)<\/span>/.exec(cell(y, id, 'k-name'))!.slice(1, 3).map(words);
     expect(last('old')).toMatch(/ค้าง 28 วัน/);
     for (const id of ['new', 'talk', 'quoted', 'won', 'lost']) expect(last(id)).not.toMatch(/ค้าง|ถึงวัน/);
-    expect(beside(x, 'old')).toEqual(['sl-sub-last late', '| ค้าง 28 วัน']);
-    expect(beside(x, 'talk')).toEqual(['sl-sub-last', '| 22 ธ.ค.']);
+    expect(beside(x, 'old')).toEqual(['sl-sub-last late', 'ค้าง 28 วัน']);
+    expect(beside(x, 'talk')).toEqual(['sl-sub-last', '22 ธ.ค.']);
     // (another date has the column: it stands beside the name at every width)
     const y = page(tracker(EVERY), { slF: { date: { basis: 'added', preset: 'custom', from: '2026-12-01', to: '2026-12-31' } } } as Partial<UIState>);
-    expect(beside(y, 'old')).toEqual(['sl-sub-last late on', '| ค้าง 28 วัน']);
+    expect(beside(y, 'old')).toEqual(['sl-sub-last late on', 'ค้าง 28 วัน']);
     // (so has a range of the days of contact, which are what it looks at)
     const z = page(tracker(EVERY), { slF: { date: { basis: 'contact', preset: 'custom', from: '2026-12-01', to: '2026-12-31' } } } as Partial<UIState>);
     expect([last('old'), words(cell(z, 'old', 'k-last'))]).toEqual(['ค้าง 28 วัน 28 วันก่อน', '1 ธ.ค. 28 วันก่อน']);
-    expect(beside(z, 'old')).toEqual(['sl-sub-last late on', '| ค้าง 28 วัน']);
+    expect(beside(z, 'old')).toEqual(['sl-sub-last late on', 'ค้าง 28 วัน']);
   });
   it('gives the days of a date filter room for their words, and does not say the heading of the column again', () => {
     const on = (basis: string) => page(tracker(EVERY), { slF: { date: { basis, preset: 'custom', from: '2026-12-01', to: '2026-12-31' } } } as Partial<UIState>);
-    const table = (y: string) => /<table class="(sl-table[^"]*)"/.exec(y)?.[1];
-    expect(table(on('added'))).toBe('sl-table dated');
+    const cols = (y: string) => /<div class="(sl-cols[^"]*)"/.exec(y)?.[1];
+    expect(cols(on('added'))).toBe('sl-cols dated');
     expect(words(cell(on('added'), 'old', 'k-last'))).toBe('20 ธ.ค. 9 วันก่อน');
     expect(words(cell(on('result'), 'won', 'k-last'))).toMatch(/^24 ธ\.ค\. ได้งาน \| 5 วันก่อน$/);
-    for (const y of [h(), on('contact')]) expect(table(y)).toBe('sl-table');
+    for (const y of [h(), on('contact')]) expect(cols(y)).toBe('sl-cols');
   });
   it('has the mark alone for an account that only reads, and nobody is told to press it', () => {
     const x = page(tracker(EVERY), {}, READS);
