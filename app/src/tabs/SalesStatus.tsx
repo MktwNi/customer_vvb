@@ -25,7 +25,7 @@ export function StatusBoxes({ S, base, today, attr, money, pick, onPick }: { S: 
       <Status kind={ST_KIND[k]}>{ST_WORD[k]}</Status>
       <span className="cst-v">
         <span className="cst-n">{fmtN(by[k].n)}<small>ราย</small></span>
-        {money && <span className="cst-m">{m(by[k].fc) || '—'}</span>}
+        {money && <span className="cst-m">{by[k].fc ? m(by[k].fc) : '—'}</span>}
       </span>
     </button>
   );
@@ -33,7 +33,7 @@ export function StatusBoxes({ S, base, today, attr, money, pick, onPick }: { S: 
     <div className="cst" role="group" aria-label="สถานะลูกค้า">
       <div className="cst-boxes">
         <div className="card cst-box">
-          <div className="cst-h"><span>{money ? 'งานเปิดที่นับใน Forecast รวม' : 'งานที่กำลังทำ'}</span>{money && <b>{m(countedFc(by)) || '0'}</b>}</div>
+          <div className="cst-h"><span>{money ? 'งานเปิดที่นับใน Forecast รวม' : 'งานที่กำลังทำ'}</span>{money && <b>{m(countedFc(by))}</b>}</div>
           <div className="cst-cells c4">{CUST_STS.filter((k) => !ST_APART.includes(k)).map(cell)}</div>
         </div>
         <div className="card cst-box">
