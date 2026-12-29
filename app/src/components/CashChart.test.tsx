@@ -174,14 +174,24 @@ describe('under the wave', () => {
     }
   });
 
-  it('the month picked has a thin line around its name and sum; the ring of the keyboard goes over it (owner, 29 Dec 2569)', () => {
-    const ring = (on: string) => RULES.flatMap((r, i) => (r.on.includes(on) && r.css.includes('box-shadow') ? [{ i, css: r.css }] : []));
-    for (const on of ['.cf-col.pick::before', '.cf-hr.pick::before']) expect(ring(on).map((r) => r.css)).toEqual(['box-shadow:inset 0 0 0 1.5px #5B84E4']);
-    // both are one class or state on the same box: the later one is the one seen
-    expect(ring('.cf-col:focus-visible::before')[0].i).toBeGreaterThan(ring('.cf-col.pick::before')[0].i);
-    // forced colours show no shadow: an outline there, the keyboard's after it
+  it('the month picked has its name in the blue of a switch, on a computer and on a phone; nothing is drawn round a month (owner, 29 Dec 2569, of the pale box with a line: "กรอบสีฟ้าๆข้างล่างไม่สวยเลย")', () => {
+    const of = (on: string) => RULES.filter((r) => r.on.includes(on)).map((r) => r.css).join(';'), blue = (css: string) => /background:(linear-gradient\([^;]*\));color:#fff/.exec(css)?.[1];
+    const seg = readFileSync(join(__dirname, '..', 'cash-cards.css'), 'utf8').match(/\.cfp \.seg>button\[aria-pressed=true\]\{([^}]*)\}/)![1];
+    expect(blue(seg)).toBeTruthy();
+    for (const on of ['.cf-col.pick .cf-n', '.cf-hr.pick .cf-n']) expect(blue(of(on)), on).toBe(blue(seg));
+    // …which goes over the pale one of the month today is in: as strong a rule, and a later one
+    const at = (on: string) => RULES.findIndex((r) => r.on.includes(on) && r.css.includes('background'));
+    expect(at('.cf-col.pick .cf-n')).toBeGreaterThan(at('.cf-col.now .cf-n'));
+    // no box in any state: also the one pointed at and the one the keyboard is on have it on their name
+    expect(CSS).not.toMatch(/\.cf-(col|hr)[^{}]*::before/);
+    expect(CSS).toMatch(/\.cf-col:hover \.cf-n\{background:/);
+    expect(of('.cf-col:focus-visible .cf-n')).toMatch(/outline:2px solid/);
+    // forced colours show no ground: an outline there, the keyboard's after it
     const forced = CSS.match(/@media \(forced-colors:active\)\{[^}]*\.pick\{[^}]*\}[^}]*\}\}/)?.[0] ?? '';
     expect([...forced.matchAll(/(\.pick|:focus-visible)\{outline:/g)].map((m) => m[1])).toEqual(['.pick', ':focus-visible']);
+    // …and both after the rule that leaves the ring to the name: it is as strong, so the later one is seen
+    expect(CSS.indexOf('.cf-col:focus-visible{outline:none}')).toBeGreaterThan(-1);
+    expect(CSS.indexOf(forced)).toBeGreaterThan(CSS.indexOf('.cf-col:focus-visible{outline:none}'));
   });
 
   it('the box of a month: of the one pointed at, else of the one the keyboard is on; Esc shuts it until either goes to another', () => {
@@ -219,6 +229,8 @@ describe('on a phone', () => {
     const h = draw({ phone: true, pick: 7 });
     expect(h).toContain('aria-label="สิงหาคม 2569 (ยังไม่จบ): รับแล้ว 80,000 บาท | รอรับ 60,000 | รวมถ้ารับครบ 140,000"');
     expect([count(h, 'aria-pressed="true"'), count(h, 'aria-current="date"')]).toEqual([1, 1]);
+    // (what the word says stands beside the name, not in the pill of the one picked)
+    expect(h).toContain('<span class="cf-n">ส.ค.</span> <small>ยังไม่จบ</small>');
     // each row has the dot of its month in the wave
     expect([...h.matchAll(/<i class="cf-dot ([a-z]+)"><\/i>/g)].map((m) => m[1])).toEqual(['got', 'late', 'wait', 'wait']);
   });

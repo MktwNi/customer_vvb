@@ -339,6 +339,18 @@ describe('design system guard', () => {
     expect(high(of('.owp-i b.long')[0])).toBe(high(of('.owp-i b')[0]));
     expect(of('.owp-i b,.owp-i b.long')).toHaveLength(1);
   });
+  it('ค้างรับรายลูกค้า: the job picked on the left, the list right of it, and both in the dark blue of the big card of การเงินรวม › ภาพรวม (owner, 29 Dec 2569: "เอาองค์กรไปไว้ฝั่งขวาแล้วกรอบน้ำเงินมาไว้ซ้าย", and of that card: "ขอเป็นสีนี้")', () => {
+    const of = (rel: string, sel: string) => cssRules(noComments(FILES.find((f) => f.rel === rel)!.src)).filter((r) => r.sel === sel).map((r) => r.body)[0];
+    // (the list stays first for the keyboard and on paper: it says which job is open; on a phone the job is in the list, under its line)
+    expect(of('owed.css', '.owp-b>.owp-d')).toMatch(/(^|;)order:-1/);
+    expect(of('owed.css', '.owp-d')).not.toMatch(/(^|;)order:/);
+    const [, left, right] = /grid-template-columns:minmax\(0,([\d.]+)fr\) minmax\(0,([\d.]+)fr\)/.exec(of('owed.css', '.owp-b'))!;
+    expect(+left).toBeGreaterThan(+right);
+    for (const [rel, sel] of [['money.css', '.mo .cfk-c.big'], ['owed.css', '.owp-d'], ['owed.css', '.owp-r:is([aria-selected=true],[aria-expanded=true])']]) expect(of(rel, sel), sel).toMatch(/background:var\(--deep\)/);
+    // (the help says where it opens)
+    const help = readFileSync(join(SRC, 'lib/helpContent.ts'), 'utf8');
+    expect(help).toMatch(/“ค้างรับรายลูกค้า” ใต้การ์ด [^']*กดชื่อลูกค้าเพื่อดูรายละเอียดด้านซ้าย/);
+  });
   it('the bar of a box that scrolls stands out from its track: 3 to 1 at least, also while it is held', () => {
     const css = (rel: string) => noComments(FILES.find((f) => f.rel === rel)!.src), line = /--line:(#[0-9A-F]{6})/i.exec(css('index.css'))![1];
     const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
