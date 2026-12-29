@@ -471,6 +471,13 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
       </label>
     );
   };
+  const foot = (
+    <div className="fval-foot">
+      <span className="pop-sum">{f.sum ? f.sum(draft) : left != null && <>เหลือ <b>{fmtN(left)}</b> {unit}</>}</span>
+      <button type="button" className="quiet fval-cancel" onClick={() => onClose('cancel')}>ยกเลิก</button>
+      <button type="button" className="btn pri sm" onClick={apply}>ใช้ตัวกรอง</button>
+    </div>
+  );
   return (
     <Pop
       id={id}
@@ -585,19 +592,18 @@ function ValuePop({ id, f, init, anchor, place, back, unit, liveCount, onClose, 
           {!list.length && <div className="pop-empty" aria-hidden="true">ไม่พบ “{t}”</div>}
         </div>
         <span className="sr-only" role="status">{list.length ? said : `ไม่พบ “${t}”`}</span>
-        {f.only && (
-          <label className={'fck fval-only' + (main ? ' on' : '')}>
-            <input type="checkbox" className="sr-only" checked={main} onChange={() => setMain(!main)} />
-            <Check on={main} />
-            <span className="fck-l">{f.only.tick}</span>
-          </label>
-        )}
         {f.note && <p className="fval-note">{f.note}</p>}
-        <div className="fval-foot">
-          <span className="pop-sum">{f.sum ? f.sum(draft) : left != null && <>เหลือ <b>{fmtN(left)}</b> {unit}</>}</span>
-          <button type="button" className="quiet fval-cancel" onClick={() => onClose('cancel')}>ยกเลิก</button>
-          <button type="button" className="btn pri sm" onClick={apply}>ใช้ตัวกรอง</button>
-        </div>
+        {f.only ? (
+          // (one box: in a phone's sheet the tick stays in sight with the buttons, however long the list)
+          <div className="fval-end">
+            <label className={'fck fval-only' + (main ? ' on' : '')}>
+              <input type="checkbox" className="sr-only" checked={main} onChange={() => setMain(!main)} />
+              <Check on={main} />
+              <span className="fck-l">{f.only.tick}</span>
+            </label>
+            {foot}
+          </div>
+        ) : foot}
       </div>
     </Pop>
   );

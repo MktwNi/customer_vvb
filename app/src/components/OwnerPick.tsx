@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { CO_MAX, isOwner, ownersOf, peopleNames, swapWords, withCo, withMain, type Owners, type People } from '../lib/owners';
 import { sameName } from '../lib/caps';
 import { fmtN } from '../lib/format';
@@ -101,8 +101,8 @@ export function saveOwners(e: GccEngine, say: (text: string) => void, d: Deal, o
   e.updateDeal(d.id, { resp: o.resp, co: o.co });
   if (more) say(more);
 }
-/** Whom a job's people are picked from: the team, then whoever another job names. */
-export const jobPeople = (e: GccEngine) => peopleNames(e.crm.team, Object.values(e.sales.deals));
+/** Whom a job's people are picked from: the team, then whoever another job names (`first`: before them all). */
+export const jobPeople = (e: GccEngine, first: readonly string[] = []) => peopleNames([...first, ...e.crm.team], Object.values(e.sales.deals));
 
 /** The names in a narrow cell: the ผู้ดูแลหลัก, and under it a ผู้ดูแลรอง and how many more ("มาลี +1"). */
 export function OwnerNames({ d, none }: { d: People; none: string }) {
@@ -116,8 +116,9 @@ export function OwnerNames({ d, none }: { d: People; none: string }) {
 }
 
 /**
- * The button of that popover. `cell`: a table cell that reads as text; `field`: a form field; `only`: one of the two lists alone
- * (the job panel's ผู้ดูแลรอง). `names` is asked for when the list opens, so a long table costs nothing.
+ * The button of that popover. `cell`: a table cell that reads as text; `field`: a form field; `link`: words that say what it does
+ * (`shown`), beside the names; `only`: one of the two lists alone (the job panel's ผู้ดูแลรอง). `names` is asked for when the list
+ * opens, so a long table costs nothing.
  */
 export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระบุ', label, labelledBy, title, variant = 'field', only, id, disabled, className = '' }: {
   value: People;
@@ -131,7 +132,7 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
   /** id of a visible label: the button is named "{that label} {its own text}" */
   labelledBy?: string;
   title?: string;
-  variant?: 'field' | 'cell';
+  variant?: 'field' | 'cell' | 'link';
   only?: OwnerTab;
   id?: string; disabled?: boolean; className?: string;
 }) {
@@ -139,7 +140,7 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
   const btn = useRef<HTMLButtonElement>(null);
   const uid = useId(), bid = id || uid + '-b', pid = uid + '-p';
   const show = (seed = '') => setOpen({ tab: only ?? 'main', seed, names: names() });
-  const people = only === 'co' ? value.co || [] : ownersOf(value);
+  const people = only === 'co' ? value.co || [] : ownersOf(value), link = variant === 'link';
   const close = () => {
     setOpen(null);
     btn.current?.focus({ preventScroll: true });
@@ -150,26 +151,30 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
         ref={btn}
         id={bid}
         type="button"
-        className={`sel-btn ${variant} ${className}`}
+        className={link ? 'lnk' : `sel-btn ${variant} ${className}`}
         disabled={disabled}
         title={title}
         aria-haspopup="dialog"
         aria-expanded={!!open}
         aria-controls={open ? pid : undefined}
-        aria-label={labelledBy ? undefined : `${label}: ${people.join(', ') || none}`}
+        aria-label={labelledBy ? undefined : link ? label : `${label}: ${people.join(', ') || none}`}
         aria-labelledby={labelledBy ? `${labelledBy} ${bid}` : undefined}
         onClick={() => (open ? setOpen(null) : show())}
         onKeyDown={(ev) => {
-          if (open) return;
+          if (open || link) return;
           const letter = ev.key.length === 1 && /\S/.test(ev.key) && !ev.ctrlKey && !ev.metaKey && !ev.altKey;
           if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp' && !letter) return;
           ev.preventDefault();
           show(letter ? ev.key : '');
         }}
       >
-        {/* (a name is never broken: a line of them breaks between two) */}
-        <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <span key={x} className="ow-w">{x}{i < people.length - 1 && ', '}</span>) : none)}</span>
-        <Chevron size={14} />
+        {link ? shown : (
+          <>
+            {/* (a name is never broken: a line of them breaks between two) */}
+            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="ow-w">{x}{i < people.length - 1 && ','}</span></Fragment>) : none)}</span>
+            <Chevron size={14} />
+          </>
+        )}
       </button>
       {open && (
         <Pop id={pid} anchor={btn} onClose={() => setOpen(null)} label={label} kind="dialog" className="sel" width={Math.max(variant === 'field' ? btn.current?.offsetWidth || 0 : 0, only ? 240 : 264)}>

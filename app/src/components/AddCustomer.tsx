@@ -14,6 +14,8 @@ import { cardYear } from '../lib/similarCard';
 import { useSalesActs } from './SalesToast';
 import { SECTION_LABEL, SVC_ADD, clashSvc, clashing, jobsShown, named, rowPick, sendLine, sendState, sendTag, svcChoices, svcCommon, svcText, type SendState } from '../lib/jobs';
 import { JobSvc, SvcPick } from './SvcChips';
+import { OwnerPick, jobPeople } from './OwnerPick';
+import { ownersFrom, ownersLine, ownersShort, type Owners } from '../lib/owners';
 import { jobWord } from './DealSvc';
 
 /** The บริการ picker's line under it: one job carries what one quotation offers. */
@@ -33,6 +35,15 @@ function sectionOpts(e: ReturnType<typeof useApp>['engine'], year: string): SelO
   });
   return e.sales.cfg.sections.map((x) => ({ v: x, label: x, n: n.get(x) ? `${n.get(x)} ราย` : undefined }));
 }
+
+/** What a new job carries besides its company: หมวด, ปี, บริการ and who looks after it (nobody picked: the company's own owner,
+ *  engine addDeal). */
+export const jobFields = (section: string, year: string, svc: readonly string[], who: Owners): Partial<Deal> => ({
+  section,
+  year,
+  ...(svc.length ? { service: svc.slice() } : {}),
+  ...(who.resp ? { resp: who.resp, co: who.co } : {}),
+});
 
 const EMPTY = { name: '', jur: '', prov: '', ind: '', biz: '', addr: '', phone: '', email: '', web: '', contact: '', note: '' };
 const RO_NOTE = 'บัญชีนี้ดูข้อมูลได้ แต่แก้ไขไม่ได้';
@@ -59,7 +70,7 @@ export function AddCustomer() {
   const canJob = !edit && !a.link && e.can('edit.deal');
   const [job, setJob] = useState(!!a.deal && canJob);
   const deal = job && canJob;
-  const [resp, setResp] = useState(() => e.me());
+  const [who, setWho] = useState<Owners>(() => ownersFrom(e.me()));
   const [err, setErr] = useState('');
   // the four fields needed on day one first; the rest fold (open when editing, or one already has a value)
   const [moreOpen, setMoreOpen] = useState(() => !!edit && (['jur', 'prov', 'ind', 'biz', 'web', 'addr', 'note'] as const).some((k) => !!f[k]));
@@ -100,8 +111,7 @@ export function AddCustomer() {
   /** A suggested company's jobs of the year (a joint quotation's header is the payer's row for that quotation,
    *  not the company's own row) and what the services picked here make of a new one (lib/jobs.ts sendState). */
   const jobsOfCo = (c: Company) => e.dealsOf(c.id).filter((x) => x.year === year && jointRole(e.sales, x) !== 'header');
-  /** What a new job carries besides its company: หมวด, ปี, บริการ and who looks after it. */
-  const jobOf = () => ({ section, year, ...(svc.length ? { service: svc.slice() } : {}), ...(resp ? { resp } : {}) });
+  const jobOf = () => jobFields(section, year, svc, who);
   /**
    * Use an existing company instead of adding a new one. From the Sales Tracker (`a.deal`): a new job of it, or
    * (`old`, "เปิดงาน … เดิม": the services picked are on that job) its job of the year, said in a message with the
@@ -158,7 +168,6 @@ export function AddCustomer() {
     else set({ addCust: null, sel: id, dTab: 'info' });
   };
 
-  const team = [...new Set([e.me(), ...e.crm.team].filter(Boolean))];
   const nContact = deal || canJob ? 3 : 2;
   return (
     <Modal title={edit ? 'แก้ไขข้อมูลลูกค้าที่เพิ่มเอง' : deal ? 'เพิ่มงานขาย' : 'เพิ่มลูกค้า'} onClose={close} width={640}>
@@ -236,7 +245,14 @@ export function AddCustomer() {
                   <div className="ac-row3">
                     <SelField style={{ ...labelCol, minWidth: 0 }} text={SECTION_LABEL} value={section} onChange={setSection} options={sectionOpts(e, year)} width={320} />
                     <SelField style={labelCol} text="ปี (พ.ศ.)" value={year} onChange={setYear} options={yearOpts(year)} />
-                    <SelField style={{ ...labelCol, minWidth: 0 }} text="ผู้รับผิดชอบ" value={resp} onChange={setResp} options={[...team.map((x) => ({ v: x, label: x })), { v: '', label: 'ตามผู้ดูแลบริษัท' }]} />
+                    {/* one field for the ผู้ดูแลหลัก and the ผู้ดูแลรอง, as in the table: the first pick is the main one */}
+                    <div style={{ ...labelCol, minWidth: 0 }}>
+                      <span id="ac-who-l">ผู้รับผิดชอบ</span>
+                      <OwnerPick
+                        id="ac-who" label="ผู้รับผิดชอบ" labelledBy="ac-who-l" value={who} onPick={setWho} none="ตามผู้ดูแลบริษัท" title={who.co.length ? ownersLine(who) : undefined}
+                        names={() => jobPeople(e, [e.me()])} shown={who.resp ? ownersShort(who) : undefined}
+                      />
+                    </div>
                   </div>
                 </>
               ) : (

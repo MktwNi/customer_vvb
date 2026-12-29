@@ -9,6 +9,7 @@ import { AppProvider, type UIState } from '../state';
 import { Sales } from './Sales';
 import { BizView } from './BizView';
 import { ContactCard, DealPanel } from '../components/DealPanel';
+import { AddCustomer, jobFields } from '../components/AddCustomer';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { emptySales, newDeal, type Deal } from '../lib/sales';
@@ -134,6 +135,15 @@ describe('the job\'s own panel', () => {
     expect(words(/<span class="dp-meta">[\s\S]*?<\/span>/.exec(panel('b'))![0])).toBe('ผู้รับผิดชอบ มาลี');
     expect(words(/<span class="dp-meta">[\s\S]*?<\/span>/.exec(panel('d'))![0])).toBe('ยังไม่มอบหมายผู้รับผิดชอบ');
   });
+  it('changes them from its head, where the phone has no table cell to press; not by an account that may not', () => {
+    const btn = (h: string) => /<button[^>]*id="dp-who"[\s\S]*?<\/button>/.exec(h)?.[0] || '';
+    expect(words(btn(panel('a')))).toBe('เปลี่ยนผู้รับผิดชอบ');
+    expect(attr(btn(panel('a')), 'aria-haspopup')).toBe('dialog');
+    expect(words(btn(panel('d')))).toBe('มอบหมาย');
+    expect(attr(btn(panel('d')), 'aria-label')).toBe('มอบหมายผู้รับผิดชอบ');
+    expect(btn(panel('a', engine(true)))).toBe('');
+    expect(words(btn(panel('b', engine(true))))).toBe('เปลี่ยนผู้รับผิดชอบ');
+  });
   it('has a field for each', () => {
     const h = fields('a');
     expect(attr(field(h, 'ผู้ดูแลหลัก'), 'value')).toBe('สมชาย');
@@ -151,6 +161,24 @@ describe('the job\'s own panel', () => {
     expect(off(fields('b', engine(true)))).toEqual([false, false]);
     expect(off(fields('a'))).toEqual([false, false]);
     expect(words(fields('a'))).not.toContain('ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ');
+  });
+});
+
+describe('the form of a new job', () => {
+  it('has one field for both, with me as the main one at first', () => {
+    at.ui = { slYear: YEAR, addCust: { deal: true, section: 'Partner' } };
+    const e = engine();
+    e.B = { companies: [], byId: new Map(), alias: new Map(), D: { prov: [], ind: [] } } as unknown as GccEngine['B'];
+    const h = html(renderToStaticMarkup(<AppProvider engine={e}><AddCustomer /></AppProvider>));
+    const b = /<button[^>]*id="ac-who"[\s\S]*?<\/button>/.exec(h)?.[0] || '';
+    expect(words(b)).toBe('มาลี');
+    expect(attr(b, 'aria-haspopup')).toBe('dialog');
+    expect(attr(b, 'aria-labelledby')).toBe('ac-who-l ac-who');
+    expect(h).toContain('<span id="ac-who-l">ผู้รับผิดชอบ</span>');
+  });
+  it('gives the job everyone picked; nobody picked leaves it to the company\'s own owner', () => {
+    expect(jobFields('Partner', YEAR, ['CFO'], { resp: 'มาลี', co: ['สมชาย'] })).toEqual({ section: 'Partner', year: YEAR, service: ['CFO'], resp: 'มาลี', co: ['สมชาย'] });
+    expect(Object.keys(jobFields('Partner', YEAR, [], { resp: '', co: [] }))).toEqual(['section', 'year']);
   });
 });
 

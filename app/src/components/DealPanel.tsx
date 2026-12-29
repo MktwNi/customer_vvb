@@ -502,7 +502,16 @@ export function DealPanel() {
           {ro ? <h3 className="dp-name ro co-name title">{d.client}</h3> : <ClientName value={d.client} onSave={(v) => up({ client: v })} />}
           {/* the job's services (edited here only), then who; the company's other jobs of the year under it */}
           <DealSvcRow d={d} />
-          <span className="dp-meta">{[ct.name, ct.phone, ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
+          <div className="dp-who">
+            <span className="dp-meta">{[ct.name, ct.phone, ownersLine(d) || 'ยังไม่มอบหมายผู้รับผิดชอบ'].filter(Boolean).join(' | ')}</span>
+            {/* (on a phone the table's cell is not there: this is the short way) */}
+            {e.canOwners(d) && (
+              <OwnerPick
+                variant="link" id="dp-who" value={d} names={() => jobPeople(e)} label={(d.resp ? 'เปลี่ยน' : 'มอบหมาย') + 'ผู้รับผิดชอบ'}
+                shown={d.resp ? 'เปลี่ยนผู้รับผิดชอบ' : 'มอบหมาย'} onPick={(o) => saveOwners(e, acts.say, d, o)}
+              />
+            )}
+          </div>
           <OtherJobs d={d} />
           {jr === 'member' && <MemberBanner d={d} />}
           <div className="dp-strip">
