@@ -7,8 +7,11 @@
  * - "เลิกทำ" puts back exactly what each company had (unless changed since) and reopens what it closed;
  * - the payer's result recorded after the closing reaches the companies the same way;
  * - a company's ปิดงาน is the whole quotation's; reopening brings back the whole group;
+ * - closed with a day to be reminded of its next round: the payer's row holds it, once for all of it;
  * - an account that may not edit one of its rows is refused, told which row and whose (own-work roles);
- * - the counts (lib/sales workTally) on both browsers. No new records or fields: dstep/<member>/CLOSED DEAL.
+ * - the counts (lib/sales workTally) on both browsers. No new records or fields: dstep/<member>/CLOSED DEAL;
+ * - its next round (เปิดรอบใหม่): a joint quotation of the later year with the companies still in it, made once however many
+ *   browsers ask for it.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -17,8 +20,9 @@ import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
 import { BUILTIN } from './caps';
-import { closeReady, filterDeals, jointOf, quickMatch, stepOf, type Deal, type SalesState } from './sales';
+import { actsOf, closeReady, filterDeals, jointOf, jointRole, quickMatch, stepOf, type Deal, type SalesState } from './sales';
 import { jointCloseOf } from './joint';
+import { recontactOf } from './recontact';
 import type { Role } from './teamSync';
 import type { Dataset, RoundRaw } from './types';
 
@@ -269,6 +273,69 @@ describe('"เลิกทำ" right after closing', () => {
   });
 });
 
+describe('closed with a day to be reminded of its next round', () => {
+  const DAY = '2027-10-12';
+  const days = (e: GccEngine, ids: string[]) => ids.map((id) => e.sales.deals[id].recontact || '');
+  it('the payer\'s row alone holds the day, on both browsers and in the closing\'s own push; its history says the day; the results and the sums are as without one', async () => {
+    const [A, B] = await team();
+    const { hid, ids } = await made(A, B);
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    await settle(A, B);
+    pushes.get(A)!.length = 0;
+    expect(A.closeJoint(hid, DAY)).toBe(6);
+    expect(Object.values(A.sales.log).filter((l) => l.action === 'ปิดงาน' && l.detail).map((l) => [l.deal, l.detail])).toContainEqual([hid, 'เตือนต่องาน 12 ต.ค. 2570']);
+    await settle(A, B);
+    for (const e of [A, B]) {
+      expect(status(e.sales, [hid, ...ids])).toEqual(Array(6).fill('closed'));
+      expect(days(e, [hid, ...ids])).toEqual([DAY, '', '', '', '', '']);
+      expect(recontactOf(e.sales, e.sales.deals[hid])).toBe(DAY);
+      expect(res(e.sales, ids)).toEqual(Array(5).fill('YES'));
+      expect(e.workTally(closedList(e))).toMatchObject({ jobs: 1, worked: 5, lost: 0, noResult: 0 });
+    }
+    expect(pushes.get(A)!.filter((p) => p.some((k) => k.startsWith('deal/')))).toHaveLength(1);
+  });
+
+  it('a day that is not one, or has passed, closes nothing', async () => {
+    const [A] = await team();
+    const { hid, ids } = await made(A, null);
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    for (const day of ['2026-10-11', '2027-02-30', 'x']) expect(A.closeJoint(hid, day)).toBe(0);
+    expect(status(A.sales, [hid, ...ids])).toEqual(Array(6).fill('open'));
+    expect(res(A.sales, ids)).toEqual(Array(5).fill(''));
+  });
+
+  it('opened again, by "เลิกทำ" or later, it is not kept any more; closed again without a day it keeps none', async () => {
+    const [A, B] = await team();
+    const { hid, ids } = await made(A, B);
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    A.closeJoint(hid, DAY);
+    expect(A.undoCloseJoint(hid)).toBe(6);
+    expect(days(A, [hid, ...ids])).toEqual(Array(6).fill(''));
+    A.closeJoint(hid, DAY);
+    await settle(A, B);
+    expect(B.reopenJoint(hid)).toBe(6);
+    await settle(B, A);
+    for (const e of [A, B]) expect([status(e.sales, [hid])[0], days(e, [hid])[0]]).toEqual(['open', '']);
+    A.closeJoint(hid);
+    await settle(A, B);
+    for (const e of [A, B]) expect([status(e.sales, [hid])[0], days(e, [hid])[0]]).toEqual(['closed', '']);
+  });
+
+  it('"เลิกทำ" leaves it closed when somebody has set another day since, and says so', async () => {
+    const [A, B] = await team();
+    const { hid, ids } = await made(A, B);
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    A.closeJoint(hid, DAY);
+    await settle(A, B);
+    B.setAgain(hid, '2027-06-01');
+    await settle(B, A);
+    expect(A.undoCloseJoint(hid)).toBe(0);
+    expect(A.teamNote).toBe('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ');
+    expect(status(A.sales, [hid, ...ids])).toEqual(Array(6).fill('closed'));
+    expect(days(A, [hid])).toEqual(['2027-06-01']);
+  });
+});
+
 describe('the payer answers after the closing', () => {
   it('its result recorded on the closed quotation reaches the companies without one (a teammate\'s browser records it here)', async () => {
     const [A, B] = await team();
@@ -341,6 +408,129 @@ describe('closed and reopened as one', () => {
   });
 });
 
+describe('its next round (เปิดรอบใหม่)', () => {
+  const DAY = '2027-10-12';
+  const group = (e: GccEngine, hid: string) => jointOf(e.sales, { id: hid })!;
+  const history = (e: GccEngine, id: string) => Object.values(e.sales.log).filter((l) => l.deal === id).sort((a, b) => a.at.localeCompare(b.at)).map((l) => (l.detail ? `${l.action}: ${l.detail}` : l.action));
+  const heads = (e: GccEngine, year: string) => Object.values(e.sales.deals).filter((d) => d.year === year && jointRole(e.sales, d) === 'header');
+  /** made(), won and closed, kept until DAY. */
+  async function won(A: GccEngine, B: GccEngine | null) {
+    const x = await made(A, B);
+    A.setStep(x.hid, CD, { d: '2026-10-05', n: 'YES' });
+    A.closeJoint(x.hid, DAY);
+    if (B) await settle(A, B);
+    later();
+    return x;
+  }
+
+  it('one press makes the joint quotation of the new year with every company, and nothing of the work; the old one keeps everything but its day; one push, the same on both browsers', async () => {
+    const [A, B] = await team();
+    const { hid, ids } = await won(A, B);
+    const { recontact: _day, ...head } = structuredClone(A.sales.deals[hid]), rows = structuredClone(ids.map((id) => A.sales.deals[id]));
+    pushes.get(A)!.length = 0;
+    const h = A.newCycle(hid, '2570')!;
+    expect(h).toMatchObject({ client: PAYER, year: '2570', section: 'Event Exhibition', resp: 'หมิว', service: ['CFP'], from: hid, jobStatus: 'open', forecast: null });
+    await settle(A, B);
+    for (const e of [A, B]) {
+      const S = e.sales, g = group(e, h.id), made2570 = [h.id, ...g.members.map((x) => x.deal.id)];
+      expect([jointRole(S, g.head), g.qt.title]).toEqual(['header', 'CFP 5 บริษัท (มจพ)']);
+      expect(g.members.map((x) => [x.deal.client, x.deal.year, x.deal.resp, x.deal.from, x.m.share, x.m.pct])).toEqual(NAMES.map((n, i) => [n, '2570', OWNERS[i], ids[i], null, null]));
+      expect([...Object.keys(S.steps), ...Object.keys(S.pays), ...Object.keys(S.acts || {}), ...Object.values(S.docs).map((x) => x.deal + '/')].filter((k) => made2570.some((id) => k.startsWith(id + '/')))).toEqual([]);
+      expect(S.deals[hid]).toEqual(head);
+      expect(ids.map((id) => S.deals[id])).toEqual(rows);
+      expect(group(e, hid).members.map((x) => x.deal.id)).toEqual(ids);
+      expect(history(e, hid).at(-1)).toBe('เปิดรอบใหม่ปี 2570: 5 บริษัท');
+      made2570.forEach((id) => expect(history(e, id)).toEqual(['ต่อจากรอบปี 2569: Event Exhibition']));
+    }
+    expect(pushes.get(A)!.filter((p) => p.some((k) => /^(deal|jqt|jqm)\//.test(k)))).toHaveLength(1);
+  });
+
+  it('one that withdrew stays behind; a row of that year with nothing of its own is used; one with a job of its own is left alone; typed parts go along as the % they were', async () => {
+    const [A] = await team();
+    const { hid, ids } = await made(A, null);
+    A.setJointMembers(hid, ids.map((id, i) => ({ deal: id, share: i ? null : 500000, pct: null })));
+    A.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    A.setStep(ids[1], CD, { d: '2026-10-05', n: 'NO' });
+    A.closeJoint(hid, DAY);
+    const row = deal(A, NAMES[2], { year: '2570', service: ['CFP'], phone: '02-000-0000' }), own = deal(A, NAMES[3], { year: '2570', service: ['CFP'] });
+    A.updatePayLine(own.id, 'PAY1', { amt: 5000, rel: 30 });
+    later();
+    const g = group(A, A.newCycle(hid, '2570')!.id);
+    expect(g.members.map((x) => [x.deal.client, x.deal.id === row.id, x.m.share, x.m.pct])).toEqual([[NAMES[0], false, null, 60], [NAMES[2], true, null, 20], [NAMES[4], false, null, 20]]);
+    expect(A.sales.deals[row.id]).toMatchObject({ phone: '02-000-0000', client: NAMES[2] });
+    expect(history(A, row.id).at(-1)).toBe('เข้าร่วมใบเสนอราคาร่วม: CFP 5 บริษัท (มจพ) · ต่อจากรอบปี 2569');
+    expect(jointRole(A.sales, own)).toBe('plain');
+    expect(history(A, hid).at(-1)).toBe('เปิดรอบใหม่ปี 2570: 3 บริษัท');
+  });
+
+  it('not twice for one year, not beside one made by hand for the same payer and company, not when every company has a job of that year; said why', async () => {
+    const [A] = await team();
+    const { hid, ids } = await won(A, null), old = A.sales.deals[hid];
+    const no = (year: string, why: string) => {
+      const n = Object.keys(A.sales.deals).length;
+      expect(A.cycleTaken(old, year)).toBe(why);
+      expect(A.newCycle(hid, year)).toBeNull();
+      expect(A.teamNote).toBe(why + ' จึงเปิดรอบใหม่ปีนี้ไม่ได้');
+      expect(Object.keys(A.sales.deals)).toHaveLength(n);
+    };
+    expect(A.cycleTaken(old, '2570')).toBe('');
+    A.newCycle(hid, '2570');
+    no('2570', 'มีใบเสนอราคาร่วมปี 2570 แล้ว');
+    const hand = (year: string, payer: string, service: string[]) => A.createJoint({ title: 'ทำเอง', payer, payerGid: null, year, section: 'Event Exhibition', resp: 'หมิว', service, total: 1000, docNo: 'QT-1', docDate: '2026-10-01', members: [{ name: NAMES[0], share: null, pct: null }] });
+    await hand('2571', PAYER, ['CFP']);
+    no('2571', 'มีใบเสนอราคาร่วมปี 2571 แล้ว');
+    // another service of that payer, or another payer with one of the companies: not this one; that company is taken by the second
+    await hand('2572', PAYER, ['CFO']);
+    expect(A.cycleTaken(old, '2572')).toBe('');
+    await hand('2573', 'ผู้จ่ายอื่น', ['CFP']);
+    expect(group(A, A.newCycle(hid, '2573')!.id).members.map((x) => x.deal.client)).toEqual(NAMES.slice(1));
+    NAMES.forEach((n) => A.updateDeal(deal(A, n, { year: '2574', service: ['CFP'] }).id, { jobStatus: 'closed' }));
+    no('2574', 'ทุกบริษัทมีงานปี 2574 แล้ว');
+    // one of its companies never starts a round by itself
+    expect(A.newCycle(ids[0], '2575')).toBeNull();
+  });
+
+  it('two browsers ask for it before they hear of each other: one joint quotation, each company in it once, one line in each history', async () => {
+    const [A, B] = await team();
+    const { hid } = await won(A, B);
+    const a = A.newCycle(hid, '2570')!, b = B.newCycle(hid, '2570')!;
+    expect(b.id).toBe(a.id);
+    await settle(A, B);
+    await settle(A, B);
+    for (const e of [A, B]) {
+      expect(heads(e, '2570').map((d) => d.id)).toEqual([a.id]);
+      expect(group(e, a.id).members.map((x) => x.deal.client)).toEqual(NAMES);
+      expect(Object.values(e.sales.deals).filter((d) => d.year === '2570')).toHaveLength(6);
+      expect(history(e, hid).filter((x) => x.startsWith('เปิดรอบใหม่'))).toHaveLength(1);
+      expect(history(e, a.id)).toHaveLength(1);
+    }
+  });
+
+  it('it keeps its year, as every new round does, also with companies whose rows were there before; cancelled, it can be opened again on the same rows', async () => {
+    const [A] = await team();
+    const { hid } = await won(A, null);
+    const rows = NAMES.map((n) => deal(A, n, { year: '2570', service: ['CFP'] }).id);
+    later();
+    const h = A.newCycle(hid, '2570')!;
+    expect(group(A, h.id).members.map((x) => x.deal.id)).toEqual(rows);
+    expect(A.jointYearBlock(A.sales.deals[h.id])).toMatch(/^งานรอบใหม่ย้ายปีไม่ได้/);
+    A.updateDeal(h.id, { year: '2571' });
+    expect([h.id, ...rows].map((id) => A.sales.deals[id].year)).toEqual(Array(6).fill('2570'));
+    A.cancelJoint(h.id);
+    expect(A.sales.deals[h.id]).toBeUndefined();
+    later();
+    expect(group(A, A.newCycle(hid, '2570')!.id).members.map((x) => x.deal.id)).toEqual(rows);
+  });
+
+  it('a contact made as it is opened is noted on the old payer\'s row, with it', async () => {
+    const [A] = await team();
+    const { hid } = await won(A, null);
+    A.newCycle(hid, '2570', { type: 'call', note: 'ลูกค้าขอใบใหม่' });
+    expect(actsOf(A.sales, hid).map((x) => [x.type, x.note, x.d])).toEqual([['call', 'ลูกค้าขอใบใหม่', TODAY]]);
+    expect(recontactOf(A.sales, A.sales.deals[hid])).toBe('');
+  });
+});
+
 describe('an account that may not edit one of its rows (own work only)', () => {
   /** A team whose lead (หมิว) claimed the admin account, and เอก with a role that edits his own deals only. */
   async function accounts() {
@@ -390,6 +580,35 @@ describe('an account that may not edit one of its rows (own work only)', () => {
     expect(S.teamNote).toBe(`เปิดงานอีกครั้งไม่ได้: ${NAMES[2]} เป็นงานของ หมิว บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ใบเสนอราคาร่วมเปิดกลับพร้อมกันทั้งใบ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้าเปิดงานอีกครั้ง`);
     expect(status(S.sales, [hid, ...ids])).toEqual(Array(6).fill('closed'));
     expect(jointOf(S.sales, { id: hid })!.members).toHaveLength(5);
+  });
+
+  it('its next round is refused the same way, naming the company and whose it is; not for one that had withdrawn; nor without the right to make joint quotations', async () => {
+    const { L, S } = await accounts();
+    const { hid, ids } = await made(L, null, { resp: 'เอก', owners: ['เอก', 'เอก', 'หมิว', 'เอก', 'เอก'] });
+    L.setStep(hid, CD, { d: '2026-10-05', n: 'YES' });
+    L.closeJoint(hid);
+    await settle(L, S);
+    const why = `เปิดรอบใหม่ไม่ได้: ${NAMES[2]} เป็นงานของ หมิว บัญชีของคุณแก้ไขแถวนั้นไม่ได้ ให้ผู้รับผิดชอบแถวนั้นหรือหัวหน้าเปิดรอบใหม่`;
+    expect(S.cycleDeny(S.sales.deals[hid], '2570')).toBe(why);
+    expect(S.newCycle(hid, '2570')).toBeNull();
+    expect([S.teamNote, S.teamPendingN, Object.values(S.sales.deals).filter((d) => d.year === '2570').length]).toEqual([why, 0, 0]);
+    L.setStep(ids[2], CD, { d: '2026-10-06', n: 'NO' });
+    await settle(L, S);
+    expect(S.cycleDeny(S.sales.deals[hid], '2570')).toBe('');
+    const h = S.newCycle(hid, '2570')!;
+    await settle(S, L);
+    expect(jointOf(L.sales, h)!.members.map((x) => [x.deal.client, x.deal.resp])).toEqual([0, 1, 3, 4].map((i) => [NAMES[i], 'เอก']));
+    // a role that may edit jobs but make no joint quotation
+    const { 'edit.jqt': _jqt, ...caps } = BUILTIN.sales.c;
+    const { id } = await L.roleSave({ n: 'ไม่ทำใบร่วม', d: '', c: caps });
+    const { temp } = await L.adminCreate({ u: 'bee', name: 'บี', role: id as Role });
+    const N = mk('N');
+    expect(await N.teamOpen(URL)).toBe('accounts');
+    await N.teamLogin('bee', temp, true);
+    await N.teamChangePassword('', 'bee-pass-123');
+    await settle(N);
+    expect(N.newCycle(hid, '2571')).toBeNull();
+    expect(N.teamNote).toBe('บัญชีของคุณสร้างใบเสนอราคาร่วมไม่ได้');
   });
 
   it('a quotation of another person: refused, said whose', async () => {

@@ -1,15 +1,16 @@
 /**
  * Being reminded of a finished job's next one (เตือนต่องาน) and starting its next cycle (เปิดรอบใหม่).
  *
- * - A single job closed with a day to be reminded on (components/CloseJob.tsx) keeps that date (`recontact`, ISO). It is
- *   still a closed job (the ปิดงาน tab, the counts, สรุปผู้บริหาร), its result and its amounts as they were; the tab Waiting
- *   lists it among the customers to contact again (lib/waitList.ts). Those once closed with "ปิดแต่เก็บไว้ติดตาม" hold the same
- *   date. A job reopened loses it; clearing it returns the job to a plain ปิดงาน.
+ * - A job closed with a day to be reminded on (components/CloseJob.tsx) keeps that date (`recontact`, ISO). It is still a
+ *   closed job (the ปิดงาน tab, the counts, สรุปผู้บริหาร), its result and its amounts as they were; the tab Waiting lists it
+ *   among the customers to contact again (lib/waitList.ts). Those once closed with "ปิดแต่เก็บไว้ติดตาม" hold the same date. A
+ *   job reopened loses it; clearing it returns the job to a plain ปิดงาน.
  * - เปิดรอบใหม่ starts a NEW job of the same company for a later year (`from`: the job it continues). It takes the
  *   company, the contact details, who looks after it, where it sits and its services; nothing of the work (steps,
  *   documents, quotations, payments, the plan, the result). The old job is not changed beyond its history line and the
  *   day it was kept until, which ends with the cycle it was for.
- * - A joint quotation (its header or a company of it) closes and reopens as one, as before: no recontact, no new cycle.
+ * - A joint quotation is one job of all its companies: one day, on its payer's row (never on a company's), and one new
+ *   cycle, a joint quotation again with the companies still in it (engine newCycle, lib/joint.ts jointCycle).
  * Pure functions only (no engine, no DOM).
  */
 import { isoTh, pad } from './format';
@@ -50,10 +51,10 @@ export function recontactErr(v: string, today: string): string {
  *  day itself nobody would be reminded: lib/sales.ts waitOf 'used'). */
 export const nextErr = (v: string, today: string) => recontactErr(v, today) || (v === today ? 'วันนี้ติดต่อไปแล้ว เลือกวันหลังจากวันนี้' : '');
 
-/** A job's recontact date: set on a closed single job, a real date; '' otherwise (an open job, a joint quotation's
- *  row, a date that is not one). */
+/** A job's recontact date: set on a closed job (a joint quotation's on its payer's row), a real date; '' otherwise (an
+ *  open job, a company of a joint quotation, a date that is not one). */
 export function recontactOf(s: SalesState, d: Pick<Deal, 'id' | 'jobStatus' | 'recontact'>): string {
-  return d.jobStatus === 'closed' && jointRole(s, d) === 'plain' ? isoDay(d.recontact) : '';
+  return d.jobStatus === 'closed' && jointRole(s, d) !== 'member' ? isoDay(d.recontact) : '';
 }
 
 /** The line of a job that is kept: "เตือนต่องาน 6 ต.ค. 2570". */
@@ -76,7 +77,7 @@ export const nextYear = (iso?: string) => String(+beYear(iso) + 1);
  *  engine (edit.deal on its own work), so a viewer reads the same reason here as the engine refuses with. */
 export function cycleBlock(s: SalesState, d: Pick<Deal, 'id' | 'jobStatus'>): string {
   if (d.jobStatus !== 'closed') return 'งานนี้ยังเปิดอยู่ ปิดงานก่อนจึงเปิดรอบใหม่ได้';
-  if (jointRole(s, d) !== 'plain') return 'ใบเสนอราคาร่วมเปิดรอบใหม่ไม่ได้';
+  if (jointRole(s, d) === 'member') return 'ใบเสนอราคาร่วมเปิดรอบใหม่ทั้งใบที่แถวของผู้จ่าย';
   return '';
 }
 

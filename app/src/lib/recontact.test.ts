@@ -66,15 +66,12 @@ describe('the day a job is kept until', () => {
     expect(['kept', 'plain', 'open', 'bad'].map((id) => recontactOf(s, s.deals[id]))).toEqual(['2027-03-01', '', '', '']);
   });
 
-  it('leaves out a joint quotation\'s header and its companies, whatever they carry', () => {
+  it('of a joint quotation is its payer\'s row\'s, one for the whole of it: a company\'s row has none, whatever it carries', () => {
     const s = emptySales();
     deal(s, 'head', { jobStatus: 'closed', recontact: '2026-10-01' });
-    deal(s, 'member', { jobStatus: 'closed', recontact: '2026-10-01', gid: 9001 });
-    deal(s, 'single', { jobStatus: 'closed', recontact: '2026-10-05', gid: 9002 });
+    deal(s, 'member', { jobStatus: 'closed', recontact: '2026-10-05', gid: 9001 });
     joint(s, 'head', ['member']);
-    expect(recontactOf(s, s.deals.single)).toBe('2026-10-05');
-    expect(recontactOf(s, s.deals.member)).toBe('');
-    expect(recontactOf(s, s.deals.head)).toBe('');
+    expect([recontactOf(s, s.deals.head), recontactOf(s, s.deals.member)]).toEqual(['2026-10-01', '']);
   });
 
   it('a job reopened, or with no date, has none', () => {
@@ -98,7 +95,7 @@ describe('a new cycle (เปิดรอบใหม่)', () => {
     expect(nextYear('2026-10-22')).toBe('2570');
   });
 
-  it('is refused for an open job and for a joint quotation\'s row, and says why', () => {
+  it('is refused for an open job, and says why; a joint quotation starts one as a whole, from its payer\'s row', () => {
     const s = emptySales();
     deal(s, 'open', { jobStatus: 'open' });
     deal(s, 'closed', { jobStatus: 'closed' });
@@ -106,9 +103,9 @@ describe('a new cycle (เปิดรอบใหม่)', () => {
     deal(s, 'member', { jobStatus: 'closed', gid: 9001 });
     joint(s, 'head', ['member']);
     expect(cycleBlock(s, s.deals.open)).toContain('ปิดงานก่อน');
-    expect(cycleBlock(s, s.deals.head)).toContain('ใบเสนอราคาร่วม');
-    expect(cycleBlock(s, s.deals.member)).toContain('ใบเสนอราคาร่วม');
     expect(cycleBlock(s, s.deals.closed)).toBe('');
+    expect(cycleBlock(s, s.deals.head)).toBe('');
+    expect(cycleBlock(s, s.deals.member)).toBe('ใบเสนอราคาร่วมเปิดรอบใหม่ทั้งใบที่แถวของผู้จ่าย');
   });
 
   it('copies the company, contact, owner, referral, section, sources and services; nothing of the work', () => {
