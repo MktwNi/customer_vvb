@@ -426,6 +426,15 @@ describe('who looks after a job a file brings', () => {
     await A.importTracker(f(), Y);
     expect([ONE, TWO].map((c) => lines(A, of(A, c)[0]).length)).toEqual([1, 0]);
   });
+  it('and fills in those of a job that is here by who is on that job, not by whom the file names', async () => {
+    const [A] = await team(), H = [...PEOPLE, 'งวด 1 ยอดตามแผน'];
+    await A.importTracker(csv([[ONE, '1,000', 'สมชาย', 'เอ'], [TWO, '1,000', 'สมชาย', 'มาลี']], PEOPLE), Y);
+    may(A, { 'view.sales': 'all', 'view.money': 'all', 'set.data': 'all', 'edit.deal': 'own', 'edit.pay': 'own' });
+    const f = () => csv([[ONE, '1,000', 'สมชาย', '', '1,000'], [TWO, '1,000', 'เอ', '', '1,000']], H);
+    expect((await view(A, f(), { fill: true })).fill).toEqual({ jobs: 1, lines: 1 });
+    await A.importTracker(f(), Y, { fill: true });
+    expect([ONE, TWO].map((c) => [lines(A, of(A, c)[0]).length, who(A, c)])).toEqual([[1, [['สมชาย', ['เอ']]]], [0, [['สมชาย', ['มาลี']]]]]);
+  });
 });
 
 describe('what the page shows before the import', () => {
