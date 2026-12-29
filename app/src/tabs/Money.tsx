@@ -71,7 +71,7 @@ export function Money() {
   const follow = allF ? Y.follow : Y.follow.slice(0, 8);
 
   return (
-    <div className="mn">
+    <div className={'mn' + (tab === 'cash' ? ' cfp' : '')}>
       <div className="cs-h">
         <div>
           <h1 id="page-title">{tab === 'cash' ? `Cashflow ปี ${year}` : `การเงินรวม ปี ${be}`}</h1>

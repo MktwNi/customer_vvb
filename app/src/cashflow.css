@@ -17,14 +17,6 @@
 
 /* ---- the Cashflow tab */
 .cf-hint b{font-weight:500;color:var(--ink)}
-/* a card that is a button and holds a link of its own (ค้างรับในปีนี้ and its late figure): the button
-   covers the card from behind (out of the cards' row grid), the link sits above it */
-.cf-kpi-st{position:relative;cursor:pointer}
-.cf-kpi-hit{position:absolute;inset:0;margin:0;padding:0;border:0;border-radius:inherit;background:transparent;cursor:pointer;font:inherit}
-.cf-kpi-st .kpi-f .sl-kpi-link{position:relative;z-index:1}
-.cf-recon{margin:-4px 2px 0;font-size:var(--fs-sec);color:var(--muted);line-height:1.6}
-.cf-recon b{font-weight:500;color:var(--ink-2)}
-.cf-recon .lnk{font-size:var(--fs-sec)}
 .cf-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
 .cf-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--sh-card);--card-x:24px;padding:20px var(--card-x) 18px;min-width:0}
 .cf-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}

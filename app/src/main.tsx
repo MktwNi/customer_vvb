@@ -29,6 +29,8 @@ import './openrow.css';
 import './units.css';
 // the month check for accounting: the month card and year table under the Cashflow chart, the deal panel's chip
 import './paycheck.css';
+// the cards at the top of Cashflow (components/CashCards)
+import './cash-cards.css';
 // who still owes, under the Cashflow cards (components/OwedTable)
 import './owed.css';
 // job expenses where a job is worked on: the deal panel's ค่าใช้จ่ายของงาน, its dialog, the phone card's row
