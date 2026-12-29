@@ -79,7 +79,7 @@ export interface Deal {
   order: number;
   /** The import (from the old tracker) that added it, so that import can be undone. */
   imp?: string;
-  /** A closed single job kept for a follow-up: the date to contact again (ISO, lib/recontact.ts). '' or absent: plain ปิดงาน. */
+  /** The day to be reminded of a closed single job's next one (ISO, lib/recontact.ts). '' or absent: a plain ปิดงาน. */
   recontact?: string;
   /** The job this one continues as a new cycle (เปิดรอบใหม่): the old job's id. Absent for a job made any other way. */
   from?: string;

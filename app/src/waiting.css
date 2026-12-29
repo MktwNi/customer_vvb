@@ -145,6 +145,7 @@ button.wt-w{cursor:pointer}
 .wt-ul>li{display:flex;align-items:center;gap:12px;min-height:62px;border-top:1px solid var(--divider)}
 .wt-ul>li:first-child{border-top:0}
 .wt-ul>li{padding:7px 0}
+.wt-ul>li[aria-current=true]{margin:0 -10px;padding-inline:10px;border-radius:12px;background:var(--tint-2)}
 .wt-tx{flex:1;min-width:0;display:flex;flex-direction:column;line-height:23px}
 .wt-tx>.bits{flex-wrap:nowrap;font-size:var(--fs-sec);color:var(--ink-2)}
 .wt-tx>.bits>span:not(:last-child){flex:none}

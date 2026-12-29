@@ -500,12 +500,11 @@ export function closePrompt(s: SalesState, d: Deal, name: string, via: 'result' 
   const lead = r === 'NO' ? 'ผลการขายเป็น NO' : via === 'payment' ? 'รับชำระครบทุกงวดแล้ว' : 'ได้งานและรับชำระครบแล้ว';
   return `${lead} ปิดงาน ${name} เลยไหม?`;
 }
-/** Asked before closing a deal that is not ready (from ⋯ or the panel head); '' when it is ready. */
-export function closeConfirm(s: SalesState, d: Deal, today: string, name: string) {
-  if (closeReady(s, d, today)) return '';
-  const won = dealResult(s, d) === 'YES', left = won ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
-  const why = left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : won && dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ยังไม่มีผลการขาย ยอดจะไม่นับใน Forecast รวม';
-  return `ปิดงาน “${name}” ตอนนี้? ${why} งานจะย้ายไปแท็บปิดงาน เปิดกลับได้`;
+/** What the closing dialog says first (components/CloseJob.tsx): how the job stands, and where closing takes it. */
+export function closeSays(s: SalesState, d: Deal, today: string, name: string) {
+  const r = dealResult(s, d), left = r === 'YES' ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
+  const how = r === 'NO' ? 'ไม่ได้งาน' : r !== 'YES' ? 'ยังไม่มีผลการขาย' : left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ได้งานและรับชำระครบแล้ว';
+  return `งาน “${name}” ${how} ปิดแล้วงานจะย้ายไปแท็บปิดงาน ${['YES', 'NO'].includes(r) ? '' : 'ยอดไม่นับใน Forecast รวม '}เปิดกลับได้`;
 }
 
 /**

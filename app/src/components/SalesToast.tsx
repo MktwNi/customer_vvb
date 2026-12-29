@@ -1,22 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { useApp, useEngineVersion, type ToastAct } from '../state';
 import { fmtN, todayISO } from '../lib/format';
 import { closeReady, dealResult, hasPlan, jointOf, jointRole, planOf, type Deal } from '../lib/sales';
 import { jointCloseOf, jointLine } from '../lib/joint';
-import { closeConfirm, closePrompt, jobName } from '../lib/salesUi';
+import { closePrompt, jobName } from '../lib/salesUi';
 import { errText } from '../lib/teamSync';
 import { docById, qtSentView } from '../lib/notify';
 import { refollowIds, refollowWord, undoSentNote } from '../lib/bulk';
 import { planDayLink } from '../lib/planCal';
 import { recvUndoText, undoReceive } from '../lib/attachPlan';
-import { KEEP_HINT, KEEP_LABEL, RECONTACT_LABEL, keptLine, recontactErr, yearLater } from '../lib/recontact';
-import { DialogActions, Modal } from './Dialog';
-import { DateField } from './ui';
+import { keptLine } from '../lib/recontact';
+import { CloseJob } from './CloseJob';
 import { CycleDialog } from './CycleDialog';
 import { WonDialog } from './WonDocs';
 import { missingN } from '../lib/wonDocs';
 import { ST_WORD } from '../lib/custStatus';
 import { undoneSays } from '../lib/statusPick';
+import { waitLink } from '../lib/waitList';
 
 /**
  * What the Sales Tracker's own actions say, and closing a job (tracker spec §1): the table, the phone
@@ -62,8 +62,7 @@ export function useSalesActs() {
     } else say(`ได้งานแล้ว | แผนชำระ ${planOf(e.sales, d, today)?.n} งวดเริ่มนับวันครบกำหนดจากวันนี้`);
   };
   /** Close a job (the ปิดงาน action). A joint quotation always asks, from its header or any of its companies: it
-   *  closes as one (components/JointQt.tsx JointClose). A single job asks how: plain ปิดงาน, or ปิดแต่เก็บไว้ติดตาม
-   *  on a date (CloseJobDialog). */
+   *  closes as one (components/JointQt.tsx JointClose). A single job: components/CloseJob.tsx. */
   const close = (id: string) => {
     const d = e.sales.deals[id];
     if (!d || !e.canDeal('edit.deal', d)) return;
@@ -71,7 +70,7 @@ export function useSalesActs() {
     if (hid) return set({ jqDlg: { k: 'close', hid }, slPrompt: null, slToast: null });
     set({ slConfirm: id, slPrompt: null, slToast: null });
   };
-  /** Move the job to the ปิดงาน tab; `keep`: the date it is kept to contact again ('' = a plain ปิดงาน). */
+  /** Move the job to the ปิดงาน tab; `keep`: the day to be reminded of its next one ('' none). */
   const closeNow = (id: string, keep = '') => {
     const d = e.sales.deals[id];
     if (!d) return;
@@ -135,6 +134,7 @@ export function SalesMessages() {
     if (a.act === 'refollow' && a.ids) return acts.say(refollowWord(refollowIds(e, a.ids)), { ms: 4000 });
     // a send just made, taken back (engine.undoSent: within 10 minutes, rows nobody has worked on since)
     if (a.act === 'sendUndo' && a.k) return acts.say(undoSentNote(e.undoSent(a.k)), { ms: 6000 });
+    if (a.act === 'goWait') return go('sales', { ...waitLink(todayISO(), a.day), slWaitAt: a.deal || '', last: { ...ui.last, deal: a.deal }, slToast: null, sel: null, deal: null });
     if (a.act === 'goSales') return go('sales', { slView: 'table', ...(a.year ? { slYear: a.year } : {}), slToast: null, sel: null });
     if (a.act === 'goPlan') return go('plan', { ...(a.day ? planDayLink(a.day) : {}), slToast: null, sel: null });
     if (a.act === 'plan' && a.deal) return set({ deal: a.deal, dpPlan: 'edit', slToast: null });
@@ -214,55 +214,9 @@ export function SalesMessages() {
           </div>
         )}
       </div>
-      {ask && <CloseJobDialog d={ask} onClose={() => set({ slConfirm: null })} />}
+      {ask && <CloseJob key={ask.id} d={ask} onClose={() => set({ slConfirm: null })} />}
       {ui.wonDlg && <WonDialog key={ui.wonDlg} />}
       {ui.cycleDlg && <CycleDialog id={ui.cycleDlg} />}
     </>
-  );
-}
-
-/**
- * Closing a single job (the ปิดงาน action): the question when it is not finished yet (closeConfirm), then the
- * choice. ปิดงาน closes it as it always did; ปิดแต่เก็บไว้ติดตาม closes it and keeps the date to contact again
- * (lib/recontact.ts): the date is a real one, today or later, a year on when nothing is changed.
- */
-function CloseJobDialog({ d, onClose }: { d: Deal; onClose: () => void }) {
-  const { engine: e } = useApp();
-  const acts = useSalesActs();
-  const today = todayISO();
-  const [keep, setKeep] = useState(false);
-  const [date, setDate] = useState(() => yearLater(today));
-  const name = jobName(d);
-  const q = closeConfirm(e.sales, d, today, name);
-  const err = keep ? recontactErr(date, today) : '';
-  return (
-    <Modal title="ปิดงานตอนนี้?" onClose={onClose} focus="dialog">
-      {/* a form, so Enter on the choice confirms (display: contents keeps the dialog's layout) */}
-      <form style={{ display: 'contents' }} onSubmit={(ev) => { ev.preventDefault(); if (!err) acts.closeNow(d.id, keep ? date : ''); }}>
-        <p style={{ margin: 0, lineHeight: 1.6 }}>{q || `งาน “${name}” พร้อมปิดแล้ว งานจะย้ายไปแท็บปิดงาน เปิดกลับได้`}</p>
-        <fieldset className="cl-how">
-          <legend>วิธีปิดงาน</legend>
-          <label className="cl-opt">
-            <input type="radio" name="close-how" checked={!keep} onChange={() => setKeep(false)} />
-            <span><b>ปิดงาน</b><small>งานจะย้ายไปแท็บปิดงาน</small></span>
-          </label>
-          <label className="cl-opt">
-            <input type="radio" name="close-how" checked={keep} onChange={() => setKeep(true)} />
-            <span><b>{KEEP_LABEL}</b><small>{KEEP_HINT}</small></span>
-          </label>
-        </fieldset>
-        {keep && (
-          <div className="cl-date">
-            <span>{RECONTACT_LABEL}</span>
-            <DateField value={date} onChange={setDate} label={RECONTACT_LABEL} min={today} />
-            {err && <small role="alert" className="t-warn">{err}</small>}
-          </div>
-        )}
-        <DialogActions>
-          <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-          <button type="submit" className="btn pri" disabled={!!err}>{keep ? KEEP_LABEL : 'ปิดงาน'}</button>
-        </DialogActions>
-      </form>
-    </Modal>
   );
 }

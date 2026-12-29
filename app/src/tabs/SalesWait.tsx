@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { fmtN, isoTh, telHref } from '../lib/format';
@@ -55,6 +55,12 @@ export function WaitView({ all, today }: { all: Deal[]; today: string }) {
   const [held, setHeld] = useState<HeldSlot | null>(null), now = holdSlot(held, at, ui.slWait, w);
   if (!held || held.at !== now.at || held.want !== now.want || held.key !== now.key) setHeld(now);
   const open = slotOf(w, now.key), go = (key: string) => set({ slWait: key });
+  // opened for one customer (a message's "ดูแท็บ Waiting"): the list begins where they stand, until another one is asked for
+  const asked = JSON.stringify([ui.slF, kind, ui.slWait]), [seek, setSeek] = useState({ id: ui.slWaitAt, asked });
+  if (ui.slWaitAt && (ui.slWaitAt !== seek.id || asked !== seek.asked)) setSeek({ id: ui.slWaitAt, asked });
+  useEffect(() => {
+    if (ui.slWaitAt) set({ slWaitAt: '' });
+  }, [ui.slWaitAt]); // eslint-disable-line react-hooks/exhaustive-deps
   // several customers given one day at once (a computer's: components of a phone's list have no room for it)
   const [many, setMany] = useState(false), way = useRef<HTMLButtonElement>(null);
   const endMany = () => {
@@ -79,7 +85,7 @@ export function WaitView({ all, today }: { all: Deal[]; today: string }) {
       ) : (
         <>
           <Strip w={w} open={open.key} go={go} phone={phone} />
-          <People key={at + open.key} at={open} w={w} go={go} today={today} phone={phone} many={many && !phone} endMany={endMany} />
+          <People key={at + open.key + seek.id} at={open} w={w} go={go} today={today} phone={phone} many={many && !phone} endMany={endMany} seek={seek.asked === asked ? seek.id : ''} />
         </>
       )}
     </div>
@@ -194,8 +200,9 @@ function saidOf(e: Engine, S: SalesState, r: WaitRow, today: string, attr: boole
 /** The jobs whose money a row holds. */
 const theirs = (r: WaitRow) => (r.g ? [r.d, ...r.deals] : [r.d]);
 
-/** The names of one place of the wave, and what is said over them. `many`: they are being chosen, to be given one day. */
-export function People({ at, w, go, today, phone, many, endMany }: { at: WaitSlot; w: WaitSlots; go: (key: string) => void; today: string; phone: boolean; many: boolean; endMany: () => void }) {
+/** The names of one place of the wave, and what is said over them. `many`: they are being chosen, to be given one day; `seek`:
+ *  the customer it begins at. */
+export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { at: WaitSlot; w: WaitSlots; go: (key: string) => void; today: string; phone: boolean; many: boolean; endMany: () => void; seek?: string }) {
   const { engine: e, ui } = useApp();
   const acts = useSalesActs();
   const ver = useEngineVersion(), S = e.sales, money = e.can('view.money'), edits = e.can('edit.deal'), done = at.key === 'due', attr = jointAttr(normSalesFilter({ year: '', ...ui.slF }));
@@ -235,7 +242,8 @@ export function People({ at, w, go, today, phone, many, endMany }: { at: WaitSlo
     box.addEventListener('scroll', say, { passive: true });
     return () => box.removeEventListener('scroll', say);
   }, [ask]);
-  const p = { rows: at.rows, today, money, done: done && edits && !many, attr, onAsk, ...(many && { tick: { ids: picks, may: new Set(may.map((r) => r.d.id)), flip } }) };
+  const here = seek ? at.rows.findIndex((r) => [r.d, ...r.deals].some((d) => d.id === seek)) : -1;
+  const p = { rows: at.rows, today, money, done: done && edits && !many, attr, onAsk, here, ...(many && { tick: { ids: picks, may: new Set(may.map((r) => r.d.id)), flip } }) };
   return (
     <section className="card wt-card" aria-label={`${at.title} ${fmtN(at.n)} ราย`}>
       {many && at.n > 0 ? (
@@ -293,6 +301,8 @@ interface NamesProps {
   rows: WaitRow[]; today: string; money: boolean; attr: boolean; onAsk: OnAsk;
   /** the tick "ติดต่อแล้ว" */
   done: boolean;
+  /** the row it begins at; -1 none */
+  here: number;
   /** the rows are being chosen: which are, which can be */
   tick?: { ids: ReadonlySet<string>; may: ReadonlySet<string>; flip: (id: string) => void };
 }
@@ -308,7 +318,12 @@ const ROW = 60;
 const STEP = 12, DRAWN = 4 * STEP;
 
 function Names(p: NamesProps) {
-  const { rows, money, done, tick, onAsk } = p, box = useRef<HTMLDivElement>(null), [step, setStep] = useState(0);
+  const { rows, money, done, tick, onAsk, here } = p, box = useRef<HTMLDivElement>(null), [step, setStep] = useState(() => Math.max(0, Math.floor(here / STEP) - 1));
+  // (the row it begins at stands in the middle of the box)
+  useLayoutEffect(() => {
+    const sc = box.current!.closest('.scr-x')!;
+    if (here > 0) sc.scrollTop = (here + 1) * ROW - sc.clientHeight / 2;
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const sc = box.current!.closest('.scr-x')!, say = () => setStep(Math.max(0, Math.floor(sc.scrollTop / (ROW * STEP)) - 1));
     say();
@@ -404,10 +419,13 @@ function Why({ x, may, onAsk }: AskProps & { may: boolean }) {
 const DayBtn = ({ x, onAsk }: AskProps) => <button type="button" className="lnk wt-add" data-wt="day" aria-haspopup="dialog" aria-label={`${x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}ติดต่อ ${x.name}`} onClick={(ev) => onAsk('day', x.r.d, ev.currentTarget)}>{x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}</button>;
 const DoneBtn = ({ x, onAsk }: AskProps) => <button type="button" className="wt-ok" data-wt="done" aria-haspopup="dialog" aria-label={`ติดต่อ ${x.name} แล้ว`} title="ติดต่อแล้ว" onClick={(ev) => onAsk('done', x.r.d, ev.currentTarget)}><Icon name="check" size={16} /></button>;
 
-/** On a phone: forty names, and forty more each time the end of them comes near. */
+/** On a phone: forty names (or as many as reach the one it begins at), and forty more each time the end of them comes near. */
 const MORE = 40;
 function Cards(p: NamesProps) {
-  const { rows } = p, [shown, setShown] = useState(MORE), end = useRef<HTMLDivElement>(null), said = useSaid(p, 0, shown);
+  const { rows, here } = p, [shown, setShown] = useState(Math.max(MORE, here + MORE / 2)), end = useRef<HTMLDivElement>(null), said = useSaid(p, 0, shown), list = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    if (here >= 0) list.current!.children[here]?.scrollIntoView({ block: 'center' });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!end.current) return;
     const io = new IntersectionObserver((xs) => xs.some((x) => x.isIntersecting) && setShown((n) => n + MORE), { rootMargin: '600px' });
@@ -416,16 +434,16 @@ function Cards(p: NamesProps) {
   }, [shown, rows]);
   return (
     <>
-      <ul className="wt-ul">{said.map((x) => <Card key={x.r.d.id} x={x} done={p.done} onAsk={p.onAsk} />)}</ul>
+      <ul className="wt-ul" ref={list}>{said.map((x) => <Card key={x.r.d.id} x={x} done={p.done} onAsk={p.onAsk} />)}</ul>
       {rows.length > shown && <div className="wt-end" ref={end} />}
     </>
   );
 }
 function Card({ x, done, onAsk }: AskProps & { done: boolean }) {
-  const { engine: e, set } = useApp();
+  const { engine: e, ui, set } = useApp();
   const { r, name, by } = x, { d } = r, may = e.canDeal('edit.deal', d), text = (x.what || x.note).slice(0, SEEN);
   return (
-    <li data-id={d.id}>
+    <li data-id={d.id} aria-current={(ui.deal || ui.last.deal) === d.id || undefined}>
       <span className="wt-tx">
         <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}><b><Th>{name}</Th>{r.g && <small> ร่วม {fmtN(r.deals.length)} บริษัท</small>}</b></button>
         <Bits>

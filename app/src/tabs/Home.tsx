@@ -9,6 +9,7 @@ import { MONTHS, greetOf, khun, longDate } from '../lib/welcome';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
+import { waitLink } from '../lib/waitList';
 import { recontactOf } from '../lib/recontact';
 import { overdueDays, waitDays, type Deal } from '../lib/sales';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
@@ -68,8 +69,8 @@ export function Home() {
   const who = (t: Task) => e.company(t.gid)?.name || t.title;
   const kind = (t: Task) => TT.find((x) => x[0] === t.type)?.[1] || '';
   const [sel, setSel] = useState(today);
-  // jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม) and customers Waiting for a day: their date to contact again, a third
-  // dot, for those who see the Sales Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  // customers Waiting for a day and finished jobs to be reminded of: a third dot on that day, for those who see the Sales
+  // Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   const job = (d: Deal) => ({ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year });
   const kept: KeptJob[] = e.can('view.sales')
     ? [
@@ -156,11 +157,12 @@ export function Home() {
   const dayRow = (d: string) => (x: (typeof days)[number]['items'][number]) => {
     const t = (
       <>
-        <span className={'hm-it-tm' + (x.tgo ? ' tgo' : x.deal ? ' rc' : '')}>{x.tm}</span>
+        <span className={'hm-it-tm' + (x.tgo ? ' tgo' : x.deal || x.wait ? ' rc' : '')}>{x.tm}</span>
         <span className="hm-it-t"><b>{x.t}</b><small>{x.sub}{x.tgo ? '' : ' | งานขาย'}</small></span>
       </>
     );
     if (x.tgo) return <div key={x.k} className="hm-it">{t}</div>;
+    if (x.wait) return <button key={x.k} type="button" className="hm-it" onClick={() => go('sales', waitLink(today, d))}>{t}</button>;
     if (x.deal) return <button key={x.k} type="button" className="hm-it" onClick={() => set({ deal: x.deal })}>{t}</button>;
     return <button key={x.k} type="button" className="hm-it" onClick={() => go('plan', planDayLink(d))}>{t}</button>;
   };
@@ -321,13 +323,14 @@ export function Home() {
                     </span>
                   </>
                 );
-                // a TGO date has no page of its own here; a kept job opens the job (เปิดรอบใหม่ is there); an
-                // appointment opens its day on แผนติดต่อ
+                // a TGO date has no page of its own here; a customer to contact again opens the job (เปิดรอบใหม่ is there),
+                // many of them the tab Waiting at that day; an appointment opens its day on แผนติดต่อ
                 if (x.tgo) return <div key={x.k} className="hm-ap tgo">{body}</div>;
+                if (x.wait) return <button key={x.k} type="button" className="hm-ap rc" onClick={() => go('sales', waitLink(today, sel))}>{body}</button>;
                 if (x.deal) return <button key={x.k} type="button" className="hm-ap rc" onClick={() => set({ deal: x.deal })}>{body}</button>;
                 return <button key={x.k} type="button" className="hm-ap" onClick={() => go('plan', planDayLink(sel))}>{body}</button>;
               })}
-              <button type="button" className="lnk" onClick={() => go('plan', planDayLink(sel))}>{selItems.some((x) => !x.tgo && !x.deal) ? 'เปิดในแผนติดต่อ' : 'เพิ่มนัดในแผนติดต่อ'}</button>
+              <button type="button" className="lnk" onClick={() => go('plan', planDayLink(sel))}>{selItems.some((x) => !x.tgo && !x.deal && !x.wait) ? 'เปิดในแผนติดต่อ' : 'เพิ่มนัดในแผนติดต่อ'}</button>
             </div>
           </section>
         )}

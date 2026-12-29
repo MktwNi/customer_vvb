@@ -71,7 +71,7 @@ import { clashSvc, companyCount, jobCoKey, maySame, sendState, svcClean, svcText
 // jobs from a file: the old Sales Tracker's, or the form
 import { fillOf, importView, keptOf, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
 import { openTrackerFile, readTracker, type TrackerFile, type Undated } from './trackerFile';
-import { CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, recontactErr, recontactOf } from './recontact';
+import { AGAIN_DAY, CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, keptLine, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName } from './sales';
 // a customer's status: Waiting, back to talking, a quotation sent
 import { STATUS_KEY, ST_WORD, markRec, sameStep, type CustSt, type StUndo, type WaitUndo } from './custStatus';
@@ -4082,13 +4082,13 @@ export class GccEngine {
     const TH: Partial<Record<keyof Deal, string>> = {
       client: 'ชื่อลูกค้า', contactName: 'ผู้ติดต่อ', phone: 'เบอร์', email: 'อีเมล', resp: 'ผู้ดูแลหลัก', co: 'ผู้ดูแลรอง', referral: 'แหล่งที่มา', contactDate: 'วันที่ติดต่อ',
       jobStatus: 'สถานะงาน', forecast: 'Forecast', actual: 'Actual', source: 'SOURCE', service: 'บริการ', section: 'หมวด', gid: 'เชื่อมกับบริษัท',
-      recontact: 'ติดต่อใหม่',
+      recontact: AGAIN_DAY,
     };
     // a job's year is its own history line (เปลี่ยนปีของงานเป็น 2570), not one more word of "แก้ไข"
     if (changed.includes('year')) this.salesLog(n, yearChangeWords(n.year));
     const what = changed.filter((k) => k !== 'year').map((k) => TH[k]).filter(Boolean).join(', ');
-    // closed and kept for a follow-up: one history line says so (the date in words)
-    if (patch.jobStatus === 'closed' && n.recontact) this.salesLog(n, 'ปิดงาน', `เก็บไว้ติดตาม${SAVED_SEP}ติดต่อใหม่ ${isoTh(n.recontact)}`);
+    // closed with a day to be reminded of its next one: the history line says so (the date in words)
+    if (patch.jobStatus === 'closed' && n.recontact) this.salesLog(n, 'ปิดงาน', keptLine(n.recontact));
     else if (what) this.salesLog(n, patch.jobStatus === 'closed' ? 'ปิดงาน' : patch.jobStatus === 'open' ? 'เปิดงานอีกครั้ง' : 'แก้ไข', what);
     this.saveSales();
   }

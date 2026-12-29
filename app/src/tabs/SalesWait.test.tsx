@@ -206,6 +206,19 @@ describe('the names under it', () => {
     expect(n).toBeLessThan(60);
     expect(h).toContain('aria-rowcount="601"');
   });
+  it('opened for one customer (“ดูแท็บ Waiting” of a message): the list begins where they stand, marked; for one who is not there, at its start', () => {
+    const many = Object.fromEntries(Array.from({ length: 600 }, (_, i) => ['c' + String(i).padStart(3, '0'), { day: '2027-01-04' }]));
+    const last = { deal: 'c417' } as UIState['last'], h = page(tracker(many), { slWait: '2027-01', slWaitAt: 'c417', last }), rows = list(h).rows.split(' ');
+    expect(rows).toContain('c417');
+    expect(rows).not.toContain('c000');
+    expect(rows.length).toBeLessThan(60);
+    expect(h.match(/aria-current="true"[^>]*data-id="([^"]*)"/)?.[1]).toBe('c417');
+    expect(list(page(tracker(many), { slWait: '2027-01', slWaitAt: 'gone' })).rows).toMatch(/^c000 /);
+  });
+  it('for a company of a joint quotation: the row of its payer', () => {
+    const jobs = { ...Object.fromEntries(Array.from({ length: 200 }, (_, i) => ['c' + String(i).padStart(3, '0'), { day: '2027-01-04' }])), z1: { day: '2027-01-04' }, z2: {} };
+    expect(list(page(tracker(jobs, { z1: ['z2'] }), { slWait: '2027-01', slWaitAt: 'z2' })).rows).toMatch(/ z1$/);
+  });
 });
 
 describe('finished jobs to ask again', () => {
@@ -322,5 +335,11 @@ describe('on a phone', () => {
     expect([...h.matchAll(/<li data-id=/g)]).toHaveLength(40);
     expect(h).toContain('class="wt-end"');
     expect(phone(tracker(SOME))).not.toContain('class="wt-end"');
+  });
+  it('opened for one customer far down: as many names as reach them, marked', () => {
+    const many = Object.fromEntries(Array.from({ length: 300 }, (_, i) => ['c' + String(i).padStart(3, '0'), { day: '2027-01-04' }]));
+    const h = phone(tracker(many), { slWait: '2027-01', slWaitAt: 'c123', last: { deal: 'c123' } as UIState['last'] });
+    expect([...h.matchAll(/<li data-id=/g)].length).toBeGreaterThan(123);
+    expect(h).toContain('<li data-id="c123" aria-current="true">');
   });
 });

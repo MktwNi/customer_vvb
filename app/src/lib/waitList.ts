@@ -110,10 +110,18 @@ export interface WaitSlots { due: WaitSlot; months: WaitSlot[]; none: WaitSlot }
 const MONTHS = 13;
 const be = (ym: string) => String(+ym.slice(0, 4) + 543);
 
+/** The month after them. */
+const endOf = (today: string) => addMonths(today.slice(0, 7) + '-01', MONTHS).slice(0, 7);
+/** The place of the wave that holds a day; '' for none (the one the tab opens on by itself). */
+export const placeOf = (day: string, today: string, end = endOf(today)) => (!day ? '' : day <= today ? 'due' : day.slice(0, 7) < end ? day.slice(0, 7) : 'later');
+/** The tab, opened from another page at a day: everyone in it (or `who`'s), whatever the table was filtered by, so that whom
+ *  the link spoke of is there. */
+export const waitLink = (today: string, day = '', who = '') => ({ slView: 'wait' as const, slWait: placeOf(day, today), slWaitKind: '' as const, slF: who ? { resp: { v: [who] } } : {} });
+
 export function waitSlots(rows: readonly WaitRow[], today: string): WaitSlots {
-  const at = new Map<string, WaitRow[]>(), first = today.slice(0, 7) + '-01', end = addMonths(first, MONTHS).slice(0, 7);
+  const at = new Map<string, WaitRow[]>(), first = today.slice(0, 7) + '-01', end = endOf(today);
   for (const r of rows) {
-    const k = !r.day ? 'none' : r.day <= today ? 'due' : r.day.slice(0, 7) < end ? r.day.slice(0, 7) : 'later', l = at.get(k);
+    const k = placeOf(r.day, today, end) || 'none', l = at.get(k);
     if (l) l.push(r);
     else at.set(k, [r]);
   }

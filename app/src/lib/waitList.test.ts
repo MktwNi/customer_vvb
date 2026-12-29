@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
 import { emptySales, newDeal, normSalesFilter, type Deal, type SalesState } from './sales';
 import { trackerFields } from './salesUi';
-import { custN, dayGroups, holdSlot, nextSlot, noteOf, openKey, rowsN, slotOf, waitDeals, waitFilter, waitN, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
+import { custN, dayGroups, holdSlot, nextSlot, noteOf, openKey, placeOf, rowsN, slotOf, waitDeals, waitFilter, waitLink, waitN, waitRows, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
 
 const T = '2026-12-29';
 interface Job { p?: Partial<Deal>; day?: string; why?: string; steps?: Record<string, [string, string?]>; kept?: string }
@@ -100,6 +100,16 @@ describe('the wave: what is due, a year of months, what is after them, and those
   });
   it('a slot asked for that is not there is the one that opens', () => {
     expect(slotOf(w, '2020-01').key).toBe('due');
+  });
+});
+
+describe('opened from another page', () => {
+  it('at the place of a day: due, its month, or after the months; without a day, as the tab opens by itself', () => {
+    expect(['2026-11-30', T, '2027-01-05', '2027-12-31', '2028-01-01', ''].map((d) => placeOf(d, T))).toEqual(['due', 'due', '2027-01', '2027-12', 'later', '']);
+  });
+  it('with everyone in it whatever the table was filtered by, or one person’s', () => {
+    expect(waitLink(T, '2027-01-05')).toEqual({ slView: 'wait', slWait: '2027-01', slWaitKind: '', slF: {} });
+    expect(waitLink(T, '', 'หมิว').slF).toEqual({ resp: { v: ['หมิว'] } });
   });
 });
 

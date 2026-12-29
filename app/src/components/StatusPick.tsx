@@ -120,6 +120,29 @@ export function WhyField({ value, onChange }: { value: string; onChange: (v: str
   );
 }
 
+/** Saves a status that was picked. Accounting is asked first when it touches money they have checked (a result taken back, or
+ *  given); what was done is said with its way back, and then what a result asks for in its place: the plan, what is missing,
+ *  or closing the job. `then`: once it is saved. */
+export function useSavePick() {
+  const { engine: e } = useApp();
+  const acts = useSalesActs();
+  return (d: Deal, to: CustSt, o: { day: string; why: string }, then?: () => void) => {
+    const S = e.sales, today = todayISO(), from = custStatus(S, d, today), w = waitOf(S, d, today);
+    askPay(e, { d, after: afterPick(S, d.id, pickWrites(S, d, to, today, o).rec), kind: 'edit', title: 'เปลี่ยนสถานะเป็น ' + ST_WORD[to], verb: 'บันทึก', run: () => {
+      const said = savedSays(jobName(d), from, to, w, o, today);
+      const result = to === 'won' || to === 'lost', was = closeReady(e.sales, d, today);
+      const u = result ? e.pickResult(d.id, to) : to === 'new' ? null : e.setCustStatus(d.id, to, o);
+      if (!u) return;
+      acts.say(said, { ms: 9000 });
+      if (result) acts.afterResult(d, was);
+      // (they left the table they were in: where they are now)
+      if (to === 'wait' && from !== 'wait') acts.more({ label: `ดูแท็บ ${ST_WORD.wait}`, act: 'goWait', deal: d.id, day: o.day });
+      acts.more({ label: 'เลิกทำ', act: 'stUndo', st: u });
+      then?.();
+    } });
+  };
+}
+
 /** Every status on the page that can be pressed, in order. */
 const words = () => [...document.querySelectorAll<HTMLElement>('[data-cst]')];
 /** The box over the table that is pressed, or the first: where the keyboard goes when no row is left to press. */
@@ -128,8 +151,7 @@ const boxOf = () => document.querySelector<HTMLElement>('.cst-c[aria-pressed="tr
 /** The five statuses, what Waiting needs, and what the pick does: a popover on the word, a sheet on a phone. */
 function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<HTMLElement | null>; align: 'start' | 'end'; onClose: () => void }) {
   const { engine: e } = useApp();
-  const acts = useSalesActs();
-  const uid = useId();
+  const savePick = useSavePick(), uid = useId();
   const S = e.sales, today = todayISO(), from = custStatus(S, d, today), w = waitOf(S, d, today);
   const [to, setTo] = useState<CustSt | ''>(from === 'new' ? '' : from);
   // (a day that has come is over: Waiting on needs another)
@@ -139,33 +161,22 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
   // Waiting without a day would never come back to anyone: it is asked for, and nothing is chosen for them
   const lack = to !== 'wait' ? '' : day ? recontactErr(day, today) : 'เลือกก่อนว่าจะติดต่อใหม่เมื่อไร';
   const fc = e.can('view.money') ? dealMoney(S, d).forecast : null;
-  const also = pickSays(rec), name = jobName(d);
+  const also = pickSays(rec);
   const save = (ev: FormEvent) => {
     ev.preventDefault();
     if (!to || !rec.length || lack) return;
     onClose();
     // (the words of the table in their order: a row that moves to another group leaves its place to the next one)
     const at = words().indexOf(anchor.current!);
-    // (accounting asked first when the change touches money it has checked: a result taken back, or given)
-    askPay(e, { d, after: afterPick(e.sales, d.id, rec), kind: 'edit', title: 'เปลี่ยนสถานะเป็น ' + ST_WORD[to], verb: 'บันทึก', run: () => {
-      const said = savedSays(name, from, to, w, { day, why }, today);
-      const result = to === 'won' || to === 'lost', was = closeReady(e.sales, d, today);
-      const u = result ? e.pickResult(d.id, to) : to === 'new' ? null : e.setCustStatus(d.id, to, { day, why });
-      if (!u) return;
-      acts.say(said, { ms: 9000 });
-      // (then what a result asks for in its place: the plan, what is missing, or closing the job)
-      if (result) acts.afterResult(d, was);
-      acts.more({ label: 'เลิกทำ', act: 'stUndo', st: u });
-      // the keyboard stays where it was: on this word, or on the one that took its place
-      requestAnimationFrame(() => {
-        if (document.activeElement !== document.body) return;
-        const all = words(), here = anchor.current?.isConnected ? anchor.current : all[at] || all[all.length - 1] || boxOf();
-        here?.focus({ preventScroll: true });
-      });
-    } });
+    // the keyboard stays where it was: on this word, or on the one that took its place
+    savePick(d, to, { day, why }, () => requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const all = words(), here = anchor.current?.isConnected ? anchor.current : all[at] || all[all.length - 1] || boxOf();
+      here?.focus({ preventScroll: true });
+    }));
   };
   return (
-    <Pop anchor={anchor} onClose={onClose} align={align} width={432} kind="dialog" className="cst-pop" label={`เปลี่ยนสถานะของ ${name}`} title={`สถานะของ ${name}`}>
+    <Pop anchor={anchor} onClose={onClose} align={align} width={432} kind="dialog" className="cst-pop" label={`เปลี่ยนสถานะของ ${jobName(d)}`} title={`สถานะของ ${jobName(d)}`}>
       <form className="cst-form" onSubmit={save}>
         <div className="cst-list" role="radiogroup" aria-label="สถานะลูกค้า">
           {ST_PICKS.map((k) => (

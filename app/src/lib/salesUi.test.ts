@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, filterDeals, newDeal, normSalesFilter, planOf, salesStats, setMoneyHidden, type Deal, type PayLine, type SalesState } from './sales';
 import {
-  actualSource, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
+  actualSource, closeSays, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
 } from './salesUi';
 
 const deal = (p: Partial<Deal> = {}): Deal => newDeal({ id: p.id || 'd' + Math.random().toString(36).slice(2), client: 'บริษัท ก', year: '2569', ...p }, 'me', '2026-10-01T00:00:00.000Z');
@@ -306,16 +306,17 @@ describe('closing', () => {
     expect(ro(YES, { PAY1: { amt: 53500 }, PAY2: { amt: 53500 } }, { PAY1: 53500 })).toBe('ได้งานแล้ว | รับ 1 จาก 2 งวดตามแผน');
     expect(ro(YES, { PAY1: { amt: 1000 } }, { PAY1: 1000 })).toBe('ได้งานและรับชำระครบทุกงวดตามแผนแล้ว พร้อมปิดงาน');
   });
-  it('the prompt after this user\'s action, and the confirm for a deal not ready', () => {
+  it('the prompt after this user\'s action, and what closing a job says of it', () => {
     const won = one(YES, { PAY1: { amt: 1 } }, { PAY1: 1 });
     expect(closePrompt(won.S, won.d, 'กรีนวัลเลย์', 'payment')).toBe('รับชำระครบทุกงวดแล้ว ปิดงาน กรีนวัลเลย์ เลยไหม?');
     expect(closePrompt(won.S, won.d, 'กรีนวัลเลย์', 'result')).toBe('ได้งานและรับชำระครบแล้ว ปิดงาน กรีนวัลเลย์ เลยไหม?');
     const lost = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } });
     expect(closePrompt(lost.S, lost.d, 'ก', 'result')).toBe('ผลการขายเป็น NO ปิดงาน ก เลยไหม?');
-    expect(closeConfirm(won.S, won.d, TODAY, 'ก')).toBe('');
+    expect(closeSays(won.S, won.d, TODAY, 'ก')).toBe('งาน “ก” ได้งานและรับชำระครบแล้ว ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeSays(lost.S, lost.d, TODAY, 'ก')).toBe('งาน “ก” ไม่ได้งาน ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
     const left = one(YES, { PAY1: { amt: 1 }, PAY2: { amt: 1 } }, { PAY1: 1 });
-    expect(closeConfirm(left.S, left.d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังรับชำระไม่ครบ (PAY2) งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
-    expect(closeConfirm(one({}).S, one({}).d, TODAY, 'ก')).toBe('ปิดงาน “ก” ตอนนี้? ยังไม่มีผลการขาย ยอดจะไม่นับใน Forecast รวม งานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeSays(left.S, left.d, TODAY, 'ก')).toBe('งาน “ก” ยังรับชำระไม่ครบ (PAY2) ปิดแล้วงานจะย้ายไปแท็บปิดงาน เปิดกลับได้');
+    expect(closeSays(one({}).S, one({}).d, TODAY, 'ก')).toBe('งาน “ก” ยังไม่มีผลการขาย ปิดแล้วงานจะย้ายไปแท็บปิดงาน ยอดไม่นับใน Forecast รวม เปิดกลับได้');
   });
 });
 

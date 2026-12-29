@@ -22,7 +22,7 @@ import { DateChip } from '../components/DateChip';
 import { Chevron, MiniTrack } from '../components/StageTrack';
 import { StopLegend } from '../components/StopMark';
 import { useSalesActs } from '../components/SalesToast';
-import { CYCLE_LABEL, WAIT_TITLE, dueWords, keptLine, recontactList, recontactOf, recontactDue } from '../lib/recontact';
+import { CYCLE_LABEL, keptLine, recontactOf } from '../lib/recontact';
 // ค่าใช้จ่ายของงาน: the row menu's บันทึกค่าใช้จ่าย
 import { BillsStuckNote, expMenuSub, openExp } from '../components/ExpCard';
 import { insidePop } from '../components/Pop';
@@ -1707,11 +1707,8 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
     if (!why) e.reopenJoint(hid);
     else set((s) => ({ slToast: { text: why, ms: 6000, n: (s.slToast?.n || 0) + 1 } }));
   };
-  // the jobs kept for a follow-up (lib/recontact.ts), of every year: the list at the top of the tab
-  const waiting = recontactList(S, Object.values(S.deals));
   return (
     <>
-      {waiting.length > 0 && <WaitingList S={S} deals={waiting} today={today} />}
       <p className="sl-closed-sum">
         <span>
           {closedLine(t, money).map(([w, n, u], i) => (
@@ -1771,41 +1768,6 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
         )}
       </div>
     </>
-  );
-}
-
-/**
- * รอติดต่อใหม่ (the top of the ปิดงาน tab): the closed jobs kept to contact again, by the date, the due ones
- * saying so in words (colour is never the only cue). A row is a list item, so it reads the same on a phone; its
- * company opens the job.
- */
-function WaitingList({ S, deals, today }: { S: SalesState; deals: Deal[]; today: string }) {
-  const { engine: e, set } = useApp();
-  const due = deals.filter((d) => recontactDue(recontactOf(S, d), today)).length;
-  return (
-    <section className="card sl-wait" aria-labelledby="sl-wait-h">
-      <header className="sl-wait-hd">
-        <h3 id="sl-wait-h">{WAIT_TITLE}</h3>
-        <span className="t-meta">{`${fmtN(deals.length)} งาน${due ? ` | ${fmtN(due)} งานถึงกำหนดแล้ว` : ''}`}</span>
-      </header>
-      <ul className="sl-wait-l">
-        {deals.map((d) => {
-          const date = recontactOf(S, d), words = dueWords(date, today), ct = e.dealContact(d);
-          return (
-            <li key={d.id}>
-              <span className="sl-wait-when">
-                <span className="sl-wait-d">{isoTh(date)}</span>
-                {words && <Status kind="warn">{words}</Status>}
-              </span>
-              <span className="sl-wait-who">
-                <button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button>
-                <small className="t-sec">{[ct.name || d.contactName || 'ยังไม่ระบุผู้ติดต่อ', `ปี ${d.year}`].join(' | ')}</small>
-              </span>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
   );
 }
 
