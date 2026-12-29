@@ -6,11 +6,11 @@
  * and their parity test (workUi.test.ts) read the same thing. Pure, no DOM.
  */
 import { fmtN } from './format';
-import { filterDeals, fmtMoney, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
+import { countedFc, filterDeals, fmtMoney, moneySum, statusSums, type Deal, type SalesFilter, type SalesState, type WorkTally } from './sales';
 
-/** The ปิดงาน tab's rows for the table's filters `F`: its closed jobs (the quick views are about open work,
- *  not applied there). Its tab counter is the jobs of these for the year alone ({ year }). */
-export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?: (d: Deal) => string): Deal[] => filterDeals(s, { ...F, quick: '', job: 'closed' }, today, hay);
+/** The ปิดงาน tab's rows for the table's filters `F`: its closed jobs (the quick views and the status are about open
+ *  work, not applied there). Its tab counter is the jobs of these for the year alone ({ year }). */
+export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?: (d: Deal) => string): Deal[] => filterDeals(s, { ...F, quick: '', st: undefined, job: 'closed' }, today, hay);
 
 /**
  * The list of สรุปผู้บริหาร's ทำงานให้แล้ว for its filters `F`: a date range is read on the day each job closed
@@ -19,16 +19,23 @@ export const closedTabRows = (s: SalesState, F: SalesFilter, today: string, hay?
  * worked for of this list (workTally with jointAttr(F)).
  */
 export const workCardRows = (s: SalesState, F: SalesFilter, today: string): Deal[] =>
-  filterDeals(s, { ...F, quick: '', pay: undefined, date: F.date ? { ...F.date, basis: 'closed' } : null }, today);
+  filterDeals(s, { ...F, quick: '', st: undefined, pay: undefined, date: F.date ? { ...F.date, basis: 'closed' } : null }, today);
 /** Its small line: what it counts, in the period picked (`q` a quarter picked, else `ranged` any range). */
 export const workCardSub = (q: number, ranged: boolean) => `ได้งานและ${q ? `ปิดในไตรมาส ${q}` : ranged ? 'ปิดในช่วงนี้' : 'ปิดงานแล้ว'} | ไม่นับซ้ำ`;
 
 /** A line in pieces: [words, the figure (bold), unit], read joined with " | ". */
 export type LinePart = [string, string, string];
 export const lineText = (parts: LinePart[]) => parts.map((p) => p.join('')).join(' | ');
+/** The ปิดงาน tab's money: the Forecast that counts and the Actual, as the KPI cards count them, and apart what the lost
+ *  jobs (and those closed without a result) had asked for: the export's Forecast column sums to the two together. */
+export interface ClosedMoney { fc: number; ac: number; lostFc: number }
+export function closedMoney(s: SalesState, deals: Deal[], today: string, attr = false): ClosedMoney {
+  const by = statusSums(s, deals, today, attr);
+  return { fc: countedFc(by), ac: moneySum(s, deals, attr).ac, lostFc: by.lost.fc };
+}
 /**
  * The ปิดงาน tab's line: "ปิดแล้ว 6 งาน | ทำงานให้ 13 บริษัท | Forecast 1,725,000 | Actual 1,515,000" (a joint
- * quotation one job, its companies each a company worked for; `money` the list's moneySum, null without
+ * quotation one job, its companies each a company worked for; `money` the list's closedMoney, null without
  * ดูยอดเงิน).
  */
 export function closedLine(t: Pick<WorkTally, 'jobs' | 'worked'>, money: { fc: number; ac: number } | null): LinePart[] {
@@ -40,15 +47,17 @@ export function closedLine(t: Pick<WorkTally, 'jobs' | 'worked'>, money: { fc: n
 }
 /**
  * The small line under it: the filter in force (`filtered`, '' without), how it counts in short (the joint
- * quotation's sentence only when the list has one), the companies lost and the rows still without a result.
+ * quotation's sentence only when the list has one), the companies lost, the rows still without a result, and the
+ * Forecast of both (`lostFc`), which the line above leaves out.
  */
-export function closedMeta(t: Pick<WorkTally, 'joint' | 'lost' | 'noResult'>, filtered: string): string {
+export function closedMeta(t: Pick<WorkTally, 'joint' | 'lost' | 'noResult'>, filtered: string, lostFc = 0): string {
   return [
     filtered,
     t.joint ? 'ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน เงินนับครั้งเดียว' : '',
     'นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว',
     t.lost ? `ไม่ได้งาน ${fmtN(t.lost)} บริษัท` : '',
     t.noResult ? `ยังไม่มีผล ${fmtN(t.noResult)} บริษัท` : '',
+    lostFc ? `Forecast ของงานที่ไม่ได้หรือไม่มีผล ${fmtMoney(lostFc)} แยกไว้ ไม่รวม` : '',
     'เปิดกลับได้',
   ]
     .filter(Boolean)

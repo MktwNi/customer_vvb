@@ -1,14 +1,15 @@
 /** Small pure helpers behind the Sales Tracker screens (no DOM, so they are unit-tested). */
-import { daysBetween, dmTh, localDay, todayISO } from './format';
+import { TH_M, addDays, daysBetween, dmTh, fmtN, localDay, todayISO } from './format';
 import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
-  DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, stepCode, countedAt, dealMoney, dealResult, dealStatus, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, overdueDays, payState, quoteSent, stepOf,
-  type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
+  DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, noWaitDay, overdueDays, payState, quoteSent, statusWord, stepOf, waitOf,
+  type CallDue, type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
 import { nameNorm } from './caps';
 import { ownersOf } from './owners';
 import { withSvc } from './jobs';
+import { ST_KIND, ST_WORD, type CustSt } from './custStatus';
 
 /** Years offered by the year picker: this year ±1, the one shown, every year that has deals, and (`money`,
  *  the money views) every year an installment is received or due in (cashYears). */
@@ -53,10 +54,10 @@ export const RESULT_OPTS: { v: Exclude<ResultF, ''>; label: string; chip: string
   { v: 'EMPTY', label: 'ยังไม่มีผล', chip: 'ยังไม่มีผล' },
 ];
 
-/** The rows a view counts from: the table's open jobs (with its quick view), the closed tab's closed jobs
- *  (no quick view), or สรุปผู้บริหาร's every job of the year. */
+/** The rows a view counts from: the table's open jobs (with its quick view and status), the closed tab's closed
+ *  jobs (neither), or สรุปผู้บริหาร's every job of the year. */
 export type ViewJob = 'open' | 'closed' | '';
-const viewOf = (F: SalesFilter, job: ViewJob): SalesFilter => ({ ...F, job, quick: job === 'open' ? F.quick : '' });
+const viewOf = (F: SalesFilter, job: ViewJob): SalesFilter => ({ ...F, job, quick: job === 'open' ? F.quick : '', st: job === 'open' ? F.st : undefined });
 
 /**
  * How many the rows `rows` of a view are, as the view counts them: the ปิดงาน tab counts jobs (a joint quotation
@@ -212,33 +213,45 @@ export const jobName = (d: Pick<Deal, 'client' | 'service' | 'id'>, s?: SalesSta
 
 /** The kinds of status (components/ui.tsx Status): closed = จบแล้ว (ไม่ได้งาน, ปิดงาน). */
 export type StatusKind = 'ok' | 'warn' | 'bad' | 'info' | 'neutral' | 'closed';
-/** A deal's status (row, phone card, panel): the word with its colour, one grey line under it, and
- *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). */
-export interface StatusView { tone: 'new' | 'run' | 'wait' | 'yes' | 'no' | 'closed'; kind: StatusKind; word: string; sub: string; ready: boolean }
+/** The day a Waiting customer is contacted again, as short as a row has room for: "4 ม.ค."; one a year ahead or more
+ *  by its month and year ("มี.ค. 2571": the day alone would read as this year's). */
+export function waitDay(day: string, today: string): string {
+  const [y, m] = day.split('-');
+  return day < addDays(today, 365) ? dmTh(day) : `${TH_M[+m - 1]} ${+y + 543}`;
+}
+/** What a customer to contact now reads (callDue): "ค้าง 57 วัน", or "ถึงวันติดต่อ" for one Waiting whose day has come. */
+export const callWord = (c: CallDue) => (c.why === 'day' ? 'ถึงวันติดต่อ' : `ค้าง ${fmtN(c.n)} วัน`);
+/** Why, for its tooltip. */
+export const callWhy = (c: CallDue) => (c.why === 'late' ? 'ไม่ได้ติดต่อเกิน 14 วัน' : c.n ? `เลยวันที่ตั้งไว้ว่าจะติดต่อใหม่มา ${fmtN(c.n)} วัน` : 'วันนี้เป็นวันที่ตั้งไว้ว่าจะติดต่อใหม่');
+/** A deal's status (row, phone card, panel): one of the six (custStatus) with its mark, one grey line under it, and
+ *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). `word` says the
+ *  status, and two things the six have no word for: "ได้งาน | รับครบ" (won and paid), "ปิดงาน" (closed without an answer:
+ *  statusWord). */
+export interface StatusView { st: CustSt; kind: StatusKind; word: string; sub: string; ready: boolean }
 export function statusView(s: SalesState, d: Deal, today: string, t?: DealSteps): StatusView {
-  const r = dealResult(s, d), ready = d.jobStatus === 'open' && closeReady(s, d, today, t);
-  const v = (tone: StatusView['tone'], kind: StatusKind, word: string, sub: string): StatusView => ({ tone, kind, word, sub, ready });
-  if (d.jobStatus === 'closed') return v('closed', r === 'YES' ? 'ok' : 'closed', r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ปิดงาน', 'ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''));
-  if (r === 'YES') {
+  const st = custStatus(s, d, today), ready = d.jobStatus === 'open' && closeReady(s, d, today, t);
+  const v = (sub: string, word = ST_WORD[st]): StatusView => ({ st, kind: ST_KIND[st], word, sub, ready });
+  if (d.jobStatus === 'closed') return v('ปิดงานแล้ว' + (d.closedDate ? ' ' + dmTh(d.closedDate) : ''), statusWord(s, d, today));
+  if (st === 'won') {
     const ps = payState(s, d, today, t);
     // a joint quotation's member is paid through it: the payer's progress, said so
-    if (jointRole(s, d) === 'member') return v('yes', 'ok', 'ได้งาน', ready ? 'พร้อมปิดงาน' : ps.plan ? `ผู้จ่ายชำระ ${ps.plan.paidN}/${ps.plan.n} งวด` : 'ชำระผ่านใบเสนอราคาร่วม');
-    if (ps.plan && ps.left.length) return v('yes', 'ok', 'ได้งาน', `รับแล้ว ${ps.plan.paidN}/${ps.plan.n} งวด`);
+    if (jointRole(s, d) === 'member') return v(ready ? 'พร้อมปิดงาน' : ps.plan ? `ผู้จ่ายชำระ ${ps.plan.paidN}/${ps.plan.n} งวด` : 'ชำระผ่านใบเสนอราคาร่วม');
+    if (ps.plan && ps.left.length) return v(`รับแล้ว ${ps.plan.paidN}/${ps.plan.n} งวด`);
     // (without a plan: the rest of the payment is "รอชำระเงิน" too, never "งวด 2" of a plan the deal has not)
     const rest = ps.left.length === 1 && (t || dealSteps(s, d, today)).steps.some((x) => x.rest && x.id === ps.left[0]);
-    if (ps.left.length) return v('yes', 'ok', 'ได้งาน', ps.pays.length === 1 || rest ? 'รอชำระเงิน' : ps.left.length > 1 ? `รอชำระ ${ps.left.length} งวด` : `รอชำระงวด ${ps.pays.indexOf(ps.left[0]) + 1}`);
+    if (ps.left.length) return v(ps.pays.length === 1 || rest ? 'รอชำระเงิน' : ps.left.length > 1 ? `รอชำระ ${ps.left.length} งวด` : `รอชำระงวด ${ps.pays.indexOf(ps.left[0]) + 1}`);
     // every installment in, but a document counted twice: not "paid in full" until it counts once (closeReady)
-    if (!ready && dupCounted(s, d).length) return v('yes', 'ok', 'ได้งาน', DUP_HINT);
-    return v('yes', 'ok', 'ได้งาน | รับครบ', 'พร้อมปิดงาน');
+    if (!ready && dupCounted(s, d).length) return v(DUP_HINT);
+    return v('พร้อมปิดงาน', 'ได้งาน | รับครบ');
   }
   // (a company that withdrew from a joint quotation closes with it)
-  if (r === 'NO') return v('no', 'closed', 'ไม่ได้งาน', ready || jointRole(s, d) !== 'member' ? 'พร้อมปิดงาน' : 'ปิดพร้อมใบเสนอราคาร่วม');
-  if (r === 'WAIT') return v('wait', 'warn', 'รอผล', stepOf(s, d.id, DEAL_STAGE).n.trim());
-  if (dealStatus(s, d).started) {
-    const last = lastStage(s, d, today, t);
-    return v('run', 'info', 'กำลังติดตาม', last ? 'ล่าสุด ' + last : '');
-  }
-  return v('new', 'neutral', 'ยังไม่เริ่ม', d.at ? 'เพิ่มเมื่อ ' + dmTh(localDay(d.at)) : '');
+  if (st === 'lost') return v(ready || jointRole(s, d) !== 'member' ? 'พร้อมปิดงาน' : 'ปิดพร้อมใบเสนอราคาร่วม');
+  if (st === 'new') return v(d.at ? 'เพิ่มเมื่อ ' + dmTh(localDay(d.at)) : '');
+  const w = waitOf(s, d, today);
+  if (w) return v(w.state === 'ahead' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : w.state === 'due' ? 'ถึงวันติดต่อ' : noWaitDay(w));
+  // a note at CLOSE says more than the stage reached
+  const last = lastStage(s, d, today, t);
+  return v(dealResult(s, d) === 'WAIT' ? stepOf(s, d.id, DEAL_STAGE).n.trim() : last ? 'ล่าสุด ' + last : '');
 }
 
 /** The next-step pill: "ถัดไป <code> <hint>" ("ถัดไป FOLLOW ติดตามผล", "ถัดไป CLOSE นัด 20 ต.ค."). `stage` is the
@@ -449,7 +462,7 @@ export function closingView(s: SalesState, d: Deal, today: string, ro = false, t
     const rest = ro ? '' : ready ? ` ปิดงานพร้อมกันทั้งใบเสนอราคาร่วม${fill}` : ` ปิดงานพร้อมกันทั้งใบเสนอราคาร่วมเมื่อผู้จ่ายชำระครบ${fill}`;
     return { ready, state: 'joint', text: lead + rest, lead, hint: ready ? '' : hr === 'YES' ? 'ปิดได้เมื่อผู้จ่ายชำระครบ' : 'รอผลจากผู้จ่าย', waitFor: [], progress };
   }
-  if (r === 'NO') return { ready, state: 'no', text: ro ? 'ผลการขายเป็น NO แล้ว ไม่ต้องติดตามต่อ' : 'ผลการขายเป็น NO แล้ว ไม่ต้องติดตามต่อ กดปิดงานเพื่อย้ายไปแท็บ “ปิดงาน” (เปิดกลับได้ ยอดยังนับในสรุปปี)', hint: '', waitFor: [], progress: null };
+  if (r === 'NO') return { ready, state: 'no', text: ro ? 'ผลการขายเป็น NO แล้ว ไม่ต้องติดตามต่อ' : 'ผลการขายเป็น NO แล้ว ไม่ต้องติดตามต่อ กดปิดงานเพื่อย้ายไปแท็บ “ปิดงาน” เปิดกลับได้', hint: '', waitFor: [], progress: null };
   if (r !== 'YES') return { ready, state: 'none', text: ro ? 'ยังไม่มีผลการขาย' : 'ยังไม่มีผลการขาย เมื่อบันทึก CLOSE เป็น NO หรือ YES และรับชำระครบทุกงวด ระบบจะขึ้นปุ่มปิดงาน', hint: 'รอผลการขาย', waitFor: [], progress: null };
   const ps = payState(s, d, today, t), P = ps.plan, m = dealMoney(s, d);
   const base = P ? P.total : m.forecast, got = P ? P.got : m.actual || 0;
@@ -486,7 +499,7 @@ export function closePrompt(s: SalesState, d: Deal, name: string, via: 'result' 
 export function closeConfirm(s: SalesState, d: Deal, today: string, name: string) {
   if (closeReady(s, d, today)) return '';
   const won = dealResult(s, d) === 'YES', left = won ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
-  const why = left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : won && dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ยังไม่มีผลการขาย';
+  const why = left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : won && dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ยังไม่มีผลการขาย ยอดจะไม่นับใน Forecast รวม';
   return `ปิดงาน “${name}” ตอนนี้? ${why} งานจะย้ายไปแท็บปิดงาน เปิดกลับได้`;
 }
 

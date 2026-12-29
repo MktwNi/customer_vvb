@@ -296,7 +296,7 @@ describe('one row per company and year; the CSV; money once in Cashflow', () => 
     const at = (k: string) => head.findIndex((x) => x.replace(/"/g, '') === k);
     const cell = (row: string, k: string) => row.split('","')[at(k)]?.replace(/"/g, '');
     expect(at('ใบเสนอราคาร่วม')).toBeGreaterThan(0);
-    expect(csv[0].endsWith('"แผนชำระ","ติดต่อใหม่","ผู้ดูแลรอง"')).toBe(true);
+    expect(csv[0].endsWith('"แผนชำระ","ติดต่อใหม่","ผู้ดูแลรอง","รออะไรอยู่"')).toBe(true);
     // (the payer first, then the quotation: the screens' order)
     expect(cell(csv[1], 'ใบเสนอราคาร่วม')).toBe(`${PAYER} | ใบเสนอราคาร่วม QT-2569-052 | CFP มจพ | ผู้จ่าย | 2 บริษัท`);
     expect(cell(csv[1], 'FORECAST (บาท)')).toBe('1284000');
@@ -573,7 +573,7 @@ describe('review 2: a joint quotation made without its file', () => {
     expect(jointNo(S, g)).toBe('QT-2569-099');
     expect(memberLine(S, ms[1], true)).toBe('อยู่ในใบเสนอราคาร่วม QT-2569-099 (มจพ) | ร่วมกับอีก 2 บริษัท | ส่วนแบ่ง 300,000 (33%)');
     expect(dealMoney(S, h)).toMatchObject({ forecast: 900000, fcConfirmed: false });
-    expect(statusView(S, h, TODAY).word).toBe('กำลังติดตาม');
+    expect(statusView(S, h, TODAY).word).toBe('เสนอราคาแล้ว');
     // its number finds the header and every company: the KPI counts the money once, not 0
     const found = filterDeals(S, normSalesFilter({ year: '2569', q: 'QT-2569-099' }), TODAY);
     expect(found.map((d) => d.id).sort()).toEqual([hid, ...ms.map((d) => d.id)].sort());

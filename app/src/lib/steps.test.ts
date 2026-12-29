@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_STEPS, CONTACT_STEP, DEAL_STAGE, FOLLOW_STEP, coveredStage, dealSteps, emptySales, isOldStage, isPayKey, isStepKey, listPays, newDeal, payState, closeReady,
-  quickMatch, readStep, stageTrack, stepIdOf, stepKeys, stepLabel, stepWords, teamSteps, trackerStatus, dealStatus, lastContactInfo, withActIndex, lastStage,
+  custStatus, quickMatch, readStep, stageTrack, stepIdOf, stepKeys, stepLabel, stepWords, teamSteps, trackerStatus, dealStatus, lastContactInfo, withActIndex, lastStage,
   cashLines, hasPlan, planLines, receivables, setMoneyHidden,
   type DealAct, type DealDoc, type PayLine, type SalesState,
 } from './sales';
@@ -105,7 +105,7 @@ describe('CONTACT and FOLLOW read their older stages', () => {
     expect(view(p1.s, 'CONTACT')).toMatchObject({ state: 'done', date: '2026-10-05', ahead: '2026-10-14', top: { stage: 'CALL2' } });
     expect([t1.done, t1.total, t1.next?.id]).toEqual([1, 5, 'CONTACT']);
     expect(lastStage(p1.s, p1.d, TODAY)).toBe('CONTACT');
-    expect(trackerStatus(p1.s, p1.d, TODAY)).toBe('กำลังดำเนินการ | ขั้นล่าสุด CONTACT');
+    expect(trackerStatus(p1.s, p1.d, TODAY)).toBe('กำลังพูดคุย | ขั้นล่าสุด CONTACT');
     // the pill says the booked call, its editor opens the record holding the date (CALL2, in place); the Plan page lists it
     expect(nextStepView(p1.s, p1.d, TODAY)).toMatchObject({ kind: 'planned', stage: 'CALL2', code: 'CONTACT', date: '2026-10-14', hint: 'นัด ' + dmTh('2026-10-14') });
     // a contact record up to today does it too; the step's own record booked ahead
@@ -143,8 +143,7 @@ describe('CONTACT and FOLLOW read their older stages', () => {
     expect(view(s, 'CONTACT').date).toBe('2026-09-20'); // the one ahead is not a contact yet
     expect([t.done, t.total, t.contacts]).toEqual([2, 5, 6]);
     expect(dealStatus(s, s.deals.x).started).toBe(true); // a deal with contacts only has started
-    expect(quickMatch(s, s.deals.x, 'notstarted', TODAY)).toBe(false);
-    expect(quickMatch(s, s.deals.x, 'active', TODAY)).toBe(true);
+    expect(custStatus(s, s.deals.x, TODAY)).toBe('talk');
   });
 
   it('a contact or a document at a stage nothing reads goes to "other"; none is lost', () => {

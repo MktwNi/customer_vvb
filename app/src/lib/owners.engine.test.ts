@@ -361,13 +361,12 @@ describe('a file from the old tracker', () => {
 });
 
 describe('the export', () => {
-  it('RESPONSIBLE is the main one; the others have the last column', async () => {
+  it('RESPONSIBLE is the main one; the others have a column of their own, after every older one', async () => {
     const a = await job({ client: 'งานสองคน', resp: 'สมชาย', co: ['มาลี', 'วิชัย'] }), b = await job({ client: 'งานคนเดียว', resp: 'มาลี' });
     const [head, x, y] = A.salesCsv([A.sales.deals[a], A.sales.deals[b]]).split('\r\n').map((l) => l.slice(1, -1).split('","'));
-    expect(head.at(-1)).toBe('ผู้ดูแลรอง');
-    expect(head.at(-2)).toBe('ติดต่อใหม่');
-    const at = head.indexOf('RESPONSIBLE');
-    expect([x[at], x.at(-1), y[at], y.at(-1)]).toEqual(['สมชาย', 'มาลี, วิชัย', 'มาลี', '']);
+    const at = head.indexOf('RESPONSIBLE'), co = head.indexOf('ผู้ดูแลรอง');
+    expect(head[co - 1]).toBe('ติดต่อใหม่');
+    expect([x[at], x[co], y[at], y[co]]).toEqual(['สมชาย', 'มาลี, วิชัย', 'มาลี', '']);
   });
 
   it('the names used in the data include the others\' (who needs an account)', async () => {

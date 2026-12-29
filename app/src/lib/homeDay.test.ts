@@ -46,4 +46,11 @@ describe('a job kept for a follow-up on หน้าแรก', () => {
     ]);
     expect(items[1].sub).toBe('งานปี 2568 | ปิดแต่เก็บไว้ติดตาม');
   });
+  it('a customer Waiting for that day is listed the same way, with what it waits for', () => {
+    const kept = [{ id: 'j1', name: 'บริษัท ก จำกัด', year: '2569', date: '2027-01-05', wait: true, why: 'รองบปีหน้า' }, { id: 'j2', name: 'บริษัท ข จำกัด', year: '2569', date: '2027-01-05', wait: true, why: '' }];
+    expect(dayItems('2027-01-05', [], [], who, kind, kept).map((x) => [x.tm, x.t, x.sub, x.deal])).toEqual([
+      ['ติดต่อใหม่', 'บริษัท ก จำกัด', 'งานปี 2569 | Waiting | รองบปีหน้า', 'j1'],
+      ['ติดต่อใหม่', 'บริษัท ข จำกัด', 'งานปี 2569 | Waiting', 'j2'],
+    ]);
+  });
 });

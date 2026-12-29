@@ -35,6 +35,7 @@ import { isJointNote, jointNo, strayDocs } from '../lib/joint';
 import { JointPanel, MemberBanner, MemberStage, MemberStrip } from './JointQt';
 // สัดส่วนรายได้ (package dash, items 8 and 9b)
 import { ShareCard } from './ShareCard';
+import { StatusHead } from './StatusPick';
 // the month check (cash follow-up): the chips on received lines, the question before a checked line changes
 import { PayChip, PayNoPlan, PayNote, PayStripChip, askPay, useDealChecks, usePayGuard } from './PayChk';
 import { invoiceOnly, planCheckWords, previewOf } from '../lib/payCheck';
@@ -421,7 +422,6 @@ export function DealPanel() {
   const ps = payState(S, d, today), P = ps.plan, r = t.result, won = r === 'YES';
   // installments in the deal's words: PAY (a single one), PAY1 … PAYn, "PAY ส่วนที่เหลือ" (the rest without a plan)
   const codes = (ids: string[]) => ids.map((p) => stepCode(S, d, p, today)).join(', ');
-  const od = overdueDays(S, d, today);
   const ready = d.jobStatus === 'open' && closeReady(S, d, today);
   // a closed single job kept to contact again (lib/recontact.ts); '' for a plain ปิดงาน
   const kept = recontactOf(S, d);
@@ -442,11 +442,7 @@ export function DealPanel() {
 
   // one document counted more than once (an old double count, two teammates attaching the same receipt)
   const dups = money && jr !== 'member' ? dupCounted(S, d) : [];
-  // the summary strip: สถานะ | Forecast | Actual | ค้างรับ (a double count is never "paid in full": closeReady)
-  const stWord =
-    won ? (ps.pays.length && !ps.left.length && dups.length ? 'ได้งาน | นับยอดซ้ำ' : P ? (ps.left.length ? `ได้งาน | รับ ${P.paidN}/${P.n} งวด` : 'ได้งาน | รับครบทุกงวด') : ps.left.length ? `ได้งาน | รอชำระ ${codes(ps.left)}` : ps.pays.length ? 'ได้งาน | รับชำระครบ' : 'ได้งาน')
-    : r === 'NO' ? 'ไม่ได้งาน' : r === 'WAIT' ? 'รอผล' : t.done ? 'กำลังติดตาม' : 'ยังไม่เริ่ม';
-  const stKind = won ? 'ok' : r === 'NO' ? 'bad' : r === 'WAIT' ? 'warn' : t.done ? 'info' : 'neutral';
+  // the summary strip: สถานะ | Forecast | Actual | ค้างรับ
   // without a plan, what is owed as ค้างรับ and Cashflow say it (lib/sales owedNoPlan): nothing once every PAY step
   // is in — a shortfall that is withholding tax, or a rest done with less, is said in words instead
   const owe = won && !P ? owedNoPlan(S, d, today, t) : null;
@@ -508,8 +504,7 @@ export function DealPanel() {
           <div className="dp-strip">
             <div>
               <span>สถานะ</span>
-              <Status kind={stKind}>{stWord}</Status>
-              {d.jobStatus === 'closed' ? <small>ปิดงานแล้ว{d.closedDate ? ' ' + isoTh(d.closedDate) : ''}{kept && <><br />{keptLine(kept)}</>}</small> : od != null ? <small className="bad">ไม่ได้ติดต่อ {od} วัน</small> : <small>ทำแล้ว {t.done} จาก {t.total} ขั้น</small>}
+              <StatusHead d={d} ro={ro} rest={d.jobStatus === 'closed' ? <small>ปิดงานแล้ว{d.closedDate ? ' ' + isoTh(d.closedDate) : ''}{kept && <><br />{keptLine(kept)}</>}</small> : <small>ทำแล้ว {t.done} จาก {t.total} ขั้น</small>} />
             </div>
             {money && jr === 'member' && <>
             <div><span>Forecast</span><MemberStrip d={d} /></div>

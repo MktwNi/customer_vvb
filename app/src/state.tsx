@@ -3,6 +3,9 @@ import type { GccEngine } from './lib/engine';
 import type { FeedKey, StageKey } from './lib/types';
 import type { PlanSrc } from './lib/planList';
 import type { RecvUndo } from './lib/attachPlan';
+import type { StUndo } from './lib/custStatus';
+import { groupKeyOf } from './lib/statusGroups';
+import { todayISO } from './lib/format';
 import { EMPTY_FILTERS, type Filters } from './lib/search';
 import { prefs, PREF } from './lib/storage';
 import { beYear, type SalesFilter } from './lib/sales';
@@ -134,10 +137,12 @@ export interface UIState {
  *  (components/SalesToast.tsx). */
 export interface ToastAct {
   label: string;
-  act: 'close' | 'dismiss' | 'closedTab' | 'undo' | 'plan' | 'qtUndo' | 'jqUndo' | 'payUndo' | 'expUndo' | 'notify' | 'goTrack' | 'goSales' | 'goPlan' | 'sendUndo' | 'recvEdit' | 'recvUndo' | 'refollow';
+  act: 'close' | 'dismiss' | 'closedTab' | 'undo' | 'plan' | 'qtUndo' | 'jqUndo' | 'payUndo' | 'expUndo' | 'notify' | 'goTrack' | 'goSales' | 'goPlan' | 'sendUndo' | 'recvEdit' | 'recvUndo' | 'refollow' | 'stUndo';
   deal?: string; primary?: boolean; /** qtUndo: the document (`deal/docId`); sendUndo: the send (engine.lastSent.k); recvEdit / recvUndo: the installment */ k?: string;
   /** recvUndo: what the one tap changed, put back as it was (lib/attachPlan undoReceive) */
   recv?: RecvUndo;
+  /** stUndo: what a status pick wrote, put back as it was (engine undoCustStatus) */
+  st?: StUndo;
   /** goSales: the table's year; goPlan: the day the calendar opens at */
   year?: string; day?: string;
   /** refollow: the companies a bulk unfollow took off (their ids), put back by เลิกทำ */
@@ -212,8 +217,8 @@ export function AppProvider({ engine, children }: { engine: GccEngine; children:
         // opening a deal or a person makes it the one marked in its list
         if (n.deal && n.deal !== s.deal) {
           n.last = { ...n.last, deal: n.deal };
-          // from anywhere (dashboard, a person's or company's page): its folded table section unfolds
-          const sec = engine.sales.deals[n.deal]?.section;
+          // from anywhere (dashboard, a person's or company's page): its folded group of the table unfolds
+          const d = engine.sales.deals[n.deal], sec = d && groupKeyOf(engine.sales, d, todayISO());
           if (sec != null && n.slCollapsed[sec]) {
             n.slCollapsed = { ...n.slCollapsed };
             delete n.slCollapsed[sec];

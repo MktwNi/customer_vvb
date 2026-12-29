@@ -10,7 +10,7 @@ import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
 import { recontactOf } from '../lib/recontact';
-import { overdueDays } from '../lib/sales';
+import { overdueDays, waitDays, type Deal } from '../lib/sales';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
@@ -68,13 +68,17 @@ export function Home() {
   const who = (t: Task) => e.company(t.gid)?.name || t.title;
   const kind = (t: Task) => TT.find((x) => x[0] === t.type)?.[1] || '';
   const [sel, setSel] = useState(today);
-  // jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม): their date to contact again, a third dot, for those who see the
-  // Sales Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  // jobs kept for a follow-up (ปิดแต่เก็บไว้ติดตาม) and customers Waiting for a day: their date to contact again, a third
+  // dot, for those who see the Sales Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  const job = (d: Deal) => ({ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year });
   const kept: KeptJob[] = e.can('view.sales')
-    ? Object.values(e.sales.deals).flatMap((d) => {
-        const date = recontactOf(e.sales, d);
-        return date ? [{ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year, date }] : [];
-      })
+    ? [
+        ...Object.values(e.sales.deals).flatMap((d) => {
+          const date = recontactOf(e.sales, d);
+          return date ? [{ ...job(d), date }] : [];
+        }),
+        ...waitDays(e.sales, today).map((w) => ({ ...job(w.d), date: w.day, wait: true, why: w.why })),
+      ]
     : [];
   const keptDays = new Set(kept.map((x) => x.date));
   const selItems = dayItems(sel, tasks, e.R, who, kind, kept);

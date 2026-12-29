@@ -1,0 +1,129 @@
+/* The customers' statuses in the Sales Tracker (owner's pick "A กล่องสถานะ", 29 Dec 2569): the boxes over the table
+   (tabs/SalesStatus.tsx), the groups that stand apart, the word in a row and its picker (components/StatusPick.tsx).
+   App tokens only. */
+
+/* ---- the boxes: what Forecast รวม counts in one card, what stands apart in another; a hairline between two boxes, the
+   one pressed in the table's pale blue. The cards share a line while a box holds its count and its sum side by side. */
+.cst{container:cst/inline-size}
+.cst-boxes{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.04fr);gap:var(--sp-4)}
+.cst-box{padding:14px 8px 8px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.cst-h{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:0 14px;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
+.cst-h b{font-weight:500;color:var(--ink);font-variant-numeric:tabular-nums}
+.cst-cells{display:grid}
+.cst-cells.c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.cst-cells.c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cst-c{position:relative;cursor:pointer;display:flex;flex-direction:column;align-items:stretch;gap:2px;min-width:0;border:0;border-radius:14px;padding:9px 14px 10px;background:transparent;font:inherit;color:var(--ink);text-align:left;transition:background-color .12s}
+.cst-c+.cst-c::before{content:'';position:absolute;left:0;top:12px;bottom:12px;width:1px;background:var(--line)}
+.cst-c[aria-pressed=true]{background:var(--tint-2)}
+.cst-c[aria-pressed=true]::before,.cst-c[aria-pressed=true]+.cst-c::before{opacity:0}
+@media (hover:hover){.cst-c:hover:not([aria-pressed=true]){background:var(--tint)}}
+.cst-c:focus-visible{outline:2px solid var(--brand);outline-offset:-2px}
+.cst-c>.st{font-size:var(--fs-body);gap:7px}
+/* (a long sum goes under the count, whole: under every count where one of them would not fit beside it) */
+.cst-v{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:0 8px}
+.cst-n{font-size:var(--fs-title);font-weight:500;line-height:1.35;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cst-n small{font-size:var(--fs-sec);font-weight:400;color:var(--ink-2);margin-left:5px}
+.cst-m{font-size:var(--fs-sec);color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.cst-c[aria-pressed=true] .cst-n{color:var(--link)}
+.cst-c.nil :is(.cst-n,.cst-m){color:var(--muted);font-weight:400}
+@container cst (max-width:1120px) and (min-width:941px){.cst-v{flex-direction:column}}
+@container cst (max-width:940px){.cst-boxes{grid-template-columns:minmax(0,1fr)}}
+@container cst (max-width:720px) and (min-width:561px){.cst-v{flex-direction:column}}
+@container cst (max-width:560px){
+  .cst-boxes{gap:10px}
+  .cst-cells.c4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .cst-cells.c4>.cst-c:nth-child(3)::before{display:none}
+  .cst-cells.c4>.cst-c:nth-child(n+3)::after{content:'';position:absolute;left:14px;right:14px;top:0;height:1px;background:var(--line)}
+  .cst-cells.c4>.cst-c[aria-pressed=true]::after{opacity:0}
+}
+/* Forecast รวม's own card: what stands apart from it, on a line of its own */
+.sl-kpi-apart{display:block}
+
+/* ---- the groups that stand apart: the status's mark before the name, what is not counted in words after the counts */
+.cst-mark{gap:0;margin-right:8px;vertical-align:-1px}
+.cst-mark::before{width:12px;height:12px}
+.cst-note{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+@container sl-box (max-width:979px){.sl-sec .cst-note{display:none}}
+/* (on a phone the words before the sum say it; what is to be done goes on a line of its own under the name) */
+.sl-msec .cst-note{display:none}
+.sl-msec-bar.apart{flex-wrap:wrap;gap:0 8px}
+.sl-msec-bar.apart>.sl-s-tx{display:contents}
+.sl-msec .sl-sec-name{flex:0 1 auto;min-width:0}
+.sl-msec-bar.apart::after{content:'';order:1;flex:0 0 100%;height:0}
+.sl-msec-bar.apart :is(.sl-s-od,.sl-s-rd,.cst-nd){order:2}
+.sl-msec-bar.apart .sl-s-n:not(.cst-nd)+*{margin-left:44px}
+.cst-more{font-size:var(--fs-sec)}
+.cst-more-r>td{height:48px;border-top:1px solid var(--divider)}
+.sl-mgroup>.cst-more{align-self:center;padding:4px 8px}
+
+/* ---- the word, pressed to change it: in a row it reads as text; on a card it is a pill with its second line under it */
+.cst-b{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;border:0;border-radius:8px;padding:2px 6px;margin-left:-6px;font:inherit;color:var(--ink);line-height:1.45;white-space:nowrap}
+.cst-b:not(.ro){cursor:pointer}
+.cst-b>.st{font-size:var(--fs-body)}
+.cst-b>small{font-size:var(--fs-sec);color:var(--ink-2)}
+.sl-table .sl-stw2>.cst-b{margin-right:-6px}
+.sl-table .sl-stw2>.cst-b~.sl-closeb{margin-left:0}
+.cst-card{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.cst-card>.cst-b{margin:0}
+.cst-card>.cst-b.ro{padding:2px 0}
+.cst-b.pill{border:1px solid var(--field);border-radius:var(--r-pill);padding:4px 10px;background-color:var(--card)}
+.cst-b.pill>.st{font-size:var(--fs-sec)}
+.cst-b.pill>svg{color:var(--ink-2)}
+.cst-card>small{font-size:var(--fs-meta);color:var(--muted);text-align:right;line-height:1.4}
+.cst-card>small.bad,.jq-st small.bad{color:var(--bad)}
+/* (the pill is wider than the plain word it took the place of: a customer's services wrap, every one shown; on the
+   narrowest phone the mark before the name gives way) */
+.sl-mc .sl-nm-s>.svts.js{flex:0 1 auto}
+@media (max-width:340px){.sl-mc-h>.co-ava{display:none}}
+/* at the head of a job's page: under its label like the figures beside it, what a customer waits for on two lines */
+.dp-strip .cst-b{padding:0 6px;color:var(--ink-2)}
+.dp-strip small.cst-why{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.jm-money .cst-card{align-items:flex-start}
+.jm-money .cst-card>small{text-align:left}
+/* a joint quotation's check, the second line of its status */
+.jq-ck>.st{font-size:var(--fs-meta);gap:5px}
+.jq-ck>.st::before{width:8px;height:8px}
+/* what is to be done now stands in the last contact's place, whole on the row's one line */
+.sl-cdate>.st{font-size:var(--fs-sec);gap:4px}
+.cst-due{display:none;font-size:var(--fs-sec);gap:4px}
+.cst-due.on{display:inline-flex}
+@container sl-box (max-width:820px){.cst-due{display:inline-flex}}
+/* the status with the day beside it, whole at every width ("Waiting ถึง เม.ย. 2571" is the longest); the step line
+   beside it gives most of the room */
+.sl-table{--w-st:166px;--w-stage:172px}
+@container sl-box (min-width:1070px){.sl-table{--w-last:98px;--w-st:172px;--w-stage:176px}}
+/* (where the last contact stands beside the name, only a day does: "ยังไม่ได้ติดต่อ" left the name two letters) */
+.sl-table .sl-nm.one>.sl-sub-last.nc{display:none}
+
+/* ---- the picker: the five a person can pick, what Waiting needs under it, what the pick does at its foot */
+.pop.cst-pop{padding:8px;overflow:hidden}
+.cst-form{display:flex;flex-direction:column;flex:1 1 auto;min-height:0}
+.pop.cst-pop .cst-list{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--field) transparent}
+.pop.cst-pop .fval-foot{flex:none}
+.cst-list{display:flex;flex-direction:column;gap:1px}
+.cst-o{border-radius:12px}
+.cst-o.on{background:var(--tint)}
+.cst-o>.fck{align-items:flex-start;padding:8px 10px;border-radius:12px}
+.cst-o>.fck>.fradio{margin-top:2px}
+@media (hover:hover){.cst-o:not(.on)>.fck:hover{background:var(--tint)}}
+.cst-t{display:flex;flex-direction:column;gap:1px;min-width:0}
+.cst-l1{display:flex;align-items:center;gap:8px}
+.cst-l1>.st{font-size:var(--fs-body)}
+.cst-l1>em{font-style:normal;font-size:var(--fs-meta);color:var(--muted)}
+.cst-t>small{font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
+.cst-wait{display:flex;flex-direction:column;gap:7px;padding:2px 12px 12px 38px}
+.cst-lab{font-size:var(--fs-sec);color:var(--ink-2)}
+.cst-wait>.cst-lab:nth-of-type(n+2),.cst-wait>label.cst-lab{margin-top:4px}
+.cst-chips{display:flex;flex-wrap:wrap;gap:6px}
+.cst-chip{cursor:pointer;height:34px;padding:0 12px;border:1px solid var(--field);border-radius:var(--r-pill);background-color:var(--card);font:inherit;font-size:var(--fs-sec);color:var(--ink);white-space:nowrap}
+.cst-chip[aria-pressed=true]{background-color:var(--tint-2);border-color:var(--brand);color:var(--link);font-weight:500}
+@media (hover:hover){.cst-chip:hover:not([aria-pressed=true]){border-color:var(--tint-line);background-color:var(--hv)}}
+.cst-chips .sl-datechip{height:34px;border-radius:var(--r-pill);background-color:var(--card)}
+.cst-wait .fld{width:100%;height:38px;background-color:var(--card)}
+.cst-hint{font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
+.cst-pop .pop-sum{display:flex;flex-direction:column;min-height:2.9em;justify-content:center}
+.pop-sheet.cst-pop>.cst-form{flex:none}
+.pop-sheet .cst-list{margin:0 -8px}
+.pop-sheet .cst-wait{padding:2px 12px 12px 40px}
+.pop-sheet :is(.cst-chip,.cst-chips .sl-datechip){height:38px}
+.pop-sheet .cst-wait .fld{height:var(--ctl)}
