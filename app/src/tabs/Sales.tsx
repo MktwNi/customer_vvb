@@ -962,10 +962,10 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
           })}
         </div>
       ) : (
-        // (the list, no card itself: each group is one)
+        // (the list: one sheet with every group on it)
         <div className="sl-card" role="group" aria-label={`Sales Tracker ปี ${ui.slYear} งานที่ยังเปิด`} ref={cardRef} onFocus={keepFocusInView} onClick={rowClick}>
           <div className={'sl-cols' + (money ? '' : ' sl-nomoney')}>
-            {/* the columns' names once, over all the cards: for the eye (each card's table names its columns for a reader) */}
+            {/* the columns' names once, over all the groups: for the eye (each group's table names its columns for a reader) */}
             <div className="sl-head">
               <table className="sl-table" role="presentation">
                 {colgroup}
@@ -1108,8 +1108,10 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
             {dup && <span className="sl-tg warn" title={dupTitle(d, dup)}>อาจซ้ำ</span>}
             {isNew && <span className="sl-tg">ใหม่</span>}
             {tk.cash && d.year !== tk.year && <span className="sl-tg" title={`งานของปี ${d.year} ที่มีงวดเงินในปี ${tk.year}`}>งานปี {d.year}</span>}
-            <span className="sl-svc-in"><SvcText d={d} /></span>
-            <span className={'sl-sub-last' + (lc ? '' : ' nc')}>| {lc ? dmTh(lc) : 'ยังไม่ได้ติดต่อ'}</span>
+            <Bits className="sl-nm-in">
+              {svcBit(jobServices(tk.S, d)) || (tk.multi(d) && 'ไม่ระบุบริการ')}
+              {lc && <span className="sl-sub-last"><span className="sr-only">ติดต่อล่าสุด </span>{dmTh(lc)}</span>}
+            </Bits>
           </span>
         </span>
       </th>

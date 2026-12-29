@@ -74,6 +74,7 @@ button.cg-b{cursor:pointer}
 .cg-m{padding:12px 0 13px;border-top:1px solid var(--line)}
 .cg-h+.cg-m{border-top:0}
 .cg-m1{display:flex;align-items:baseline;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.cg-m1>.cf-amt{flex:none;white-space:nowrap}
 .cg-m2{font-size:var(--fs-sec);color:var(--ink-2);overflow-wrap:anywhere}
 .cg-ph .cg-note{margin-top:4px}
 .cg-m3{display:flex;align-items:center;gap:12px;margin-top:5px}

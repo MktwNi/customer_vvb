@@ -88,8 +88,6 @@
    beside it gives most of the room */
 .sl-cols{--w-st:166px;--w-stage:172px}
 @container sl-box (min-width:1070px){.sl-cols{--w-last:98px;--w-st:172px;--w-stage:176px}}
-/* (where the last contact stands beside the name, only a day does: "ยังไม่ได้ติดต่อ" left the name two letters) */
-.sl-table .sl-nm.one>.sl-sub-last.nc{display:none}
 
 /* ---- the picker: the five a person can pick, what Waiting needs under it, what the pick does at its foot */
 .pop.cst-pop{padding:8px;overflow:hidden}

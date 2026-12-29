@@ -314,6 +314,22 @@ describe('design system guard', () => {
     // the bands that were, and their colour, are nowhere any more
     expect(FILES.flatMap(({ rel, src }) => [...noComments(src).matchAll(/--group(?![\w-])|(?<![\w-])cf-m?band(?![\w-])/g)].map((m) => `${rel} ${m[0]}`))).toEqual([]);
   });
+  it('the first words of all the cells of a Sales Tracker row stand on one line, whatever takes a second one (owner, 29 Dec 2569, of another table: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'index.css')!.src)), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.sl-table .sl-row>*')).toMatch(/vertical-align:baseline/);
+    // what follows a name turns over whole, under it, where the sheet is narrow: nothing cuts it or leaves it out
+    expect(of('.sl-table .sl-nm.one')).toMatch(/flex-wrap:wrap/);
+    const after = rules.filter((r) => /sl-nm-in/.test(r.sel)).map((r) => r.body).join(';');
+    expect(after).not.toBe('');
+    expect(after).not.toMatch(/text-overflow|overflow:hidden|visibility:hidden|container/);
+    // a head's name on the line of its first sum, where the second stands under it
+    expect(of('.sl-sec:has(.k2-ac:not(.none))')).toMatch(/align-items:baseline/);
+  });
+  it('an amount beside a name in a list keeps its width: on the narrowest phone the name turns over, never the figure ("43,68" over "0")', () => {
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'cash-groups.css')!.src)), own = rules.filter((r) => r.sel === '.cg-m1>.cf-amt').map((r) => r.body).join(';');
+    expect(own).toMatch(/flex:none/);
+    expect(own).toMatch(/white-space:nowrap/);
+  });
   it('the amounts of a job’s installments in ค้างรับรายลูกค้า stand on one level (owner, 29 Dec 2569, of the table it was: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'owed.css')!.src)), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body);
     // the words over an amount, and the day under it, keep to one line each, whatever the installment is called…

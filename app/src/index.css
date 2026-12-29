@@ -1278,7 +1278,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-table .k-chev,.sl-table .k-act{padding:0;text-align:center}
 .sl-table .k-fc,.sl-table .k-ac{text-align:right}
 .sl-table .k-src{overflow:hidden}
-.sl-ac2,.sl-sub-last,.sl-table thead small.sl-th-ac2{display:none}
+.sl-ac2,.sl-table thead small.sl-th-ac2{display:none}
 .sl-table thead small.sl-th-fc{display:block}
 /* a head's two sums, in the columns Forecast and Actual */
 .sl-m2{flex:none;display:grid;grid-template-columns:var(--w-fc) var(--w-ac);align-items:center;text-align:right}
@@ -1286,7 +1286,6 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 @container sl-box (max-width:1069px){
   .sl-cols{--w-resp:76px;--w-last:104px;--w-act:40px;--w-src:0px}
   .sl-table .k-src{padding:0;visibility:hidden}
-  .sl-table .sl-svc-in{display:inline}
   .sl-table thead .sl-th2{display:block}
 }
 @container sl-box (max-width:979px){
@@ -1301,11 +1300,12 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
   /* a head as high at every width: no Actual yet, no second line of "—" under its Forecast */
   .sl-m2>.k2-ac.none{display:none}
   .sl-m2>.sl-s-sum{line-height:1.2}
+  /* (its name on the line of the first sum, the second one under that) */
+  .sl-sec:has(.k2-ac:not(.none)){align-items:baseline;padding-top:8px}
 }
 @container sl-box (max-width:820px){
   .sl-cols{--w-last:0px;--w-stage:188px}
   .sl-table .k-last{padding:0;visibility:hidden;overflow:hidden}
-  .sl-sub-last,.sl-table .sl-nm.one>.sl-sub-last{display:inline}
   .sl-nx em{display:none}
 }
 /* the columns' names: 13/400 muted, each over its column. They stay at the top of the page, over the rows that go by. */
@@ -1330,6 +1330,7 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-group.closed>.sl-sec{border-bottom:0}
 /* (the fold's mark in the rows' own column, the name over their names) */
 .sl-s-in{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:0 8px}
+.sl-s-in>:not(.sl-caret){align-self:baseline}
 .sl-sec .sl-caret{width:22px;height:22px;margin:0 calc(var(--w-chev)/2 - 13px) 0 calc(var(--w-chev)/2 - 19px)}
 .sl-caret{cursor:pointer;flex:none;width:28px;height:28px;margin-left:8px;border-radius:50%;border:0;color:var(--ink-2);display:grid;place-items:center;padding:0}
 .sl-caret svg{transition:transform .15s}
@@ -1917,13 +1918,12 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 @media (forced-colors:active){.sl-bd,.sl-chev,.sl-flagb,.pg i{forced-color-adjust:none}.sl-row.cur>*{outline:2px dashed Highlight;outline-offset:-2px}}
 @media print{
   .sl-sec,.sl-msec{position:static!important}
-  /* a card may go on to the next page: each says its columns' names, again at the top of every page, not the line over them all */
+  /* a group may go on to the next page: each says its columns' names, again at the top of every page, not the line over them all */
   .sl-head{display:none}
   .sl-names .sr-only{position:static;width:auto;height:auto;margin:0;overflow:visible;clip:auto}
   .sl-names :is(.k-chev,.k-act) .sr-only{display:none}
   .sl-names th{height:32px;padding:0 8px;border-bottom:1px solid var(--divider);font-size:var(--fs-meta);color:var(--muted)}
-  /* (a printer leaves backgrounds out: a line under the group's name in their place) */
-  .sl-group,.sl-mc,.dp-card,.cg-card{box-shadow:none}
+  .dp-card{box-shadow:none}
   .sl-row.cur>*{background:#fff!important}
   .sl-tools,.sl-more,.sl-chev,.sl-addbtn,.sl-legend,.sl-foot,.sl-live{display:none!important}
   /* the filter row: one plain line of the filters in use */
@@ -2631,19 +2631,27 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
    what was a grey second line is in the cell's title, the open row and the panel. The step line stays, faint,
    beside the next step: how far the job has come at a glance ("ไม่ต้องชัดมาก แต่อยากให้มี"). */
 .sl-table .k-name .co-ava{display:none}
-.sl-table .sl-nm.one{flex-direction:row;align-items:baseline;gap:8px;max-width:100%;overflow:hidden}
+.sl-table .sl-nm.one{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:0 8px;max-width:100%;overflow:hidden}
 .sl-table .sl-nm.one>*{flex:none}
 .sl-table .sl-nm.one>.sl-nm-b{flex:0 1 auto;min-width:0}
-/* the name before what follows it on its line: where the services join it (the บริการ column folded), they have
-   what the name and its tags leave, a long list ("Course Training, CF-EVENT") cut, never the name (owner, Dec
-   2569: "ปรับตามความเหมาะสม"); the list's title has it all */
-.sl-table .sl-nm.one>.sl-svc-in{flex:1 1 0;min-width:0;overflow:hidden;container:sl-svcin/inline-size}
-/* (left a sliver, none of it: a lone "…" or "T…" is noise) */
-@container sl-svcin (max-width:30px){.sl-svc-in>.sl-svc{visibility:hidden}}
 .sl-table .sl-nm.one>.sl-tg{font-size:var(--fs-sec)}
-.sl-svc-in,.sl-nm.one>.sl-sub-last{display:none;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
+/* the services, and on a narrower sheet the last contact, where their columns are folded: after the name if there is room,
+   else on a line under it, whole (owner, Dec 2569: "ปรับตามความเหมาะสม"); neither is cut or left out, and nor is the name for them */
+.bits.sl-nm-in{display:none;font-size:var(--fs-sec);color:var(--ink-2)}
+.sl-table .sl-nm.one>.sl-nm-in{flex:0 1 auto;max-width:calc(100% + 17px)}
+.sl-nm-in>span:has(>.sl-sub-last){display:none}
+@container sl-box (max-width:1069px){.bits.sl-nm-in{display:flex}}
+@container sl-box (max-width:820px){.sl-nm-in>span:has(>.sl-sub-last){display:block}}
+/* the first words of all the cells of a row stand on one line; what takes a second one (on a narrow sheet the Actual, the
+   services, what the status asks for) has it under them (owner, 29 Dec 2569, of another table: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา") */
+.sl-table .sl-row>*{vertical-align:baseline;padding-top:10px}
+.sl-table .sl-row>:is(.k-chev,.k-act){vertical-align:top}
+.sl-table .sl-row>.k-chev{padding-top:12px}
+@container sl-box (max-width:1069px){.sl-table .sl-row>*{padding-top:4px}.sl-table .sl-row>.k-chev{padding-top:6px}}
 .sl-svc{font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .sl-svc.none{color:var(--muted)}
+/* (in a column of its own it turns over rather than lose its end: "Course Training") */
+.sl-table .k-src .sl-svc{white-space:normal;overflow:visible;line-height:1.4}
 .sl-table .sl-cdw>:is(.sl-ago,.sl-od,.sl-inrange){display:none}
 .sl-table .sl-mn>small{display:none}
 /* ขั้นตอน | ถัดไป, redrawn (owner, Dec 2569: "Redesign ได้เลย"): the next step in words on the row's line, in

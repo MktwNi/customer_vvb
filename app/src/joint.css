@@ -9,6 +9,7 @@
 /* (its cells' first lines on one level: the name, the day it was sent, the sums, the status) */
 .sl-table .jq-band>*{vertical-align:baseline;padding-top:9px}
 .sl-table .jq-band>:is(.k-chev,.k-act){vertical-align:top;padding-top:6px}
+.sl-table .jq-band>.k-chev{padding-top:7px}
 .jq-band:first-child>*,.sl-gap+.jq-band>*{border-top-color:transparent}
 .jq-band .sl-caret{margin:0 auto}
 .jq-band.folded .sl-caret svg{transform:rotate(-90deg)}

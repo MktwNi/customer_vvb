@@ -154,6 +154,17 @@ describe('a row is plain words (owner, 29 Dec 2569: "ไม่เอาเหม
       expect(list).not.toMatch(/class="(?:[^"]* )?svts?(?: [^"]*)?"/);
     }
   });
+  it('after its name, where their columns are folded: its services and the last contact, items of one line (components/Bits)', () => {
+    const h = page({}, undefined, (s) => { more(s); s.steps['a/CONTACT'] = { d: '2026-12-15', n: 'โทรแล้ว' }; });
+    const after = (id: string) => new RegExp(`<tr class="sl-row[^>]*data-id="${id}"[\\s\\S]*?<th scope="row"[^>]*>([\\s\\S]*?)<\\/th>`).exec(h)![1].split('</button>')[1];
+    // (the eye sees neither where they have columns of their own: index.css .sl-nm-in)
+    expect(after('a')).toMatch(/^<span class="bits sl-nm-in">/);
+    expect(seen(after('a'))).toBe('CFO, CFP | 15 ธ.ค.');
+    expect(words(after('a'))).toBe('บริการ CFO, CFP | ติดต่อล่าสุด 15 ธ.ค.');
+    // no services: the day alone, no bar before it; never contacted: nothing
+    expect(seen(after('w'))).toBe('1 ต.ค.');
+    expect(seen(after('b'))).toBe('');
+  });
   it('on a phone no circle with a letter stands before a name, a customer\'s or a company\'s of a joint quotation', () => {
     at.phone = true;
     const h = page({}, undefined, more), list = h.slice(h.indexOf('<section class="sl-mgroup'));
