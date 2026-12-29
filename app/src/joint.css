@@ -161,20 +161,22 @@
 /* ---------- the closing dialog ---------- */
 .jx-p{margin:0;line-height:1.6;color:var(--ink)}
 .jx-p small{display:block;font-size:var(--fs-sec);color:var(--ink-2)}
-.jx-list{border:1px solid var(--line);border-radius:var(--r-inner);padding:2px 14px}
+.jx-list{--res:92px;border:1px solid var(--line);border-radius:var(--r-inner);padding:2px 14px}
+.jx-list:has(.jx-by){--res:136px}
 /* more than three companies: they scroll between the heads and the sum, in a box as high as leaves what the dialog asks and its button in
    sight (components/Scroller.tsx; owner, 29 Dec 2569: "ใช้เป็น Scroll bar เลื่อนแทน") */
-.jx-list.scr{--rest:430px;--soft-up:0px;--soft-dn:0px;--track:var(--line);--thumb:#6F84C0;--thumb-on:#566BA8}
+.jx-list.scr{--rest:440px;--soft-up:0px;--soft-dn:0px;--track:var(--line);--thumb:#6F84C0;--thumb-on:#566BA8}
 .jx-list[data-long]{padding-right:6px}
 .jx-list .scr-x{position:relative;inset:auto;max-height:clamp(190px,90vh - var(--rest),350px);max-height:clamp(190px,90dvh - var(--rest),350px)}
 .jx-list .scr-x:focus-visible{outline-offset:-2px;border-radius:12px}
+/* (the white beyond them: where the box ends between two pixels, no letter of a row runs by there) */
 .jx-list .scr-x>div>:is(.ph,.sum){position:sticky;z-index:1;background:#fff}
-.jx-list .scr-x>div>.ph{top:0;border-bottom:1px solid var(--divider)}
+.jx-list .scr-x>div>.ph{top:0;border-bottom:1px solid var(--divider);box-shadow:0 -2px #fff}
 .jx-list .scr-x>div>.ph+.jx-r{border-top:0}
-.jx-list .scr-x>div>.sum{bottom:0}
-.jx-r{display:grid;grid-template-columns:minmax(0,1fr) 136px 104px;gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--divider);font-size:var(--fs-body)}
-/* "ได้งาน  ตามผู้จ่าย" (mockup m3): the result closing records for a company without one; on a phone the grey
-   words go under the result */
+.jx-list .scr-x>div>.sum{bottom:0;box-shadow:0 2px #fff}
+.jx-r{display:grid;grid-template-columns:minmax(0,1fr) var(--res) 96px;gap:12px;align-items:baseline;padding:9px 0;border-top:1px solid var(--divider);font-size:var(--fs-body)}
+.jx-list.nomoney .jx-r{grid-template-columns:minmax(0,1fr) var(--res)}
+/* "ได้งาน  ตามผู้จ่าย" (mockup m3): the result closing records for a company without one */
 .jx-res{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;min-width:0}
 .jx-by{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap}
 .jx-r:first-child{border-top:0}
@@ -185,7 +187,16 @@
 .jx-r.sum span:first-child{font-weight:400;color:var(--ink-2);font-size:var(--fs-sec)}
 .jx-n{margin:0;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.6}
 .jx-n b{font-weight:500;color:var(--ink)}
-@media (max-width:520px){.jx-r{grid-template-columns:minmax(0,1fr) 88px 82px;gap:10px}.jx-by{padding-left:25px}.jx-list.scr{--rest:500px}}
+/* a phone: the company and its part on one line, the result under the name (its head is there for a screen reader); without the
+   amounts the result keeps its column, the grey words under it */
+@media (max-width:520px){
+  .jx-list.scr{--rest:500px}
+  .jx-list:not(.nomoney) .jx-r:not(.sum){grid-template-columns:minmax(0,1fr) auto;gap:2px 12px}
+  .jx-list:not(.nomoney) .jx-res{grid-area:2/1}
+  .jx-list:not(.nomoney) .ph>:nth-child(2){position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .jx-list.nomoney{--res:88px}
+  .jx-list.nomoney .jx-by{padding-left:25px}
+}
 
 /* ---------- a phone: an entry as a job's (index.css .sl-mc), its companies under it on the line from its name ---------- */
 .jm-h{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;min-width:0}

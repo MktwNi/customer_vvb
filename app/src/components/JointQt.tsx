@@ -369,7 +369,7 @@ function rowSub(S: SalesState, d: Deal, fate: RowFate) {
  * phone has room for scroll in a box of their own (joint.css .jx-list), so that what is asked and the button stay in sight.
  */
 export function JointClose({ hid, onClose }: { hid: string; onClose: () => void }) {
-  const { engine: e, set } = useApp();
+  const { engine: e, set } = useApp(), acts = useSalesActs();
   const S = e.sales, today = todayISO();
   const g = jointOf(S, { id: hid }), won = !!g && g.head.jobStatus === 'open' && dealResult(S, g.head) === 'YES';
   const again = useAgain(won, won ? e.cycleTaken(g.head, nextYear(today)) : '', today);
@@ -388,48 +388,50 @@ export function JointClose({ hid, onClose }: { hid: string; onClose: () => void 
     payer: payerShort(g),
   });
   const go = () => {
-    const n = e.closeJoint(hid, again.day), kept = recontactOf(S, S.deals[hid]);
-    if (!n && e.jointCloseBlock(hid)) return;
+    const n = e.closeJoint(hid, again.day), kept = recontactOf(S, S.deals[hid]), rows = [g.head, ...g.members.map((x) => x.deal)];
+    // nothing closed though something is open: what stands in the way by now (a company somebody else has taken over, a day
+    // that has passed) is said here once the dialog is drawn again
+    if (!n && rows.some((d) => S.deals[d.id]?.jobStatus === 'open')) return set({});
     onClose();
+    if (!n) return acts.say(`${jointLine(S, g, true)} ถูกปิดไปแล้ว`, { ms: 6000 });
     set((s) => ({
-      deal: s.deal && (s.deal === hid || g.members.some((x) => x.deal.id === s.deal)) ? null : s.deal,
-      slToast: n ? { text: `ย้าย ${jointLine(S, g, true)} และ ${fmtN(sum.open)} บริษัทไปแท็บปิดงานแล้ว` + (kept ? ` | ${keptLine(kept)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'jqUndo', deal: hid }] } : s.slToast,
+      deal: rows.some((d) => d.id === s.deal) ? null : s.deal,
+      slToast: { text: `ย้าย ${jointLine(S, g, true)} และ ${fmtN(sum.open)}\u00a0บริษัทไปแท็บปิดงานแล้ว` + (kept ? ` | ${keptLine(kept)}` : ''), ms: 8000, n: (s.slToast?.n || 0) + 1, acts: [{ label: 'ดูแท็บปิดงาน', act: 'closedTab', primary: true }, { label: 'เลิกทำ', act: 'jqUndo', deal: hid }] },
     }));
   };
-  const list = 'บริษัทในใบเสนอราคานี้', cos = (
+  const list = 'บริษัทในใบเสนอราคานี้', cls = 'jx-list' + (money ? '' : ' nomoney'), cos = (
     <>
-      <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span><span role="columnheader" className="r">{money ? 'ส่วนแบ่ง (บาท)' : ''}</span></div>
+      <div className="jx-r ph" role="row"><span role="columnheader">บริษัท</span><span role="columnheader">ผล</span>{money && <span role="columnheader" className="r">ส่วนแบ่ง (บาท)</span>}</div>
       {sum.rows.map((x) => (
         <div key={x.deal.id} className="jx-r" role="row">
           <span role="cell"><Bits>{[<span key="n" className="co-name dense" title={x.deal.client}><Th>{shortName(x.deal.client)}</Th></span>, x.closed && <small key="c" className="t-meta">ปิดแล้ว</small>]}</Bits></span>
           {/* a company without a result shows the one closing records for it: the payer's */}
           <span role="cell" className="jx-res"><ResultWord r={x.after} />{x.by && <small className="jx-by">ตามผู้จ่าย</small>}</span>
-          <span role="cell" className="r">{money ? (x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>) : ''}</span>
+          {money && <span role="cell" className="r">{x.share != null && x.after !== 'NO' ? fmtMoney(x.share) : <span className="none">—</span>}</span>}
         </div>
       ))}
       {money && <div className="jx-r sum" role="row"><span role="cell" aria-colspan={2}>รวม นับครั้งเดียว</span><span role="cell" className="r">{m0(sum.total)}</span></div>}
     </>
   );
   return (
-    <Modal title="ปิดงานใบเสนอราคาร่วม?" onClose={onClose} width={560} focus="dialog">
-      {/* a form, so Enter confirms (display: contents keeps the dialog's layout) */}
+    <Modal title="ปิดงานใบเสนอราคาร่วม?" onClose={onClose} width={620} focus="dialog">
+      {/* a form, so Enter in its date or on its switch confirms (display: contents keeps the dialog's layout) */}
       <form className="cl" onSubmit={(ev) => { ev.preventDefault(); if (!block && !again.err) go(); }}>
         {/* the organisation that hires and pays on top, the quotation under it (lib/joint jointHead) */}
         <p className="jx-p">
           <span className="co-name">{g.head.client}</span>
           <small><SubBits w={[jointHead(S, g).sub, v && `ฉบับที่ ${v.n}`]} /></small>
         </p>
-        {sum.rows.length > 3 ? <Scroller cls="jx-list" still role="table" aria-label={list}>{cos}</Scroller> : <div className="jx-list" role="table" aria-label={list}>{cos}</div>}
+        {sum.rows.length > 3 ? <Scroller cls={cls} still role="table" aria-label={list}>{cos}</Scroller> : <div className={cls} role="table" aria-label={list}>{cos}</div>}
         <p className="jx-n">
-          {money && <>{sum.pay}<br /></>}
-          <b>{count.count}</b>
-          {count.more.map((x) => ' | ' + x).join('')}
+          {money && <SubBits w={[sum.pay]} />}
+          <SubBits w={[...count.count.split(' | ').map((x) => <b key={x}><Th>{x}</Th></b>), ...count.more]} />
         </p>
         <AgainSwitch a={again} hint={AGAIN_HINT_JOINT} />
         {block && <Notice kind="error" role="alert">{block}</Notice>}
         <DialogActions>
           <button type="button" className="quiet" onClick={onClose}>ยกเลิก</button>
-          <button type="submit" className="btn pri" disabled={!!block || !!again.err}>{sum.open ? `ปิดงานทั้ง ${fmtN(sum.open)} บริษัท` : 'ปิดงานใบเสนอราคาร่วม'}</button>
+          <button type="submit" className="btn pri" disabled={!!block || !!again.err}>{sum.open ? `ปิดงานทั้ง ${fmtN(sum.open)}\u00a0บริษัท` : 'ปิดงานใบเสนอราคาร่วม'}</button>
         </DialogActions>
       </form>
     </Modal>

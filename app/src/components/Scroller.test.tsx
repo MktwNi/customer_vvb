@@ -23,8 +23,10 @@ describe('the bar a box that scrolls draws for a touch screen', () => {
 });
 
 describe('a list with nothing in it to press', () => {
-  it('is reached and scrolled by the keyboard all the same: the box itself takes the focus, by the name of the list', () => {
-    expect(renderToStaticMarkup(<Scroller cls="x" still role="list" aria-label="งาน">a</Scroller>)).toBe('<div class="scr x"><div class="scr-x" tabindex="0" role="group" aria-label="งาน"><div role="list">a</div></div><i class="scr-bar" aria-hidden="true"></i></div>');
+  it('is reached and scrolled by the keyboard all the same: the box itself takes the focus, by the name of the list, which keeps it too', () => {
+    expect(renderToStaticMarkup(<Scroller cls="x" still role="list" aria-label="งาน">a</Scroller>)).toBe('<div class="scr x"><div class="scr-x" tabindex="0" role="group" aria-label="งาน"><div role="list" aria-label="งาน">a</div></div><i class="scr-bar" aria-hidden="true"></i></div>');
+    // (without a role of its own the inside is a mere wrapper: a name there says nothing to anybody)
+    expect(renderToStaticMarkup(<Scroller cls="x" still aria-label="งาน">a</Scroller>)).toBe('<div class="scr x"><div class="scr-x" tabindex="0" role="group" aria-label="งาน"><div>a</div></div><i class="scr-bar" aria-hidden="true"></i></div>');
     expect(renderToStaticMarkup(<Scroller cls="x" role="list" aria-label="งาน">a</Scroller>)).toBe('<div class="scr x"><div class="scr-x"><div role="list" aria-label="งาน">a</div></div><i class="scr-bar" aria-hidden="true"></i></div>');
   });
 });
