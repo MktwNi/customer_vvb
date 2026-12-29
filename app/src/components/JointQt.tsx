@@ -32,7 +32,7 @@ import { useSalesActs } from './SalesToast';
 import { LensMoney } from '../tabs/SalesCash';
 import type { AttachEntry } from '../lib/attachPlan';
 import { DealSvcRow } from './DealSvc';
-import { Bits } from './Bits';
+import { Bits, SubBits } from './Bits';
 import { OwnerLink, OwnerNames, ownersBits } from './OwnerPick';
 import { Th } from './Th';
 import { ownersLine, ownersShort } from '../lib/owners';
@@ -520,9 +520,6 @@ function BandFig({ v, bp, note, children }: { v: number | null; bp: BandPart; no
   if (!bp.whole) return <span className="sl-mn" title={PART_T}><b>{m0(bp.part(v))}</b><small>จาก {m0(v)}</small></span>;
   return <span className="sl-mn"><b>{m0(v)}</b>{note}{children}</span>;
 }
-
-/** The quotation's small line, item by item: it breaks between two of them, whole words, and no bar is left at a line's end. */
-const SubBits = ({ w }: { w: string[] }) => <Bits>{w.flatMap((x) => x.split(' | ')).filter(Boolean).map((x, i) => <Th key={i}>{x}</Th>)}</Bits>;
 
 /**
  * A joint quotation in the table: the band (the payer on top as a company's name is, "ใบเสนอราคาร่วม QT-… | CFP

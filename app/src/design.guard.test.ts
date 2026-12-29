@@ -259,6 +259,12 @@ describe('design system guard', () => {
     // a status has a mark of its own (a dot, a tick): no bar before it, which would hang at the end of a line on a phone
     expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (/\|\s*<(?:Status|StatusMark)\b/.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
   });
+  it('a line of several items in whole Thai words is drawn item by item (components/Bits SubBits): as one text it leaves a bar at a line\'s end', () => {
+    const ONE = /<Th>\{[^\n]*' \| '[^\n]*\}<\/Th>/;
+    expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (ONE.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
+    expect(ONE.test("<small><Th>{[a, b].join(' | ')}</Th></small>")).toBe(true);
+    expect(ONE.test('<Bits>{w.map((x, i) => <Th key={i}>{x}</Th>)}</Bits>')).toBe(false);
+  });
   it('progress is one line in one colour, light to deep, never a row of dashes (owner, 28 Dec 2569)', () => {
     expect(FILES.flatMap(({ rel, src }) => noComments(src).split('\n').flatMap((l, i) => (DASHES.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'index.css')!.src)), fill = rules.find((r) => r.sel === '.pg i')!.body;

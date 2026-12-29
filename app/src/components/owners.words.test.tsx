@@ -176,7 +176,8 @@ describe('rights and e-mails', () => {
   const none = () => {};
   it('"งานของตัวเอง" of a role', () => {
     const foot = (old?: boolean) => words(show(() => <Editor r={{ id: 'sales', n: 'พนักงานขาย', d: '', c: BUILTIN.sales.c }} cur={BUILTIN.sales.c} locked={false} onChange={none} />, {}, { old }));
-    expect(foot()).toContain('งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลักหรือผู้ดูแลรอง | เปลี่ยนรายชื่อผู้ดูแลได้เฉพาะผู้ดูแลหลัก');
+    // (only a right set to one's own work is meant, and it goes no further than the role does)
+    expect(foot()).toContain('งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลักหรือผู้ดูแลรอง | สิทธิ์ที่ตั้งเป็น “เฉพาะงานของตัวเอง” ผู้ดูแลรองใช้ได้เหมือนผู้ดูแลหลัก ยกเว้นการเปลี่ยนรายชื่อผู้ดูแล');
     expect(foot(true)).toContain('งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลัก | นับผู้ดูแลรองด้วยหลังอัปเดตสคริปต์ของทีม');
   });
   it('whom the e-mails of the team go to', () => {
@@ -190,7 +191,8 @@ describe('rights and e-mails', () => {
     const dir = { users: [{ u: 'u2', name: 'สมชาย', role: 'sales', on: 1 }], roles: [], grants: {}, reqs: {}, audit: [], v4: true } as unknown as TeamDir;
     const h = show(() => <NotifyAdmin dir={dir} onEditUser={none} onRoles={none} />), i = h.indexOf('class="na-un"');
     expect(words(h.slice(i, h.indexOf('ดูงานเหล่านี้')))).toContain('ชื่อผู้รับผิดชอบที่ไม่ตรงกับบัญชีใด มาลี 3 งาน | วิชัย 1 งาน | สุดา 1 งาน');
-    expect(words(h)).toContain('สร้างบัญชีด้วยชื่อเดียวกัน หรือเปลี่ยนผู้รับผิดชอบเป็นคนที่มีบัญชี');
+    // (มาลี of a job of สมชาย's gets none; สมชาย, who has an account, still does)
+    expect(words(h)).toContain('ชื่อเหล่านี้ไม่ได้อีเมล ส่วนผู้ดูแลคนอื่นที่มีบัญชี และคนที่เลือก “ทั้งทีม” ยังได้ตามปกติ | สร้างบัญชีด้วยชื่อเดียวกัน หรือเปลี่ยนผู้รับผิดชอบเป็นคนที่มีบัญชี');
     expect(h.slice(i, i + 300)).toContain('class="bits"');
   });
   it('"งานที่ฉันรับผิดชอบ" of one\'s own', () => {

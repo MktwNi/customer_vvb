@@ -182,7 +182,7 @@ export function TeamSyncCard() {
   const old = lacks.length > 0 || expOld || coOld;
   const sheetId = deploymentId(cfg.url);
   // up to date: only once the script has said so (not while it is being asked, nor when it gave no answer)
-  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !lacks.length && !coOld && e.caps?.url === cfg.url && !!e.caps.xq;
+  const scriptOk = SYSTEMS_ON && !!acct && e.can('set.users') && !old && e.caps?.url === cfg.url && !!e.caps.xq;
   // an invite opened here that is another sheet's than the one joined
   const other = !!e.teamJoinUrl && e.teamJoinUrl !== cfg.url && !home;
 

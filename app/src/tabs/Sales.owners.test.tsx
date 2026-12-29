@@ -10,7 +10,7 @@ import { Sales } from './Sales';
 import { BizView } from './BizView';
 import { ContactCard, DealPanel } from '../components/DealPanel';
 import { AddCustomer, jobFields } from '../components/AddCustomer';
-import { WhoNote, jobPeople } from '../components/OwnerPick';
+import { WhoNote, jobPeople, saveOwners } from '../components/OwnerPick';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { emptySales, newDeal, type Deal } from '../lib/sales';
@@ -96,6 +96,16 @@ describe('ของฉัน', () => {
     expect(rows(h)).toEqual(['b']);
     expect(words(h)).toContain('ผู้ดูแลหลัก คือ มาลี (ฉัน)');
   });
+  it('knows me by a name typed another way (a capital, two spaces), as the script does with the account\'s name', () => {
+    const e = engine(), S = e.sales.deals;
+    e.session = { ...e.session!, name: 'Malee K' };
+    S.b = { ...S.b, resp: 'malee  k' };
+    S.c = { ...S.c, co: ['MALEE K'] };
+    expect(mine(sales({}, e))).toEqual(['false', '2']);
+    const h = sales({ slF: { resp: { v: ['Malee K'] } } }, e);
+    expect(mine(h)).toEqual(['true', '2']);
+    expect(rows(h).sort()).toEqual(['b', 'c']);
+  });
 });
 
 describe('the table', () => {
@@ -158,6 +168,9 @@ describe('the job\'s own panel', () => {
     expect(h).not.toContain('sl-team'); // (picked, no longer typed)
     const co = /<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(h)![0];
     expect(words(co)).toBe('มาลี, วิชัย');
+    // (each name a piece of its own: the line breaks between two, and a name longer than the field inside it, filters.css)
+    expect([...co.matchAll(/<span class="own-k">([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['มาลี,', 'วิชัย']);
+    expect(co).not.toContain('own-w');
     expect(words(/<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(fields('b'))![0])).toBe('ยังไม่มี');
     const none = /<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(fields('d'))![0];
     expect(words(none)).toBe('ใส่ผู้ดูแลหลักก่อน');
@@ -212,6 +225,7 @@ describe('once it is known who has an account', () => {
     e.session = { ...e.session!, caps };
     expect(note(e)).toBe('เลือกได้เฉพาะคนที่มีบัญชี ผู้ดูแลระบบเพิ่มให้ได้');
     expect(note(engine())).toBe('');
+    expect(renderToStaticMarkup(<AppProvider engine={e}><WhoNote /></AppProvider>)).toContain('<span class="th-w">เลือก</span>'); // (in whole words)
   });
 });
 
@@ -230,6 +244,17 @@ describe('the form of a new job', () => {
   it('gives the job everyone picked; nobody picked leaves it to the company\'s own owner', () => {
     expect(jobFields('Partner', YEAR, ['CFO'], { resp: 'มาลี', co: ['สมชาย'] })).toEqual({ section: 'Partner', year: YEAR, service: ['CFO'], resp: 'มาลี', co: ['สมชาย'] });
     expect(Object.keys(jobFields('Partner', YEAR, [], { resp: '', co: [] }))).toEqual(['section', 'year']);
+  });
+  it('a job of one person holds no list of others: made here, or once the last ผู้ดูแลรอง is taken off in the picker', () => {
+    const e = engine(), S = () => e.sales.deals;
+    const { id } = e.addDeal({ client: 'Company N', ...jobFields('Partner', YEAR, [], { resp: ME, co: [] }) });
+    expect(S()[id].resp).toBe(ME);
+    expect('co' in S()[id]).toBe(false);
+    saveOwners(e, () => {}, S()[id], { resp: ME, co: ['สมชาย'] });
+    expect(S()[id].co).toEqual(['สมชาย']);
+    saveOwners(e, () => {}, S()[id], { resp: ME, co: [] });
+    expect('co' in S()[id]).toBe(false);
+    e.dispose();
   });
 });
 

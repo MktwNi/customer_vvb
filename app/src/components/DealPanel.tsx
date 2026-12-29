@@ -90,16 +90,12 @@ function useEditBox<T extends HTMLInputElement | HTMLTextAreaElement>(value: str
   };
 }
 
-/** `onSave` may give back what was made of the text, when that is not the text itself: the box then shows it. */
-function Field({ label, value, onSave, type = 'text', list, placeholder, disabled }: { label: string; value: string; onSave: (v: string) => string | void; type?: string; list?: string; placeholder?: string; disabled?: boolean }) {
-  const box = useEditBox<HTMLInputElement>(value, (v, el) => {
-    const s = onSave(v);
-    if (typeof s === 'string') el.value = s;
-  });
+function Field({ label, value, onSave, type = 'text', list, placeholder }: { label: string; value: string; onSave: (v: string) => void; type?: string; list?: string; placeholder?: string }) {
+  const box = useEditBox<HTMLInputElement>(value, (v) => onSave(v));
   return (
     <label style={labelCol}>
       {label}
-      <input {...box} type={type} list={list} placeholder={placeholder} disabled={disabled} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} className="fld" />
+      <input {...box} type={type} list={list} placeholder={placeholder} onKeyDown={(ev) => ev.key === 'Enter' && (ev.target as HTMLInputElement).blur()} className="fld" />
     </label>
   );
 }

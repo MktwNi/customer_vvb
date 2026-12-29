@@ -280,6 +280,7 @@
 /* the job panel's ผู้ดูแลรอง: every name, on as many lines as they take */
 .sel-btn.field.own-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
 .own-field .sel-v{white-space:normal}
+.own-field .own-k{overflow-wrap:anywhere}
 
 /* ---- sheets: bigger rows, list text lined up with the title, one title (the sheet's), footer buttons halves */
 .pop-sheet .hl-list:not(.fdate-pre){margin:0 -12px}

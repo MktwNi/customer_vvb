@@ -18,7 +18,7 @@ import { DoneBox, taskInfo } from './Plan';
 import { Notice, PageHead, Pager, labelCol } from '../components/ui';
 import { SelField, Select } from '../components/Select';
 // one person, several companies: their companies card, the "คนนี้มีอยู่แล้ว" prompt, merging two records, the CSV
-import { Th } from '../components/Th';
+import { SubBits } from '../components/Bits';
 import { CompaniesCard, DupLine, ExistsPrompt, MergePick, SchedBtn, coShort, downloadPeopleCsv, nowAt, whoLine } from './PeopleCos';
 
 type Engine = ReturnType<typeof useApp>['engine'];
@@ -765,7 +765,7 @@ export function DealMini({ d, p }: { d: Deal; p: Person }) {
       <ProgressLine p={tr.done / tr.total} label={`ทำแล้ว ${tr.done} จาก ${tr.total} ขั้น`} />
       <span className="pe-sub">
         {/* (a joint quotation's member: its part, never its own typed figures, which count nowhere) */}
-        <Th>{[...moneyWords(S, d, e.can('view.money')), ownersLine(d), mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : ''].filter(Boolean).join(' | ')}</Th>
+        <SubBits w={[...moneyWords(S, d, e.can('view.money')), ownersLine(d), mine ? 'ผู้ติดต่อในดีลนี้' : now ? 'ผู้ติดต่อตอนนี้ ' + now : '']} />
       </span>
     </button>
   );

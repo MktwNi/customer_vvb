@@ -318,7 +318,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               <div className="na-un">
                 <span>ชื่อผู้รับผิดชอบที่ไม่ตรงกับบัญชีใด</span>
                 <Bits>{un.map((x) => <span key={x.name}><b>{x.name}</b> {fmtN(x.n)} งาน</span>)}</Bits>
-                <Bits className="na-m"><span>งวดเงินและนัดของงานเหล่านี้ส่งถึงเฉพาะคนที่เลือก “ทั้งทีม”</span><span>สร้างบัญชีด้วยชื่อเดียวกัน หรือเปลี่ยนผู้รับผิดชอบเป็นคนที่มีบัญชี</span></Bits>
+                <Bits className="na-m"><span>ชื่อเหล่านี้ไม่ได้อีเมล ส่วนผู้ดูแลคนอื่นที่มีบัญชี และคนที่เลือก “ทั้งทีม” ยังได้ตามปกติ</span><span>สร้างบัญชีด้วยชื่อเดียวกัน หรือเปลี่ยนผู้รับผิดชอบเป็นคนที่มีบัญชี</span></Bits>
                 <button type="button" className="lnk" onClick={() => go('sales', { slView: 'table', slF: { resp: { v: un.map((x) => x.name) } } })}>ดูงานเหล่านี้</button>
               </div>
             )}

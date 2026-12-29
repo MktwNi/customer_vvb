@@ -5,6 +5,7 @@ import {
   GROUPS, LOCKED_CAP, MAX_ROLES, REAL_TIP, REAL_WORD, ROLE_NAME_MAX, capNote, capShort, roleLine, sameCaps, scopeWord, settleCaps, toggleCap,
   type CapDef, type CapId, type CapSet, type RoleDef, type Scope,
 } from '../../lib/caps';
+import { SubBits } from '../../components/Bits';
 import { Modal } from '../../components/Dialog';
 import { Select } from '../../components/Select';
 import { Check, Radio, Tick } from '../../components/Pop';
@@ -190,7 +191,7 @@ export function Editor({ r, cur, was, locked, onChange }: { r: RoleDef; cur: Cap
             <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => onChange(toggleCap(cur, c.id, was))} onScope={(s) => scope(c.id, s)} />
           ))}
           {g.id === 'v' && <p className="rl-foot">หน้าทะเบียนบริษัท (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) ทุกบทบาทเห็นเสมอ เพราะเป็นข้อมูลสาธารณะ</p>}
-          {g.id === 'e' && <p className="rl-foot">งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลัก{e.coReady ? 'หรือผู้ดูแลรอง | เปลี่ยนรายชื่อผู้ดูแลได้เฉพาะผู้ดูแลหลัก' : ' | นับผู้ดูแลรองด้วยหลังอัปเดตสคริปต์ของทีม'}</p>}
+          {g.id === 'e' && <p className="rl-foot"><SubBits w={['งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลัก' + (e.coReady ? 'หรือผู้ดูแลรอง' : ''), e.coReady ? 'สิทธิ์ที่ตั้งเป็น “เฉพาะงานของตัวเอง” ผู้ดูแลรองใช้ได้เหมือนผู้ดูแลหลัก ยกเว้นการเปลี่ยนรายชื่อผู้ดูแล' : 'นับผู้ดูแลรองด้วยหลังอัปเดตสคริปต์ของทีม']} /></p>}
         </section>
       ))}
     </>

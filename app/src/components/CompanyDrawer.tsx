@@ -24,7 +24,7 @@ import { followContact, followIdsOf } from '../lib/follow';
 import { emailKey, lineHref, phoneKey, socialHref } from '../lib/contact';
 import { noAcctWord, ownersLine, peopleNames } from '../lib/owners';
 import { shown as savedWords } from '../lib/sep';
-import { Th } from './Th';
+import { SubBits } from './Bits';
 
 const box: CSSProperties = { background: 'var(--card)', border: '1px solid var(--line)', borderRadius: 'var(--r-card)', boxShadow: 'var(--sh-card)', padding: '18px 20px', display: 'flex', flexDirection: 'column', gap: 10 };
 const field: CSSProperties = { display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, color: 'var(--ink-2)' };
@@ -559,7 +559,7 @@ function SalesBox({ c }: { c: Company }) {
         return (
           <button key={d.id} onClick={() => set({ sel: null, deal: d.id })} className="hv dr-deal">
             <span>ปี {d.year} | <JobSvc svc={jobServices(e.sales, d)} /> | {d.section || 'ไม่ระบุหมวด'} | <b style={{ fontWeight: 500 }}>{trackerStatus(e.sales, d)}</b></span>
-            {more.length > 0 && <span className="t-meta" style={{ fontSize: 13 }}><Th>{more.join(' | ')}</Th></span>}
+            {more.length > 0 && <span className="t-meta" style={{ fontSize: 13 }}><SubBits w={more} /></span>}
           </button>
         );
       })}

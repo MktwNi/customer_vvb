@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { CoList, OwnerBox, OwnerNames, type OwnerBoxProps } from './OwnerPick';
 import { SelList, type SelOpt } from './Select';
+import type { People } from '../lib/owners';
 
 type El<P = any> = ReactElement<P>;
 /** The first element of this type in a tree (its own parts are not opened). */
@@ -16,7 +17,7 @@ function find(node: ReactNode, type: unknown): El | undefined {
   const el = node as El;
   return el.type === type ? el : find(el.props.children, type);
 }
-const words = (h: string) => h.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const words = (h: string) => h.replace(/<!-- -->/g, '').replace(/<span class="th-w">([^<]*)<\/span>/g, '$1').replace(/<wbr\/>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const NAMES = ['สมชาย', 'มาลี', 'วิชัย'];
 
 function box(p: Partial<OwnerBoxProps> = {}) {
@@ -34,7 +35,7 @@ describe('ผู้ดูแลหลัก', () => {
     expect(l.options.map((o) => [o.v, o.label, o.n])).toEqual([['สมชาย', 'สมชาย', undefined], ['มาลี', 'มาลี', 'ผู้ดูแลรอง'], ['วิชัย', 'วิชัย', undefined], ['', 'ไม่ระบุ', undefined]]);
     expect(pressed(box().h)).toBe('ผู้ดูแลหลัก');
   });
-  it('one click picks and closes: someone new takes the place of the old one', () => {
+  it('one click picks and asks for the list to be closed: someone new takes the place of the old one', () => {
     const b = box();
     find(b.el, SelList)!.props.onPick('วิชัย');
     expect(b.onPick).toHaveBeenCalledWith({ resp: 'วิชัย', co: ['มาลี'] });
@@ -45,7 +46,7 @@ describe('ผู้ดูแลหลัก', () => {
     find(b.el, SelList)!.props.onPick('มาลี');
     expect(b.onPick).toHaveBeenCalledWith({ resp: 'มาลี', co: ['สมชาย'] });
   });
-  it('the one already picked: it only closes', () => {
+  it('the one already picked: nothing is saved, the list is asked to close', () => {
     const b = box();
     find(b.el, SelList)!.props.onPick('สมชาย');
     expect(b.onPick).not.toHaveBeenCalled();
@@ -71,7 +72,7 @@ describe('ผู้ดูแลรอง', () => {
     expect(rows).toEqual([['ส สมชาย ผู้ดูแลหลัก', false, true], ['ม มาลี', true, false], ['ว วิชัย', false, false]]);
     expect(words(pressed(h)!)).toBe('ผู้ดูแลรอง 1');
   });
-  it('a tick adds one or takes one off, and the list stays open', () => {
+  it('a tick adds one or takes one off, and does not ask for the list to be closed', () => {
     const b = box({ tab: 'co' }), l = find(b.el, CoList)!.props;
     l.onToggle('วิชัย');
     expect(b.onPick).toHaveBeenLastCalledWith({ resp: 'สมชาย', co: ['มาลี', 'วิชัย'] });
@@ -84,6 +85,26 @@ describe('ผู้ดูแลรอง', () => {
     expect(find(b.el, CoList)).toBeUndefined();
     expect(words(b.h)).toContain('เลือกผู้ดูแลหลักก่อน');
   });
+  it('a letter typed on the closed button: the first focus is the first name of it that can be ticked', () => {
+    const at = (seed: string, names = ['สมชาย', 'Arisa Somsri', 'มาลี', 'สุดา', 'สมหญิง'], value: People = { resp: 'สมชาย' }) => {
+      const { h } = box({ tab: 'co', onTab: undefined, value, names, seed });
+      return h.split('<label').slice(1).filter((r) => /<input[^>]*\bdata-autofocus/.test(r)).map((r) => words('<label' + r));
+    };
+    expect(at('ส')).toEqual(['ส สุดา']); // (สมชาย is the main one: no tick of his to land on)
+    expect(at('s')).toEqual(['A Arisa Somsri']); // (as the list of the main one does: any word of the name, capital or not)
+    expect(at('ก')).toEqual([]);
+    expect(at('')).toEqual([]);
+    const ten = Array.from({ length: 10 }, (_, i) => `คนที่${i}`);
+    expect(at('ส', ['สมชาย', 'สุดา'], { resp: 'สมชาย', co: ten })).toEqual([]); // (full: สุดา cannot be ticked)
+  });
+  it('someone whose account is off, taken off while the list is open, can be ticked again: the names are those of its opening', () => {
+    const b = box({ tab: 'co', value: { resp: 'สมชาย' }, names: [...NAMES, 'ก้อง'], why: (x) => (x === 'ก้อง' ? 'off' : '') });
+    const row = b.h.split('<label').find((r) => r.includes('ก้อง'))!;
+    expect(words('<label' + row)).toBe('ก ก้อง ปิดบัญชีแล้ว');
+    expect(row).not.toMatch(/<input[^>]*\b(checked|disabled)/);
+    find(b.el, CoList)!.props.onToggle('ก้อง');
+    expect(b.onPick).toHaveBeenCalledWith({ resp: 'สมชาย', co: ['ก้อง'] });
+  });
   it('ten are the most: the rest cannot be ticked, and it says so', () => {
     const co = Array.from({ length: 10 }, (_, i) => `คนที่${i}`), { h } = box({ tab: 'co', value: { resp: 'สมชาย', co } });
     const row = (name: string) => h.split('<label').find((r) => r.includes(`>${name}<`))!;
@@ -91,6 +112,19 @@ describe('ผู้ดูแลรอง', () => {
     expect(row('คนที่3')).not.toMatch(/<input[^>]*\bdisabled/);
     expect(words(h)).toContain('เลือกได้ไม่เกิน 10 คน');
     expect(words(box({ tab: 'co' }).h)).not.toContain('เลือกได้ไม่เกิน');
+  });
+  it('that limit is tied to the ticks, in a part of the page that is there before it (a screen reader says it when it comes)', () => {
+    const co = Array.from({ length: 10 }, (_, i) => `คนที่${i}`), full = box({ tab: 'co', value: { resp: 'สมชาย', co } }).h, some = box({ tab: 'co' }).h;
+    const id = /role="group" aria-label="ผู้ดูแลรอง" aria-describedby="([^"]+)"/.exec(full)?.[1];
+    expect(id).toBeTruthy();
+    expect(full).toContain(`<div role="status"><p id="${id}" class="own-note">`);
+    expect(some).toContain('<div role="status"></div>');
+    expect(some).not.toContain('aria-describedby');
+  });
+  it('its two notes are written in whole Thai words', () => {
+    const co = Array.from({ length: 10 }, (_, i) => `คนที่${i}`);
+    const note = (value: People) => /<p[^>]*class="own-note">([\s\S]*?)<\/p>/.exec(box({ tab: 'co', value }).h)![1];
+    for (const x of [note({ resp: '' }), note({ resp: 'สมชาย', co })]) expect(x).toContain('<span class="th-w">เลือก</span>');
   });
   it('alone (the job panel): the ticks without the two tabs', () => {
     const { h } = box({ tab: 'co', onTab: undefined });

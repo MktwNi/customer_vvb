@@ -7,7 +7,7 @@ import type { GccEngine } from '../lib/engine';
 import { useApp } from '../state';
 import { useSalesActs } from './SalesToast';
 import { Av, Check, Pop, useHL } from './Pop';
-import { SelList } from './Select';
+import { SelList, typedHit } from './Select';
 import { Chevron } from './StageTrack';
 import { Th } from './Th';
 
@@ -26,7 +26,7 @@ export interface OwnerBoxProps {
   none: string;
   onPick: (o: Owners) => void;
   onClose: () => void;
-  /** the letter typed on the closed button: the list opens at the match */
+  /** the letter typed on the closed button: the list opens at the first name of it */
   seed?: string;
   /** who cannot sign in (engine noAcct): said under the name */
   why?: (name: string) => NoAcct;
@@ -68,9 +68,9 @@ export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, 
           ]}
         />
       ) : main ? (
-        <CoList value={value} names={all} why={why} onToggle={(x) => onPick(withCo(value, x))} />
+        <CoList value={value} names={all} seed={seed} why={why} onToggle={(x) => onPick(withCo(value, x))} />
       ) : (
-        <p className="own-note">เลือกผู้ดูแลหลักก่อน แล้วจึงเพิ่มผู้ดูแลรอง</p>
+        <p className="own-note"><Th>เลือกผู้ดูแลหลักก่อน แล้วจึงเพิ่มผู้ดูแลรอง</Th></p>
       )}
       {foot}
     </div>
@@ -78,18 +78,24 @@ export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, 
 }
 
 /** The ผู้ดูแลรอง as ticks. The ผู้ดูแลหลัก stands in the list too, said to be it: everyone keeps the same place in both tabs. */
-export function CoList({ value, names, why, onToggle }: { value: People; names: readonly string[]; why?: OwnerBoxProps['why']; onToggle: (name: string) => void }) {
-  const hl = useHL();
+export function CoList({ value, names, seed = '', why, onToggle }: { value: People; names: readonly string[]; seed?: string; why?: OwnerBoxProps['why']; onToggle: (name: string) => void }) {
+  const hl = useHL(), nid = useId();
   const co = value.co || [], full = co.length >= CO_MAX;
+  const rows = names.map((x) => {
+    const main = sameName(x, value.resp), on = !main && isOwner({ resp: '', co }, x);
+    return { x, main, on, off: main || (full && !on) };
+  });
+  // the letter typed on the closed button: the first focus (components/Pop) goes to that name's tick
+  const [at] = useState(() => (seed ? rows.find((r) => !r.off && typedHit(r.x, seed))?.x : undefined));
   return (
     <>
-      <div className="hl-list fval-list" role="group" aria-label="ผู้ดูแลรอง" {...hl.bind}>
+      <div className="hl-list fval-list" role="group" aria-label="ผู้ดูแลรอง" aria-describedby={full ? nid : undefined} {...hl.bind}>
         <i className="hl" aria-hidden="true" />
-        {names.map((x) => {
-          const main = sameName(x, value.resp), on = !main && isOwner({ resp: '', co }, x), off = main || (full && !on), sub = noAcctWord(why?.(x));
+        {rows.map(({ x, main, on, off }) => {
+          const sub = noAcctWord(why?.(x));
           return (
             <label key={x} data-hl={off ? undefined : ''} className={'fck' + (on ? ' on' : '') + (off ? ' off' : '')}>
-              <input type="checkbox" className="sr-only" checked={on} disabled={off} onChange={() => onToggle(x)} />
+              <input type="checkbox" className="sr-only" checked={on} disabled={off} onChange={() => onToggle(x)} data-autofocus={x === at ? '' : undefined} />
               <Check on={on} />
               <Av name={x} />
               <span className="fck-l">{x}{sub && <small className="fck-d">{sub}</small>}</span>
@@ -98,7 +104,8 @@ export function CoList({ value, names, why, onToggle }: { value: People; names: 
           );
         })}
       </div>
-      {full && <p className="own-note">เลือกได้ไม่เกิน {CO_MAX} คน</p>}
+      {/* (there before the note: a screen reader says what appears inside it) */}
+      <div role="status">{full && <p id={nid} className="own-note"><Th>{`เลือกได้ไม่เกิน ${CO_MAX} คน`}</Th></p>}</div>
     </>
   );
 }
@@ -123,7 +130,7 @@ export function WhoNote({ leave = true }: { leave?: boolean }) {
   const admin = e.can('set.users');
   return (
     <p className="own-note">
-      เลือกได้เฉพาะคนที่มีบัญชี{!admin && <> <span className="own-w">ผู้ดูแลระบบเพิ่มให้ได้</span></>}
+      <Th>เลือกได้เฉพาะคนที่มีบัญชี</Th>{!admin && <> <span className="own-w">ผู้ดูแลระบบเพิ่มให้ได้</span></>}
       {admin && leave && <> <button type="button" className="lnk" onClick={() => go('users', { usersSec: 'acc', deal: null })}>เพิ่มบัญชี</button></>}
     </p>
   );
@@ -200,8 +207,8 @@ export function OwnerPick({ value, first, onPick, shown, none = 'ไม่ระ
       >
         {link ? shown : (
           <>
-            {/* (a name is never broken: a line of them breaks between two) */}
-            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="own-w">{x}{i < people.length - 1 && ','}</span></Fragment>) : none)}</span>
+            {/* (a line of names breaks between two of them: filters.css .own-k) */}
+            <span className={'sel-v' + (people.length ? '' : ' ph')}>{shown ?? (people.length ? people.map((x, i) => <Fragment key={x}>{i > 0 && ' '}<span className="own-k">{x}{i < people.length - 1 && ','}</span></Fragment>) : none)}</span>
             <Chevron size={14} />
           </>
         )}

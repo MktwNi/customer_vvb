@@ -15,7 +15,7 @@ export interface SelOpt<V extends string = string> {
 
 const lower = (s: string) => s.toLocaleLowerCase('th');
 /** Type-ahead: the label starts with what was typed, or one of its words does ("2568" finds "ปี 2568"). */
-const typedHit = (label: string, s: string) => {
+export const typedHit = (label: string, s: string) => {
   const l = lower(label), t = lower(s);
   return l.startsWith(t) || l.split(/\s+/).some((w) => w.startsWith(t));
 };

@@ -25,7 +25,7 @@ import { jointLineParts } from '../lib/cashUi';
 import { jointOf } from '../lib/sales';
 import { jointNo } from '../lib/joint';
 import { ownersLine, ownersShort } from '../lib/owners';
-import { Th } from './Th';
+import { SubBits } from './Bits';
 
 /**
  * Job expenses in the Cashflow tab, for those who see them (ดูค่าใช้จ่ายและกำไรของงาน; lib/expenseMoney.ts does
@@ -594,7 +594,7 @@ function ReturnDialog({ S, r, onClose }: { S: SalesState; r: XRow; onClose: () =
     <Modal title={`ส่งกลับแก้ไข | ${shortName(d.client)}`} onClose={onClose} width={600} focus="field">
       <dl className="mc-dl">
         <dt>งาน</dt>
-        <dd><span>{d.client}</span><small><Th>{[dealMoney(S, d).fcDoc?.docNo, d.section, ownersLine(d)].filter(Boolean).join(' | ')}</Th></small></dd>
+        <dd><span>{d.client}</span><small><SubBits w={[dealMoney(S, d).fcDoc?.docNo, d.section, ownersLine(d)]} /></small></dd>
         <dt>ค่าใช้จ่าย</dt>
         <dd><span>{x ? x.c || NO_CAT : '—'}</span>{x?.n && <small>{x.n}</small>}</dd>
         <dt>ยอด</dt>

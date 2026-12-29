@@ -16,12 +16,11 @@ import { ownersLine, ownersText } from '../lib/owners';
 // question before a checked line (or one of a closed month) changes
 import { dealExpChecks, expGoneCheckWords, expGuard, expGuardText, expNoteOf, type XRow } from '../lib/expenseMoney';
 import { chipOf, type PayFp } from '../lib/payCheck';
-import { Bits } from './Bits';
+import { Bits, SubBits } from './Bits';
 import { Modal } from './Dialog';
 import { SHOWABLE } from './DocAttach';
 import { Check } from './Pop';
 import { useSalesActs } from './SalesToast';
-import { Th } from './Th';
 import { DateField, Status } from './ui';
 
 /**
@@ -518,9 +517,7 @@ function ExpDialog({ dealId, expId, onClose }: { dealId: string; expId?: string;
         }}
       >
         <p className="xp-for">
-          {shortName(d.client)}
-          {jr === 'header' ? ' | ใบเสนอราคาร่วม' : jr === 'member' ? ' | บริษัทในใบเสนอราคาร่วม' : ''}
-          {d.resp && <Th>{' | ' + ownersLine(d)}</Th>}
+          <SubBits w={[shortName(d.client), jr === 'header' ? 'ใบเสนอราคาร่วม' : jr === 'member' && 'บริษัทในใบเสนอราคาร่วม', ownersLine(d)]} />
         </p>
         <div className="xp-fld">
           <label htmlFor="xp-c">ประเภทค่าใช้จ่าย</label>
