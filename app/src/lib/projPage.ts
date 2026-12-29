@@ -45,8 +45,8 @@ export function planScale(phases: Phase[], today: string): PlanScale {
     if (d > to) break;
     starts.push(d);
   }
-  // a long plan names every second or third month, or half a year
-  const n = starts.length, step = n <= 12 ? 1 : n <= 24 ? 2 : n <= 36 ? 3 : 6;
+  // a long plan names every second or third month, or half a year; the first days of more than six weeks are too long to stand side by side
+  const n = starts.length, step = week ? (n <= 6 ? 1 : 2) : n <= 12 ? 1 : n <= 24 ? 2 : n <= 36 ? 3 : 6;
   // (a name that would run past the end of the plan is left out, its line stays)
   const ticks = starts.filter((_, i) => i % step === 0).map((d, i, all): PlanTick => (100 - at(d) < NAME ? { at: at(d), label: '' } : {
     at: at(d), label: week ? dmTh(d) : TH_M[+d.slice(5, 7) - 1], ...(!i || d.slice(0, 4) !== all[i - 1].slice(0, 4) ? { year: be(d) } : {}),

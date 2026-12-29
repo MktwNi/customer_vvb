@@ -131,13 +131,14 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
 .late .pjt-m{background:var(--mark-no)}
 .pjt-pl{top:calc(50% + 9px);height:3px;border-radius:9px;background:#B9C4D6}
 .pjt-w{z-index:2;font-size:var(--fs-sec);color:var(--ink-2)}
-.pjt-w>span{position:absolute;top:50%;left:calc(var(--r) + 5px);padding:1px 4px;transform:translateY(-50%);border-radius:6px;background:var(--row);white-space:nowrap}
+.pjt-w>span{position:absolute;top:50%;left:calc(var(--r) + 5px);padding:0 4px;transform:translateY(-50%);line-height:1.3;border-radius:6px;background:var(--row);white-space:nowrap}
 .pjt-w.dot>span{left:calc(var(--r) + 11px)}
 .pjt-w.l>span{left:auto;right:calc(100% - var(--l) + 5px)}
 .pjt-w.l.dot>span{right:calc(100% - var(--l) + 11px)}
-.pjt-w.on>span{left:calc((var(--l) + var(--r))/2);padding:1px 10px;transform:translate(-50%,-50%)}
+.pjt-w.on>span{left:calc((var(--l) + var(--r))/2);padding:0 10px;transform:translate(-50%,-50%)}
 .pjt-w b{margin-left:8px;font-weight:400;color:var(--ink)}
 .late .pjt-w b{color:var(--bad)}
+.pjt-ed{scroll-margin:calc(var(--sticky-top) + 10px) 0 10px}
 .pjt-ed .cs-ted{margin:0 -12px;padding:6px 12px 12px;border-radius:0 0 14px 14px;background:#EFF7F5}
 
 /* แก้ไขโครงการ, on the same white sheet */
@@ -158,6 +159,8 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pjt-w.pjt-w>span{position:static;display:flex;flex-wrap:wrap;gap:0 8px;padding:0;transform:none;background:none}
   .pjt-w b{margin:0}
   .pjt-t{grid-area:1/4/3/5}
+  /* (many names of months: every other one, and the one a year begins at) */
+  .many .pjt-hd .pjt-t>span:nth-of-type(even):not(:has(small)){display:none}
 }
 @container pj (max-width:940px){
   .pj-cs{grid-template-columns:1fr 1fr}
@@ -206,6 +209,9 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pjt-r:last-child:not(.pjt-hd,.pjt-h)::before{bottom:auto;height:20px}
   .pjt-r.pjt-h+.pjt-r:last-child::before{display:none}
 }
+/* (the narrowest phones: the four names of the switch in sight) */
+@container pj (max-width:345px){.pjt-top .seg>button{padding:0 6px;font-size:var(--fs-sec)}}
+@container pj (max-width:305px){.pjt-top .seg{flex-wrap:wrap;border-radius:18px}}
 /* the reader's own few colours: the big card loses its green, so what is white on it takes the colour of the words; the marks of
    the plan keep theirs, and the row that is open has a line round it */
 @media (forced-colors:active){

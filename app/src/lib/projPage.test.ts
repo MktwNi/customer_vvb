@@ -68,6 +68,12 @@ describe('the time a plan is drawn over', () => {
     expect(planScale(plan(task('2026-12-01', '2027-02-01')), TODAY).unit).toBe('week');
     expect(planScale(plan(task('2026-12-01', '2027-02-02')), TODAY).unit).toBe('month');
   });
+  it('more than six weeks: the first day of every other one', () => {
+    const s = planScale(plan(task('2026-12-21', '2027-02-14')), TODAY);
+    expect(s.unit).toBe('week');
+    expect(s.ticks.map((k) => k.label)).toEqual(['21 ธ.ค.', '4 ม.ค.', '18 ม.ค.', '1 ก.พ.']);
+    expect(planScale(plan(task('2026-12-21', '2027-01-31')), TODAY).ticks).toHaveLength(6);
+  });
   it('one day: its week', () => {
     const s = planScale(plan(task(TODAY, TODAY)), TODAY);
     expect([s.from, s.to, s.days, s.ticks.length]).toEqual(['2026-12-28', '2027-01-03', 7, 1]);

@@ -206,11 +206,14 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec: ProjR
   const edit = e.can('cs.edit'), hold = rec.status === 'hold';
   const [ed, setEd] = useState<string | null>(null); // the task being changed (its wbs)
   const [pe, setPe] = useState(false); // แก้ไขโครงการ open
-  // the form opens from its top, wherever its button stood; closed, the keyboard is on that button again
+  // the form opens from its top, clear of the bar a phone keeps there (it can be taller than the screen); closed, the keyboard is on its button again
   const form = useRef<HTMLElement>(null), btn = useRef<HTMLButtonElement>(null), was = useRef(false);
   useEffect(() => {
-    if (pe) (form.current?.scrollIntoView({ block: 'nearest' }), form.current?.focus({ preventScroll: true }));
-    else if (was.current) btn.current?.focus({ preventScroll: true });
+    const f = form.current;
+    if (pe && f) {
+      if (f.getBoundingClientRect().top < parseFloat(getComputedStyle(f).scrollMarginTop)) f.scrollIntoView({ block: 'start' });
+      f.focus({ preventScroll: true });
+    } else if (was.current) btn.current?.focus({ preventScroll: true });
     was.current = pe;
   }, [pe]);
   const v = projectView(p, today);

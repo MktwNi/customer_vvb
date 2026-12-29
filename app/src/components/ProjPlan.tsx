@@ -35,11 +35,12 @@ const Lines = ({ s, now }: { s: PlanScale; now: boolean }) => <>{s.ticks.map((k)
  */
 export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v: ProjectView; today: string; open: string | null; onOpen?: (wbs: string | null) => void; editor: (t: Task) => ReactNode }) {
   const [who, setWho] = useState<Who>('all');
-  // a task closed from inside its form gives the keyboard back to its row
+  // the form of a task is in sight, also of a row at the foot of the screen; closed from inside, it gives the keyboard back to its row
   const root = useRef<HTMLElement>(null), was = useRef(open);
   useEffect(() => {
     const id = was.current;
     was.current = open;
+    if (open) root.current?.querySelector('.pjt-ed')?.scrollIntoView?.({ block: 'nearest' });
     if (id && !open && !root.current?.contains(document.activeElement)) root.current?.querySelector<HTMLElement>(`[data-wbs="${CSS.escape(id)}"]`)?.focus({ preventScroll: true });
   }, [open]);
   const s = planScale(p.phases, today), now = today >= s.from && today <= s.to;
@@ -51,7 +52,7 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
         <Segmented label="ผู้ทำงาน" value={who} onChange={setWho} options={WHO} />
       </div>
       {phases.length ? (
-        <div className={'pjt-g' + (now ? ' on' : '')} style={css({ '--now': `${s.at(today) + 50 / s.days}%` })} role="table" aria-labelledby="cs-plan-t">
+        <div className={'pjt-g' + (now ? ' on' : '') + (s.ticks.length > 8 ? ' many' : '')} style={css({ '--now': `${s.at(today) + 50 / s.days}%` })} role="table" aria-labelledby="cs-plan-t">
           <div className="pjt-r pjt-hd" role="row">
             <span className="pjt-n" role="columnheader">งาน</span>
             <span className="pjt-o" role="columnheader">ผู้รับผิดชอบ</span>
