@@ -1894,7 +1894,9 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       if (terms.length) {
         const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
         const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
-        const hay = [d.client, d.contactName, d.phone, d.email, d.resp, d.referral, d.section, notes, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
+        // (what a Waiting customer waits for, as its row says)
+        const why = statusMark(s, payer(d))?.why ? waitOf(s, d, today)?.why : '';
+        const hay = [d.client, d.contactName, d.phone, d.email, d.resp, d.referral, d.section, notes, why, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
         if (!terms.every((t) => hay.includes(t))) return false;
       }
       return true;

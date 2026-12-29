@@ -41,7 +41,7 @@ import {
 } from './caps';
 import {
   ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countsActual, coveredStage, dealSteps, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, decodeTrackerText, docsOf, lastContact, paidNote, payDue, payState, payStageFor, planCsv, planLines, splitAmounts, stepLabel, teamSteps,
-  toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, dealStatus, emptyCfg, emptySales, fmtMoney, importId, importJobId, importKey, matchSource, newDeal, parseCsv, parseTrackerJson, parseTrackerSheet, stepOf, withActIndex,
+  toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, emptyCfg, emptySales, fmtMoney, importId, importJobId, importKey, matchSource, newDeal, parseCsv, parseTrackerJson, parseTrackerSheet, stepOf, withActIndex,
   type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerData,
 } from './sales';
 import { cashYear, setMoneyHidden, yearChangeWords, type CashLine } from './sales';
@@ -69,6 +69,10 @@ import { followIdsOf } from './follow';
 import { clashSvc, companyCount, jobCoKey, maySame, sendState, surelyOther, svcClean, svcText } from './jobs';
 import { CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName, svcSig } from './sales';
+// a customer's status: Waiting, back to talking, a quotation sent
+import { STATUS_KEY, ST_WORD, markRec, sameStep, type StUndo } from './custStatus';
+import { custStatus, payerDeal, statusMark, waitOf } from './sales';
+import { CONTACT_STEP } from './steps';
 import { collectNote, wonDocs, type WonDoc } from './wonDocs';
 import { customIdOf, findCompanyByName } from './dealCompany';
 import { cardHides, reusedOnSubmit } from './similarCard';
@@ -4127,6 +4131,7 @@ export class GccEngine {
     if (!quiet) this.salesLog(d, 'อัปเดต ' + stepLabel(this.sales, d, stage, todayISO()).code, n.trim().slice(0, 120) || isoTh(date));
     // a result recorded: the company's stage in แผนติดต่อ follows it (lib/wonDocs.ts)
     if (stage === DEAL_STAGE && (n === 'YES' || n === 'NO') && cur.n !== n) this.resultStage(d, n);
+    if (stage === QUOTE_STAGE && date > cur.d && date <= todayISO()) this.endTalking(id);
     let filled = 0;
     if (!auto && stage === DEAL_STAGE && d.jobStatus === 'closed' && this.sales.jqt?.[id]) {
       const g = jointOf(this.sales, d);
@@ -4145,6 +4150,92 @@ export class GccEngine {
     if (r === 'YES') return this.setStage(d.gid, 'won');
     const won = Object.values(this.sales.deals).some((x) => x.id !== d.id && x.gid === d.gid && dealResult(this.sales, x) === 'YES');
     if (!won) this.setStage(d.gid, 'lost');
+  }
+  /** The other way round: a result taken back by a status picked after it (setCustStatus). The stage says where the talk
+   *  stands then, unless somebody has set another since or another job of the company is won. */
+  private unresultStage(d: Deal, r: 'YES' | 'NO', to: StUndo['to']): StUndo['stage'] {
+    const gid = d.gid, was = r === 'YES' ? 'won' as const : 'lost' as const;
+    if (gid == null || !this.can('edit.cust') || this.crm.stages[gid] !== was) return undefined;
+    if (Object.values(this.sales.deals).some((x) => x.id !== d.id && x.gid === gid && dealResult(this.sales, x) === 'YES')) return undefined;
+    const now = to === 'wait' ? 'interested' as const : to === 'quoted' ? 'proposal' as const : 'contacted' as const;
+    this.setStage(gid, now);
+    return { gid, was, now };
+  }
+  /** One step record written whole, or taken away (null): what a status pick writes is one fact, so a teammate's pick
+   *  made meanwhile replaces it or is replaced by it, and is never mixed into it (one's day with the other's reason). */
+  private putStep(id: string, k: string, v: DealStep | null) {
+    if (v) this.sales.steps[`${id}/${k}`] = { ...v };
+    else delete this.sales.steps[`${id}/${k}`];
+    this.op(keyOf.dstep(id, k), v ? { ...v } : undefined, v ? { base: undefined, f: ['d', 'n'] } : { base: undefined });
+  }
+  /** "Back to talking" is over once a quotation goes out again. One sent on a later day says so by its date (custStatus);
+   *  one sent on the very day the mark was made has only this to say it. */
+  private endTalking(id: string) {
+    const d = this.sales.deals[id];
+    if (d && statusMark(this.sales, d)?.st === 'talk' && this.canDeal('edit.deal', d)) this.putStep(id, STATUS_KEY, null);
+  }
+  /**
+   * A customer's status as a person picks it (lib/custStatus.ts; ได้งาน and ไม่ได้งาน are results: setStep at CLOSE). What
+   * is written is what happened, so that the steps and the status never disagree:
+   * - กำลังพูดคุย: a contact today when nothing was recorded; over a quotation, the mark "back to talking";
+   * - เสนอราคาแล้ว: the QUOTATION step dated today, unless one was sent already;
+   * - Waiting: the mark, with the day to contact again (`day`, '' none yet) and what it waits for (`why`).
+   * Each takes back a YES / NO; a free note at CLOSE stays. One line in the history. Returns what it wrote, for
+   * "เลิกทำ"; null when nothing changed: the same status again, a day that is not one or has passed, a job that is closed
+   * or gone, a joint quotation's company (its status is the payer's), an account that may not edit the job.
+   */
+  setCustStatus(id: string, to: 'talk' | 'quoted' | 'wait', o: { day?: string; why?: string } = {}): StUndo | null {
+    const S = this.sales, d = S.deals[id], today = todayISO(), day = o.day || '';
+    if (!d || d.jobStatus === 'closed' || payerDeal(S, d) !== d || (day && recontactErr(day, today))) return null;
+    if (!this.canDeal('edit.deal', d)) {
+      this.deny();
+      return null;
+    }
+    const from = custStatus(S, d, today), res = dealResult(S, d);
+    if (from === to && to !== 'wait') return null;
+    const next = new Map<string, DealStep | null>();
+    if (res === 'YES' || res === 'NO') next.set(DEAL_STAGE, null);
+    next.set(STATUS_KEY, to === 'wait' ? markRec({ st: 'wait', day, why: o.why || '' }) : null);
+    // what the steps say by themselves once the result and the mark are gone
+    const steps = { ...S.steps };
+    next.forEach((_, k) => delete steps[`${id}/${k}`]);
+    const bare = custStatus({ ...S, steps }, d, today);
+    if (to === 'talk' && bare === 'new') next.set(CONTACT_STEP, { d: today, n: '' });
+    if (to === 'talk' && bare === 'quoted') next.set(STATUS_KEY, markRec({ st: 'talk', day: today, why: '' }));
+    if (to === 'quoted' && bare !== 'quoted') next.set(QUOTE_STAGE, { d: today, n: stepOf(S, id, QUOTE_STAGE).n });
+    const rec = [...next].map(([k, now]) => ({ k, was: this.stepAt(id, k), now })).filter((r) => !sameStep(r.was, r.now));
+    if (!rec.length) return null;
+    const u: StUndo = { id, from, to, rec };
+    this.batchOps(() => {
+      rec.forEach((r) => this.putStep(id, r.k, r.now));
+      if (res === 'YES' || res === 'NO') u.stage = this.unresultStage(d, res, to);
+      const w = waitOf(S, d, today);
+      this.salesLog(d, 'เปลี่ยนสถานะ', [from === to ? ST_WORD[to] : `จาก ${ST_WORD[from]} เป็น ${ST_WORD[to]}`, w?.day ? 'ติดต่อใหม่ ' + isoTh(w.day) : '', w?.why].filter(Boolean).join(SAVED_SEP));
+    });
+    this.saveSales();
+    return u;
+  }
+  /** Take a status pick back (its message's "เลิกทำ"): every record as it was before, unless somebody has changed one of
+   *  them since (false: nothing is touched). */
+  undoCustStatus(u: StUndo): boolean {
+    const d = this.sales.deals[u.id];
+    if (!d || d.jobStatus === 'closed' || !u.rec.every((r) => sameStep(this.stepAt(u.id, r.k), r.now))) return false;
+    if (!this.canDeal('edit.deal', d)) {
+      this.deny();
+      return false;
+    }
+    this.batchOps(() => {
+      u.rec.forEach((r) => this.putStep(u.id, r.k, r.was));
+      if (u.stage && this.can('edit.cust') && this.crm.stages[u.stage.gid] === u.stage.now) this.setStage(u.stage.gid, u.stage.was);
+      this.salesLog(d, 'เปลี่ยนสถานะ', ['เลิกทำ', 'กลับเป็น ' + ST_WORD[u.from]].join(SAVED_SEP));
+    });
+    this.saveSales();
+    return true;
+  }
+  /** A job's stored step record, null for none. */
+  private stepAt(id: string, k: string): DealStep | null {
+    const x = this.sales.steps[`${id}/${k}`];
+    return x ? { d: x.d, n: x.n } : null;
   }
   /** A won job's documents and what it lacks (lib/wonDocs.ts), null when it asks for none. */
   wonDocsOf(d: Deal): WonDoc[] | null {
@@ -5063,6 +5154,7 @@ export class GccEngine {
       if (doc.auto) this.setStep(dealId, stage, { d: ad, n: doc.auto.n }, true, true);
       // the user's note stays; a planned date becomes the document date (only `d`, so a teammate's note edit merges)
       else if (st && noted && (!st.d || st.d > today)) this.setStep(dealId, stage, { d: ad, n: st.n }, true);
+      if (info.kind === 'quotation') this.endTalking(dealId);
       this.salesLog(d, revising ? 'แนบใบเสนอราคาฉบับแก้ไข' : 'แนบ' + KIND_TH[doc.kind], `${doc.name}${doc.amount != null ? SAVED_SEP + fmtMoney(doc.amount) + ' บาท' : ''}${revising ? `${SAVED_SEP}ฉบับที่ ` + (earlier.length + 1) : ''}`);
       if (old && old.id !== id) {
         if (old.stage === stage && this.autoStillThere(old)) this.handOverAuto(old, S.docs[k], true);
@@ -6152,14 +6244,15 @@ export class GccEngine {
       .concat(C.sources.map((x) => 'SOURCE: ' + x), ['SOURCE อื่น'], C.services.map((x) => 'Service: ' + x), ['Services อื่น'], steps.flatMap((x) => [x.code + ' วันที่', x.code + (x.kind === 'close' ? ' ผล' : ' โน้ต')]), ['การติดต่อ (ครั้ง)', 'ขั้นตอนอื่น'])
       .concat(['ใบเสนอราคาร่วม', 'FORECAST (บาท)', 'Forecast ยืนยันด้วยเอกสาร', 'ACTUAL (บาท)', 'Actual ยืนยันด้วยเอกสาร', 'เอกสารแนบ', 'แผนชำระ'])
       .concat(rows ? ['นับเป็นงาน', 'นับเป็นบริษัทที่ทำงานให้'] : [])
-      // the follow-up date comes last: no column above it moves for a reader that uses positions
-      .concat(['ติดต่อใหม่']);
+      // the follow-up date, and what a Waiting customer waits for, come last: no column above them moves for a reader
+      // that uses positions
+      .concat(['ติดต่อใหม่', 'รออะไรอยู่']);
     const list: (Partial<ClosedCsvRow> & { d: Deal })[] = rows || deals.map((d) => ({ d }));
     const lines = list.map((x, i) => {
       const d = x.d;
       // the contact columns: the linked person's, else what was typed in the deal
       const ct = this.dealContact(d);
-      const st = dealStatus(S, d), jr = jointRole(S, d), g = jr === 'plain' ? null : jointOf(S, d);
+      const jr = jointRole(S, d), g = jr === 'plain' ? null : jointOf(S, d), wait = waitOf(S, d, today);
       // a joint quotation counts once: its header carries the money, a member's cells stay empty (its share said);
       // in the ปิดงาน export the payer's row carries what the view counts (the parts of the companies listed)
       const m0 = jr === 'member' ? { forecast: null, actual: null, fcConfirmed: false, acConfirmed: false } : dealMoney(S, d);
@@ -6170,7 +6263,7 @@ export class GccEngine {
       const joint = !g ? '' : jr === 'header' ? `${jt} | ผู้จ่าย | ${g.members.length} บริษัท${x.part != null ? ` | นับส่วนของ ${x.part} บริษัทตามตัวกรอง` : ''}` : `${jt} | บริษัทร่วม${sh?.amt != null ? ' | ส่วนแบ่ง ' + fmtMoney(sh.amt) : ''}`;
       const docs = Object.values(S.docs).filter((x) => x.deal === d.id);
       // the steps' cells, and every stored stage they read
-      const t = dealSteps(S, d, today), read = new Set<string>();
+      const t = dealSteps(S, d, today), read = new Set<string>([STATUS_KEY]);
       const stepCells = steps.flatMap((def) => {
         if (def.kind === 'pay') {
           const ps = t.steps.filter((v) => v.kind === 'pay'), one = ps.length === 1;
@@ -6203,13 +6296,13 @@ export class GccEngine {
         .map(([k, x]) => `${k.slice(d.id.length + 1)}: ${[x.d, shown(x.n)].filter(Boolean).join(' ')}`);
       const svcList = svcClean(d.service); // a name once, however the job came to hold it (lib/jobs.ts svcClean)
       return [csvCell(i + 1), csvCell(d.section), csvCell(d.client), csvCell(d.gid != null ? this.company(d.gid)?.code || '' : ''), csvCell(ct.name), csvPhone(ct.phone), csvCell(ct.email), csvCell(d.resp), csvCell(d.referral),
-        csvCell(d.contactDate), csvCell(lastContact(S, d, today)), csvCell(d.jobStatus === 'closed' ? 'ปิดงาน ' + (d.closedDate || '') : 'เปิด'), csvCell(st.overall)]
+        csvCell(d.contactDate), csvCell(lastContact(S, d, today)), csvCell(d.jobStatus === 'closed' ? 'ปิดงาน ' + (d.closedDate || '') : 'เปิด'), csvCell(ST_WORD[custStatus(S, d, today)])]
         .concat(C.sources.map((x) => csvCell(d.source.includes(x) ? '✓' : '')), [csvCell(d.source.filter((x) => !C.sources.includes(x)).join(', '))])
         .concat(C.services.map((x) => csvCell(svcList.includes(x) ? '✓' : '')), [csvCell(svcList.filter((x) => !C.services.includes(x)).join(', '))])
         .concat(stepCells.map(csvCell), [csvCell(t.contacts), csvCell(otherSteps.join(' | '))])
         .concat([joint, m.forecast ?? '', m.fcConfirmed ? '✓' : '', m.actual ?? '', m.acConfirmed ? '✓' : '', docs.map((x) => `${KIND_TH[x.kind]} ${x.docNo || x.name}${x.amount != null ? ' ' + fmtMoney(x.amount) : ''}`).join(' | '), planCsv(S, d, today)].map(csvCell))
         .concat(rows ? [csvCell(x.job ? 1 : ''), csvCell(x.work ? 1 : '')] : [])
-        .concat([csvCell(recontactOf(S, d))])
+        .concat([csvCell(recontactOf(S, d) || wait?.day), csvCell(wait?.why)])
         .join(',');
     });
     return [head.map(csvCell).join(','), ...lines].join('\r\n');

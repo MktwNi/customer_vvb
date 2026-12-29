@@ -68,3 +68,16 @@ export function markRec(m: StMark): { d: string; n: string } {
   const why = m.st === 'wait' ? oneLine(m.why) : '';
   return { d: m.day, n: m.st === 'talk' ? TALKING : why ? `${WAITING}: ${why}` : WAITING };
 }
+
+/** Do two step records say the same (null = no record). */
+export const sameStep = (a: { d: string; n: string } | null, b: { d: string; n: string } | null) => a === b || (!!a && !!b && a.d === b.d && a.n === b.n);
+
+/** What a change of status wrote (engine setCustStatus), so that "เลิกทำ" puts it back: the job's step records before and
+ *  after it (`k` the stage; null = no record), and the company's stage in แผนติดต่อ when that moved too. */
+export interface StUndo {
+  id: string;
+  from: CustSt;
+  to: CustSt;
+  rec: { k: string; was: { d: string; n: string } | null; now: { d: string; n: string } | null }[];
+  stage?: { gid: number; was: 'won' | 'lost'; now: 'contacted' | 'interested' | 'proposal' };
+}

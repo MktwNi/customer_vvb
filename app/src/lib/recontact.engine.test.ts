@@ -335,9 +335,9 @@ describe('the tracker CSV', () => {
     };
     const csv = () => L.e.salesCsv([L.e.sales.deals[d.id]]);
     // no column before the new one moved: every column of the old layout keeps its index, the new one comes after the plan
+    // (and what a Waiting customer waits for after it: custStatus.engine.test.ts)
     const head = csv().split('\r\n')[0].split('","').map(unq);
-    expect(head.at(-1)).toBe('ติดต่อใหม่');
-    expect(head.at(-2)).toBe('แผนชำระ');
+    expect(head.slice(-3)).toEqual(['แผนชำระ', 'ติดต่อใหม่', 'รออะไรอยู่']);
     expect(cell(csv(), 'ติดต่อใหม่')).toBe('2027-10-22');
     L.e.updateDeal(d.id, { recontact: '' });
     expect(cell(csv(), 'ติดต่อใหม่')).toBe('');
