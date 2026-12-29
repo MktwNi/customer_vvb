@@ -289,15 +289,25 @@ describe('design system guard', () => {
     }
     expect(rules.find((r) => r.sel === '.sl-sec-name')!.body).toMatch(/color:var\(--brand-deep\)/);
   });
-  it('the first line of every cell of ค้างรับรายลูกค้า stands on one level (owner, 29 Dec 2569: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
-    const cells = cssRules(noComments(FILES.find((f) => f.rel === 'owed.css')!.src)).filter((r) => r.sel.includes('.ow-list')), of = (sel: string) => cells.find((r) => r.sel === sel)?.body ?? '';
-    // the jobs, their later installments and the sum: each cell by its first words, not in the middle of the row (cashflow.css)…
-    expect(of('.cf-list.ow-list :is(tbody,tfoot)>tr>*')).toMatch(/vertical-align:baseline/);
-    // …which are the name and not the picture beside it, the status and not its mark
-    expect(of('.ow-list .cf-nm')).toMatch(/align-self:baseline/);
-    expect(of('.ow-list .st')).toMatch(/align-items:baseline/);
-    // and nothing takes an amount or a date out of the line again
-    expect(cells.filter((r) => /vertical-align:(?!baseline)/.test(r.body) || (/\.cf-cell/.test(r.sel) && /justify-content|min-height|padding|margin/.test(r.body))).map((r) => r.sel)).toEqual([]);
+  it('the amounts of a job’s installments in ค้างรับรายลูกค้า stand on one level (owner, 29 Dec 2569, of the table it was: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'owed.css')!.src)), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body);
+    // the words over an amount, and the day under it, keep to one line each, whatever the installment is called…
+    expect(of('.owp-i li>span')[0]).toMatch(/white-space:nowrap/);
+    // …and a long amount is set smaller in a line as high as the others: on a computer, and on a phone
+    const PX: Record<string, number> = { title: 24, card: 16 }, high = (b: string) => +(PX[/font-size:var\(--fs-(\w+)\)/.exec(b)![1]] * +/line-height:([\d.]+)/.exec(b)![1]).toFixed(2);
+    expect(high(of('.owp-i b.long')[0])).toBe(high(of('.owp-i b')[0]));
+    expect(of('.owp-i b,.owp-i b.long')).toHaveLength(1);
+  });
+  it('on a phone each installment has room for its whole date and for how it stands ("30 เม.ย. 25…" at 390px)', () => {
+    const css = noComments(FILES.find((f) => f.rel === 'owed.css')!.src), px = (re: RegExp) => +re.exec(css)![1];
+    // the panel, less its sides, the list's bar, the job's sides and the gaps, by n in a row, less the sides of one
+    const sides = 2 * px(/\.owp-b\{display:block;padding:0 (\d+)px/) + px(/\.scr\[data-long\] \.scr-x>div\{padding-right:(\d+)px/) + 2 * px(/\n {2}\.owp-d\{padding:(\d+)px/);
+    const gap = px(/\n {2}\.owp-i\{[^}]*gap:(\d+)px/), own = 2 * px(/\n {2}\.owp-i li\{min-height:0;padding:\d+px (\d+)px/);
+    const room = (panel: number, n: number) => (panel - sides - gap * (n - 1)) / n - own;
+    const two = px(/@container owp \(max-width:([\d.]+)px\)\{\s*\.owp-i\{grid-template-columns:repeat\(2/);
+    // "อีก 1,095 วัน" with its ground is 82px wide, the longest date 74px
+    expect(room(two, 3)).toBeGreaterThanOrEqual(82);
+    expect(room(320 - 2 * 16, 2)).toBeGreaterThanOrEqual(82);
   });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));

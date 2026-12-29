@@ -12,10 +12,8 @@ interface Pt { x: number; y: number }
 const COL = 100;
 const FLOOR = 100;
 
-const pointsOf = (counts: number[]): Pt[] => {
-  const top = Math.max(0, ...counts);
-  return counts.map((n, i) => ({ x: (i + 0.5) * COL, y: top > 0 ? +(FLOOR - (FLOOR * n) / top).toFixed(2) : FLOOR }));
-};
+const pointsOf = (counts: number[], top = Math.max(0, ...counts)): Pt[] =>
+  counts.map((n, i) => ({ x: (i + 0.5) * COL, y: top > 0 ? +(FLOOR - (FLOOR * n) / top).toFixed(2) : FLOOR }));
 /** The pieces from each point to the next. */
 const curvesOf = (points: Pt[]) =>
   points.slice(1).map((b, i) => {
@@ -45,9 +43,11 @@ export function softLine(counts: number[], columns = counts.length): SoftLine {
   return { width, points, line: path(0, last - 1), tail: path(last - 1, last), area: `M${p.x},${FLOOR} V${p.y}${curves.join('')} V${FLOOR} Z` };
 }
 
-/** One line through every sum, level from the first and the last to the edges of the drawing, and what lies under it. */
-export function softWave(sums: number[]): Pick<SoftLine, 'width' | 'points' | 'line' | 'area'> {
-  const points = pointsOf(sums), width = sums.length * COL, p = points[0];
+/** One line through every sum, level from the first and the last to the edges of the drawing, and what lies under it. `top`:
+ *  the sum that reaches the top, where two of them share one scale. No sums, no line. */
+export function softWave(sums: number[], top?: number): Pick<SoftLine, 'width' | 'points' | 'line' | 'area'> {
+  const points = pointsOf(sums, top), width = sums.length * COL, p = points[0];
+  if (!p) return { width, points, line: '', area: '' };
   const line = `M0,${p.y} H${p.x}${curvesOf(points).join('')} H${width}`;
   return { width, points, line, area: `${line} V${FLOOR} H0 Z` };
 }

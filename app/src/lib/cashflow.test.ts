@@ -111,6 +111,8 @@ describe('the demo world against the mockups', () => {
     expect(csv).toHaveLength(15);
     expect(csv[2]).toBe('"2569","มิ.ย. 2569","อมตะ คอร์ปอเรชัน","2569","TGO","ปลา","1/2","120000","2026-06-30","2026-06-30","รับแล้ว","","",""');
     const m = cashRows(s, '2569', Y, 'month', true);
+    // (the sum of the two is what the month comes to once all of it is in: a plan is no money in)
+    expect(m.head).toEqual(['ปี (พ.ศ.)', 'เดือน', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวมถ้ารับครบ (บาท)', 'จำนวนงวด']);
     expect(m.rows).toHaveLength(13);
     expect(m.rows[9]).toEqual(['2569', 'ต.ค. 2569', 305000, 80250, 156000, 541250, 5]);
     expect(m.rows[12]).toEqual(['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 125000, 125000, 1]);
@@ -391,9 +393,8 @@ describe('the chart and the help centre', () => {
   it('the help says what the wave and its dots are; it speaks of no bars and no dotted line', () => {
     const steps = (id: string) => HELP_TOPICS.find((t) => t.id === id)!.steps.join(' ');
     // a phone has nothing to point with, so pointing is said to be a computer's
-    expect(steps('sales-cashflow')).toMatch(/เส้นคลื่นลากผ่านยอดรวมของแต่ละเดือนหรือไตรมาส.*จุดสีน้ำเงินคือรับแล้ว.* บนคอมชี้ที่เดือนเพื่อดู/);
+    expect(steps('sales-cashflow')).toMatch(/เส้นสีเข้มคือเงินที่รับแล้ว เส้นสีอ่อนคือยอดเมื่อรวมแผนรับเงินด้วย.*จุดสีน้ำเงินคือรับแล้ว.* บนคอมชี้ที่เดือนเพื่อดู/);
     expect(steps('exp-cashflow')).toMatch(/คลื่นสีเขียวอมฟ้าด้านล่างคือเงินออก.* บนคอมชี้ที่เดือนเพื่อดู/);
-    // (of the chart: the card ค้างรับในปีนี้ over it does have small bars)
     const chart = HELP_TOPICS.filter((t) => ['sales-cashflow', 'exp-cashflow', 'pay-month-check'].includes(t.id)).flatMap((t) => t.steps.filter((x) => x.includes('กราฟ')));
     expect(chart.length).toBeGreaterThanOrEqual(3);
     for (const x of chart) expect(x).not.toMatch(/แท่ง|เส้นประ|เส้นศูนย์/);

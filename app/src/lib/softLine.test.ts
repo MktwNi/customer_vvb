@@ -95,6 +95,14 @@ describe('one soft wave through the money of a year', () => {
     expect([area[0], area.at(-2), area.at(-1)]).toEqual([[0, 95], [700, 100], [0, 100]]);
   });
 
+  it('two waves over each other stand on one scale: the largest sum of both is given', () => {
+    expect(softWave([50, 100], 200).points.map((p) => p.y)).toEqual([75, 50]);
+    expect(softWave([0, 0], 200).points.map((p) => p.y)).toEqual([100, 100]);
+  });
+
+  it('nothing to draw through is no line, not a page that falls over', () => {
+    expect(softWave([])).toEqual({ width: 0, points: [], line: '', area: '' });
+  });
   it('a year with nothing lies on the floor', () => {
     expect(softWave([0, 0]).points.map((p) => p.y)).toEqual([100, 100]);
     expect(softWave([0, 0]).line + softWave([0, 0]).area).not.toMatch(/NaN|Infinity/);
