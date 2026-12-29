@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, newDeal, toPay, type Deal, type DealDoc, type SalesState } from './sales';
 import {
-  bellEmpty, bellItems, checkedLine, dayTh, dirPeople, docById, fpOf, mailIssues, myMailIssues, myNotify0, nameList, needsCheck, parseGo, parseMyNotify, parseNotifyCfg, parseNotifyFlag,
+  bellEmpty, bellItems, checkedLine, dayTh, dirPeople, docById, fpOf, mailIssues, myMailIssues, moreSays, myNotify0, nameList, needsCheck, parseGo, parseMyNotify, parseNotifyCfg, parseNotifyFlag,
   parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, qtSentView, recentLine, recentName, recentQts, sameFp, toQtCheck, unmatchedNames, waitShort, waitingChecks, wantsLine, whenTh,
   NOTIFY_CFG0, type BellIn, type MailPerson, type NotifyStatus, type QtCheck, type QtSent,
 } from './notify';
@@ -672,8 +672,8 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     put(1500, 100, () => '2026-10-01');
     expect(g().rows).toHaveLength(5);
     expect(g().rows.every((r) => r.right.text === 'เลยกำหนด 11 วัน')).toBe(true);
-    expect(g().more).toEqual({ n: 1501, day: '2026-10-01' });
     expect(g().n).toBe(1502);
+    expect(g().more).toEqual({ due: 1497, ahead: 4, day: '2026-10-01' }); // (with the five shown: the number beside the heading)
     expect(bellItems(x).count).toBe(1502);
   });
   it('few due and many in the coming week: the rest of the week, at the day of the first one left out', () => {
@@ -684,7 +684,7 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     }
     const g = bellItems(x).groups.find((y) => y.kind === 'recon')!;
     expect([g.rows.map((r) => r.count), g.n]).toEqual([[true, true, false, false, false], 2]);
-    expect(g.more).toEqual({ n: 28, day: '2026-10-16' });
+    expect(g.more).toEqual({ due: 0, ahead: 28, day: '2026-10-16' });
   });
   it('one contacted since its day and then left too long is due again, in the words of every other page', () => {
     const x = kept(), s = x.S;
@@ -709,14 +709,17 @@ describe('the bell: finished jobs to be reminded of, and customers Waiting', () 
     const of = (me: string) => bellItems({ ...x, me, caps: SALES, scope: 'mine' }).groups.find((y) => y.kind === 'recon')?.rows.map((r) => r.key);
     expect([of('หมิว'), of('เอก'), of('โบว์'), of('คนอื่น')]).toEqual([['r:k2', 'w:h'], ['w:h', 'r:k1', 'r:k3'], ['w:h'], undefined]);
   });
-  it('as many as it leaves out: those of the coming week too, though the first of them is due', () => {
+  it('whom it leaves out: those due, and apart from them those of the coming week, whom the number beside the heading does not count', () => {
     const x = kept(), s = x.S;
     for (let i = 0; i < 5; i++) {
       deal(s, 'm' + i, `บริษัท ${i} จำกัด`, 'หมิว');
       s.steps[`m${i}/${STATUS_KEY}`] = markRec({ st: 'wait', day: i < 4 ? '2026-10-11' : '2026-10-16', why: '' });
     }
     const g = bellItems(x).groups.find((y) => y.kind === 'recon')!; // six due, two within the week
-    expect([g.rows.length, g.n, g.more]).toEqual([5, 6, { n: 3, day: '2026-10-12' }]);
+    expect([g.rows.length, g.n, g.more]).toEqual([5, 6, { due: 1, ahead: 2, day: '2026-10-12' }]);
+    expect(moreSays(g.more!)).toEqual(['อีก 1 รายการ', 'ใน 7 วันข้างหน้า 2']);
+    expect(moreSays({ due: 1497, ahead: 0 })).toEqual(['อีก 1,497 รายการ']);
+    expect(moreSays({ due: 0, ahead: 28 })).toEqual(['ใน 7 วันข้างหน้า อีก 28 รายการ']);
   });
   it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
     expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);

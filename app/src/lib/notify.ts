@@ -19,7 +19,7 @@ import { DUE_SOON, QUOTE_STAGE, fmtMoney, jobServices, payDue, type Deal, type D
 import { ST_WORD } from './custStatus';
 import { withSvc } from './jobs';
 import { TT } from './constants';
-import { addDays, daysBetween, dmTh, localDay, pad } from './format';
+import { addDays, daysBetween, dmTh, localDay, pad, fmtN } from './format';
 import { BUILTIN, can, resolveCaps, sameName, type CapId, type CapSet, type Grants } from './caps';
 import { isOwner, ownersOf, ownersShort } from './owners';
 import type { Task } from './types';
@@ -558,7 +558,12 @@ export interface BellRow {
   /** the line under the title may take two lines (a reason) */
   wrap?: boolean;
 }
-export interface BellGroup { kind: BellKind; title: string; rows: BellRow[]; n: number; /** how many are left out of its rows, and the day of the first of them: the tab Waiting has them */ more?: { n: number; day: string } }
+export interface BellGroup { kind: BellKind; title: string; rows: BellRow[]; n: number; /** who is left out of its rows, and the day of the first of them: the tab Waiting has them */ more?: BellMore }
+/** `due`: whose day it is; `ahead`: of the coming week, whom `n` does not count. */
+export interface BellMore { due: number; ahead: number; day: string }
+/** What the bell says of them, in pieces: "อีก 36 รายการ | ใน 7 วันข้างหน้า 264". */
+export const moreSays = ({ due, ahead }: Pick<BellMore, 'due' | 'ahead'>): string[] =>
+  [due > 0 && `อีก ${fmtN(due)} รายการ`, ahead > 0 && `ใน ${RECON_AHEAD} วันข้างหน้า ${due ? fmtN(ahead) : `อีก ${fmtN(ahead)} รายการ`}`].filter((x) => x !== false);
 export interface BellIn {
   S: SalesState;
   tasks: Task[];
@@ -771,7 +776,8 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
       } as BellRow;
     }));
     if (many) {
-      Object.assign(groups[groups.length - 1], { n: soon.filter((r) => r.day <= today).length, more: { n: soon.length - RECON_FEW, day: soon[RECON_FEW].day } });
+      const dueN = (l: typeof soon) => l.filter((r) => r.day <= today).length, left = soon.slice(RECON_FEW), due = dueN(left);
+      Object.assign(groups[groups.length - 1], { n: dueN(soon), more: { due, ahead: left.length - due, day: left[0].day } });
     }
   }
   return { groups, count: groups.reduce((a, g) => a + g.n, 0) };

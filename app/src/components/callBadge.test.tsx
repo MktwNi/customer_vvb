@@ -80,7 +80,8 @@ describe('the bell', () => {
     at.ui = { bell: true };
     const t = draw(<Bell />, (add) => ['20', '21', '22', '23', '24', '25', '26'].forEach((d) => add('w' + d, {}, '2026-12-' + d)));
     expect(t.match(/class="nf-i"/g)).toHaveLength(5);
-    expect(t.replace(/<[^>]+>/g, '')).toContain('อีก 5 รายการ ดูในแท็บ Waiting');
+    // (nine are due, as it says beside its heading; the tenth comes in the week)
+    expect(t.replace(/<[^>]+>/g, '')).toMatch(/ติดต่อใหม่9.*อีก 4 รายการ\|ใน 7 วันข้างหน้า 1\|ดูในแท็บ Waiting/);
   });
 });
 
