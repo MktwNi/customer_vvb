@@ -459,6 +459,11 @@ export function stageDocs(s: SalesState, d: Deal): { by: Record<string, DealDoc[
 /** The Actual documents counted at a stage (with an amount), oldest confirmation first: what a new
  *  document there may replace ("ใช้ยอดนี้แทน") instead of adding to. */
 export const countedAt = (s: SalesState, d: Deal, stage: string) => paidDocs(s, d.id, stage).sort((a, b) => (a.cAt || a.at || '').localeCompare(b.cAt || b.at || ''));
+/** Which of them a new one of `amt` takes the place of: the nearest in amount, of two as near the last one. */
+export const nearestDoc = (docs: DealDoc[], amt: number) => {
+  const off = (x: DealDoc) => Math.abs(amt - (x.amount || 0)) / (x.amount || 1);
+  return docs.reduce<DealDoc | null>((a, x) => (a && off(a) < off(x) ? a : x), null);
+};
 /** The same in the order they were attached: what an installment's money is read from (lineView, lib/receipts.ts). */
 export const paidDocs = (s: SalesState, id: string, stage: string) => docsOf(s, id).filter((x) => x.stage === stage && x.target === 'actual' && x.amount != null);
 /** Those of an installment in one text, which tells whether one has come, gone or changed its amount since. */
@@ -1788,7 +1793,7 @@ export function countGuard(
   g.sames = counted.filter((x) => byNo.includes(x) || byFile.includes(x));
   g.sameBy = byNo.length ? 'no' : byFile.length ? 'file' : '';
   g.same = g.sames.find((x) => x.stage === stage) || g.sames[g.sames.length - 1] || null;
-  g.old = (stage ? countedAt(s, d, stage).filter((x) => !g.sames.includes(x)) : []).pop() || null;
+  g.old = stage ? nearestDoc(countedAt(s, d, stage).filter((x) => !g.sames.includes(x)), info.amount!) : null;
   const plan = planOf(s, d, today);
   if (g.sames.length > 1 && !plan) g.home = payState(s, d, today).pays[0] || '';
   const line = stage ? plan?.lines.find((l) => l.stage === stage) : undefined;
