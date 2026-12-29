@@ -31,13 +31,15 @@ export function jobKind(s: SalesState, d: Deal, linked: Set<string>): JobKind {
   return 'tr';
 }
 
+/** Money in of a month or a quarter: received, and owed, late and to come (`late`: what of it is past its due date). */
+export interface InSum { got: number; owed: number; late: number }
 export interface KindSum {
   /** the jobs won in the year (YES), and their value (the quotation's, else what came in) */
   jobs: number; value: number;
   /** money in dated in the year: received, late, still to come (by its due date); owed with no date, of the year's jobs */
   got: number; late: number; wait: number; undated: number;
-  /** by quarter: received, and owed (late and to come) */
-  quarters: { got: number; owed: number }[];
+  /** the dated money by month, and by quarter */
+  months: InSum[]; quarters: InSum[];
   /** money out paid in the year (job expenses; 0 unless asked for) */
   exp: number;
   /** the kind's jobs by service (a job's first service, as ภาพรวมธุรกิจ reads it): the jobs won and their value, what came
@@ -54,7 +56,8 @@ export const KIND_HOLDS: Record<JobKind, string> = {
   vv: 'VVB-CFO, VVB-CFP, VVB-T-VER (และงาน VVB เดิม)',
   tr: 'Course Training และงานที่ไม่ได้ระบุบริการ',
 };
-const sum0 = (): KindSum => ({ jobs: 0, value: 0, got: 0, late: 0, wait: 0, undated: 0, quarters: [0, 1, 2, 3].map(() => ({ got: 0, owed: 0 })), exp: 0, svc: [] });
+const in0 = (n: number): InSum[] => Array.from({ length: n }, () => ({ got: 0, owed: 0, late: 0 }));
+const sum0 = (): KindSum => ({ jobs: 0, value: 0, got: 0, late: 0, wait: 0, undated: 0, months: in0(12), quarters: in0(4), exp: 0, svc: [] });
 const r2 = (n: number) => Math.round(n * 100) / 100;
 /** ค้างรับ: owed, dated or not */
 export const owedOf = (k: Pick<KindSum, 'late' | 'wait' | 'undated'>) => r2(k.late + k.wait + k.undated);
@@ -68,8 +71,29 @@ export interface MoneyYear {
   total: KindSum;
   /** consulting projects typed in with no job: their value is in งานที่ปรึกษา's */
   ownValue: number; ownN: number;
-  /** owed money of any date, late first, then the soonest */
+  /** how many amounts came in in the year */
+  gotN: number;
+  /** owed money of any year: as Cashflow lists it, and to chase, late first, then the soonest */
+  owed: CashLine[];
   follow: FollowLine[];
+}
+
+/**
+ * The jobs won in the years `of` takes, each with its value (the quotation's, else what came in), a joint quotation once (on
+ * its header); and the consulting projects typed in with no job (`deal` null), in the year they start.
+ */
+function wonIn(s: SalesState, projects: ProjRec[], of: (be: string) => boolean): { be: string; deal: Deal | null; value: number }[] {
+  const jobs = Object.values(s.deals).filter((d) => of(d.year) && dealResult(s, d) === 'YES' && jointRole(s, d) !== 'member');
+  const own = projects.filter((p) => !(p.deal && s.deals[p.deal]) && of(beOf(p.start)));
+  const valueOf = ({ forecast, actual }: ReturnType<typeof dealMoney>) => forecast ?? actual ?? 0;
+  return [...jobs.map((d) => ({ be: d.year, deal: d, value: valueOf(dealMoney(s, d)) })), ...own.map((p) => ({ be: beOf(p.start), deal: null, value: p.budget }))];
+}
+/** The newest year before `be` that jobs were won in, for a year that has none yet: how many, and their value. */
+export function lastWon(s: SalesState, projects: ProjRec[], be: string): { be: string; jobs: number; value: number } | null {
+  const before = wonIn(s, projects, (y) => /^\d{4}$/.test(y) && y < be), last = before.map((x) => x.be).sort().pop();
+  if (!last) return null;
+  const of = before.filter((x) => x.be === last);
+  return { be: last, jobs: of.length, value: r2(of.reduce((a, x) => a + x.value, 0)) };
 }
 
 /**
@@ -88,40 +112,28 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
     if (!r) rows[k].set(name, (r = { name, jobs: 0, value: 0, got: 0 }));
     return r;
   };
-  // the value of the year's jobs won, a joint quotation once (on its header)
-  deals.forEach((d) => {
-    if (d.year !== be || dealResult(s, d) !== 'YES' || jointRole(s, d) === 'member') return;
-    const m = dealMoney(s, d), k = kinds[kindOf.get(d.id)!];
-    const v = m.forecast ?? m.actual ?? 0, r = row(kindOf.get(d.id)!, svcOf(d));
-    k.jobs++;
-    k.value = r2(k.value + v);
-    r.jobs++;
-    r.value = r2(r.value + v);
-  });
-  // a project typed in, started in the year: its value
+  // the value of the year's jobs won, and of the projects typed in
   let ownValue = 0, ownN = 0;
-  projects.forEach((p) => {
-    if ((p.deal && s.deals[p.deal]) || beOf(p.start) !== be) return;
+  wonIn(s, projects, (y) => y === be).forEach(({ deal, value }) => {
+    const id = deal ? kindOf.get(deal.id)! : 'cs';
+    [kinds[id], row(id, deal ? svcOf(deal) : OWN_SVC)].forEach((x) => {
+      x.jobs++;
+      x.value = r2(x.value + value);
+    });
+    if (deal) return;
     ownN++;
-    ownValue = r2(ownValue + p.budget);
+    ownValue = r2(ownValue + value);
   });
-  kinds.cs.jobs += ownN;
-  kinds.cs.value = r2(kinds.cs.value + ownValue);
-  if (ownN) Object.assign(row('cs', OWN_SVC), { jobs: ownN, value: ownValue });
   // money in, as the Cashflow counts it
   const lines = cashLines(s, deals, today);
   const Y = cashYear(lines, be);
   Y.lines.forEach((l) => {
-    const k = kinds[kindOf.get(l.deal.id) || 'tr'], q = k.quarters[Math.floor((+l.date.slice(5, 7) - 1) / 3)];
-    if (l.kind === 'got') {
-      k.got = r2(k.got + l.amt);
-      const r = row(kindOf.get(l.deal.id) || 'tr', svcOf(l.deal));
-      r.got = r2(r.got + l.amt);
-      q.got = r2(q.got + l.amt);
-    } else {
-      if (l.status === 'late') k.late = r2(k.late + l.amt);
+    const id = kindOf.get(l.deal.id) || 'tr', k = kinds[id], i = +l.date.slice(5, 7) - 1, at = [k.months[i], k.quarters[Math.floor(i / 3)]];
+    if (l.kind === 'got') [k, row(id, svcOf(l.deal)), ...at].forEach((x) => (x.got = r2(x.got + l.amt)));
+    else {
+      at.forEach((x) => (x.owed = r2(x.owed + l.amt)));
+      if (l.status === 'late') [k, ...at].forEach((x) => (x.late = r2(x.late + l.amt)));
       else k.wait = r2(k.wait + l.amt);
-      q.owed = r2(q.owed + l.amt);
     }
   });
   Y.undated.forEach((l) => {
@@ -142,14 +154,14 @@ export function moneyYear(s: SalesState, projects: ProjRec[], be: string, today:
   (['cs', 'vv', 'tr'] as JobKind[]).forEach((id) => {
     const k = kinds[id];
     (['jobs', 'value', 'got', 'late', 'wait', 'undated', 'exp'] as const).forEach((f) => (total[f] = r2(total[f] + k[f])));
-    k.quarters.forEach((q, i) => ((total.quarters[i].got = r2(total.quarters[i].got + q.got)), (total.quarters[i].owed = r2(total.quarters[i].owed + q.owed))));
+    (['months', 'quarters'] as const).forEach((by) => k[by].forEach((x, i) => (['got', 'owed', 'late'] as const).forEach((f) => (total[by][i][f] = r2(total[by][i][f] + x[f])))));
   });
   // what to chase: owed of any year, late first (the longest), then by due date, undated last
-  const follow: FollowLine[] = lines
-    .filter((l) => l.kind === 'owed')
+  const owed = lines.filter((l) => l.kind === 'owed');
+  const follow: FollowLine[] = owed
     .map((l) => ({ id: l.id, deal: l.deal, kind: kindOf.get(l.deal.id) || 'tr', code: l.code, amt: l.amt, due: l.due, status: l.status, lateDays: l.lateDays }))
     .sort((a, b) => b.lateDays - a.lateDays || (!a.due ? 1 : 0) - (!b.due ? 1 : 0) || a.due.localeCompare(b.due) || a.deal.client.localeCompare(b.deal.client, 'th'));
-  return { be, kinds, total, ownValue, ownN, follow };
+  return { be, kinds, total, ownValue, ownN, gotN: Y.lines.filter((l) => l.kind === 'got').length, owed, follow };
 }
 
 /** The years to choose from: every year with a job, and this one, the newest first. */

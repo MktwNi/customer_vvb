@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cashKpis, cashYear, emptySales, normSalesFilter, type Deal, type PayLine, type SalesState } from './sales';
-import { fmtN } from './format';
+import { fmtN, TH_M } from './format';
 import { viewCashLines } from './joint';
-import { cashflowYears, cashYearOpts, jobKind, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
+import { cashflowYears, cashYearOpts, jobKind, KINDS, lastWon, moneyYear, moneyYears, OWN_SVC, owedOf, projMoney } from './money';
 import { makeProject } from './consult';
 
 const at = '2026-10-01T03:00:00.000Z';
@@ -96,6 +96,40 @@ describe('การเงินรวม', () => {
       expect(Y.kinds[k].svc.reduce((a, r) => a + r.value, 0)).toBe(Y.kinds[k].value);
       expect(Y.kinds[k].svc.reduce((a, r) => a + r.got, 0)).toBe(Y.kinds[k].got);
     }
+  });
+  it('by month: received on the day it came in, owed on its due date, what of that is late told apart; the quarters add the months up', () => {
+    const Y = moneyYear(state(), [], '2569', today);
+    const months = (k: (typeof KINDS)[number]['k']) => Y.kinds[k].months.flatMap((m, i) => (m.got || m.owed ? [[TH_M[i], m.got, m.owed, m.late]] : []));
+    expect(months('cs')).toEqual([['ต.ค.', 60000, 0, 0], ['พ.ย.', 0, 47500, 47500], ['ธ.ค.', 0, 60000, 0]]);
+    expect(months('vv')).toEqual([['ก.พ.', 80000, 0, 0], ['มี.ค.', 75000, 0, 0], ['มิ.ย.', 90000, 0, 0], ['ส.ค.', 75000, 0, 0], ['พ.ย.', 0, 90000, 90000]]);
+    expect(months('tr')).toEqual([['ธ.ค.', 0, 45000, 0]]);
+    expect(Y.total.quarters[3]).toEqual({ got: 60000, owed: 242500, late: 137500 });
+    for (const x of [Y.total, ...Object.values(Y.kinds)]) {
+      expect(x.months).toHaveLength(12);
+      const of = (i: number, f: 'got' | 'owed' | 'late') => x.months.slice(i * 3, i * 3 + 3).reduce((a, m) => a + m[f], 0);
+      expect(x.quarters).toEqual([0, 1, 2, 3].map((i) => ({ got: of(i, 'got'), owed: of(i, 'owed'), late: of(i, 'late') })));
+    }
+  });
+  it('how many amounts came in in the year, and every amount still owed, of any year', () => {
+    const Y = moneyYear(state(), [], '2569', today);
+    expect(Y.gotN).toBe(5);
+    expect(Y.owed.map((l) => l.id)).toEqual(['w2/PAY1/owed', 'w3/PAY2/owed', 'w5/PAY1/owed', 'w1/PAY2/owed', 'w2/PAY2/owed', 'w6/rest']);
+    // (nothing came in in 2570 yet; what is owed is the same whatever year is looked at)
+    const N = moneyYear(state(), [], '2570', today);
+    expect([N.gotN, N.owed.length]).toEqual([0, 6]);
+  });
+  it('the newest year before one that jobs were won in, for a year that has none yet', () => {
+    const s = state();
+    expect(lastWon(s, [], '2570')).toEqual({ be: '2569', jobs: 6, value: 678000 });
+    // …however far ahead the year is; and as the page itself counts that year
+    expect(lastWon(s, [], '2579')).toEqual(lastWon(s, [], '2570'));
+    const T = moneyYear(s, [], '2569', today).total;
+    expect([T.jobs, T.value]).toEqual([6, 678000]);
+    expect(lastWon(s, [], '2569')).toEqual({ be: '2568', jobs: 1, value: 80000 });
+    expect(lastWon(s, [], '2568')).toBeNull();
+    // a consulting project typed in with no job counts in the year it starts, one made from a job is that job
+    const own = proj('p3', '', 80000, '2027-02-01');
+    expect(lastWon(s, [own, proj('p1', 'w1', 120000, '2027-03-01')], '2572')).toEqual({ be: '2570', jobs: 1, value: 80000 });
   });
   it('the years to choose from, the newest first', () => {
     expect(moneyYears(state(), '2569')).toEqual(['2569', '2568']);
