@@ -110,7 +110,7 @@ export function Sales() {
   useEffect(() => {
     if (cashMoved && v === 'cash') go('money', { mnTab: 'cash', slView: 'table' });
   }, [cashMoved, v, go]);
-  // the money views (Cashflow, the table's lens) count money in the picker ("เงินเข้า 15 งวด"), and offer
+  // the money views (Cashflow, the table's lens) count money in the picker ("15 งวด"), and offer
   // every year money falls in
   const moneyLines = v === 'cash' || (v === 'table' && lens) ? cashLines(S, all, today) : null;
   const years = yearOptions(all, year, beYear(), moneyLines ? cashYears(moneyLines) : []);
@@ -132,7 +132,7 @@ export function Sales() {
   const tabs: [typeof v, ReactNode, number | null, string?][] = [
     // four tabs fit a phone's row: the first reads "ตาราง" there
     ['table', <>ตาราง<span className="sl-long">ติดตาม</span></>, openN],
-    ['cash', 'Cashflow', null, 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด'],
+    ['cash', 'Cashflow', null, 'เงินเข้านับเฉพาะที่รับแล้ว ตามวันที่รับ | แผนรับเงินนับตามวันครบกำหนด'],
     ['closed', 'ปิดงาน', closedN, 'งานที่กด “ปิดงาน” แล้ว ทั้งได้งานและไม่ได้งาน | เปิดกลับได้ | ยอดของงานที่ได้ยังนับในสรุปปี'],
     ['log', <>ประวัติ<span className="sl-long">การแก้ไข</span></>, null],
   ];
@@ -196,7 +196,7 @@ export function Sales() {
         </div>
         {view === 'cash' ? (
           <span className="sl-close-hint cf-hint">
-            <b>เงินเข้าตามปี</b>
+            <b>Cashflow</b>
             <span className="sl-long"> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</span>
           </span>
         ) : (
@@ -207,7 +207,7 @@ export function Sales() {
         )}
       </div>
       <p className="sl-m-hint">
-        {view === 'cash' ? <><b>เงินเข้าตามปี</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
+        {view === 'cash' ? <><b>Cashflow</b> นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน</> : <><b>ได้งาน (YES) ยังไม่ใช่ปิดงาน</b> ปิดงานแล้วงานจะย้ายไปแท็บ “ปิดงาน”</>}
       </p>
       {view === 'table' && <TableView e={e} S={S} F={fT} deals={shown.filter((d) => d.jobStatus === 'open')} base={noQuick.filter((d) => d.jobStatus === 'open')} all={noQuick} facets={tableYear} today={today} openN={openN} />}
       {view === 'cash' && <CashView S={S} today={today} year={ui.slYear} />}
@@ -948,7 +948,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                 {/* one short line under it: "และ Actual" in its place once the Actual column folds into this one */}
                 {cash ? (
                   <>
-                    <th className="k-fc" title={`ยอดของงวดที่รับหรือครบกำหนดในปี ${ui.slYear}${cash.range ? ' เฉพาะในช่วงที่เลือก' : ''}`}>เงินเข้าปี {ui.slYear}<small className="sl-th-fc">{cash.range ? 'งวดในช่วงนี้' : 'งวดในปีนี้'}</small><small className="sl-th-ac2">และรับแล้ว</small></th>
+                    <th className="k-fc" title={`เงินที่รับแล้ว รวมกับแผนรับเงินที่ครบกำหนดในปี ${ui.slYear}${cash.range ? ' เฉพาะในช่วงที่เลือก' : ''}`}>รวมถ้ารับครบ<small className="sl-th-fc">{cash.range ? 'งวดในช่วงนี้' : `งวดในปี ${ui.slYear}`}</small><small className="sl-th-ac2">และรับแล้ว</small></th>
                     <th className="k-ac" title={`ยอดที่รับแล้วในปี ${ui.slYear}${cash.range ? ' เฉพาะในช่วงที่เลือก' : ''}`}>รับแล้ว<small>{cash.range ? 'ในช่วงนี้' : `ในปี ${ui.slYear}`}</small></th>
                   </>
                 ) : (
@@ -979,7 +979,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                     </th>
                     <td className="k-m2" colSpan={2}>
                       <span className="sl-m2">
-                        <span className="k2-fc"><span className={'sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมเงินเข้า${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}>{sum.fc ? fmtMoney(sum.fc) : '—'}</span></span>
+                        <span className="k2-fc"><span className={'sl-s-sum' + (sum.fc ? '' : ' none')} title={cash ? `รวมถ้ารับครบ${cash.range ? 'ในช่วงนี้' : 'ปี ' + ui.slYear} ของ${kind}` : `รวม Forecast ของ${kind} (งานที่เปิด)`}>{sum.fc ? fmtMoney(sum.fc) : '—'}</span></span>
                         <span className="k2-ac"><span className={'sl-s-sum' + (sum.ac ? '' : ' none')} title={cash ? `รวมที่รับแล้ว${cash.range ? 'ในช่วงนี้' : 'ในปี ' + ui.slYear} ของ${kind}` : `รวม Actual ของ${kind} (งานที่เปิด)`}>{sum.ac ? fmtMoney(sum.ac) : '—'}</span></span>
                       </span>
                     </td>
@@ -1620,7 +1620,7 @@ function DealCard({ d }: { d: Deal }) {
       <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
         <div className="sl-mc-money">
-          <div className="sl-mc-m"><span>{tk.cash.range ? 'เงินเข้าในช่วงนี้' : `เงินเข้าปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="fc" won={won} /></div>
+          <div className="sl-mc-m"><span>{tk.cash.range ? 'รวมถ้ารับครบในช่วงนี้' : `รวมถ้ารับครบปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="fc" won={won} /></div>
           <div className="sl-mc-m"><span>{tk.cash.range ? 'รับแล้วในช่วงนี้' : `รับแล้วในปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="ac" won={won} /></div>
         </div>
       ) : (

@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  cashKpis, cashLines, cashRecon, cashTotal, cashYear, cashYears, emptySales, filterDeals, jointRole, newDeal, normSalesFilter, owedIn, payDue, payMatch, quarterOf, receivables, receivedIn, receivedOf,
+  cashKpis, cashLines, cashRecon, cashTotal, cashYear, cashYears, emptySales, filterDeals, jointRole, newDeal, normSalesFilter, owedIn, payDue, payMatch, quarterOf, receivables, receivedIn, receivedOf, toPay, wholeBaht,
   type Deal, type DealDoc, type PayLine, type SalesState,
 } from './sales';
 import { cashCardWords, cashCsv, cashLensOf, cashRows, compactBaht, crossYearTag, instSub, instText, instWords, lensSum, lensWhere, monthYearTh, nowSlot, payIn, payMonthCounts, pickHint, splitExample, statusWord, yearMoneyLabel, yearSplit } from './cashUi';
@@ -63,22 +63,22 @@ describe('the demo world against the mockups', () => {
     expect(Y.totals).toEqual({ got: 747000, late: 80250, wait: 656250, n: 13 });
     expect(Y.undated.map((l) => [l.deal.id, l.amt, l.kind])).toEqual([['demo3', 125000, 'owed']]);
   });
-  it('the cards: year total, received, owed in the year with late and due this month, undated', () => {
+  it('the cards: received, the plan of the year with what of it is late and due this month, undated', () => {
     const k = cashKpis(Y, '2569', T);
-    expect(k).toMatchObject({ total: 1483500, n: 13, got: 747000, gotN: 6, lastGot: '2026-10-06', owed: 736500, owedN: 7, late: 80250, lateN: 1, dueMonth: 156000, dueMonthN: 2, undated: 125000, undatedDeals: 1, from: {}, ownN: 13 });
+    expect(k).toMatchObject({ got: 747000, gotN: 6, lastGot: '2026-10-06', plan: 736500, planN: 7, late: 80250, lateN: 1, dueMonth: 156000, dueMonthN: 2, undated: 125000, undatedDeals: 1, gotNoDay: 0 });
     // 2570: only ปทุมธานี ฟาร์มา's third installment, from a deal of 2569
     const k70 = cashKpis(cashYear(lines, '2570'), '2570', T);
-    expect(k70).toMatchObject({ total: 159000, n: 1, got: 0, owed: 159000, late: 0, dueMonth: 0, firstDue: '2027-02-15', undated: 0, from: { '2569': 1 }, ownN: 0 });
+    expect(k70).toMatchObject({ got: 0, gotN: 0, plan: 159000, planN: 1, late: 0, dueMonth: 0, firstDue: '2027-02-15', undated: 0 });
   });
   it('reconciles with today\'s KPI ค้างรับ: 1,020,500 = 736,500 in 2569 + 159,000 in 2570 + 125,000 undated', () => {
     const r = cashRecon(lines, '2569');
-    expect(r).toEqual({ open: 1020500, inYear: 736500, byYear: [{ year: '2570', amt: 159000 }], undated: 125000, closedIn: 0, otherIn: 0, closedUndated: 0, gotUndated: 0 });
+    expect(r).toEqual({ open: 1020500, inYear: 736500, byYear: [{ year: '2570', amt: 159000 }], undated: 125000, closedIn: 0, otherIn: 0, closedUndated: 0, gotNoDay: 0 });
     const open = Object.values(s.deals).filter((d) => d.year === '2569' && d.jobStatus === 'open');
     expect(receivables(s, open, T).receivable).toBe(r.open);
     expect(r.open).toBe(r.inYear + r.byYear.reduce((a, y) => a + y.amt, 0) + r.undated);
-    expect(cashKpis(Y, '2569', T).owed).toBe(r.inYear + r.closedIn + r.otherIn);
+    expect(cashKpis(Y, '2569', T).plan).toBe(r.inYear + r.closedIn + r.otherIn);
     // 2570 has no deals of its own: its card holds another year's installment
-    expect(cashRecon(lines, '2570')).toEqual({ open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 159000, closedUndated: 0, gotUndated: 0 });
+    expect(cashRecon(lines, '2570')).toEqual({ open: 0, inYear: 0, byYear: [], undated: 0, closedIn: 0, otherIn: 159000, closedUndated: 0, gotNoDay: 0 });
   });
   it('the totals are the sum of the lines; quarters are the sum of their months', () => {
     expect(cashTotal(Y.totals)).toBe(Y.lines.reduce((a, l) => a + l.amt, 0));
@@ -112,12 +112,29 @@ describe('the demo world against the mockups', () => {
     expect(csv[2]).toBe('"2569","มิ.ย. 2569","อมตะ คอร์ปอเรชัน","2569","TGO","ปลา","1/2","120000","2026-06-30","2026-06-30","รับแล้ว","","",""');
     const m = cashRows(s, '2569', Y, 'month', true);
     // (the sum of the two is what the month comes to once all of it is in: a plan is no money in)
-    expect(m.head).toEqual(['ปี (พ.ศ.)', 'เดือน', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวมถ้ารับครบ (บาท)', 'จำนวนงวด']);
+    expect(m.head).toEqual(['ปี (พ.ศ.)', 'เดือน', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวมถ้ารับครบ (บาท)', 'จำนวนงวด', 'ยังไม่กำหนดวันรับ (บาท)']);
     expect(m.rows).toHaveLength(13);
-    expect(m.rows[9]).toEqual(['2569', 'ต.ค. 2569', 305000, 80250, 156000, 541250, 5]);
-    expect(m.rows[12]).toEqual(['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 125000, 125000, 1]);
+    expect(m.rows[9]).toEqual(['2569', 'ต.ค. 2569', 305000, 80250, 156000, 541250, 5, 0]);
+    // (a column of its own: รอรับ added up is the plan the page shows)
+    expect(m.rows[12]).toEqual(['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 0, 0, 1, 125000]);
     const q = cashRows(s, '2569', Y, 'quarter', false);
     expect(q.rows.map((x) => x[5])).toEqual([0, 215000, 227000, 1041500]);
+  });
+  it('the CSV: money received on a day nobody wrote down has a row of its own; sums of amounts with satang end at the satang', () => {
+    const w = world({
+      a: { d: { forecast: 100 }, steps: YES('2026-05-01'), pays: { PAY1: { amt: 0.1, due: '2026-11-02' }, PAY2: { amt: 0.2, due: '2026-11-03' }, PAY3: { amt: 0.1 }, PAY4: { amt: 0.2 } } },
+      b: { d: { forecast: 9000, actual: 5000 }, steps: YES('2026-05-01') },
+    });
+    const Y2 = cashYear(all(w), '2569');
+    for (const mode of ['month', 'quarter'] as const) {
+      const r = cashRows(w, '2569', Y2, mode, true), n = mode === 'month' ? 12 : 4;
+      expect(r.rows.slice(n)).toEqual([['2569', 'ยังไม่กำหนดวันรับ', 0, 0, 0, 0, 3, 4000.3], ['2569', 'รับแล้วแต่ไม่มีวันที่', 5000, 0, 0, 5000, 1, 0]]);
+      expect(r.rows[mode === 'month' ? 10 : 3].slice(4)).toEqual([0.3, 0.3, 2, 0]);
+      expect(cashRows(w, '2569', Y2, mode, false).rows).toHaveLength(n);
+    }
+    const lines2 = cashRows(w, '2569', Y2, 'lines', true).rows;
+    expect(lines2.slice(2).map((r) => [r[1], r[7], r[10]])).toEqual([['', 0.1, 'ยังไม่กำหนดวันรับ'], ['', 0.2, 'ยังไม่กำหนดวันรับ'], ['', 4000, 'ยังไม่กำหนดวันรับ'], ['', 5000, 'รับแล้ว']]);
+    expect(cashRows(w, '2569', Y2, 'lines', false).rows).toHaveLength(2);
   });
   it('words: the cross-year tag, the installment and its source, the year picker', () => {
     const own = (id: string) => lines.filter((l) => l.deal.id === id);
@@ -131,8 +148,8 @@ describe('the demo world against the mockups', () => {
     expect([instText(p3), instSub(p3), statusWord(p3)]).toEqual(['งวด 3/3', 'PAY3', 'รอรับ']); // every installment is a step: no "งวดเพิ่ม" 
     expect(statusWord(own('w2')[0])).toBe('เลยกำหนด');
     expect(statusWord(own('w3')[0])).toBe('ถึงกำหนด');
-    expect(yearMoneyLabel(Y)).toBe('เงินเข้า 13 งวด');
-    expect(yearMoneyLabel(cashYear(lines, '2568'))).toBe('ไม่มีเงินเข้า');
+    expect(yearMoneyLabel(Y)).toBe('13 งวด'); // (in and still to come: never เงินเข้า)
+    expect(yearMoneyLabel(cashYear(lines, '2568'))).toBe('ไม่มีงวด');
     expect(yearSplit(own('dep2'))).toEqual([{ year: '2569', n: 2, amt: 371000 }, { year: '2570', n: 1, amt: 159000 }]);
     expect(splitExample(lines)).toMatchObject({ deal: { id: 'dep2' }, total: 530000, n: 3, last: '2027-02-15' });
     expect(cashYears(lines)).toEqual(['2569', '2570']);
@@ -173,9 +190,9 @@ describe('money lines', () => {
     // the line under the cards names it, so both figures still add up
     const r = cashRecon(lines, '2569');
     expect(r).toMatchObject({ open: 1020500 - 160500, inYear: 736500 - 160500, closedIn: 160500, otherIn: 0 });
-    expect(cashKpis(Y, '2569', T).owed).toBe(r.inYear + r.closedIn + r.otherIn);
+    expect(cashKpis(Y, '2569', T).plan).toBe(r.inYear + r.closedIn + r.otherIn);
   });
-  it('the undated card is the open jobs\' undated money and what the line names beside it: closed jobs still owing, and money received with no date', () => {
+  it('the undated card is what jobs still owe with no due date, open and closed; money received on a day nobody wrote down is a sum of its own', () => {
     const s = world({
       open: { d: { forecast: 200000 }, steps: YES('2026-05-01') },
       shut: { d: { forecast: 48880, jobStatus: 'closed', closedDate: '2026-06-01' }, steps: YES('2026-05-01') },
@@ -183,9 +200,10 @@ describe('money lines', () => {
       other: { d: { forecast: 7000, year: '2568' }, steps: YES('2025-05-01') },
     });
     const lines = all(s), r = cashRecon(lines, '2569');
-    expect(r).toMatchObject({ open: 200000, undated: 200000, closedUndated: 48880, gotUndated: 50000 });
-    expect(cashKpis(cashYear(lines, '2569'), '2569', T).undated).toBe(r.undated + r.closedUndated + r.gotUndated);
-    expect(cashRecon(lines, '2568')).toMatchObject({ undated: 7000, closedUndated: 0, gotUndated: 0 });
+    expect(r).toMatchObject({ open: 200000, undated: 200000, closedUndated: 48880, gotNoDay: 50000 });
+    const k = cashKpis(cashYear(lines, '2569'), '2569', T);
+    expect([k.undated, k.undatedDeals, k.gotNoDay]).toEqual([r.undated + r.closedUndated, 2, r.gotNoDay]);
+    expect(cashRecon(lines, '2568')).toMatchObject({ undated: 7000, closedUndated: 0, gotNoDay: 0 });
   });
   it('undated money goes to the deal year\'s bucket, never in a month or the totals', () => {
     const s = world({
@@ -202,10 +220,12 @@ describe('money lines', () => {
     });
     const lines = all(s), Y = cashYear(lines, '2569');
     expect(Y.totals.n).toBe(0);
-    expect(Y.undated.map((l) => [l.deal.id, l.kind, l.amt, l.src])).toEqual([['a', 'owed', 200000, 'rest'], ['b', 'got', 50000, 'typed'], ['c', 'owed', 30000, 'plan']]);
+    expect(Y.undated.map((l) => [l.deal.id, l.kind, l.amt, l.src])).toEqual([['a', 'owed', 200000, 'rest'], ['c', 'owed', 30000, 'plan']]);
+    // received, on a day nobody wrote down: owed by nobody, so apart from the money that needs a due date
+    expect(Y.gotNoDay.map((l) => [l.deal.id, l.kind, l.amt, l.src])).toEqual([['b', 'got', 50000, 'typed']]);
     expect(lines.some((l) => l.deal.id === 'd')).toBe(false);
     expect(cashYear(lines, '2570').undated.map((l) => l.deal.id)).toEqual(['e']);
-    expect(cashKpis(Y, '2569', T)).toMatchObject({ undated: 280000, undatedDeals: 3, total: 0 });
+    expect(cashKpis(Y, '2569', T)).toMatchObject({ got: 0, plan: 0, undated: 230000, undatedDeals: 2, gotNoDay: 50000 });
   });
   it('a lost deal or one still in the pipeline brings no money; a cancelled installment none either', () => {
     const s = world({
@@ -222,6 +242,15 @@ describe('money lines', () => {
     const lines = all(s);
     expect(lines.map((l) => [l.kind, l.amt, l.date, l.src])).toEqual([['got', 2000, '2026-09-03', 'doc'], ['got', 500, '2026-10-20', 'doc'], ['owed', 500, '', 'rest']]);
     expect(instSub(lines[0])).toBe('ใบเสร็จ / ใบกำกับภาษี RC-1');
+  });
+  it('a date that is no day of the calendar is no date: its money needs one, and the year is counted without it', () => {
+    const pays = Object.fromEntries(['2026-13-05', '2026-02-30', '2026-00-10', '2026-11-31', '2026-11-30'].map((due, i) => [`x/PAY${i + 1}`, toPay({ amt: 10, due })!]));
+    expect(Object.values(pays).map((p) => p.due)).toEqual(['', '', '', '', '2026-11-30']);
+    expect([toPay({ amt: 5, rcv: '2026-14-01' })!.rcv, toPay({ amt: 5, rcv: '2026-06-30', fullAt: '2026-06-30' })!.rcv]).toEqual(['', '2026-06-30']);
+    const s = world({ x: { d: { forecast: 50 }, steps: YES('2026-01-01') } });
+    s.pays = pays;
+    const Y = cashYear(all(s), '2569');
+    expect([Y.totals.wait, Y.undated.reduce((a, l) => a + l.amt, 0)]).toEqual([10, 40]);
   });
   it('boundaries: calendar quarters and Buddhist-era years', () => {
     expect([quarterOf('2026-03-31'), quarterOf('2026-04-01'), quarterOf('2026-12-31')]).toEqual([0, 1, 3]);
@@ -285,7 +314,7 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
       { inYear: false, text: 'อยู่ปี 2569', amt: 159000 },
       { inYear: true, text: 'นับในปี 2570', amt: 159000 },
     ]);
-    expect(L.K).toMatchObject({ total: 159000, owed: 159000, from: { '2569': 1 } });
+    expect(L.K).toMatchObject({ got: 0, plan: 159000, planN: 1 });
     // a stage with no money line (a deal without a plan) says nothing
     expect(lensWhere(L, s.deals.c2, 'PAY1')).toEqual({ inYear: false, text: '', amt: 0 });
   });
@@ -295,18 +324,18 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
     expect(lensSum(L, deals)).toEqual({ fc: 1041500, ac: 305000 });
     expect(lensSum(L, [s.deals.c1])).toEqual({ fc: 0, ac: 0 });
     // the cards are Q4's (not the year's 1,483,500 / 747,000), the sum of the money cells
-    expect(L.K).toMatchObject({ total: 1041500, got: 305000, owed: 736500, late: 80250, dueMonth: 156000, n: 9 });
-    expect(L.K.total).toBe(lensSum(L, deals).fc);
-    expect(L.K.total).toBe(cashTotal(cashYear(all(s), '2569').quarters[3]));
+    expect(L.K).toMatchObject({ got: 305000, plan: 736500, late: 80250, dueMonth: 156000 });
+    expect(L.K.got + L.K.plan).toBe(lensSum(L, deals).fc);
+    expect(L.K.got + L.K.plan).toBe(cashTotal(cashYear(all(s), '2569').quarters[3]));
     // undated money stays in its bucket whatever the range
     expect(L.K.undated).toBe(125000);
     const Y = cashLensOf(s, deals, '2569', null, T);
     expect(lensSum(Y, deals).fc).toBe(cashTotal(cashYear(all(s), '2569').totals));
-    expect(Y.K).toMatchObject({ total: 1483500, got: 747000 });
-    // the words: the year's cards, or the range's named like the deal lens's hero
-    expect(cashCardWords('2569')).toMatchObject({ hero: 'เงินเข้าทั้งปี | 2569', heroR: '', owed: 'ค้างรับในปีนี้', scope: 'ในปีนี้' });
+    expect(Y.K).toMatchObject({ got: 747000, plan: 736500 });
+    // the words: the year's cards as Cashflow calls them, or the range's named like the deal lens's hero; เงินเข้า has come in, the rest is a plan
+    expect(cashCardWords('2569')).toEqual({ hero: 'เงินเข้าปี 2569', heroR: '', heroTitle: 'เงินที่รับแล้ว นับตามวันที่รับเงิน', plan: 'แผนรับเงินปี 2569', scope: 'ในปีนี้' });
     const w = cashCardWords('2569', { basis: 'contact', r: q4 });
-    expect(w).toMatchObject({ hero: 'เงินเข้า | ติดต่อ', heroR: 'ต.ค. – ธ.ค.', owed: 'ค้างรับในช่วงนี้', scope: 'ในช่วงนี้', undated: 'ไม่อยู่ในยอดช่วงนี้' });
+    expect(w).toMatchObject({ hero: 'เงินเข้า | ติดต่อ', heroR: 'ต.ค. – ธ.ค.', plan: 'แผนรับเงินในช่วงนี้', scope: 'ในช่วงนี้' });
     expect(w.heroTitle).toContain('ต.ค. – ธ.ค. 2569');
     expect(Object.values(w).join(' ')).not.toMatch(/ทั้งปี|ในปีนี้/);
     // the payment rows: counted in the range, outside it in the year, or in another year
@@ -377,8 +406,16 @@ describe('the chart and the help centre', () => {
     expect([41230, 650000, 999949, 999950, 1234567].map(compactBaht)).toEqual(['41.2K', '650K', '999.9K', '1M', '1.23M']);
     // a half goes up, as in any sum by hand: 262,150 is 262.2K, as 187,250 is 187.3K
     expect([187250, 262150, 112350, 1005000].map(compactBaht)).toEqual(['187.3K', '262.2K', '112.4K', '1.01M']);
-    // under a thousand it is short as it is: 350 is not 0.4K, nor 40 none at all
-    expect([2.5, 40, 350.25, 999.999, 1000].map(compactBaht)).toEqual(['2.5', '40', '350.25', '1K', '1K']);
+    // under a thousand it is short as it is: 350 is not 0.4K, nor 40 none at all; in whole baht, as the full figure beside it
+    expect([2.5, 40, 350.25, 999.4, 999.5, 1000].map(compactBaht)).toEqual(['3', '40', '350', '999', '1K', '1K']);
+    expect([0.3, 0.004].map(compactBaht)).toEqual(['<1', '0']);
+  });
+  it('a sum in whole baht: a half goes up as counted in satang, and what is less than half a baht is not called none', () => {
+    expect([0, 0.5, 40, 1234.49, 1234.5, 1234567.89].map(wholeBaht)).toEqual(['0', '1', '40', '1,234', '1,235', '1,234,568']);
+    // (sums of many amounts: a hair under the half is the half)
+    expect(wholeBaht(1234.4999999999998)).toBe('1,235');
+    expect([0.01, 0.49, 0.004].map(wholeBaht)).toEqual(['ไม่ถึง 1', 'ไม่ถึง 1', '0']);
+    expect([-1234.5, -0.4].map(wholeBaht)).toEqual(['-1,235', '0']);
   });
   it('knows the month or quarter today is in; none of another year', () => {
     expect([nowSlot('m', '2569', '2026-10-12'), nowSlot('q', '2569', '2026-10-12')]).toEqual([9, 3]);
@@ -393,7 +430,7 @@ describe('the chart and the help centre', () => {
   it('the help says what the wave and its dots are; it speaks of no bars and no dotted line', () => {
     const steps = (id: string) => HELP_TOPICS.find((t) => t.id === id)!.steps.join(' ');
     // a phone has nothing to point with, so pointing is said to be a computer's
-    expect(steps('sales-cashflow')).toMatch(/เส้นสีเข้มคือเงินที่รับแล้ว เส้นสีอ่อนคือยอดเมื่อรวมแผนรับเงินด้วย.*จุดสีน้ำเงินคือรับแล้ว.* บนคอมชี้ที่เดือนเพื่อดู/);
+    expect(steps('sales-cashflow')).toMatch(/เส้นสีเข้มคือเงินที่รับแล้ว เส้นสีอ่อนคือยอดเมื่อรวมแผนรับเงินด้วย.*จุดบนเส้นกราฟ สีน้ำเงินคือรับแล้ว.* บนคอมชี้ที่เดือนเพื่อดู/);
     expect(steps('exp-cashflow')).toMatch(/คลื่นสีเขียวอมฟ้าด้านล่างคือเงินออก.* บนคอมชี้ที่เดือนเพื่อดู/);
     const chart = HELP_TOPICS.filter((t) => ['sales-cashflow', 'exp-cashflow', 'pay-month-check'].includes(t.id)).flatMap((t) => t.steps.filter((x) => x.includes('กราฟ')));
     expect(chart.length).toBeGreaterThanOrEqual(3);

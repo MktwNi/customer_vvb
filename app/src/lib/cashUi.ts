@@ -84,7 +84,7 @@ export const jointLineParts = (l: JointBit, no = ''): string[] => {
 export const jointLineWords = (l: JointBit, no = '') => jointLineParts(l, no).join(' | ');
 
 /** The year picker's line on the money views: "เงินเข้า 15 งวด" / "ไม่มีเงินเข้า". */
-export const yearMoneyLabel = (Y: Pick<CashYear, 'totals'>) => (Y.totals.n ? `เงินเข้า ${Y.totals.n} งวด` : 'ไม่มีเงินเข้า');
+export const yearMoneyLabel = (Y: Pick<CashYear, 'totals'>) => (Y.totals.n ? `${Y.totals.n} งวด` : 'ไม่มีงวด');
 
 /** A deal's money by the year it falls in (the deal panel's "แบ่งตามปีที่ครบกำหนด"): one entry per year,
  *  in order, with how many installments and how much; undated money is left out. */
@@ -182,20 +182,19 @@ export function lensWhere(L: CashLens, d: Deal, stage: string): { inYear: boolea
   return { inYear: true, text: rest.length ? `${text} | อีกส่วน${place(rest)}` : text, amt: sum(here) };
 }
 /**
- * What the Cashflow cards are called: the year's ("เงินเข้าทั้งปี | 2569", "ค้างรับในปีนี้"), or, in the
- * table's lens with a ช่วงเวลา, the range's, named the way the deal lens names its hero ("เงินเข้า | ติดต่อ"
- * + "ต.ค. – ธ.ค.", "ค้างรับในช่วงนี้"). `scope` ends the empty footers ("ยังไม่มีเงินเข้าในปีนี้").
+ * What the cards of the table's lens are called: the year's, as Cashflow calls them ("เงินเข้าปี 2569" is what has come in and no
+ * more, "แผนรับเงินปี 2569" what is due in it), or with a ช่วงเวลา the range's, named the way the deal lens names its hero
+ * ("เงินเข้า | ติดต่อ" + "ต.ค. – ธ.ค.", "แผนรับเงินในช่วงนี้"). `scope` ends the empty footers ("ยังไม่มีเงินเข้าในปีนี้").
  */
 export function cashCardWords(year: string, at?: { basis: DateBasis; r: Range } | null) {
-  if (!at) return { hero: `เงินเข้าทั้งปี | ${year}`, heroR: '', heroTitle: 'รับแล้วนับตามวันที่รับเงิน ที่ยังไม่รับนับตามวันครบกำหนด', owed: 'ค้างรับในปีนี้', scope: 'ในปีนี้', undated: 'ไม่อยู่ในยอดปี' };
+  if (!at) return { hero: `เงินเข้าปี ${year}`, heroR: '', heroTitle: 'เงินที่รับแล้ว นับตามวันที่รับเงิน', plan: `แผนรับเงินปี ${year}`, scope: 'ในปีนี้' };
   const w = BASIS_TH[at.basis];
   return {
     hero: `เงินเข้า | ${w.short}`,
     heroR: rangeTh(at.r, { dropYear: year }),
-    heroTitle: `นับเฉพาะงานตามตัวกรอง | ${w.sent} ${rangeTh(at.r)} | นับเฉพาะงวดที่รับเงินหรือครบกำหนดในช่วงนี้`,
-    owed: 'ค้างรับในช่วงนี้',
+    heroTitle: `นับเฉพาะงานตามตัวกรอง | ${w.sent} ${rangeTh(at.r)} | นับเฉพาะเงินที่รับแล้วในช่วงนี้`,
+    plan: 'แผนรับเงินในช่วงนี้',
     scope: 'ในช่วงนี้',
-    undated: 'ไม่อยู่ในยอดช่วงนี้',
   };
 }
 
@@ -222,21 +221,22 @@ export const dayTh = (iso: string) => (iso ? `${dmTh(iso)} ${beOf(iso)}` : '');
 
 /** What the CSV holds: one row per installment, or the months or quarters summed. */
 export type CashCsvMode = 'lines' | 'month' | 'quarter';
+/** In a summary file the money still owed with no due date: a column of its own, so that รอรับ added up is the plan the page
+ *  shows. (The last one: the columns before it stay where they were.) */
+export const NO_DUE = 'ยังไม่กำหนดวันรับ (บาท)';
 /**
- * The Cashflow file of a year (Excel opens it): `lines` one row per amount, soonest first, the undated ones
- * last with an empty month (`undated`); `month` / `quarter` the sums, then the undated money in one row.
- * ISO dates (Excel sorts them), plain numbers, amounts as on the documents; an empty cell stays empty.
+ * The Cashflow file of a year (Excel opens it): `lines` one row per amount, soonest first, those without a date last with an
+ * empty month (`undated`: still owed, then what came in on a day nobody wrote down); `month` / `quarter` the sums, then a row
+ * for each of the two. ISO dates (Excel sorts them), plain numbers, amounts as on the documents; an empty cell stays empty.
  */
 export function cashRows(s: SalesState, be: string, Y: CashYear, mode: CashCsvMode, undated: boolean): { head: string[]; rows: (string | number)[][] } {
   if (mode !== 'lines') {
-    const head = ['ปี (พ.ศ.)', mode === 'month' ? 'เดือน' : 'ไตรมาส', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวมถ้ารับครบ (บาท)', 'จำนวนงวด'];
-    const row = (label: string, c: CashSum): (string | number)[] => [be, label, c.got, c.late, c.wait, cashTotal(c), c.n];
+    const head = ['ปี (พ.ศ.)', mode === 'month' ? 'เดือน' : 'ไตรมาส', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวมถ้ารับครบ (บาท)', 'จำนวนงวด', NO_DUE];
+    const sat = (n: number) => Math.round(n * 100) / 100, sum = (ls: CashLine[]) => ls.reduce((a, l) => a + l.amt, 0);
+    const row = (label: string, c: CashSum, none = 0): (string | number)[] => [be, label, sat(c.got), sat(c.late), sat(c.wait), sat(cashTotal(c)), c.n, sat(none)];
     const rows = mode === 'month' ? Y.months.map((c, i) => row(`${TH_M[i]} ${be}`, c)) : Y.quarters.map((c, i) => row(`ไตรมาส ${i + 1} (${Q_TH[i]})`, c));
-    if (undated && Y.undated.length) {
-      const u: CashSum = { got: 0, late: 0, wait: 0, n: Y.undated.length };
-      Y.undated.forEach((l) => (l.kind === 'got' ? (u.got += l.amt) : (u.wait += l.amt)));
-      rows.push(row('ยังไม่กำหนดวันรับ', u));
-    }
+    if (undated && Y.undated.length) rows.push(row('ยังไม่กำหนดวันรับ', { got: 0, late: 0, wait: 0, n: Y.undated.length }, sum(Y.undated)));
+    if (undated && Y.gotNoDay.length) rows.push(row('รับแล้วแต่ไม่มีวันที่', { got: sum(Y.gotNoDay), late: 0, wait: 0, n: Y.gotNoDay.length }));
     return { head, rows };
   }
   // (บริการ last: a company's CFO job and its CFP job are told apart; the columns before it stay where they were)
@@ -245,7 +245,7 @@ export function cashRows(s: SalesState, be: string, Y: CashYear, mode: CashCsvMo
     be, l.date ? monthYearTh(l.date) : '', l.joint ? `${l.deal.client} (${jointWords(l.joint)})` : l.deal.client, l.dealYear, l.deal.section, l.deal.resp,
     l.n > 0 ? `${l.n}/${l.of}` : 'ไม่มีแผน', l.amt, l.due, l.rcv, statusWord(l), dealMoney(s, l.deal).fcDoc?.docNo || '', l.joint ? l.joint.members : '', svcText(jobServices(s, l.deal)),
   ];
-  return { head, rows: [...Y.lines.map(line), ...(undated ? Y.undated.map(line) : [])] };
+  return { head, rows: [...Y.lines, ...(undated ? [...Y.undated, ...Y.gotNoDay] : [])].map(line) };
 }
 /** The rows as CSV text (no BOM: the download adds it). */
 export const cashCsv = (r: { head: string[]; rows: (string | number)[][] }) => [r.head.map(csvCell).join(','), ...r.rows.map((x) => x.map(csvCell).join(','))].join('\r\n');
@@ -257,6 +257,8 @@ export const pickHint = (mode: 'm' | 'q', touch: boolean) => {
   const it = mode === 'm' ? 'เดือน' : 'ไตรมาส';
   return touch ? `แตะ${it}เพื่อเปิดส่วนตรวจรับเงิน` : `กด${it}เพื่อเปิด${mode === 'm' ? 'เดือนนั้น' : 'เดือนของไตรมาสนั้น'}ในส่วนตรวจรับเงินด้านล่าง`;
 };
-/** A figure of the chart where there is no room for all of it: 0, 350, 50K, 200K, 1M, 1.5M. */
-export const compactBaht = (v: number) =>
-  !v ? '0' : v >= 999950 ? `${Math.round(v / 1e4) / 100}M` : v >= 999.995 ? `${Math.round(v / 100) / 10}K` : `${+v.toFixed(2)}`;
+/** A figure of the chart where there is no room for all of it: 0, <1, 350, 50K, 200K, 1M, 1.5M. */
+export const compactBaht = (v: number) => {
+  const n = Math.round(v * 100) / 100;
+  return n >= 999950 ? `${Math.round(n / 1e4) / 100}M` : n >= 999.5 ? `${Math.round(n / 100) / 10}K` : n > 0 && n < 0.5 ? '<1' : `${Math.round(n)}`;
+};

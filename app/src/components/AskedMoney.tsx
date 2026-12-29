@@ -1,8 +1,8 @@
 import { useApp } from '../state';
-import { dayTh, payerName } from '../lib/cashUi';
+import { dayTh, jointWords, payerName } from '../lib/cashUi';
 import { fmtN } from '../lib/format';
 import { inYear, yearsIn, type AskedLine, type AskedRow } from '../lib/owed';
-import { fmtMoney } from '../lib/sales';
+import { fmtMoney, wholeBaht } from '../lib/sales';
 import { shortName } from '../lib/salesUi';
 import { Bits } from './Bits';
 import { Icon } from './icons';
@@ -10,15 +10,12 @@ import { Scroller } from './Scroller';
 import { Chevron } from './StageTrack';
 import { Th } from './Th';
 
-const m0 = (n: number) => fmtMoney(Math.round(n * 100) / 100) || '0';
-/** Of several jobs: in whole baht, as every sum of this page. */
-const whole = (n: number) => fmtMoney(Math.round(n)) || '0';
 const sumOf = (rows: AskedRow[]) => rows.reduce((a, r) => a + r.owed, 0);
 
-/** When its plan has it paid: the first of its days, or so long after the customer's answer. */
+/** When its plan has it paid: the first of its days still to come, or so long after the customer's answer. */
 function when(lines: AskedLine[]): string[] {
   const { date, rel } = lines[0], day = date ? dayTh(date) : rel == null ? '' : rel ? `${fmtN(rel)} วันหลังได้งาน` : 'เมื่อได้งาน';
-  if (lines.length > 1) return [`${fmtN(lines.length)} งวด`, day ? `งวดแรก${/^\d/.test(day) ? ' ' : ''}${day}` : 'ยังไม่กำหนดวันรับ'];
+  if (lines.length > 1) return [`${fmtN(lines.length)} งวด`, day ? `เริ่ม${/^\d/.test(day) ? ' ' : ''}${day}` : 'ยังไม่กำหนดวันรับ'];
   return [date ? `กำหนดรับ ${day}` : day || 'ยังไม่กำหนดวันรับ'];
 }
 
@@ -33,19 +30,20 @@ export function AskedMoney({ rows, year }: { rows: AskedRow[]; year: string }) {
   const mine = inYear(rows, year), far = yearsIn(rows).filter((y) => y !== year);
   if (!mine.length) return null;
   const row = (r: AskedRow) => {
-    const said = <><span className="asm-n"><b><Th>{payerName(r.lines[0], shortName)}</Th></b><Bits>{when(r.lines)}</Bits></span> <span className="asm-a">{m0(r.owed)}</span></>;
-    return <div key={r.deal.id} role="listitem">{e.can('view.sales') ? <button type="button" className="asm-r" title={payerName(r.lines[0])} onClick={() => set({ deal: r.deal.id })}>{said}</button> : <div className="asm-r">{said}</div>}</div>;
+    // (through a person's filter a joint quotation is here for their companies alone: then the sum is not all of it)
+    const said = <><span className="asm-n"><b><Th>{payerName(r.lines[0], shortName)}</Th></b><Bits>{r.joint?.part && `ส่วนของ ${fmtN(r.joint.part)} บริษัท`}{when(r.lines)}</Bits></span> <span className="asm-a">{fmtMoney(r.owed)}</span></>;
+    return <div key={r.deal.id} role="listitem">{e.can('view.sales') ? <button type="button" className="asm-r" title={[payerName(r.lines[0]), r.joint && jointWords(r.joint)].filter(Boolean).join(' | ')} onClick={() => set({ deal: r.deal.id })}>{said}</button> : <div className="asm-r">{said}</div>}</div>;
   };
   return (
     <details className="asm">
       <summary className="asm-h">
         <span className="asm-i" aria-hidden="true"><Icon name="clock" /></span>
         <h3>งานที่ยังรอผล</h3>
-        <Bits className="asm-s">{`${fmtN(mine.length)} งาน ตั้งงวดเงินไว้แล้ว`}{'ไม่นับในค้างรับ'}{far.length > 0 && `ปี${far.length > 1 ? 'อื่น' : ` ${far[0]} `}อีก ${whole(sumOf(rows) - sumOf(mine))}`}</Bits>
-        <span className="asm-v">{whole(sumOf(mine))} <small>บาท</small></span>
+        <Bits className="asm-s">{`${fmtN(mine.length)} งาน ตั้งงวดเงินไว้แล้ว`}{'ไม่นับในค้างรับ'}{far.length > 0 && `ปี${far.length > 1 ? 'อื่น' : ` ${far[0]} `}อีก ${wholeBaht(sumOf(rows) - sumOf(mine))}`}</Bits>
+        <span className="asm-v">{wholeBaht(sumOf(mine))} <small>บาท</small></span>
         <span className="asm-c" aria-hidden="true"><Chevron size={16} /></span>
       </summary>
-      <Scroller key={year} cls="asm-l" role="list" aria-label="งานที่ยังรอผล">{mine.map(row)}</Scroller>
+      <Scroller key={year} cls="asm-l" still={!e.can('view.sales')} role="list" aria-label="งานที่ยังรอผล">{mine.map(row)}</Scroller>
     </details>
   );
 }

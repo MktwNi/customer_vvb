@@ -192,7 +192,7 @@ describe('money counted once, customers per member', () => {
     const st = salesStats(s, all(s), T), Y = cashYear(lines, '2569');
     expect(st.actual).toBe(642000);
     expect(Y.totals.got).toBe(st.actual);
-    expect(cashKpis(Y, '2569', T).owed).toBe(st.receivable);
+    expect(cashKpis(Y, '2569', T).plan).toBe(st.receivable);
     expect(cashRecon(lines, '2569').open).toBe(st.receivable);
     expect(st.byResp['คุณบี'].actual).toBe(160500);
   });

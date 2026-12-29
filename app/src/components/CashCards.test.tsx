@@ -86,7 +86,7 @@ describe('the cards of the year', () => {
     expect(cs).toHaveLength(4);
     expect(cs[0]).toMatch(/^<div class="cfk-c big"/);
     expect(words(cs[0])).toBe('เงินเข้าปี 2569 50,000 บาท 1 รายการ | บัญชีตรวจแล้ว 0 รับแล้ว 64% ค้างรับ 28,000');
-    expect(words(cs[1])).toBe('แผนรับเงินปี 2569 20,000 บาท ยังไม่ได้รับ 1 งวด | เลยกำหนด 20,000 ปีถัดไปอีก 30,000 ธ.ค.');
+    expect(words(cs[1])).toBe('แผนรับเงินปี 2569 20,000 บาท ยังไม่ได้รับ 1 งวด | เลยกำหนด 20,000 ปี 2570 อีก 30,000 ธ.ค.');
     expect(words(cs[2])).toBe('ยังไม่กำหนดวันรับ 8,000 บาท กำหนดวันรับ 1 งาน | ยังไม่อยู่ในแผนรับเงิน Company B 8,000');
     expect(words(cs[3])).toBe('คงเหลือสุทธิ 50,000 บาท เงินออก จ่ายแล้ว 0 | ค้างจ่าย 0 เหลือ 100% ของเงินที่รับ');
   });
@@ -105,6 +105,11 @@ describe('the cards of the year', () => {
     expect(buttons(card(page(s, { slCashShow: 'got' }), 'เงินเข้าปี 2569'))).toEqual(['เงินเข้าปี 2569 50,000 บาท | ดูเฉพาะรายการที่รับแล้ว [true]']);
     expect(buttons(card(page(s, { slCashShow: 'owed' }), 'แผนรับเงินปี'))).toEqual(['แผนรับเงินปี 2569 20,000 บาท | ดูเฉพาะงวดที่ยังไม่ได้รับ [true]', 'เลยกำหนด 20,000 [false]']);
     expect(buttons(card(page(s, { slCashShow: 'late' }), 'แผนรับเงินปี'))[1]).toBe('เลยกำหนด 20,000 [true]');
+  });
+  it('the list it goes to can take the keyboard along: its title is where the reading goes on', () => {
+    const s = tracker({ a: { ...A, exps: [{ amt: 9000 }] } });
+    expect(page(s)).toMatch(/id="mc-card"[^>]*>.*?<h3 [^>]*id="mc-t" tabindex="-1"/);
+    expect(page(s, { slChkSide: 'out' })).toMatch(/id="mc-card"[^>]*>.*?<h3 [^>]*id="xo-t" tabindex="-1"/);
   });
 });
 
@@ -165,7 +170,7 @@ describe('ค้างรับ is one sum wherever the page says it (owner, 29 
     expect([own('2569'), own('2570')]).toEqual(['88,000', '30,000']);
     expect(plan('2570')).toContain('ปี 2569 ค้างรับ 88,000');
     expect(rest('2570')).toBe('88,000');
-    expect(plan('2569')).toContain('ปีถัดไปอีก 30,000');
+    expect(plan('2569')).toContain('ปี 2570 อีก 30,000');
     expect(rest('2569')).toBe('30,000');
     expect(plan('2571')).toContain('ปี 2569-2570 ค้างรับ 118,000');
     expect(rest('2571')).toBe('118,000');
@@ -210,13 +215,17 @@ describe('แผนรับเงิน', () => {
   it('money that more than one earlier year left behind is said of them all, not of the last one', () => {
     expect(plan(page(tracker({ a: A }), { slYear: '2571' }))).toBe('แผนรับเงินปี 2571 0 บาท ไม่มีงวดที่รอรับในปีนี้ ปี 2569-2570 ค้างรับ 50,000');
   });
+  it('money that more than one coming year brings is said of them all, by name', () => {
+    const s = tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 4000, due: '2027-12-30' }, PAY2: { amt: 5000, due: '2029-05-01' } } } });
+    expect(plan(page(s))).toBe('แผนรับเงินปี 2569 0 บาท ไม่มีงวดที่รอรับในปีนี้ ปี 2570-2572 อีก 9,000');
+  });
   it('what is due this month, when nothing is late', () => {
     const h = page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 4000, due: '2026-12-30' }, PAY2: { amt: 5000, due: '2029-05-01' } } } }));
-    expect(plan(h)).toBe('แผนรับเงินปี 2569 4,000 บาท ยังไม่ได้รับ 1 งวด | ถึงกำหนดเดือนนี้ 4,000 ปีถัดไปอีก 5,000 ธ.ค.');
+    expect(plan(h)).toBe('แผนรับเงินปี 2569 4,000 บาท ยังไม่ได้รับ 1 งวด | ถึงกำหนดเดือนนี้ 4,000 ปี 2572 อีก 5,000 ธ.ค.');
   });
   it('nothing near: how many, and the day of the first', () => {
     const h = page(tracker({ a: { p: { forecast: 9000, year: '2570' }, pays: { PAY1: { amt: 5000, due: '2027-03-15' }, PAY2: { amt: 4000, due: '2027-02-10' } } } }), { slYear: '2570' });
-    expect(plan(h)).toBe('แผนรับเงินปี 2570 9,000 บาท ยังไม่ได้รับ 2 งวด | งวดแรก 10 ก.พ. 2570 ก.พ. มี.ค.');
+    expect(plan(h)).toBe('แผนรับเงินปี 2570 9,000 บาท ยังไม่ได้รับ 2 งวด | เริ่ม 10 ก.พ. 2570 ก.พ. มี.ค.');
   });
   it('nothing to come at all: said, and nothing drawn', () => {
     const h = page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2026-12-01', rcv: '2026-12-01' } } } }));
@@ -234,6 +243,11 @@ describe('ยังไม่กำหนดวันรับ', () => {
     const ten = Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['j' + i, { p: { forecast: 1000 * (i + 1) } }]));
     expect(buttons(und(page(tracker(ten))))).toHaveLength(11);
   });
+  it('the sum of the jobs in whole baht, each job’s own to the satang, as in the list of who owes', () => {
+    const h = page(tracker({ b: { p: { forecast: 8000.25 } }, c: { p: { forecast: 60000.5 } } }));
+    expect(words(und(h))).toBe('ยังไม่กำหนดวันรับ 68,001 บาท กำหนดวันรับ 2 งาน | ยังไม่อยู่ในแผนรับเงิน Company C 60,000.5 Company B 8,000.25');
+    expect(words(h)).toMatch(/ Company C ยังไม่กำหนดวันรับ 60,000\.5 .*Company B ยังไม่กำหนดวันรับ 8,000\.25 /);
+  });
   it('a name too long for its line is said in full, with what a press opens', () => {
     const tips = (h: string) => [...und(h).matchAll(/<button[^>]*class="cfk-u"[^>]*title="([^"]*)"/g)].map((m) => m[1]);
     const long = { b: { p: { ...B.p, client: 'บริษัท ตัวอย่างชื่อยาวมาก จำกัด (สาขาทดสอบ)' } } };
@@ -246,7 +260,7 @@ describe('ยังไม่กำหนดวันรับ', () => {
     const c = und(page(tracker({ b: B, e: E, f: F })));
     expect(words(c)).toBe('ยังไม่กำหนดวันรับ 15,000 บาท กำหนดวันรับ 2 งาน | ยังไม่อยู่ในแผนรับเงิน | รับแล้วแต่ไม่มีวันที่ 7,000 Company B 8,000 Company E 7,000');
     expect(buttons(c)).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [false]');
-    expect(buttons(und(page(tracker({ b: B, e: E, f: F }), { slCashShow: 'undated' })))).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [true]');
+    expect(buttons(und(page(tracker({ b: B, e: E, f: F }), { slCashShow: 'noday' })))).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [true]');
     // nothing else on the card
     expect(words(und(page(tracker({ f: F }))))).toBe('ยังไม่กำหนดวันรับ 0 บาท รับแล้วแต่ไม่มีวันที่ 5,000');
   });
@@ -260,6 +274,13 @@ describe('ยังไม่กำหนดวันรับ', () => {
     expect(buttons(h)).toEqual([]);
     expect(words(und(page(tracker({ a: A }), { slYear: '2570' })))).toBe('ยังไม่กำหนดวันรับ 0 บาท ยังไม่มีงานของปี 2570');
   });
+  it('none through a filter: said of the jobs it lets through, not of all of the year’s', () => {
+    const s = tracker({ a: { ...A, p: { ...A.p, resp: 'มกร' } }, b: B });
+    const of = (who: string, y = '2569') => words(und(page(s, { slYear: y, slCashF: { resp: { v: [who] } } })));
+    expect(of('มกร')).toBe('ยังไม่กำหนดวันรับ 0 บาท งานปี 2569 ตามตัวกรองมีวันรับครบแล้ว');
+    expect(of('มกร', '2570')).toBe('ยังไม่กำหนดวันรับ 0 บาท ไม่มีงานปี 2570 ตามตัวกรอง');
+    expect(of('ไม่มีใคร')).toBe('ยังไม่กำหนดวันรับ 0 บาท ไม่มีงานปี 2569 ตามตัวกรอง');
+  });
 });
 
 describe('คงเหลือสุทธิ', () => {
@@ -271,6 +292,8 @@ describe('คงเหลือสุทธิ', () => {
   });
   it('more out than in, and nothing in yet: no share of it', () => {
     expect(words(net(page(tracker({ a: { ...A, exps: [{ amt: 80000 }] } }))))).toBe('คงเหลือสุทธิ -30,000 บาท เงินออก จ่ายแล้ว 80,000 | ค้างจ่าย 0 จ่ายมากกว่าเงินที่รับ');
+    // (however little more)
+    expect(words(net(page(tracker({ a: { ...A, exps: [{ amt: 50100 }] } }))))).toBe('คงเหลือสุทธิ -100 บาท เงินออก จ่ายแล้ว 50,100 | ค้างจ่าย 0 จ่ายมากกว่าเงินที่รับ');
     expect(words(net(page(tracker({ a: A }), { slYear: '2570' })))).toBe('คงเหลือสุทธิ 0 บาท เงินออก จ่ายแล้ว 0 | ค้างจ่าย 0 ยังไม่มีเงินเข้าในปีนี้');
   });
 });
@@ -282,7 +305,7 @@ describe('jobs still without an answer that already have installments (owner, 29
   const N: Job = { res: '', pays: { PAY: { amt: 7000 } } }, R: Job = { res: '', pays: { PAY1: { amt: 100, rel: 0 }, PAY2: { amt: 200, rel: 30 } } };
   it('are a sum of their own, said not to be in ค้างรับ, and open to whose it is and when', () => {
     const c = ask(page(tracker({ a: A, c: C, d: D, n: N }), { slYear: '2570' }));
-    expect(words(c)).toBe('งานที่ยังรอผล 2 งาน ตั้งงวดเงินไว้แล้ว | ไม่นับในค้างรับ | ปี 2569 อีก 7,000 105,001 บาท ทดสอบ 2 งวด | งวดแรก 31 ม.ค. 2570 100,000.5 Company D กำหนดรับ 15 ก.พ. 2570 5,000');
+    expect(words(c)).toBe('งานที่ยังรอผล 2 งาน ตั้งงวดเงินไว้แล้ว | ไม่นับในค้างรับ | ปี 2569 อีก 7,000 105,001 บาท ทดสอบ 2 งวด | เริ่ม 31 ม.ค. 2570 100,000.5 Company D กำหนดรับ 15 ก.พ. 2570 5,000');
     // (in more years than one other: their sum)
     expect(words(ask(page(tracker({ c: C, d: D, n: N, m: { res: '', pays: { PAY: { amt: 1000, due: '2028-05-01' } } } }), { slYear: '2570' })))).toContain('ไม่นับในค้างรับ | ปีอื่นอีก 8,000 105,001 บาท');
     // it is closed until it is asked for; many of them scroll in the card (owner, 29 Dec: "ใช้เป็นแบบ scoll bar แทนได้มั้ย")
@@ -291,8 +314,24 @@ describe('jobs still without an answer that already have installments (owner, 29
   });
   it('without a day they are in the year of their job; a day counted from the answer is said so', () => {
     expect(words(ask(page(tracker({ n: N }))))).toBe('งานที่ยังรอผล 1 งาน ตั้งงวดเงินไว้แล้ว | ไม่นับในค้างรับ 7,000 บาท Company N ยังไม่กำหนดวันรับ 7,000');
-    expect(words(ask(page(tracker({ r: R }))))).toContain('Company R 2 งวด | งวดแรกเมื่อได้งาน 300');
+    expect(words(ask(page(tracker({ r: R }))))).toContain('Company R 2 งวด | เริ่มเมื่อได้งาน 300');
+    expect(words(ask(page(tracker({ r: { ...R, pays: { PAY1: { amt: 100, rel: 30 }, PAY2: { amt: 200, rel: 60 } } } }))))).toContain('Company R 2 งวด | เริ่ม 30 วันหลังได้งาน 300');
     expect(words(ask(page(tracker({ r: { ...R, pays: { PAY: { amt: 200, rel: 30 } } } }))))).toContain('Company R 30 วันหลังได้งาน 200');
+  });
+  it('a joint quotation’s says so in its tip, and through a person’s filter how much of it the sum is of', () => {
+    const s = tracker({ h: { res: '', p: { client: 'Company P', forecast: 60000 }, pays: { PAY: { amt: 60000, due: '2027-01-29' } } }, m1: { res: '' }, m2: { res: '', p: { resp: 'มกร' } }, m3: { res: '', p: { resp: 'มกร' } } });
+    s.jqt = { h: { title: 'CFP', at: AT, by: 'x' } };
+    s.jqm = Object.fromEntries(['m1', 'm2', 'm3'].map((m, i) => [`h/${m}`, { share: null, pct: i ? null : 50, at: `2026-10-01T03:00:0${i}.000Z`, by: 'x' }]));
+    const all = ask(page(s, { slYear: '2570' })), part = ask(page(s, { slYear: '2570', slCashF: { resp: { v: ['มกร'] } } }));
+    expect(words(all)).toMatch(/ Company P กำหนดรับ 29 ม\.ค\. 2570 60,000$/);
+    expect(all).toContain('title="Company P | ใบเสนอราคาร่วม 3 บริษัท"');
+    expect(words(part)).toMatch(/ Company P ส่วนของ 2 บริษัท \| กำหนดรับ 29 ม\.ค\. 2570 30,000$/);
+    expect(part).toContain('title="Company P | ใบเสนอราคาร่วม 3 บริษัท | ส่วนของ 2 บริษัท"');
+  });
+  it('their box, and the one of the jobs without a day, can be scrolled by the keyboard where no line of it opens a job', () => {
+    const s = tracker({ n: N, u: { pays: { PAY: { amt: 900 } } } }), box = (h: string) => [...h.matchAll(/<div class="scr (asm-l|cfk-us)"><div class="scr-x"([^>]*)>/g)].map((m) => m[1] + m[2]).sort();
+    expect(box(page(s, {}, VIEW))).toEqual(['asm-l', 'cfk-us']);
+    expect(box(page(s, {}, VIEW.filter((k) => k !== 'view.sales')))).toEqual(['asm-l tabindex="0" role="group" aria-label="งานที่ยังรอผล"', 'cfk-us tabindex="0" role="group" aria-label="งานที่ยังไม่กำหนดวันรับ"']);
   });
   it('change no other sum of the page', () => {
     for (const y of ['2569', '2570']) {

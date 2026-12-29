@@ -169,7 +169,7 @@ describe('Cashflow and สรุปผู้บริหาร (phase 1) count t
     expect(Y.totals).toMatchObject({ got: 820000, late: 100000, wait: 180000 });
     expect(Y.quarters.map((q) => q.got)).toEqual([0, 360000, 460000, 0]);
     const K = cashKpis(Y, '2569', TODAY);
-    expect([K.got, K.owed, K.late]).toEqual([820000, 280000, 100000]);
+    expect([K.got, K.plan, K.late]).toEqual([820000, 280000, 100000]);
     expect(cashRecon(lines, '2569')).toMatchObject({ open: 280000, inYear: 280000, undated: 0 });
     // (the payer is the line's name; its quotation goes under it)
     expect(payerName(lines.find((l) => l.deal.id === hid)!)).toBe(PAYER);

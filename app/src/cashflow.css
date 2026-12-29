@@ -1,7 +1,7 @@
 /* ---- money by year (cash and dash packages, phase 1): the Sales Tracker's Cashflow tab, the table's lens
    "นับยอด", the deal panel's year line, and the money tables of สรุปผู้บริหาร.
-   The app's own tokens only (index.css :root); sizes on the scale, weights 400 / 500 (a month band name is
-   an .sl-sec-name band, 600 there). Money not received yet is one look on both tabs: a light fill with a
+   The app's own tokens (index.css :root) and, for the lines and dots of the chart, shades between them; sizes
+   on the scale, weights 400 / 500 (a month band name is an .sl-sec-name band, 600 there). Money not received yet is one look on both tabs: a light fill with a
    blue outline; late money is the reserved late colour, always with its word. */
 :root{--cash-wait:#C9D7F6}
 .ud{display:inline-block;flex:none}
@@ -14,7 +14,7 @@
 :is(.cf-sw,.cf-dot).late{background:var(--mark-no)}
 :is(.cf-sw,.cf-dot).wait{background:var(--card);--in:inset 0 0 0 2.5px #5B84E4}
 /* its two lines in the legend: what has come in, and what it comes to by the plan */
-.cf-sl{flex:none;width:20px;height:3px;border-radius:var(--r-pill);background:linear-gradient(90deg,#5F88E6,var(--brand))}
+.cf-sl{flex:none;width:20px;height:3px;border-radius:var(--r-pill);background:linear-gradient(90deg,#6E93E8,var(--brand))}
 .cf-sl.plan{background:#96B2F0}
 @media (forced-colors:active){.cf-sw,.cf-sl,.cf-dot,.cf-wv svg{forced-color-adjust:none}}
 
@@ -35,15 +35,20 @@
 .cf-draw{pointer-events:none}
 .cf-plot .cf-draw{position:absolute;inset:14px 0 auto}
 .cf-wv{position:relative;box-shadow:0 1px var(--line)}
-.cf-wv.out{transform:scaleY(-1)} /* the money out hangs from the same floor */
-.cf-wv+.cf-wv{box-shadow:none}
+.cf-wv.out{transform:scaleY(-1)} /* the money out hangs */
+/* the two of them: a floor each with room for its dots, and one line between */
+.cf-wv:has(+.cf-wv){box-shadow:none}
+.cf-wv+.cf-wv{margin-top:var(--gap);box-shadow:none}
+.cf-wv+.cf-wv::before{content:'';position:absolute;inset:calc(100% + var(--gap)/2) 0 auto;height:1px;background:var(--line)}
 .cf-wv svg{display:block;width:100%;height:100%;overflow:visible}
 .cf-wl{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .cf-wv .cf-wl.plan{stroke-width:2.2}
-.cf-wv .cf-dot{--halo:0 0 transparent;position:absolute;margin:-5px;box-shadow:var(--in),0 0 0 2.5px var(--card),var(--halo);transition:box-shadow .12s}
+.cf-wv .cf-dot{--ring:transparent;--halo:0 0 transparent;position:absolute;margin:-5px;box-shadow:var(--in),0 0 0 2.5px var(--card),0 0 0 4.5px var(--ring),var(--halo);transition:box-shadow .12s}
+.cf-dot.ring-late{--ring:var(--mark-no)}
+.cf-dot.ring-wait{--ring:#5B84E4}
 .cf-wv .cf-dot.on{--halo:0 0 0 7px rgb(31 91 216/.18)}
 .cf-none{margin:0;font-size:var(--fs-sec);color:var(--muted);text-align:center}
-.cf-plot .cf-none{position:absolute;inset:0 0 auto;height:var(--h);display:grid;place-items:center}
+.cf-plot .cf-none{position:absolute;inset:0 0 auto;height:var(--h);display:grid;place-items:center;pointer-events:none}
 .cf-cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr))}
 .cf-colw{position:relative;display:flex;min-width:0}
 .cf-col{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;padding:calc(var(--h) + 7px) 6px 9px;border:0;border-radius:14px;background:none;font:inherit;line-height:1.4;text-align:center;color:var(--ink);cursor:pointer}
@@ -56,7 +61,7 @@
 .cf-col:focus-visible::before{box-shadow:inset 0 0 0 2px var(--brand)}
 @media (forced-colors:active){:is(.cf-col,.cf-hr).pick{outline:2px dashed Highlight;outline-offset:-2px}:is(.cf-col,.cf-hr):focus-visible{outline:2px solid Highlight;outline-offset:-2px}} /* no shadows there */
 .cf-n{font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2);white-space:nowrap}
-.zero .cf-n{color:var(--muted)}
+:is(.cf-col,.cf-hr).zero .cf-n{color:var(--muted)}
 .cf-col.now .cf-n{padding:0 12px;border-radius:var(--r-pill);background:var(--tint-2);font-weight:500;color:var(--link)}
 .cf-col.now.pick .cf-n{background:var(--card)}
 :is(.cf-col,.cf-hr) :is(b,.cf-pl){font-size:var(--fs-body);font-weight:500;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -68,9 +73,10 @@
 .cf-col em>span{display:inline-block;white-space:nowrap}
 /* twelve sums side by side: where the longest would touch the line round the month picked, all of them turn short (650K) */
 .cf-plot .sh{display:none;font-size:inherit;color:inherit}
-@container (max-width:761px){.f7 span:has(+.sh){display:none}.f7 .sh{display:inline}}
-@container (max-width:911px){.f9 span:has(+.sh){display:none}.f9 .sh{display:inline}}
-@container (max-width:1011px){.f10 span:has(+.sh){display:none}.f10 .sh{display:inline}}
+@container (max-width:761px){.cf-plot.f7 span:has(+.sh){display:none}.cf-plot.f7 .sh{display:inline}}
+@container (max-width:911px){.cf-plot.f9 span:has(+.sh){display:none}.cf-plot.f9 .sh{display:inline}}
+@container (max-width:1011px){.cf-plot.f10 span:has(+.sh){display:none}.cf-plot.f10 .sh{display:inline}}
+@container (max-width:1113px){.cf-plot.f11 span:has(+.sh){display:none}.cf-plot.f11 .sh{display:inline}}
 .cf-foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--divider);font-size:var(--fs-meta);color:var(--muted);line-height:1.5}
 /* the box of a slot pointed at: beside it and over the floor of the wave, so it covers no name and no sum */
 .cf-tip{position:absolute;z-index:6;bottom:calc(100% - var(--h));width:200px;background:var(--card);border:1px solid var(--line);border-radius:var(--r-inner);box-shadow:var(--sh-pop);padding:10px 12px;font-size:var(--fs-sec);color:var(--ink);display:flex;flex-direction:column;gap:6px;pointer-events:none}

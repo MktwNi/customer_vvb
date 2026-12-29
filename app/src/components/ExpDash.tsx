@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { fmtN, shareTh } from '../lib/format';
-import { fmtMoney, type CashLine, type CashYear, type SalesFilterIn, type SalesState } from '../lib/sales';
+import { wholeBaht as m0, type CashLine, type CashYear, type SalesFilterIn, type SalesState } from '../lib/sales';
 import { Q_TH } from '../lib/cashUi';
 import { periodRange, unitsOf, type CommPeriod, type UnitCtx } from '../lib/contrib';
 import { expByCat, expIn, expView, expYear, netQuarters, pctWord, topCats, unitNets, type NetRow } from '../lib/expenseMoney';
@@ -15,7 +15,6 @@ import { Fold } from './DashCash';
  * (the same lines, the page's filter).
  */
 
-const m0 = (n: number) => fmtMoney(Math.round(n)) || '0';
 const z = (n: number) => (n ? m0(n) : <span className="z">—</span>);
 const OPTS: [CommPeriod, string, string][] = [[0, 'ไตรมาส 1', '1'], [1, 'ไตรมาส 2', '2'], [2, 'ไตรมาส 3', '3'], [3, 'ไตรมาส 4', '4'], ['year', 'ทั้งปี', 'ทั้งปี']];
 

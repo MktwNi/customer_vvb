@@ -41,13 +41,13 @@ import { Th } from './Th';
 
 type Show = UIState['slCashShow'];
 const m0 = (n: number) => fmtMoney(Math.round(n * 100) / 100) || '0';
-const SHOW_WORD: Record<Exclude<Show, ''>, string> = { got: 'รับแล้ว', owed: 'แผนรับเงิน', late: 'เลยกำหนด', undated: 'ยังไม่กำหนดวันรับ' };
+const SHOW_WORD: Record<Exclude<Show, ''>, string> = { got: 'รับแล้ว', owed: 'แผนรับเงิน', late: 'เลยกำหนด', undated: 'ยังไม่กำหนดวันรับ', noday: 'เงินที่รับแล้วแต่ไม่มีวันที่' };
 /** Of a month's money what has not come in: a plan, whether late or still to come. */
 const planOf = (c: { late: number; owed: number }) => c.late + c.owed;
 /** The items of a line of words, none of them cut where the line ends; the bar after one stays with it. */
 const uncut = (line: string) => line.split(' | ').map((w, i, all) => <Fragment key={i}>{i > 0 && ' '}<span className="mc-nw">{w}{i < all.length - 1 && ' |'}</span></Fragment>);
 /** The KPI card picked above narrows the list (the year's money of that kind). */
-const showMatch = (r: ChkRow, show: Show) => (show === 'got' ? r.kind === 'got' : show === 'owed' ? r.kind === 'late' || r.kind === 'owed' : show === 'late' ? r.kind === 'late' : show === 'undated' ? false : true);
+const showMatch = (r: ChkRow, show: Show) => (show === 'got' ? r.kind === 'got' : show === 'owed' ? r.kind === 'late' || r.kind === 'owed' : show === 'late' ? r.kind === 'late' : !show);
 
 /** Open a month (or the year) in the card (with a filter), and bring it into view unless `scroll` is false
  *  (a bar of the chart just above it). */
@@ -99,14 +99,14 @@ export function TickBox({ on, mixed, label, disabled, checkbox, onClick }: { on:
   );
 }
 
-/** Money still owed: เลยกำหนด / ถึงกำหนด as a tinted chip (it needs action now), else รอชำระ and how long. */
+/** Money still owed: เลยกำหนด / ถึงกำหนด as a tinted chip (it needs action now), else รอรับ and how long. */
 export function LineStatus({ l, today, inline }: { l: CashLine; today: string; inline?: boolean }) {
   if (l.kind === 'got') return <Status kind="ok">รับแล้ว</Status>;
   if (l.status === 'late') return <span className="st urgent em">เลยกำหนด {fmtN(l.lateDays)} วัน</span>;
   if (l.status === 'due') return <span className="st wait em">{l.date === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.date)} วัน`}</span>;
   const left = l.date ? `อีก ${fmtN(daysBetween(today, l.date))} วัน` : '';
-  if (inline) return <Status kind="neutral">รอชำระ{left ? ' | ' + left : ''}</Status>;
-  return <span className="cf-cell"><Status kind="neutral">รอชำระ</Status>{left && <small>{left}</small>}</span>;
+  if (inline) return <Status kind="neutral">รอรับ{left ? ' | ' + left : ''}</Status>;
+  return <span className="cf-cell"><Status kind="neutral">รอรับ</Status>{left && <small>{left}</small>}</span>;
 }
 
 /** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. */
@@ -161,7 +161,7 @@ const nameOf = (r: ChkRow) => (r.line ? payerName(r.line, shortName) : r.deal ? 
 
 // ------------------------------------------------------------------ the card
 
-export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, scope, show, today, phone, tags, side, outXl }: {
+export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, year, scope, show, today, phone, tags, side, outXl }: {
   S: SalesState;
   /** the year's lines through the page's filter */
   rows: ChkRow[];
@@ -171,7 +171,8 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
   team: ChkRow[];
   /** the page's filter in words ('' none) */
   filter: string;
-  undated: CashLine[]; year: string; scope: number | 'y'; show: Show; today: string; phone: boolean;
+  /** the year's money without a date: still owed, and what came in on a day nobody wrote down */
+  undated: CashLine[]; noDay: CashLine[]; year: string; scope: number | 'y'; show: Show; today: string; phone: boolean;
   /** deal id → its cross-year tag ('' none) */ tags?: Map<string, string>;
   /** the switch เงินเข้า / เงินออก (those who see job expenses), under the title */ side?: ReactNode;
   /** the money out of the same scope for the Excel file's out sheets */ outXl?: OutXl;
@@ -412,18 +413,21 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
       if (rs.length) groups.push({ key: 'm' + i, name: ymTh(ymOf(ce, i)), rows: rs, right: !plan ? '' : c.got ? `รับแล้ว ${m0(c.got)} | ยังไม่ได้รับ ${m0(plan)}` : 'ยังไม่ได้รับ' });
     });
   const shownGroups = groups.filter((g) => g.rows.length);
-  const und = !ym && f === 'all' && (show === '' || show === 'undated') ? undated : [];
+  // after the months of the year what has no date, each kind by its name, in no sum of the year
+  const noDate = ym || f !== 'all' ? [] : ([['undated', 'ยังไม่กำหนดวันรับ', undated], ['noday', 'รับแล้วแต่ไม่มีวันที่', noDay]] as const)
+    .filter(([k, , ls]) => (!show || show === k) && ls.length)
+    .map(([key, name, ls]) => ({ key, name, lines: ls, jobs: `${fmtN(new Set(ls.map((l) => l.deal.id)).size)} งาน`, sum: ls.reduce((a, l) => a + l.amt, 0) }));
   // a band's money; the band of lines cancelled after their check shows what was checked (not counted)
   const sumOf = (g: { key: string; rows: ChkRow[] }) => g.rows.filter((r) => (g.key === 'orphan') === (r.kind === 'orphan')).reduce((a, r) => a + r.amt, 0);
 
   const ctl = { me, checker: checker && !block, logs, tag: (id: string) => tags?.get(id) || '', tickOn: (r: ChkRow) => sel.has(r.key), toggle, check, undo, ret: setRet, ack: (r: ChkRow) => (e.ackPayOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) };
-  const empty = !shownGroups.length && !und.length;
+  const empty = !shownGroups.length && !noDate.length;
 
   return (
     <section className={'cf-card mc-card' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="mc-t">
       <div className="cf-h">
         <div>
-          <h3 className="cf-t" id="mc-t">{title}</h3>
+          <h3 className="cf-t" id="mc-t" tabIndex={-1}>{title}</h3>
           <span className="cf-s">{sub}</span>
         </div>
         {!phone && <div className="mc-tools-r">{monthPick}{closeBtn}{xlBtn}</div>}
@@ -441,7 +445,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
       )}
       {bulk}
       {phone ? (
-        <PhoneList S={S} groups={shownGroups} sumOf={sumOf} undated={und} today={today} ctl={ctl} />
+        <PhoneList S={S} groups={shownGroups} sumOf={sumOf} noDate={noDate} today={today} ctl={ctl} />
       ) : (
         !empty && (
           <table className={'cf-list mc-list' + (ctl.checker ? '' : ' ro')} aria-label={title}>
@@ -459,12 +463,12 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
                   {g.rows.map((r) => <Row key={r.key} S={S} r={r} today={today} ctl={ctl} />)}
                 </Fragment>
               ))}
-              {und.length > 0 && (
-                <>
-                  <Band name="ยังไม่กำหนดวันรับ" count={`${fmtN(new Set(und.map((l) => l.deal.id)).size)} งาน`} sum={und.reduce((a, l) => a + l.amt, 0)} right="ไม่อยู่ในยอดปี" />
-                  {und.map((l) => <UndatedRow key={l.id} S={S} l={l} />)}
-                </>
-              )}
+              {noDate.map((g) => (
+                <Fragment key={g.key}>
+                  <Band name={g.name} count={g.jobs} sum={g.sum} right="ไม่อยู่ในยอดปี" />
+                  {g.lines.map((l) => <UndatedRow key={l.id} S={S} l={l} />)}
+                </Fragment>
+              ))}
             </tbody>
           </table>
         )
@@ -641,9 +645,9 @@ function UndatedRow({ S, l }: { S: SalesState; l: CashLine }) {
 }
 
 /** The card's list on a phone: bands, one short card per line with the same chips and notes. */
-function PhoneList({ S, groups, sumOf, undated, today, ctl }: { S: SalesState; groups: { key: string; name: string; rows: ChkRow[] }[]; sumOf: (g: { key: string; rows: ChkRow[] }) => number; undated: CashLine[]; today: string; ctl: Ctl }) {
+function PhoneList({ S, groups, sumOf, noDate, today, ctl }: { S: SalesState; groups: { key: string; name: string; rows: ChkRow[] }[]; sumOf: (g: { key: string; rows: ChkRow[] }) => number; noDate: { key: string; name: string; lines: CashLine[]; jobs: string; sum: number }[]; today: string; ctl: Ctl }) {
   const { set } = useApp();
-  if (!groups.length && !undated.length) return null;
+  if (!groups.length && !noDate.length) return null;
   return (
     <div className="mc-phl">
       {groups.map((g) => (
@@ -674,13 +678,13 @@ function PhoneList({ S, groups, sumOf, undated, today, ctl }: { S: SalesState; g
           })}
         </Fragment>
       ))}
-      {undated.length > 0 && (
-        <>
+      {noDate.map((g) => (
+        <Fragment key={g.key}>
           <div className="cf-mband">
-            <span className="cf-bnw"><span className="sl-sec-name cf-bn">ยังไม่กำหนดวันรับ</span><span className="cf-bc">{fmtN(new Set(undated.map((l) => l.deal.id)).size)} งาน</span></span>
-            <span className="cf-bsum">{m0(undated.reduce((a, l) => a + l.amt, 0))}</span>
+            <span className="cf-bnw"><span className="sl-sec-name cf-bn">{g.name}</span><span className="cf-bc">{g.jobs}</span></span>
+            <span className="cf-bsum">{m0(g.sum)}</span>
           </div>
-          {undated.map((l) => (
+          {g.lines.map((l) => (
             <div key={l.id} className="mc-mi">
               <div className="cf-mi-1"><button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: l.deal.id })} title={l.deal.client}>{payerName(l, shortName)}</button><span className="cf-amt">{m0(l.amt)}</span></div>
               {l.joint && <div className="cf-mi-2"><span>{jointSub(S, l).join(' | ')}</span></div>}
@@ -688,8 +692,8 @@ function PhoneList({ S, groups, sumOf, undated, today, ctl }: { S: SalesState; g
               <div className="cf-mi-2"><UndatedAct l={l} /></div>
             </div>
           ))}
-        </>
-      )}
+        </Fragment>
+      ))}
     </div>
   );
 }

@@ -16,8 +16,9 @@ export function gotLine(months: CashSum[], year: string, today: string): number[
   return last ? months.slice(0, Math.max(over, last)).map((m) => m.got) : [];
 }
 
-/** A month of the plan: what of it is still to come in, and what of that is late. `label`: its name in short, '' where it has no
- *  such money or the names would be too many; `close`: right after another name, too close where there is little room. */
+/** A month of the plan: what of it is still to come in, and what of that is late. `label`: its name in short, under the months with
+ *  such money; where those are many, under every third month instead, with money or without; '' under the others. `close`: right
+ *  after another name, too close where there is little room. */
 export interface PlanMonth { name: string; label: string; close: boolean; amt: number; late: number }
 /** Money in more months than these: a name under every third. Fewer months than those are not drawn: one alone would be a wall. */
 const NAMED = 6, FEWEST = 5;
@@ -27,7 +28,7 @@ export function planMonths(months: CashSum[], year: string): PlanMonth[] {
   const amts = months.map((m) => sat(m.late + m.wait)), has = amts.flatMap((v, i) => (v > 0 ? [i] : [])), last = months.length - 1;
   if (!has.length) return [];
   let from = Math.max(0, has[0] - 1), to = Math.min(last, has.at(-1)! + 1);
-  const short = () => to - from + 1 < FEWEST;
+  const fewest = Math.min(FEWEST, months.length), short = () => to - from + 1 < fewest;
   while (short()) {
     if (to < last) to++;
     if (from > 0 && short()) from--;
@@ -44,7 +45,7 @@ export function planMonths(months: CashSum[], year: string): PlanMonth[] {
 /** The jobs whose money has no date yet, the most money first (`line`: the first of its amounts). */
 export function undatedJobs(undated: CashLine[]): { line: CashLine; amt: number }[] {
   const by = new Map<string, CashLine[]>();
-  undated.forEach((l) => by.set(l.deal.id, [...(by.get(l.deal.id) || []), l]));
+  undated.forEach((l) => (by.get(l.deal.id) ?? by.set(l.deal.id, []).get(l.deal.id)!).push(l));
   return [...by.values()].map((ls) => ({ line: ls[0], amt: sum(ls) })).sort((a, b) => b.amt - a.amt);
 }
 

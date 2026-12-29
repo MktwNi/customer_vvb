@@ -139,17 +139,22 @@ describe('การเงินรวม', () => {
     expect(cashflowYears(s, '2569', today)).not.toContain('2567');
     expect(cashflowYears(s, '2569', today, { shown: '2567' })).toEqual(['2579', '2570', '2569', '2568', '2567', '2566', '2565', '2564']);
   });
+  it('the years of Cashflow: what is no year is none, on a job or of the one on show', () => {
+    const s = state();
+    ['', 'ไม่ระบุ', '25699', '69'].forEach((y, i) => (s.deals['b' + i] = D('b' + i, y, ['CFO'], 1000)));
+    for (const shown of ['', '70', 'abc']) expect(cashflowYears(s, '2569', today, { shown })).toEqual(['2570', '2569', '2568']);
+  });
   it('the list of them says what has come in in each, and apart from it what is only a plan, through the page’s filter: the sums its cards then show', () => {
     const s = state();
     // (a bill of 2571 brings that year for those who see expenses; nothing comes in in it)
     s.exp!['w1/x3'] = { c: 'ค่าเดินทาง', amt: 900, d: '2028-01-05', paid: '', by: 'x', at };
     const K = (y: string, f = {}) => cashKpis(cashYear(viewCashLines(s, normSalesFilter({ year: y, ...f, money: 'cash' }), today), y), y, today);
     const opts = cashYearOpts(s, '2569', today, { exp: true });
-    expect(K('2569').owed).toBeGreaterThan(0);
+    expect(K('2569').plan).toBeGreaterThan(0);
     expect(opts.map((o) => [o.v, o.label, o.sub, o.n])).toEqual([
       ['2571', 'ปี 2571', undefined, 'ไม่มีเงินเข้า'],
       ['2570', 'ปี 2570', 'แผนรับเงิน 47,500', 'ยังไม่มีเงินเข้า'],
-      ['2569', 'ปี 2569', `ปีนี้ | แผนรับเงิน ${fmtN(K('2569').owed)}`, `${fmtN(K('2569').got)} บาท`],
+      ['2569', 'ปี 2569', `ปีนี้ | แผนรับเงิน ${fmtN(K('2569').plan)}`, `${fmtN(K('2569').got)} บาท`],
       ['2568', 'ปี 2568', undefined, 'ไม่มีเงินเข้า'], // (its one job was paid in 2569)
     ]);
     const f = { service: { v: ['VVB'] } };
@@ -157,7 +162,14 @@ describe('การเงินรวม', () => {
     expect(some.map((o) => o.v)).toEqual(['2570', '2569', '2568']);
     expect(some[0].n).toBe('ไม่มีเงินเข้า');
     expect(some[1].n).toBe(`${fmtN(K('2569', f).got)} บาท`);
-    expect(K('2569', f).total).toBeLessThan(K('2569').total);
+    expect(K('2569', f).got + K('2569', f).plan).toBeLessThan(K('2569').got + K('2569').plan);
+  });
+  it('…to the baht: installments with satang add up to the same whole baht as on the card', () => {
+    const s = state();
+    for (let i = 0; i < 10; i++) s.pays![`w2/PAY${i + 3}`] = P(100.05, '2028-03-01'), (s.pays![`w3/PAY${i + 3}`] = P(100.05, '2028-04-01', { rcv: '2028-04-01' }));
+    expect(cashYearOpts(s, '2569', today)[0]).toMatchObject({ v: '2571', sub: 'แผนรับเงิน 1,001', n: '1,001 บาท' }); // 1,000.50
+    s.pays = { 'w2/PAY1': P(0.4, '2028-03-01'), 'w3/PAY1': P(0.4, '2028-04-01', { rcv: '2028-04-01' }) };
+    expect(cashYearOpts(s, '2569', today)[0]).toMatchObject({ v: '2571', sub: 'แผนรับเงิน ไม่ถึง 1', n: 'ไม่ถึง 1 บาท' });
   });
   it("a project's money is its job's installments; one with no job has its own value only", () => {
     const s = state();

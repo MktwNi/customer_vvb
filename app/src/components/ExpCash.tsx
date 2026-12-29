@@ -324,7 +324,7 @@ export function ExpCheck({ S, rows, wide, team, inRows, inTeam, filter: fw, year
     <section className={'cf-card mc-card xo-card' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="xo-t">
       <div className="cf-h">
         <div>
-          <h3 className="cf-t" id="xo-t">{title}</h3>
+          <h3 className="cf-t" id="xo-t" tabIndex={-1}>{title}</h3>
           <span className="cf-s">{sub}</span>
         </div>
         {!phone && <div className="mc-tools-r">{monthPick}{closeBtn}{xlBtn}</div>}

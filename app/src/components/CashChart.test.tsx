@@ -14,7 +14,7 @@ import { emptySales, newDeal, type CashSum } from '../lib/sales';
 import { memoryStore } from '../lib/storage';
 import { AppProvider } from '../state';
 import { CashView } from '../tabs/SalesCash';
-import { CashChart, CashKey, chartTitle, type OutSum } from './CashChart';
+import { CashChart, CashKey, boxAt, boxTo, chartTitle, type BoxAt, type OutSum } from './CashChart';
 
 const sum = (got = 0, late = 0, wait = 0): CashSum => ({ got, late, wait, n: [got, late, wait].filter(Boolean).length });
 /** A made-up year: February received; May the most, part of it late; August received and to come; November to come. */
@@ -83,8 +83,26 @@ describe('the wave of the money in', () => {
     expect(dots(draw({ data: all }))[1][0]).toBe('late');
     // the month picked is lit, both of them
     expect(dots(draw({ pick: 4 })).map((d) => d[0])).toEqual(['got', 'got on', 'late on', 'got', 'wait', 'wait']);
-    // too near each other for two: the one that still needs an eye
-    expect(dots(draw({ data: YEAR.map((_, i) => (i === 1 ? sum(100000, 0, 5000) : sum())) }))).toEqual([['wait', 13, 0]]);
+  });
+
+  it('too near each other for two, one dot says both: what is in, where it stands, and round it a ring in the colour of what is not', () => {
+    const near = (late: number, wait: number) => dots(draw({ data: YEAR.map((_, i) => (i === 1 ? sum(100000, late, wait) : sum())) }));
+    expect(near(0, 5000)).toEqual([['got ring-wait', 13, 5]]);
+    expect(near(2000, 3000)).toEqual([['got ring-late', 13, 5]]); // (late before still to come, as every dot)
+    // in the colours of the two dots it stands for
+    const css = (on: string) => RULES.filter((r) => r.on.includes(on)).map((r) => r.css).join(';');
+    expect([css('.cf-dot.ring-late'), css('.cf-dot.ring-wait')]).toEqual(['--ring:var(--mark-no)', '--ring:#5B84E4']);
+  });
+
+  it('is never as pale as the plan behind it, and can be made out on white all along the year', () => {
+    const lum = (c: number[]) => c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const onWhite = (h: string, key: string) => [...(h.match(new RegExp(`<linearGradient id="[^"]*${key}"[\\s\\S]*?</linearGradient>`))?.[0] ?? '').matchAll(/stop-color="rgb\((\d+) (\d+) (\d+)\)"/g)].map((m) => 1.05 / (lum(m.slice(1).map(Number)) + 0.05));
+    const h = draw(), got = onWhite(h, 'l'), plan = onWhite(h, 'p');
+    expect([got.length, plan.length]).toEqual([14, 14]);
+    expect(Math.min(...got)).toBeGreaterThanOrEqual(2.995);
+    expect(Math.min(...got)).toBeGreaterThan(Math.max(...plan) + 0.5);
+    // light to deep
+    expect([...got].sort((a, b) => a - b)).toEqual(got);
   });
 
   it('a year with no money says so in place of the wave, and its months stay', () => {
@@ -94,6 +112,8 @@ describe('the wave of the money in', () => {
       expect(text(h)).toContain('ยังไม่มีเงินเข้าและแผนรับเงินในปีนี้');
     }
     expect(count(draw({ data: NONE }), '<button')).toBe(12);
+    // the words lie over the columns, which are pressed all the same
+    expect(RULES.find((r) => r.on.includes('.cf-plot .cf-none'))!.css).toContain('pointer-events:none');
   });
 });
 
@@ -142,14 +162,14 @@ describe('under the wave', () => {
 
   it('a figure has a short form for a chart too narrow for twelve of them, by the longest of the year', () => {
     const at = (n: number) => draw({ data: YEAR.map((c, i) => (i === 1 ? sum(n) : c)) }).match(/<div class="cf-plot([^"]*)"/)?.[1].trim();
-    expect([at(98500.55), at(1234567.89), at(12345678)]).toEqual(['f7', 'f9', 'f10']);
+    expect([at(98500.55), at(1234567.89), at(12345678), at(123456789)]).toEqual(['f7', 'f9', 'f10', 'f11']);
     expect(draw({ data: YEAR.map((c, i) => (i === 1 ? sum(1234567.89) : c)) })).toMatch(/<span>1,234,568<\/span><small class="sh">1\.23M<\/small>/);
     // four quarters always have the room
     expect(draw({ data: QUARTERS, mode: 'q' })).toContain('<div class="cf-plot"');
-    // the widest sum of each class as a browser draws it, in px (14px, the weight of the sums): 888,888 | 8,888,888 | 88,888,888.
+    // the widest sum of each class as a browser draws it, in px (14px, the weight of the sums): 888,888 | 8,888,888 | 88,888,888 | 888,888,888.
     // Between the lines of the box of a month picked, with 2px free at both sides, it needs its room, or all twelve turn short
-    for (const [cls, fig] of [['f7', 54.5], ['f9', 67], ['f10', 75.3]] as const) {
-      const month = (+(CSS.match(new RegExp(`@container \\(max-width:(\\d+)px\\)\\{\\.${cls} `))?.[1] ?? 0) + 1) / 12;
+    for (const [cls, fig] of [['f7', 54.5], ['f9', 67], ['f10', 75.3], ['f11', 83.8]] as const) {
+      const month = (+(CSS.match(new RegExp(`@container \\(max-width:(\\d+)px\\)\\{\\.cf-plot\\.${cls} `))?.[1] ?? 0) + 1) / 12;
       expect(month - 2 * 1).toBeGreaterThanOrEqual(fig + 2 * (1.5 + 2));
     }
   });
@@ -162,6 +182,21 @@ describe('under the wave', () => {
     // forced colours show no shadow: an outline there, the keyboard's after it
     const forced = CSS.match(/@media \(forced-colors:active\)\{[^}]*\.pick\{[^}]*\}[^}]*\}\}/)?.[0] ?? '';
     expect([...forced.matchAll(/(\.pick|:focus-visible)\{outline:/g)].map((m) => m[1])).toEqual(['.pick', ':focus-visible']);
+  });
+
+  it('the box of a month: of the one pointed at, else of the one the keyboard is on; Esc shuts it until either goes to another', () => {
+    const none: BoxAt = { over: null, kept: null, shut: false };
+    const go = (...steps: Partial<BoxAt>[]) => steps.reduce<BoxAt>((t, p) => boxTo(t, p), none);
+    expect(boxAt(none)).toBeNull();
+    expect(boxAt(go({ over: 3 }))).toBe(3);
+    // the pointer leaves the chart, or was never on it: the month the keyboard is on keeps its box
+    expect(boxAt(go({ kept: 5 }, { over: 3 }))).toBe(3);
+    expect(boxAt(go({ kept: 5 }, { over: 3 }, { over: null }))).toBe(5);
+    // Esc: shut, and still shut when the pointer only leaves; the next month opens its own
+    expect(boxAt(go({ over: 3 }, { shut: true }))).toBeNull();
+    expect(boxAt(go({ kept: 5 }, { over: 3 }, { shut: true }, { over: null }))).toBeNull();
+    expect(boxAt(go({ over: 3 }, { shut: true }, { over: 4 }))).toBe(4);
+    expect(boxAt(go({ kept: 5 }, { shut: true }, { kept: null }, { kept: 6 }))).toBe(6);
   });
 
   it('the box of a month pointed at ends at the floor of the wave: it covers no name and no sum', () => {
@@ -205,23 +240,50 @@ describe('with money out', () => {
     expect(high(draw({ out: OUT.map((o) => ({ paid: o.paid / 100, unpaid: 0 })) }))[0]).toBe(high(draw())[0]);
   });
 
+  it('neither side is ever drawn taller than its money, however little it is next to the other', () => {
+    for (const phone of [false, true])
+      for (const part of [2, 0.5, 0.1, 0.01, 0.001]) {
+        const [a, b] = high(draw({ phone, out: YEAR.map((_, i) => ({ paid: i === 4 ? 400000 * part : 0, unpaid: 0 })) }));
+        expect(Math.abs(b - Math.max(1, a * part)), `${phone} ${part}`).toBeLessThanOrEqual(1);
+      }
+  });
+
+  it('a dot has its room beside the floor on both sides: one of the money out never lies on one of the money in', () => {
+    const h = draw({ out: OUT }), [a, b] = high(h), all = (x: string) => +x.match(/--h:(\d+)px/)![1];
+    // (10px across, with a white line of 2.5px round it)
+    expect(h).toContain('<div class="cf-draw" style="--gap:15px">');
+    expect(all(h) - a - b).toBe(all(draw()) - high(draw())[0] + 15);
+    expect(draw({ out: OUT, phone: true })).toContain('<div class="cf-draw" style="--gap:15px">');
+    expect(RULES.find((r) => r.on.includes('.cf-wv+.cf-wv'))!.css).toContain('margin-top:var(--gap)');
+  });
+
   it('a month says what goes out under what comes in, and the screen reader hears both', () => {
     const h = draw({ out: OUT });
     expect(under(h, 4)).toBe('พ.ค. 300,000 เลยกำหนด 100,000 ออก 500,000');
     expect(under(h, 5)).toBe('มิ.ย. ออก 20,000');
-    expect(h).toContain('aria-label="พฤษภาคม 2569: รับแล้ว 300,000 บาท | เลยกำหนด 100,000 | รวมถ้ารับครบ 400,000 | เงินออก 500,000 บาท | เงินออก จ่ายแล้ว 500,000"');
+    expect(h).toContain('aria-label="พฤษภาคม 2569: รับแล้ว 300,000 บาท | เลยกำหนด 100,000 | รวมถ้ารับครบ 400,000 | เงินออก 500,000 บาท | เงินออก จ่ายแล้ว 500,000 | คงเหลือสุทธิ -200,000"');
     expect(h).toContain('aria-label="มิถุนายน 2569: ไม่มีเงินเข้า | เงินออก 20,000 บาท | ค้างจ่าย 20,000"');
+    // what is left, as the box of the month says it: of what is in and paid, so not where neither is
+    expect(draw({ out: OUT.map(() => ({ paid: 20000.5, unpaid: 0 })) })).toContain('aria-label="กุมภาพันธ์ 2569: รับแล้ว 120,000.4 บาท | เงินออก 20,000.5 บาท | เงินออก จ่ายแล้ว 20,000.5 | คงเหลือสุทธิ 99,999.9"');
+    expect(draw()).not.toContain('คงเหลือสุทธิ');
     const m = draw({ out: OUT, phone: true });
     expect(under(m, 1)).toBe('พ.ค. 300,000 เลยกำหนด 100,000 ออก 500,000');
     expect(under(m, 2)).toBe('มิ.ย. — ออก 20,000');
   });
 
-  it('money out a thousand times the money in still leaves the money in its line; money out alone has one wave', () => {
+  it('a side so low that its line would be a row of flat dashes has its dots alone', () => {
+    const little = waves(draw({ out: OUT.map((o) => ({ paid: o.paid / 100, unpaid: o.unpaid / 100 })) }))[1];
+    expect([little.includes('<path'), dots(little).map((d) => d[0])]).toEqual([false, ['xpaid', 'xdue']]);
+    for (const phone of [false, true]) expect(waves(draw({ out: OUT, phone })).every((w) => w.includes('class="cf-wl"'))).toBe(true);
+  });
+
+  it('money out a thousand times the money in still leaves the money in its dot; money out alone has one wave', () => {
     const h = draw({ data: YEAR.map((_, i) => (i === 1 ? sum(1000) : sum())), out: YEAR.map((_, i) => ({ paid: i === 4 ? 1000000 : 0, unpaid: 0 })) });
-    expect(Math.min(...high(h))).toBeGreaterThanOrEqual(5);
+    expect([high(h)[0], dots(waves(h)[0])]).toEqual([1, [['got', 13, 0]]]);
     for (const phone of [false, true]) {
       const only = draw({ data: NONE, out: OUT, phone });
       expect(waves(only)).toHaveLength(1);
+      expect(only).toContain('<div class="cf-draw">');
       expect(only).not.toMatch(/NaN|Infinity|ยังไม่มีเงินเข้า/);
     }
     // none goes out: the chart of the money in alone
@@ -233,10 +295,11 @@ describe('the legend', () => {
   const words = (h: string) => [...h.matchAll(/<\/i>([^<]+)<\/span>/g)].map((m) => m[1]);
   it('names the lines and the dots the year has, and no other', () => {
     const key = (data: CashSum[], out?: OutSum[]) => renderToStaticMarkup(<CashKey data={data} out={out} />);
-    expect(words(key(YEAR))).toEqual(['รับแล้ว', 'แผนรับเงิน', 'เลยกำหนด', 'รอรับ']);
+    // (over money that is in, the pale line is what both come to; a plan alone is its own)
+    expect(words(key(YEAR))).toEqual(['รับแล้ว', 'รวมถ้ารับครบ', 'เลยกำหนด', 'รอรับ']);
     expect(words(key(YEAR.map((c) => sum(c.got))))).toEqual(['รับแล้ว']);
     expect(words(key(YEAR.map((c) => sum(0, 0, c.got))))).toEqual(['แผนรับเงิน', 'รอรับ']);
-    expect(words(key(YEAR, YEAR.map((c) => ({ paid: c.got, unpaid: 0 }))))).toEqual(['รับแล้ว', 'แผนรับเงิน', 'เลยกำหนด', 'รอรับ', 'เงินออก จ่ายแล้ว']);
+    expect(words(key(YEAR, YEAR.map((c) => ({ paid: c.got, unpaid: 0 }))))).toEqual(['รับแล้ว', 'รวมถ้ารับครบ', 'เลยกำหนด', 'รอรับ', 'เงินออก จ่ายแล้ว']);
     expect(words(key(NONE, YEAR.map(() => ({ paid: 1, unpaid: 1 }))))).toEqual(['เงินออก จ่ายแล้ว', 'ค้างจ่าย']);
     expect(key(NONE)).toBe('');
   });
