@@ -51,8 +51,8 @@ export interface TrackerRead {
   unread: string[];
   /** what to know of the file as a whole */
   notes: string[];
-  /** jobs with money said to be received that nothing dates, and how much of it: `wait` = read as not received yet */
-  undated: { jobs: number; sum: number; wait: boolean };
+  /** money said to be received that nothing dates (TrackerClient.noDay) was read as not received yet */
+  wait: boolean;
 }
 /** What money without a day is, where no installment is planned: 'wait' not received yet; 'got' received, as typed. */
 export type Undated = 'wait' | 'got';
@@ -235,7 +235,7 @@ interface RowMore { pays: RawPay[]; raw: { client: string; contactName: string }
  *  not said: money without a day waits in a file with a place for its days; it counts in one without, where an Actual is
  *  all there is. */
 export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: string, undated?: Undated): TrackerRead {
-  const out: TrackerRead = { data: [], plans: false, unread: [], notes: [], undated: { jobs: 0, sum: 0, wait: undated === 'wait' } };
+  const out: TrackerRead = { data: [], plans: false, unread: [], notes: [], wait: undated === 'wait' };
   // one order for the days of the whole file (Excel saves them all one way)
   let mf = false, dayCols = false;
   const more = new Map<unknown, RowMore>();
@@ -261,7 +261,7 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
     out.data = parseTrackerSheet(rows);
     out.unread = unreadOf(t, c);
   }
-  if (!undated) out.undated.wait = dayCols || out.data.some((d) => d.clients.some((c) => more.get(c.src)?.dates));
+  if (!undated) out.wait = dayCols || out.data.some((d) => d.clients.some((c) => more.get(c.src)?.dates));
   out.data.forEach((d) => (d.clients = d.clients.map(withPays)));
   return out;
 
@@ -348,20 +348,19 @@ export function readTracker(t: TrackerFile, year: string, cfg: Lists, today: str
     const x = more.get(c.src);
     if (!x) return c;
     const key = importKey({ ...c, ...x.raw }), was = x.raw.client || x.raw.contactName ? key : importKey(c);
-    const r = readPays(x.pays, { forecast: c.forecast, actual: c.actual, actualText: c.actualText, day: (s) => dayOf(s, mf), today, wait: out.undated.wait });
+    const r = readPays(x.pays, { forecast: c.forecast, actual: c.actual, actualText: c.actualText, day: (s) => dayOf(s, mf), today, wait: out.wait });
     // (a step keeps its own words, as the tracker's parser has them)
     const steps = Object.entries(r.steps).map(([p, s]) => [p, s && { d: s.d, n: c.progress[p]?.n || s.n }] as const);
     const progress = Object.fromEntries(
       Object.entries({ ...c.progress, ...Object.fromEntries(steps) }).filter(([p, s]) => s && !(/^PAY\d+$/.test(p) && !s.d && /^0*(\.0*)?$/.test(s.n.trim()))),
     ) as TrackerClient['progress'];
-    if (r.undated) (out.undated.jobs++, (out.undated.sum = sat(out.undated.sum + r.undated)));
     const wrote = (h: string, v: string, n: number | null) => `${h} เขียนว่า "${v}" ${n == null ? 'อ่านเป็นตัวเลขไม่ได้ เว้นว่างไว้' : `ใช้ ${fmtMoney(n)}`} เก็บข้อความเดิมไว้ในประวัติของงาน`;
     const look = [
       ...(c.client === NO_NAME ? ['แถวนี้ไม่มีชื่อลูกค้า'] : []), ...x.warn, ...(c.forecastText ? [wrote('FORECAST', c.forecastText, c.forecast)] : []),
       ...(c.actualText && r.actual === c.actual ? [wrote('ACTUAL', c.actualText, c.actual)] : []), ...r.look,
     ];
     return {
-      ...c, progress, actual: r.actual, actualText: r.actualText, ...(was !== importKey(c) ? { was } : {}), ...(x.no ? { no: x.no } : {}),
+      ...c, progress, actual: r.actual, actualText: r.actualText, ...(was !== importKey(c) ? { was } : {}), ...(x.no ? { no: x.no } : {}), ...(r.undated ? { noDay: r.undated } : {}),
       ...(r.pays ? { pays: r.pays } : {}), ...(r.old.length ? { old: r.old } : {}), ...(look.length ? { look } : {}),
     };
   }

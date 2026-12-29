@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { norm } from './core';
 import { emptyCfg, isoDate, monthFirstOf, parseAmount, type TrackerClient, type TrackerPay } from './sales';
-import { FORM_NAME, formSheets, openTrackerFile, payColumn, readTracker, sheetsWithPays } from './trackerFile';
+import { FORM_NAME, formSheets, openTrackerFile, payColumn, readTracker, sheetsWithPays, type TrackerRead } from './trackerFile';
 import { xlsxBlob } from './xlsx';
 
 const TODAY = '2026-10-06';
@@ -16,6 +16,11 @@ const json = (rows: unknown[], name = 'สำรองข้อมูล.json', 
 const read = async (f: File, year = '2569') => readTracker(await openTrackerFile(f), year, emptyCfg(), TODAY);
 /** The first year's rows of a file. */
 const rowsOf = async (f: File) => (await read(f)).data[0].clients;
+/** Money said to be received that nothing dates: how many jobs, how much, and whether it waits. */
+const noDay = (r: TrackerRead) => {
+  const l = r.data.flatMap((d) => d.clients.map((c) => c.noDay || 0)).filter(Boolean);
+  return { jobs: l.length, sum: l.reduce((a, b) => a + b, 0), wait: r.wait };
+};
 /** An installment as read: planned, due, the day received, the amount received, its note. */
 const P = (n: number, amt: number | null, due = '', rcv = '', got: number | null = null, note = ''): TrackerPay => ({ n, amt, due, rcv, got, note });
 const FORM = ['ลูกค้า', 'บริการ', 'FORECAST', 'ACTUAL', 'ผล', 'งวด 1 ยอดตามแผน', 'งวด 1 ครบกำหนด', 'งวด 1 ยอดที่รับแล้ว', 'งวด 1 วันที่รับ', 'งวด 2 ยอดตามแผน', 'งวด 2 ครบกำหนด', 'งวด 2 ยอดที่รับแล้ว', 'งวด 2 วันที่รับ'];
@@ -169,7 +174,7 @@ describe('a file that says only what came in', () => {
     expect([c.actual, c.actualText, c.look]).toEqual([40000, '60,000', ['ACTUAL 60,000 ไม่เท่ากับยอดรับตามงวด 40,000 ใช้ยอดตามงวด เก็บตัวเลขเดิมไว้ในประวัติของงาน']]);
     const d = await asTyped('100,000', '60,000', '[2026-07-10] 40,000', '');
     expect([d.actual, d.actualText, d.look]).toEqual([60000, '', ['ACTUAL 60,000 ไม่เท่ากับยอดรับตามงวด 40,000 ใช้ ACTUAL ตามไฟล์']]);
-    expect((await one('wait', ['100,000', '60,000', '[2026-07-10] 40,000', ''])).undated).toEqual({ jobs: 1, sum: 20000, wait: true });
+    expect(noDay(await one('wait', ['100,000', '60,000', '[2026-07-10] 40,000', '']))).toEqual({ jobs: 1, sum: 20000, wait: true });
     // less than its days say: the smaller of the two, as typed
     expect((await got('100,000', '30,000', '[2026-07-10] 40,000', '')).actual).toBe(30000);
   });
@@ -223,14 +228,14 @@ describe('a file that says only what came in', () => {
   });
   it('nobody says: it waits in a file with a place for the days, used or not, and counts in one without (an Actual is all it has)', async () => {
     const plain = await read(csv([['ลูกค้า', 'FORECAST', 'ACTUAL'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000', '40,000'], ['บริษัท ตัวอย่างสอง จำกัด', '50,000', '']]));
-    expect([plain.undated, plain.data[0].clients[0].actual]).toEqual([{ jobs: 1, sum: 40000, wait: false }, 40000]);
+    expect([noDay(plain), plain.data[0].clients[0].actual]).toEqual([{ jobs: 1, sum: 40000, wait: false }, 40000]);
     const none = await one(undefined, ['100,000', '40,000', '', '']);
-    expect([none.undated, none.data[0].clients[0].actual]).toEqual([{ jobs: 1, sum: 40000, wait: true }, null]);
+    expect([noDay(none), none.data[0].clients[0].actual]).toEqual([{ jobs: 1, sum: 40000, wait: true }, null]);
     const some = await one(undefined, ['100,000', '40,000', '', ''], ['50,000', '50,000', '[2026-07-10] 50,000', ''], ['20,000', '20,000', '20000', '']);
-    expect([some.undated, some.data[0].clients.map((c) => c.actual)]).toEqual([{ jobs: 2, sum: 60000, wait: true }, [null, 50000, null]]);
+    expect([noDay(some), some.data[0].clients.map((c) => c.actual)]).toEqual([{ jobs: 2, sum: 60000, wait: true }, [null, 50000, null]]);
     // the same rows, turned the other way: the same jobs are asked about
-    expect((await one('got', ['100,000', '40,000', '', ''], ['50,000', '50,000', '[2026-07-10] 50,000', ''], ['20,000', '20,000', '20000', ''])).undated).toEqual({ jobs: 2, sum: 60000, wait: false });
-    expect((await one(undefined, ['50,000', '50,000', '[2026-07-10] 50,000', ''])).undated).toEqual({ jobs: 0, sum: 0, wait: true });
+    expect(noDay(await one('got', ['100,000', '40,000', '', ''], ['50,000', '50,000', '[2026-07-10] 50,000', ''], ['20,000', '20,000', '20000', '']))).toEqual({ jobs: 2, sum: 60000, wait: false });
+    expect(noDay(await one(undefined, ['50,000', '50,000', '[2026-07-10] 50,000', '']))).toEqual({ jobs: 0, sum: 0, wait: true });
   });
   it('an amount that is a range or words: the number used, and what was typed', async () => {
     const c = await got('50,000-80,000', 'รอสรุป', '', '');
@@ -328,8 +333,8 @@ describe('the old tracker\'s backup (JSON)', () => {
   });
   it('money without a day counts where no row has a PAY step or a schedule', async () => {
     const plain = await read(json([client({}), client({ client: 'บริษัท ตัวอย่างสอง จำกัด', progress: { CALL1: { d: '2026-01-05', n: 'โทรแล้ว' } } })]));
-    expect([plain.undated.wait, plain.data[0].clients[0].actual]).toEqual([false, 25000]);
-    expect((await read(json([client({ paymentSchedule: { PAY1: blank } })]))).undated.wait).toBe(true);
+    expect([plain.wait, plain.data[0].clients[0].actual]).toEqual([false, 25000]);
+    expect((await read(json([client({ paymentSchedule: { PAY1: blank } })]))).wait).toBe(true);
   });
   it('the year its name says, not the digits of a date or a number in it', async () => {
     const hint = async (name: string) => (await openTrackerFile(json([client({})], name))).yearHint;
@@ -561,7 +566,7 @@ describe('a table made by hand, and the form', () => {
       ['year', 'client', 'forecast', 'actual', 'progress', 'syncId'],
       ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '50,000', '40,000', '{"PAY1":{"d":"2026-01-10","n":"40,000"}}', 'S1'], ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '50,000', '40,000', '{}', 'S2'],
     ]));
-    expect([r.undated, r.data[0].clients.map((c) => c.actual)]).toEqual([{ jobs: 1, sum: 40000, wait: false }, [40000]]);
+    expect([noDay(r), r.data[0].clients.map((c) => c.actual)]).toEqual([{ jobs: 1, sum: 40000, wait: false }, [40000]]);
   });
 });
 

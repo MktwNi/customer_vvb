@@ -2528,6 +2528,8 @@ export interface TrackerClient {
   look?: string[];
   /** what the row says that the job does not take over, in words for its history (forecastText and actualText beside) */
   old?: string[];
+  /** of its money said to be received, how much nothing dates */
+  noDay?: number;
   /** the row's own number in the file ("NO."), so it can be found there */
   no?: string;
   /** importKey of the name as it was typed, when tidying it (two letters for "อำ", an invisible character) gave

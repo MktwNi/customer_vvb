@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import type { ImportResult, ImportUndone } from '../lib/engine';
 import { downloadBlob, fmtN, todayISO } from '../lib/format';
-import { flow, runner, start, undoneWords, type ImpFlow } from '../lib/importFlow';
+import { didWords, flow, runner, start, undoneWords, type ImpFlow } from '../lib/importFlow';
 import { importLabel, previewOf, type ImpPlan, type ImportView } from '../lib/importJobs';
 import { beYear, fmtMoney } from '../lib/sales';
 import { yearOptions } from '../lib/salesUi';
@@ -49,8 +49,9 @@ export interface ImportOn {
 }
 
 const EXAMPLE = [['งวด 1', 'ยอดตามแผน', '50,000'], ['งวด 1', 'ครบกำหนด', '31/1/2570'], ['งวด 2', 'ยอดตามแผน', '50,000'], ['งวด 2', 'ครบกำหนด', '28/2/2570']];
-/** Picking a file: the kinds there are, what each has of the installments, and the form to fill in. */
-function ImportPick({ s: { busy }, on }: { s: ImpFlow; on: ImportOn }) {
+/** Picking a file: the kinds there are, what each has of the installments, and the form to fill in. `last`: the import
+ *  before this one, which can still be undone. */
+function ImportPick({ s: { busy }, last, on }: { s: ImpFlow; last: ImportResult | null; on: ImportOn }) {
   return (
     <>
       <div className="upd-acts">
@@ -59,6 +60,12 @@ function ImportPick({ s: { busy }, on }: { s: ImpFlow; on: ImportOn }) {
       </div>
       <Busy say={busy} />
       <span className="t-sec">ดูผลก่อนได้ ยังไม่บันทึกอะไรจนกว่าจะกดนำเข้า</span>
+      {last && (
+        <div className="note">
+          <span>{`นำเข้าล่าสุด ${didWords(last)}`}</span>
+          <button type="button" className="lnk" disabled={!!busy} onClick={on.undo}>ยกเลิกการนำเข้านี้</button>
+        </div>
+      )}
       <div className="upd-sum ij-kinds">
         <span>สำรองข้อมูล (JSON)</span>
         <span className="t-sec">จากเมนูเพิ่มเติมของ Sales Tracker เดิม มียอดตามแผนกับวันครบกำหนดของแต่ละงวดอยู่แล้ว ไม่ต้องเติม</span>
@@ -151,10 +158,10 @@ function ImportPreview({ s: { year, fill, busy }, file, years, plan, on }: { s: 
         </div>
       )}
       {v.noPay > 0 && <Notice kind="warn">{`บัญชีนี้ตั้งแผนชำระไม่ได้ ${fmtN(v.noPay)} งานจะเข้าโดยไม่มีงวดเงิน ให้คนที่มีสิทธิ์ แผนชำระเงินและการรับเงิน นำเข้าแทน`}</Notice>}
-      {read.undated.jobs > 0 && v.add > 0 && (
+      {v.noDay.jobs > 0 && (
         <Tick
-          on={read.undated.wait} set={(w) => on.set({ undated: w ? 'wait' : 'got' })} off={!!busy} label="เงินที่ไม่มีวันที่รับ ใส่ไว้ก่อน ยังไม่นับว่ารับแล้ว"
-          sub={`${fmtN(read.undated.jobs)} งาน รวม ${baht(read.undated.sum)} ${read.undated.wait ? 'ตัวเลขเดิมเก็บไว้ในประวัติของงาน' : 'นับเป็นรับแล้ว แต่ไม่อยู่ในเดือนไหนของ Cashflow'}`}
+          on={read.wait} set={(w) => on.set({ undated: w ? 'wait' : 'got' })} off={!!busy} label="เงินที่ไม่มีวันที่รับ ใส่ไว้ก่อน ยังไม่นับว่ารับแล้ว"
+          sub={`${fmtN(v.noDay.jobs)} งาน รวม ${baht(v.noDay.sum)} ${read.wait ? 'ตัวเลขเดิมเก็บไว้ในประวัติของงาน' : 'นับเป็นรับแล้ว แต่ไม่อยู่ในเดือนไหนของ Cashflow'}`}
         />
       )}
       {can.jobs > 0 && (
@@ -182,8 +189,7 @@ function ImportPreview({ s: { year, fill, busy }, file, years, plan, on }: { s: 
 
 /** What came in, where to see it, and the way back. */
 function ImportDone({ s: { busy }, r, look, cash, on }: { s: ImpFlow; r: ImportResult; look: ImportView['look']; cash: boolean; on: ImportOn }) {
-  const did = [r.deals && `เพิ่ม ${fmtN(r.deals)} งาน`, r.plans && `ตั้งแผนชำระ ${fmtN(r.plans)} งาน`, r.filled && `เติมงวดให้งานเดิม ${fmtN(r.filled)} งาน`].filter(Boolean).join(' | ');
-  const left = r.skipped - r.filled - r.gone;
+  const did = didWords(r), left = r.skipped - r.filled - r.gone;
   const more = [left > 0 && `ข้าม ${fmtN(left)} งานที่มีอยู่แล้ว`, r.gone && `ข้าม ${fmtN(r.gone)} งานที่ทีมเคยลบ`, r.linked && `เชื่อมกับบริษัทในทะเบียน ${fmtN(r.linked)} งาน`].filter(Boolean).join(' | ');
   return (
     <>
@@ -191,6 +197,7 @@ function ImportDone({ s: { busy }, r, look, cash, on }: { s: ImpFlow; r: ImportR
       {more && <span className="t-sec">{more}</span>}
       {r.ambiguous > 0 && <span className="t-sec">{`${fmtN(r.ambiguous)} งานมีบริษัทชื่อเดียวกันหลายแห่งในทะเบียน ยังไม่ได้เชื่อม เปิดงานแล้วเลือกบริษัทเอง`}</span>}
       <LookList look={look} years={r.years.length > 1} />
+      {did && <span className="t-meta">ไปดูผลก่อนได้ ถ้าไม่ถูกต้อง เปิดหน้านี้อีกครั้งแล้วยกเลิกการนำเข้า ทำได้จนกว่าจะรีเฟรชหรือปิดเว็บ</span>}
       <Busy say={busy} />
       <DialogActions>
         {did && <button type="button" className="quiet ij-undo" disabled={!!busy} onClick={on.undo}>ยกเลิกการนำเข้านี้</button>}
@@ -217,7 +224,7 @@ function ImportTakenBack({ s: { busy }, r, on }: { s: ImpFlow; r: ImportUndone; 
 }
 
 /** The step the window is at, with what went wrong over it. */
-export function ImportSteps({ s, plan, years, cash, on }: { s: ImpFlow; plan: ImpPlan | null; years: string[]; cash: boolean; on: ImportOn }) {
+export function ImportSteps({ s, plan, years, cash, last, on }: { s: ImpFlow; plan: ImpPlan | null; years: string[]; cash: boolean; last: ImportResult | null; on: ImportOn }) {
   const { step } = s;
   return (
     <>
@@ -225,7 +232,7 @@ export function ImportSteps({ s, plan, years, cash, on }: { s: ImpFlow; plan: Im
       {step.at === 'undone' ? <ImportTakenBack s={s} r={step.r} on={on} />
         : step.at === 'done' ? <ImportDone s={s} r={step.r} look={step.look} cash={cash} on={on} />
         : step.at === 'see' && plan ? <ImportPreview s={s} file={step.file} years={years} plan={plan} on={on} />
-        : <ImportPick s={s} on={on} />}
+        : <ImportPick s={s} last={last} on={on} />}
     </>
   );
 }
@@ -258,9 +265,11 @@ export function ImportJobs({ year, onClose }: { year: string; onClose: () => voi
     const { look } = plan.view;
     void run('กำลังนำเข้า…', async () => ({ do: 'did', r: await e.importTracker(file, yr, { fill, undated }), look }), failed, 'นำเข้าไม่สำเร็จ ลองอีกครั้ง');
   };
+  const last = e.lastImport();
   const undo = () => {
-    if (step.at !== 'done') return;
-    const { filled, batch } = step.r, deals = e.importedBy(batch).length;
+    const r0 = step.at === 'done' ? step.r : last;
+    if (!r0) return;
+    const { filled, batch } = r0, deals = e.importedBy(batch).length;
     const what = [deals && `${fmtN(deals)} งานที่เพิ่งนำเข้าจะถูกลบออกจาก Sales Tracker ของทั้งทีม พร้อมสิ่งที่แก้ไว้ในงานเหล่านั้น`, filled && `งวดที่เติมให้งานเดิม ${fmtN(filled)} งานจะถูกเอาออก`].filter(Boolean).join(' และ');
     if (!window.confirm(`ยกเลิกการนำเข้านี้? ${what} (นำเข้าไฟล์ใหม่ได้ภายหลัง)`)) return;
     void run(
@@ -283,7 +292,7 @@ export function ImportJobs({ year, onClose }: { year: string; onClose: () => voi
     <Modal title="นำเข้างานจากไฟล์" onClose={onClose} width={620}>
       <div ref={box} className="ij">
         <ImportSteps
-          s={s} plan={plan} years={years} cash={e.can('view.cash')}
+          s={s} plan={plan} years={years} cash={e.can('view.cash')} last={last}
           on={{
             pick: () => input.current?.click(), set: (x) => act({ do: 'set', ...x }), go, undo, close: onClose,
             form: () => save(FORM_NAME, formSheets),

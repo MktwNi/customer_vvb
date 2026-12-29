@@ -339,6 +339,21 @@ describe('undo, two people, rights', () => {
     may(A, { 'view.sales': 'all', 'edit.deal': 'all', 'edit.pay': 'all' });
     expect(A.undoImport(r.batch)).toBeNull();
   });
+  it('the last import can be taken back later, after a look at what it brought: not one undone, gone by hand, or that brought nothing', async () => {
+    const [A] = await team();
+    expect(A.lastImport()).toBeNull();
+    const a = await A.importTracker(backup([job(ONE, false)]), Y), b = await A.importTracker(csv([row(TWO, '30,000', '', 'YES', ['30,000', '2026-12-31'])]), Y);
+    expect(A.lastImport()).toEqual(b);
+    expect(await A.importTracker(backup([job(ONE, false)]), Y)).toMatchObject({ deals: 0, filled: 0 });
+    expect(A.lastImport()).toEqual(b);
+    A.undoImport(b.batch);
+    expect(A.lastImport()).toEqual(a);
+    // one that only gave installments has something to take back as well
+    const c = await A.importTracker(backup([job(ONE, true)]), Y, { fill: true });
+    expect([c.deals, A.lastImport()]).toEqual([0, c]);
+    A.deleteDeal(of(A, ONE)[0].id);
+    expect(A.lastImport()).toBeNull();
+  });
   it('two people fill the same job from two files: one plan stands, the same for both, and is not half of each', async () => {
     const [A, B] = await team();
     await A.importTracker(backup([job(ONE, false)]), Y);

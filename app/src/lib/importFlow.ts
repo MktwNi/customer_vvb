@@ -71,6 +71,10 @@ export function runner(act: (a: ImpAct) => void) {
   };
 }
 
+/** What an import brought, in words; '' nothing. */
+export const didWords = (r: ImportResult) =>
+  [r.deals && `เพิ่ม ${fmtN(r.deals)} งาน`, r.plans && `ตั้งแผนชำระ ${fmtN(r.plans)} งาน`, r.filled && `เติมงวดให้งานเดิม ${fmtN(r.filled)} งาน`].filter(Boolean).join(' | ');
+
 /** What an undo took back, in words; `ok`: all of it. */
 export function undoneWords(r: ImportUndone): { ok: boolean; text: string } {
   const did = [r.deals && `ลบ ${fmtN(r.deals)} งาน`, r.filled && `เอางวดที่เติมออก ${fmtN(r.filled)} งาน`].filter(Boolean);

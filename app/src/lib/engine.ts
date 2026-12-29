@@ -6048,7 +6048,9 @@ export class GccEngine {
     this.saveSales();
     this.importLists[batch] = listsAdded;
     this.importFills[batch] = fills;
-    return { deals, skipped, gone, linked, ambiguous, inexact, plans, filled, years: data.map((x) => x.year), batch };
+    const r: ImportResult = { deals, skipped, gone, linked, ambiguous, inexact, plans, filled, years: data.map((x) => x.year), batch };
+    this.imports.push(r);
+    return r;
   }
   /** What a row says that its job does not take over goes to the job's history (keptOf), once. */
   private keepTyped(d: Deal, c: TrackerClient): boolean {
@@ -6076,6 +6078,13 @@ export class GccEngine {
   private importLists: Record<string, Partial<Record<keyof SalesCfg, string[]>>> = {};
   /** The installments each import of this session gave to jobs already here (for undoImport). */
   private importFills: Record<string, ImportFill[]> = {};
+  /** The imports of this session that were not undone, oldest first. */
+  private imports: ImportResult[] = [];
+  /** The latest of them with something still here to take back, so that it can be undone after a look at what it brought;
+   *  null: none. */
+  lastImport(): ImportResult | null {
+    return [...this.imports].reverse().find((r) => this.importedBy(r.batch).length || this.importFills[r.batch].some((x) => this.sales.deals[x.id])) || null;
+  }
   /** Deals added by one import (see importTracker's `batch`). */
   importedBy(batch: string) {
     return Object.values(this.sales.deals).filter((d) => d.imp === batch);
@@ -6110,6 +6119,7 @@ export class GccEngine {
     });
     delete this.importLists[batch];
     delete this.importFills[batch];
+    this.imports = this.imports.filter((r) => r.batch !== batch);
     this.saveSales();
     return did;
   }

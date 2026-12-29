@@ -156,6 +156,8 @@ export function fillOf(S: SalesState, r: ImportRow, o: { by: string; at: string 
 export interface ImportView {
   /** jobs to add, and rows left out: the job is here, or the team deleted it since */
   add: number; here: number; gone: number;
+  /** jobs to add with money said to be received that nothing dates, and how much of it (TrackerRead.wait: what becomes of it) */
+  noDay: { jobs: number; sum: number };
   /** jobs to add that get a payment plan, its installments, and jobs whose installments this account may not set */
   plans: number; lines: number; noPay: number;
   /** jobs already here that get the file's installments */
@@ -170,7 +172,7 @@ export interface ImportView {
 }
 /** `may`: whether this account may set the installments of a job it adds; `mayFill`: of one that is here. */
 export function importView(S: SalesState, data: TrackerData[], o: { fill: boolean; today: string; may: (d: Deal) => boolean; mayFill: (d: Deal) => boolean }): ImportView {
-  const v: ImportView = { add: 0, here: 0, gone: 0, plans: 0, lines: 0, noPay: 0, fill: { jobs: 0, lines: 0 }, got: 0, owed: 0, late: 0, undated: 0, notWon: { jobs: 0, sum: 0 }, look: [] };
+  const v: ImportView = { add: 0, here: 0, gone: 0, noDay: { jobs: 0, sum: 0 }, plans: 0, lines: 0, noPay: 0, fill: { jobs: 0, lines: 0 }, got: 0, owed: 0, late: 0, undated: 0, notWon: { jobs: 0, sum: 0 }, look: [] };
   const N: SalesState = { ...emptySales(), cfg: S.cfg }, by = { by: '', at: new Date().toISOString() };
   data.forEach((t) =>
     matchRows(S, t).forEach((r) => {
@@ -188,6 +190,7 @@ export function importView(S: SalesState, data: TrackerData[], o: { fill: boolea
       }
       const x = recordsOf(r, { ...by, gid: null, order: 0, batch: '', may: o.may }), L = Object.values(x.pays);
       v.add++;
+      if (r.c.noDay) (v.noDay.jobs++, (v.noDay.sum += r.c.noDay));
       if (L.length) (v.plans++, (v.lines += L.length));
       else if (r.c.pays) v.noPay++;
       if (r.c.look) say(r.c.look);
@@ -208,7 +211,7 @@ export function importView(S: SalesState, data: TrackerData[], o: { fill: boolea
     }
   });
   (['got', 'owed', 'late', 'undated'] as const).forEach((k) => (v[k] = Math.round(v[k] * 100) / 100));
-  v.notWon.sum = Math.round(v.notWon.sum * 100) / 100;
+  [v.notWon, v.noDay].forEach((x) => (x.sum = Math.round(x.sum * 100) / 100));
   return v;
 }
 

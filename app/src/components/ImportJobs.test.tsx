@@ -25,9 +25,9 @@ const DONE: ImportResult = { deals: 221, skipped: 5, gone: 0, linked: 150, ambig
 const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/[\s\u00a0]+/g, ' ').trim();
 const nothing = () => {};
 const on = { pick: nothing, form: nothing, columns: nothing, set: nothing, go: nothing, undo: nothing, table: nothing, cash: nothing, close: nothing };
-/** The window after these acts. */
-const steps = (acts: ImpAct[], plan: ImpPlan | null = null, cash = true) =>
-  renderToStaticMarkup(<ImportSteps s={acts.reduce(flow, start(Y))} plan={plan} years={['2568', '2569', '2570']} cash={cash} on={on} />);
+/** The window after these acts (`last`: an import before them that can be undone). */
+const steps = (acts: ImpAct[], plan: ImpPlan | null = null, cash = true, last: ImportResult | null = null) =>
+  renderToStaticMarkup(<ImportSteps s={acts.reduce(flow, start(Y))} plan={plan} years={['2568', '2569', '2570']} cash={cash} last={last} on={on} />);
 /** The preview of a file, as the window makes it. */
 async function preview(f: File, o: { S?: SalesState; undated?: Undated; fill?: boolean; may?: boolean; busy?: string } = {}) {
   const file = await openTrackerFile(f), year = file.yearHint || Y, fill = o.fill ?? true, S = o.S || emptySales();
@@ -66,6 +66,15 @@ describe('picking a file', () => {
     expect(t).toMatch(/สำรองข้อมูล \(JSON\) .*ครบกำหนด.*ไม่ต้องเติม/);
     expect(t).toMatch(/CSV หรือ Excel \(\.xlsx\) .*เฉพาะเงินที่รับแล้ว.*ตารางที่ทำเอง/);
     expect(t).toMatch(/แบบฟอร์ม Excel .*งวด/);
+  });
+  it('the import before can still be undone from here, by what it brought: a look at Cashflow does not take the way back', () => {
+    const said = 'นำเข้าล่าสุด เพิ่ม 221 งาน | ตั้งแผนชำระ 98 งาน ยกเลิกการนำเข้านี้';
+    const h = steps([], null, true, DONE);
+    expect([text(h).includes(said), t.includes('ยกเลิกการนำเข้านี้')]).toEqual([true, false]);
+    expect(live(steps([{ do: 'busy', say: 'กำลังยกเลิก…' }], null, true, DONE))).toEqual([]);
+    // after an import the window says so
+    expect(text(steps([{ do: 'did', r: DONE, look: [] }]))).toContain('เปิดหน้านี้อีกครั้ง');
+    expect(text(steps([{ do: 'did', r: { ...DONE, deals: 0, plans: 0 }, look: [] }]))).not.toContain('เปิดหน้านี้อีกครั้ง');
   });
   it('shows, folded, what 100,000 in two installments looks like in a file and what comes of it', () => {
     expect((h.match(/<details/g) || []).length).toBe(1);
@@ -162,6 +171,14 @@ describe('before anything is saved', () => {
     const b = await preview(csv(rows), { undated: 'got' });
     expect(b.h).not.toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
     expect(b.t).toContain('รับแล้ว 58,600 บาท');
+  });
+  it('that tick is about the jobs it adds: one that is here keeps what it has, whatever is ticked', async () => {
+    const no = (n: string, client: string, sum: string) => [n, client, sum, sum, 'YES', '', '', '', '', ''], a = no('2', 'บริษัท ตัวอย่างสอง จำกัด', '8600'), b = no('3', 'บริษัท ตัวอย่างสาม จำกัด', '5000');
+    const S = await having([HEAD, a]);
+    expect((await preview(csv([HEAD, a, b]), { S })).t).toContain('1 งาน รวม 5,000 บาท');
+    expect((await preview(csv([HEAD, a, b]))).t).toContain('2 งาน รวม 13,600 บาท');
+    const { t, plan } = await preview(csv([HEAD, a, TWO]), { S });
+    expect([plan.view.add, t.includes('เงินที่ไม่มีวันที่รับ')]).toEqual([1, false]);
   });
   it('a file that has no place for planned amounts and due dates: says so, and gives it back with them', async () => {
     const { t } = await preview(csv([['NO.', 'POTENTIAL CLIENT', 'FORECAST', 'ACTUAL', 'CLOSED DEAL', 'PAY1'], ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100,000', '40,000', '[2026-09-01] YES', '[2026-09-02] 40,000']]));
