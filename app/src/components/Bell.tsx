@@ -93,7 +93,8 @@ export function Bell() {
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={n ? `การแจ้งเตือน ${n} รายการ` : 'การแจ้งเตือน ไม่มีรายการ'}
+        // (rows that only tell something are not counted: customers of the coming week, a quotation already checked)
+        aria-label={'การแจ้งเตือน ' + (n ? `${n} รายการ` : r.groups.length ? 'ไม่มีเรื่องที่ต้องทำตอนนี้ มีรายการให้ดู' : 'ไม่มีรายการ')}
         title="การแจ้งเตือน"
       >
         <Icon name="bell" />

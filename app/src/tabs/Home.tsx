@@ -10,7 +10,7 @@ import { MONTHS, greetOf, khun, longDate } from '../lib/welcome';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
-import { toCallN, waitDeals, waitLink, waitRows } from '../lib/waitList';
+import { rowN, toCallN, waitDeals, waitLink, waitRows } from '../lib/waitList';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
@@ -75,7 +75,7 @@ export function Home() {
   const kept: KeptJob[] = e.can('view.sales')
     ? waitRows(e.sales, waitDeals(e.sales, today), today)
         .filter((r) => r.day)
-        .map(({ d, day, again, why }) => ({ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year, date: day, wait: !again, why }))
+        .map((r) => ({ id: r.d.id, name: (r.d.gid != null && e.company(r.d.gid)?.name) || r.d.client, year: r.d.year, date: r.day, wait: !r.again, why: r.why, n: rowN(r) }))
     : [];
   const keptDays = new Set(kept.map((x) => x.date));
   const selItems = dayItems(sel, tasks, e.R, who, kind, kept);

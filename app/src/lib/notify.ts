@@ -540,7 +540,7 @@ export const BELL_TITLE: Record<BellKind, string> = { chk: 'รอตรวจ',
 /** How many days ahead the bell lists a customer to contact again (shown, not counted, until the day). */
 export const RECON_AHEAD = 7;
 /** Up to so many customers to contact again are all in the bell; of more, the few that have been due the longest. */
-const RECON_ALL = 6, RECON_FEW = 5;
+export const RECON_ALL = 6, RECON_FEW = 5;
 /** The right-hand cell: a time ("วันนี้ 09:40", "10 ต.ค.") or a status chip. */
 export interface BellRight { text: string; chip?: '' | 'info' | 'bad' | 'warn' }
 export interface BellRow {

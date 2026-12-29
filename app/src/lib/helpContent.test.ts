@@ -3,7 +3,7 @@ import { CAP, scopeWord } from './caps';
 import { CUST_STS, ST_APART, ST_DESC, ST_WORD } from './custStatus';
 import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
-import { RECON_AHEAD } from './notify';
+import { RECON_AHEAD, RECON_ALL, RECON_FEW } from './notify';
 import { AGAIN_LABEL, AGAIN_WORD } from './recontact';
 import { OVERDUE_DAYS, noWaitDay } from './sales';
 import { APART_SHOW } from './statusGroups';
@@ -329,6 +329,17 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
     expect(all).not.toMatch(/เก็บไว้ติดตาม/);
     expect(news.find((x) => x.title === 'ปิดงานปุ่มเดียว')!.text).toMatch(new RegExp(`${AGAIN_LABEL}.*Waiting`));
     for (const q of ['เก็บไว้ติดตาม', 'เตือนต่องานปีหน้า']) expect(ids(searchHelp(q).topics), q).toContain('sales-close');
+  });
+  it('says where the box Waiting leads in the article on the page too, and that money is not for every account', () => {
+    expect(of('sales-overview').steps.find((x) => x.includes('กล่องสถานะ'))).toMatch(/ในตาราง.*“Waiting”.*แท็บ “Waiting”/);
+    for (const id of ['sales-overview', 'sales-status', 'sales-waiting']) expect(of(id).roles, id).toContain('ยอดเงินเห็นเฉพาะบทบาทที่ดูยอดเงินได้');
+  });
+  it('says how many the bell lists before it sends the rest to the tab, as the bell does', () => {
+    expect(words('bell')).toContain(`มากกว่า ${RECON_ALL} รายการ จะแสดง ${RECON_FEW} รายการแรก`);
+  });
+  it('says that a joint quotation has no switch to be reminded by', () => {
+    // (the window that closes one is of its own: components/JointQt.tsx JointClose)
+    expect(of('sales-close').steps.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ใบเสนอราคาร่วมยังไม่มีสวิตช์นี้/);
   });
   it('tells in the news where the box Waiting leads', () => {
     expect(news.find((x) => x.title === 'กล่องสถานะลูกค้า')!.text).toMatch(/กล่อง Waiting พาไปที่แท็บ Waiting/);

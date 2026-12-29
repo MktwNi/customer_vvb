@@ -83,6 +83,19 @@ describe('the bell', () => {
     // (nine are due, as it says beside its heading; the tenth comes in the week)
     expect(t.replace(/<[^>]+>/g, '')).toMatch(/ติดต่อใหม่9.*อีก 4 รายการ\|ใน 7 วันข้างหน้า 1\|ดูในแท็บ Waiting/);
   });
+  it('says on its button whether there is something to do, only something to see, or nothing: a screen reader has no more of it', () => {
+    const label = (days: string[]) => {
+      const e = engine(), s = (e.sales = emptySales());
+      days.forEach((day, i) => {
+        s.deals['w' + i] = newDeal({ id: 'w' + i, client: 'Company ' + i, year: '2569', section: 'งานแสดงสินค้า' }, 'ทดสอบ', LONG);
+        s.steps[`w${i}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: '' });
+      });
+      return renderToStaticMarkup(<AppProvider engine={e}><Bell /></AppProvider>).match(/aria-label="([^"]*)"/)![1];
+    };
+    expect(label(['2026-12-28', '2027-01-02'])).toBe('การแจ้งเตือน 1 รายการ');
+    expect(label(['2027-01-02'])).toBe('การแจ้งเตือน ไม่มีเรื่องที่ต้องทำตอนนี้ มีรายการให้ดู');
+    expect(label([])).toBe('การแจ้งเตือน ไม่มีรายการ');
+  });
 });
 
 describe('the day of หน้าแรก’s calendar', () => {
@@ -104,5 +117,17 @@ describe('the day of หน้าแรก’s calendar', () => {
       put('ahead', '2027-01-04');
     });
     expect(['due', 'idle', 'fresh', 'ahead'].map((x) => t.includes('Company ' + x))).toEqual([true, true, false, false]);
+  });
+  it('counts the many of a day as the tab does, a joint quotation by its companies', () => {
+    const t = said((s, put) => {
+      for (const id of ['a', 'b', 'c', 'payer']) put(id, '2026-12-29');
+      s.jqt = { payer: { title: 'Joint', at: LONG, by: 'ทดสอบ' } };
+      s.jqm = {};
+      ['m1', 'm2'].forEach((id, i) => {
+        s.deals[id] = newDeal({ id, client: 'Company ' + id, year: '2569', section: 'งานแสดงสินค้า' }, 'ทดสอบ', LONG);
+        s.jqm![`payer/${id}`] = { share: null, pct: null, at: String(i), by: 'ทดสอบ' };
+      });
+    });
+    expect(t).toContain('ลูกค้า 5 ราย');
   });
 });

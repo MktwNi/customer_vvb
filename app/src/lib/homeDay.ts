@@ -12,11 +12,11 @@ import type { Round, Task } from './types';
 export const TGO_DATES = [['doc', 'ส่งเอกสารภายใน'], ['fee', 'ชำระค่าธรรมเนียม'], ['ann', 'ประกาศผล']] as const;
 
 /** A finished job to be reminded of, or (`wait`) a customer Waiting, `why` what for: its company's name, its year and the
- *  day. */
-export interface KeptJob { id: string; name: string; year: string; date: string; wait?: boolean; why?: string }
+ *  day. `n`: the customers it stands for, as the tab Waiting counts them (a joint quotation's companies that wait; else 1). */
+export interface KeptJob { id: string; name: string; year: string; date: string; wait?: boolean; why?: string; n?: number }
 
 /** One line of a day under the calendar: an appointment of แผนติดต่อ, a date of a TGO round, a customer to contact again
- *  (`deal`: it opens the job), or all of them (`wait`: it opens the tab Waiting at that day). */
+ *  (`deal`: it opens the job), or all of them (`wait`: it opens the tab Waiting at the place that holds the day). */
 export interface DayItem { k: string; tm: string; t: string; sub: string; tgo: boolean; deal?: string; wait?: true }
 /** So many customers of one day are lines of their own; more are one line. */
 const EACH = 3;
@@ -24,9 +24,10 @@ const EACH = 3;
 /** A day's TGO round dates, the customers to contact again by name, then its appointments by time (no time = ทั้งวัน, last). */
 export function dayItems(d: string, tasks: Task[], R: Round[], who: (t: Task) => string, kind: (t: Task) => string, kept: KeptJob[] = []): DayItem[] {
   const tgo = R.flatMap((r) => TGO_DATES.filter(([k]) => r[k] === d).map(([k, l]) => ({ k: `tgo-${r.no}-${k}`, tm: 'TGO', t: `TGO รอบ ${r.no}`, sub: l, tgo: true })));
-  const mine = kept.filter((x) => x.date === d), tm = 'ติดต่อใหม่', waits = mine.filter((x) => x.wait).length, again = mine.length - waits;
+  const mine = kept.filter((x) => x.date === d), tm = 'ติดต่อใหม่', count = (l: KeptJob[]) => l.reduce((a, x) => a + (x.n ?? 1), 0);
+  const waits = count(mine.filter((x) => x.wait)), again = count(mine) - waits;
   const rc: DayItem[] = mine.length > EACH
-    ? [{ k: 'rc', tm, t: `ลูกค้า ${fmtN(mine.length)} ราย`, sub: waits && again ? `${ST_WORD.wait} ${fmtN(waits)} | ${AGAIN_WORD} ${fmtN(again)}` : waits ? ST_WORD.wait : AGAIN_WORD, tgo: false, wait: true }]
+    ? [{ k: 'rc', tm, t: `ลูกค้า ${fmtN(waits + again)} ราย`, sub: waits && again ? `${ST_WORD.wait} ${fmtN(waits)} | ${AGAIN_WORD} ${fmtN(again)}` : waits ? ST_WORD.wait : AGAIN_WORD, tgo: false, wait: true }]
     : mine
         .sort((a, b) => a.name.localeCompare(b.name, 'th') || a.id.localeCompare(b.id))
         .map((x) => ({ k: 'rc-' + x.id, tm, t: x.name, sub: [`งานปี ${x.year}`, x.wait ? ST_WORD.wait : AGAIN_WORD, x.why].filter(Boolean).join(' | '), tgo: false, deal: x.id }));

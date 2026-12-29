@@ -63,5 +63,9 @@ describe('a job kept for a follow-up on หน้าแรก', () => {
       ['10:00', 'บริษัท x', 'โทร', undefined, false],
     ]);
     expect(dayItems('2027-01-05', [], [], who, kind, some(9).slice(2))[0].sub).toBe('Waiting');
+    // (a joint quotation is one of the lines, and as many customers as its companies that wait, as in the tab)
+    const joint = some(4).map((x, i) => (i === 3 ? { ...x, n: 17 } : x));
+    expect(dayItems('2027-01-05', [], [], who, kind, joint)[0]).toMatchObject({ t: 'ลูกค้า 20 ราย', sub: 'Waiting 18 | เตือนต่องาน 2' });
+    expect(dayItems('2027-01-05', [], [], who, kind, joint.slice(1)).map((x) => x.t)).toEqual(['บริษัท 1 จำกัด', 'บริษัท 2 จำกัด', 'บริษัท 3 จำกัด']);
   });
 });
