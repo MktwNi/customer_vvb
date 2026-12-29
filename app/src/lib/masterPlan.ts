@@ -1,7 +1,7 @@
 import type { Tab, UIState } from '../state';
 import type { GccEngine } from './engine';
 import { VVB_URL } from '../components/Systems';
-import { ownerOf, type Project } from './consult';
+import { ownerOf, phaseState, projectView, type Project } from './consult';
 import { addDays } from './format';
 import { weekStart } from './dateRange';
 import { trainingPlans } from './evStore';
@@ -32,7 +32,8 @@ export interface PlanItem {
   /** a date that matters on its own: a deliverable, a training day, a statement issued */
   milestone?: boolean;
 }
-export interface PlanStage { name: string; short?: string; items: PlanItem[] }
+/** `now`: its job is in this stage, also while nothing of it is done as far as anyone has said */
+export interface PlanStage { name: string; short?: string; items: PlanItem[]; now?: boolean }
 export interface PlanJob { id: string; name: string; client?: string; owner?: string; status: PlanStatus; stages: PlanStage[]; link?: PlanLink }
 /** real: the team's own plans; sample: made-up jobs, each marked so; none: nothing to show (no right, not connected). */
 export type PlanFrom = 'real' | 'sample' | 'none';
@@ -66,7 +67,7 @@ export function jobView(j: PlanJob, today: string): JobView {
     return {
       no: i + 1, name: s.name, short: s.short || s.name,
       from: s.items.reduce((m, t) => (t.start < m ? t.start : m), '9999'), to: s.items.reduce((m, t) => (t.end > m ? t.end : m), '0000'),
-      pct, late: s.items.some((t) => itemState(t, today, hold) === 'late'), state: pct >= 1 ? 'done' : pct > 0 ? 'now' : 'todo',
+      pct, late: s.items.some((t) => itemState(t, today, hold) === 'late'), state: pct >= 1 ? 'done' : pct > 0 || s.now ? 'now' : 'todo',
     };
   });
   return {
@@ -119,22 +120,23 @@ export function svcCounts(s: PlanService, today: string, who = '') {
 export const CONSULT = { key: 'consult', name: 'งานที่ปรึกษา', color: '#0F766E', unit: 'โครงการ' } as const;
 export const VERIFY = { key: 'verify', name: 'งานทวนสอบ', color: '#B45309', unit: 'เคส' } as const;
 
-export function projectJob(p: Project): PlanJob {
+export function projectJob(p: Project, today: string): PlanJob {
+  const v = projectView(p, today);
   return {
     id: p.id, name: p.name, client: p.client, owner: ownerOf(p.owner).name, status: p.status,
     link: { tab: 'consult', ui: { csPage: 'list', csProj: p.id } },
-    stages: p.phases.map((ph) => ({
-      name: ph.name, short: ph.short,
+    stages: p.phases.map((ph, i) => ({
+      name: ph.name, short: ph.short, now: phaseState(p, v, v.phases[i], today) === 'now',
       items: ph.tasks.map((t) => ({ id: t.wbs, code: t.wbs, name: t.name, owner: ownerOf(t.owner).name, start: t.start, end: t.end, pr: t.pr, milestone: t.deliver })),
     })),
   };
 }
 
-export const consultPlans: PlanSource = (e) => {
+export const consultPlans: PlanSource = (e, today) => {
   const base = { ...CONSULT, link: { tab: 'consult', ui: { csPage: 'dash' } } as PlanLink, linkLabel: 'เปิดงานที่ปรึกษา' };
   if (!e.can('cs.view')) return { ...base, link: undefined, source: 'none', note: 'บัญชีนี้ยังไม่มีสิทธิ์ ดูงานที่ปรึกษา', jobs: [] };
   const recs = e.projects();
-  if (recs.length) return { ...base, source: 'real', jobs: recs.map((r) => projectJob(e.projectOf(r))) };
+  if (recs.length) return { ...base, source: 'real', jobs: recs.map((r) => projectJob(e.projectOf(r), today)) };
   // no made-up projects (owner, Dec 2569: "ถ้าไม่มีโครงการจริงๆ ไม่ต้องเอามาแสดง")
   return { ...base, source: 'none', note: 'ยังไม่มีโครงการที่ปรึกษา', jobs: [] };
 };

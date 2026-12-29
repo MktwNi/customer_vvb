@@ -120,15 +120,16 @@ export function Home() {
   // today and tomorrow across the systems: the calendar's items, then this account's consulting tasks late or due by tomorrow
   const tmr = addDays(today, 1);
   const mineCs = me && projects.length ? tasksOf(projects, me, today) : null;
-  const csItems = mineCs ? [...mineCs.late, ...mineCs.week, ...mineCs.next].filter((x) => x.t.end <= tmr) : [];
+  const csMany = !!mineCs && mineCs.late.length > 3; // (more late ones than that are one line, as the late installments are: งานของฉัน has them all)
+  const csItems = mineCs ? [...(csMany ? [] : mineCs.late), ...mineCs.week, ...mineCs.next].filter((x) => x.t.end <= tmr) : [];
   const days = [today, tmr].map((d) => ({ d, items: dayItems(d, tasks, e.R, who, kind, kept) }));
   // money due today or tomorrow, and how much is late (การเงินรวม has the rest)
   const payDue = M ? M.follow.filter((x) => x.due === today || x.due === tmr) : [];
   const payLate = M ? M.follow.filter((x) => x.status === 'late') : [];
-  const nItems = csItems.length + payDue.length + (payLate.length ? 1 : 0) + days.reduce((n, x) => n + x.items.length, 0);
+  const nItems = +csMany + csItems.length + payDue.length + (payLate.length ? 1 : 0) + days.reduce((n, x) => n + x.items.length, 0);
 
   // beside the greeting (owner, Dec 8 2569, the big tiles): today's numbers in rings, each only for the accounts that see it
-  const todayN = csItems.filter((x) => x.t.end <= today).length + payDue.filter((x) => x.due === today).length + (payLate.length ? 1 : 0) + days[0].items.length;
+  const todayN = +csMany + csItems.filter((x) => x.t.end <= today).length + payDue.filter((x) => x.due === today).length + (payLate.length ? 1 : 0) + days[0].items.length;
   const kpis: { n: number; w: string; late?: boolean }[] = [];
   if (plan) kpis.push({ n: todays.length, w: 'นัดวันนี้' });
   if (e.can('view.sales')) kpis.push({ n: toCall, w: 'ค้างติดตาม' });
@@ -166,6 +167,12 @@ export function Home() {
     {
       d: today, h: 'วันนี้',
       rows: [
+        ...(csMany ? [
+          <button key="cs-late" type="button" className="hm-it" onClick={() => go('consult', { csPage: 'mine' })}>
+            <span className="hm-it-tm cs late">เลยกำหนด</span>
+            <span className="hm-it-t"><b>งานของคุณ {fmtN(mineCs!.late.length)} งาน</b><small>ใน {fmtN(new Set(mineCs!.late.map((x) => x.p.id)).size)} โครงการ | ที่ปรึกษา</small></span>
+          </button>,
+        ] : []),
         ...csItems.filter((x) => x.t.end <= today).map(csRow),
         ...(payLate.length ? [
           <button key="pay-late" type="button" className="hm-it" onClick={() => go('money', { slYear: be })}>

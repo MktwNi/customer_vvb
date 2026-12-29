@@ -47,6 +47,8 @@
 .pj-when{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:flex-end;gap:0 16px}
 /* the work by the month: pale as planned, white as done */
 .pj-w{margin-top:26px}
+/* (the word today over the end of a line that is all the way up: clear of the words above it) */
+.pj-w.hi{margin-top:42px}
 .pj-w-p{position:relative;height:148px}
 .pj-w svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .pj-w path{fill:none;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
@@ -161,17 +163,23 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
 .pjt-b{top:50%;height:12px;margin-top:-6px;border-radius:9px}
 .pjt-b.to{background:linear-gradient(90deg,#CDE5E0,var(--pj-plan))}
 .pjt-b.is{background:var(--pj-did)}
+.late .pjt-b.to{background:linear-gradient(90deg,#FAE6DE,#F3C9B9)}
 .late .pjt-b.is{background:linear-gradient(90deg,#EDB49D,var(--mark-no))}
 .pjt-b.un{height:4px;margin-top:8px;background:var(--pj-plan)}
 /* the words beside them, whole or not at all: where there is little room the days go first */
 .pjt-w{z-index:2;font-size:var(--fs-sec);line-height:1.4;color:var(--ink-2)}
 .pjt-w>span{position:absolute;top:50%;left:calc(var(--to) + 4px);right:0;display:flex;transform:translateY(-50%)}
 .pjt-w.l>span{left:0;right:calc(100% - var(--from) + 4px);justify-content:flex-end}
-.pjt-w.on>span{left:var(--from);right:calc(100% - var(--to));justify-content:center}
 .pjt-w>span>*{max-width:calc((100% - var(--need))*9999);overflow:hidden;background:var(--row);white-space:nowrap}
 .pjt-w>span>*::before,.pjt-w>span>*::after{content:'';display:inline-block;width:4px}
 .pjt-w b{font-weight:400;color:var(--ink)}
 .late .pjt-w b{color:var(--bad)}
+/* (a bar nearly as long as the time itself: its words below it, never on it) */
+@container pj (min-width:1000.01px){
+  .pjt-r:has(>.below){min-height:50px}
+  .pjt-w.below>span{top:78%;left:var(--from)}
+  .pjt-w.below+.pjt-t>.pjt-b{top:28%}
+}
 .pjt-ed{scroll-margin:calc(var(--sticky-top) + 10px) 0 10px}
 .pjt-ed .cs-ted{margin:0 -12px;padding:6px 12px 12px;border-radius:0 0 14px 14px;background:#EFF7F5}
 
