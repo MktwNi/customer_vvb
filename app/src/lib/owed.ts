@@ -7,22 +7,31 @@
 import type { SelOpt } from '../components/Select';
 import { fmtN } from './format';
 import { ymTh } from './payCheck';
-import { beOf, filterDeals, fmtMoney, holdPart, jointCashLines, moneyHolds, planOf, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
+import { ST_ASKED } from './custStatus';
+import { beOf, custStatus, filterDeals, fmtMoney, holdPart, jointCashLines, moneyHolds, planOf, withActIndex, type CashLine, type Deal, type MoneyHold, type SalesFilter, type SalesState } from './sales';
 
-export interface OwedRow {
+/** A job with money to come. */
+export interface DueRow {
   /** the job (a joint quotation: its header, the payer's) */
   deal: Deal;
   joint?: CashLine['joint'];
-  /** to be paid in all: the plan's installments, without a plan the Forecast; received of it; still to come (`lines` added
-   *  up); all the job still owes, more than that when it owes in another year or month too (inYear, dueIn) */
-  total: number; got: number; owed: number; owedAll: number;
+  /** its `lines` added up */
+  owed: number;
+  /** each amount still to come: the first due first (so the longest late), those without a date last */
+  lines: CashLine[];
+}
+/** One of a job whose customer has not answered yet: `rel` days after the answer when that is all its plan says of the day. */
+export type AskedLine = CashLine & { rel: number | null };
+export interface AskedRow extends DueRow { lines: AskedLine[] }
+export interface OwedRow extends DueRow {
+  /** to be paid in all: the plan's installments, without a plan the Forecast; received of it; all the job still owes, more than
+   *  `owed` when it owes in another year or month too (inYear, dueIn) */
+  total: number; got: number; owedAll: number;
   /** total − got − owedAll: more than 0 an installment was counted complete with less ("ถือว่ารับครบ"), less than 0 more came in
    *  than was planned */
   off: number;
   /** the Forecast when the plan adds up to something else, else null */
   forecast: number | null;
-  /** each amount still to come: the first due first (so the longest late), those without a date last */
-  lines: CashLine[];
   /** every amount of the job, of any year, what came in too: its installments in their order, of one part paid what came in
    *  before what is left; without a plan as it came in, then the rest */
   all: CashLine[];
@@ -35,7 +44,7 @@ const byDate = (a: string, b: string) => (!a ? 1 : 0) - (!b ? 1 : 0) || a.locale
 /** As the plan has them (OwedRow.all). */
 const byPlan = (a: CashLine, b: CashLine) => a.n - b.n || (a.kind === 'got' ? 0 : 1) - (b.kind === 'got' ? 0 : 1) || byDate(a.date, b.date);
 /** The first due first (the longest late), jobs with no due date last, the most money first. */
-const bySoonest = (a: OwedRow, b: OwedRow) => byDate(a.lines[0].date, b.lines[0].date) || b.owed - a.owed || a.deal.client.localeCompare(b.deal.client, 'th');
+const bySoonest = (a: DueRow, b: DueRow) => byDate(a.lines[0].date, b.lines[0].date) || b.owed - a.owed || a.deal.client.localeCompare(b.deal.client, 'th');
 
 /** The jobs a page's filter lets through, of every year: what a job owes may be due in any year, whichever the job is of.
  *  (The filter's own year and its money lens are left aside, as payCheck pageKeep does.) */
@@ -77,6 +86,23 @@ function whole(s: SalesState, h: MoneyHold, today: string): { off: number; forec
   return { off: sat(plan.total - plan.got - plan.left), forecast: fc != null && Math.abs(fc - plan.total) >= 0.005 ? fc : null };
 }
 
+/** Beside who owes, and no part of it: the jobs whose customer has not answered yet that already have a plan of payments, with
+ *  what of it has not come in (owner, 29 Dec 2569, asked if that is ค้างรับ: yes to "ไม่นับ แต่แสดงเป็นอีกยอดแยกกัน"). One row per job;
+ *  `deals` and `attr` as owedRows has them. */
+export function askedRows(s: SalesState, deals: Deal[], today: string, attr = false): AskedRow[] {
+  return withActIndex(s, () =>
+    moneyHolds(s, deals, attr).flatMap((h) => {
+      const d = h.d, plan = planOf(s, d, today); // (first, for most customers have none, and their status takes longer to tell)
+      if (!plan || !ST_ASKED.includes(custStatus(s, d, today))) return [];
+      // (an installment of a job not won yet is a draft, with nothing left on it: all of it is still to come)
+      const lines = plan.lines.map((l): AskedLine => ({
+        id: `${d.id}/${l.stage}/asked`, deal: d, dealYear: d.year, stage: l.stage, code: l.code, n: l.n, of: plan.n, amt: holdPart(s, h, l.status === 'draft' ? l.amt : l.left),
+        kind: 'owed', date: l.due, due: l.due, rcv: '', status: 'wait', lateDays: 0, src: 'plan', doc: null, rel: l.due ? null : l.line.rel,
+      })).filter((l) => l.amt > 0).sort((a, b) => byDate(a.date, b.date) || a.n - b.n);
+      return lines.length ? [{ deal: d, owed: sum(lines), lines }] : [];
+    }).sort(bySoonest));
+}
+
 /** The rows added up: `late` past its due date, `undated` with none, `closed` on jobs that are closed. */
 export interface OwedSum { jobs: number; total: number; got: number; owed: number; owedAll: number; late: number; undated: number; closed: number }
 export function owedSum(rows: OwedRow[]): OwedSum {
@@ -91,7 +117,7 @@ export function owedSum(rows: OwedRow[]): OwedSum {
 // ------------------------------------------------------------------ one year of it, one month of it, one kind of it
 
 /** Each job with the amounts `keep` holds alone, `owed` their sum; a job with none of them has no row. */
-const only = (rows: OwedRow[], keep: (l: CashLine) => boolean): OwedRow[] =>
+const only = <R extends DueRow>(rows: R[], keep: (l: CashLine) => boolean): R[] =>
   rows.map((r) => ({ ...r, lines: r.lines.filter(keep) })).filter((r) => r.lines.length).map((r) => ({ ...r, owed: sum(r.lines) })).sort(bySoonest);
 
 /** The year an amount still to come is in: the one it is due in; without a due date the one of its job, as the cards count
@@ -99,12 +125,15 @@ const only = (rows: OwedRow[], keep: (l: CashLine) => boolean): OwedRow[] =>
 const yearOf = (l: CashLine) => beOf(l.date) || l.dealYear;
 
 /** The rows with what is in one year alone, the year picked over the page (owner, 29 Dec 2569: "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570"). */
-export const inYear = (rows: OwedRow[], be: string) => only(rows, (l) => yearOf(l) === be);
+export const inYear = <R extends DueRow>(rows: R[], be: string) => only(rows, (l) => yearOf(l) === be);
+
+/** The years the rows have an amount in, the first first. */
+export const yearsIn = (rows: DueRow[]): string[] => [...new Set(rows.flatMap((r) => r.lines.map(yearOf)))].sort();
 
 /** What the rows of that year leave out, so that none of it is lost from sight: each other year with money still to come, the
  *  first first, its rows added up. */
 export const otherYears = (rows: OwedRow[], be: string): (OwedSum & { year: string })[] =>
-  [...new Set(rows.flatMap((r) => r.lines.map(yearOf)))].filter((y) => y !== be).sort().map((year) => ({ year, ...owedSum(inYear(rows, year)) }));
+  yearsIn(rows).filter((y) => y !== be).map((year) => ({ year, ...owedSum(inYear(rows, year)) }));
 
 /** The month an amount still to come is due in ("2027-02"), '' without a due date. */
 const dueYm = (l: CashLine) => l.date.slice(0, 7);

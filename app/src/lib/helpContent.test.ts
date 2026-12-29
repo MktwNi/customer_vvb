@@ -98,9 +98,23 @@ describe('help search', () => {
   });
   it('claims nothing of VAT for the money in: the sums are as typed, most after tax withheld (owner, 29 Dec 2569)', () => {
     const say = (id: string) => ((t) => [...t.steps, ...(t.tips || [])].join(' '))(HELP_TOPICS.find((t) => t.id === id)!);
-    expect(say('sales-cashflow')).not.toMatch(/VAT/);
+    for (const id of ['sales-cashflow', 'sales-commission']) expect(say(id), id).not.toMatch(/VAT/);
     // the bills are with it
     for (const id of ['exp-cashflow', 'sales-expense-left']) for (const m of say(id).matchAll(/([^ ]*) ?\(?(?:ยอดตามเอกสาร )?\(?รวม VAT/g)) expect(m[1], id).toMatch(/บิล/);
+  });
+  it('says of the jobs without an answer that already have installments: a sum of its own, not in ค้างรับ until the answer is YES', () => {
+    // "ไม่นับ แต่แสดงเป็นอีกยอดแยกกัน": yes (owner, 29 Dec 2569)
+    const t = HELP_TOPICS.find((x) => x.id === 'sales-cashflow')!, step = t.steps.find((x) => x.startsWith('“งานที่ยังรอผล”'))!;
+    expect(step).toMatch(/ตั้งงวดเงินไว้แล้ว/);
+    expect(step).toMatch(/ไม่นับในค้างรับ/);
+    expect(step).toMatch(/เมื่อผลเป็น YES .*ค้างรับ/);
+    expect(step).toMatch(/Waiting/);
+    // where a job is looked for that is not in the list of who owes, and in the news
+    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toMatch(/“งานที่ยังรอผล”/);
+    expect(WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === 'ค้างรับรายลูกค้า')!.text).toMatch(/งานที่ยังรอผล.*ไม่นับในค้างรับ/);
+    for (const q of ['งานที่ยังรอผล', 'ยังไม่ได้งานแต่ตั้งงวดแล้ว']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
+    // (the word alone is still how the answer is written down)
+    expect(ids(searchHelp('รอผล').topics)[0]).toBe('sales-result');
   });
   it('tells money that has come in from money that is only planned, in the words of the page', () => {
     // "มันไม่ควรเป็นเงินเข้ามั้ยอ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ" (owner, 29 Dec 2569)

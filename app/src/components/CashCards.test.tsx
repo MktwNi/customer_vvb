@@ -37,13 +37,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-interface Job { p?: Partial<Deal>; pays?: Record<string, Partial<PayLine>>; exps?: Partial<JobExp>[] }
+interface Job { p?: Partial<Deal>; /** the customer's answer: YES, '' none yet */ res?: string; pays?: Record<string, Partial<PayLine>>; exps?: Partial<JobExp>[] }
 function tracker(jobs: Record<string, Job>): SalesState {
   const s = emptySales();
   s.pays = {};
   Object.entries(jobs).forEach(([id, j], i) => {
     s.deals[id] = newDeal({ id, client: `Company ${id.toUpperCase()}`, year: '2569', section: 'Partner', resp: 'ทดสอบ', order: i, ...j.p }, 'ทดสอบ', AT);
-    s.steps[`${id}/CLOSED DEAL`] = { d: '2026-11-03', n: 'YES' };
+    if (j.res !== '') s.steps[`${id}/CLOSED DEAL`] = { d: '2026-11-03', n: j.res ?? 'YES' };
     for (const [k, l] of Object.entries(j.pays || {})) s.pays![`${id}/${k}`] = { amt: 0, pct: null, due: '', rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: AT, by: 'ทดสอบ', ...l };
     (j.exps || []).forEach((x, k) => ((s.exp ??= {})[`${id}/e${k}`] = { c: 'ค่าเดินทาง', amt: 0, d: '2026-12-10', paid: '2026-12-11', at: AT, by: 'ทดสอบ', ...x }));
   });
@@ -272,5 +272,42 @@ describe('คงเหลือสุทธิ', () => {
   it('more out than in, and nothing in yet: no share of it', () => {
     expect(words(net(page(tracker({ a: { ...A, exps: [{ amt: 80000 }] } }))))).toBe('คงเหลือสุทธิ -30,000 บาท เงินออก จ่ายแล้ว 80,000 | ค้างจ่าย 0 จ่ายมากกว่าเงินที่รับ');
     expect(words(net(page(tracker({ a: A }), { slYear: '2570' })))).toBe('คงเหลือสุทธิ 0 บาท เงินออก จ่ายแล้ว 0 | ค้างจ่าย 0 ยังไม่มีเงินเข้าในปีนี้');
+  });
+});
+
+describe('jobs still without an answer that already have installments (owner, 29 Dec 2569: yes to "ไม่นับ แต่แสดงเป็นอีกยอดแยกกัน")', () => {
+  const ask = (h: string) => /<details class="asm[\s\S]*?<\/details>/.exec(h)?.[0] || '';
+  const C: Job = { res: '', p: { client: 'บริษัท ทดสอบ จำกัด' }, pays: { PAY1: { amt: 40000, due: '2027-01-31' }, PAY2: { amt: 60000.5, due: '2027-03-31' } } };
+  const D: Job = { res: '', pays: { PAY: { amt: 5000, due: '2027-02-15' } } };
+  const N: Job = { res: '', pays: { PAY: { amt: 7000 } } }, R: Job = { res: '', pays: { PAY1: { amt: 100, rel: 0 }, PAY2: { amt: 200, rel: 30 } } };
+  it('are a sum of their own, said not to be in ค้างรับ, and open to whose it is and when', () => {
+    const c = ask(page(tracker({ a: A, c: C, d: D, n: N }), { slYear: '2570' }));
+    expect(words(c)).toBe('งานที่ยังรอผล 2 งาน ตั้งงวดเงินไว้แล้ว | ไม่นับในค้างรับ | ปี 2569 อีก 7,000 105,001 บาท ทดสอบ 2 งวด | งวดแรก 31 ม.ค. 2570 100,000.5 Company D กำหนดรับ 15 ก.พ. 2570 5,000');
+    // (in more years than one other: their sum)
+    expect(words(ask(page(tracker({ c: C, d: D, n: N, m: { res: '', pays: { PAY: { amt: 1000, due: '2028-05-01' } } } }), { slYear: '2570' })))).toContain('ไม่นับในค้างรับ | ปีอื่นอีก 8,000 105,001 บาท');
+    // it is closed until it is asked for; many of them scroll in the card (owner, 29 Dec: "ใช้เป็นแบบ scoll bar แทนได้มั้ย")
+    expect(c).toMatch(/^<details class="asm">/);
+    expect(c).toMatch(/<div class="scr asm-l"><div class="scr-x"><div role="list" aria-label="งานที่ยังรอผล">(<div role="listitem">.*?<\/div>){2}/);
+  });
+  it('without a day they are in the year of their job; a day counted from the answer is said so', () => {
+    expect(words(ask(page(tracker({ n: N }))))).toBe('งานที่ยังรอผล 1 งาน ตั้งงวดเงินไว้แล้ว | ไม่นับในค้างรับ 7,000 บาท Company N ยังไม่กำหนดวันรับ 7,000');
+    expect(words(ask(page(tracker({ r: R }))))).toContain('Company R 2 งวด | งวดแรกเมื่อได้งาน 300');
+    expect(words(ask(page(tracker({ r: { ...R, pays: { PAY: { amt: 200, rel: 30 } } } }))))).toContain('Company R 30 วันหลังได้งาน 200');
+  });
+  it('change no other sum of the page', () => {
+    for (const y of ['2569', '2570']) {
+      const all = page(tracker({ a: A, b: B, c: C, d: D, n: N }), { slYear: y }), without = page(tracker({ a: A, b: B }), { slYear: y });
+      expect(ask(all), y).not.toBe('');
+      expect(words(all.replace(ask(all), '')), y).toBe(words(without));
+    }
+  });
+  it('none in the year: nothing is there, and none in all neither', () => {
+    expect(ask(page(tracker({ a: A, c: C }), { slYear: '2569' }))).toBe('');
+    expect(ask(page(tracker({ a: A, b: B })))).toBe('');
+  });
+  it('a line opens its job for those who may see jobs', () => {
+    const lines = (caps: CapId[]) => buttons(ask(page(tracker({ d: D }), { slYear: '2570' }, caps)));
+    expect(lines(VIEW)).toEqual(['Company D กำหนดรับ 15 ก.พ. 2570 5,000']);
+    expect(lines(VIEW.filter((k) => k !== 'view.sales'))).toEqual([]);
   });
 });
