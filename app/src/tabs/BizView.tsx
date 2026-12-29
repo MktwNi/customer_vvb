@@ -131,7 +131,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
             // on the money's own dates the footer adds the money of the draft range
             money={cash ? (draft) => {
               const p = draft.basis === 'paid' ? 'got' : draft.basis === 'due' ? (F.pay === 'late' ? 'late' : 'owed') : null;
-              return p && `${p === 'got' ? 'รับในช่วงนี้' : p === 'late' ? 'เลยกำหนดในช่วงนี้' : 'ค้างรับในช่วงนี้'} ${fmtMoney(payIn(cash.lines, p, resolveDate(draft, year, today)).amt) || '0'} บาท`;
+              return p && `${p === 'got' ? 'รับในช่วงนี้' : p === 'late' ? 'เลยกำหนดในช่วงนี้' : 'แผนรับเงินในช่วงนี้'} ${fmtMoney(payIn(cash.lines, p, resolveDate(draft, year, today)).amt) || '0'} บาท`;
             } : undefined}
           />
         </>
@@ -171,7 +171,7 @@ export function BizView({ pageSwitch }: { pageSwitch?: ReactNode }) {
         o={o} today={today} covers={o.filtered ? `งานใน Sales Tracker ตามตัวกรอง ${when}` : `ทุกบริการ ${when}`}
         canMoney={money} hidden={[!canCs && 'งานที่ปรึกษา', !canEv && 'คอร์สอบรม'].filter((x): x is string => !!x)}
         worked={worked} next={next} proved={cash && cash.proved} paid={paid} pageSwitch={pageSwitch} filters={filters} contacts={contacts}
-        owed={cash && { amt: cash.Y.totals.late + cash.Y.totals.wait, late: cash.Y.totals.late }}
+        owed={cash && undated && { amt: cash.Y.totals.late + cash.Y.totals.wait + undated.amt, late: cash.Y.totals.late }}
         face={(id) => {
           const d = S.deals[id], c = d?.gid != null ? e.company(d.gid) : undefined;
           return { web: c?.web, set: c?.set, ckey: d && dealKey(e, d) };
