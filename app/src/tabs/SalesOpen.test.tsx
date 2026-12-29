@@ -306,6 +306,14 @@ describe('an opened job on the table', () => {
       expect(buttons(pane({ rcv: '2026-12-01', got: 10000 }))).toEqual(expect.arrayContaining(['รับเงินเพิ่ม', 'แนบใบเสร็จ']));
       expect(buttons(pane({ rcv: '2026-12-01', got: 10000 }))).not.toContain('รับเงินแล้ว');
     });
+    it('starts from the day the money came in, also where the step has none (recorded by an account that may not edit the job)', () => {
+      const day = (h: string) => /aria-label="วันที่ PAY1 ([^"]*?) — /.exec(h)?.[1].replace(/\u00a0/g, ' ');
+      const paid = (steps: Steps): Job => ({ steps: { ...WON, ...steps }, pays: { PAY1: { due: '2026-12-10' }, PAY2: {} }, docs: [{ kind: 'receipt', name: 'ใบเสร็จ.pdf', docNo: 'RC-1', docDate: '2026-12-05', amount: 10000, detected: 10000, target: 'actual', stage: 'PAY1' }] });
+      const ui: Partial<UIState> = { slEdit: { id: 'a', stage: 'PAY1' } };
+      expect(day(one(paid({}), undefined, undefined, ui))).toBe('5 ธ.ค. 2569');
+      expect(day(one(paid({ PAY1: ['2026-12-03', 'เงินเข้าแล้ว'] }), undefined, undefined, ui))).toBe('3 ธ.ค. 2569');
+      expect(day(one({ steps: WON, pays: { PAY1: { due: '2026-12-10' }, PAY2: {} } }, undefined, undefined, ui))).toBe('28 ธ.ค. 2569'); // nothing yet: today
+    });
     it('names an older record by where it is stored', () => {
       const h = one({ steps: { CALL2: ['2026-12-10', 'เดิม'] } }, undefined, undefined, { slEdit: { id: 'a', stage: 'CALL2' } });
       expect(words(h.split('class="oj-pane')[1])).toContain('CONTACT บันทึกเดิม CALL2');

@@ -16,7 +16,7 @@ import { docFormNote, panelEntry, type AttachEntry } from '../lib/attachPlan';
 import { DocThumb } from './DocThumb';
 import { QtCard } from './QtCard';
 import { isQtVersion, qtView } from '../lib/quotes';
-import { followStep, stepMoved, stepTyped, type StepEd, type StepFields } from '../lib/stepEditor';
+import { followStep, startDay, stepAt, stepMoved, stepTyped, type StepEd, type StepFields } from '../lib/stepEditor';
 import { ActForm, ActList, StepEntries, actCode } from './DealActs';
 import { DateChip } from './DateChip';
 import { Icon } from './icons';
@@ -581,7 +581,7 @@ const thShort = (th: string) => th.replace(/\s*\(YES \/ NO\)$/, '');
  *  each with its date, note, documents and the contacts filed there (an older stage's record too, "บันทึกเดิม
  *  CALL2", edited in place); the next one (or the one chosen with "แก้ไข") as a card to record it; empty steps
  *  further on folded into one line; the closing step at the end. */
-function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
+export function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
   const { engine: e, ui, set } = useApp();
   const acts = useSalesActs();
   const S = e.sales, today = todayISO();
@@ -844,19 +844,20 @@ function StepEdit({ d, p, v, won, doc, qt, attach, onHold, onDone }: { d: Deal; 
   // "บันทึก CONTACT", "บันทึก PAY", "บันทึก CALL2" (an older stage's record)
   const code = own ? v.code : p;
   // what the fields show for a stage: its note (a YES / NO is the result's buttons), its date (else today; a
-  // date booked ahead, a call planned: today, as the day it happened)
-  const fields: StepFields = (s) => ({ note: p === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : shown(s.n), date: line || !s.d || s.d > today ? today : s.d });
+  // date booked ahead, a call planned: today, as the day it happened). An installment nothing came in at: today;
+  // where money did, the day it came in, which a note typed here must not move
+  const fields: StepFields = (s) => ({ note: p === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : shown(s.n), date: line && !s.day ? today : startDay(s, today) });
   // the stage as the card opened it (a change by someone else meanwhile is asked about on saving; one
   // while nothing was typed, such as the QUOTATION note a revision rewrites, is followed: lib/stepEditor)
   const [ed, setEd] = useState<StepEd>(() => {
-    const s = stepOf(S, d.id, p);
+    const s = stepAt(S, d.id, p, today);
     return { init: s, ...fields(s) };
   });
   const { init, note, date } = ed;
   const planned = !line && init.d > today;
   const setNote = (x: string) => setEd((y) => ({ ...y, note: x }));
   const setDate = (x: string) => setEd((y) => ({ ...y, date: x }));
-  const follow = (mine = false) => setEd((x) => followStep(x, stepOf(e.sales, d.id, p), fields, mine));
+  const follow = (mine = false) => setEd((x) => followStep(x, stepAt(e.sales, d.id, p, today), fields, mine));
   const live = stepOf(S, d.id, p);
   useEffect(() => follow(), [live.d, live.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const [over, setOver] = useState(false);

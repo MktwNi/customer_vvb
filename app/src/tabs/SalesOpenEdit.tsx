@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, 
 import { dmTh, isoTh, todayISO } from '../lib/format';
 import { ACT_TH, DEAL_STAGE, NOTE_MAX, QUOTE_STAGE, closeReady, dealMoney, dealResult, docsOf, fmtMoney, jointRole, stepOf, type Deal, type StageState, type StepKind, type StepView } from '../lib/sales';
 import { jobName } from '../lib/salesUi';
-import { followStep, stepMoved, type StepEd, type StepFields } from '../lib/stepEditor';
+import { followStep, startDay, stepAt, stepMoved, type StepEd, type StepFields } from '../lib/stepEditor';
 import { qtView } from '../lib/quotes';
 import { recvWord } from '../lib/planPays';
 import { savedOf, shown } from '../lib/sep';
@@ -49,16 +49,16 @@ function useStepEditor(d: Deal, stage: string, code = stage) {
   const { e, today } = tk;
   const key = d.id + '/' + stage;
   // what the fields show for a stage: its note (a YES / NO is the result's buttons, not a note), its date (else today)
-  const fields: StepFields = (s) => ({ note: stage === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : shown(s.n), date: s.d && s.d <= today ? s.d : today });
+  const fields: StepFields = (s) => ({ note: stage === DEAL_STAGE && /^(yes|no)$/i.test(s.n.trim()) ? '' : shown(s.n), date: startDay(s, today) });
   const [ed, setEd] = useState<StepEd>(() => {
-    const init = stepOf(e.sales, d.id, stage), f = fields(init);
+    const init = stepAt(e.sales, d.id, stage, today), f = fields(init);
     return { init, note: drafts.get(key) ?? f.note, date: f.date };
   });
   const { init, note, date } = ed;
   const setNote = (n: string) => setEd((x) => ({ ...x, note: n }));
   const setDate = (v: string) => setEd((x) => ({ ...x, date: v }));
   // `own`: moved by this editor's own quotation action (what was typed stays, and saving does not ask)
-  const follow = (own = false) => setEd((x) => followStep(x, stepOf(e.sales, d.id, stage), fields, own));
+  const follow = (own = false) => setEd((x) => followStep(x, stepAt(e.sales, d.id, stage, today), fields, own));
   const live = stepOf(e.sales, d.id, stage);
   useEffect(() => follow(), [live.d, live.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const changed = () => {

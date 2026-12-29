@@ -1455,6 +1455,16 @@ export function attachStage(s: SalesState, d: Deal, info: Pick<AttachInfo, 'kind
 /** The payments at an installment (or at a step of a job without a plan), each on its day. */
 export const paysAt = (s: SalesState, id: string, stage: string, today: string): Receipt[] =>
   receiptsOf((s.pays || {})[`${id}/${stage}`] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today);
+/**
+ * The day the editor of a PAY step starts from where money came in: the step's own, else a payment's that leaves all of them
+ * on their days once it is the step's (receipts docDay), so a note typed there moves no money. '' with nothing received.
+ */
+export function stepDay(s: SalesState, id: string, stage: string, today: string): string {
+  const all = paysAt(s, id, stage, today), st = stepOf(s, id, stage);
+  if (!all.length || (st.d && st.d <= today)) return all.length ? st.d : '';
+  const stay = (d: string) => paysAt({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: { ...st, d } } }, id, stage, today).every((x) => all.some((z) => z.id === x.id && z.d === x.d));
+  return (all.find((x) => stay(x.d)) || all[0]).d;
+}
 /** `s` with the day of one payment put right (engine setPaidDay); as it is when the payment is gone. */
 export function withDay(s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState {
   const k = `${id}/${stage}`, n = dayPut((s.pays || {})[k] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, of, d, { at: '', by: '' });

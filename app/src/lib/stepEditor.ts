@@ -6,12 +6,18 @@
  * teammate's sync. Pure (no DOM), so the editors' behaviour is unit-tested (stepEditor.test.ts and, with
  * the engine, quotes.engine.test.ts).
  */
-import type { DealStep } from './sales';
+import { stepDay, stepOf, type DealStep, type SalesState } from './sales';
+
+/** A stage as an editor opens it. `day`: at a PAY step where money came in, the day its date starts from (sales.ts stepDay). */
+export type StepAt = DealStep & { day?: string };
+export const stepAt = (s: SalesState, id: string, stage: string, today: string): StepAt => ({ ...stepOf(s, id, stage), day: stepDay(s, id, stage, today) });
+/** The day an editor's date starts from: that of the money that came in, else the stage's own once it has come, else today. */
+export const startDay = (s: StepAt, today: string) => s.day || (s.d && s.d <= today ? s.d : today);
 
 /** What an open editor holds: the stage as it opened (or as it last followed it), and the fields. */
-export interface StepEd { init: DealStep; note: string; date: string }
+export interface StepEd { init: StepAt; note: string; date: string }
 /** What the fields show for a stage when nothing was typed (each editor has its own date rule). */
-export type StepFields = (s: DealStep) => { note: string; date: string };
+export type StepFields = (s: StepAt) => { note: string; date: string };
 
 /** Saving asks first ("มีคนแก้ขั้นนี้ระหว่างที่เปิดอยู่") when the stage is no longer the one the editor holds. */
 export const stepMoved = (init: DealStep, live: DealStep) => init.d !== live.d || init.n !== live.n;
@@ -38,7 +44,7 @@ export function stepFollow(init: DealStep, live: DealStep, typed: boolean, own =
 
 /** The editor after the stage moved to `live` (see stepFollow); the same object when nothing changes,
  *  so a React state update with it is a no-op. */
-export function followStep(ed: StepEd, live: DealStep, fields: StepFields, own = false): StepEd {
+export function followStep(ed: StepEd, live: StepAt, fields: StepFields, own = false): StepEd {
   const r = stepFollow(ed.init, live, stepTyped(ed, fields), own);
   return r === 'follow' ? { init: live, ...fields(live) } : r === 'rebase' ? { ...ed, init: live } : ed;
 }

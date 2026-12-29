@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { dayPut, editParts, handParts, handsNow, partsEdit, withHands } from './receipts';
 import {
-  basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, paidDocs, paidNote, planOf, receivedIn, receivedOf, stepOf, toPay,
+  basisDates, cashKpis, cashLines, cashYear, dealMoney, emptySales, jointCashLines, newDeal, paidDocs, paidNote, paysAt, planOf, receivedIn, receivedOf, stepDay, stepOf, toPay,
   type DealDoc, type HandPart, type PayLine, type SalesState,
 } from './sales';
 
@@ -395,5 +395,30 @@ describe('two people at the same installment (partsEdit, editParts)', () => {
     expect(both([H, P2], [H], [H, { ...P2, amt: 1 }, P3])).toEqual([H, P3]);
     expect(both([H, P2], [H, { ...P2, amt: 59000 }], [H])).toEqual([H, { ...P2, amt: 59000 }]);
     expect(both([H, P2], [H, P2], [H])).toEqual([H]);
+  });
+});
+
+describe('stepDay: the day the editor of a PAY step starts from, so that a note typed there moves no money', () => {
+  /** the payments once that day and a note are saved at the step */
+  const noted = (s: SalesState) => paysAt({ ...s, steps: { ...s.steps, 'x/PAY1': { d: stepDay(s, 'x', 'PAY1', TODAY), n: 'ลูกค้าจะโอนส่วนที่เหลือสิ้นเดือน' } } }, 'x', 'PAY1', TODAY).map((r) => [r.d, r.amt]);
+  it('nothing received: none (the editor says today)', () => {
+    expect(stepDay(mk({ steps: { PAY1: ['2026-10-01', 'โทรตาม'] }, pays: { PAY1: { amt: 100 } } }), 'x', 'PAY1', TODAY)).toBe('');
+    expect(stepDay(mk({}), 'x', 'QUOTATION', TODAY)).toBe('');
+  });
+  it('money received: the step’s own day', () => {
+    const s = mk({ steps: { PAY1: ['2026-09-12', 'ใบเสร็จ 40,000 บาท'] }, docs: [{ id: 'a', amount: 40000, docDate: '2026-09-10', auto: { stage: 'PAY1', n: 'ใบเสร็จ 40,000 บาท', d: '2026-09-12' } }], pays: { PAY1: { amt: 100000 } } });
+    expect(stepDay(s, 'x', 'PAY1', TODAY)).toBe('2026-09-12');
+    expect(noted(s)).toEqual([['2026-09-12', 40000]]);
+  });
+  it('a step without a day (the account that recorded the money may not edit the job), or with one still to come: the day of a payment', () => {
+    const one = mk({ docs: [{ id: 'a', amount: 40000, docDate: '2026-09-10' }], pays: { PAY1: { amt: 100000 } } });
+    expect(noted(one)).toEqual([['2026-09-10', 40000]]);
+    // the first attached is not the first received: the step's day would be that one's
+    const two = mk({ docs: [{ id: 'a', amount: 60000, docDate: '2026-10-09' }, { id: 'b', amount: 30000, docDate: '2026-09-10' }], pays: { PAY1: { amt: 100000 } } });
+    expect(noted(two)).toEqual([['2026-09-10', 30000], ['2026-10-09', 60000]]);
+    const mixed = mk({ docs: [{ id: 'a', amount: 60000, docDate: '2026-10-09' }], pays: { PAY1: { amt: 100000, rcv: '2026-09-30', got: 30000, add: true } } });
+    expect(noted(mixed)).toEqual([['2026-09-30', 30000], ['2026-10-09', 60000]]);
+    const booked = mk({ steps: { PAY1: ['2026-11-30', 'นัดรับเช็ค'] }, docs: [{ id: 'a', amount: 40000, docDate: '2026-09-10' }], pays: { PAY1: { amt: 100000 } } });
+    expect(noted(booked)).toEqual([['2026-09-10', 40000]]);
   });
 });

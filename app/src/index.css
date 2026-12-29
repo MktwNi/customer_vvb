@@ -1843,7 +1843,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-pays .p-day{white-space:nowrap}
 .sl-pays .p-acts{display:flex;gap:10px}
 .sl-pays .lnk{font-size:var(--fs-sec)}
-.sl-pays .mc-nbox{grid-column:2/-1}
 .sl-pays .sl-rf{margin:6px 0}
 @container plan (max-width:560px){
   .sl-pr{grid-template-columns:minmax(0,1fr) auto;row-gap:4px}
@@ -1857,7 +1856,6 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
   .sl-pays>li{grid-template-columns:minmax(0,1fr) auto;row-gap:2px}
   .sl-pays .p-day{grid-area:1/1}
   .sl-pays .p-amt{grid-area:1/2}
-  .sl-pays .mc-nbox{grid-column:1/-1}
 }
 .sl-rf{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;background:var(--tint);border:1px solid var(--tint-line);border-radius:var(--r-inner);padding:14px 16px;margin-top:6px}
 .sl-rf-h{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
