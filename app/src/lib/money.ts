@@ -1,6 +1,7 @@
 import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
 import { fmtN } from './format';
 import { viewCashLines } from './joint';
+import { askedRows, yearsIn } from './owed';
 import { expLines, expYear } from './expenseMoney';
 import type { ProjRec } from './consult';
 import { isVvb } from './svcType';
@@ -160,11 +161,12 @@ export function moneyYears(s: SalesState, now: string): string[] {
  * The years Cashflow offers, the newest first: beside the years with a job, every year money is received or due in
  * (`exp`: or paid out in, for those who see expenses), as the Sales Tracker's picker does (yearOptions). An installment
  * due next year is money of next year before that year has a job of its own (owner, 29 Dec 2569: "ทำไมไม่มี Data ของปี
- * 2570"). And the one on show (a link leads to any year).
+ * 2570"); and one that only a job without an answer yet has an installment due in, for its sum is on that year's page
+ * (components/AskedMoney.tsx). And the one on show (a link leads to any year).
  */
 export function cashflowYears(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean } = {}): string[] {
   const money = [...cashYears(cashLines(s, Object.values(s.deals), today)), ...(o.exp ? expLines(s).map((l) => beOf(l.date)).filter(Boolean) : [])];
-  return [...new Set([...moneyYears(s, now), ...money, ...(o.shown ? [o.shown] : [])])].sort().reverse();
+  return [...new Set([...moneyYears(s, now), ...money, ...yearsIn(askedRows(s, Object.values(s.deals), today)), ...(o.shown ? [o.shown] : [])])].filter(Boolean).sort().reverse();
 }
 /** The list of them behind one button of the page's head: in a row they would only grow (owner, 29 Dec 2569: "ถ้ามี 10
  *  ปีข้างหน้ามันจะยาวมากๆ"). Each says what has come in in it through the page's `filter`, and under its name what is only a

@@ -24,6 +24,8 @@ export type CustSt = 'new' | 'talk' | 'quoted' | 'won' | 'wait' | 'lost';
 export const CUST_STS: readonly CustSt[] = ['new', 'talk', 'quoted', 'won', 'wait', 'lost'];
 /** Beside Forecast รวม, not in it. */
 export const ST_APART: readonly CustSt[] = ['wait', 'lost'];
+/** Talks go on: no answer yet, and nobody has put it off. */
+export const ST_ASKED: readonly CustSt[] = ['new', 'talk', 'quoted'];
 /** What a person can pick (ยังไม่เริ่ม is only ever read: nothing is recorded yet). */
 export const ST_PICKS: readonly CustSt[] = ['talk', 'quoted', 'won', 'wait', 'lost'];
 
