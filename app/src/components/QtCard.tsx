@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import { downloadBlob, isoTh, todayISO } from '../lib/format';
 import { KIND_TH, dealMoney, docMismatch, fmtMoney, mismatchText, parseAmount, stepCode, targetWrong, type Deal, type DealDoc, type DocKind } from '../lib/sales';
 import { fcFig } from '../lib/salesUi';
-import { qtDelText, qtFacts, qtFcElse, qtGoes, qtInActual, qtRoText, qtVerLabel, qtVerShort, qtVerText, qtView, swapCheck, type QtVersion, type QtView } from '../lib/quotes';
+import { qtDelText, qtEdits, qtFacts, qtFcElse, qtGoes, qtInActual, qtRoText, qtVerLabel, qtVerShort, qtVerText, qtView, swapCheck, type QtVersion, type QtView } from '../lib/quotes';
 import type { DocFacts } from '../lib/docExtract';
 import type { GccEngine } from '../lib/engine';
 import { DOC_ACCEPT, DOC_MAX_BYTES, docMime } from '../lib/teamFiles';
@@ -100,7 +100,7 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
   const cv = e.qtCheckFor(doc);
   const check = cv?.status === 'wait' && !e.checkBlock(doc) ? () => set({ qtCheck: doc.id, qtSig: '' }) : undefined;
   return (
-    <div className={'sl-docc qt' + (warn || (money && fcElse) ? ' warn' : '')}>
+    <div className={'sl-docc qt' + (warn || (money && fcElse) ? ' warn' : '')} data-doc={doc.id}>
       <div className="sl-docc-r">
         <DocThumb doc={doc} tick={tick} onOpen={() => open(doc)} />
         <div className="qt-h">
@@ -139,7 +139,7 @@ export function QtCard({ d, onRevise, revise = true }: { d: Deal; onRevise: (doc
           <span className="qt-ro">{qtRoText(e.can('docs.up'), d.resp)}</span>
         </div>
       ) : form ? (
-        <QtForm d={d} doc={doc} n={h.n} onDone={(said) => (setForm(false), said && acts.say(said))} />
+        <QtForm key={doc.id} d={d} doc={doc} n={h.n} onDone={(said) => (setForm(false), said && acts.say(said))} />
       ) : (
         <div className="qt-acts">
           {revise && <button type="button" className="btn xs" onClick={() => onRevise(doc.id)}>แนบฉบับแก้ไข</button>}
@@ -250,6 +250,8 @@ function QtMenu({ label, items }: { label: string; items: { label: string; sub: 
  */
 export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number; onDone: (said?: string) => void }) {
   const { engine: e } = useApp();
+  // (as it is when the form opens: a teammate may change it, or delete it, before this is saved)
+  const [was] = useState(doc);
   const [amount, setAmount] = useState(doc.amount != null ? fmtMoney(doc.amount) : '');
   const [basis, setBasis] = useState<DealDoc['basis']>(doc.basis);
   const [docNo, setDocNo] = useState(doc.docNo);
@@ -298,9 +300,13 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
     if (parsed === undefined) return setErr('อ่านยอดเงินไม่ได้ พิมพ์ตัวเลขเดียว เช่น 107,000');
     const a = parsed;
     // a figure picked from the file keeps its basis; one typed over it is the user's own
-    const b: DealDoc['basis'] = a === doc.amount && basis === 'manual' ? doc.basis : basis;
-    e.updateDoc(d.id, doc.id, { amount: a, basis: b, docNo: docNo.trim().slice(0, 60), docDate, kind });
-    onDone(`แก้ไขข้อมูลใบเสนอราคา${docNo.trim() ? ' ' + docNo.trim() : ''} ฉบับที่ ${n} แล้ว${a != null ? ' | ' + fmtMoney(a) + ' บาท' : ''}`);
+    const b: DealDoc['basis'] = a === was.amount && basis === 'manual' ? was.basis : basis;
+    e.updateDoc(d.id, doc.id, qtEdits(was, { amount: a, basis: b, docNo: docNo.trim().slice(0, 60), docDate, kind }));
+    const now = e.sales.docs[`${d.id}/${doc.id}`];
+    if (!now) return setErr('ไม่พบใบเสนอราคานี้แล้ว อาจมีคนลบไปแล้ว');
+    // (attached without an amount and given one: it is the Forecast from now on, engine.updateDoc)
+    const counts = was.target !== 'forecast' && now.target === 'forecast';
+    onDone(`แก้ไขข้อมูลใบเสนอราคา${now.docNo ? ' ' + now.docNo : ''} ฉบับที่ ${n} แล้ว${now.amount != null ? ` | ${counts ? 'Forecast ' : ''}${fmtMoney(now.amount)} บาท` : ''}`);
   };
   return (
     <form ref={box} className="qt-form" onSubmit={save} onKeyDown={(ev) => ev.key === 'Escape' && (ev.stopPropagation(), onDone())} aria-label={`แก้ไขข้อมูล ฉบับที่ ${n}`}>
@@ -323,6 +329,8 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
         </span>
         <SelField className="qt-lab" text="ประเภทเอกสาร" value={kind} onChange={(x) => setKind(x as DocKind)} options={(Object.keys(KIND_TH) as DocKind[]).map((k) => ({ v: k, label: KIND_TH[k] }))} />
       </div>
+      {/* (engine.updateDoc: attached without an amount, it becomes the Forecast once it has one) */}
+      {doc.amount == null && kind === 'quotation' && <p className="qt-form-n">ใส่ยอดแล้วบันทึก ยอดนี้จะเป็น Forecast ของงาน</p>}
       {reading && <span className="qt-form-n" role="status">{reading}</span>}
       {opts.length > 0 ? (
         <div className="qt-basis" role="radiogroup" aria-label="ใช้ยอดไหน">
@@ -337,7 +345,7 @@ export function QtForm({ d, doc, n, onDone }: { d: Deal; doc: DealDoc; n: number
         </div>
       ) : (
         <p className="qt-form-n">
-          ยอดนี้เป็น{BASIS_WORD[doc.basis]} | กด “อ่านค่าจากไฟล์อีกครั้ง” เพื่อเลือกยอดรวม VAT ก่อน VAT หรือหลังหัก ณ ที่จ่าย
+          {doc.amount != null && <>ยอดนี้เป็น{BASIS_WORD[doc.basis]} | </>}กด “อ่านค่าจากไฟล์อีกครั้ง” เพื่อเลือกยอดรวม VAT ก่อน VAT หรือหลังหัก ณ ที่จ่าย
         </p>
       )}
       {err && <span className="t-bad qt-form-n" role="alert">{err}</span>}
@@ -470,7 +478,7 @@ export function QtPhone({ d, v, onRevise, onChange }: { d: Deal; v: QtView; onRe
       {ro ? (
         <span className="qt-ro">{qtRoText(e.can('docs.up'), d.resp)}</span>
       ) : form ? (
-        <QtForm d={d} doc={doc} n={h.n} onDone={(said) => (setForm(false), said && (acts.say(said), onChange?.()))} />
+        <QtForm key={doc.id} d={d} doc={doc} n={h.n} onDone={(said) => (setForm(false), said && (acts.say(said), onChange?.()))} />
       ) : (
         <>
           <button type="button" className="btn wide" onClick={() => onRevise(doc.id)}>แนบฉบับแก้ไข</button>
