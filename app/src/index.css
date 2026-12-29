@@ -494,7 +494,7 @@ button.kpi{cursor:pointer}
    a second row of cards (who sells, where customers come from, what to follow up), the money by quarter as a strip of the
    same kind, and rows that open. The parts of the cards of a row sit on the rows of one grid (subgrid), so they line up
    across and every card is as tall. The states share one blue from light to dark (.s1 เสนอขาย, .s2 กำลังทำ, .s3 เสร็จแล้ว;
-   ไม่ได้งาน is the bare track); a figure of none is grey (.z); what is late is said in words, its line stays blue (.pg) */
+   Waiting and ไม่ได้งาน, which stand apart, are the bare track); a figure of none is grey (.z); what is late is said in words, its line stays blue (.pg) */
 .bz{display:flex;flex-direction:column;gap:24px;min-width:0;container:bz/inline-size}
 .bz-kpis{grid-template-rows:repeat(3,auto)}
 .bz-kpis>.kpi{display:grid;grid-row:span 3;grid-template-rows:subgrid;row-gap:6px}
@@ -549,8 +549,10 @@ button.kpi{cursor:pointer}
 .bz-split>span i{flex:1 1 0;min-width:4px}
 .bz-split .won{background:linear-gradient(90deg,#6E93E8,var(--bar))}
 .bz-split .no{background:var(--mark-no)}
+.bz-split .sell{background:#8FAEEF}
 .bz-split .wait{background:#C9D7F8}
-.bz-split ul{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 8px;margin:0;padding:0;list-style:none;font-size:var(--fs-sec);color:var(--ink-2)}
+/* its words in two columns: the jobs that ended, then those without a result yet */
+.bz-split ul{display:grid;grid-auto-flow:column;grid-template:repeat(2,auto)/auto auto;justify-content:space-between;gap:4px 8px;margin:0;padding:0;list-style:none;font-size:var(--fs-sec);color:var(--ink-2)}
 .bz-split li b{font-weight:500;color:var(--ink)}
 .bz-split li i{margin-right:6px}
 .bz-split li .won{background:var(--bar)}
@@ -570,7 +572,7 @@ button.kpi{cursor:pointer}
 .bz-half{display:contents}
 .bz-lh{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .bz-lh h3{margin:0;font-size:var(--fs-card);color:var(--ink)}
-.bz-figs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.bz-figs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .bz-figs div,.bz-mon div{display:grid;gap:2px}
 .bz-figs b{font-size:var(--fs-title);font-weight:500;line-height:1.2}
 .bz-mon{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}

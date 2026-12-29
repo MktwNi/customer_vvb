@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { dmTh } from './format';
 import { filterRows, hasPlan, jobTag, openJob, ownerChoices, planRows, planSrc, rowsOf, srcCounts, unplanned, type PlanCo, type PlanIn } from './planList';
 import { emptySales, newDeal, type Deal, type PayLine, type SalesState } from './sales';
+import { markRec, STATUS_KEY } from './custStatus';
 import type { StageKey, Task } from './types';
 
 const T = '2026-10-12';
@@ -282,6 +283,58 @@ describe('"ยังไม่มีแผน": what นัดรายที่�
     deal(s, 'b', { gid: 20, resp: 'ปลา' }, toQuote);
     const rows = planRows(input({ sales: s }));
     expect(unplanned(filterRows(rows, '', 'ปลา')).map((c) => c.id)).toEqual([20]);
+  });
+});
+
+describe('a customer Waiting for a day', () => {
+  /** Nobody contacted since 1 Sep, put to Waiting until `day`. */
+  const waiting = (s: SalesState, id: string, gid: number | null, day: string, p: Partial<Deal> = {}) => {
+    const d = deal(s, id, { gid, ...p });
+    s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: 'รองบปีหน้า' });
+    return d;
+  };
+
+  it('is left alone until its day, late after it, and never "ไม่ได้ติดต่อ N วัน"', () => {
+    const s = emptySales();
+    waiting(s, 'ahead', 10, '2026-11-20');
+    waiting(s, 'today', 20, T);
+    waiting(s, 'past', 30, '2026-10-05');
+    waiting(s, 'none', 40, '');
+    deal(s, 'idle', { gid: 50 });
+    const rows = planRows(input({ sales: s }));
+    expect(rows.map((r) => [r.key, r.late, r.when, r.idle, r.due])).toEqual([
+      ['c50', true, '2026-09-15', 41, false],
+      ['c30', true, '2026-10-05', null, true],
+      ['c20', false, T, null, true],
+      ['c10', false, '2026-11-20', null, false],
+      ['c40', false, '', null, false],
+    ]);
+    const tag = (k: string) => jobTag(rows.find((r) => r.key === k)!.jobs);
+    expect(tag('c10')).toBe(`Sales Tracker | Waiting ติดต่อใหม่ ${dmTh('2026-11-20')}`.replace(/ (?=\d)/g, '\u00a0'));
+    // (that it has come is the row's own word: "ถึงวันติดต่อ")
+    expect(tag('c20')).toBe(`Sales Tracker | Waiting ติดต่อใหม่ ${dmTh(T)}`.replace(/ (?=\d)/g, '\u00a0'));
+    expect(tag('c40')).toBe('Sales Tracker | Waiting ยังไม่ใส่วันติดต่อ');
+    // a day ahead is its plan; one whose day has come, or that has none, still needs an appointment
+    expect(rows.filter(hasPlan).map((r) => r.key)).toEqual(['c10']);
+  });
+
+  it('is in hand once a call is booked: an appointment ahead, or a step of the tracker', () => {
+    const s = emptySales();
+    waiting(s, 'a', 10, '2026-10-05');
+    waiting(s, 'b', 20, '2026-10-05');
+    s.steps['b/CONTACT'] = { d: '2026-10-20', n: '' };
+    const rows = planRows(input({ sales: s, tasks: [task('t10', 10, '2026-10-14')] }));
+    expect(rows.map((r) => [r.key, r.late, r.when, r.due])).toEqual([['c10', false, '2026-10-14', false], ['c20', false, '2026-10-20', false]]);
+  });
+
+  it('comes back when its day does, whatever year its job is of (the day is often in the next one)', () => {
+    const s = emptySales();
+    waiting(s, 'due', 10, '2027-01-04');
+    waiting(s, 'ahead', 20, '2027-02-01');
+    waiting(s, 'none', 30, '');
+    waiting(s, 'closed', 40, '2027-01-04', { jobStatus: 'closed' });
+    expect(planRows(input({ sales: s, year: '2570', today: '2027-01-04' })).map((r) => [r.key, r.due])).toEqual([['c10', true]]);
+    expect(planRows(input({ sales: s, year: '2570', today: '2027-01-03' }))).toEqual([]);
   });
 });
 

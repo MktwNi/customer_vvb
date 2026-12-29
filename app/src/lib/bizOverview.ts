@@ -2,7 +2,7 @@
  * ภาพรวมธุรกิจ (owner, Dec 2569: "อยากให้มีสรุปอีกหน้าว่าตอนนี้มีเคสเท่าไหร่ ประเภทไหนบ้าง ... ให้ผู้บริหารเห็นภาพทั้งหมด
  * ต้องเอามาจากที่ปรึกษาด้วย แล้วก็อบรม"; then, with the Sales Tracker's Dashboard beside it saying other figures: "อยากให้มีแค่
  * หน้าเดียว"): every job of the year in one picture, by line of business and service, by where it stands (เสนอขาย, กำลังทำ,
- * เสร็จแล้ว, ไม่ได้งาน) and its money, read from the Sales Tracker, งานที่ปรึกษา and คอร์สอบรม. Pure: the records in, the
+ * เสร็จแล้ว, Waiting, ไม่ได้งาน) and its money, read from the Sales Tracker, งานที่ปรึกษา and คอร์สอบรม. Pure: the records in, the
  * figures out, nothing written.
  *
  * One way of counting for the whole page: each job once, with its own money, in one pass, so the lines, the sales steps,
@@ -10,7 +10,8 @@
  * - Sales Tracker: the year's customers (a joint quotation's payer is not one: its companies are, each with its part of the
  *   quotation's money, so the quotation counts once). A company without a result of its own has its payer's, as closing the
  *   quotation records it (lib/joint jointFill). A job's line and row are its first service (jobServices). Lost: ผลการขาย NO,
- *   or closed without YES; its Forecast is kept apart (`lostFc`), in no other sum.
+ *   or closed without YES. Waiting: put there by hand (lib/custStatus). The Forecast of both is kept apart (`lostFc`,
+ *   `waitFc`), in no other sum, as the tracker's own Forecast รวม counts (lib/sales statusSums, countedFc).
  * - งานที่ปรึกษา: a project is the work of a consulting job once won. The job of the tracker it was made from
  *   (ProjRec.deal; a joint quotation's payer: its companies) is the one counted, never the project beside it: while won,
  *   the project says where it stands and the job keeps its money; no longer won, it is what the tracker says. A project
@@ -23,8 +24,8 @@
  * have no ผู้รับผิดชอบ, SOURCE or dates of the tracker to be filtered by.
  */
 import {
-  beYear, DEAL_STAGE, dealResult, dealSteps, filterDeals, jobServices, jointOf, jointRole, lastContact, moneySum, NONE, normSalesFilter, overdueDays, payerDeal, stepOf, svcKey, withActIndex,
-  type Deal, type SalesFilterIn, type SalesState,
+  beYear, callDue, custStatus, DEAL_STAGE, dealResult, dealSteps, filterDeals, jobServices, jointOf, jointRole, lastContact, moneySum, NONE, normSalesFilter, payerDeal, stepOf, svcKey, withActIndex,
+  type CallDue, type Deal, type SalesFilterIn, type SalesState,
 } from './sales';
 import { teamSteps } from './steps';
 import { projectView, ownerOf, templateOf, type Project } from './consult';
@@ -54,11 +55,11 @@ export function lineOf(service: string): BizLineKey {
 /** A row with no service is shown as this. */
 export const NO_SERVICE = 'ไม่ระบุบริการ';
 
-/** Jobs by where they stand, and their money: `fc` the Forecast of the jobs not lost (`sellFc` still being sold + `wonFc`
- *  won), `lostFc` of the lost ones, `ac` what came in. */
-export interface BizCount { sell: number; doing: number; done: number; lost: number; fc: number; ac: number; sellFc: number; wonFc: number; lostFc: number }
-/** Every job of a count, the lost ones too. */
-export const allJobs = (c: BizCount) => c.sell + c.doing + c.done + c.lost;
+/** Jobs by where they stand, and their money: `fc` the Forecast that counts (`sellFc` still being sold + `wonFc` won),
+ *  `waitFc` and `lostFc` of the ones that stand apart, Waiting and lost, `ac` what came in. */
+export interface BizCount { sell: number; doing: number; done: number; wait: number; lost: number; fc: number; ac: number; sellFc: number; wonFc: number; waitFc: number; lostFc: number }
+/** Every job of a count, those that stand apart too. */
+export const allJobs = (c: BizCount) => c.sell + c.doing + c.done + c.wait + c.lost;
 export interface BizRow extends BizCount { name: string }
 export interface BizLine extends BizLineDef, BizCount { rows: BizRow[] }
 /** A job under way (or a run taking registrations), as the list shows it; a joint quotation is one line. */
@@ -79,13 +80,13 @@ export interface BizActive {
   open: { kind: 'deal'; id: string } | { kind: 'project'; id: string } | { kind: 'run'; id: string };
 }
 export interface BizStage { label: string; n: number; fc: number; ac: number; pay: boolean }
-/** The tracker's jobs of one person, SOURCE or REFERRAL: how many, won, lost (NO), the Forecast of those not lost and
- *  what came in. */
+/** The tracker's jobs of one person, SOURCE or REFERRAL: how many, won, lost (NO), the Forecast that counts (not of those
+ *  Waiting or lost) and what came in. */
 export interface BizGroup { name: string; n: number; won: number; no: number; fc: number; ac: number }
 /** A job won: the day of its result, and what came in (`fc`: nothing yet, so its Forecast). */
 export interface BizWin { id: string; name: string; svc: string; who: string; at: string; amt: number; fc: boolean }
-/** A job to follow up: its last contact, and the days since when they are too many (overdueDays; null = in time). */
-export interface BizFollow { id: string; name: string; svc: string; who: string; last: string; over: number | null }
+/** A job to follow up: its last contact, and why it is to be contacted now (sales callDue; null = in time). */
+export interface BizFollow { id: string; name: string; svc: string; who: string; last: string; call: CallDue | null }
 /** The sales side, from the tracker's jobs alone. */
 export interface BizSales {
   /** every job counted: won, not won (NO), closed without a result, and the ones still open without one */
@@ -93,15 +94,16 @@ export interface BizSales {
   won: number;
   /** ผลการขาย NO (a job closed without a result is lost, and not in here: nobody knows its result) */
   no: number;
-  /** jobs with nothing recorded for more than 14 days */
-  overdue: number;
+  /** jobs to contact now (callDue): nothing recorded for more than 14 days, or Waiting and its day has come (`due` of them) */
+  overdue: number; due: number;
   /** the most received first, then the largest Forecast; nobody named (ไม่ระบุ) last */
   people: BizGroup[]; referrals: BizGroup[];
   /** the most jobs first; a job counts in every SOURCE it lists */
   sources: BizGroup[];
   /** the latest WINS_MAX, newest first */
   wins: BizWin[];
-  /** open jobs: the overdue ones first, then those with no result yet, the longest without a contact first */
+  /** open jobs: the ones to contact now first, then those with no result yet, the longest without a contact first; one Waiting
+   *  for a day still to come (or without one) is not among them */
   follow: BizFollow[];
 }
 export interface BizOverview {
@@ -124,10 +126,11 @@ export interface BizSrc {
   runs: Run[];
 }
 
-const zero = (): BizCount => ({ sell: 0, doing: 0, done: 0, lost: 0, fc: 0, ac: 0, sellFc: 0, wonFc: 0, lostFc: 0 });
-const add = (a: BizCount, s: BizState | 'lost', fc: number, ac: number) => {
+const zero = (): BizCount => ({ sell: 0, doing: 0, done: 0, wait: 0, lost: 0, fc: 0, ac: 0, sellFc: 0, wonFc: 0, waitFc: 0, lostFc: 0 });
+const add = (a: BizCount, s: BizState | 'wait' | 'lost', fc: number, ac: number) => {
   a[s]++; a.ac += ac;
   if (s === 'lost') { a.lostFc += fc; return; }
+  if (s === 'wait') { a.waitFc += fc; return; }
   a.fc += fc;
   if (s === 'sell') a.sellFc += fc;
   else a.wonFc += fc;
@@ -187,20 +190,21 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
   const overdue = new Set<string>(), quotes = new Map<string, BizActive>();
   const people = new Map<string, BizGroup>(), sources = new Map<string, BizGroup>(), referrals = new Map<string, BizGroup>();
   const wins: BizWin[] = [], follow: BizFollow[] = [];
-  let nJobs = 0, nWon = 0, nNo = 0;
+  let nJobs = 0, nWon = 0, nNo = 0, nDue = 0;
   for (const d of jobsOf(S, filterDeals(S, F, today))) {
     const svc = jobServices(S, d)[0] || '';
     const name = svc.trim() || NO_SERVICE, client = d.client || '(ไม่มีชื่อ)';
     // a company of a joint quotation has its payer's result while it has none, its part of the money, its payer's payments
     const payer = payerDeal(S, d);
     const r = resultOf(S, d, payer), won = r === 'YES', isLost = r === 'NO' || (d.jobStatus === 'closed' && !won);
+    const isWait = !won && !isLost && custStatus(S, d, today) === 'wait';
     const m = moneySum(S, [d], true);
     const proj = won ? byDeal.get(d.id) || byDeal.get(payer.id) : undefined;
     if (proj) worked.set(proj.id, (worked.get(proj.id) || 0) + 1);
     // (a project is made only from a consulting job, one with no service named yet too)
     const line = proj ? 'consult' : lineOf(svc);
     const state: BizState = !won ? 'sell' : (proj ? proj.status === 'done' : d.jobStatus === 'closed') ? 'done' : 'doing';
-    add(rowOf(line, name), isLost ? 'lost' : state, m.fc, m.ac);
+    add(rowOf(line, name), isLost ? 'lost' : isWait ? 'wait' : state, m.fc, m.ac);
 
     nJobs++;
     if (won) nWon++;
@@ -210,17 +214,18 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
       x.n++; x.ac += m.ac;
       if (won) x.won++;
       if (r === 'NO') x.no++;
-      if (!isLost) x.fc += m.fc;
+      if (!isLost && !isWait) x.fc += m.fc;
     };
     group(people, d.resp || NONE);
     group(referrals, d.referral || NONE);
     d.source.forEach((x) => group(sources, x));
-    const over = overdueDays(S, d, today);
-    if (over != null) overdue.add(d.id);
+    const call = callDue(S, d, today);
+    if (call) overdue.add(d.id);
+    if (call?.why === 'day') nDue++;
     const job = { id: d.id, name: client, svc: name, who: d.resp };
     if (won) wins.push({ ...job, at: stepOf(S, d.id, DEAL_STAGE).d || stepOf(S, payer.id, DEAL_STAGE).d || d.closedDate || '', amt: m.ac || m.fc, fc: !m.ac });
-    if (d.jobStatus === 'open' && ((!won && r !== 'NO') || over != null)) follow.push({ ...job, last: lastContact(S, d, today) || '', over });
-    if (isLost) continue;
+    if (d.jobStatus === 'open' && ((!won && r !== 'NO' && !isWait) || call)) follow.push({ ...job, last: lastContact(S, d, today) || '', call });
+    if (isLost || isWait) continue;
 
     // where the job stands in the sales steps: the furthest one it reached, ชำระเงิน once any money came in (an installment
     // received, its payer's for a company of a joint quotation, or an Actual typed without one)
@@ -241,7 +246,7 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
     const a: BizActive = {
       key: 'd:' + payer.id, line, name: payer.client || '(ไม่มีชื่อ)', sub: name, jobs: 1,
       step: pt.next ? pt.next.th || pt.next.code : 'ทำครบทุกขั้น', pct: pt.total ? pt.done / pt.total : 0,
-      due: pt.next?.date && pt.next.date >= today ? pt.next.date : '', late: over != null, lateWord: 'ค้างติดตาม',
+      due: pt.next?.date && pt.next.date >= today ? pt.next.date : '', late: !!call, lateWord: 'ค้างติดตาม',
       who: payer.resp, open: { kind: 'deal', id: payer.id },
     };
     quotes.set(payer.id, a);
@@ -304,10 +309,10 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
   return {
     year, filtered, lines, total, lateProjects, need, stages, active,
     sales: {
-      jobs: nJobs, won: nWon, no: nNo, overdue: overdue.size, people: byMoney(people), referrals: byMoney(referrals),
+      jobs: nJobs, won: nWon, no: nNo, overdue: overdue.size, due: nDue, people: byMoney(people), referrals: byMoney(referrals),
       sources: [...sources.values()].sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'th')),
       wins: wins.sort((a, b) => b.at.localeCompare(a.at)).slice(0, WINS_MAX),
-      follow: follow.sort((a, b) => (b.over ?? -1) - (a.over ?? -1) || (a.last || '0').localeCompare(b.last || '0')),
+      follow: follow.sort((a, b) => (b.call?.n ?? -1) - (a.call?.n ?? -1) || (a.last || '0').localeCompare(b.last || '0')),
     },
   };
 }

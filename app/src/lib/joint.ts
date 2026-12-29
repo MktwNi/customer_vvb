@@ -273,7 +273,8 @@ export function closedOrder(s: SalesState, deals: Deal[]): JRow[] {
  *  null = none; `part`: of how many of its companies, under a filter that keeps some). */
 export interface ClosedCsvRow { d: Deal; job: boolean; work: boolean; fc?: number | null; ac?: number | null; part?: number }
 /**
- * The ปิดงาน tab's export (owner: a SUM in Excel equals the screen, under any filter): its rows in list order
+ * The ปิดงาน tab's export (owner: a SUM in Excel equals the screen, under any filter; its Forecast column the line's and
+ * the lost jobs' that the screen says apart, lib/workUi closedMoney): its rows in list order
  * (closedOrder), one per company, each joint quotation led by its payer's row, also when the filters left that
  * row out (คุณบี's company in มจพ's quotation): the payer's row carries the quotation's job and the money the
  * view counts of it (moneyHolds / holdPart: the whole, or the parts of the companies listed under a ผู้รับผิดชอบ

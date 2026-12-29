@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { allJobs, bizOverview, lineOf, NO_SERVICE, type BizCount, type BizSrc } from './bizOverview';
 import { customersOf, emptySales, filterDeals, newDeal, salesStats, type Deal, type SalesState } from './sales';
 import { makeProject, recToProject, type Project, type ProjStatus } from './consult';
+import { markRec, STATUS_KEY } from './custStatus';
 import type { Run } from './event';
 
 const TODAY = '2026-12-08';
@@ -183,7 +184,7 @@ describe('bizOverview', () => {
 });
 
 /** The jobs of a count, lost ones too. */
-const jobs = (c: BizCount) => c.sell + c.doing + c.done + c.lost;
+const jobs = (c: BizCount) => c.sell + c.doing + c.done + c.wait + c.lost;
 
 describe('a joint quotation', () => {
   const of = (o: Parameters<typeof joint>[1], F = {}) => bizOverview({ ...src(), sales: joint(tracker(), o) }, TODAY, { year: YEAR, ...F });
@@ -212,7 +213,7 @@ describe('a joint quotation', () => {
     const st = salesStats(s, filterDeals(s, { year: YEAR }, TODAY), TODAY);
     const o = bizOverview({ sales: s, projects: [], runs: [] }, TODAY, { year: YEAR });
     expect(jobs(o.total)).toBe(st.total);
-    expect(o.total.fc + o.total.lostFc).toBe(st.forecast);
+    expect([o.total.fc, o.total.waitFc, o.total.lostFc]).toEqual([st.forecast, st.byStatus.wait.fc, st.byStatus.lost.fc]);
     expect(o.total.ac).toBe(st.actual);
     expect(o.stages.reduce((a, g) => a + g.n, 0) + o.total.lost).toBe(st.total);
     expect(o.stages.reduce((a, g) => a + g.fc, 0)).toBe(o.total.fc);
@@ -293,7 +294,49 @@ describe('the sales side: who sells, where customers come from, the latest wins,
 
   it('lists what to follow up: not contacted in 14 days first, then the jobs with no result yet', () => {
     // A was last contacted on 10 Nov (28 days ago), F the day its row was made; B is won and B's rest is still owed
-    expect(o.sales.follow.map((f) => [f.id, f.over])).toEqual([['dF', 98], ['dC', 54], ['dB', 37], ['dA', 28]]);
-    expect(o.sales.overdue).toBe(4);
+    expect(o.sales.follow.map((f) => [f.id, f.call])).toEqual([['dF', 98], ['dC', 54], ['dB', 37], ['dA', 28]].map(([id, n]) => [id, { why: 'late', n }]));
+    expect([o.sales.overdue, o.sales.due]).toEqual([4, 0]);
+  });
+});
+
+describe('a customer put to Waiting', () => {
+  /** A waits for its budget until 5 Jan 2570; `s` the tracker, or one with the joint quotation. */
+  const wait = (s: SalesState, id = 'dA', day = '2027-01-05') => ((s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: 'รองบปีหน้า' })), s);
+  const of = (s: SalesState, today = TODAY) => bizOverview({ sales: s, projects: [], runs: [] }, today, { year: YEAR });
+
+  it('stands apart: one job of its line and of the total, its Forecast in no other sum', () => {
+    const o = of(wait(tracker())), l = o.lines.find((x) => x.key === 'verify')!;
+    expect(l).toMatchObject({ sell: 0, doing: 1, done: 0, wait: 1, lost: 0, fc: 62400, sellFc: 0, wonFc: 62400, waitFc: 85800, lostFc: 0, ac: 43680 });
+    expect(l.rows.map((r) => [r.name, r.wait, allJobs(r)])).toEqual([['VVB-CFO', 1, 2]]);
+    expect(allJobs(o.total)).toBe(allJobs(of(tracker()).total));
+    expect([o.total.wait, o.total.waitFc]).toEqual([1, 85800]);
+    expect(o.sales.people.find((p) => p.name === '(ไม่ระบุ)')).toMatchObject({ n: 6, fc: 62400 + 300000 + 50000 });
+  });
+
+  it('is at none of the sales steps, which with Waiting and the lost ones add up to every job and every baht', () => {
+    const s = wait(tracker()), o = of(s), st = salesStats(s, filterDeals(s, { year: YEAR }, TODAY), TODAY);
+    expect(o.stages.map((g) => g.n)).toEqual([1, 0, 0, 1, 2]);
+    expect(o.stages.reduce((a, g) => a + g.n, 0) + o.total.wait + o.total.lost).toBe(st.total);
+    expect(o.stages.reduce((a, g) => a + g.fc, 0)).toBe(o.total.fc);
+    expect([o.total.fc, o.total.waitFc, o.total.lostFc]).toEqual([st.forecast, st.byStatus.wait.fc, st.byStatus.lost.fc]);
+  });
+
+  it('is to be followed up from its day on, and is not late before it', () => {
+    const at = (today: string, day?: string) => {
+      const x = of(wait(tracker(), 'dA', day), today).sales;
+      return [x.follow.find((f) => f.id === 'dA')?.call, x.overdue, x.due];
+    };
+    expect(at(TODAY)).toEqual([undefined, 3, 0]);
+    expect(at('2027-01-04')).toEqual([undefined, 3, 0]);
+    expect(at('2027-01-05')).toEqual([{ why: 'day', n: 0 }, 4, 1]);
+    expect(at('2027-01-08')).toEqual([{ why: 'day', n: 3 }, 4, 1]);
+    // no day set yet: nothing says when
+    expect(at('2027-01-08', '')).toEqual([undefined, 3, 0]);
+  });
+
+  it('takes the companies of its joint quotation along, but for one that said no', () => {
+    const s = wait(joint(tracker()), 'h'), o = of(s), l = o.lines.find((x) => x.key === 'verify')!;
+    expect(l).toMatchObject({ sell: 1, doing: 1, wait: 2, lost: 1, fc: 85800 + 62400, waitFc: 90000 });
+    expect(o.total.waitFc).toBe(salesStats(s, filterDeals(s, { year: YEAR }, TODAY), TODAY).byStatus.wait.fc);
   });
 });

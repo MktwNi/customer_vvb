@@ -8,10 +8,10 @@
 import { describe, expect, it } from 'vitest';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { DEAL_STAGE, basisDates, customersOf, filterDeals, followsPayer, jointAttr, jointOf, lastContactInfo, moneySum, normSalesFilter, stepContactDay, stepOf, type SalesFilter, type SalesState } from './sales';
+import { DEAL_STAGE, basisDates, customersOf, filterDeals, followsPayer, jointAttr, jointOf, lastContactInfo, normSalesFilter, stepContactDay, stepOf, type SalesFilter, type SalesState } from './sales';
 import { liveCount, monthCounts, trackerFields } from './salesUi';
 import { closeSummary, closedJoint, closedOrder, payerShort } from './joint';
-import { closedExportSub, closedLine, closedMeta, closedTabRows, jointCloseCount, lineText, workCardRows, workCardSub } from './workUi';
+import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows, jointCloseCount, lineText, workCardRows, workCardSub } from './workUi';
 import { IDS, PAYER, T, b82, none, world, yes10 } from './work.fixture';
 import type { DateF } from './dateRange';
 
@@ -39,21 +39,22 @@ function screens(e: GccEngine, F: Fx = {}) {
   const S = e.sales, Fy = normSalesFilter({ year: '2569', ...F }), attr = jointAttr(Fy);
   // ปิดงาน (tabs/Sales.tsx: closedRows, ClosedView's line and small line)
   const rows = closedTabRows(S, Fy, T);
-  const t = e.workTally(rows, { attr }), m = moneySum(S, rows, attr);
+  const t = e.workTally(rows, { attr }), m = closedMoney(S, rows, T, attr);
   // its tab's counter (Sales: closedN, the year without filters)
   const counter = e.workTally(closedTabRows(S, { year: '2569' }, T)).jobs;
   // สรุปผู้บริหาร's card (tabs/BizView.tsx)
   const card = e.workTally(workCardRows(S, Fy, T), { attr: true }).worked;
   // the export (⋯ on the ปิดงาน tab: its menu line and the file)
   const csv = sheet(e.closedCsv(rows, attr));
-  return { t, m, rows, counter, card, csv, line: lineText(closedLine(t, { fc: m.fc, ac: m.ac })), meta: closedMeta(t, ''), menu: closedExportSub(e.workTally(rows, { attr })) };
+  return { t, m, rows, counter, card, csv, line: lineText(closedLine(t, m)), meta: closedMeta(t, '', m.lostFc), menu: closedExportSub(e.workTally(rows, { attr })) };
 }
 /** The numbers every screen must share, read off each. */
 const agree = (x: ReturnType<typeof screens>) => {
   expect(x.card).toBe(x.t.worked);
   expect(x.csv.sum('นับเป็นงาน')).toBe(x.t.jobs);
   expect(x.csv.sum('นับเป็นบริษัทที่ทำงานให้')).toBe(x.t.worked);
-  expect(x.csv.sum('FORECAST (บาท)')).toBe(x.m.fc);
+  // (the export lists every job: what the lost ones asked for is in its column, and said apart on the screen)
+  expect(x.csv.sum('FORECAST (บาท)')).toBe(x.m.fc + x.m.lostFc);
   expect(x.csv.sum('ACTUAL (บาท)')).toBe(x.m.ac);
   expect(x.line.startsWith(`ปิดแล้ว ${x.t.jobs} งาน | ทำงานให้ ${x.t.worked} บริษัท`)).toBe(true);
   expect(x.menu).toBe(`${x.t.jobs} งาน | ทำงานให้ ${x.t.worked} บริษัท | ตามตัวกรองของแท็บนี้`);
@@ -64,14 +65,16 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     for (const [s, worked, lost, noResult] of [[yes10(), 13, 2, 0], [b82(), 11, 4, 0], [none(), 3, 2, 10]] as const) {
       const x = screens(eng(s));
       agree(x);
-      expect(x.line).toBe(`ปิดแล้ว 6 งาน | ทำงานให้ ${worked} บริษัท | Forecast 1,725,000 | Actual 1,515,000`);
+      expect(x.line).toBe(`ปิดแล้ว 6 งาน | ทำงานให้ ${worked} บริษัท | Forecast 1,515,000 | Actual 1,515,000`);
+      // the two lost jobs' 210,000 is said apart (companies without a result of their own have their payer's: YES)
+      expect(x.meta).toContain('Forecast ของงานที่ไม่ได้หรือไม่มีผล 210,000 แยกไว้ ไม่รวม');
       expect(x.counter).toBe(6);
       expect(x.t).toMatchObject({ jobs: 6, worked, lost, noResult });
       // one row per company, the payer's row once with the money: 5 + 1 + 10
       expect(x.csv.rows).toHaveLength(16);
     }
     // the small line: the joint quotation's sentence (there is one), the lost, the rows waiting for a result
-    expect(screens(eng(yes10())).meta).toBe('ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน เงินนับครั้งเดียว | นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว | ไม่ได้งาน 2 บริษัท | เปิดกลับได้');
+    expect(screens(eng(yes10())).meta).toBe('ใบเสนอราคาร่วม 1 ใบนับเป็น 1 งาน เงินนับครั้งเดียว | นับบริษัทที่ได้งาน บริษัทซ้ำนับครั้งเดียว | ไม่ได้งาน 2 บริษัท | Forecast ของงานที่ไม่ได้หรือไม่มีผล 210,000 แยกไว้ ไม่รวม | เปิดกลับได้');
     expect(screens(eng(none())).meta).toContain('ยังไม่มีผล 10 บริษัท');
     // no joint quotation in the list: no sentence about it
     const plain = screens(eng(yes10()), { section: { v: ['Retention'] } });
@@ -92,14 +95,16 @@ describe('the ปิดงาน line, its counter, สรุปผู้บร�
     expect(e.salesCsv(x.rows).split('\r\n')[0].endsWith('"แผนชำระ","ติดต่อใหม่","รออะไรอยู่"')).toBe(true);
   });
 
-  it('under ผู้รับผิดชอบ: หมิว 695,000 and คุณบี 160,000 on the line and in the file; the payer\'s row comes along with the part counted', () => {
+  it('under ผู้รับผิดชอบ: หมิว 695,000 and คุณบี 100,000 on the line, her lost 60,000 apart, and all of it in the file; the payer\'s row comes along with the part counted', () => {
     const e = eng(yes10());
     const mew = screens(e, { resp: { v: ['หมิว'] } });
     agree(mew);
     expect(mew.line).toBe('ปิดแล้ว 2 งาน | ทำงานให้ 7 บริษัท | Forecast 695,000 | Actual 695,000');
     const bee = screens(e, { resp: { v: ['คุณบี'] } });
     agree(bee);
-    expect(bee.line).toBe('ปิดแล้ว 2 งาน | ทำงานให้ 1 บริษัท | Forecast 160,000 | Actual 100,000');
+    expect(bee.line).toBe('ปิดแล้ว 2 งาน | ทำงานให้ 1 บริษัท | Forecast 100,000 | Actual 100,000');
+    expect(bee.meta).toContain('Forecast ของงานที่ไม่ได้หรือไม่มีผล 60,000 แยกไว้ ไม่รวม');
+    expect(bee.csv.sum('FORECAST (บาท)')).toBe(160000);
     // the payer's row is filtered out of the list, yet the file has it: the job and คุณบี's company's part
     expect(bee.rows.some((d) => d.id === 'h')).toBe(false);
     expect([bee.csv.cell(0, 'POTENTIAL CLIENT'), bee.csv.cell(0, 'FORECAST (บาท)'), bee.csv.cell(0, 'นับเป็นงาน')]).toEqual([PAYER, '100000', '1']);

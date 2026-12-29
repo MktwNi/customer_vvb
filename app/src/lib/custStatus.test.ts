@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CUST_STS, markOf, markRec, STATUS_KEY, ST_APART, ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type StMark } from './custStatus';
-import { callDue, custStatus, emptySales, filterDeals, inForecast, newDeal, normSalesFilter, overdueDays, trackerStatus, waitOf, type Deal, type DealAct, type DealDoc, type SalesFilterIn, type SalesState } from './sales';
+import { callDue, countedFc, custStatus, emptySales, filterDeals, moneySum, newDeal, normSalesFilter, overdueDays, salesStats, statusSums, trackerStatus, waitDays, waitOf, type Deal, type DealAct, type DealDoc, type SalesFilterIn, type SalesState } from './sales';
 import { liveCount, tableFilter } from './salesUi';
 import { closedTabRows, workCardRows } from './workUi';
 
@@ -115,13 +115,29 @@ describe('a joint quotation: its companies follow the payer', () => {
     S.steps['h/CLOSED DEAL'] = { d: T, n: 'NO' };
     expect(all(S)).toEqual(['lost', 'lost', 'lost']);
   });
-  it("the money is the payer's: a company that said NO leaves it as it is", () => {
+  it("its money counts once, each company's part under that company's status", () => {
     const S = joint();
-    S.docs = { 'h/q': doc('q', 'h', '2026-12-22T03:00:00.000Z') };
+    S.docs = { 'h/q': doc('q', 'h', '2026-12-22T03:00:00.000Z', { amount: 90000, detected: 90000 }) };
+    S.jqm!['h/m1'].share = 60000;
+    const see = (attr = false, ids = ['h', 'm1', 'm2', 'x']) => {
+      const by = statusSums(S, ids.map((id) => S.deals[id]), T, attr);
+      return [CUST_STS.filter((k) => by[k].n || by[k].fc).map((k) => [k, by[k].n, by[k].fc]), countedFc(by)];
+    };
+    expect(see()).toEqual([[['new', 1, 0], ['quoted', 2, 90000]], 90000]);
+    // one said NO: the others have the whole of it
     S.steps['m2/CLOSED DEAL'] = { d: T, n: 'NO' };
-    expect(['h', 'm1', 'm2', 'x'].map((id) => inForecast(S, S.deals[id], T))).toEqual([true, true, true, true]);
+    expect(see()).toEqual([[['new', 1, 0], ['quoted', 1, 90000], ['lost', 1, 0]], 90000]);
+    delete S.steps['m2/CLOSED DEAL'];
     S.steps['h/' + STATUS_KEY] = mark('wait');
-    expect(['h', 'm1', 'm2', 'x'].map((id) => inForecast(S, S.deals[id], T))).toEqual([false, false, false, true]);
+    expect(see()).toEqual([[['new', 1, 0], ['wait', 2, 90000]], 0]);
+    // one of them said YES by itself, before its payer did
+    S.steps['m1/CLOSED DEAL'] = { d: T, n: 'YES' };
+    expect(see()).toEqual([[['new', 1, 0], ['won', 1, 60000], ['wait', 1, 30000]], 60000]);
+    // under a filter by person only the parts of the companies listed
+    expect(see(true, ['m2'])).toEqual([[['wait', 1, 30000]], 0]);
+    // no company in it yet: the payer's row holds the money, and is no customer
+    S.jqm = {};
+    expect(see(false, ['h'])).toEqual([[['wait', 0, 90000]], 0]);
   });
   it('its day is the payer\'s: a call to the payer, or to the company itself, answers it', () => {
     const S = joint();
@@ -136,13 +152,41 @@ describe('a joint quotation: its companies follow the payer', () => {
   });
 });
 
-describe('inForecast: the first four, open or closed', () => {
-  it('Waiting and lost are left out', () => {
-    const S = state([deal('a'), deal('b'), deal('c'), deal('d'), deal('e'), deal('f'), deal('g', { jobStatus: 'closed' }), deal('h', { jobStatus: 'closed' })], {
-      'b/CONTACT': { d: '2026-12-21', n: '' }, 'c/QUOTATION': { d: '2026-12-21', n: '' }, 'd/CLOSED DEAL': { d: T, n: 'YES' },
-      ['e/' + STATUS_KEY]: mark('wait'), 'f/CLOSED DEAL': { d: T, n: 'NO' }, 'g/CLOSED DEAL': { d: T, n: 'YES' },
+describe('Forecast รวม: the first four, open or closed', () => {
+  const S = state(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((id, i) => deal(id, { forecast: 10 ** i, actual: id === 'd' || id === 'f' ? 3 : null, source: ['Event'], resp: i % 2 ? 'หมิว' : 'เอก', jobStatus: i > 5 ? 'closed' : 'open' })), {
+    'b/CONTACT': { d: '2026-12-21', n: '' }, 'c/QUOTATION': { d: '2026-12-21', n: '' }, 'd/CLOSED DEAL': { d: T, n: 'YES' },
+    ['e/' + STATUS_KEY]: mark('wait'), 'f/CLOSED DEAL': { d: T, n: 'NO' }, 'g/CLOSED DEAL': { d: T, n: 'YES' },
+  });
+  const all = Object.values(S.deals), by = statusSums(S, all, T);
+  it('each status with its customers and their money', () => {
+    expect(CUST_STS.map((k) => [k, by[k].n, by[k].fc])).toEqual([['new', 1, 1], ['talk', 1, 10], ['quoted', 1, 100], ['won', 2, 1001000], ['wait', 1, 10000], ['lost', 2, 10100000]]);
+    expect(countedFc(by)).toBe(1001111);
+  });
+  it('nothing falls between: counted, Waiting and ไม่ได้งาน make the whole', () => {
+    expect(countedFc(by) + by.wait.fc + by.lost.fc).toBe(moneySum(S, all).fc);
+    const part = (xs: Deal[]) => countedFc(statusSums(S, xs, T));
+    expect(part(all.filter((d) => d.jobStatus === 'open')) + part(all.filter((d) => d.jobStatus === 'closed'))).toBe(countedFc(by));
+  });
+  it('the figures of the year count it so: the total, its per cent, each person and channel; what came in stays whole', () => {
+    const st = salesStats(S, all, T);
+    expect(st.byStatus).toEqual(by);
+    expect([st.forecast, st.actual, st.achieved, st.total, st.yes, st.no]).toEqual([1001111, 6, 0, 8, 2, 1]);
+    expect([st.byResp['หมิว'].forecast, st.byResp['เอก'].forecast, st.byResp['หมิว'].actual, st.bySource.Event.forecast]).toEqual([10 + 1000, 1 + 100 + 1000000, 6, 1001111]);
+    expect([st.bySource.Event.n, st.byResp['หมิว'].n]).toEqual([8, 4]);
+  });
+});
+
+describe('waitDays: whose day is still to come, or has come', () => {
+  it('open jobs of every year, a joint quotation once, the earliest first', () => {
+    const S = state([deal('a'), deal('b', { year: '2568' }), deal('c'), deal('d'), deal('e', { jobStatus: 'closed' }), deal('h'), deal('m1'), deal('m2')], {
+      ['a/' + STATUS_KEY]: mark('wait', '2027-01-04', 'รองบ'), ['b/' + STATUS_KEY]: mark('wait', '2026-12-20'), ['c/' + STATUS_KEY]: mark('wait'),
+      // called since: used up
+      ['d/' + STATUS_KEY]: mark('wait', '2026-12-20'), 'd/CONTACT': { d: '2026-12-21', n: '' },
+      ['e/' + STATUS_KEY]: mark('wait', '2027-01-04'), ['h/' + STATUS_KEY]: mark('wait', T),
     });
-    expect('abcdefgh'.split('').map((id) => inForecast(S, S.deals[id], T))).toEqual([true, true, true, true, false, false, true, false]);
+    S.jqt = { h: { title: 'ร่วม', at: '2026-12-20T03:00:00.000Z', by: 'me' } };
+    S.jqm = { 'h/m1': { share: null, pct: null, at: '1', by: 'me' }, 'h/m2': { share: null, pct: null, at: '2', by: 'me' } };
+    expect(waitDays(S, T).map((x) => [x.d.id, x.day, x.why, x.due])).toEqual([['b', '2026-12-20', '', true], ['h', T, '', true], ['a', '2027-01-04', 'รองบ', false]]);
   });
 });
 

@@ -9,6 +9,7 @@ import { applyRow, localRecords, noEffects, parseMe, type SharedState } from './
 import { BUILTIN, type CapSet } from './caps';
 import { dmTh } from './format';
 import type { Task } from './types';
+import { markRec, STATUS_KEY } from './custStatus';
 
 const TODAY = '2026-10-12';
 const SINCE = '2026-10-01';
@@ -609,6 +610,31 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
     expect(g.n).toBe(2);
     expect(r.count).toBe(2);
     expect(g.rows[0].sub).toBe(`งานปี 2569 | ติดต่อใหม่ ${dmTh('2026-10-02')} | หมิว`);
+  });
+  it('a customer Waiting for its day is among them, the earliest first, with what it waits for', () => {
+    const x = kept(), s = x.S;
+    const wait = (id: string, name: string, resp: string, day: string, why = '') => {
+      deal(s, id, name, resp);
+      s.steps[`${id}/${STATUS_KEY}`] = markRec({ st: 'wait', day, why });
+    };
+    wait('w1', 'บริษัท ช จำกัด', 'เอก', '2026-10-05', 'รองบปีหน้า');
+    wait('w2', 'บริษัท ซ จำกัด', 'หมิว', '2026-10-15');
+    wait('w3', 'บริษัท ฌ จำกัด', 'หมิว', '2026-12-01'); // too far ahead
+    wait('w4', 'บริษัท ญ จำกัด', 'หมิว', ''); // no day yet
+    const g = bellItems(x).groups.find((y) => y.kind === 'recon')!;
+    expect(g.rows.map((r) => [r.key, r.right, r.count])).toEqual([
+      ['r:k2', { text: 'เลยกำหนด 10 วัน', chip: 'warn' }, true],
+      ['w:w1', { text: 'เลยกำหนด 7 วัน', chip: 'warn' }, true],
+      ['r:k1', { text: 'ถึงกำหนดวันนี้', chip: 'warn' }, true],
+      ['w:w2', { text: 'อีก 3 วัน' }, false],
+      ['r:k3', { text: 'อีก 5 วัน' }, false],
+    ]);
+    expect(g.n).toBe(3);
+    expect(g.rows[1].sub).toBe(`งานปี 2569 | Waiting | ติดต่อใหม่ ${dmTh('2026-10-05')} | รองบปีหน้า | เอก`);
+    expect(g.rows[1].go).toEqual({ deal: 'w1' });
+    // contacted since its day: it needs a new one, the bell is quiet
+    s.steps['w1/CONTACT'] = { d: '2026-10-06', n: '' };
+    expect(bellItems(x).groups.find((y) => y.kind === 'recon')!.rows.map((r) => r.key)).not.toContain('w:w1');
   });
   it("someone's own (mine scope) only, and none for an account that does not see the Sales Tracker", () => {
     expect(bellItems({ ...kept(), me: 'เอก', caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k1', 'k3']);

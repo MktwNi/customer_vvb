@@ -15,7 +15,8 @@
  *   update): quotations waiting for this checker, this person's own quotations sent back (or checked in the
  *   last 7 days), instalments late or due soon, and appointments due today or late.
  */
-import { DUE_SOON, QUOTE_STAGE, fmtMoney, jobServices, payDue, type Deal, type DealDoc, type SalesState } from './sales';
+import { DUE_SOON, QUOTE_STAGE, fmtMoney, jobServices, payDue, waitDays, type Deal, type DealDoc, type SalesState } from './sales';
+import { ST_WORD } from './custStatus';
 import { withSvc } from './jobs';
 import { TT } from './constants';
 import { addDays, daysBetween, dmTh, localDay, pad } from './format';
@@ -743,22 +744,27 @@ export function bellItems(x: BellIn): { groups: BellGroup[]; count: number } {
     }));
   }
 
-  // jobs closed and kept for a follow-up (ปิดแต่เก็บไว้ติดตาม, lib/recontact.ts) whose date to contact again has come
-  // (counted) or comes within RECON_AHEAD days (shown): the job's ผู้รับผิดชอบ, or everyone's; the earliest first.
-  // A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
+  // jobs closed and kept for a follow-up (ปิดแต่เก็บไว้ติดตาม, lib/recontact.ts), and customers Waiting for a day (lib/sales
+  // waitDays), whose date to contact again has come (counted) or comes within RECON_AHEAD days (shown): the job's
+  // ผู้รับผิดชอบ, or everyone's; the earliest first. A row opens the job, where เปิดรอบใหม่ starts the next cycle (owner,
+  // Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   if (may('view.sales')) {
     const until = addDays(today, RECON_AHEAD);
-    const kept = Object.values(S.deals)
-      .map((d) => ({ d, date: recontactOf(S, d) }))
+    // (`why`: what a Waiting one waits for; null = a job closed and kept)
+    const all: { d: Deal; date: string; why: string | null }[] = [
+      ...Object.values(S.deals).map((d) => ({ d, date: recontactOf(S, d), why: null })),
+      ...waitDays(S, today).map((w) => ({ d: w.d, date: w.day, why: w.why })),
+    ];
+    const soon = all
       .filter(({ d, date }) => date && date <= until && (team || sameName(d.resp, me)))
       .sort((a, b) => a.date.localeCompare(b.date) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
-    add('recon', kept.map(({ d, date }) => {
+    add('recon', soon.map(({ d, date, why }) => {
       const due = date <= today;
       return {
-        key: 'r:' + d.id,
+        key: (why == null ? 'r:' : 'w:') + d.id,
         kind: 'recon',
         title: bellName(S, d),
-        sub: [`งานปี ${d.year}`, 'ติดต่อใหม่ ' + dmTh(date), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
+        sub: [`งานปี ${d.year}`, why == null ? '' : ST_WORD.wait, 'ติดต่อใหม่ ' + dmTh(date), short(why || ''), team && d.resp ? d.resp : ''].filter(Boolean).join(' | '),
         right: due ? { text: date === today ? 'ถึงกำหนดวันนี้' : `เลยกำหนด ${daysBetween(date, today)} วัน`, chip: 'warn' } : { text: `อีก ${daysBetween(today, date)} วัน` },
         count: due,
         go: { deal: d.id },

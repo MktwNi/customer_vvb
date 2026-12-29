@@ -19,6 +19,7 @@ import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { workCardSub } from '../lib/workUi';
 import type { CapId } from '../lib/caps';
+import { markRec, STATUS_KEY } from '../lib/custStatus';
 import type { ExecWeek } from '../lib/execSummary';
 import type { Built, Company, LogEntry, Task } from '../lib/types';
 
@@ -150,21 +151,44 @@ describe('one set of figures', () => {
 
   it('counts each job in one state: the lines and the steps come to the total', () => {
     expect(kpi(h(), 'งานทั้งหมดปี 2569')).toBe('7งาน');
-    expect(words(h())).toContain('เสนอขาย 1 | กำลังทำ 1 เสร็จแล้ว 2 | ไม่ได้งาน 3');
-    const steps = ['ติดต่อประสานงาน', 'ส่งใบเสนอราคา', 'ติดตามผล', 'ได้งาน รอชำระเงิน', 'ชำระเงิน', 'ไม่ได้งาน'].map((l) => n(cell(h(), l)));
-    expect(steps).toEqual([0, 1, 0, 0, 3, 3]);
+    expect(words(h())).toContain('เสนอขาย 1 | กำลังทำ 1 | เสร็จแล้ว 2 Waiting 0 | ไม่ได้งาน 3');
+    const steps = ['ติดต่อประสานงาน', 'ส่งใบเสนอราคา', 'ติดตามผล', 'ได้งาน รอชำระเงิน', 'ชำระเงิน', 'Waiting', 'ไม่ได้งาน'].map((l) => n(cell(h(), l)));
+    expect(steps).toEqual([0, 1, 0, 0, 3, 0, 3]);
     // the payer of a joint quotation is not a job: its companies are
-    expect(words(h())).toMatch(/งานทวนสอบ \(VVB\) 5 เคส เสนอขาย 1 กำลังทำ 1 เสร็จแล้ว 2 ไม่ได้งาน 1/);
-    expect(words(h())).toMatch(/งานที่ปรึกษา 2 งาน เสนอขาย 0 กำลังทำ 0 เสร็จแล้ว 0 ไม่ได้งาน 2/);
+    expect(words(h())).toMatch(/งานทวนสอบ \(VVB\) 5 เคส เสนอขาย 1 กำลังทำ 1 เสร็จแล้ว 2 Waiting 0 ไม่ได้งาน 1/);
+    expect(words(h())).toMatch(/งานที่ปรึกษา 2 งาน เสนอขาย 0 กำลังทำ 0 เสร็จแล้ว 0 Waiting 0 ไม่ได้งาน 2/);
   });
 
   it('says in words what a percentage is of, and how a lost job ended', () => {
     // won: B, J1, J2; lost: L, J3. N was closed without a result: lost, but in no win rate
     expect(kpi(h(), 'ปิดการขายได้')).toBe('3งาน');
-    expect(sec(h(), 'bz-b-res')).toContain('60% Win rate ปิดได้ 3 จาก 5 งานที่รู้ผล ไม่รวม 1 งานที่ปิดโดยไม่ระบุผล ปิดได้ 3 ไม่ได้งาน 3 รอผล 1');
+    expect(sec(h(), 'bz-b-res')).toContain('60% Win rate ปิดได้ 3 จาก 5 งานที่รู้ผล ไม่รวม 1 งานที่ปิดโดยไม่ระบุผล ปิดได้ 3 ไม่ได้งาน 3 เสนอขาย 1 Waiting 0');
     // A's, B's and the joint quotation's Forecast; what a lost job was worth is not waited for
     expect(sec(h(), 'bz-b-fc')).toBe('รับเงินแล้วเทียบ Forecast 56% ของ Forecast Actual รับแล้ว 133,680 Forecast 238,200');
     expect(words(h())).toContain('ไม่ไปต่อ ไม่ได้งาน 3 ปิดโดยไม่ระบุผล 1');
+  });
+
+  it('a customer Waiting stands apart everywhere: its own figure, its own Forecast, in no total', () => {
+    const wait = (day: string) => {
+      const s = tracker();
+      s.steps[`dA/${STATUS_KEY}`] = markRec({ st: 'wait', day, why: 'รองบปีหน้า' });
+      return routed(engine(undefined, s));
+    };
+    const x = wait('2027-01-05'), w = words(x);
+    expect(w).toContain('เสนอขาย 0 | กำลังทำ 1 | เสร็จแล้ว 2 Waiting 1 | ไม่ได้งาน 3');
+    expect(w).toMatch(/งานทวนสอบ \(VVB\) 5 เคส เสนอขาย 0 กำลังทำ 1 เสร็จแล้ว 2 Waiting 1 ไม่ได้งาน 1/);
+    expect(w).toContain('แยกไว้ Waiting 1 Forecast 85,800 ไม่ไปต่อ ไม่ได้งาน 3');
+    expect(sec(x, 'bz-b-res')).toContain('ปิดได้ 3 ไม่ได้งาน 3 เสนอขาย 0 Waiting 1');
+    // the ring's Forecast without its 85,800 (238,200 with it)
+    expect(sec(x, 'bz-b-fc')).toContain('Forecast 152,400');
+    expect(w).toContain('| Forecast ไม่รวม Waiting และงานที่ไม่ได้');
+    // silent until its day (only B is to be called: 37 days), then said in its own words
+    expect(kpi(x, 'ค้างติดตาม')).toBe('1งาน');
+    expect(w).not.toContain('ถึงวันติดต่อ');
+    const due = wait(TODAY);
+    expect(kpi(due, 'ค้างติดตาม')).toBe('2งาน');
+    expect(words(due)).toContain('ไม่ได้ติดต่อเกิน 14 วัน 1 งาน Waiting ถึงวันติดต่อ 1 งาน');
+    expect(sec(due, 'bz-f-h')).toContain('Company A ถึงวันติดต่อ');
   });
 
   it('writes nothing and calls no network', () => {
@@ -443,7 +467,7 @@ describe('the boxes of the old Dashboard', () => {
   it('the latest wins: the day, the service, what came in (or the Forecast, said to be one)', () => {
     expect(sec(page(), 'bz-b-res')).toMatch(/ปิดการขายได้ล่าสุด และเงินที่รับแล้ว CB Company B 25 ต.ค. \| VVB-CFO \| 43,680 CJ Company J1 20 ต.ค. \| VVB-CFP \| 60,000 CJ Company J2 20 ต.ค. \| VVB-CFP \| 30,000$/);
     expect(sec(jobs({ forecast: 5000 }), 'bz-b-res')).toMatch(/1 ธ.ค. \| ไม่ระบุบริการ \| Forecast 5,000$/);
-    expect(sec(jobs({}), 'bz-b-res')).toBe('ผลการขาย — Win rate ยังไม่มีงานที่รู้ผล ปิดได้ 0 ไม่ได้งาน 0 รอผล 1 ปิดการขายได้ล่าสุด ยังไม่มีงานที่ปิดได้');
+    expect(sec(jobs({}), 'bz-b-res')).toBe('ผลการขาย — Win rate ยังไม่มีงานที่รู้ผล ปิดได้ 0 ไม่ได้งาน 0 เสนอขาย 1 Waiting 0 ปิดการขายได้ล่าสุด ยังไม่มีงานที่ปิดได้');
   });
 
   it('the contacts are of now: with the team\'s own, and gone from the page of another year', () => {

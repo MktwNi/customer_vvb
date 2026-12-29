@@ -541,7 +541,7 @@ export function Plan() {
             const ot = r.task;
             const off = offers.get(r.key);
             // what is late, in words (the order already puts it first; the deal panel's words for a job)
-            const warn = ot && ot.date < today ? 'นัดเกินกำหนด' : r.idle != null ? `ไม่ได้ติดต่อ ${fmtN(r.idle)} วัน` : '';
+            const warn = ot && ot.date < today ? 'นัดเกินกำหนด' : r.idle != null ? `ไม่ได้ติดต่อ ${fmtN(r.idle)} วัน` : r.due ? 'ถึงวันติดต่อ' : '';
             const meta = [c ? D.prov[c.prov] : j && j.deal.section ? 'หมวด ' + j.deal.section : '', r.owner].filter(Boolean).join(' | ');
             const openDeal = () => j && set({ deal: j.deal.id });
             return (

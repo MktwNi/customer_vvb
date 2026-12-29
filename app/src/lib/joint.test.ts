@@ -254,7 +254,7 @@ describe('under a ผู้รับผิดชอบ / SOURCE / REFERRAL filte
     expect(receivables(s, list, T, true).receivable).toBe(642000 / 4);
     expect(receivedIn(s, list, yr, T, true)).toBe(642000 / 4);
     expect(owedIn(s, list, yr, T, true)).toBe(642000 / 4);
-    expect(moneySum(s, list, true)).toEqual({ fc: 321000, ac: 160500, fcOpen: 321000, fcClosed: 0 });
+    expect(moneySum(s, list, true)).toEqual({ fc: 321000, ac: 160500 });
     const lines = jointCashLines(s, list, T, true);
     expect(lines.map((l) => [l.deal.id, l.stage, l.kind, l.amt])).toEqual([['h', 'PAY1', 'got', 160500], ['h', 'PAY2', 'owed', 160500]]);
     expect(cashYear(lines, '2569').totals.got).toBe(salesStats(s, list, T, true).actual);

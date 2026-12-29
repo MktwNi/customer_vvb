@@ -69,8 +69,10 @@ describe('sales tracker rules (same as the original tracker)', () => {
     const ds = [deal({ id: '1', source: ['TGO'], resp: 'เอ', forecast: 100 }), deal({ id: '2', source: ['TGO'], resp: 'บี', forecast: 300 }), deal({ id: '3', source: ['Partner'], forecast: 50 }), deal({ id: '4' })];
     const S = state(ds, { '1/CLOSED DEAL': { d: '', n: 'YES' }, '2/CLOSED DEAL': { d: '', n: 'NO' }, '3/CLOSED DEAL': { d: '', n: 'YES' }, '1/CALL1': { d: '2026-10-01', n: '' } });
     const st = salesStats(S, ds, '2026-10-06');
-    expect(st).toMatchObject({ total: 4, yes: 2, no: 1, none: 1, decided: 3, winRate: 67, forecast: 450 });
-    expect(st.bySource.TGO).toEqual({ n: 2, forecast: 400, yes: 1, decided: 2 });
+    expect(st).toMatchObject({ total: 4, yes: 2, no: 1, none: 1, decided: 3, winRate: 67, forecast: 150 });
+    // (what a lost job asked for is no Forecast any more)
+    expect(st.byStatus.lost).toEqual({ n: 1, fc: 300 });
+    expect(st.bySource.TGO).toEqual({ n: 2, forecast: 100, yes: 1, decided: 2 });
     // the five steps (CALL1 counts at CONTACT; CLOSE is stored as CLOSED DEAL; PAY: an installment received)
     expect(st.stages.map((x) => [x.name, x.code, x.n])).toEqual([['CONTACT', 'CONTACT', 1], ['QUOTATION', 'QUOTATION', 0], ['FOLLOW', 'FOLLOW', 0], ['CLOSED DEAL', 'CLOSE', 3], ['PAY', 'PAY', 0]]);
     expect(st.byResp['(ไม่ระบุ)'].n).toBe(2);

@@ -660,9 +660,6 @@ export function custStatus(s: SalesState, d: Deal, today: string): CustSt {
   if (sent) return 'quoted';
   return startedAt(s, p) || (jointOf(s, p)?.members || []).some((x) => startedAt(s, x.deal)) ? 'talk' : 'new';
 }
-/** Does its money count in Forecast รวม (the first four statuses, open or closed): the one rule of every page. A joint
- *  quotation's money is its payer's, so its status is the payer's, whatever one company said by itself. */
-export const inForecast = (s: SalesState, d: Deal, today: string): boolean => !ST_APART.includes(custStatus(s, payerDeal(s, d), today));
 
 /** A Waiting customer's day to contact again: none set yet, still ahead, due (come, and nobody has contacted them since),
  *  or used (come, and somebody has: it needs a new day). */
@@ -676,6 +673,17 @@ export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
   const p = payerDeal(s, d), m = statusMark(s, p)!;
   const called = () => [d, p, ...(p === d ? jointOf(s, d)?.members.map((x) => x.deal) || [] : [])].some((x) => lastContact(s, x, today) >= m.day);
   return { day: m.day, why: m.why, state: !m.day ? 'none' : m.day > today ? 'ahead' : called() ? 'used' : 'due' };
+}
+
+/** The open jobs Waiting for a day that is ahead, or has come with nobody having contacted them since (`due`): of every
+ *  year (the day is often in the next one), a joint quotation once, by its payer's row; the earliest day first. */
+export function waitDays(s: SalesState, today: string): { d: Deal; day: string; why: string; due: boolean }[] {
+  return Object.values(s.deals)
+    .flatMap((d) => {
+      const w = d.jobStatus === 'open' && jointRole(s, d) !== 'member' ? waitOf(s, d, today) : null;
+      return w && (w.state === 'ahead' || w.state === 'due') ? [{ d, day: w.day, why: w.why, due: w.state === 'due' }] : [];
+    })
+    .sort((a, b) => a.day.localeCompare(b.day) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
 }
 
 /** Why a customer is to be contacted now: nobody has for more than OVERDUE_DAYS (`late`: `n` days since the last
@@ -2203,19 +2211,34 @@ export function holdOwners(s: SalesState, h: MoneyHold, amount: number): { deal:
   const o = moneyOwners(s, h.d, amount);
   return h.keep ? h.keep.map((i) => o[i]).filter(Boolean) : o;
 }
-/** The Forecast and Actual a list holds (a section's sums, the KPI footer's open / closed split, the
- *  closed tab), a joint quotation once (or its kept parts). */
+/** The Forecast and Actual a list holds, whatever the status of its jobs (a group's sums, one job's money), a joint
+ *  quotation once (or its kept parts). What of a Forecast counts in Forecast รวม: statusSums, countedFc. */
 export function moneySum(s: SalesState, deals: Deal[], attr = false) {
-  const r = { fc: 0, ac: 0, fcOpen: 0, fcClosed: 0 };
+  const r = { fc: 0, ac: 0 };
   for (const h of moneyHolds(s, deals, attr)) {
-    const m = dealMoney(s, h.d), fc = holdPart(s, h, m.forecast || 0);
-    r.fc += fc;
+    const m = dealMoney(s, h.d);
+    r.fc += holdPart(s, h, m.forecast || 0);
     r.ac += holdPart(s, h, m.actual || 0);
-    if (h.d.jobStatus === 'closed') r.fcClosed += fc;
-    else r.fcOpen += fc;
   }
   return r;
 }
+/** The customers of a status, and their Forecast. */
+export interface StSum { n: number; fc: number }
+export type StSums = Record<CustSt, StSum>;
+/**
+ * The customers of a list by status, and their Forecast: the boxes over the table, and the one rule behind every Forecast
+ * รวม (countedFc: the first four; Waiting and ไม่ได้งาน stand apart). A joint quotation's money counts once, split among its
+ * companies by their parts, each part under that company's status; while it has no company yet its payer's row, which is no
+ * customer, holds it. With `attr` only the parts of the companies listed (the comment above jointAttr).
+ */
+export function statusSums(s: SalesState, deals: Deal[], today: string, attr = false): StSums {
+  const by = Object.fromEntries(CUST_STS.map((k) => [k, { n: 0, fc: 0 }])) as StSums;
+  deals.forEach((d) => jointRole(s, d) !== 'header' && by[custStatus(s, d, today)].n++);
+  moneyHolds(s, deals, attr).forEach((h) => holdOwners(s, h, dealMoney(s, h.d).forecast || 0).forEach((o) => (by[custStatus(s, o.deal, today)].fc += o.amt)));
+  return by;
+}
+/** What counts in Forecast รวม. */
+export const countedFc = (by: StSums) => CUST_STS.reduce((a, k) => a + (ST_APART.includes(k) ? 0 : by[k].fc), 0);
 /** cashLines over what a list holds: with `attr` a joint quotation's lines carry only its kept members'
  *  parts (lines of no part are left out); without, cashLines as it is. */
 export function jointCashLines(s: SalesState, deals: Deal[], today: string, attr = false): CashLine[] {
@@ -2478,7 +2501,10 @@ export function receivables(s: SalesState, deals: Deal[], today: string, attr = 
 
 export interface SalesStats extends Receivables {
   total: number; yes: number; no: number; wait: number; none: number; decided: number; winRate: number;
+  /** `forecast` (and fcConfirmed, and every group's): Forecast รวม, without Waiting and ไม่ได้งาน (statusSums, whose sums by
+   *  status are in `byStatus`); `actual` is what came in, whatever the status */
   forecast: number; actual: number; achieved: number; fcConfirmed: number; acConfirmed: number;
+  byStatus: StSums;
   open: number; closed: number; overdue: number;
   bySource: Record<string, { n: number; forecast: number; yes: number; decided: number }>;
   byService: Record<string, number>;
@@ -2497,8 +2523,9 @@ export function salesStats(s: SalesState, deals: Deal[], today: string, attr = f
   return withActIndex(s, () => statsPass(s, deals, today, attr));
 }
 function statsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): SalesStats {
+  const byStatus = statusSums(s, deals, today, attr);
   const st: SalesStats = {
-    total: 0, yes: 0, no: 0, wait: 0, none: 0, decided: 0, winRate: 0, forecast: 0, actual: 0, achieved: 0, fcConfirmed: 0, acConfirmed: 0,
+    total: 0, yes: 0, no: 0, wait: 0, none: 0, decided: 0, winRate: 0, forecast: countedFc(byStatus), actual: 0, achieved: 0, fcConfirmed: 0, acConfirmed: 0, byStatus,
     open: 0, closed: 0, overdue: 0, bySource: {}, byService: {}, stages: teamSteps(s.cfg).map((x) => ({ name: x.id, code: x.code, th: x.th, n: 0 })), byResp: {}, byReferral: {},
     ...receivables(s, deals, today, attr),
   };
@@ -2514,18 +2541,16 @@ function statsPass(s: SalesState, deals: Deal[], today: string, attr: boolean): 
   // the money: each deal once, a joint quotation once on its header (or the parts of its members in the
   // list, under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter), apportioned to its members' people
   moneyHolds(s, deals, attr).forEach((h) => {
-    const m = dealMoney(s, h.d);
-    const fc = m.forecast || 0, ac = m.actual || 0;
-    st.forecast += holdPart(s, h, fc);
+    const m = dealMoney(s, h.d), ac = m.actual || 0;
     st.actual += holdPart(s, h, ac);
-    if (m.fcConfirmed) st.fcConfirmed += holdPart(s, h, fc);
     // only what the documents back: money received by hand on other installments is not confirmed by one
     if (m.acConfirmed) st.acConfirmed += holdPart(s, h, ac - m.hand);
-    if (!h.g) money(h.d, fc, ac);
-    else {
-      const fcs = holdOwners(s, h, fc), acs = holdOwners(s, h, ac);
-      fcs.forEach((o, i) => money(o.deal, o.amt, acs[i].amt));
-    }
+    const acs = holdOwners(s, h, ac);
+    holdOwners(s, h, m.forecast || 0).forEach((o, i) => {
+      const fc = ST_APART.includes(custStatus(s, o.deal, today)) ? 0 : o.amt;
+      if (m.fcConfirmed) st.fcConfirmed += fc;
+      money(o.deal, fc, acs[i].amt);
+    });
   });
   deals.forEach((d) => {
     if (jointRole(s, d) === 'header') return;

@@ -33,11 +33,14 @@ import { cashLines, cashYear, cashYears } from '../lib/sales';
 import { askPay } from '../components/PayChk';
 import { previewOf } from '../lib/payCheck';
 import { cashLensOf, lensSum, yearMoneyLabel } from '../lib/cashUi';
+// the customers' status (lib/custStatus.ts): Forecast รวม counts the first four, Waiting and ไม่ได้งาน stand apart
+import { ST_WORD } from '../lib/custStatus';
+import { countedFc, statusSums } from '../lib/sales';
 // joint quotations (package quotes, item 7): bands and member rows, counted once
 import { customersOf, jobServices, jointAttr, jointHeadOf, jointOf, jointRole, moneyHolds, moneySum, type QuoteF } from '../lib/sales';
 import { canMergeFrom, closedOrder, jointNo, jointRows, rowDeals, type JRow } from '../lib/joint';
 // the work count (jobs, companies worked for): the ปิดงาน tab's line and counter, its export
-import { closedExportSub, closedLine, closedMeta, closedTabRows } from '../lib/workUi';
+import { closedExportSub, closedLine, closedMeta, closedMoney, closedTabRows } from '../lib/workUi';
 import { JointBand, JointCard, JointClosedRows, JointShare } from '../components/JointQt';
 // units (package dash): the หน่วยงาน filter's set-up link
 import { UnitsDialog } from '../components/UnitsDialog';
@@ -66,7 +69,7 @@ const toSlF = (F: SalesFilter): UIState['slF'] => {
   return Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined && v !== '' && v !== null)) as UIState['slF'];
 };
 /** Anything that narrows the rows besides the quick view (the count and "ล้างทั้งหมด" show then). */
-const narrowed = (F: SalesFilter) => !!(F.date || F.resp || F.source || F.service || F.referral || F.section || F.result || F.quote || (F.q || '').trim() || F.quick === 'paylate');
+const narrowed = (F: SalesFilter) => !!(F.st || F.date || F.resp || F.source || F.service || F.referral || F.section || F.result || F.quote || (F.q || '').trim() || F.quick === 'paylate');
 /** The date filter in force (salesTk DateIn). */
 const dateIn = (F: SalesFilter, today: string): DateIn | null => (F.date ? { f: F.date, basis: F.date.basis, r: resolveDate(F.date, F.year, today) } : null);
 
@@ -84,8 +87,9 @@ export function Sales() {
   const fT: SalesFilter = lens ? { ...f, money: 'cash' } : f;
   // (the search reads the deal's contacts too: the people linked to it)
   const shown = filterDeals(S, fT, today, e.contactHay);
-  // the quick views are about open work: their counts come from the other filters, and the closed tab ignores them
-  const noQuick = f.quick || lens ? filterDeals(S, { ...fT, quick: '' }, today, e.contactHay) : shown;
+  // the quick views and the status are ways to look at the same customers: their counts and the KPI cards come from the other
+  // filters, and the closed tab ignores both
+  const noQuick = f.quick || f.st || lens ? filterDeals(S, { ...fT, quick: '', st: undefined }, today, e.contactHay) : shown;
   // the ปิดงาน tab's rows: the table's filters (not the lens nor a quick view), closed jobs only
   const closedRows = closedTabRows(S, f, today, e.contactHay);
   // not memoised: the engine changes S.deals in place (an import or a team sync can add a year)
@@ -621,14 +625,15 @@ function NoMatch({ text }: { text: string }) {
 
 /** The KPI cards (design §7.1): the year's money (open and closed jobs: closing a paid job must not take
  *  its revenue out of the totals), what is still to be received, and the share of jobs won. They follow
- *  the filters (the date range too), not the quick view; money is each matching job's whole figure, and
+ *  the filters (the date range too), not the quick view nor the status picked; money is each matching job's whole figure, and
  *  the caption says the range. Only the footers of รับเงิน and ครบกำหนดชำระ count money inside the range. */
 function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: Deal[]; all: Deal[]; today: string; year: string; date: DateIn | null; attr: boolean }) {
   const { ui, set } = useApp();
   // a joint quotation once (under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter: the parts of its companies shown)
   const st = salesStats(S, all, today, attr);
   const rc = receivables(S, open, today, attr);
-  const { fcOpen, fcClosed } = moneySum(S, all, attr);
+  // Forecast รวม counts the first four statuses; what is Waiting is said beside it, apart
+  const fcOpen = countedFc(statusSums(S, open, today, attr)), apart = st.byStatus.wait;
   const m = (n: number) => fmtMoney(Math.round(n)) || '0';
   const pct = st.forecast > 0 ? Math.round((st.actual / st.forecast) * 100) : null;
   const words = date ? BASIS_TH[date.basis] : null;
@@ -638,7 +643,7 @@ function Kpis({ S, open, all, today, year, date, attr }: { S: SalesState; open: 
   const owed = date?.basis === 'due' ? owedIn(S, all, date.r, today, attr) : null;
   return (
     <div className="kpis sl-kpis">
-      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(fcClosed)}</b></>} />
+      <Kpi hero label={label} title={title} value={m(st.forecast)} unit="บาท" foot={<><span>งานเปิด <b>{m(fcOpen)}</b> | ปิดแล้ว <b>{m(st.forecast - fcOpen)}</b></span>{apart.n > 0 && <span className="sl-kpi-apart">{ST_WORD.wait} อีก <b>{m(apart.fc)}</b> แยกไว้ ไม่รวม</span>}</>} />
       <Kpi
         label="Actual รวม"
         value={m(st.actual)}
@@ -1730,7 +1735,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
   // a joint quotation's money counts once, on the header (under a ผู้รับผิดชอบ / SOURCE / REFERRAL filter, the
   // parts of its companies shown)
   const attr = jointAttr(F);
-  const money = e.can('view.money') ? moneySum(S, deals, attr) : null;
+  const money = e.can('view.money') ? closedMoney(S, deals, today, attr) : null;
   // a joint quotation is one group (its band, then its closed companies): the groups first, then the
   // other rows in their order (mockup 14; the export follows it, closedCsv)
   const flat = closedOrder(S, deals);
@@ -1755,7 +1760,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
             <Fragment key={i}>{i > 0 && ' | '}{w}<b>{n}</b>{u}</Fragment>
           ))}
         </span>
-        <span className="t-meta">{closedMeta(t, which)}</span>
+        <span className="t-meta">{closedMeta(t, which, money?.lostFc)}</span>
       </p>
       <Toolbar S={S} F={F} yearDeals={facets} today={today} job="closed" shown={t.jobs} total={total} />
       <div className="card sl-list">

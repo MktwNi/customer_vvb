@@ -1,9 +1,9 @@
 /** Small pure helpers behind the Sales Tracker screens (no DOM, so they are unit-tested). */
-import { TH_M, addDays, daysBetween, dmTh, localDay, todayISO } from './format';
+import { TH_M, addDays, daysBetween, dmTh, fmtN, localDay, todayISO } from './format';
 import { basisDates, customersOf, filterDeals, jobServices, jointAttr, jointHeadOf, jointRole, listValues, NONE, payerDeal, sectionsFor, withActIndex, workTally, type DateBasis, type ListF, type ListKey, type ResultF, type SalesFilter } from './sales';
 import {
   DEAL_STAGE, HOW_TH, KIND_TH, PAY_STATUS_TH, QUOTE_STAGE, beYear, closeReady, custStatus, stepCode, countedAt, dealMoney, dealResult, dealSteps, docMismatch, docsOf, dupCounted, fmtMoney, lastStage, mismatchText, NO_WAIT_DAY, overdueDays, payState, quoteSent, stepOf, waitOf,
-  type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
+  type CallDue, type Deal, type DealAct, type DealDoc, type DealSteps, type LineView, type PayLine, type PlanView, type QuoteF, type SalesCfg, type SalesState, type StepView,
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
 import { withSvc } from './jobs';
@@ -215,6 +215,10 @@ export function waitDay(day: string, today: string): string {
   const [y, m] = day.split('-');
   return day < addDays(today, 365) ? dmTh(day) : `${TH_M[+m - 1]} ${+y + 543}`;
 }
+/** What a customer to contact now reads (callDue): "ค้าง 57 วัน", or "ถึงวันติดต่อ" for one Waiting whose day has come. */
+export const callWord = (c: CallDue) => (c.why === 'day' ? 'ถึงวันติดต่อ' : `ค้าง ${fmtN(c.n)} วัน`);
+/** Why, for its tooltip. */
+export const callWhy = (c: CallDue) => (c.why === 'late' ? 'ไม่ได้ติดต่อเกิน 14 วัน' : c.n ? `เลยวันที่ตั้งไว้ว่าจะติดต่อใหม่มา ${fmtN(c.n)} วัน` : 'วันนี้เป็นวันที่ตั้งไว้ว่าจะติดต่อใหม่');
 /** A deal's status (row, phone card, panel): one of the six (custStatus) with its mark, one grey line under it, and
  *  whether to offer ปิดงาน (`sub` then reads "พร้อมปิดงาน", which viewers see in place of the button). */
 export interface StatusView { st: CustSt; kind: StatusKind; word: string; sub: string; ready: boolean }
