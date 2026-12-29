@@ -7,6 +7,7 @@ import { errText } from '../../lib/teamSync';
 import { dmTh, fmtN, localDay, pad, todayISO } from '../../lib/format';
 import { Notice, Segmented } from '../../components/ui';
 import { Select } from '../../components/Select';
+import { Bits } from '../../components/Bits';
 import { Check } from '../../components/Pop';
 import { nameLetter } from '../../components/Login';
 import { effRole, isOn, roleOf } from './shared';
@@ -315,16 +316,9 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
             )}
             {un.length > 0 && (
               <div className="na-un">
-                <span>
-                  ชื่อผู้รับผิดชอบที่ไม่ตรงกับบัญชีใด:{' '}
-                  {un.map((x, i) => (
-                    <span key={x.name}>
-                      {i > 0 && ' | '}
-                      <b>{x.name}</b> {fmtN(x.n)} งาน
-                    </span>
-                  ))}
-                </span>
-                <span className="na-m">งวดเงินและนัดของงานเหล่านี้ส่งถึงเฉพาะคนที่เลือก “ทั้งทีม” | แก้ช่องผู้รับผิดชอบให้เป็นชื่อบัญชี</span>
+                <span>ชื่อผู้รับผิดชอบที่ไม่ตรงกับบัญชีใด</span>
+                <Bits>{un.map((x) => <span key={x.name}><b>{x.name}</b> {fmtN(x.n)} งาน</span>)}</Bits>
+                <Bits className="na-m"><span>งวดเงินและนัดของงานเหล่านี้ส่งถึงเฉพาะคนที่เลือก “ทั้งทีม”</span><span>สร้างบัญชีด้วยชื่อเดียวกัน หรือเปลี่ยนผู้รับผิดชอบเป็นคนที่มีบัญชี</span></Bits>
                 <button type="button" className="lnk" onClick={() => go('sales', { slView: 'table', slF: { resp: { v: un.map((x) => x.name) } } })}>ดูงานเหล่านี้</button>
               </div>
             )}

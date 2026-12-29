@@ -521,6 +521,9 @@ function BandFig({ v, bp, note, children }: { v: number | null; bp: BandPart; no
   return <span className="sl-mn"><b>{m0(v)}</b>{note}{children}</span>;
 }
 
+/** The quotation's small line, item by item: it breaks between two of them, whole words, and no bar is left at a line's end. */
+const SubBits = ({ w }: { w: string[] }) => <Bits>{w.flatMap((x) => x.split(' | ')).filter(Boolean).map((x, i) => <Th key={i}>{x}</Th>)}</Bits>;
+
 /**
  * A joint quotation in the table: the band (the payer on top as a company's name is, "ใบเสนอราคาร่วม QT-… | CFP
  * มจพ | 4 บริษัท | หมิว" under it: lib/joint jointHead; the day it was sent, the Forecast counted once, the
@@ -561,7 +564,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
               <button type="button" className="jq-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={`${h.client} เปิดรายละเอียด`}>{shortName(h.client)}</button>
               <JobSvc svc={jobServices(S, h)} none={false} max={2} />
             </span>
-            <span className="jq-sub" title={jh.sub}>{jh.sub}{part ? ' | ' + part : ''}</span>
+            <span className="jq-sub" title={jh.sub}><SubBits w={[jh.sub, part]} /></span>
           </span>
         </th>
         <td className="k-last"><span className="jq-kdate">{sent ? isoTh(sent) : '—'}<small>{sent ? 'ส่งใบเสนอราคา' : 'ยังไม่ได้ส่ง'}</small></span></td>
@@ -611,7 +614,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
           <button type="button" className="jm-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={h.client}>{shortName(h.client)}</button>
           <JobSvc svc={jobServices(S, h)} none={false} />
         </span>
-        <span className="jm-s">{[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)].filter(Boolean).join(' | ')}</span>
+        <span className="jm-s"><SubBits w={[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)]} /></span>
       </div>
       <div className="jm-money">
         {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
@@ -654,7 +657,7 @@ export function JointClosedRows({ b, attr, onReopen }: { b: Extract<JRow, { k: '
         <td colSpan={3}>
           <span className="jq-in">
             <button type="button" className="jq-nm hv-tx co-name dense" onClick={() => set({ deal: h.id })} title={h.client}>{shortName(h.client)}</button>
-            <span className="jq-sub">{[jointHead(S, g).sub, v.cur ? `ฉบับที่ ${v.cur.n}` : '', part].filter(Boolean).join(' | ')}</span>
+            <span className="jq-sub"><SubBits w={[jointHead(S, g).sub, v.cur ? `ฉบับที่ ${v.cur.n}` : '', part]} /></span>
           </span>
         </td>
         <td><span className="jq-res">{resultsWord(S, g) || 'ยังไม่มีผล'}</span></td>

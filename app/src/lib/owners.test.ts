@@ -90,7 +90,7 @@ describe('the words for them', () => {
     expect(ownersText({ resp: '' })).toBe('');
   });
   it('the main one and how many more', () => {
-    expect(ownersShort(three)).toBe('สมชาย +2');
+    expect(ownersShort(three)).toBe('สมชาย\u00a0+2'); // (never parted at a line's end)
     expect(ownersShort({ resp: 'สมชาย' })).toBe('สมชาย');
   });
   it('who is which, once there is more than one', () => {

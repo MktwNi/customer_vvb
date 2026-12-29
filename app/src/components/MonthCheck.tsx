@@ -559,7 +559,7 @@ function Row({ S, r, today, ctl }: { S: SalesState; r: ChkRow; today: string; ct
           {got ? (
             <span className="cf-cell"><span>รับ {dayTh(r.date)}</span><small>{r.kind === 'orphan' ? 'ยกเลิกการรับแล้ว' : 'บันทึกโดย ' + (r.by.join(', ') || 'ไม่ระบุ')}</small></span>
           ) : (
-            <span className="cf-cell"><span>ครบกำหนด {dmTh(r.date)}</span><small>ผู้รับผิดชอบ {(r.deal && ownersShort(r.deal)) || 'ไม่ระบุ'}</small></span>
+            <span className="cf-cell"><span>ครบกำหนด {dmTh(r.date)}</span><small><Th>ผู้รับผิดชอบ</Th> <span className="own-k"><Th>{(r.deal && ownersShort(r.deal)) || 'ไม่ระบุ'}</Th></span></small></span>
           )}
         </td>
         <td><Evidence r={r} /></td>

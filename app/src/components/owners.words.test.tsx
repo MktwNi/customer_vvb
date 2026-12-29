@@ -21,7 +21,7 @@ import { NotifyAdmin } from '../tabs/users/NotifyAdmin';
 import { Editor } from '../tabs/users/Roles';
 import { NotifySettings } from './NotifySettings';
 import { CashView } from '../tabs/SalesCash';
-import { GccEngine } from '../lib/engine';
+import { GccEngine, type TeamDir } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { emptySales, newDeal, toPay, type Deal, type SalesState } from '../lib/sales';
 import { BUILTIN, CAP_IDS, settleCaps, type CapId, type CapSet } from '../lib/caps';
@@ -100,6 +100,16 @@ describe('a joint quotation', () => {
     expect(h).toContain('Company A สมชาย +2 | ถัดไป CONTACT');
     expect(h).toContain('Company B สุดา | ถัดไป CONTACT');
   });
+  it('its own line, longer by the people: broken between its items, no bar left at a line\'s end or start', () => {
+    const line = (h: string, c: string) => { const x = h.slice(h.indexOf(`class="${c}"`)); return x.slice(0, x.indexOf('</div>') < 0 ? 900 : Math.min(900, x.indexOf('</div>'))); };
+    const table = line(show(() => <Sales />, { slView: 'table' }), 'jq-sub'), closed = line(show(() => <Sales />, { slView: 'closed' }, { sales: tracker(true) }), 'jq-sub');
+    at.phone = true;
+    const card = line(show(() => <Sales />, { slView: 'table' }), 'jm-s');
+    for (const x of [table, closed, card]) {
+      expect(x).toMatch(/^class="j[mq]-s(ub)?"[^>]*><span class="bits">/);
+      expect(words('<i ' + x)).toMatch(/^ใบเสนอราคาร่วม \| CFP \| 2 บริษัท \| สมชาย \+1( \||$| )/);
+    }
+  });
   it('among the closed jobs', () => {
     const h = show(() => <Sales />, { slView: 'closed' }, { sales: tracker(true) });
     const row = (n: string) => words(h.split('<tr').find((x) => x.includes('jq-cm') && x.includes(n))!.replace(/^[^>]*>/, ''));
@@ -175,6 +185,13 @@ describe('rights and e-mails', () => {
     expect(page()).toContain('นัดในขั้นตอน Sales Tracker ส่งถึงผู้ดูแลหลักและผู้ดูแลรองของงาน |');
     expect(page(true)).toContain('ส่งถึงผู้ดูแลหลักของงาน และคนที่เลือก “ทั้งทีม”');
     expect(page(true)).toContain('นัดในขั้นตอน Sales Tracker ส่งถึงผู้ดูแลหลักของงาน |');
+  });
+  it('the names no account has: an account made for them, or someone else; the names are never left with a bar at a line\'s end', () => {
+    const dir = { users: [{ u: 'u2', name: 'สมชาย', role: 'sales', on: 1 }], roles: [], grants: {}, reqs: {}, audit: [], v4: true } as unknown as TeamDir;
+    const h = show(() => <NotifyAdmin dir={dir} onEditUser={none} onRoles={none} />), i = h.indexOf('class="na-un"');
+    expect(words(h.slice(i, h.indexOf('ดูงานเหล่านี้')))).toContain('ชื่อผู้รับผิดชอบที่ไม่ตรงกับบัญชีใด มาลี 3 งาน | วิชัย 1 งาน | สุดา 1 งาน');
+    expect(words(h)).toContain('สร้างบัญชีด้วยชื่อเดียวกัน หรือเปลี่ยนผู้รับผิดชอบเป็นคนที่มีบัญชี');
+    expect(h.slice(i, i + 300)).toContain('class="bits"');
   });
   it('"งานที่ฉันรับผิดชอบ" of one\'s own', () => {
     const mine = (old?: boolean) => words(show(() => <NotifySettings onClose={none} />, {}, { old, set: (e) => void Object.defineProperty(e, 'notifyLive', { value: { on: true, since: '' } }) }));

@@ -275,6 +275,8 @@
 .own-n2{display:flex;gap:4px;min-width:0;font-size:var(--fs-meta);color:var(--muted)}
 .own-nx{flex:none}
 .own-w{white-space:nowrap}
+/* (a name that does not fit goes to the next line whole, and only one longer than a line is broken) */
+.own-k{display:inline-block;max-width:100%}
 /* the job panel's ผู้ดูแลรอง: every name, on as many lines as they take */
 .sel-btn.field.own-field{height:auto;min-height:var(--ctl);padding:8px 12px;line-height:1.5}
 .own-field .sel-v{white-space:normal}

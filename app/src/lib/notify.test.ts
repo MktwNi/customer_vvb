@@ -251,7 +251,7 @@ describe('the bell', () => {
     expect(pays('ปลา')).toEqual(['dC']);
     expect(pays('ฝน')).toBeUndefined();
     const all = bellItems(base).groups.find((g) => g.kind === 'pay')!.rows;
-    expect(all.map((x) => x.sub.split(' | ').pop())).toEqual(['เอก +2', 'มกร']);
+    expect(all.map((x) => x.sub.split(' | ').pop())).toEqual(['เอก\u00a0+2', 'มกร']);
   });
 
   it('before the script has notifications: payments and appointments only; no accounts: no checks, everything else', () => {
@@ -637,6 +637,6 @@ describe('the bell: jobs kept for a follow-up (ปิดแต่เก็บไ
     const b = kept();
     b.S.deals.k1.co = ['หมิว'];
     expect(bellItems({ ...b, caps: SALES, scope: 'mine' }).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.go.deal)).toEqual(['k2', 'k1']);
-    expect(bellItems(b).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.sub.split(' | ').pop())).toEqual(['หมิว', 'เอก +1', 'เอก']);
+    expect(bellItems(b).groups.find((x) => x.kind === 'recon')!.rows.map((x) => x.sub.split(' | ').pop())).toEqual(['หมิว', 'เอก\u00a0+1', 'เอก']);
   });
 });

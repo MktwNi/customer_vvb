@@ -120,8 +120,8 @@ export function noAcctItems(d: People, why: (name: string) => NoAcct): string[] 
 
 /** "สมชาย, มาลี": every name, the main one first ('' for nobody). */
 export const ownersText = (d: People | null | undefined) => ownersOf(d).join(', ');
-/** "สมชาย +1": the main one and how many others, where there is no room for the names. */
-export const ownersShort = (d: People) => d.resp + (d.co?.length ? ` +${d.co.length}` : '');
+/** "สมชาย +1": the main one and how many others, where there is no room for the names (the two stay on one line). */
+export const ownersShort = (d: People) => d.resp + (d.co?.length ? `\u00a0+${d.co.length}` : '');
 /** "ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี"; one person alone is "ผู้รับผิดชอบ สมชาย", nobody ''. */
 export const ownersLine = (d: People) => ownersItems(d).join(' | ');
 /** The same as items of a line that is drawn with others (components/Bits). */
