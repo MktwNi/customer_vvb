@@ -267,11 +267,11 @@ describe('on the page', () => {
     return renderToStaticMarkup(<AppProvider engine={e}><CashView S={S} today={today} year="2569" /></AppProvider>);
   };
 
-  it('the words under the chart speak of months, not of bars or dots of a line', () => {
+  it('the words under the chart speak of months, not of bars or dots of a line, and claim nothing of VAT (owner, 29 Dec 2569: the sums are typed after tax withheld)', () => {
     const html = page('2026-03-20');
     const chart = html.slice(html.indexOf('aria-labelledby="cf-chart-t"')); // (the owed table over it has a foot of its own)
     const foot = text(chart.match(/<div class="cf-foot">([\s\S]*?)<\/div>/)![1]);
-    expect(foot).toBe('นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | ยอดตามเอกสาร รวม VAT | กดเดือนเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง');
+    expect(foot).toBe('นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | กดเดือนเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง');
     expect(text(html)).toContain('ยอดตรงกับ มี.ค. ในกราฟ');
     expect(text(html)).not.toMatch(/เส้นประ|แท่ง/);
   });

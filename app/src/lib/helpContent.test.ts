@@ -96,6 +96,12 @@ describe('help search', () => {
     expect(card).toContain('เลื่อนดูในการ์ดได้เลย');
     expect(card).toContain('รับแล้วแต่ไม่มีวันที่');
   });
+  it('claims nothing of VAT for the money in: the sums are as typed, most after tax withheld (owner, 29 Dec 2569)', () => {
+    const say = (id: string) => ((t) => [...t.steps, ...(t.tips || [])].join(' '))(HELP_TOPICS.find((t) => t.id === id)!);
+    expect(say('sales-cashflow')).not.toMatch(/VAT/);
+    // the bills are with it
+    for (const id of ['exp-cashflow', 'sales-expense-left']) for (const m of say(id).matchAll(/([^ ]*) ?\(?(?:ยอดตามเอกสาร )?\(?รวม VAT/g)) expect(m[1], id).toMatch(/บิล/);
+  });
   it('tells money that has come in from money that is only planned, in the words of the page', () => {
     // "มันไม่ควรเป็นเงินเข้ามั้ยอ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ" (owner, 29 Dec 2569)
     const t = HELP_TOPICS.find((x) => x.id === 'sales-cashflow')!, all = [t.summary, ...t.steps, ...t.tips].join(' ');
