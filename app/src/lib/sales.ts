@@ -2411,7 +2411,7 @@ const owedStatus = (due: string, lateDays: number, today: string): CashLine['sta
   lateDays > 0 ? 'late' : due && due >= today && daysBetween(today, due) <= DUE_SOON ? 'due' : 'wait';
 
 /** Money of one month, quarter or year: received, late, still to come (รอรับ: owed, not late) and how
- *  many amounts. ค้างรับ = late + wait. */
+ *  many amounts. แผนรับเงิน = late + wait (ค้างรับ has the undated money too: CashKpis). */
 export interface CashSum { got: number; late: number; wait: number; n: number }
 const sum0 = (): CashSum => ({ got: 0, late: 0, wait: 0, n: 0 });
 export const cashTotal = (c: CashSum) => c.got + c.late + c.wait;

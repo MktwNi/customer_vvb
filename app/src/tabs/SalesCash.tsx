@@ -51,7 +51,7 @@ export function CashKpiRow({ K, year, range, onLate }: { K: CashKpis; year: stri
   const planFoot =
     K.late > 0 || K.dueMonthN > 0 ? (
       <span className="sl-kpi-two">
-        {K.late > 0 ? <button type="button" className="lnk sl-kpi-link" onClick={onLate} title="ดูเฉพาะงวดที่เลยกำหนด">เลยกำหนด <b>{m0(K.late)}</b></button> : <span>ไม่มีงวดเลยกำหนด</span>}
+        {K.late > 0 ? <button type="button" className="lnk sl-kpi-link" onClick={onLate} title="ดูเฉพาะงานที่มีงวดเลยกำหนด">เลยกำหนด <b>{m0(K.late)}</b></button> : <span>ไม่มีงวดเลยกำหนด</span>}
         {K.dueMonthN > 0 && <span>ถึงกำหนดเดือนนี้ {m0(K.dueMonth)}</span>}
       </span>
     ) : K.planN ? <Bits>{`${fmtN(K.planN)} งวด`}{`${K.planN > 1 ? 'เริ่ม' : 'ครบกำหนด'} ${dayTh(K.firstDue)}`}</Bits> : `ไม่มีงวดที่รอรับ${W.scope}`;
@@ -352,11 +352,12 @@ export function CsvBody({ S, year, Y, X, filterWords, at, onPick, onSave, onClos
 // ------------------------------------------------------------------ the table's lens "นับยอด"
 
 /** A deal's money in the lens: the Forecast column holds what the year brings once all of it is in ("รวมถ้ารับครบ", "งวด 3/3"),
- *  the Actual column what of it came in. */
+ *  the Actual column what of it came in, and under it what is still owed; "รับครบ" alone is of the whole deal: with money
+ *  owed in another year, or with no date, it is "รับครบในปีนี้". */
 export function LensMoney({ L, d, col, won }: { L: CashLens; d: Deal; col: 'fc' | 'ac'; won: boolean }) {
   const ls = L.inYear.get(d.id) || [];
   const all = ls.reduce((a, l) => a + l.amt, 0), got = ls.filter((l) => l.kind === 'got').reduce((a, l) => a + l.amt, 0);
-  const owed = all - got, late = ls.some((l) => l.kind === 'owed' && l.status === 'late');
+  const owed = all - got, late = ls.some((l) => l.kind === 'owed' && l.status === 'late'), more = (L.byDeal.get(d.id) || []).some((l) => l.kind === 'owed');
   if (col === 'fc') {
     if (!ls.length) return <span className="sl-mn"><b className="none">—</b><small>{!won ? 'ยังไม่ได้งาน' : L.range ? 'ไม่มีงวดในช่วงนี้' : 'ไม่มีงวดในปีนี้'}</small></span>;
     const of = ls[0].of, ns = ls.map((l) => l.n).filter((n) => n > 0);
@@ -366,7 +367,11 @@ export function LensMoney({ L, d, col, won }: { L: CashLens; d: Deal; col: 'fc' 
   return (
     <span className="sl-mn">
       <b className={got ? '' : 'none'}>{got ? fmtMoney(got) : '—'}</b>
-      {owed > 0 ? <small className={late ? 'bad' : ''}>{got ? `ค้าง ${fmtMoney(owed)}` : late ? 'เลยกำหนด' : 'ยังไม่ถึงกำหนด'}</small> : <small className="ok">รับครบ</small>}
+      {owed > 0 ? (
+        <small className={late ? 'bad' : ''}>{!got ? (late ? 'เลยกำหนด' : 'รอรับ') : `ค้าง ${fmtMoney(owed)}${late ? ' | เลยกำหนด' : ''}`}</small>
+      ) : (
+        <small className="ok">{!more ? 'รับครบ' : L.range ? 'รับครบในช่วงนี้' : 'รับครบในปีนี้'}</small>
+      )}
     </span>
   );
 }
@@ -374,11 +379,34 @@ export function LensMoney({ L, d, col, won }: { L: CashLens; d: Deal; col: 'fc' 
 export function LensNote({ year, range, onBack }: { year: string; range?: Range | null; onBack: () => void }) {
   return (
     <p className="cf-lnote">
-      <b>นับยอดแบบเงินเข้าตามปี {year}</b> | แสดงงานทุกปีที่มีงวดในปี {year} | ยอดนับเฉพาะงวด{range ? `ใน ${rangeTh(range, { dropYear: year })}` : 'ในปีนี้'} | <button type="button" className="lnk" onClick={onBack}>กลับไปนับยอดขายตามปีของงาน</button>
+      <b>นับยอดแบบเงินเข้าตามปี {year}</b> | รวมงานปีอื่นที่มีงวดในปี {year} | ยอดนับเฉพาะงวด{range ? `ใน ${rangeTh(range, { dropYear: year })}` : 'ในปีนี้'} | <button type="button" className="lnk" onClick={onBack}>กลับไปนับยอดขายตามปีของงาน</button>
     </p>
   );
 }
 
+/** The worked example of that popover, as the way picked counts it (`by`): a deal of the data whose money falls in two years
+ *  or more, or a made-up one, said to be so. */
+export function LensExample({ ex, by }: { ex: ReturnType<typeof splitExample>; by: 'deal' | 'cash' }) {
+  if (!ex)
+    return (
+      <>
+        ตัวอย่างสมมติ งาน 300,000 บาท | 3 งวด | งวดสุดท้ายอยู่ปีหน้า
+        <br />
+        {by === 'deal' ? <>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></> : <>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> | ปีหน้านับ <b>100,000</b></>}
+      </>
+    );
+  return (
+    <>
+      ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b> | {fmtN(ex.n)} งวด | งวดสุดท้าย {monthYearTh(ex.last)}
+      <br />
+      {by === 'deal' ? (
+        <>ตามปีของงาน: ปี {ex.deal.year} นับเต็ม <b>{m0(ex.total)}</b></>
+      ) : (
+        <>เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' | ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</>
+      )}
+    </>
+  );
+}
 /**
  * "นับยอด" in the table's filter row: the deal's year (as always) or "เงินเข้าตามปี". Its popover says what
  * each counts, with a worked example from the data (a deal whose money falls in two years); nothing changes
@@ -417,25 +445,7 @@ export function LensChip({ S, year, today, value, onChange, onCashTab }: { S: Sa
               {opt('cash', 'เงินเข้าตามปี (Cashflow)', `นับเงินที่รับแล้ว และแผนรับเงินที่ครบกำหนดในปี ${year} รวมงานของปีอื่น`)}
             </div>
             {/* the example follows the choice before "ใช้": what the picked way counts, not both */}
-            <div className="cf-ex" aria-live="polite">
-              {ex ? (
-                <>
-                  ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b> | {fmtN(ex.n)} งวด งวดสุดท้าย {monthYearTh(ex.last)}
-                  <br />
-                  {draft === 'deal' ? (
-                    <>ตามปีของงาน: ปี {ex.deal.year} นับเต็ม <b>{m0(ex.total)}</b></>
-                  ) : (
-                    <>เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' | ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</>
-                  )}
-                </>
-              ) : (
-                <>
-                  ตัวอย่าง งาน 300,000 บาท แบ่ง 3 งวด งวดสุดท้ายข้ามไปปีหน้า
-                  <br />
-                  {draft === 'deal' ? <>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></> : <>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> | ปีหน้านับ <b>100,000</b></>}
-                </>
-              )}
-            </div>
+            <div className="cf-ex" aria-live="polite"><LensExample ex={ex} by={draft} /></div>
             <div className="fval-foot">
               <span className="pop-sum">ดูรายเดือนได้ที่แท็บ <button type="button" className="lnk" style={{ fontSize: 'var(--fs-sec)' }} onClick={() => { setOpen(false); onCashTab(); }}>Cashflow</button></span>
               <button type="button" className="quiet fval-cancel" onClick={() => setOpen(false)}>ยกเลิก</button>

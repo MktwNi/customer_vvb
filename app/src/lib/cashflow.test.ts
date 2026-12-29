@@ -150,6 +150,10 @@ describe('the demo world against the mockups', () => {
     expect(statusWord(own('w3')[0])).toBe('ถึงกำหนด');
     expect(yearMoneyLabel(Y)).toBe('13 งวด'); // (in and still to come: never เงินเข้า)
     expect(yearMoneyLabel(cashYear(lines, '2568'))).toBe('ไม่มีงวด');
+    // an installment part of which is in is one installment, though its money stands in two lines
+    const part = all(world({ x: { d: { forecast: 150000 }, steps: YES('2026-05-01'), pays: { PAY1: { amt: 100000, due: '2026-11-15', rcv: '2026-10-01', got: 40000 }, PAY2: { amt: 50000, due: '2026-12-01' } } } }));
+    expect(part).toHaveLength(3);
+    expect(yearMoneyLabel(cashYear(part, '2569'))).toBe('2 งวด');
     expect(yearSplit(own('dep2'))).toEqual([{ year: '2569', n: 2, amt: 371000 }, { year: '2570', n: 1, amt: 159000 }]);
     expect(splitExample(lines)).toMatchObject({ deal: { id: 'dep2' }, total: 530000, n: 3, last: '2027-02-15' });
     expect(cashYears(lines)).toEqual(['2569', '2570']);
@@ -364,6 +368,25 @@ describe('the table lens and สรุปผู้บริหาร\'s money', 
   it('the lens popover\'s example names the last installment\'s month (no day)', () => {
     const ex = splitExample(all(s))!;
     expect(monthYearTh(ex.last)).toBe('ก.พ. 2570');
+  });
+  it('the example is a job all of whose money has a date: with a part that has none its years do not add up to the job', () => {
+    const over = { PAY1: { amt: 60000, due: '2026-11-15' }, PAY2: { amt: 40000, due: '2027-02-15' } };
+    const w = world({
+      big: { d: { forecast: 900000 }, steps: YES('2026-10-01'), pays: { ...over, PAY3: { amt: 800000 } } }, // (the last installment on no day)
+      small: { d: { forecast: 100000 }, steps: YES('2026-10-01'), pays: over },
+    });
+    expect(splitExample(all(w))).toMatchObject({ deal: { id: 'small' }, total: 100000, n: 2 });
+    expect(splitExample(all(w).filter((l) => l.deal.id === 'big'))).toBeNull();
+  });
+  it('the rest of an installment is said to be everywhere it is: other years, outside the range, on no day', () => {
+    // งวด 1 of 100,000 due 15 ม.ค. 2570: 40,000 of it received on 1 ต.ค. 2569
+    const w = world({ x: { d: { forecast: 100000 }, steps: YES('2026-09-01'), pays: { PAY1: { amt: 100000, due: '2027-01-15', rcv: '2026-10-01', got: 40000 } } }, y: { d: { forecast: 100000 }, steps: YES('2026-09-01'), pays: { PAY1: { amt: 100000, rcv: '2026-10-01', got: 40000 } } } });
+    const at = (id: string, r: { from: string; to: string } | null, y = '2569') => lensWhere(cashLensOf(w, Object.values(w.deals), y, r, T), w.deals[id], 'PAY1').text;
+    const nov = { from: '2026-11-01', to: '2026-11-30' };
+    expect(at('x', nov)).toBe('อยู่ปี 2570 และอยู่นอกช่วงที่เลือก');
+    expect(at('y', nov)).toBe('อยู่นอกช่วงที่เลือก และยังไม่กำหนดวัน');
+    expect(at('y', null, '2570')).toBe('อยู่ปี 2569 และยังไม่กำหนดวัน');
+    expect(at('y', null)).toBe('นับในปี 2569 | อีกส่วนยังไม่กำหนดวัน');
   });
   it('การรับเงิน in a range: received on its day, owed and late on the due date, undated in none', () => {
     const lines = all(s), y = { from: '2026-01-01', to: '2026-12-31' }, q3 = { from: '2026-07-01', to: '2026-09-30' };

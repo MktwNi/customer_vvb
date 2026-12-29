@@ -4,8 +4,8 @@
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { CashKpiRow, CsvBody, LensMoney, type CsvPick } from './SalesCash';
-import { cashLensOf } from '../lib/cashUi';
+import { CashKpiRow, CsvBody, LensExample, LensMoney, LensNote, type CsvPick } from './SalesCash';
+import { cashLensOf, splitExample } from '../lib/cashUi';
 import type { Range } from '../lib/dateRange';
 import { expLines, expYear } from '../lib/expenseMoney';
 import { cashLines, cashYear, emptySales, newDeal, type Deal, type PayLine, type SalesState } from '../lib/sales';
@@ -69,6 +69,26 @@ describe('the cards over the table in “เงินเข้าตามปี
     expect(cards(s, YEAR, Q4).slice(0, 2)).toEqual(['เงินเข้า | ติดต่อ ต.ค. – ธ.ค. 50,000 บาท 1 รายการ | ล่าสุด 8 ธ.ค.', 'แผนรับเงินในช่วงนี้ 28,000 บาท เลยกำหนด 20,000 ถึงกำหนดเดือนนี้ 8,000']);
     expect(cards(s, YEAR, { from: '2026-04-01', to: '2026-06-30' }).slice(0, 2)).toEqual(['เงินเข้า | ติดต่อ เม.ย. – มิ.ย. 0 บาท ยังไม่มีเงินเข้าในช่วงนี้', 'แผนรับเงินในช่วงนี้ 0 บาท ไม่มีงวดที่รอรับในช่วงนี้']);
   });
+  it('the late sum opens the jobs with a late installment, and its tip says so: the table lists jobs', () => {
+    const s = tracker({ b: LATE });
+    expect(renderToStaticMarkup(<CashKpiRow K={cashLensOf(s, Object.values(s.deals), YEAR, null, TODAY).K} year={YEAR} onLate={() => {}} />)).toContain('title="ดูเฉพาะงานที่มีงวดเลยกำหนด"');
+  });
+});
+
+describe('what “เงินเข้าตามปี” says of itself', () => {
+  it('the note: the jobs of the year, and those of other years with an installment in it', () => {
+    const note = (r?: Range) => words(renderToStaticMarkup(<LensNote year="2570" range={r} onBack={() => {}} />).replace(/<!-- -->/g, ''));
+    expect(note()).toBe('นับยอดแบบเงินเข้าตามปี 2570 | รวมงานปีอื่นที่มีงวดในปี 2570 | ยอดนับเฉพาะงวดในปีนี้ | กลับไปนับยอดขายตามปีของงาน');
+    expect(note({ from: '2027-01-01', to: '2027-03-31' })).toBe('นับยอดแบบเงินเข้าตามปี 2570 | รวมงานปีอื่นที่มีงวดในปี 2570 | ยอดนับเฉพาะงวดใน ม.ค. – มี.ค. | กลับไปนับยอดขายตามปีของงาน');
+  });
+  it('the example says whether it is a job of theirs or made up, and follows the choice', () => {
+    const s = tracker({ a: { p: { forecast: 90000 }, pays: { PAY1: { amt: 50000, due: '2026-12-08' }, PAY2: { amt: 40000, due: '2027-02-15' } } } });
+    const says = (v: 'deal' | 'cash', of = s) => words(renderToStaticMarkup(<LensExample ex={splitExample(cashLines(of, Object.values(of.deals), TODAY))} by={v} />).replace(/<!-- -->/g, ''));
+    expect(says('deal')).toBe('ตัวอย่าง Company A 90,000 | 2 งวด | งวดสุดท้าย ก.พ. 2570 ตามปีของงาน: ปี 2569 นับเต็ม 90,000');
+    expect(says('cash')).toBe('ตัวอย่าง Company A 90,000 | 2 งวด | งวดสุดท้าย ก.พ. 2570 เงินเข้าตามปี: ปี 2569 นับ 50,000 | ปี 2570 นับ 40,000');
+    expect(says('deal', tracker({}))).toBe('ตัวอย่างสมมติ งาน 300,000 บาท | 3 งวด | งวดสุดท้ายอยู่ปีหน้า ตามปีของงาน: ปีของงานนับเต็ม 300,000');
+    expect(says('cash', tracker({}))).toBe('ตัวอย่างสมมติ งาน 300,000 บาท | 3 งวด | งวดสุดท้ายอยู่ปีหน้า เงินเข้าตามปี: ปีนี้นับ 200,000 | ปีหน้านับ 100,000');
+  });
 });
 
 describe('a job\'s money in “เงินเข้าตามปี”', () => {
@@ -78,6 +98,29 @@ describe('a job\'s money in “เงินเข้าตามปี”', () =
     expect(of(YEAR, null)).toBe('50,000 งวด 1/1');
     expect(of('2570', null)).toBe('— ไม่มีงวดในปีนี้');
     expect(of(YEAR, { from: '2026-10-01', to: '2026-12-31' })).toBe('— ไม่มีงวดในช่วงนี้');
+  });
+  it('what of it came in: “รับครบ” of the job only when nothing of it is owed, else of the year or the ช่วงเวลา alone', () => {
+    const IN: Partial<PayLine> = { amt: 50000, due: '2026-12-08', rcv: '2026-12-08' };
+    const s = tracker({
+      all: { p: { forecast: 50000 }, pays: { PAY1: IN } },
+      next: { p: { forecast: 90000 }, pays: { PAY1: IN, PAY2: { amt: 40000, due: '2027-02-15' } } },
+      noday: { p: { forecast: 90000 }, pays: { PAY1: IN, PAY2: { amt: 40000 } } },
+    });
+    const came = (id: string, r: Range | null = null, year = YEAR) => words(renderToStaticMarkup(<LensMoney L={cashLensOf(s, Object.values(s.deals), year, r, TODAY)} d={s.deals[id]} col="ac" won />));
+    expect(['all', 'next', 'noday'].map((id) => came(id))).toEqual(['50,000 รับครบ', '50,000 รับครบในปีนี้', '50,000 รับครบในปีนี้']);
+    expect(came('next', { from: '2026-12-01', to: '2026-12-31' })).toBe('50,000 รับครบในช่วงนี้');
+  });
+  it('what is still owed says in words that it is late, and is “รอรับ” until then, on its day too', () => {
+    const DEC: Partial<PayLine> = { amt: 50000, due: '2026-12-08', rcv: '2026-12-08' };
+    const s = tracker({
+      part: { p: { forecast: 90000 }, pays: { PAY1: DEC, PAY2: { amt: 40000, due: '2026-12-31' } } },
+      late: { p: { forecast: 90000 }, pays: { PAY1: DEC, PAY2: { amt: 40000, due: '2026-12-19' } } },
+      none: { p: { forecast: 40000 }, pays: { PAY1: { amt: 40000, due: '2026-12-31' } } },
+      today: { p: { forecast: 40000 }, pays: { PAY1: { amt: 40000, due: TODAY } } },
+      over: { p: { forecast: 40000 }, pays: { PAY1: { amt: 40000, due: '2026-12-19' } } },
+    });
+    const L = cashLensOf(s, Object.values(s.deals), YEAR, null, TODAY);
+    expect(Object.keys(s.deals).map((id) => words(renderToStaticMarkup(<LensMoney L={L} d={s.deals[id]} col="ac" won />)))).toEqual(['50,000 ค้าง 40,000', '50,000 ค้าง 40,000 | เลยกำหนด', '— รอรับ', '— รอรับ', '— เลยกำหนด']);
   });
 });
 

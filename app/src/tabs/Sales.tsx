@@ -891,7 +891,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
   // a year with no jobs of its own: in the lens "เงินเข้าตามปี" the other years' jobs with money in it are its
   // table; otherwise the empty card says so, and offers the lens when such money exists
   if (!Object.values(S.deals).some((d) => d.year === ui.slYear) && !(cash && all.length)) {
-    const from = cash ? [] : [...new Set(cashYear(cashLines(S, Object.values(S.deals), today), ui.slYear).lines.map((l) => l.dealYear))].sort();
+    const from = cash || !e.can('view.cash') ? [] : [...new Set(cashYear(cashLines(S, Object.values(S.deals), today), ui.slYear).lines.map((l) => l.dealYear))].sort();
     return (
       <div className="card sl-empty-card">
         <span className="card-t">ยังไม่มีลูกค้าในตารางปี {ui.slYear}</span>

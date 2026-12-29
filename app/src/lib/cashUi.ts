@@ -83,8 +83,19 @@ export const jointLineParts = (l: JointBit, no = ''): string[] => {
 /** The same on one line: "ใบเสนอราคาร่วม QT-2569-052 | 4 บริษัท | ส่วนของ 1 บริษัท" ('' for any other line). */
 export const jointLineWords = (l: JointBit, no = '') => jointLineParts(l, no).join(' | ');
 
-/** The year picker's line on the money views: "15 งวด" (received and planned) / "ไม่มีงวด". */
-export const yearMoneyLabel = (Y: Pick<CashYear, 'totals'>) => (Y.totals.n ? `${Y.totals.n} งวด` : 'ไม่มีงวด');
+/** The year picker's line on the money views: "15 งวด", the installments with money in the year, received or planned (one that
+ *  is part in and part still to come is one) / "ไม่มีงวด". */
+export const yearMoneyLabel = (Y: Pick<CashYear, 'lines'>) => {
+  const n = new Set(Y.lines.map((l) => `${l.deal.id}/${l.stage || l.id}`)).size;
+  return n ? `${n} งวด` : 'ไม่มีงวด';
+};
+
+/** The lines of each job, in their order. */
+function byJob(lines: CashLine[]) {
+  const by = new Map<string, CashLine[]>();
+  lines.forEach((l) => (by.get(l.deal.id) ?? by.set(l.deal.id, []).get(l.deal.id)!).push(l));
+  return by;
+}
 
 /** A deal's money by the year it falls in (the deal panel's "แบ่งตามปีที่ครบกำหนด"): one entry per year,
  *  in order, with how many installments and how much; undated money is left out. */
@@ -101,14 +112,13 @@ export function yearSplit(lines: CashLine[]): { year: string; n: number; amt: nu
 }
 
 /** A deal of the data whose money falls in more than one year (the lens popover's worked example), the one
- *  with the most money; null when there is none. */
+ *  with the most money; null when there is none. All of its money has a date: a part without one is in none
+ *  of the years, and these would not add up to the deal. */
 export function splitExample(lines: CashLine[]): { deal: Deal; total: number; n: number; last: string; years: { year: string; amt: number }[] } | null {
-  const by = new Map<string, CashLine[]>();
-  lines.forEach((l) => l.date && by.set(l.deal.id, [...(by.get(l.deal.id) || []), l]));
   let best: ReturnType<typeof splitExample> = null;
-  by.forEach((ls) => {
+  byJob(lines).forEach((ls) => {
     const ys = yearSplit(ls);
-    if (ys.length < 2) return;
+    if (ys.length < 2 || ls.some((l) => !l.date)) return;
     const total = ys.reduce((a, y) => a + y.amt, 0);
     if (best && best.total >= total) return;
     const last = ls.map((l) => l.date).sort().pop()!;
@@ -144,8 +154,9 @@ export function cashCardOf(lines: CashLine[], pay: PayF, r: Range, ranged: boole
 /**
  * The table in the lens "เงินเข้าตามปี": each deal's counted money (`inYear`: its lines in the year, and
  * inside the date range when one is set), every line of each deal (the payment rows say where theirs
- * fall), and the cards. The cards count the same lines as the money cells: the year's, or with a range
- * the range's (cashCardWords says which).
+ * fall), and the cards. เงินเข้า and แผนรับเงิน count the same lines as the money cells: the year's, or with a
+ * range the range's (cashCardWords says which). Money without a date is in no cell and in no range: it is on
+ * the card of its own, by the deal's year.
  */
 export interface CashLens { year: string; range: Range | null; inYear: Map<string, CashLine[]>; byDeal: Map<string, CashLine[]>; K: CashKpis }
 export function cashLensOf(S: SalesState, deals: Deal[], year: string, range: Range | null, today: string, attr = false): CashLens {
@@ -153,10 +164,7 @@ export function cashLensOf(S: SalesState, deals: Deal[], year: string, range: Ra
   const lines = jointCashLines(S, deals, today, attr);
   const counted = range ? lines.filter((l) => !l.date || inRange(l.date, range)) : lines;
   const Y = cashYear(counted, year);
-  const inYear = new Map<string, CashLine[]>(), byDeal = new Map<string, CashLine[]>();
-  Y.lines.forEach((l) => inYear.set(l.deal.id, [...(inYear.get(l.deal.id) || []), l]));
-  lines.forEach((l) => byDeal.set(l.deal.id, [...(byDeal.get(l.deal.id) || []), l]));
-  return { year, range, inYear, byDeal, K: cashKpis(Y, year, today) };
+  return { year, range, inYear: byJob(Y.lines), byDeal: byJob(lines), K: cashKpis(Y, year, today) };
 }
 /**
  * An installment's row in the lens: the money of it that counts (`inYear`: its lines in the year, or in
@@ -171,11 +179,10 @@ export function lensWhere(L: CashLens, d: Deal, stage: string): { inYear: boolea
   const counted = new Set((L.inYear.get(d.id) || []).filter((l) => l.stage === stage && l.src === 'plan').map((l) => l.id));
   const here = ls.filter((l) => counted.has(l.id)), rest = ls.filter((l) => !counted.has(l.id));
   const sum = (xs: CashLine[]) => xs.reduce((a, l) => a + l.amt, 0);
-  // where lines that do not count are: other years, this year outside the range, no date
+  // every place the lines that do not count are in: other years, this year outside the range, no date
   const place = (xs: CashLine[]) => {
-    const ys = [...new Set(xs.map((l) => beOf(l.date)).filter((y) => y && y !== L.year))].sort();
-    if (ys.length) return `อยู่ปี ${ys.join(', ')}`;
-    return xs.some((l) => l.date) ? 'อยู่นอกช่วงที่เลือก' : 'ยังไม่กำหนดวัน';
+    const at = xs.map((l) => beOf(l.date)), ys = [...new Set(at.filter((y) => y && y !== L.year))].sort();
+    return [ys.length > 0 && `อยู่ปี ${ys.join(', ')}`, at.includes(L.year) && 'อยู่นอกช่วงที่เลือก', at.includes('') && 'ยังไม่กำหนดวัน'].filter(Boolean).join(' และ');
   };
   if (!here.length) return { inYear: false, text: place(rest), amt: sum(ls) };
   const text = L.range ? 'นับในช่วงนี้' : `นับในปี ${L.year}`;

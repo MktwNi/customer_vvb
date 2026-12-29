@@ -132,6 +132,19 @@ describe('the card Forecast รวม', () => {
   });
 });
 
+describe('a year without customers', () => {
+  it('tells of the installments other years\' jobs have in it, and only an account that sees Cashflow', () => {
+    const s = tracker({ won: EVERY.won }, (x) => {
+      x.pays = { 'won/PAY1': { amt: 800, pct: null, due: '2027-01-29', rel: null, how: '', howT: '', note: '', rcv: '', got: null, full: false, fullAt: null, add: false, at: ADDED, by: 'ทดสอบ' } };
+    });
+    const at70 = (caps?: CapId[]) => words(page(s, { slYear: '2570' }, caps));
+    expect(at70(READS)).toContain('ปี 2570 มีงวดเงินจากงานปี 2569 | ดูแบบเงินเข้าตามปี');
+    const without = at70(READS.filter((c) => c !== 'view.cash'));
+    expect(without).toContain('ยังไม่มีลูกค้าในตารางปี 2570');
+    expect(without).not.toMatch(/งวดเงิน|เงินเข้าตามปี/);
+  });
+});
+
 describe('the boxes over the table', () => {
   it('count every status and its Forecast, the two that stand apart in a card of their own', () => {
     expect(boxes(page(tracker(EVERY)))).toEqual({
