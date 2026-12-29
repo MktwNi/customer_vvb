@@ -91,9 +91,9 @@ function wonIn(s: SalesState, projects: ProjRec[], of: (be: string) => boolean):
   const valueOf = ({ forecast, actual }: ReturnType<typeof dealMoney>) => forecast ?? actual ?? 0;
   return [...jobs.map((d) => ({ be: d.year, deal: d, value: valueOf(dealMoney(s, d)) })), ...own.map((p) => ({ be: beOf(p.start), deal: null, value: p.budget }))];
 }
-/** The newest year before `be` that jobs were won in, for a year that has none yet: how many, and their value. */
+/** The newest year before `be` whose jobs won have a value, for a year with none yet: how many they are, and their value. */
 export function lastWon(s: SalesState, projects: ProjRec[], be: string): { be: string; jobs: number; value: number } | null {
-  const before = wonIn(s, projects, (y) => /^\d{4}$/.test(y) && y < be), last = before.map((x) => x.be).sort().pop();
+  const before = wonIn(s, projects, (y) => /^\d{4}$/.test(y) && y < be), last = before.filter((x) => x.value > 0).map((x) => x.be).sort().pop();
   if (!last) return null;
   const of = before.filter((x) => x.be === last);
   return { be: last, jobs: of.length, value: r2(of.reduce((a, x) => a + x.value, 0)) };
