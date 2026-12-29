@@ -27,7 +27,7 @@ import { Icon } from './icons';
 import { Chevron } from './StageTrack';
 import { QtCard } from './QtCard';
 import { QtCheckLine } from './QtCheckSheet';
-import { StatusWord } from './StatusPick';
+import { StatusHead, StatusWord } from './StatusPick';
 import { checkedLine, waitShort } from '../lib/notify';
 import { useSalesActs } from './SalesToast';
 import { LensMoney } from '../tabs/SalesCash';
@@ -504,7 +504,7 @@ function HeadState({ S, g, ro, compact }: { S: SalesState; g: JointGroup; ro: bo
   const check = ck && <small className="jq-ck" title={ck.cv.rec ? checkedLine(ck.cv.rec) : ck.cv.stale ? 'แก้หลังตรวจ' : ck.short}><QtCheckLine doc={ck.doc} v={ck.cv} bare /></small>;
   return (
     <span className="jq-st">
-      <StatusWord d={h} ro={ro} sv={sv} card={compact} />
+      <StatusWord d={h} ro={ro} sv={sv} look={compact ? 'card' : 'row'} />
       {due || check || (!compact && !w && sv.sub && <small>{sv.sub}</small>)}
     </span>
   );
@@ -735,8 +735,6 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
   const m = dealMoney(S, d), r = dealResult(S, d), ps = payState(S, d, today), P = ps.plan, won = r === 'YES';
   const no = jointNo(S, g), payer = payerShort(g), title = g.qt.title || jointShort(g), jh = jointHead(S, g);
   const res = resultsWord(S, g);
-  const stWord = won ? (P ? (ps.left.length ? `ได้งาน | รับ ${P.paidN}/${P.n} งวด` : 'ได้งาน | รับครบทุกงวด') : 'ได้งาน') : r === 'NO' ? 'ไม่ได้งาน' : r === 'WAIT' ? 'รอผล' : 'กำลังติดตาม';
-  const stKind = won ? 'ok' : r === 'NO' ? 'bad' : r === 'WAIT' ? 'warn' : 'info';
   const shares = memberShares(S, g);
   const sumParts = shares.reduce((a, x) => a + (x.amt || 0), 0);
   const live = g.members.filter((_, i) => !shares[i].out);
@@ -782,8 +780,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
           <div className="dp-strip">
             <div>
               <span>สถานะ</span>
-              <Status kind={stKind}>{stWord}</Status>
-              <small>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''}` : `${g.members.length} บริษัท | ${res || 'ยังไม่มีผลการขาย'}`}</small>
+              <StatusHead d={d} ro={ro} keep rest={<small>{d.jobStatus === 'closed' ? `ปิดงานแล้ว${d.closedDate ? ' ' + isoTh(d.closedDate) : ''}` : `${g.members.length} บริษัท | ${res || 'ยังไม่มีผลการขาย'}`}</small>} />
             </div>
             {money && (
               <>

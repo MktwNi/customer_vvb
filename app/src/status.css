@@ -71,6 +71,9 @@
 .cst-b.pill>svg{color:var(--ink-2)}
 .cst-card>small{font-size:var(--fs-meta);color:var(--muted);text-align:right;line-height:1.4}
 .cst-card>small.bad,.jq-st small.bad{color:var(--bad)}
+/* at the head of a job's page: under its label like the figures beside it, what a customer waits for on two lines */
+.dp-strip .cst-b{padding:0 6px;color:var(--ink-2)}
+.dp-strip small.cst-why{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
 .jm-money .cst-card{align-items:flex-start}
 .jm-money .cst-card>small{text-align:left}
 /* a joint quotation's check, the second line of its status */

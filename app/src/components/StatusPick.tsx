@@ -1,7 +1,7 @@
-import { useId, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
 import { useApp } from '../state';
-import { isoTh, todayISO } from '../lib/format';
-import { NO_WAIT_DAY, closeReady, custStatus, dealMoney, fmtMoney, jointRole, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
+import { fmtN, isoTh, todayISO } from '../lib/format';
+import { NO_WAIT_DAY, callDue, closeReady, custStatus, dealMoney, fmtMoney, jointRole, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
 import { ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type CustSt } from '../lib/custStatus';
 import { afterPick, moveSays, pickSays, pickWrites, waitChips } from '../lib/statusPick';
 import { jobName, statusView, waitDay, type StatusView } from '../lib/salesUi';
@@ -20,9 +20,13 @@ import { Status } from './ui';
  * lib/statusPick.ts; the engine saves it.
  */
 
+/** Where the word stands: in a row of the table, on a phone's card, at the head of the job's page. */
+type Look = 'row' | 'card' | 'head';
 /** What stands beside the word in a row, or under it on a card: a Waiting customer's day, a card's payments. A row says
- *  that the day has come in its ติดต่อล่าสุด column. */
-function sideOf(sv: StatusView, w: WaitView | null, today: string, card: boolean): { text: string; bad?: boolean } | null {
+ *  that the day has come in its ติดต่อล่าสุด column; the job's page has lines of its own (StatusHead). */
+function sideOf(sv: StatusView, w: WaitView | null, today: string, look: Look): { text: string; bad?: boolean } | null {
+  if (look === 'head') return null;
+  const card = look === 'card';
   if (w?.state === 'ahead') return { text: `ถึง\u00a0${waitDay(w.day, today)}` };
   if (w?.state === 'due') return card ? { text: 'ถึงวันติดต่อแล้ว', bad: true } : null;
   if (w) return { text: card ? NO_WAIT_DAY : 'ยังไม่ใส่วัน' };
@@ -31,20 +35,20 @@ function sideOf(sv: StatusView, w: WaitView | null, today: string, card: boolean
 }
 
 /** The status in words, pressed to change it. Plain words for an account that may not edit the job (`ro`), for a closed
- *  job, and for a company in a joint quotation (its status is the quotation's, changed there). `card`: a pill with its
- *  second line under it. */
-export function StatusWord({ d, ro, card = false, t, sv: known }: { d: Deal; ro: boolean; card?: boolean; t?: DealSteps; sv?: StatusView }) {
+ *  job, and for a company in a joint quotation (its status is the quotation's, changed there). On a card it is a pill
+ *  with its second line under it. */
+export function StatusWord({ d, ro, look = 'row', t, sv: known }: { d: Deal; ro: boolean; look?: Look; t?: DealSteps; sv?: StatusView }) {
   const { engine: e } = useApp();
   const S = e.sales, today = todayISO();
   const btn = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const sv = known || statusView(S, d, today, t), w = waitOf(S, d, today), side = sideOf(sv, w, today, card);
+  const sv = known || statusView(S, d, today, t), w = waitOf(S, d, today), card = look === 'card', side = sideOf(sv, w, today, look);
   // (a closed job reads as its card does: "ปิดงาน" when nobody wrote how it ended)
   const word = d.jobStatus === 'closed' ? sv.word : ST_WORD[sv.st];
   const can = !ro && d.jobStatus === 'open' && jointRole(S, d) !== 'member';
   const tip = [word, sv.sub, w?.why, can && 'กดเพื่อเปลี่ยนสถานะ'].filter(Boolean).join(' | ');
   const small = side && <small className={side.bad ? 'bad' : undefined}>{side.text}</small>;
-  const inner = <><Status kind={sv.kind}>{word}</Status>{card ? can && <Chevron size={13} /> : small}</>;
+  const inner = <><Status kind={sv.kind}>{word}</Status>{look === 'row' ? small : can && <Chevron size={13} />}</>;
   const main = can ? (
     <button
       ref={btn}
@@ -65,7 +69,28 @@ export function StatusWord({ d, ro, card = false, t, sv: known }: { d: Deal; ro:
   return (
     <>
       {card ? <span className="cst-card">{main}{small}</span> : main}
-      {open && can && <StatusPick d={d} anchor={btn} onClose={() => setOpen(false)} />}
+      {open && can && <StatusPick d={d} anchor={btn} align={look === 'head' ? 'start' : 'end'} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+/** The status at the head of a job's page: the word, pressed to change it, then a line for each thing there is to add: who
+ *  is to be contacted now, when a Waiting customer is and what for, how much of the payment is in. `rest` is said where
+ *  there is nothing to add, and always with `keep` (a closed job says `rest` alone). */
+export function StatusHead({ d, ro, rest, keep }: { d: Deal; ro: boolean; rest: ReactNode; keep?: boolean }) {
+  const { engine: e } = useApp();
+  const S = e.sales, today = todayISO(), sv = statusView(S, d, today), w = waitOf(S, d, today), c = callDue(S, d, today);
+  const now = w?.state === 'due' ? `ถึงวันติดต่อแล้ว | ${waitDay(w.day, today)}` : c && `ไม่ได้ติดต่อ ${fmtN(c.n)} วัน`;
+  const next = w && w.state !== 'due' && (w.state === 'ahead' ? 'ติดต่อใหม่ ' + waitDay(w.day, today) : NO_WAIT_DAY);
+  const paid = d.jobStatus === 'open' && sv.st === 'won' && (sv.ready ? 'รับครบแล้ว' : sv.sub);
+  return (
+    <>
+      <StatusWord d={d} ro={ro} sv={sv} look="head" />
+      {now && <small className="bad">{now}</small>}
+      {next && <small>{next}</small>}
+      {w?.why && <small className="cst-why" title={w.why}>{w.why}</small>}
+      {paid && <small>{paid}</small>}
+      {(keep || !(now || next || paid)) && rest}
     </>
   );
 }
@@ -74,7 +99,7 @@ export function StatusWord({ d, ro, card = false, t, sv: known }: { d: Deal; ro:
 const words = () => [...document.querySelectorAll<HTMLElement>('[data-cst]')];
 
 /** The five statuses, what Waiting needs, and what the pick does: a popover on the word, a sheet on a phone. */
-function StatusPick({ d, anchor, onClose }: { d: Deal; anchor: RefObject<HTMLElement | null>; onClose: () => void }) {
+function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<HTMLElement | null>; align: 'start' | 'end'; onClose: () => void }) {
   const { engine: e } = useApp();
   const acts = useSalesActs();
   const uid = useId();
@@ -114,7 +139,7 @@ function StatusPick({ d, anchor, onClose }: { d: Deal; anchor: RefObject<HTMLEle
     } });
   };
   return (
-    <Pop anchor={anchor} onClose={onClose} align="end" width={432} kind="dialog" className="cst-pop" label={`เปลี่ยนสถานะของ ${name}`} title={`สถานะของ ${name}`}>
+    <Pop anchor={anchor} onClose={onClose} align={align} width={432} kind="dialog" className="cst-pop" label={`เปลี่ยนสถานะของ ${name}`} title={`สถานะของ ${name}`}>
       <form className="cst-form" onSubmit={save}>
         <div className="cst-list" role="radiogroup" aria-label="สถานะลูกค้า">
           {ST_PICKS.map((k) => (

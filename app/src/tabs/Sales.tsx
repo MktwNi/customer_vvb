@@ -1674,7 +1674,7 @@ function DealCard({ d }: { d: Deal }) {
             {due?.why === 'late' && <span className="st urgent em">{callWord(due)}</span>}
           </span>
         </div>
-        <div className="sl-mc-st"><StatusWord d={d} ro={ro} card t={t} sv={sv} /></div>
+        <div className="sl-mc-st"><StatusWord d={d} ro={ro} look="card" t={t} sv={sv} /></div>
       </div>
       <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
