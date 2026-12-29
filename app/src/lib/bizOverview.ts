@@ -8,10 +8,10 @@
  * One way of counting for the whole page: each job once, with its own money, in one pass, so the lines, the sales steps,
  * the people and the totals add up to the same figures.
  * - Sales Tracker: the year's customers (a joint quotation's payer is not one: its companies are, each with its part of the
- *   quotation's money, so the quotation counts once). A company without a result of its own has its payer's, as closing the
- *   quotation records it (lib/joint jointFill). A job's line and row are its first service (jobServices). Lost: ผลการขาย NO,
- *   or closed without YES. Waiting: put there by hand (lib/custStatus). The Forecast of both is kept apart (`lostFc`,
- *   `waitFc`), in no other sum, as the tracker's own Forecast รวม counts (lib/sales statusSums, countedFc).
+ *   quotation's money, so the quotation counts once). Won, lost and Waiting are the job's status in the tracker (lib/sales
+ *   custStatus: a company of a joint quotation has its payer's; closed without YES is lost). A job's line and row are its
+ *   first service (jobServices). The Forecast of the lost and the Waiting is kept apart (`lostFc`, `waitFc`), in no other
+ *   sum, as the tracker's own Forecast รวม counts (statusSums, countedFc).
  * - งานที่ปรึกษา: a project is the work of a consulting job once won. The job of the tracker it was made from
  *   (ProjRec.deal; a joint quotation's payer: its companies) is the one counted, never the project beside it: while won,
  *   the project says where it stands and the job keeps its money; no longer won, it is what the tracker says. A project
@@ -24,7 +24,7 @@
  * have no ผู้รับผิดชอบ, SOURCE or dates of the tracker to be filtered by.
  */
 import {
-  beYear, callDue, custStatus, DEAL_STAGE, dealResult, dealSteps, filterDeals, jobServices, jointOf, jointRole, lastContact, moneySum, NONE, normSalesFilter, payerDeal, stepOf, svcKey, withActIndex,
+  beYear, callDue, custResult, custStatus, DEAL_STAGE, dealSteps, filterDeals, jobServices, jointOf, jointRole, lastContact, moneySum, NONE, normSalesFilter, payerDeal, stepOf, svcKey, withActIndex,
   type CallDue, type Deal, type SalesFilterIn, type SalesState,
 } from './sales';
 import { teamSteps } from './steps';
@@ -145,13 +145,6 @@ export const ACTIVE_MAX = 3;
 /** The latest wins the page lists. */
 export const WINS_MAX = 3;
 
-/** A job's result: its own, or its payer's for a company of a joint quotation with neither YES nor NO. */
-function resultOf(S: SalesState, d: Deal, payer: Deal) {
-  const r = dealResult(S, d);
-  if (payer === d || r === 'YES' || r === 'NO') return r;
-  const h = dealResult(S, payer);
-  return h === 'YES' || h === 'NO' ? h : r;
-}
 /** The jobs counted: the customers (sales customersOf), and a joint quotation with no company yet under its payer. */
 export const jobsOf = (S: SalesState, deals: Deal[]) => deals.filter((d) => jointRole(S, d) !== 'header' || !jointOf(S, d)?.members.length);
 
@@ -194,10 +187,9 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
   for (const d of jobsOf(S, filterDeals(S, F, today))) {
     const svc = jobServices(S, d)[0] || '';
     const name = svc.trim() || NO_SERVICE, client = d.client || '(ไม่มีชื่อ)';
-    // a company of a joint quotation has its payer's result while it has none, its part of the money, its payer's payments
-    const payer = payerDeal(S, d);
-    const r = resultOf(S, d, payer), won = r === 'YES', isLost = r === 'NO' || (d.jobStatus === 'closed' && !won);
-    const isWait = !won && !isLost && custStatus(S, d, today) === 'wait';
+    // a company of a joint quotation has its payer's status and payments, and its part of the money
+    const payer = payerDeal(S, d), st = custStatus(S, d, today);
+    const won = st === 'won', isLost = st === 'lost', isWait = st === 'wait', saidNo = isLost && custResult(S, d, today) === 'NO';
     const m = moneySum(S, [d], true);
     const proj = won ? byDeal.get(d.id) || byDeal.get(payer.id) : undefined;
     if (proj) worked.set(proj.id, (worked.get(proj.id) || 0) + 1);
@@ -208,12 +200,12 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
 
     nJobs++;
     if (won) nWon++;
-    if (r === 'NO') nNo++;
+    if (saidNo) nNo++;
     const group = (g: Map<string, BizGroup>, k: string) => {
       const x = g.get(k) || g.set(k, { name: k, n: 0, won: 0, no: 0, fc: 0, ac: 0 }).get(k)!;
       x.n++; x.ac += m.ac;
       if (won) x.won++;
-      if (r === 'NO') x.no++;
+      if (saidNo) x.no++;
       if (!isLost && !isWait) x.fc += m.fc;
     };
     group(people, d.resp || NONE);
@@ -224,7 +216,7 @@ function build(src: BizSrc, S: SalesState, today: string, Fin: SalesFilterIn): B
     if (call?.why === 'day') nDue++;
     const job = { id: d.id, name: client, svc: name, who: d.resp };
     if (won) wins.push({ ...job, at: stepOf(S, d.id, DEAL_STAGE).d || stepOf(S, payer.id, DEAL_STAGE).d || d.closedDate || '', amt: m.ac || m.fc, fc: !m.ac });
-    if (d.jobStatus === 'open' && ((!won && r !== 'NO' && !isWait) || call)) follow.push({ ...job, last: lastContact(S, d, today) || '', call });
+    if (d.jobStatus === 'open' && ((!won && !isLost && !isWait) || call)) follow.push({ ...job, last: lastContact(S, d, today) || '', call });
     if (isLost || isWait) continue;
 
     // where the job stands in the sales steps: the furthest one it reached, ชำระเงิน once any money came in (an installment

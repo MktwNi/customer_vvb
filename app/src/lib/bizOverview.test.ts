@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { allJobs, bizOverview, lineOf, NO_SERVICE, type BizCount, type BizSrc } from './bizOverview';
 import { customersOf, emptySales, filterDeals, newDeal, salesStats, type Deal, type SalesState } from './sales';
 import { makeProject, recToProject, type Project, type ProjStatus } from './consult';
-import { markRec, STATUS_KEY } from './custStatus';
+import { markRec, STATUS_KEY, type CustSt, type StMark } from './custStatus';
 import type { Run } from './event';
 
 const TODAY = '2026-12-08';
@@ -243,6 +243,30 @@ describe('a joint quotation', () => {
     expect(none[2]).toEqual(['j1', 'j2']);
     expect(at('YES')).toEqual([(none[0] as number) + 2, none[1], [], (none[3] as number) - 2]);
     expect(at('NO')).toEqual([none[0], (none[1] as number) + 2, [], (none[3] as number) - 2]);
+  });
+
+  it('stands as the tracker\'s status has it: what is said of the whole quotation goes over a company\'s own YES', () => {
+    /** J1 and J2 said yes, J3 withdrew; `on` is what the payer's row says then. */
+    const at = (on: (s: SalesState) => void) => {
+      const s = joint(tracker(), { own: true });
+      on(s);
+      const st = salesStats(s, filterDeals(s, { year: YEAR }, TODAY), TODAY), x = bizOverview({ sales: s, projects: [], runs: [] }, TODAY, { year: YEAR });
+      const by = (ks: CustSt[]) => ks.reduce((a, k) => a + st.byStatus[k].n, 0);
+      expect([x.sales.won, x.sales.no, x.total.wait, x.total.lost, x.total.sell]).toEqual([st.yes, st.no, st.byStatus.wait.n, st.byStatus.lost.n, by(['new', 'talk', 'quoted'])]);
+      expect([x.total.fc, x.total.waitFc, x.total.lostFc, x.total.wonFc]).toEqual([st.forecast, st.byStatus.wait.fc, st.byStatus.lost.fc, st.byStatus.won.fc]);
+      expect(x.sales.sources.map((g) => [g.name, g.won, g.no])).toEqual(['Event', 'TGO'].map((k) => [k, st.bySource[k].yes, st.bySource[k].decided - st.bySource[k].yes]));
+      return [verify(x).sell, verify(x).doing, verify(x).wait, verify(x).lost, x.sales.wins.some((w) => /^j/.test(w.id)), x.sales.follow.some((f) => /^j/.test(f.id))];
+    };
+    const mark = (st: StMark['st']) => (s: SalesState) => { s.steps[`h/${STATUS_KEY}`] = markRec({ st, day: st === 'wait' ? '2027-01-05' : TODAY, why: '' }); };
+    // nothing said of the whole: theirs is the answer (A is being sold and B under way beside them, J3 lost)
+    expect(at(() => undefined)).toEqual([1, 3, 0, 1, true, false]);
+    // the whole quotation waits, or is back at an earlier status
+    expect(at(mark('wait'))).toEqual([1, 1, 2, 1, false, false]);
+    expect(at(mark('quoted'))).toEqual([3, 1, 0, 1, false, true]);
+    // the payer said no
+    expect(at((s) => { s.steps['h/CLOSED DEAL'] = { d: '2026-11-20', n: 'NO' }; })).toEqual([1, 1, 0, 3, false, false]);
+    // the payer's row closed without an answer: theirs stands
+    expect(at((s) => { s.deals.h.jobStatus = 'closed'; })).toEqual([1, 3, 0, 1, true, false]);
   });
 
   it('without a company yet is one job under its payer, its money still counted', () => {
