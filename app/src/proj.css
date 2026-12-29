@@ -1,7 +1,7 @@
 /* The page of one consulting project (tabs/Consult.tsx; components/ProjTop, components/ProjPlan), drawn as one page: its head on
    the ground of the page, how far it has come on the big card, three white cards, and the plan. One colour, from pale (to do)
    to deep (done); what is late is the only thing in another (owner, 29 Dec 2569: "ปรับใหม่ ไม่สวยเลยครับ"). */
-.pj{--pj-pale:#C6E0DB;--pj-mid:#57AEA3;--pj-in:#187D73;display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;container:pj/inline-size}
+.pj{--pj-pale:#C6E0DB;--pj-mid:#57AEA3;--pj-in:#187D73;display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;container:pj/inline-size;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 :where(.pj-h,.pj-big,.pj-c,.pjt) :is(h1,h2,h3,dl,dd,p,ol){margin:0;padding:0}
 .pj-ps{list-style:none}
 
@@ -35,7 +35,7 @@
 .pj-big .pj-when .pj-s{color:#fff}
 .pj-big .bits>span>i{color:rgb(255 255 255/.5)}
 .pj-when{text-align:right}
-.pj-ps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));margin-top:26px}
+.pj-ps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));row-gap:22px;margin-top:26px}
 .pj-ps li{position:relative;padding-right:18px;min-width:0}
 .pj-ps li::before,.pj-ps li::after{content:'';position:absolute;top:8px;left:12px;height:8px;border-radius:0 9px 9px 0}
 .pj-ps li::before{right:-12px;background:rgb(255 255 255/.22)}
@@ -204,4 +204,25 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pjt-r:not(.pjt-hd,.pjt-h)::before{content:'';position:absolute;top:0;bottom:0;left:6px;width:2px;background:var(--pj-pale)}
   .pjt-r.pjt-h+.pjt-r::before{top:20px}
   .pjt-r:last-child:not(.pjt-hd,.pjt-h)::before{bottom:auto;height:20px}
+  .pjt-r.pjt-h+.pjt-r:last-child::before{display:none}
+}
+/* the reader's own few colours: the big card loses its green, so what is white on it takes the colour of the words; the marks of
+   the plan keep theirs, and the row that is open has a line round it */
+@media (forced-colors:active){
+  .pj-big{border:1px solid CanvasText}
+  .pj-ps li::before,.pj-ps li::after,.pj-line,.pj-line i,.pjt-sp,.pjt-m,.pjt-pl,i.pjt-now{forced-color-adjust:none}
+  .pj-ps li::before{background:GrayText}
+  .pj-ps li::after{background:CanvasText}
+  .pj-mk :is(circle,path){stroke:CanvasText}
+  .pj-mk circle:first-child{fill:Canvas}
+  .pj-mk circle+circle{fill:CanvasText}
+  .pjt-r.open{outline:2px solid Highlight;outline-offset:-2px}
+}
+/* on paper: what is to be read, all the rows of a card, and no row cut in two */
+@media print{
+  .pj>.cs-back,.pj-acts,.pj .lnk[aria-haspopup],.pj-r .lnk,.pj-c>p .lnk,.pjt-top .seg{display:none}
+  .pj-rows.pj-rows.scr .scr-x{max-height:none;overflow:visible;-webkit-mask:none;mask:none}
+  .pj-rows.pj-rows.scr .scr-bar{display:none}
+  .pj-big,.pj-c,.pj-row,.pjt-r{break-inside:avoid}
+  .pjt-top,.pjt-hd,.pjt-h{break-after:avoid}
 }

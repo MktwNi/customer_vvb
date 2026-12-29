@@ -13,7 +13,7 @@
 .cs-tabs button[aria-current]{background:var(--cs-bg);color:var(--cs);font-weight:500}
 
 .cs-h{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 20px}
-.cs-h h1,.cs-proj h1{margin:0;font-size:var(--fs-title);font-weight:500;line-height:var(--lh-head);color:var(--ink)}
+.cs-h h1{margin:0;font-size:var(--fs-title);font-weight:500;line-height:var(--lh-head);color:var(--ink)}
 .cs-h p{margin:4px 0 0;font-size:var(--fs-sec);color:var(--ink-2)}
 .cs-h .lnk{font-size:var(--fs-sec)}
 .cs-q{flex:0 1 320px;min-width:0}
@@ -26,8 +26,6 @@
 .cs-kpi.hero{background:var(--cs);border-color:var(--cs)}
 .cs-kpi.hero span,.cs-kpi.hero b,.cs-kpi.hero small{color:#fff}
 .cs-kpi.late b,.cs-kpi.late small{color:var(--bad)}
-.cs-kpis.sm .cs-kpi{padding:10px 14px;background:var(--tint);border-color:transparent}
-.cs-kpis.sm .cs-kpi b{font-size:var(--fs-title)}
 
 .cs-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:var(--sp-4);align-items:start}
 .cs-side{display:flex;flex-direction:column;gap:var(--sp-4);min-width:0}
@@ -42,7 +40,7 @@
 .cs-tr{display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr) 104px minmax(0,1fr) minmax(0,.9fr) minmax(0,2fr);gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--divider);font-size:var(--fs-body)}
 .cs-th{border-top:0;padding-top:0;font-size:var(--fs-meta);color:var(--muted)}
 .cs-tr > span{min-width:0}
-.cs-nx b,.cs-name .lnk,.cs-tpl small,.cs-nxr b,.cs-dv span,.cs-li b{overflow-wrap:anywhere}
+.cs-nx b,.cs-name .lnk,.cs-tpl small,.cs-li b{overflow-wrap:anywhere}
 .cs-tbl.money .cs-tr{grid-template-columns:minmax(0,2.2fr) repeat(6,minmax(0,1fr))}
 .cs-name{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .cs-name .lnk{font-size:var(--fs-body);font-weight:500;text-align:left}
@@ -65,56 +63,16 @@
 .cs-tpl b{font-weight:500;font-size:var(--fs-body)}
 .cs-tpl small{font-size:var(--fs-meta);color:var(--ink-2);line-height:var(--lh-row)}
 
-/* a project (3B) */
+/* a project (3B): proj.css; the forms it opens are here */
 .cs-back{align-self:flex-start;font-size:var(--fs-sec)}
-.cs-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.cs-chip{display:inline-flex;align-items:center;padding:2px 10px;border-radius:var(--r-pill);background:var(--tint);color:var(--ink-2);font-size:var(--fs-meta)}
-.cs-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:10px 20px;margin:0}
-.cs-dl dt{font-size:var(--fs-meta);color:var(--muted)}
-.cs-dl dd{margin:2px 0 0;font-size:var(--fs-body);color:var(--ink)}
-.cs-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:10px}
-.cs-steps li{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;min-width:0}
-.cs-steps li.now{border-color:var(--cs);background:var(--cs-bg)}
-.cs-steps small{font-size:var(--fs-meta);color:var(--muted)}
-.cs-steps b{font-weight:500;font-size:var(--fs-sec)}
-.cs-steps span:last-child{font-size:var(--fs-meta);color:var(--ink-2)}
-.cs-steps .pg{max-width:none}
 
-/* the plan as a timeline: the task columns, then the dates; scrolls sideways on a narrow screen */
-.cs-legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:var(--fs-meta);color:var(--ink-2)}
-.cs-legend span{display:inline-flex;align-items:center;gap:6px}
-.cs-legend i{display:inline-block;width:18px;height:8px;border-radius:3px}
-.cs-gantt{overflow-x:auto;margin:0 -4px;padding:0 4px;container-type:inline-size}
-.cs-g{min-width:980px}
-.cs-gr{display:grid;grid-template-columns:44px minmax(220px,1.4fr) 110px 64px minmax(460px,2fr);gap:10px;align-items:center;min-height:34px;font-size:var(--fs-sec);border-top:1px solid var(--divider)}
-.cs-gh{border-top:0;font-size:var(--fs-meta);color:var(--muted);min-height:28px}
-.cs-gr.ph{background:var(--tint);border-radius:8px;border-top:0;margin-top:6px}
-.cs-gr.ph b{grid-column:1 / 4;font-weight:500;padding-left:8px}
-.cs-gr.late .cs-tn,.cs-gr.late .cs-wbs{color:var(--bad)}
-.cs-wbs{color:var(--muted);padding-left:6px}
-.cs-tn{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 /* who does a task: plain grey text (one status set for the system: information is not a status) */
 .cs-own{display:inline;font-size:var(--fs-sec);color:var(--ink-2);white-space:nowrap}
-.cs-gt{position:relative;align-self:stretch;min-height:28px}
-.cs-gt > i{position:absolute;top:50%;height:12px;margin-top:-6px;border-radius:4px}
-.cs-gm{position:absolute;top:50%;transform:translateY(-50%);padding-left:4px;border-left:1px solid var(--line);font-size:var(--fs-meta);white-space:nowrap}
-.cs-gt > i.ph,.cs-legend i.ph{background:#9FB4E8}
-.cs-gt > i.done,.cs-legend i.done{background:var(--brand)}
-.cs-gt > i.going,.cs-legend i.going{background:#E8A23B}
-.cs-gt > i.late,.cs-legend i.late{background:#E8A23B;box-shadow:inset 0 0 0 2px #A3301A}
-.cs-gt > i.todo,.cs-legend i.todo{background:#DCE3F5;box-shadow:inset 0 0 0 1.5px #7F88A3}
-.cs-gt > i.cs-now{top:0;bottom:0;height:auto;margin:0;width:2px;border-radius:0;background:#C4321A}
 
-.cs-3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:var(--sp-4)}
 .cs-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:var(--sp-4)}
-.cs-nxr{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--tint)}
-.cs-nxr b{font-weight:500;font-size:var(--fs-sec)}
-.cs-nxr small{font-size:var(--fs-meta);color:var(--ink-2)}
-.cs-nxr.late{background:var(--bad-bg)}
-.cs-nxr.late small{color:var(--bad)}
-.cs-dv,.cs-li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-top:1px solid var(--divider);font-size:var(--fs-sec)}
-.cs-dv:first-of-type,.cs-li:first-of-type{border-top:0}
-.cs-dv small,.cs-li small{display:block;font-size:var(--fs-meta);color:var(--muted)}
+.cs-li{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:8px 0;border-top:1px solid var(--divider);font-size:var(--fs-sec)}
+.cs-li:first-of-type{border-top:0}
+.cs-li small{display:block;font-size:var(--fs-meta);color:var(--muted)}
 .cs-li > span{display:flex;flex-direction:column;min-width:0}
 .cs-li b{font-weight:500}
 .cs-li .num{align-items:flex-end;text-align:right;flex:none;font-variant-numeric:tabular-nums}
@@ -375,8 +333,6 @@ button.csm-src{cursor:pointer}
 .csm-link{display:inline-flex;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink-2)}
 .csm-link .fld{width:auto;max-width:320px}
 .cs-card .csm-proj+.csm-proj{margin-top:2px}
-.cs-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
-.cs-tools .cs-del{margin-left:auto}
 @media (max-width:760px){
   .csm-inst{grid-template-columns:56px minmax(0,1fr) auto;row-gap:6px}
   .csm-st{grid-column:2;text-align:left}
@@ -385,9 +341,6 @@ button.csm-src{cursor:pointer}
   .csm-link .fld{flex:1;min-width:0;max-width:100%}
 }
 /* a task changed on the plan (tabs/Consult.tsx TaskEditor) */
-.cs-tn-ed{cursor:pointer;border:0;background:transparent;padding:0;font:inherit;text-align:left;color:inherit;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media (hover:hover){.cs-tn-ed:hover{color:var(--cs);text-decoration:underline}}
-.cs-gr.open{background:var(--cs-bg)}
 .cs-ted{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 14px;padding:12px 14px;margin:2px 0 8px;border-radius:14px;background:var(--cs-bg);border:1px solid #BFE3DC}
 .cs-ted-shift{display:flex;align-items:center;gap:8px;font-size:var(--fs-sec);color:var(--ink);flex-basis:100%}
 .cs-ted-bad{color:var(--bad);font-size:var(--fs-sec);flex-basis:100%}
@@ -458,16 +411,7 @@ button.csm-src{cursor:pointer}
 .cs-tr.one .cs-nx .st{flex:none}
 /* เปลี่ยนผู้รับผิดชอบ: the project's person and a handover of one person's unfinished tasks */
 .cs-who-note{color:var(--muted);font-size:var(--fs-meta)}
-/* แผนคู่จริง: once a task has actual days, its plan is a thin outline above and the actual days a full bar below */
-.cs-gt > i.pl,.cs-legend i.pl{background:transparent;box-shadow:inset 0 0 0 1.5px #7F88A3}
-.cs-gt > i.pl{top:3px;height:7px;margin-top:0;border-radius:3px}
-.cs-gt > i.act{top:auto;bottom:3px;height:10px;margin-top:0}
 .cs-ted-clr{font-size:var(--fs-meta)}
-/* ทีมโครงการ under the project's facts: role, then the person */
-.cs-dl-team{grid-column:1 / -1}
-.cs-dl-team dd{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px}
-.cs-team-m small{color:var(--muted);font-size:var(--fs-meta);margin-right:4px}
-.cs-team-m i{font-style:normal;color:var(--muted)}
 /* progress: the plan's figure in grey, a figure put in ink, and the plan's under it when they differ */
 .cs-pr{display:flex;flex-direction:column;line-height:1.25;color:var(--muted)}
 .cs-pr.put{color:var(--ink)}
@@ -481,12 +425,6 @@ button.csm-src{cursor:pointer}
 .cs-ted-ft{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:var(--fs-meta)}
 /* เพิ่มโครงการ: the field's hint */
 .cn-l small{color:var(--muted);font-size:var(--fs-meta);margin-left:6px}
-/* actual days past the plan's end: a red edge, finished or not */
-.cs-gt > i.act.over{box-shadow:inset 0 0 0 2px #A3301A}
-/* the plan scrolls sideways on a phone: the task editor stays in view at its left edge, as wide as the screen */
-/* the task being edited: as wide as the part of the plan in view (100cqw of .cs-gantt), and kept there while the plan
-   scrolls sideways, so บันทึก is never past the card's edge (owner, Dec 2569: cut off on a 1280px screen with the menu open) */
-.cs-g .cs-ted{position:sticky;left:0;max-width:100cqw;box-sizing:border-box}
 /* ทีมโครงการ as a member list (owner: "หลายกล่องจนมันรก", then "ดู Pro กว่านี้"): a quiet header, one line per role,
    each person a white tag with their initial, a round + opening a ticked list of the team */
 .tm-pick{display:flex;flex-direction:column;flex-basis:100%;border:1px solid var(--divider);border-radius:12px;background:#fff;overflow:visible}
@@ -520,9 +458,6 @@ button.csm-src{cursor:pointer}
 @media (max-width:600px){.tm-hd{display:none}.tm-row{grid-template-columns:1fr 32px}.tm-who{grid-column:1 / -1}}
 .tm-own{flex-basis:100%;display:flex;align-items:center;gap:12px;font-size:var(--fs-sec)}
 .tm-own b{font-weight:500}
-.cs-team-m{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}
-.cs-team-p{display:inline-flex;align-items:center;gap:5px}
-.cs-team-p .tm-av{width:20px;height:20px;font-size:12px}
 /* the task editor, minimal (owner: "ใหญ่รกไปหมด"): the open row's tint carried down, no frame and no title,
    small white fields, each name quiet on its left; plan | actual, owner | progress, then the buttons */
 .cs-tq{gap:6px 14px;padding:6px 12px 10px;margin:0 0 6px;border:0;border-radius:0 0 12px 12px}

@@ -60,10 +60,12 @@ export function ProjHead({ p, rec, acts }: { p: Project; rec: ProjRec; acts?: Re
       <dl className="pj-f">
         <div><dt>ลูกค้า</dt><dd><Th>{p.client}</Th></dd></div>
         <div><dt>ผู้รับผิดชอบโครงการ</dt><dd>{ownerOf(p.owner).name}</dd></div>
-        <div className="pj-f-t">
-          <dt>ทีมโครงการ</dt>
-          <dd>{on.map((k) => <span key={k}><small>{ownerOf(k).name}</small> {p.team![k].join(', ')}</span>)}{off > 0 && <span className="pj-no">{on.length ? `อีก ${fmtN(off)} ตำแหน่งยังไม่ระบุ` : 'ยังไม่ระบุ'}</span>}</dd>
-        </div>
+        {roles.length > 0 && (
+          <div className="pj-f-t">
+            <dt>ทีมโครงการ</dt>
+            <dd>{on.map((k) => <span key={k}><small>{ownerOf(k).name}</small> {p.team![k].join(', ')}</span>)}{off > 0 && <span className="pj-no">{on.length ? `อีก ${fmtN(off)} ตำแหน่งยังไม่ระบุ` : 'ยังไม่ระบุ'}</span>}</dd>
+          </div>
+        )}
         {e.can('view.sales') && <div><dt>งานใน Sales Tracker</dt><dd><JobLink rec={rec} /></dd></div>}
       </dl>
     </header>
@@ -94,7 +96,7 @@ export function ProjHero({ p, v, today }: { p: Project; v: ProjectView; today: s
         </div>
         <div className="pj-when">
           <span className="pj-l">{daysWords(p, v, today)}</span>
-          <span className="pj-s">{isoTh(v.from)} ถึง {isoTh(v.to)}</span>
+          <span className="pj-s">{isoTh(v.from)}{v.to !== v.from && ` ถึง ${isoTh(v.to)}`}</span>
         </div>
       </div>
       <ol className="pj-ps" style={{ '--n': across } as CSSProperties} aria-label="ช่วงของโครงการ">
@@ -130,7 +132,7 @@ const Row = ({ name, sub, right, late, act }: { name: string; sub?: ReactNode; r
 /** Where an installment stands, in words. */
 function payWords(l: LineView, today: string): string {
   if (l.left <= 0) return `รับแล้ว${l.rcvDate ? ' ' + dayShort(l.rcvDate, today) : ''}`;
-  const due = l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : l.due ? `ครบกำหนด ${dayShort(l.due, today)}` : 'ยังไม่กำหนดวัน';
+  const due = l.lateDays > 0 ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : l.due ? `ครบกำหนด ${dayShort(l.due, today)}` : 'ยังไม่กำหนดวัน';
   return l.got > 0 ? `รับแล้ว ${baht(l.got)} | ${due}` : due;
 }
 
@@ -155,14 +157,14 @@ export function ProjCards({ p, rec, v, x, today }: { p: Project; rec: ProjRec; v
       )}
       {x && (d ? (
         <Card name="รับเงินแล้ว" fig={baht(x.got)} unit={`จาก ${baht(x.value)} บาท`} part={x.value ? x.got / x.value : 0} press={see}
-          rows={x.lines?.map((l) => (
-            <Row key={l.stage} name={l.line.note || (l.n ? `งวดที่ ${fmtN(l.n)}` : 'งวดเดียว')} sub={<SubBits w={[l.code, payWords(l, today)]} />} right={baht(l.amt)} late={l.status === 'late'}
+          rows={x.lines?.map((l, _, all) => (
+            <Row key={l.stage} name={l.line.note || (all.length > 1 ? `งวดที่ ${fmtN(l.n)}` : 'งวดเดียว')} sub={<SubBits w={[l.code, payWords(l, today)]} />} right={baht(l.amt)} late={l.lateDays > 0}
               act={see && l.left > 0 && <button type="button" className="lnk" aria-label={`บันทึกรับเงิน ${l.code}`} onClick={() => open(`recv:${l.stage}`)}>บันทึกรับเงิน</button>} />
           ))}>
           {!x.lines && <>งานนี้ยังไม่ได้แบ่งงวดชำระ{see && e.canDeal('edit.pay', d) && <> <button type="button" className="lnk" onClick={() => open('edit')}>ตั้งงวดชำระ</button></>}</>}
         </Card>
       ) : (
-        <Card name="มูลค่างาน" fig={baht(x.value)} unit="บาท">ผูกกับงานใน Sales Tracker แล้วจะเห็นงวดชำระและเงินที่รับ <JobLink rec={rec} ask="เลือกงาน" /></Card>
+        <Card name="มูลค่างาน" fig={x.value ? baht(x.value) : 'ยังไม่ระบุ'} unit={x.value ? 'บาท' : undefined}>ผูกกับงานใน Sales Tracker แล้วจะเห็นงวดชำระและเงินที่รับ <JobLink rec={rec} ask="เลือกงาน" /></Card>
       ))}
     </div>
   );

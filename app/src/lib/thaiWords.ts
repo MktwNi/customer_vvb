@@ -14,8 +14,8 @@ const WHOLE = new Set(
 /** the most pieces the dictionary cuts one of them into */
 const MOST = 4;
 const OPENS = /^[([{“‘"']+$/, NO_WORD = /^[^\p{L}\p{N}\s]+$/u;
-/** (a word written as its first letters, "ธ.ค.", "พ.ร.บ.": so far, and the next of them) */
-const DOTTED = /^(?:[ก-ฮ]{1,2}\.)+$/, LETTERS = /^[ก-ฮ]{1,2}$/;
+/** (a word written as its first letters, "ธ.ค.", "(พ.ร.บ.": so far, and the next of them) */
+const DOTTED = /^[([{“‘"']*(?:[ก-ฮ]{1,2}\.)+$/, LETTERS = /^[ก-ฮ]{1,2}$/;
 
 /** The text in pieces a line may end between, spaces as pieces of their own; joined they are the text. Null: leave it to
  *  the browser (no Thai in it, or a browser that cannot tell words apart). */

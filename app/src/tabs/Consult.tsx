@@ -223,7 +223,7 @@ function ProjectPage({ p, rec, today, back, onDelete }: { p: Project; rec: ProjR
       ) : (
         <ProjHead p={p} rec={rec} acts={edit && (
           <>
-            <button type="button" className="btn" title={hold ? undefined : 'งานของโครงการที่พักไว้ไม่นับว่าเลยกำหนด'} onClick={() => e.updateProject(rec.id, { status: hold ? 'open' : 'hold' })}>{hold ? 'ทำงานต่อ' : 'พักโครงการ'}</button>
+            {p.status !== 'done' && <button type="button" className="btn" title={hold ? undefined : 'งานของโครงการที่พักไว้ไม่นับว่าเลยกำหนด'} onClick={() => e.updateProject(rec.id, { status: hold ? 'open' : 'hold' })}>{hold ? 'ทำงานต่อ' : 'พักโครงการ'}</button>}
             <button type="button" className="btn" ref={btn} onClick={() => setPe(true)}>แก้ไขโครงการ</button>
           </>
         )} />

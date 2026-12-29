@@ -58,7 +58,7 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
             <span className="pjt-p" role="columnheader">คืบหน้า</span>
             <span className="pjt-w" role="columnheader"><span className="sr-only">วันที่</span></span>
             <span className="pjt-t" aria-hidden="true">
-              {s.ticks.map((k) => <span key={k.at} style={{ left: `${k.at}%` }}>{k.year && <small>{k.year}</small>}{k.label}</span>)}
+              {s.ticks.map((k) => k.label && <span key={k.at} style={{ left: `${k.at}%` }}>{k.year && <small>{k.year}</small>}{k.label}</span>)}
               {now && <b className="pjt-now">วันนี้</b>}
             </span>
           </div>
