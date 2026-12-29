@@ -206,7 +206,7 @@ export interface ProjMoney {
   /** the job's installments, null without a plan */
   lines: LineView[] | null;
   got: number;
-  /** still owed, as Cashflow counts it: without a plan the Forecast less what came in; the part past its day */
+  /** still owed, as Cashflow counts it: without a plan the Forecast less what came in, unless what is missing is let go (owedNoPlan); the part past its day */
   left: number; late: number;
   /** installments due within a week, or late */
   dueSoon: LineView[];

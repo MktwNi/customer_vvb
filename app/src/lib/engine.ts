@@ -7666,6 +7666,11 @@ export class GccEngine {
       });
     }
     this.applyRows(rows.filter((r) => !this.pending.has(r.k)).concat(merged, seedMerged, back), quiet);
+    // an installment put together from two changes: the sum it says beside its amounts by hand goes by the documents there now
+    merged.forEach((r) => {
+      const [, deal, stage] = /^dpay\/([^/]+)\/(.+)$/.exec(r.k) || [];
+      if (stage) this.handsFollow(this.sales.deals[deal], stage);
+    });
     onApplied();
     cfg.seq = since;
     if (this.repull) {
@@ -9118,7 +9123,7 @@ export class GccEngine {
   }
   /** "ปิดเดือน": the whole month, every deal's received lines, worked out here (never a screen's filtered
    *  view): only once it has ended and every line in it is checked. Its lines and sum checked are kept
-   *  with it (the banner and the file show them). Returns the record, or null when it may not be closed. */
+   *  with it (the banner shows them). Returns the record, or null when it may not be closed. */
   closeMonth(ym: string): MonthClose | null {
     if (this.payCheckBlock()) return this.deny(), null;
     if (!/^\d{4}-\d\d$/.test(ym)) return null;

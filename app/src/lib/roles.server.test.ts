@@ -435,6 +435,19 @@ describe('capabilities limited to the account\'s own work', () => {
     expect(['PAY2', 'PAY3'].map((x) => at(x)!.v)).toEqual([{ ...line, note: 'ก' }, line]);
   });
 
+  it('nor the check accounting gave one of those payments: such a page takes it for a leftover (GPT P4-03)', () => {
+    const { s, admin } = setup();
+    const acct = member(s, admin, 'fon', 'ฝน', role(s, admin, 'บัญชี/การเงิน', ACCT));
+    const v = { s: 'ok', by: 'ฝน', at: '2026-10-05T03:00:00.000Z', amt: 60000, d: '2026-10-05', f: ['p2'] }, k = 'dchk/d1/PAY1~p2', whole = 'dchk/d1/PAY1';
+    const push = (t: string, ops: unknown[], extra = {}) => call(s, t, 'push', { ops, ...extra });
+    expect(push(acct, [{ k, v }, { k: whole, v }], { co: 1, pp: 1 })).toMatchObject({ n: 2, denied: [] });
+    // it stays, and that page gets it back (`denied`); the check of a whole installment it knows
+    for (const t of [acct, admin]) expect(push(t, [{ k, del: true }, { k, v: { ...v, s: 'back' } }], { co: 1 })).toMatchObject({ n: 0, denied: [k, k] });
+    expect(push(acct, [{ k: whole, del: true }], { co: 1 })).toMatchObject({ n: 1, denied: [] });
+    expect(rowsOf(call(s, admin, 'pull', { since: 0 })).filter((x) => x.k === k).at(-1)!.v).toMatchObject({ s: 'ok', amt: 60000 });
+    expect(push(acct, [{ k, del: true }], { co: 1, pp: 1 })).toMatchObject({ n: 1, denied: [] });
+  });
+
   it('from such a page too a ผู้ดูแลรอง works on the job, and one of them made the main one changes places with the old one', () => {
     const { s, admin, tok } = setup();
     const at = () => rowsOf(call(s, admin, 'pull', { since: 0 })).filter((r) => r.k === 'deal/m1').at(-1)!.v;

@@ -1852,6 +1852,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-pays>li{display:grid;grid-template-columns:72px 92px 116px minmax(0,1fr) auto;column-gap:14px;row-gap:6px;align-items:baseline;font-size:var(--fs-sec);color:var(--ink-2);line-height:1.5}
 .sl-pays .p-amt{grid-column:2;text-align:right;font-weight:400;font-variant-numeric:tabular-nums;color:var(--ink)}
 .sl-pays .p-day{white-space:nowrap}
+.sl-pays .p-by{min-width:0;overflow-wrap:anywhere}
 .sl-pays .p-acts{display:flex;gap:10px}
 .sl-pays .lnk{font-size:var(--fs-sec)}
 .sl-pays .sl-rf{margin:6px 0}
@@ -1871,7 +1872,7 @@ input.dp-name:focus-visible{outline:none;border-bottom-color:var(--brand);backgr
 .sl-rf{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;background:var(--tint);border:1px solid var(--tint-line);border-radius:var(--r-inner);padding:14px 16px;margin-top:6px}
 .sl-rf-h{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap}
 .sl-rf-h b{font-size:var(--fs-body);color:var(--ink)}
-.sl-rf-h span{font-size:var(--fs-sec);color:var(--muted)}
+.sl-rf-h span{min-width:0;font-size:var(--fs-sec);color:var(--muted);overflow-wrap:anywhere}
 .sl-rf-g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .sl-rf-g .fld,.sl-rf-g .sl-datechip{height:40px;width:100%;background-color:#fff}
 .sl-rf-g .sl-dc{display:flex}

@@ -123,7 +123,8 @@
  *                                                 decision a teammate made: the live record as the sheet holds it)
  *     co: 1 = the build knows a job's ผู้ดูแลรอง; without it a job sent without them keeps those the sheet has (a page
  *     left open on an older build would take them off it). pp: 1 = it knows an installment's payments (parts), the same
- *     way: without it a line sent without them keeps those the sheet has, unless its money by hand was changed.
+ *     way: without it a line sent without them keeps those the sheet has, unless its money by hand was changed, and
+ *     the check of one of them (dchk/<deal>/<stage>~<payment>) is refused (denied), as such a page takes it for a leftover.
  *     dep (optional, a key or a list of keys): the op is stored only when one of those rows is an accepted tgo/ record
  *     (a company made for certificates); otherwise it is refused and listed in rejected, not stored.
  *   { action: 'upload', key, docId, name, mime, data }  -> { ok, fileId, size }   (data = base64)
@@ -836,6 +837,8 @@ function pull_(since, limit, actor, xp) {
 // month check of a month's expenses
 const EXP_KEY_RE = /^(?:dexp\/|dlog\/exp\.|dchk\/[^/]+\/exp\.|mclose\/[^/]+\/)/;
 const EXP_CHK_RE = /^dchk\/[^/]+\/exp\./;
+/** The check of one payment of an installment paid several times: dchk/<deal>/<stage>~<payment>. */
+const PART_CHK_RE = /^dchk\/[^/]+\/[^/]*~/;
 
 /**
  * A pulled row as a deletion (same seq and key). `anon`: without its author and time too (a job expense
@@ -926,7 +929,8 @@ function push_(ops, actor, co, pp) {
       let val = op.v;
       if (!co && !delR && k.indexOf('deal/') === 0 && has_(cur, k)) val = keepCo_(val, rowOut_(cur[k]));
       if (!pp && !delR && k.indexOf('dpay/') === 0 && has_(cur, k)) val = keepParts_(val, rowOut_(cur[k]));
-      if (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0) {
+      // a page that does not know an installment's payments takes the check of one of them for a leftover: not its to change
+      if ((!pp && PART_CHK_RE.test(k)) || (allowed ? !allowed(x, val) : k.indexOf('qchk/') === 0)) {
         // not stored and uses no seq (qchk/ is written only by the qt_check action, also for the team code)
         (allowed ? denied : rejected).push(k);
         continue;

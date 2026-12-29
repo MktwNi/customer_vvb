@@ -75,7 +75,16 @@ export function RecvForm({ d, l, of, attach }: { d: Deal; l: LineView; of: strin
     : f.kind === 'first' ? ['บันทึกรับเงิน', `แผน ${fmtMoney(l.amt)} บาท${l.due ? ' | ครบกำหนด ' + isoTh(l.due) : ''}`]
     : [x ? 'แก้เงินที่รับ' : 'รับเงินเพิ่ม', `รับแล้ว ${fmtMoney(l.got)}${l.amt > 0 ? ' จาก ' + fmtMoney(l.amt) : ''} บาท`];
   const title = `${name} ${l.code}`;
-  const close = () => set({ dpPlan: '' });
+  /** The form goes, and with it the keyboard's place: that is then on the buttons that come back there. */
+  const close = () => {
+    const it = box.current?.closest('li'), row = box.current?.closest('[role=row]');
+    set({ dpPlan: '' });
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const b = (it?.isConnected && it.querySelector<HTMLElement>('.p-acts button:last-child')) || row?.querySelector<HTMLElement>('.sl-pk-b button') || row?.querySelector<HTMLElement>('.p-acts button');
+      b?.focus();
+    });
+  };
   const ids = () => handParts(e.sales.pays[k] || null).map((p) => p.id);
   /** The installment as it is at this moment: a question may have come since the button was pressed, and the team works on. */
   const lineNow = () => (dealResult(e.sales, d) === 'YES' ? planOf(e.sales, d, today)?.lines.find((y) => y.stage === l.stage && y.status !== 'off') : undefined);

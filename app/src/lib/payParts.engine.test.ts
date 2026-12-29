@@ -616,6 +616,22 @@ describe('two people at the same installment at once', () => {
       expect(pay(e, d)).toMatchObject({ got: 40000, add: true });
     }
   });
+  it('one deletes a receipt, the other puts the other amount right: both, and so the sum beside them for a build that does not know them (GPT P2-08)', async () => {
+    for (const [first, then] of [[A, B], [B, A]]) {
+      const d = twice(A), p2 = second(A, d);
+      await A.attachDoc(d.id, pdf('a.pdf'), receipt(60000, '2026-10-06', { hand: [p2] }));
+      await settle(A, B);
+      expect(pay(B, d).got).toBe(40000);
+      A.deleteDoc(d.id, Object.values(A.sales.docs).find((x) => x.deal === d.id)!.id);
+      B.markPaid(d.id, 'PAY1', { date: '2026-09-30', amount: 45000, of: 'h' });
+      await settle(first, then, first);
+      for (const e of [A, B]) {
+        expect(days(e, d)).toEqual([['2026-09-30', 45000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+        expect(pay(e, d).got).toBe(105000);
+      }
+      expect(toPay(sheet(`dpay/${d.id}/PAY1`))).toMatchObject({ rcv: '2026-10-05', got: 105000 });
+    }
+  });
   it('one cancels an amount, the other edits the plan: both', async () => {
     const d = twice(A), p2 = second(A, d);
     await settle(A, B);

@@ -1253,7 +1253,7 @@ export interface LineView extends PlanEntry {
   amt: number;
   /** effective due date ('' = none yet) */
   due: string;
-  /** received: the Actual documents at its stage, else the hand receipt */
+  /** received: the documents counted at its stage and the money recorded by hand (lib/receipts), without what they are both of */
   got: number;
   /** still owed on it (0 once received, counted complete, before YES or after NO) */
   left: number;
