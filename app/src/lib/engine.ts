@@ -40,12 +40,12 @@ import {
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
-  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countsActual, coveredStage, dealSteps, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, paidDocs, paidNote, payDue, payState, payStageFor, planCsv, planLines, splitAmounts, stepLabel, teamSteps,
+  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countsActual, coveredStage, dealSteps, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, splitAmounts, stepLabel, teamSteps,
   toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, emptyCfg, emptySales, fmtMoney, matchSource, newDeal, stepOf, withActIndex,
   type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerClient, type TrackerData,
 } from './sales';
 import { cashYear, setMoneyHidden, yearChangeWords, type CashLine } from './sales';
-import { dayPut, handParts, lineBack, lineRecv, lineWith, partsEdit, receiptsOf, withHands, type HandRecv, type Receipt } from './receipts';
+import { dayPut, handParts, lineBack, lineRecv, lineWith, partsEdit, withHands, type HandRecv, type Receipt } from './receipts';
 import { expDocId, purgeExpenses, toExpense, withoutExpenses, type DealExp, type JobExp } from './expense';
 import { expChanged, type ExpInput, type ExpKey } from './expenseJob';
 import { NAME_MAX, freeSlot, isUnitId, newUnitId, paysComm, shareValid, slotTaken, staffKey, toShare, toUnit, toUnitMember, unitCtx, unitWire, withOff, withRate, type ShareLine, type UnitCtx, type UnitRec } from './contrib';
@@ -4605,7 +4605,7 @@ export class GccEngine {
     n.full = !!r.full;
     n.fullAt = n.full ? this.gotWith(d, stage, n) : null; // counted complete for what came in now
     this.batchOps(() => {
-      const others = this.paysAt(dealId, stage);
+      const others = paysAt(S, dealId, stage, today);
       this.writeHands(d, stage, cur, n);
       this.handNote(d, stage, cur, n);
       this.holdDays(d, stage, others, r.of);
@@ -4624,7 +4624,7 @@ export class GccEngine {
     const n = lineBack(cur, paidDocs(S, dealId, stage), { at: new Date().toISOString(), by: this.me() }, of), code = stepLabel(S, d, stage, todayISO()).code;
     if (!n) return;
     this.batchOps(() => {
-      const others = this.paysAt(dealId, stage);
+      const others = paysAt(S, dealId, stage, todayISO());
       this.writeHands(d, stage, cur, n);
       this.handNote(d, stage, cur, n);
       this.holdDays(d, stage, others);
@@ -4636,7 +4636,7 @@ export class GccEngine {
    *  holds that day (lib/receipts dayPut). False when nothing is written: the payment is gone, the day has not come yet, or
    *  this account may not. */
   setPaidDay(dealId: string, stage: string, of: string, date: string): boolean {
-    const S = this.sales, d = S.deals[dealId], today = todayISO(), all = this.paysAt(dealId, stage), was = all.find((x) => x.id === of);
+    const S = this.sales, d = S.deals[dealId], today = todayISO(), all = paysAt(S, dealId, stage, today), was = all.find((x) => x.id === of);
     if (!d || !was || !date || date > today) return false;
     if (was.d === date) return true;
     const n = this.dayPut(dealId, stage, of, date);
@@ -4648,10 +4648,6 @@ export class GccEngine {
     });
     this.saveSales();
     return true;
-  }
-  /** The payments at an installment (or at a step of a job without a plan), each on its day. */
-  private paysAt(dealId: string, stage: string) {
-    return receiptsOf(this.sales.pays[`${dealId}/${stage}`] || null, paidDocs(this.sales, dealId, stage), stepOf(this.sales, dealId, stage), stage, todayISO());
   }
   private dayPut(dealId: string, stage: string, of: string, date: string) {
     const S = this.sales;
@@ -4678,7 +4674,7 @@ export class GccEngine {
   private holdDays(d: Deal | undefined, stage: string, was: Receipt[], of = '') {
     if (!d) return;
     was.forEach((x) => {
-      const now = x.id === of || !x.doc || !x.d ? undefined : this.paysAt(d.id, stage).find((z) => z.id === x.id);
+      const now = x.id === of || !x.doc || !x.d ? undefined : paysAt(this.sales, d.id, stage, todayISO()).find((z) => z.id === x.id);
       const n = now && now.d !== x.d ? this.dayPut(d.id, stage, x.id, x.d) : null;
       if (this.mayPutDay(d, n)) this.putDay(d, stage, n);
     });
@@ -5328,7 +5324,7 @@ export class GccEngine {
     const earlier = revising ? qtVersions(S, d) : [];
     // the money by hand there, with this document (as the line is now, before it counts)
     const pl = S.pays[`${dealId}/${stage}`];
-    const others = this.paysAt(dealId, stage);
+    const others = paysAt(S, dealId, stage, today);
     const line = pl && countsActual(doc) ? lineWith(pl, paidDocs(S, dealId, stage), stepOf(S, dealId, stage), stage, today, { id, hand: info.hand, replace: old?.id, addHand: info.addHand }) : null;
     this.batchOps(() => {
       S.docs[k] = doc;
@@ -5417,7 +5413,7 @@ export class GccEngine {
       n.cAt = this.stampAfter([d.fcAt, ...fcs.filter((x) => x.id !== docId).map((x) => x.cAt || x.at)]);
       f.push('cAt');
     }
-    const note = this.autoNote(n), others = this.paysAt(dealId, doc.stage);
+    const note = this.autoNote(n), others = paysAt(this.sales, dealId, doc.stage, todayISO());
     if (doc.auto && this.autoStillThere(doc) && this.payAuto(doc) && countsActual(doc) && !countsActual(n)) {
       // no longer money received: the PAY stage it completed passes on, or is empty again
       this.releaseAuto(doc);
@@ -5471,7 +5467,7 @@ export class GccEngine {
   deleteDoc(dealId: string, docId: string) {
     const k = `${dealId}/${docId}`, doc = this.sales.docs[k], d = this.sales.deals[dealId];
     if (!doc) return;
-    const others = this.paysAt(dealId, doc.stage);
+    const others = paysAt(this.sales, dealId, doc.stage, todayISO());
     this.batchOps(() => {
       // the quotation in use deleted: the version before it is the Forecast again (confirmed anew, so it
       // is the newest confirmation), and so the heir of the QUOTATION note below
@@ -5523,7 +5519,7 @@ export class GccEngine {
     const doc: DealDoc = { ...vals, id, name, mime, size: file.size, fileId, by: this.me() };
     // the stage note the old record filled in follows the record (it names the same number and amount)
     if (old.auto && this.autoStillThere(old)) doc.auto = { ...old.auto, n: this.autoNote(doc) };
-    const k = `${dealId}/${id}`, others = this.paysAt(dealId, old.stage);
+    const k = `${dealId}/${id}`, others = paysAt(S, dealId, old.stage, todayISO());
     this.batchOps(() => {
       S.docs[k] = doc;
       this.op(keyOf.ddoc(dealId, id), { ...doc });

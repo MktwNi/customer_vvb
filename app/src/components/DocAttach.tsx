@@ -151,7 +151,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
   };
 
   const readInfo = { facts, name: file.name || 'เอกสาร', size: file.size };
-  const plan: AttachPlan = attachPlan(e.sales, d, entry, readInfo, choice, today);
+  const plan: AttachPlan = attachPlan(e.sales, d, entry, readInfo, choice, today, e.canDeal('edit.pay', d));
   const reading = !!prog;
   // the scan question stays while its number is typed (S2)
   const scan = !reading && !bad && (plan.scan || scanUi);
@@ -184,7 +184,7 @@ export function DocAttach({ deal: d0, entry, file: file0, onClose }: { deal: Dea
     const now = e.sales.deals[d.id];
     if (!now) return onClose();
     // worked out again on the deal as it is now: a change (a sync, a teammate) shows instead of saving
-    const p = attachPlan(e.sales, now, entry, readInfo, c, today);
+    const p = attachPlan(e.sales, now, entry, readInfo, c, today, e.canDeal('edit.pay', now));
     if (!over && p.key !== shown.current) {
       // seen now: the next click saves what is on the screen
       shown.current = p.key;

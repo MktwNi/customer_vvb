@@ -224,9 +224,10 @@ export function panelEntry(s: SalesState, d: Deal, step: string, today: string):
 /**
  * The screen for one file: what it is, its one amount and why, the notice when it may be money already
  * counted, what saving changes, and the button that says it. `read`: what the reader found (null: nothing
- * read), the file's name and size (the same file attached again is found by them).
+ * read), the file's name and size (the same file attached again is found by them). `mayPay`: whether this account
+ * may record money on this job (an account may be able to attach documents and not that).
  */
-export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { facts: DocFacts | null; name: string; size: number }, choice: AttachChoice, today: string): AttachPlan {
+export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { facts: DocFacts | null; name: string; size: number }, choice: AttachChoice, today: string, mayPay = true): AttachPlan {
   const f = read.facts, fk = f?.kind ?? null;
   const jm = jointRole(s, d) === 'member';
   const m0 = dealMoney(s, d), won = dealResult(s, d) === 'YES';
@@ -378,11 +379,25 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     const g: CountGuard | null = amount != null
       ? countGuard(s, d, { ...info0, pinned, docNo, name: read.name.slice(0, 120), size: read.size, figures: figs3, refs: f?.refs }, today)
       : null;
-    const decided = g ? payCount(s, d, g, { kind, amount: amount!, stage, line0, docNo, name: read.name.slice(0, 120), size: read.size, figures: figs3, docDate, hand }, today) : null;
+    const decided = g ? payCount(s, d, g, { kind, amount: amount!, stage, line0, docNo, name: read.name.slice(0, 120), size: read.size, figures: figs3, docDate, hand, picked: choice.hand !== undefined }, today) : null;
     let cm: AttachPlan['count'] = decided ? decided.def : null;
     if (decided && choice.count && decided.allowed.includes(choice.count)) cm = choice.count;
+    const howOf = (m: CountMode) => {
+      // (a receipt at an installment its invoice counts at takes the invoice's place: payCount names it)
+      const how = countAs(decided!.old ? { ...g!, old: decided!.old } : g!, m, { ...info0, hand: decided!.hand });
+      // money recorded by hand at this installment kept with the document ("ส่วนที่เหลือ", or "นับเพิ่ม")
+      return m === 'add' && line0 && line0.handGot > 0 ? { ...how, addHand: true } : how;
+    };
+    // beside money recorded by hand it counts only by a change of the installment's line; an account that may not make it
+    // would leave that money counted twice, or not at all, once the team refuses the line: it is kept as evidence
+    const way = !mayPay && cm && cm !== 'none' && cm !== 'nosave' ? howOf(cm) : null;
+    const barred = way && withDoc(s, d, way, today).pays !== s.pays ? plan0?.lines.find((l) => l.stage === way.stage) : undefined;
+    if (barred) cm = 'none';
     count = cm;
-    if (decided?.notice) notice = decided.notice(cm!);
+    if (barred) {
+      const by = barred.handGot > 0 ? `ขั้น ${code(s, d, barred.stage, today)} บันทึกรับเงินเองไว้ ${N(barred.handGot)} บาท (${daysWords(barred.hands.map((p) => p.d), isoTh)}) | ` : '';
+      notice = { tone: 'info', tag: 'เก็บเป็นหลักฐาน', text: `${by}บัญชีของคุณแนบเอกสารได้ แต่แก้การรับเงินของงานนี้ไม่ได้ จึงเก็บใบนี้เป็นหลักฐาน ไม่นับยอด`, alts: [] };
+    } else if (decided?.notice) notice = decided.notice(cm!);
     const dup = !!g?.sames.length;
     if (dup) amountLabel = 'เงินที่ได้รับ | นับครั้งเดียว';
     if (cm === 'none' && !dup) amountLabel = 'ยอดในเอกสาร | ไม่นับยอด';
@@ -392,10 +407,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     }
     if (cm === 'nosave') noSave = true;
     else if (g && cm) {
-      // (a receipt at an installment its invoice counts at takes the invoice's place: payCount names it)
-      const how = countAs(decided!.old ? { ...g, old: decided!.old } : g, cm, { ...info0, hand: decided!.hand });
-      // money recorded by hand at this installment kept with the document ("ส่วนที่เหลือ", or "นับเพิ่ม")
-      if (cm === 'add' && line0 && line0.handGot > 0) how.addHand = true;
+      const how = howOf(cm);
       save = base({ amount: how.amount, target: how.target, stage: cm === 'none' && decided!.at ? decided!.at : how.stage, replace: how.replace, drop: how.drop, addHand: how.addHand || undefined, hand: how.hand, ...(cm === 'rest' && how.amount !== amount ? { basis: 'manual', kept: true, detected: amount } : {}) });
       // 'rest': only what is left of the job counts — the label and the reason say that figure, not the document's
       if (cm === 'rest' && how.amount != null && !near(how.amount, amount)) {
@@ -647,7 +659,7 @@ const handWords = (ps: HandPart[]) => `${ps.length > 1 ? `${ps.length} ครั
  */
 function payCount(
   s: SalesState, d: Deal, g: CountGuard,
-  x: { kind: DocKind; amount: number; stage: string; line0: LineView | null; docNo: string; name: string; size: number; figures: (number | null)[]; docDate: string; hand: string | undefined },
+  x: { kind: DocKind; amount: number; stage: string; line0: LineView | null; docNo: string; name: string; size: number; figures: (number | null)[]; docDate: string; hand: string | undefined; picked: boolean },
   today: string,
 ): {
   def: CountMode | 'nosave'; allowed: (CountMode | 'nosave')[]; notice: ((cm: CountMode | 'nosave') => AttachNotice | null) | null;
@@ -662,7 +674,9 @@ function payCount(
   const docName = (z: DealDoc) => `${WORD[z.kind]} ${z.docNo || z.name}`;
   // the money by hand here with no receipt yet, and what of it this is the receipt of: what the person said, or its amount says
   const open = (l?.hands ?? []).filter((p) => p.amt > 0), shows = (a: number) => near(x.amount, a) || x.figures.some((v) => near(v, a));
-  const asked = open.filter((p) => p.id === x.hand), own = asked.length ? asked : handOf(open, [x.amount, ...x.figures.filter((v): v is number => v != null)], x.docDate);
+  // (the amount it was asked for at, its own row, gives way to another whose amount it shows; one picked on the screen stays)
+  const asked = open.filter((p) => p.id === x.hand), byAmt = handOf(open, [x.amount, ...x.figures.filter((v): v is number => v != null)], x.docDate);
+  const own = asked.length && (x.picked || !byAmt.length || shows(asked[0].amt)) ? asked : byAmt;
   // R5b: what came in at this installment plus this one is the plan (or short of it by withholding tax)
   const fits = (got: number) => !!l && l.status === 'part' && l.amt > 0 && (got + x.amount <= l.amt * 1.01 + 0.005 || whtRate(l.amt, got + x.amount) != null);
   const addOther = (pre = 'เป็นเงินอีกก้อน?'): AttachNotice['alts'][number] => ({ pre, label: 'นับเพิ่ม', choice: { count: 'add' } });

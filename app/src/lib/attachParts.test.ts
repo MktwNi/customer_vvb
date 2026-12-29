@@ -34,7 +34,7 @@ function job(amt: number, hand: [string, number][]) {
   e.setPlan(d.id, [['PAY1', amt], ['PAY2', 50000]].map(([stage, a]) => ({ stage: stage as string, amt: a as number, pct: null, due: '2026-10-30', rel: null, how: 'transfer' as const, howT: '', note: '' })));
   hand.forEach(([date, amount], i) => e.markPaid(d.id, 'PAY1', { date, amount, how: 'transfer', ...(i ? { of: MORE } : {}) }));
   const facts = (total: number, docDate: string, o: Partial<DocFacts> = {}): DocFacts => ({ kind: 'receipt', docNo: 'RC-' + total, docDate, total, subtotal: null, vat: null, wht: null, netPay: null, words: null, party: '', candidates: [], confidence: 'high', ...o });
-  const plan = (f: DocFacts, choice: AttachChoice = {}, entry: AttachEntry = { at: 'pay', stage: 'PAY1' }) => attachPlan(e.sales, e.sales.deals[d.id], entry, { facts: f, name: f.docNo + '.pdf', size: 9 + f.total! }, choice, TODAY);
+  const plan = (f: DocFacts, choice: AttachChoice = {}, entry: AttachEntry = { at: 'pay', stage: 'PAY1' }, pay = true) => attachPlan(e.sales, e.sales.deals[d.id], entry, { facts: f, name: f.docNo + '.pdf', size: 9 + f.total! }, choice, TODAY, pay);
   const save = async (f: DocFacts, choice: AttachChoice = {}, entry?: AttachEntry) => {
     const p = plan(f, choice, entry);
     await e.attachDoc(d.id, Object.assign(new Blob(['x'.repeat(9)], { type: 'application/pdf' }), { name: f.docNo + '.pdf' }), p.save!);
@@ -86,12 +86,22 @@ describe('two amounts by hand at an installment, and a receipt', () => {
     expect(await j.save({ ...j.facts(50000, '2026-10-06'), docNo: 'RC-2' })).toMatchObject({ save: { hand: [HAND] } });
     expect(j.days()).toEqual([['2026-09-30', 50000, 'RC-2'], ['2026-10-05', 50000, 'RC-50000']]);
   });
-  it('asked for at one of them (its own row, or right after recording it): that one’s, whatever its amount', () => {
+  it('asked for at one of them (its own row, or right after recording it): that one’s, also when its amount is no other’s', () => {
     const j = job(100000, TWICE), at = (hand: string): AttachEntry => ({ at: 'pay', stage: 'PAY1', hand });
-    expect(j.plan(j.facts(60000, '2026-10-06'), {}, at(HAND))).toMatchObject({ count: 'hand', save: { hand: [HAND] } });
+    expect(j.plan(j.facts(40000, '2026-10-06'), {}, at(HAND))).toMatchObject({ count: 'hand', save: { hand: [HAND] } });
     expect(j.plan(j.facts(5000, '2026-10-06'), {}, at(j.id(1)))).toMatchObject({ count: 'hand', save: { hand: [j.id(1)] } });
+    // two of one amount: the row it was asked for at
+    const k = job(100000, [['2026-09-30', 50000], ['2026-10-05', 50000]]);
+    expect(k.plan(k.facts(50000, '2026-10-06'), {}, at(HAND))).toMatchObject({ save: { hand: [HAND] } });
     // (another kind of document chosen on the screen since: no longer that one’s)
-    expect(j.plan(j.facts(60000, '2026-10-06'), { kind: 'pay', stage: 'PAY1' }, at(HAND))).toMatchObject({ save: { hand: [j.id(1)] } });
+    expect(j.plan(j.facts(5000, '2026-10-06'), { kind: 'pay', stage: 'PAY1' }, at(HAND))).toMatchObject({ save: { hand: [HAND] } });
+  });
+  it('asked for at one of them, but of the amount of the other, or of both: the file says whose it is, and a link gives it back', () => {
+    const j = job(100000, TWICE), at: AttachEntry = { at: 'pay', stage: 'PAY1', hand: HAND }, f = j.facts(60000, '2026-10-06'), p = j.plan(f, {}, at);
+    expect(p).toMatchObject({ count: 'hand', save: { hand: [j.id(1)] }, after: 'Actual ยังเป็น 100,000 บาท | ขั้น PAY1 ครบตามแผน 100,000 บาท | เหลืออีก 1 งวด 50,000 บาท' });
+    expect(p.notice!.alts[0]).toEqual({ label: 'เป็นของเงิน 40,000 บาท (30 ก.ย. 2569)', choice: { count: 'hand', hand: HAND } });
+    expect(j.plan(f, p.notice!.alts[0].choice, at)).toMatchObject({ save: { hand: [HAND] } });
+    expect(j.plan(j.facts(100000, '2026-10-06'), {}, at)).toMatchObject({ save: { hand: [HAND, j.id(1)] } });
   });
   it('that is the rest of the installment adds to them; counted on top on purpose, it says what it comes to', async () => {
     const j = job(120000, TWICE), f = j.facts(20000, '2026-10-12'), p = j.plan(f);
@@ -107,6 +117,32 @@ describe('two amounts by hand at an installment, and a receipt', () => {
     const j = job(100000, TWICE), p = await j.save(j.facts(60000, '2026-10-06'), {}, { at: 'pay' });
     expect(p).toMatchObject({ count: 'move', save: { stage: 'PAY1', hand: [j.id(1)] }, notice: { text: 'เงินก้อนนี้บันทึกไว้ที่ขั้น PAY1 แล้ว (5 ต.ค. 2569) | แนบใบเสร็จนี้ที่ PAY1 แทน ไม่นับซ้ำ' } });
     expect(j.days()).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'RC-60000']]);
+  });
+});
+
+describe('an account that may attach documents but not record money on this job', () => {
+  const NOTE = 'บัญชีของคุณแนบเอกสารได้ แต่แก้การรับเงินของงานนี้ไม่ได้ จึงเก็บใบนี้เป็นหลักฐาน ไม่นับยอด';
+  it('the receipt of money recorded by hand there is kept as evidence: nothing would count twice once the team refuses the line', async () => {
+    const j = job(100000, TWICE), p = j.plan(j.facts(60000, '2026-10-06'), {}, undefined, false);
+    expect(p).toMatchObject({ count: 'none', save: { target: 'none', stage: 'PAY1' }, primary: 'แนบเป็นหลักฐาน', after: 'เก็บไว้ที่ขั้น PAY1 เป็นหลักฐาน | Actual ยังเป็น 100,000 บาท' });
+    expect(p.save!.hand).toBeUndefined();
+    expect(p.notice).toEqual({ tone: 'info', tag: 'เก็บเป็นหลักฐาน', text: `ขั้น PAY1 บันทึกรับเงินเองไว้ 100,000 บาท (30\u00a0ก.ย. และ 5 ต.ค. 2569) | ${NOTE}`, alts: [] });
+    // more money beside what was recorded by hand needs the line too
+    const k = job(100000, [['2026-09-30', 40000]]);
+    expect(k.plan(k.facts(60000, '2026-10-06'), {}, undefined, false)).toMatchObject({ count: 'none', save: { target: 'none' }, notice: { text: `ขั้น PAY1 บันทึกรับเงินเองไว้ 40,000 บาท (30 ก.ย. 2569) | ${NOTE}` } });
+  });
+  it('…so is a corrected receipt of such money: the first one stays its receipt', async () => {
+    const j = job(100000, [['2026-10-05', 60000], ['2026-10-06', 40000]]);
+    await j.save(j.facts(60000, '2026-10-06'));
+    await j.save(j.facts(40000, '2026-10-06'));
+    const p = j.plan({ ...j.facts(59000, '2026-10-06'), docNo: 'RC-60000' }, {}, undefined, false);
+    expect(p).toMatchObject({ count: 'none', save: { target: 'none' }, notice: { tag: 'เก็บเป็นหลักฐาน', text: NOTE } });
+  });
+  it('what needs no change of the line counts as for anyone', () => {
+    const none = job(100000, []);
+    expect(none.plan(none.facts(60000, '2026-10-06'), {}, undefined, false)).toMatchObject({ count: 'add', save: { target: 'actual' } });
+    const one = job(100000, [['2026-09-30', 40000]]);
+    expect(one.plan(one.facts(40000, '2026-10-06'), {}, undefined, false)).toMatchObject({ count: 'replace', save: { target: 'actual' }, notice: { tag: 'ใบเสร็จของเงินก้อนนี้' } });
   });
 });
 

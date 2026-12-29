@@ -19,10 +19,10 @@
  *   on every record, the rest is this client's rule (plan.md §6).
  */
 import {
-  HOW_TH, PLAN_FIELDS, PLAN_MAX, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, paidDocs, planLines, planStart, stepOf, targetForStage, toPay,
+  HOW_TH, PLAN_FIELDS, PLAN_MAX, cashLines, countedAt, countsActual, dealMoney, filterDeals, fmtMoney, hasPlan, holdPart, jointAttr, jointOf, jointParts, kindForStage, othersHeld, paidDocs, planLines, planStart, stepOf, targetForStage, toPay, withDay,
   type CashLine, type CashSum, type Deal, type DealDoc, type DealLog, type DocKind, type PayLine, type PlanInput, type SalesFilter, type SalesState,
 } from './sales';
-import { HAND, dayPut, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
+import { HAND, handParts, lineBack, lineRecv, type HandRecv } from './receipts';
 import { sameName } from './caps';
 import { isOwner } from './owners';
 import { svcText } from './jobs';
@@ -753,7 +753,7 @@ export function attachLines(s: SalesState, dealId: string, stage: string | undef
   return hasPlan(s, dealId) ? (stage ? [stage] : []) : ['typed'];
 }
 const NOBODY = { at: '', by: '' };
-const withLine = (s: SalesState, id: string, stage: string, l: PayLine | null | undefined): SalesState => (l ? { ...s, pays: { ...s.pays, [`${id}/${stage}`]: l } } : s);
+const withLine = (s: SalesState, id: string, stage: string, l: PayLine | null | undefined, today: string, of?: string): SalesState => (l ? othersHeld(s, { ...s, pays: { ...s.pays, [`${id}/${stage}`]: l } }, id, stage, today, of) : s);
 /** The sales state with one change made, for the question's before / after (shallow copies: the engine's
  *  state is not touched). */
 export const previewOf = {
@@ -766,30 +766,25 @@ export const previewOf = {
   },
   step: (s: SalesState, id: string, stage: string, v: { d: string; n: string }): SalesState => ({ ...s, steps: { ...s.steps, [`${id}/${stage}`]: v } }),
   /** a document changed (null: deleted) */
-  doc: (s: SalesState, deal: string, docId: string, p: Partial<DealDoc> | null): SalesState => {
+  doc: (s: SalesState, deal: string, docId: string, p: Partial<DealDoc> | null, today: string): SalesState => {
     const k = `${deal}/${docId}`, docs = { ...s.docs };
     if (p && docs[k]) {
       docs[k] = { ...docs[k], ...p };
       if (docs[k].amount == null) docs[k].target = 'none';
     } else delete docs[k];
-    return { ...s, docs };
+    return othersHeld(s, { ...s, docs }, deal, s.docs[k]?.stage || '', today, docId);
   },
   /** money received by hand at an installment (engine.markPaid), or cancelled there (engine.unmarkPaid) */
   pay: (s: SalesState, id: string, stage: string, r: HandRecv, today: string): SalesState => {
     const l = s.pays[`${id}/${stage}`];
-    return withLine(s, id, stage, l && lineRecv(l, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, r, NOBODY, '~new'));
+    return withLine(s, id, stage, l && lineRecv(l, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, r, NOBODY, '~new'), today, r.of);
   },
-  unpay: (s: SalesState, id: string, stage: string, of?: string): SalesState => {
+  unpay: (s: SalesState, id: string, stage: string, of: string | undefined, today: string): SalesState => {
     const l = s.pays[`${id}/${stage}`];
-    return withLine(s, id, stage, l && lineBack(l, paidDocs(s, id, stage), NOBODY, of));
+    return withLine(s, id, stage, l && lineBack(l, paidDocs(s, id, stage), NOBODY, of), today);
   },
   /** the day of one payment there put right (engine.setPaidDay) */
-  day: (s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState => {
-    const n = dayPut(s.pays[`${id}/${stage}`] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, of, d, NOBODY);
-    if (!n) return s;
-    const at = withLine(s, id, stage, n.line), k = `${id}/${n.doc?.id}`;
-    return { ...at, docs: n.doc ? { ...s.docs, [k]: n.doc } : s.docs, steps: n.step ? { ...s.steps, [`${id}/${stage}`]: n.step } : s.steps };
-  },
+  day: (s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState => othersHeld(s, withDay(s, id, stage, of, d, today), id, stage, today, of),
   /**
    * a plan saved (engine.setPlan, the same rules): each listed stage takes its plan fields; on a deal's
    * first plan a PAY stage paid the old way (planStart) is received by hand on that day; a stage no longer

@@ -31,7 +31,7 @@ import { SAVED_SEP, shown } from './sep';
 import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
 import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, splitNames, tidyPeople } from './owners';
-import { HAND_NOTE, byDay, docDay, handOf, handParts, lineWith, openParts, receiptsOf, type DayPaid, type Receipt } from './receipts';
+import { HAND_NOTE, byDay, dayPut, docDay, handOf, handParts, lineWith, openParts, receiptsOf, type DayPaid, type Receipt } from './receipts';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -1452,6 +1452,22 @@ export function attachStage(s: SalesState, d: Deal, info: Pick<AttachInfo, 'kind
   const ps = payState(s, d, today);
   return ps.plan?.next?.stage || ps.left[0] || ps.pays[ps.pays.length - 1] || '';
 }
+/** The payments at an installment (or at a step of a job without a plan), each on its day. */
+export const paysAt = (s: SalesState, id: string, stage: string, today: string): Receipt[] =>
+  receiptsOf((s.pays || {})[`${id}/${stage}`] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today);
+/** `s` with the day of one payment put right (engine setPaidDay); as it is when the payment is gone. */
+export function withDay(s: SalesState, id: string, stage: string, of: string, d: string, today: string): SalesState {
+  const k = `${id}/${stage}`, n = dayPut((s.pays || {})[k] || null, paidDocs(s, id, stage), stepOf(s, id, stage), stage, today, of, d, { at: '', by: '' });
+  return n ? { ...s, pays: n.line ? { ...s.pays, [k]: n.line } : s.pays, docs: n.doc ? { ...s.docs, [`${id}/${n.doc.id}`]: n.doc } : s.docs, steps: n.step ? { ...s.steps, [k]: n.step } : s.steps } : s;
+}
+/** `s`, in which one payment of an installment (`of`: its id) changed, came or went (`was`: before it): the others there stay
+ *  on the days they had (engine holdDays). */
+export function othersHeld(was: SalesState, s: SalesState, id: string, stage: string, today: string, of = ''): SalesState {
+  return paysAt(was, id, stage, today).reduce((x, r) => {
+    const now = r.id === of || !r.doc || !r.d ? undefined : paysAt(x, id, stage, today).find((z) => z.id === r.id);
+    return now && now.d !== r.d ? withDay(x, id, stage, r.id, r.d, today) : x;
+  }, s);
+}
 /** The tracker as attachDoc would leave it with this document (DocAttach previews from it): the
  *  document counted, its stage done on the document date, a replaced document no longer counted. */
 export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string): SalesState {
@@ -1486,7 +1502,7 @@ export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string)
     if (!st.n.trim()) steps[`${d.id}/${stage}`] = { d: ad, n: '-' };
     else if (!st.d || st.d > today) steps[`${d.id}/${stage}`] = { d: ad, n: st.n };
   }
-  return { ...s, docs, steps, pays };
+  return othersHeld(s, { ...s, docs, steps, pays }, d.id, stage, today);
 }
 /**
  * DocAttach's "หลังแนบ" line: where the document goes and what it changes. `line`: the installment at
