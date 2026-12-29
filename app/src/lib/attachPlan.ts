@@ -840,8 +840,8 @@ function payCount(
 // ------------------------------------------------------------------ "รับเงินแล้ว (ไม่มีไฟล์)": one tap
 
 /** What one tap records at an installment (null: not one tap — received already, or part paid, by a
- *  document or by hand: the form "แก้ยอด / วันที่" is used instead, as one installment holds one hand
- *  receipt with its own date). `amount` is what markPaid gets (null = as planned); `shown` the money that
+ *  document or by hand: the form "รับเงินเพิ่ม" is used instead, which asks how much came in now, and
+ *  when). `amount` is what markPaid gets (null = as planned); `shown` the money that
  *  comes in now; `plan`: no plan yet (a one-installment plan of the Forecast is set first, in the same tap);
  *  `ask`: no amount to record (no plan and no Forecast, or a line with no planned amount), so it is typed
  *  first; `over`: the job's money already makes up its plan and this would take it well past it (a receipt

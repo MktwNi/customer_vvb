@@ -104,6 +104,19 @@ describe('help search', () => {
     // the bills are with it
     for (const id of ['exp-cashflow', 'sales-expense-left']) for (const m of say(id).matchAll(/([^ ]*) ?\(?(?:ยอดตามเอกสาร )?\(?รวม VAT/g)) expect(m[1], id).toMatch(/บิล/);
   });
+  it('says how one installment is paid several times: each payment on its own day, and where it is put right (owner, 29 Dec 2569: "แยกตามวันรับ")', () => {
+    const say = (id: string) => { const t = HELP_TOPICS.find((x) => x.id === id)!; return [t.summary, ...t.steps, ...t.tips].join(' '); };
+    for (const q of ['รับหลายครั้ง', 'จ่ายสองครั้ง', 'รับเงินเพิ่ม', 'แก้วันรับ']) expect(searchHelp(q).topics[0]?.id, q).toBe('sales-partial');
+    const part = say('sales-partial');
+    expect(part).toMatch(/“รับเงินเพิ่ม”.*วันที่.*ยอดของครั้งนั้น.*นับในเดือนที่รับจริง/);
+    expect(part).toMatch(/“แก้ไข”.*“ลบเงินก้อนนี้”.*“แก้วันรับ”/);
+    // (the form held one amount and one day for all of it before: never the whole sum typed over it now)
+    for (const id of ['sales-partial', 'sales-receive']) expect(say(id), id).not.toMatch(/ใส่ยอดรวมที่ได้รับ/);
+    expect(say('sales-receive')).toMatch(/“รับเงินเพิ่ม”.*“รับเงินไม่ครบงวด หรือรับหลายครั้ง”/);
+    expect(say('sales-cashflow')).toMatch(/งวดเดียวที่ลูกค้าจ่ายหลายครั้ง/);
+    expect(say('pay-month-check')).toMatch(/งวดที่ลูกค้าจ่ายหลายครั้ง.*แยกกันตามวันที่รับ/);
+    expect(WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === 'รับเงินหลายครั้งในงวดเดียว')!.text).toMatch(/รับเงินเพิ่ม.*วันที่รับจริง/);
+  });
   it('says of the jobs without an answer that already have installments: a sum of its own, not in ค้างรับ until the answer is YES', () => {
     // "ไม่นับ แต่แสดงเป็นอีกยอดแยกกัน": yes (owner, 29 Dec 2569)
     const t = HELP_TOPICS.find((x) => x.id === 'sales-cashflow')!, step = t.steps.find((x) => x.startsWith('“งานที่ยังรอผล”'))!;
