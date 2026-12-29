@@ -2360,7 +2360,8 @@ export function cashKpis(Y: CashYear, be: string, today: string): CashKpis {
 }
 
 /**
- * The line under the Cashflow cards that ties them to today's KPI ค้างรับ: the money still owed on the
+ * What ties the sums of Cashflow to the KPI ค้างรับ of the Sales Tracker (the tests hold them to it; until 29 Dec 2569 a
+ * line under the cards said it): the money still owed on the
  * open jobs of deal year `be` (= receivables of those jobs) split by where it falls: in this year, in
  * other years (by year), and undated. The card ค้างรับในปีนี้ also holds what closed jobs still owe in the
  * year and the open jobs of other deal years owe in it (`closedIn`, `otherIn`, shown only when not 0), so

@@ -201,18 +201,6 @@ export function netOf(got: number, paid: number): { net: number; pct: number | n
 }
 /** "65%" ('—' when nothing was received). */
 export const pctWord = (p: number | null) => (p == null ? '—' : `${p}%`);
-/**
- * The bar under คงเหลือสุทธิ: the paid expenses' share of the money received and what is left, from the one
- * rounded figure the card prints (left = netOf's pct, the expenses' share 100 − it), so the two never read
- * 65% beside 64%; `exW` / `leftW` the bar's parts (0–100: spending more than came in fills it with the
- * expenses). null when nothing was received.
- */
-export function netSplit(got: number, paid: number): { ex: number; left: number; exW: number; leftW: number } | null {
-  const { pct } = netOf(got, paid);
-  if (pct == null) return null;
-  const w = (n: number) => Math.min(100, Math.max(0, n));
-  return { ex: 100 - pct, left: pct, exW: w(100 - pct), leftW: w(pct) };
-}
 
 /** A period's money in and out side by side: received, paid out, still unpaid, and what is left. */
 export interface NetRow { got: number; paid: number; unpaid: number; net: number; pct: number | null }

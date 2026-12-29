@@ -94,13 +94,16 @@ function codeWeightDrift(rel: string, src: string, fw: Record<string, number>) {
       .flatMap((m) => weightsIn(m[1], fw).filter((w) => w !== 400 && w !== 500))
       .map((w) => `${rel}:${i + 1} weight ${w}`));
 }
-/** Sizes off the scale in a stylesheet, rule by rule (the wordmark kept). */
+/** Off the scale on purpose, one rule and one value each: the money of the year on Cashflow, fitted to its card (owner, 29 Dec
+ *  2569: "อยากให้ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"). */
+const SIZE_KEPT: Record<string, string> = { '.big .cfk-v': 'min(92px,calc((100cqi - 62px)/var(--em)))' };
+/** Sizes off the scale in a stylesheet, rule by rule (the wordmark and SIZE_KEPT kept). */
 function cssSizeDrift(rel: string, css: string) {
   const code = noComments(css);
   return cssRules(code).flatMap(({ sel, body, at }) =>
     all(sel, WORDMARK)
       ? []
-      : [...body.matchAll(/font-size\s*:([^;]*)/g)].flatMap((m) =>
+      : [...body.matchAll(/font-size\s*:([^;]*)/g)].filter((m) => m[1].trim() !== SIZE_KEPT[sel]).flatMap((m) =>
           nums(m[1]).filter((n) => n >= 6 && n <= 120 && !SCALE.has(n)).map((n) => `${rel}:${lineAt(code, at + m.index!)} ${sel} size ${n}`)));
 }
 const FW = tokensOf(FILES);
@@ -307,6 +310,12 @@ describe('design system guard', () => {
     expect(cssWeightDrift('a.css', '.a{color:red}\n\n.b{\n  font-weight:600}', FW)).toEqual(['a.css:4 .b weight 600']);
     // sizes are read rule by rule too: the wordmark's own size stays its own only
     expect(cssSizeDrift('index.css', '.brand-word{font-size:19px}')).toEqual([]);
+    // what is kept is that one rule with that one value, and it is still there
+    for (const [sel, v] of Object.entries(SIZE_KEPT)) {
+      expect(cssSizeDrift('a.css', `${sel}{font-size:${v}}`)).toEqual([]);
+      expect(cssSizeDrift('a.css', `${sel}{font-size:91px}.b{font-size:${v}}`).length).toBeGreaterThan(1);
+      expect(FILES.some((f) => cssRules(noComments(f.src)).some((r) => r.sel === sel && r.body.includes(v))), sel).toBe(true);
+    }
     expect(cssSizeDrift('index.css', '.brand-word{font-size:19px}.other{font-size:15px}')).toEqual(['index.css:1 .other size 15']);
     expect(cssSizeDrift('index.css', '.brand-word,.other{font-size:19px}')).toEqual(['index.css:1 .brand-word,.other size 19']);
   });

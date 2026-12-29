@@ -24,7 +24,7 @@ import { cashKpis, cashYear, filterDeals, jointCashLines, normSalesFilter, type 
 import { viewCashLines } from './joint';
 import { headPartExps, jobBar, jobSum } from './expenseJob';
 import {
-  dealExpChecks, expCheckRows, expChkRows, expGoneCheckWords, expGuard, expKpis, expLines, expNoteOf, expPageKeep, expSheets, expTeamMonth, expView, expYear, netQuarters, netSplit,
+  dealExpChecks, expCheckRows, expChkRows, expGoneCheckWords, expGuard, expKpis, expLines, expNoteOf, expPageKeep, expSheets, expTeamMonth, expView, expYear, netOf, netQuarters,
 } from './expenseMoney';
 import { canClose, chipOf, yearCheck } from './payCheck';
 import { CAPS } from './caps';
@@ -139,7 +139,7 @@ describe('the owner\'s job: the card, Cashflow and สรุปผู้บร�
     expect([j.inc, j.t.out, j.t.paid, j.t.unpaid, j.t.n, j.t.nUnpaid]).toEqual([100000, 35000, 30000, 5000, 2, 1]);
     expect([j.left, j.pct, j.after, j.afterPct]).toEqual([70000, 70, 65000, 65]);
     // the bar's figures are Cashflow's card's (one rounded figure), and the card's bar adds the 5% not paid yet
-    expect(netSplit(j.inc, j.t.paid)).toMatchObject({ ex: 30, left: 70 });
+    expect(netOf(j.inc, j.t.paid).pct).toBe(70);
     expect(jobBar(j)).toMatchObject({ paid: 30, owed: 5, left: 65 });
     // Cashflow under คุณบี (this job alone): รับแล้ว, จ่ายแล้ว, ค้างจ่าย, คงเหลือสุทธิ and its %
     const c = cashflow(S, resp('คุณบี'));
