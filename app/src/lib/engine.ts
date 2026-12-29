@@ -71,7 +71,7 @@ import { clashSvc, companyCount, jobCoKey, maySame, sendState, svcClean, svcText
 // jobs from a file: the old Sales Tracker's, or the form
 import { fillOf, importView, keptOf, matchRows, recordsOf, type ImportView, type JobRecords } from './importJobs';
 import { openTrackerFile, readTracker, type TrackerFile, type Undated } from './trackerFile';
-import { AGAIN_DAY, CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, keptLine, recontactErr, recontactOf } from './recontact';
+import { AGAIN_DAY, CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, keptLine, nextErr, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName } from './sales';
 // a customer's status: Waiting, back to talking, a quotation sent
 import { STATUS_KEY, ST_WORD, markRec, sameStep, type CustSt, type StUndo, type WaitUndo } from './custStatus';
@@ -4143,12 +4143,13 @@ export class GccEngine {
    * เปิดรอบใหม่ (lib/recontact.ts): a new job of a closed single job's company, for `year` (a later one): the
    * company, its contact, who looks after it, the section, sources and services are copied, nothing of the work.
    * The old job is not changed beyond its history line and the day it was kept until (`recontact`): this is what that day
-   * was for, so it leaves the tab Waiting. Refused (said) for an account that may not edit the job
-   * (edit.deal on its own work, as closing it), and for a job still open, a joint quotation's row, or a year that is
-   * not later, or a year where the company already has a job that may be the same (cycleYearBlock). Returns the new
-   * job, or null.
+   * was for, so it leaves the tab Waiting. `met`: the contact it came of, made today, saved with it on the old job.
+   * Refused (null, and nothing is written) for an account that may not edit the job (edit.deal on its own work, as
+   * closing it: said), for a year where the company already has a job that may be the same (cycleYearBlock: said), and,
+   * as no screen offers them, for a job still open, a joint quotation's row, or a year that is not later. Returns the new
+   * job.
    */
-  newCycle(id: string, year: string): Deal | null {
+  newCycle(id: string, year: string, met?: { type: ActType; note: string; pid?: string }): Deal | null {
     const old = this.sales.deals[id];
     if (!old) return null;
     if (!this.canDeal('edit.deal', old)) {
@@ -4165,6 +4166,7 @@ export class GccEngine {
     // the new job and the two history lines have the same ids on every browser (lib/recontact.ts): browsers that start
     // the same cycle before they sync write the same records, create-only, so it is one job and each line once
     return this.bulk(() => {
+      if (met) this.addAct(id, met);
       const d = this.addDeal({ ...cycleFields(old, year) }, logs.next, { fixed: { id: cycleIdOf(old.id, year), log: cycleLogIdOf(old.id, year, 'next') } });
       this.salesLog(old, logs.old, '', cycleLogIdOf(old.id, year, 'old'));
       if (old.recontact) this.putAgain(old, '');
@@ -4285,12 +4287,12 @@ export class GccEngine {
   /**
    * A customer's status as a person picks it: what it writes is lib/statusPick.ts pickWrites (ได้งาน and ไม่ได้งาน are
    * results: setStep at CLOSE). One line in the history. Returns what it wrote, for "เลิกทำ"; null when nothing changed:
-   * the same status again, a day that is not one or has passed, a job with no status to pick (pickable).
+   * the same status again, a day that is not one or has passed (but for the one a Waiting customer has: statusPick.ts
+   * waitAsked), a job with no status to pick (pickable).
    */
   setCustStatus(id: string, to: 'talk' | 'quoted' | 'wait', o: { day?: string; why?: string } = {}): StUndo | null {
-    const S = this.sales, today = todayISO(), day = o.day || '';
-    const d = day && recontactErr(day, today) ? null : this.pickable(id);
-    if (!d) return null;
+    const S = this.sales, today = todayISO(), day = (to === 'wait' && o.day) || '', d = this.pickable(id);
+    if (!d || (day && recontactErr(day, today) && day !== waitOf(S, d, today)?.day)) return null;
     const { from, rec } = pickWrites(S, d, to, today, { day, why: o.why }), res = dealResult(S, d);
     if (!rec.length) return null;
     const u = this.pickUndo(id, from, to, rec);
@@ -4316,11 +4318,11 @@ export class GccEngine {
     return u;
   }
   /** Take a status pick back (its message's "เลิกทำ"): every record as it was before, unless somebody has changed one of
-   *  them since, or recorded a result or a mark (false: nothing is touched). The company's stage in แผนติดต่อ goes back
-   *  with it, unless another job of the company has been won meanwhile. */
+   *  them since, or recorded a result, a mark or a quotation, and they are no longer what was picked (false: nothing is
+   *  touched). The company's stage in แผนติดต่อ goes back with it, unless another job of the company has been won meanwhile. */
   undoCustStatus(u: StUndo): boolean {
-    const d = this.sales.deals[u.id];
-    if (!d || d.jobStatus === 'closed' || !u.rec.every((r) => sameStep(this.stepAt(u.id, r.k), r.now))) return false;
+    const S = this.sales, d = S.deals[u.id], today = todayISO();
+    if (!d || d.jobStatus === 'closed' || !u.rec.every((r) => sameStep(this.stepAt(u.id, r.k), r.now)) || custStatus(S, d, today) !== u.to) return false;
     if (!this.canDeal('edit.deal', d)) {
       this.deny();
       return false;
@@ -4328,7 +4330,8 @@ export class GccEngine {
     this.batchOps(() => {
       u.rec.forEach((r) => sameStep(r.was, r.now) || this.putStep(u.id, r.k, r.was, r.now));
       if (u.stage && this.can('edit.cust') && this.crm.stages[u.stage.gid] === u.stage.now && !this.wonElsewhere(d)) this.setStage(u.stage.gid, u.stage.was);
-      this.salesLog(d, 'เปลี่ยนสถานะ', ['เลิกทำ', 'กลับเป็น ' + ST_WORD[u.from]].join(SAVED_SEP));
+      // (as it reads now: a contact noted since has them talked to, whatever they were before)
+      this.salesLog(d, 'เปลี่ยนสถานะ', ['เลิกทำ', 'กลับเป็น ' + ST_WORD[custStatus(S, d, today)]].join(SAVED_SEP));
     });
     this.saveSales();
     return true;
@@ -4343,12 +4346,15 @@ export class GccEngine {
     const S = this.sales, today = todayISO();
     if (recontactErr(day, today)) return null;
     const mine = ids.map((id) => S.deals[id]).filter((d): d is Deal => !!d && this.canDeal('edit.deal', d));
-    const u = withActIndex(S, () => mine.map((d) => ({ d, w: waitOf(S, d, today) })));
-    return this.bulk(() => {
-      const st = u.flatMap(({ d, w }) => (w && this.setCustStatus(d.id, 'wait', { day, why: w.why })) || []);
+    // (one index for them all: a new day changes no contact, document or step that it holds)
+    return this.bulk(() => withActIndex(S, () => {
+      const st = mine.flatMap((d) => {
+        const w = waitOf(S, d, today);
+        return (w && this.setCustStatus(d.id, 'wait', { day, why: w.why })) || [];
+      });
       const kept = mine.flatMap((d) => (recontactOf(S, d) && this.setAgain(d.id, day)?.kept) || []);
       return st.length + kept.length ? { st, kept } : null;
-    });
+    }));
   }
   /** The day a closed job is kept until, to be asked again ('' lets go of it). Null when nothing changed: it is that day
    *  already, one that is not a day or has passed, a job that is not closed or not the account's to edit. */
@@ -4372,12 +4378,12 @@ export class GccEngine {
    * "ติดต่อแล้ว": a contact made today, and what comes after it, saved as one: the status it leads to (for a Waiting
    * customer, or one whose status somebody has just changed: `to`, with the next day when it waits on), or the next day of
    * a closed job that is kept (`again`, '' no more). Returns what it wrote, for "เลิกทำ"; null, and nothing written, when
-   * what comes after cannot be: a day that is not one or has passed, a job gone, closed or opened again meanwhile, or not
-   * the account's to edit.
+   * what comes after cannot be: a day that is not one or not after today, a job gone, closed or opened again meanwhile, or
+   * not the account's to edit.
    */
   contacted(id: string, a: { type: ActType; note: string; pid?: string }, next: { to: Exclude<CustSt, 'new'>; day?: string; why?: string } | { again: string }): WaitUndo | null {
     const S = this.sales, d = S.deals[id], day = 'again' in next ? next.again : (next.to === 'wait' && next.day) || '';
-    if (!d || (day && recontactErr(day, todayISO())) || ('again' in next && cycleBlock(S, d))) return null;
+    if (!d || (day && nextErr(day, todayISO())) || ('again' in next && cycleBlock(S, d))) return null;
     if ('again' in next ? !this.canDeal('edit.deal', d) : !this.pickable(id)) return null;
     return this.bulk(() => {
       const act = this.addAct(id, a);
@@ -4388,7 +4394,7 @@ export class GccEngine {
     });
   }
   /** Take back what the tab Waiting saved (its message's "เลิกทำ"): each customer as they were, but for one somebody has
-   *  changed since; the contact goes with its customer. Returns how many went back. */
+   *  changed since; the contact goes with its customer, where the account may delete it. Returns how many went back. */
   undoWait(u: WaitUndo): number {
     const S = this.sales;
     return this.bulk(() => {
@@ -4402,10 +4408,7 @@ export class GccEngine {
         n++;
       }
       const act = u.act && S.acts?.[`${u.act.deal}/${u.act.id}`];
-      if (act && (n || !(u.st.length + u.kept.length))) {
-        this.delAct(act.deal, act.id);
-        n = n || 1;
-      }
+      if (act && n && this.canDelAct(act)) this.delAct(act.deal, act.id);
       return n;
     });
   }

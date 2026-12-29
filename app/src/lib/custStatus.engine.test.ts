@@ -135,6 +135,19 @@ describe('what a pick records', () => {
     expect(e.setCustStatus(a, 'wait', { day: 'พรุ่งนี้' })).toBeNull();
     expect(steps(e, a)).toEqual({});
   });
+  it('of one who waits already, what it waits for can change alone: the day it has stays, also one that has passed', () => {
+    const e = solo(), a = job(e);
+    e.sales.steps[`${a}/${STATUS_KEY}`] = { d: '2026-12-01', n: 'WAITING: รองบ' };
+    expect(e.setCustStatus(a, 'wait', { day: '2026-12-01', why: 'รอผู้บริหาร' })).not.toBeNull();
+    expect(steps(e, a)[STATUS_KEY]).toEqual({ d: '2026-12-01', n: 'WAITING: รอผู้บริหาร' });
+    // another day that has passed is still none
+    expect(e.setCustStatus(a, 'wait', { day: '2026-12-02', why: 'รอผู้บริหาร' })).toBeNull();
+  });
+  it('a day typed for Waiting has no say in another status', () => {
+    const e = solo(), a = job(e);
+    expect(e.setCustStatus(a, 'talk', { day: '2026-01-01' })).not.toBeNull();
+    expect(st(e, a)).toBe('talk');
+  });
   it('back from Waiting: what was recorded says the rest', async () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข'), c = job(e, 'ค');
     e.setCustStatus(a, 'talk');
@@ -264,6 +277,17 @@ describe('เลิกทำ', () => {
     e.setCustStatus(a, 'wait', { day: '2027-03-01' });
     expect(e.undoCustStatus(u)).toBe(false);
     expect(waitOf(e.sales, e.sales.deals[a], T)?.day).toBe('2027-03-01');
+  });
+  it('nor once a quotation has gone out since: the steps say more than the pick did', async () => {
+    const e = solo(), a = job(e), u = e.setCustStatus(a, 'talk')!;
+    await quote(e, a);
+    expect([e.undoCustStatus(u), st(e, a)]).toEqual([false, 'quoted']);
+    expect(steps(e, a).CONTACT).toEqual({ d: T, n: '' });
+  });
+  it('the history says who they are then: with a contact noted since, they are talked to all the same', () => {
+    const e = solo(), a = job(e), u = e.setCustStatus(a, 'talk')!;
+    e.addAct(a, { type: 'call', note: 'คุยแล้ว' });
+    expect([e.undoCustStatus(u), st(e, a), said(e, a).at(-1)]).toEqual([true, 'talk', 'เลิกทำ | กลับเป็น กำลังคุย']);
   });
   it("nor when a result or a mark that the pick had not touched was recorded since: it would not go back to what it says", () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข');

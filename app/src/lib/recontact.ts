@@ -46,6 +46,10 @@ export function recontactErr(v: string, today: string): string {
   return '';
 }
 
+/** The same of the next day, asked for as a contact made today is saved: today is done, so it has to be a later one (on the
+ *  day itself nobody would be reminded: lib/sales.ts waitOf 'used'). */
+export const nextErr = (v: string, today: string) => recontactErr(v, today) || (v === today ? 'วันนี้ติดต่อไปแล้ว เลือกวันหลังจากวันนี้' : '');
+
 /** A job's recontact date: set on a closed single job, a real date; '' otherwise (an open job, a joint quotation's
  *  row, a date that is not one). */
 export function recontactOf(s: SalesState, d: Pick<Deal, 'id' | 'jobStatus' | 'recontact'>): string {

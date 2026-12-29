@@ -7,7 +7,8 @@ import { addMonths, fmtN, nextWork } from './format';
 import { CONTACT_STEP } from './steps';
 import { STATUS_KEY, ST_APART, ST_WORD, markRec, sameStep, type CustSt, type StUndo, type WaitUndo } from './custStatus';
 import { waitDay } from './salesUi';
-import { DEAL_STAGE, QUOTE_STAGE, custStatus, dealResult, jointOf, stepOf, type Deal, type DealStep, type SalesState } from './sales';
+import { DEAL_STAGE, QUOTE_STAGE, custStatus, dealResult, jointOf, stepOf, waitOf, type Deal, type DealStep, type SalesState } from './sales';
+import { nextErr, recontactErr, recontactOf } from './recontact';
 
 /** One step record a pick changes: as it was, as it will be (null: none). */
 export type StRec = StUndo['rec'][number];
@@ -60,11 +61,50 @@ export function afterPick(s: SalesState, id: string, rec: readonly StRec[]): Sal
   return { ...s, steps };
 }
 
+/**
+ * The day and the reason typed for Waiting, before they are saved: `day` the day it will hold, `lack` what has to be chosen
+ * first ('' nothing). Waiting without a day would never come back to anyone, so a customer new to it needs one, today or
+ * later. One who waits already may have what they wait for changed alone: the day they have stays, past or not. `met`: they
+ * were contacted just now, so a next day it is, after today.
+ */
+export function waitAsked(s: SalesState, d: Deal, typed: { day: string; why: string }, today: string, met = false): { day: string; lack: string } {
+  const w = waitOf(s, d, today), day = typed.day;
+  if (met) return { day, lack: day ? nextErr(day, today) : WHEN_FIRST };
+  if (day) return { day, lack: day === w?.day ? '' : recontactErr(day, today) };
+  return w && typed.why.trim() !== w.why ? { day: w.day, lack: '' } : { day, lack: WHEN_FIRST };
+}
+const WHEN_FIRST = 'เลือกก่อนว่าจะติดต่อใหม่เมื่อไร';
+
+/** What a question about a customer is asked on the strength of: their status, or that their job is closed or gone; the day
+ *  they are to be contacted (a closed job's: to be reminded on), and what for. */
+export interface Standing { st: CustSt | 'closed' | 'gone'; day: string; why: string }
+export function standingOf(s: SalesState, id: string, today: string): Standing {
+  const d = s.deals[id];
+  if (!d) return { st: 'gone', day: '', why: '' };
+  if (d.jobStatus === 'closed') return { st: 'closed', day: recontactOf(s, d), why: '' };
+  const w = waitOf(s, d, today);
+  return { st: custStatus(s, d, today), day: w?.day || '', why: w?.why || '' };
+}
+/** Can the question still be answered: not once the job has been closed, opened again or taken away. */
+export const stillAsked = (was: Standing, now: Standing) => now.st !== 'gone' && (was.st === 'closed') === (now.st === 'closed');
+/** What somebody has made of a customer while a question about them was open ('' nothing): saving would go over it, or cannot
+ *  be done any more (stillAsked). */
+export function movedSays(was: Standing, now: Standing, today: string): string {
+  const day = now.day && waitDay(now.day, today), why = now.why;
+  if (!stillAsked(was, now)) return `เพิ่งมีคน${now.st === 'gone' ? 'ลบงานนี้' : now.st === 'closed' ? 'ปิดงานนี้' : 'เปิดงานนี้อีกครั้ง'} จึงบันทึกไม่ได้`;
+  if (now.st !== was.st) return ['เพิ่งมีคนเปลี่ยนเป็น ' + ST_WORD[now.st as CustSt], day && 'ติดต่อใหม่ ' + day, why].filter(Boolean).join(' | ');
+  const when = now.st === 'closed' ? 'วันเตือนต่องาน' : 'วันติดต่อใหม่';
+  if (now.day !== was.day) return [`เพิ่งมีคน${day ? `แก้${when}เป็น ${day}` : `เอา${when}ออก`}`, why !== was.why && why].filter(Boolean).join(' | ');
+  return why !== was.why ? `เพิ่งมีคนแก้เรื่องที่รอเป็น “${why}”` : '';
+}
+
 /** What a pick writes besides the status itself, in words, said before it is saved ('' nothing). */
 export function pickSays(rec: readonly StRec[]): string {
   const at = (k: string) => rec.find((r) => r.k === k), res = at(DEAL_STAGE);
+  // (a note typed at CLOSE that is not a result: the result takes its place)
+  const note = (res?.was?.n || '').replace(/\s+/g, ' ').trim(), over = note && !['YES', 'NO'].includes(note.toUpperCase()) ? ` แทนข้อความเดิม “${note}”` : '';
   return [
-    res && (res.now ? `จะบันทึกผลการขายเป็น ${res.now.n} วันนี้` : `จะเอาผลการขาย ${(res.was?.n || '').trim().toUpperCase()} ที่บันทึกไว้ออก`),
+    res && (res.now ? `จะบันทึกผลการขายเป็น ${res.now.n} วันนี้${over}` : `จะเอาผลการขาย ${note.toUpperCase()} ที่บันทึกไว้ออก`),
     at(CONTACT_STEP) && 'จะบันทึกว่าติดต่อวันนี้',
     at(QUOTE_STAGE) && 'จะบันทึกว่าส่งใบเสนอราคาวันนี้',
   ].filter(Boolean).join(' | ');
@@ -95,12 +135,13 @@ export function remindSays(name: string, day: string, today: string, met: boolea
   if (met) return `ติดต่อ ${name} แล้ว | ${day ? 'เตือนอีกครั้ง ' + waitDay(day, today) : 'ไม่ต้องเตือนต่องานแล้ว'}`;
   return day ? `จะเตือนต่องาน ${name} วันที่ ${waitDay(day, today)}` : `ไม่เตือนต่องาน ${name} แล้ว`;
 }
-/** What is said once it is taken back (engine undoWait): `n` of them went back as they were. */
-export function undoneSays(u: WaitUndo, n: number, name: string): string {
+/** What is said once it is taken back (engine undoWait): `n` of them went back as they were; `noted`: the contact saved with
+ *  it stays, as the account may not delete one. */
+export function undoneSays(u: WaitUndo, n: number, name: string, noted = false): string {
   const all = Math.max(1, u.st.length + u.kept.length);
   if (!n) return 'มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ';
   if (n < all) return `เลิกทำแล้ว ${fmtN(n)} ราย | อีก ${fmtN(all - n)} รายมีการแก้หลังจากนั้น จึงไม่ได้ย้อนกลับ`;
-  return `เลิกทำแล้ว | ${all > 1 ? 'ทุกราย' : name + ' '}กลับเป็นแบบเดิม`;
+  return `เลิกทำแล้ว | ${all > 1 ? 'ทุกราย' : name + ' '}กลับเป็นแบบเดิม${noted ? ' | บันทึกการติดต่อยังอยู่ เพราะบัญชีนี้ลบบันทึกไม่ได้' : ''}`;
 }
 
 /** Days offered for "จะติดต่อใหม่เมื่อไร", each on a working day; ต้นปีหน้า is the first one after New Year. A day two of
