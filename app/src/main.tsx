@@ -39,6 +39,8 @@ import './expense.css';
 import './expense-money.css';
 // many search results at once: the boxes, เลือกทั้งหมด and the bar over the list (components/BulkBar)
 import './bulk.css';
+// นำเข้างานจากไฟล์ (components/ImportJobs.tsx)
+import './importjobs.css';
 import './recontact.css';
 // หน้าแรก (tabs/Home) and the UAT copy's badge
 import './home.css';

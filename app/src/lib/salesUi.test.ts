@@ -1,25 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { emptySales, filterDeals, newDeal, normSalesFilter, planOf, salesStats, setMoneyHidden, type Deal, type PayLine, type SalesState } from './sales';
 import {
-  actualSource, beYearInput, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
+  actualSource, closeConfirm, closePrompt, closingView, diffText, lineMeta, lineStatusView, nextStepView, relText, shortName, stageFig, statusView, tableFilter, trackerFields, yearOptions, quoteJobOf
 } from './salesUi';
 
 const deal = (p: Partial<Deal> = {}): Deal => newDeal({ id: p.id || 'd' + Math.random().toString(36).slice(2), client: 'บริษัท ก', year: '2569', ...p }, 'me', '2026-10-01T00:00:00.000Z');
 // (the steps are copied: a test that writes a step must not change a shared fixture such as YES)
 const state = (deals: Deal[], steps: SalesState['steps'] = {}): SalesState => ({ ...emptySales(), deals: Object.fromEntries(deals.map((d) => [d.id, d])), steps: { ...steps } });
-
-describe('import year prompt', () => {
-  it('takes a Buddhist-era year only', () => {
-    expect(beYearInput('2569')).toEqual({ year: '2569' });
-    expect(beYearInput(' ๒๕๖๘ ')).toEqual({ year: '2568' });
-    expect(beYearInput('พ.ศ. 2567')).toEqual({ year: '2567' });
-    for (const bad of ['', '69', '1999', '2600', 'ปีนี้', '2569/70']) expect(beYearInput(bad)).toBeNull();
-  });
-  it('turns a Christian-era year into its BE year, flagged for a confirm', () => {
-    expect(beYearInput('2025')).toEqual({ year: '2568', ce: '2025' });
-    expect(beYearInput('ค.ศ. 2026')).toEqual({ year: '2569', ce: '2026' });
-  });
-});
 
 describe('year picker', () => {
   it('lists this year ±1, the year shown and every year with deals — also one added after the first call', () => {
