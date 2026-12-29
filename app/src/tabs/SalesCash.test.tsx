@@ -89,6 +89,14 @@ describe('what “เงินเข้าตามปี” says of itself', ()
     expect(says('deal', tracker({}))).toBe('ตัวอย่างสมมติ งาน 300,000 บาท | 3 งวด | งวดสุดท้ายอยู่ปีหน้า ตามปีของงาน: ปีของงานนับเต็ม 300,000');
     expect(says('cash', tracker({}))).toBe('ตัวอย่างสมมติ งาน 300,000 บาท | 3 งวด | งวดสุดท้ายอยู่ปีหน้า เงินเข้าตามปี: ปีนี้นับ 200,000 | ปีหน้านับ 100,000');
   });
+  it('a line that is too long goes on item by item: no “ปี” without its number, no sum on a line of its own', () => {
+    const s = tracker({ a: { p: { forecast: 90000 }, pays: { PAY1: { amt: 50000, due: '2026-12-08' }, PAY2: { amt: 40000, due: '2027-02-15' } } } });
+    const ex = splitExample(cashLines(s, Object.values(s.deals), TODAY));
+    const all = <><LensNote year="2570" onBack={() => {}} /><LensExample ex={ex} by="cash" /><LensExample ex={ex} by="deal" /><LensExample ex={null} by="cash" /></>;
+    const h = renderToStaticMarkup(all).replace(/<!-- -->/g, '');
+    expect(h.match(/<i aria-hidden="true">\|<\/i>/g)).toHaveLength(3 + 3 + 2 + 3);
+    expect(h).not.toContain(' | ');
+  });
 });
 
 describe('a job\'s money in “เงินเข้าตามปี”', () => {

@@ -368,18 +368,33 @@ export function LensMoney({ L, d, col, won }: { L: CashLens; d: Deal; col: 'fc' 
     <span className="sl-mn">
       <b className={got ? '' : 'none'}>{got ? fmtMoney(got) : '—'}</b>
       {owed > 0 ? (
-        <small className={late ? 'bad' : ''}>{!got ? (late ? 'เลยกำหนด' : 'รอรับ') : `ค้าง ${fmtMoney(owed)}${late ? ' | เลยกำหนด' : ''}`}</small>
+        <small className={late ? 'bad' : ''}>{got ? <Bits>{`ค้าง ${fmtMoney(owed)}`}{late && 'เลยกำหนด'}</Bits> : late ? 'เลยกำหนด' : 'รอรับ'}</small>
       ) : (
         <small className="ok">{!more ? 'รับครบ' : L.range ? 'รับครบในช่วงนี้' : 'รับครบในปีนี้'}</small>
       )}
     </span>
   );
 }
+/** The two of them on a phone's card, each under its name. */
+export function LensCells({ L, d, won }: { L: CashLens; d: Deal; won: boolean }) {
+  const cell = (col: 'fc' | 'ac', name: string) => <div className="sl-mc-m"><span>{name}</span><LensMoney L={L} d={d} col={col} won={won} /></div>;
+  return (
+    <>
+      {cell('fc', L.range ? 'รวมถ้ารับครบในช่วงนี้' : `รวมถ้ารับครบปี ${L.year}`)}
+      {cell('ac', L.range ? 'รับแล้วในช่วงนี้' : `รับแล้วในปี ${L.year}`)}
+    </>
+  );
+}
 /** The note above the table in the lens, with the way back. */
 export function LensNote({ year, range, onBack }: { year: string; range?: Range | null; onBack: () => void }) {
   return (
     <p className="cf-lnote">
-      <b>นับยอดแบบเงินเข้าตามปี {year}</b> | รวมงานปีอื่นที่มีงวดในปี {year} | ยอดนับเฉพาะงวด{range ? `ใน ${rangeTh(range, { dropYear: year })}` : 'ในปีนี้'} | <button type="button" className="lnk" onClick={onBack}>กลับไปนับยอดขายตามปีของงาน</button>
+      <Bits>
+        <b>นับยอดแบบเงินเข้าตามปี {year}</b>
+        {`รวมงานปีอื่นที่มีงวดในปี ${year}`}
+        {`ยอดนับเฉพาะงวด${range ? `ใน ${rangeTh(range, { dropYear: year })}` : 'ในปีนี้'}`}
+        <button type="button" className="lnk" onClick={onBack}>กลับไปนับยอดขายตามปีของงาน</button>
+      </Bits>
     </p>
   );
 }
@@ -390,19 +405,17 @@ export function LensExample({ ex, by }: { ex: ReturnType<typeof splitExample>; b
   if (!ex)
     return (
       <>
-        ตัวอย่างสมมติ งาน 300,000 บาท | 3 งวด | งวดสุดท้ายอยู่ปีหน้า
-        <br />
-        {by === 'deal' ? <>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></> : <>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b> | ปีหน้านับ <b>100,000</b></>}
+        <Bits>ตัวอย่างสมมติ งาน 300,000 บาท{'3 งวด'}{'งวดสุดท้ายอยู่ปีหน้า'}</Bits>
+        {by === 'deal' ? <Bits><>ตามปีของงาน: ปีของงานนับเต็ม <b>300,000</b></></Bits> : <Bits><>เงินเข้าตามปี: ปีนี้นับ <b>200,000</b></><>ปีหน้านับ <b>100,000</b></></Bits>}
       </>
     );
   return (
     <>
-      ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b> | {fmtN(ex.n)} งวด | งวดสุดท้าย {monthYearTh(ex.last)}
-      <br />
+      <Bits><>ตัวอย่าง <b>{shortName(ex.deal.client)} {m0(ex.total)}</b></>{`${fmtN(ex.n)} งวด`}{`งวดสุดท้าย ${monthYearTh(ex.last)}`}</Bits>
       {by === 'deal' ? (
-        <>ตามปีของงาน: ปี {ex.deal.year} นับเต็ม <b>{m0(ex.total)}</b></>
+        <Bits><>ตามปีของงาน: ปี {ex.deal.year} นับเต็ม <b>{m0(ex.total)}</b></></Bits>
       ) : (
-        <>เงินเข้าตามปี: {ex.years.map((y, i) => <Fragment key={y.year}>{i ? ' | ' : ''}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</>
+        <Bits>{ex.years.map((y, i) => <Fragment key={y.year}>{!i && 'เงินเข้าตามปี: '}ปี {y.year} นับ <b>{m0(y.amt)}</b></Fragment>)}</Bits>
       )}
     </>
   );
@@ -442,7 +455,7 @@ export function LensChip({ S, year, today, value, onChange, onCashTab }: { S: Sa
             <div className="fval-line">ใช้กับตัวเลขบนการ์ดและยอดเงินในตาราง</div>
             <div className="hl-list fval-list fval-rich cf-opts" role="radiogroup" aria-label="นับยอดแบบ">
               {opt('deal', 'ยอดขายตามปีของงาน', `งานของปี ${year} นับยอดเต็ม ไม่ว่าเงินเข้าปีไหน`)}
-              {opt('cash', 'เงินเข้าตามปี (Cashflow)', `นับเงินที่รับแล้ว และแผนรับเงินที่ครบกำหนดในปี ${year} รวมงานของปีอื่น`)}
+              {opt('cash', 'เงินเข้าตามปี (Cashflow)', `นับเงินที่รับแล้ว และแผนรับเงินที่ครบกำหนดในปี ${year} รวมงานปีอื่น`)}
             </div>
             {/* the example follows the choice before "ใช้": what the picked way counts, not both */}
             <div className="cf-ex" aria-live="polite"><LensExample ex={ex} by={draft} /></div>

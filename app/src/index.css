@@ -118,8 +118,11 @@ button.kpi{cursor:pointer}
 @media (max-width:1100px){.kpis,.kpis.k5{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>.kpi.hero{grid-column:1/-1}}
 /* the tracker's four cards on two columns: the last one (after the full-width hero) spans the row */
 @media (max-width:1100px){.sl-kpis>.kpi:last-child:nth-child(even){grid-column:1/-1}}
-/* and the three of its lens "เงินเข้าตามปี": one row, or on two columns two under the hero */
+/* and the three of its lens "เงินเข้าตามปี": one row, or two under the hero, side by side while both sums stand on one line
+   each (a sum is never broken: on a narrow phone, or with a very long one, they stand one under the other) */
+.sl-kpis.in3 .kpi-v{white-space:nowrap;overflow-wrap:normal}
 @media (min-width:1101px){.sl-kpis.in3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1100px){.sl-kpis.in3{display:flex;flex-wrap:wrap}.sl-kpis.in3>.kpi{flex:1 1 40%;min-width:auto}.sl-kpis.in3>.kpi.hero{flex-basis:100%}}
 @media (max-width:640px){.kpis{gap:10px}.kpi{padding:14px 16px}.kpi-v{font-size:var(--fs-title)}.kpi.hero .kpi-v.big{font-size:var(--fs-hero)}}
 /* segmented control (§7.7): one neutral track, the chosen part white with link text; never solid blue */
 .seg{display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--band);max-width:100%;overflow-x:auto;scrollbar-width:none;align-self:flex-start}
@@ -1559,9 +1562,11 @@ input[type=file]::file-selector-button{cursor:pointer;height:34px;margin-right:1
 .sl-mc-money{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .sl-mc-m{display:flex;flex-direction:column;line-height:1.5;min-width:0}
 .sl-mc-m span{font-size:var(--fs-meta);color:var(--muted)}
+.sl-mc-m .sl-mn{align-items:flex-start}
 .sl-mc-m b{font-size:var(--fs-body);font-weight:500;color:var(--ink)}
 .sl-mc-m b.none{color:var(--muted);font-weight:400}
 .sl-mc-m small{font-size:var(--fs-meta);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sl-mc-m small span{color:inherit}
 .sl-mc-m small.ok{color:var(--ok)}.sl-mc-m small.bad{color:var(--bad)}.sl-mc-m small.warn{color:var(--warn)}
 .sl-mc-att{align-self:flex-start;font-size:var(--fs-meta);margin-top:2px}
 .sl-mc-f{display:flex;justify-content:space-between;align-items:center;gap:8px;min-width:0}

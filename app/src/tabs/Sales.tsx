@@ -33,7 +33,7 @@ import { sameName } from '../lib/caps';
 import { isOwner, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
-import { CashKpiRow, CashView, LensChip, LensMoney, LensNote } from './SalesCash';
+import { CashKpiRow, CashView, LensCells, LensChip, LensMoney, LensNote } from './SalesCash';
 import { cashLines, cashYear, cashYears } from '../lib/sales';
 import { askPay } from '../components/PayChk';
 import { previewOf } from '../lib/payCheck';
@@ -954,7 +954,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                     {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
                 </div>
-                {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
+                {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} cash={cash} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
                 {!col && whole && <GroupMore g={g} n={sum.n} all={!!allOf[sec]} onAll={() => showAll(sec)} phone />}
                 {!col && addable(g) && <button type="button" className="lnk sl-m-add" onClick={() => addIn(e, set, sec, ui.slYear)}>เพิ่มลูกค้าในหมวด {name}</button>}
               </section>
@@ -1632,10 +1632,7 @@ function DealCard({ d }: { d: Deal }) {
       </div>
       <MiniTrack steps={t.steps} next={t.next?.id || ''} done={t.done} />
       {!money ? null : tk.cash ? (
-        <div className="sl-mc-money">
-          <div className="sl-mc-m"><span>{tk.cash.range ? 'รวมถ้ารับครบในช่วงนี้' : `รวมถ้ารับครบปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="fc" won={won} /></div>
-          <div className="sl-mc-m"><span>{tk.cash.range ? 'รับแล้วในช่วงนี้' : `รับแล้วในปี ${tk.year}`}</span><LensMoney L={tk.cash} d={d} col="ac" won={won} /></div>
-        </div>
+        <div className="sl-mc-money"><LensCells L={tk.cash} d={d} won={won} /></div>
       ) : (
       <div className="sl-mc-money">
         <div className="sl-mc-m">
