@@ -289,6 +289,15 @@ describe('design system guard', () => {
     }
     expect(rules.find((r) => r.sel === '.sl-sec-name')!.body).toMatch(/color:var\(--brand-deep\)/);
   });
+  it('the amounts of a job’s installments in ค้างรับรายลูกค้า stand on one level (owner, 29 Dec 2569, of the table it was: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'owed.css')!.src)), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body);
+    // the words over an amount, and the day under it, keep to one line each, whatever the installment is called…
+    expect(of('.owp-i li>span')[0]).toMatch(/white-space:nowrap/);
+    // …and a long amount is set smaller in a line as high as the others: on a computer, and on a phone
+    const PX: Record<string, number> = { title: 24, card: 16 }, high = (b: string) => +(PX[/font-size:var\(--fs-(\w+)\)/.exec(b)![1]] * +/line-height:([\d.]+)/.exec(b)![1]).toFixed(2);
+    expect(high(of('.owp-i b.long')[0])).toBe(high(of('.owp-i b')[0]));
+    expect(of('.owp-i b,.owp-i b.long')).toHaveLength(1);
+  });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));
     // allowed: the company name in index.css, the band name, the wordmark

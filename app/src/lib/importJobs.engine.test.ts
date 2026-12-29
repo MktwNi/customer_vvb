@@ -266,6 +266,54 @@ describe('what is already here', () => {
     expect(await A.importTracker(backup([without({ client: raw }), without({ client: 'บริษัท ตัวอย่างสี่ จำกัด', forecast: '70000' })]), Y)).toMatchObject({ deals: 1, skipped: 1 });
     expect(Object.values(A.sales.deals).filter((d) => d.forecast === 70000).map((d) => d.client)).toEqual(['บริษัท ตัวอย่างสี่ จำกัด']);
   });
+  it('a หมวด taken off the list since stays off: the same file again, or a newer one, adds only those of its new rows', async () => {
+    const [A, B] = await team();
+    const was = [...A.sales.cfg.sections], under = (client: string, sec: string) => [...row(client, '100,000', '', ''), sec];
+    const file = (...more: string[][]) => csv([under(ONE, 'รายชื่อเก่า'), under(TWO, 'รายชื่อเก่า'), ...more], [...HEAD, 'หมวด']);
+    await A.importTracker(file(), Y);
+    expect(A.sales.cfg.sections).toEqual([...was, 'รายชื่อเก่า']);
+    [ONE, TWO].forEach((c) => A.moveDeal(of(A, c)[0].id, 'อื่นๆ', null));
+    A.setSalesList('sections', was);
+    expect(await A.importTracker(file(), Y)).toMatchObject({ deals: 0, skipped: 2 });
+    await settle(A, B);
+    for (const e of [A, B]) expect(e.sales.cfg.sections).toEqual(was);
+    expect(await A.importTracker(file(under(THREE, 'งานสัมมนา')), Y)).toMatchObject({ deals: 1, skipped: 2 });
+    await settle(A, B);
+    for (const e of [A, B]) expect(e.sales.cfg.sections).toEqual([...was, 'งานสัมมนา']);
+    // (nor does it come back once its jobs are deleted)
+    [ONE, TWO].forEach((c) => A.deleteDeal(of(A, c)[0].id));
+    expect(await A.importTracker(file(), Y)).toMatchObject({ deals: 0, skipped: 2 });
+    expect(A.sales.cfg.sections).toEqual([...was, 'งานสัมมนา']);
+  });
+  it('the old tracker\'s own lists come in whole with its first rows; after that only what a new row uses', async () => {
+    const [A] = await team();
+    const keys = ['sections', 'sources', 'services', 'stages'] as const, was = keys.map((k) => [...A.sales.cfg[k]]);
+    const added = () => keys.map((k, i) => A.sales.cfg[k].filter((x) => !was[i].includes(x)));
+    const one = { type: 'client', client: ONE, service: ['CFO'] };
+    const file = (...rows: object[]) =>
+      Object.assign(new Blob([JSON.stringify({ sources: ['สื่อหนึ่ง', 'สื่อสอง'], services: ['บริการหนึ่ง', 'บริการสอง'], progress: ['DEMO', 'VISIT'], rows: [{ type: 'section', name: 'รายชื่อเก่า' }, one, { type: 'section', name: 'งานสัมมนา' }, ...rows] })]), { name: 'backup.json' }) as File;
+    await A.importTracker(file(), Y);
+    expect(added()).toEqual([['รายชื่อเก่า', 'งานสัมมนา'], ['สื่อหนึ่ง', 'สื่อสอง'], ['บริการหนึ่ง', 'บริการสอง'], ['DEMO', 'VISIT']]);
+    A.moveDeal(of(A, ONE)[0].id, 'อื่นๆ', null);
+    keys.forEach((k, i) => A.setSalesList(k, was[i]));
+    expect(await A.importTracker(file(), Y)).toMatchObject({ deals: 0, skipped: 1 });
+    expect(added()).toEqual([[], [], [], []]);
+    const r = await A.importTracker(file({ type: 'client', client: TWO, source: ['สื่อสอง'], service: ['บริการสอง'], progress: { VISIT: { d: '2026-09-01', n: 'ไปพบแล้ว' } } }), Y);
+    expect([r.deals, r.skipped, added()]).toEqual([1, 1, [['งานสัมมนา'], ['สื่อสอง'], ['บริการสอง'], ['VISIT']]]);
+    // and taking that import back takes them off again
+    A.undoImport(r.batch);
+    expect(added()).toEqual([[], [], [], []]);
+  });
+  it('a หมวด, SOURCE or stage typed with blanks round it, or too long, is one name: the lists and the job hold it, and an undo takes it out', async () => {
+    const [A] = await team();
+    const was = structuredClone(A.sales.cfg), long = 'ส'.repeat(210);
+    const file = Object.assign(new Blob([JSON.stringify({ sources: [long], rows: [{ type: 'section', name: ' งานสัมมนา ' }, { type: 'client', client: ONE, service: ['CFO'], progress: { ' PAY3 ': { d: '2026-09-01', n: '' }, ' VISIT ': { d: '2026-09-02', n: '' } } }] })]), { name: 'backup.json' }) as File;
+    const r = await A.importTracker(file, Y), d = of(A, ONE)[0];
+    expect(A.sales.cfg).toEqual({ ...was, sections: [...was.sections, 'งานสัมมนา'], sources: [...was.sources, long.slice(0, 200)], stages: [...was.stages, 'VISIT'] });
+    expect([d.section, A.sales.steps[`${d.id}/PAY3`]?.d, A.sales.steps[`${d.id}/VISIT`]?.d]).toEqual(['งานสัมมนา', '2026-09-01', '2026-09-02']);
+    A.undoImport(r.batch);
+    expect(A.sales.cfg).toEqual(was);
+  });
 });
 
 describe('undo, two people, rights', () => {
@@ -383,6 +431,57 @@ describe('undo, two people, rights', () => {
     expect(Object.keys(A.sales.pays)).toEqual([]);
     may(A, { 'view.sales': 'all', 'view.money': 'all', 'edit.deal': 'all', 'edit.pay': 'all' });
     await expect(A.importTracker(F(), Y)).rejects.toThrow('บัญชีของคุณนำเข้าข้อมูลไม่ได้');
+  });
+});
+
+describe('who looks after a job a file brings', () => {
+  const PEOPLE = ['ลูกค้า', 'FORECAST', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง'], FOUR = 'บริษัท ตัวอย่างสี่ จำกัด';
+  const who = (e: GccEngine, client: string) => of(e, client).map((d) => [d.resp, d.co]);
+  it('one ผู้ดูแลหลัก and the ผู้ดูแลรอง of its row, each once, the same for the whole team', async () => {
+    const [A, B] = await team();
+    await A.importTracker(csv([[ONE, '', 'สมชาย', 'มาลี, สมชาย, วิชัย'], [TWO, '', 'สมชาย, มาลี', 'มาลี, วิชัย'], [THREE, '', '', 'มาลี, วิชัย'], [FOUR, '', 'สมชาย', '']], PEOPLE), Y);
+    await settle(A, B);
+    // (nobody in the ผู้ดูแลหลัก's cell: the first of the others is the main one, as everywhere in the app)
+    for (const e of [A, B]) expect([ONE, TWO, THREE, FOUR].map((c) => who(e, c))).toEqual([[['สมชาย', ['มาลี', 'วิชัย']]], [['สมชาย', ['มาลี', 'วิชัย']]], [['มาลี', ['วิชัย']]], [['สมชาย', undefined]]]);
+  });
+  it('a job that is here keeps its own people, whatever the file says', async () => {
+    const [A] = await team();
+    await A.importTracker(csv([[ONE, '1,000', 'สมชาย', 'มาลี'], [TWO, '1,000', 'สมชาย', '']], PEOPLE), Y);
+    A.updateDeal(of(A, ONE)[0].id, { resp: 'วิชัย', co: [] });
+    const f = () => csv([[ONE, '1,000', 'สมชาย', 'มาลี'], [TWO, '1,000', 'มานะ', 'มาลี']], PEOPLE);
+    expect(await view(A, f(), { fill: true })).toMatchObject({ add: 0, here: 2, shared: 0 });
+    await A.importTracker(f(), Y, { fill: true });
+    expect([who(A, ONE), who(A, TWO)]).toEqual([[['วิชัย', undefined]], [['สมชาย', undefined]]]);
+  });
+  it('how many jobs come with ผู้ดูแลรอง is said before the import: a cell of several names counts too', async () => {
+    const [A] = await team();
+    const f = csv([[ONE, '', 'สมชาย', 'มาลี, วิชัย'], [TWO, '', 'สมชาย, มาลี', ''], [THREE, '', '', 'มาลี'], [FOUR, '', 'สมชาย', 'สมชาย']], PEOPLE);
+    expect(await view(A, f)).toMatchObject({ add: 4, shared: 2 });
+  });
+  it('the file the app exports has that column too, and is still no file to import', async () => {
+    const [A] = await team();
+    await A.importTracker(csv([[ONE, '1,000', 'สมชาย', 'มาลี']], PEOPLE), Y);
+    const out = A.salesCsv(Object.values(A.sales.deals));
+    expect(out).toContain('ผู้ดูแลรอง');
+    await expect(openTrackerFile(Object.assign(new Blob([out]), { name: 'Sales_Tracker_2569.csv' }) as File)).rejects.toThrow('ไฟล์ที่ส่งออกจากระบบนี้');
+  });
+  it('an account that sets the payment plans of its own jobs sets those of a job it is a ผู้ดูแลรอง of', async () => {
+    const [A] = await team(), H = [...PEOPLE, 'งวด 1 ยอดตามแผน'];
+    expect(A.coReady).toBe(true);
+    may(A, { 'view.sales': 'all', 'view.money': 'all', 'set.data': 'all', 'edit.deal': 'all', 'edit.pay': 'own' });
+    const f = () => csv([[ONE, '1,000', 'สมชาย', 'เอ', '1,000'], [TWO, '1,000', 'สมชาย', 'มาลี', '1,000']], H);
+    expect(await view(A, f())).toMatchObject({ add: 2, plans: 1, noPay: 1 });
+    await A.importTracker(f(), Y);
+    expect([ONE, TWO].map((c) => lines(A, of(A, c)[0]).length)).toEqual([1, 0]);
+  });
+  it('and fills in those of a job that is here by who is on that job, not by whom the file names', async () => {
+    const [A] = await team(), H = [...PEOPLE, 'งวด 1 ยอดตามแผน'];
+    await A.importTracker(csv([[ONE, '1,000', 'สมชาย', 'เอ'], [TWO, '1,000', 'สมชาย', 'มาลี']], PEOPLE), Y);
+    may(A, { 'view.sales': 'all', 'view.money': 'all', 'set.data': 'all', 'edit.deal': 'own', 'edit.pay': 'own' });
+    const f = () => csv([[ONE, '1,000', 'สมชาย', '', '1,000'], [TWO, '1,000', 'เอ', '', '1,000']], H);
+    expect((await view(A, f(), { fill: true })).fill).toEqual({ jobs: 1, lines: 1 });
+    await A.importTracker(f(), Y, { fill: true });
+    expect([ONE, TWO].map((c) => [lines(A, of(A, c)[0]).length, who(A, c)])).toEqual([[1, [['สมชาย', ['เอ']]]], [0, [['สมชาย', ['มาลี']]]]]);
   });
 });
 
