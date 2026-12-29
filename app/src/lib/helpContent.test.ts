@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAP } from './caps';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
+import { WHATS_NEW } from './whatsNew';
 
 const ids = (r: { id: string }[]) => r.map((x) => x.id);
 
@@ -66,7 +67,21 @@ describe('help search', () => {
     // a month picked cuts ค้างรับ alone; and a pick left on is why a job is not in the table
     const step = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps.find((x) => x.startsWith('ดูค้างรับทีละเดือน'))!;
     expect(step).toContain('ยอดทั้งหมดกับรับแล้วยังเป็นของทั้งงาน');
-    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูว่าปุ่มเดือนเป็น “ทุกเดือน”');
+    expect(step).toContain('เลือก “ทั้งปี” เพื่อกลับไปดูทั้งหมด');
+    expect(HELP_FAQ.find((f) => f.id === 'who-owes')!.a).toContain('ถ้าไม่เห็นงานที่หา ให้ดูปีที่เลือกไว้ ดูว่าปุ่มเดือนเป็น “ทั้งปี”');
+  });
+
+  it('says that the table of who still owes is of the year picked, and where the money of the other years is', () => {
+    // "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570" (owner, 29 Dec 2569)
+    const steps = HELP_TOPICS.find((t) => t.id === 'sales-cashflow')!.steps, faq = HELP_FAQ.find((f) => f.id === 'who-owes')!.a;
+    // (and why a job of another year is in it)
+    expect(steps.find((x) => x.startsWith('ตาราง “ค้างรับรายลูกค้า” เปลี่ยนตามปีที่เลือก'))).toContain('งานของปีอื่นที่มีงวดในปีนั้นมีคำว่า “งานปี 2569” ใต้ชื่อลูกค้า');
+    const news = (title: string) => WHATS_NEW.flatMap((r) => r.items).find((i) => i.title === title)!.text, table = news('ตารางค้างรับรายลูกค้า');
+    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/ปีอื่นที่ยังค้างรับ/);
+    for (const said of [steps.join(' '), faq, table, news('เลือกเดือนในตารางค้างรับ')]) expect(said).not.toMatch(/รวมทุกปี|“ทุกเดือน”/);
+    // the day it shows is the last one money came in, not each of them
+    for (const said of [steps.join(' '), faq, table]) expect(said).toMatch(/รับล่าสุด/);
+    for (const q of ['ปีอื่นที่ยังค้างรับ', 'ค้างรับปีหน้า', 'ค้างรับแต่ละปี']) expect(ids(searchHelp(q).topics)[0], q).toBe('sales-cashflow');
   });
 
   it('finds the profile picture and the greeting by the words people use for them', () => {
