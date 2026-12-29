@@ -139,7 +139,7 @@ function payWords(l: LineView, today: string): string {
 /** The white cards: what to do next, the documents to hand over, the money come in (`x`: for who may see amounts). */
 export function ProjCards({ p, rec, v, x, today }: { p: Project; rec: ProjRec; v: ProjectView; x: ProjMoney | null; today: string }) {
   const { engine: e, set } = useApp();
-  const hold = p.status === 'hold', n = v.late.length, d = x?.deal, see = e.can('view.sales');
+  const hold = p.status === 'hold', n = v.late.length, d = x?.deal, see = e.can('view.sales'), may = see && !!d && e.canDeal('edit.pay', d);
   const isLate = (t: Task) => taskState(t, today, hold) === 'late';
   // what is still to be handed over first
   const docs = p.phases.flatMap((ph) => ph.tasks).filter((t) => t.deliver).sort((a, b) => +(a.pr >= 1) - +(b.pr >= 1) || a.end.localeCompare(b.end)), sent = docs.filter((t) => t.pr >= 1).length;
@@ -159,9 +159,9 @@ export function ProjCards({ p, rec, v, x, today }: { p: Project; rec: ProjRec; v
         <Card name="รับเงินแล้ว" fig={baht(x.got)} unit={`จาก ${baht(x.value)} บาท`} part={x.value ? x.got / x.value : 0} press={see}
           rows={x.lines?.map((l, _, all) => (
             <Row key={l.stage} name={l.line.note || (all.length > 1 ? `งวดที่ ${fmtN(l.n)}` : 'งวดเดียว')} sub={<SubBits w={[l.code, payWords(l, today)]} />} right={baht(l.amt)} late={l.lateDays > 0}
-              act={see && l.left > 0 && <button type="button" className="lnk" aria-label={`บันทึกรับเงิน ${l.code}`} onClick={() => open(`recv:${l.stage}`)}>บันทึกรับเงิน</button>} />
+              act={may && l.left > 0 && <button type="button" className="lnk" aria-label={`บันทึกรับเงิน ${l.code}`} onClick={() => open(`recv:${l.stage}`)}>บันทึกรับเงิน</button>} />
           ))}>
-          {!x.lines && <>งานนี้ยังไม่ได้แบ่งงวดชำระ{see && e.canDeal('edit.pay', d) && <> <button type="button" className="lnk" onClick={() => open('edit')}>ตั้งงวดชำระ</button></>}</>}
+          {!x.lines && <>งานนี้ยังไม่ได้แบ่งงวดชำระ{may && <> <button type="button" className="lnk" onClick={() => open('edit')}>ตั้งงวดชำระ</button></>}</>}
         </Card>
       ) : (
         <Card name="มูลค่างาน" fig={x.value ? baht(x.value) : 'ยังไม่ระบุ'} unit={x.value ? 'บาท' : undefined}>ผูกกับงานใน Sales Tracker แล้วจะเห็นงวดชำระและเงินที่รับ <JobLink rec={rec} ask="เลือกงาน" /></Card>

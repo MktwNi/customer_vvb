@@ -174,6 +174,15 @@ describe('the white cards', () => {
     expect(words(seen)).toContain('90,000 จาก 180,000 บาท');
     expect(buttons(seen)).toEqual([]);
   });
+  it('บันทึกรับเงิน and ตั้งงวดชำระ only for who may record money', () => {
+    const caps: CapId[] = ['cs.view', 'cs.edit', 'view.sales', 'view.money'];
+    for (const pays of [PAYS, {}]) {
+      const money = cards(page({ caps, r: { deal: 'd1' }, sales: tracker({}, pays) }))[2];
+      expect(words(money)).toContain('จาก 180,000 บาท');
+      expect(buttons(money)).toEqual([]);
+      expect(buttons(cards(page({ caps: [...caps, 'edit.pay'], r: { deal: 'd1' }, sales: tracker({}, pays) }))[2])).not.toEqual([]);
+    }
+  });
 });
 
 describe('แผนโครงการ', () => {
