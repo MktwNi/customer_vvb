@@ -6147,19 +6147,24 @@ export class GccEngine {
     let deals = 0, skipped = 0, gone = 0, linked = 0, ambiguous = 0, inexact = 0, plans = 0, filled = 0, linkedAny = false;
     const listsAdded: Partial<Record<keyof SalesCfg, string[]>> = {}, fills: ImportFill[] = [];
     data.forEach((t) => {
-      // lists: keep ours, add what the file has that we don't (remembered, so an undo can take them out). The
-      // old tracker's stages CALL1 … PAY2 (and PAY3 …) are read into the five steps as they are (dealSteps),
-      // so only a stage of its own is added (it becomes a step after the one it followed: teamSteps)
+      const rows = matchRows(S, t), fresh = rows.filter((r) => r.state === 'new').map((r) => r.c);
+      // lists: keep ours, add what the file has that we don't (remembered, so an undo can take them out): the lists
+      // it holds, and the หมวด and stages of its new rows. A file with rows that came in before brought its lists
+      // then, and what the team took off since stays off: now only what its new rows use. The old tracker's stages
+      // CALL1 … PAY2 (and PAY3 …) are read into the five steps as they are (dealSteps), so only a stage of its own
+      // is added (it becomes a step after the one it followed: teamSteps)
+      const again = rows.some((r) => r.state === 'here' || r.state === 'gone');
       (['sections', 'sources', 'services', 'stages'] as const).forEach((k) => {
-        const extra = (t.cfg[k] || []).filter((x) => !S.cfg[k].includes(x) && !(k === 'stages' && coveredStage(x)));
-        if (k === 'sections') t.clients.forEach((c) => c.section && !S.cfg.sections.includes(c.section) && !extra.includes(c.section) && extra.push(c.section));
-        if (k === 'stages') t.clients.forEach((c) => Object.keys(c.progress).forEach((p) => !S.cfg.stages.includes(p) && !coveredStage(p) && !extra.includes(p) && extra.push(p)));
+        const used = fresh.flatMap((c) => (k === 'sections' ? [c.section] : k === 'sources' ? c.source : k === 'services' ? c.service : Object.keys(c.progress)));
+        const has = [...(t.cfg[k] || []).filter((x) => !again || used.includes(x)), ...(k === 'sections' || k === 'stages' ? used : [])];
+        const extra = [...new Set(has)].filter((x) => x && !S.cfg[k].includes(x) && !(k === 'stages' && coveredStage(x)));
         if (!extra.length) return;
-        this.setSalesList(k, [...S.cfg[k], ...extra]);
-        (listsAdded[k] || (listsAdded[k] = [])).push(...extra.filter((x) => S.cfg[k].includes(x)));
+        const was = S.cfg[k];
+        this.setSalesList(k, [...was, ...extra]);
+        (listsAdded[k] || (listsAdded[k] = [])).push(...S.cfg[k].filter((x) => !was.includes(x)));
       });
       let added = 0, planned = 0, more = 0, lost = 0;
-      matchRows(S, t).forEach((r, i) => {
+      rows.forEach((r, i) => {
         const { c, id } = r;
         // already imported (now or before), deleted by the team since (never brought back — unless the
         // deletion was an undone import), or tracked by hand
