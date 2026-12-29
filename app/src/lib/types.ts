@@ -119,6 +119,9 @@ export interface Crm {
   watch: number[];
   owners: Record<string, string>;
   team: string[];
+  /** who of `team` has an account: 1 on, 0 switched off, not here = none (teamSync teamMark). Left out while nobody has
+   *  told: an admin's browser does (engine noteAccounts). Never changed in place. */
+  acc?: Readonly<Record<string, 0 | 1>>;
   log: Record<string, LogEntry[]>;
 }
 

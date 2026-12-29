@@ -99,6 +99,23 @@ describe('ผู้ดูแลรอง', () => {
   });
 });
 
+describe('someone without an account', () => {
+  const why = (x: string) => (x === 'กานดา' ? 'none' : x === 'ก้อง' ? 'off' : '');
+  const value = { resp: 'กานดา', co: ['ก้อง'] };
+  it('is said so under the name in both lists, and stays as the job has them until taken off', () => {
+    const l = find(box({ value, why }).el, SelList)!.props.options as SelOpt[];
+    expect(l.map((o) => [o.v, o.sub, o.n])).toEqual([
+      ['สมชาย', undefined, undefined], ['มาลี', undefined, undefined], ['วิชัย', undefined, undefined],
+      ['ก้อง', 'ปิดบัญชีแล้ว', 'ผู้ดูแลรอง'], ['กานดา', 'ยังไม่มีบัญชี', undefined], ['', 'มีผู้ดูแลรองอยู่ เอาออกก่อน', undefined],
+    ]);
+    const rows = box({ value, why, tab: 'co' }).h.split('<label').slice(1).map((r) => words('<label' + r));
+    expect(rows).toEqual(['ส สมชาย', 'ม มาลี', 'ว วิชัย', 'ก ก้อง ปิดบัญชีแล้ว', 'ก กานดา ยังไม่มีบัญชี ผู้ดูแลหลัก']);
+  });
+  it('a line under either list says whom it offers; not where nobody is told of', () => {
+    for (const tab of ['main', 'co'] as const) expect(words(box({ tab, foot: <p>เลือกได้เฉพาะคนที่มีบัญชี</p> }).h)).toMatch(/เลือกได้เฉพาะคนที่มีบัญชี$/);
+  });
+});
+
 describe('the names in a narrow cell', () => {
   const cell = (d: { resp: string; co?: string[] }) => words(renderToStaticMarkup(<OwnerNames d={d} none="มอบหมาย" />));
   it('one person alone is the name and nothing around it: the cell looks as it did before ผู้ดูแลรอง', () => {

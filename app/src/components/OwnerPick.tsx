@@ -1,5 +1,5 @@
 import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
-import { CO_MAX, isOwner, ownersItems, ownersOf, peopleNames, swapWords, withCo, withMain, type Owners, type People } from '../lib/owners';
+import { CO_MAX, isOwner, noAcctItems, noAcctWord, ownersItems, ownersOf, peopleNames, swapWords, withCo, withMain, type NoAcct, type Owners, type People } from '../lib/owners';
 import { sameName } from '../lib/caps';
 import { fmtN } from '../lib/format';
 import type { Deal } from '../lib/sales';
@@ -28,6 +28,10 @@ export interface OwnerBoxProps {
   onClose: () => void;
   /** the letter typed on the closed button: the list opens at the match */
   seed?: string;
+  /** who cannot sign in (engine noAcct): said under the name */
+  why?: (name: string) => NoAcct;
+  /** a line under the list */
+  foot?: ReactNode;
 }
 
 /**
@@ -35,7 +39,7 @@ export interface OwnerBoxProps {
  * ผู้ดูแลหลัก: one click picks and closes, as the table's list always did. ผู้ดูแลรอง: a tick each, saved at once, and the list
  * stays open for the next one. One of the others picked as the main one changes places with the old one.
  */
-export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, seed = '' }: OwnerBoxProps) {
+export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, seed = '', why, foot }: OwnerBoxProps) {
   const co = value.co || [], all = peopleNames(names, [value]);
   const main = all.find((x) => sameName(x, value.resp)) ?? '';
   return (
@@ -58,22 +62,23 @@ export function OwnerBox({ id, value, names, tab, onTab, none, onPick, onClose, 
             onClose();
           }}
           options={[
-            ...all.map((x) => ({ v: x, label: x, lead: <Av name={x} />, n: x !== main && isOwner(value, x) ? 'ผู้ดูแลรอง' : undefined })),
+            ...all.map((x) => ({ v: x, label: x, sub: noAcctWord(why?.(x)), lead: <Av name={x} />, n: x !== main && isOwner(value, x) ? 'ผู้ดูแลรอง' : undefined })),
             // (a job with others always has a main one: lib/owners.ts)
             { v: '', label: none, lead: <Av name="" />, n: undefined, disabled: co.length > 0, sub: co.length ? 'มีผู้ดูแลรองอยู่ เอาออกก่อน' : undefined },
           ]}
         />
       ) : main ? (
-        <CoList value={value} names={all} onToggle={(x) => onPick(withCo(value, x))} />
+        <CoList value={value} names={all} why={why} onToggle={(x) => onPick(withCo(value, x))} />
       ) : (
         <p className="own-note">เลือกผู้ดูแลหลักก่อน แล้วจึงเพิ่มผู้ดูแลรอง</p>
       )}
+      {foot}
     </div>
   );
 }
 
 /** The ผู้ดูแลรอง as ticks. The ผู้ดูแลหลัก stands in the list too, said to be it: everyone keeps the same place in both tabs. */
-export function CoList({ value, names, onToggle }: { value: People; names: readonly string[]; onToggle: (name: string) => void }) {
+export function CoList({ value, names, why, onToggle }: { value: People; names: readonly string[]; why?: OwnerBoxProps['why']; onToggle: (name: string) => void }) {
   const hl = useHL();
   const co = value.co || [], full = co.length >= CO_MAX;
   return (
@@ -81,13 +86,13 @@ export function CoList({ value, names, onToggle }: { value: People; names: reado
       <div className="hl-list fval-list" role="group" aria-label="ผู้ดูแลรอง" {...hl.bind}>
         <i className="hl" aria-hidden="true" />
         {names.map((x) => {
-          const main = sameName(x, value.resp), on = !main && isOwner({ resp: '', co }, x), off = main || (full && !on);
+          const main = sameName(x, value.resp), on = !main && isOwner({ resp: '', co }, x), off = main || (full && !on), sub = noAcctWord(why?.(x));
           return (
             <label key={x} data-hl={off ? undefined : ''} className={'fck' + (on ? ' on' : '') + (off ? ' off' : '')}>
               <input type="checkbox" className="sr-only" checked={on} disabled={off} onChange={() => onToggle(x)} />
               <Check on={on} />
               <Av name={x} />
-              <span className="fck-l">{x}</span>
+              <span className="fck-l">{x}{sub && <small className="fck-d">{sub}</small>}</span>
               {main && <span className="fck-n">ผู้ดูแลหลัก</span>}
             </label>
           );
@@ -104,8 +109,25 @@ export function saveOwners(e: GccEngine, say: (text: string) => void, d: Deal, o
   e.updateDeal(d.id, { resp: o.resp, co: o.co });
   if (more) say(more);
 }
-/** Whom a job's people are picked from: the team, then whoever another job names (`first`: before them all). */
-export const jobPeople = (e: GccEngine, first: readonly string[] = []) => peopleNames([...first, ...e.crm.team], Object.values(e.sales.deals));
+/** Whom a job's people are picked from (`first`: before them all): whoever work can be given to (engine staff), then the people
+ *  the job has already. Where nobody signs in there are no accounts to go by: everyone a job names, too. */
+export const jobPeople = (e: GccEngine, d: People, first: readonly string[] = []) => peopleNames([...first, ...e.staff], e.session ? [d] : Object.values(e.sales.deals));
+/** Who looks after a job in one line, and who of them has no account: for its tooltip. */
+export const ownersTitle = (e: GccEngine, d: People) => [...ownersItems(d), ...noAcctItems(d, (x) => e.noAcct(x))].join(' | ');
+
+/** Under the names, once it is known who has an account: whom the list offers, and how someone else gets into it. `leave`: the
+ *  link may leave the page (not from a form being filled in). */
+export function WhoNote({ leave = true }: { leave?: boolean }) {
+  const { engine: e, go } = useApp();
+  if (!e.session || !e.crm.acc) return null;
+  const admin = e.can('set.users');
+  return (
+    <p className="own-note">
+      เลือกได้เฉพาะคนที่มีบัญชี{!admin && ' ผู้ดูแลระบบเพิ่มให้ได้'}
+      {admin && leave && <> <button type="button" className="lnk" onClick={() => go('users', { usersSec: 'acc', deal: null })}>เพิ่มบัญชี</button></>}
+    </p>
+  );
+}
 
 /** The names in a narrow cell: the ผู้ดูแลหลัก, and under it a ผู้ดูแลรอง and how many more ("มาลี +1"). One alone: the name. */
 export function OwnerNames({ d, none }: { d: People; none: string }) {
@@ -121,12 +143,13 @@ export function OwnerNames({ d, none }: { d: People; none: string }) {
 
 /**
  * The button of that popover. `cell`: a table cell that reads as text; `field`: a form field; `link`: words that say what it does
- * (`shown`), beside the names; `only`: one of the two lists alone (the job panel's ผู้ดูแลรอง). `names` is asked for when the list
- * opens, so a long table costs nothing.
+ * (`shown`), beside the names; `only`: one of the two lists alone (the job panel's fields). The names are put together when the
+ * list opens (a long table costs nothing) and stay while it is open: someone taken off by mistake can be ticked again.
  */
-export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระบุ', label, labelledBy, title, variant = 'field', only, id, disabled, className = '' }: {
+export function OwnerPick({ value, first, onPick, shown, none = 'ไม่ระบุ', label, labelledBy, title, variant = 'field', only, id, disabled, className = '', form }: {
   value: People;
-  names: () => readonly string[];
+  /** offered before everyone else (me, in the form of a new job) */
+  first?: readonly string[];
   onPick: (o: Owners) => void;
   /** the button's own content; left out, the names in one line */
   shown?: ReactNode;
@@ -139,12 +162,15 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
   variant?: 'field' | 'cell' | 'link';
   only?: OwnerTab;
   id?: string; disabled?: boolean; className?: string;
+  /** inside a form being filled in: nothing in the list leaves it */
+  form?: boolean;
 }) {
+  const { engine: e } = useApp();
   const [open, setOpen] = useState<{ tab: OwnerTab; seed: string; names: readonly string[] } | null>(null);
   const btn = useRef<HTMLButtonElement>(null);
   const uid = useId(), bid = id || uid + '-b', pid = uid + '-p';
-  const show = (seed = '') => setOpen({ tab: only ?? 'main', seed, names: names() });
-  const people = only === 'co' ? value.co || [] : ownersOf(value), link = variant === 'link';
+  const show = (seed = '') => setOpen({ tab: only ?? 'main', seed, names: jobPeople(e, value, first) });
+  const people = only === 'co' ? value.co || [] : only ? [value.resp].filter(Boolean) : ownersOf(value), link = variant === 'link';
   const close = () => {
     setOpen(null);
     btn.current?.focus({ preventScroll: true });
@@ -185,7 +211,7 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
           <OwnerBox
             id={uid + '-l'} value={value} names={open.names} none={none} seed={open.seed}
             tab={open.tab} onTab={only ? undefined : (tab) => setOpen({ ...open, tab, seed: '' })}
-            onPick={onPick} onClose={close}
+            onPick={onPick} onClose={close} why={(x) => e.noAcct(x)} foot={<WhoNote leave={!form} />}
           />
         </Pop>
       )}
@@ -193,8 +219,10 @@ export function OwnerPick({ value, names, onPick, shown, none = 'ไม่ระ
   );
 }
 
-/** Who looks after a job, for the line in the head of its panel (the items of a components/Bits; no word is cut in two). */
-export const ownersBits = (d: People) => (d.resp ? ownersItems(d) : ['ยังไม่มอบหมายผู้รับผิดชอบ']).map((x) => <Th key={x}>{x}</Th>);
+/** Who looks after a job and who of them has no account, for the line in the head of its panel (the items of a components/Bits;
+ *  no word is cut in two). */
+export const ownersBits = (e: GccEngine, d: People) =>
+  (d.resp ? [...ownersItems(d), ...noAcctItems(d, (x) => e.noAcct(x))] : ['ยังไม่มอบหมายผู้รับผิดชอบ']).map((x) => <Th key={x}>{x}</Th>);
 
 /** "เปลี่ยนผู้รับผิดชอบ" beside the names in the head of a job's panel (a joint quotation's too), for whoever may change them:
  *  on a phone the table's cell is not there, and this is the short way. */
@@ -204,7 +232,7 @@ export function OwnerLink({ d }: { d: Deal }) {
   if (!e.canOwners(d)) return null;
   return (
     <OwnerPick
-      variant="link" id="dp-who" value={d} names={() => jobPeople(e)} label={(d.resp ? 'เปลี่ยน' : 'มอบหมาย') + 'ผู้รับผิดชอบ'}
+      variant="link" id="dp-who" value={d} label={(d.resp ? 'เปลี่ยน' : 'มอบหมาย') + 'ผู้รับผิดชอบ'}
       shown={d.resp ? 'เปลี่ยนผู้รับผิดชอบ' : 'มอบหมาย'} onPick={(o) => saveOwners(e, acts.say, d, o)}
     />
   );

@@ -14,7 +14,7 @@ import { cardYear } from '../lib/similarCard';
 import { useSalesActs } from './SalesToast';
 import { SECTION_LABEL, SVC_ADD, clashSvc, clashing, jobsShown, named, rowPick, sendLine, sendState, sendTag, svcChoices, svcCommon, svcText, type SendState } from '../lib/jobs';
 import { JobSvc, SvcPick } from './SvcChips';
-import { OwnerPick, jobPeople } from './OwnerPick';
+import { OwnerPick } from './OwnerPick';
 import { ownersFrom, ownersLine, ownersShort, type Owners } from '../lib/owners';
 import { jobWord } from './DealSvc';
 
@@ -250,7 +250,7 @@ export function AddCustomer() {
                       <span id="ac-who-l">ผู้รับผิดชอบ</span>
                       <OwnerPick
                         id="ac-who" label="ผู้รับผิดชอบ" labelledBy="ac-who-l" value={who} onPick={setWho} none="ตามผู้ดูแลบริษัท" title={who.co.length ? ownersLine(who) : undefined}
-                        names={() => jobPeople(e, [e.me()])} shown={who.resp ? ownersShort(who) : undefined}
+                        form first={[e.me()]} shown={who.resp ? ownersShort(who) : undefined}
                       />
                     </div>
                   </div>

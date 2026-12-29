@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CO_MAX, isOwner, ownersFrom, ownersLine, ownersOf, ownersShort, ownersText, peopleNames, splitNames, swapWords, withCo, withMain } from './owners';
+import { CO_MAX, isOwner, noAcctItems, ownersFrom, ownersLine, ownersOf, ownersShort, ownersText, peopleNames, splitNames, swapWords, withCo, withMain } from './owners';
 
 describe('splitNames: the people of a text with several names', () => {
   it('reads each name of a list, in its order', () => {
@@ -98,6 +98,19 @@ describe('the words for them', () => {
     expect(ownersLine(three)).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย');
     expect(ownersLine({ resp: 'สมชาย' })).toBe('ผู้รับผิดชอบ สมชาย');
     expect(ownersLine({ resp: '' })).toBe('');
+  });
+});
+
+describe('who of them has no account', () => {
+  const why = (x: string) => (x === 'กานดา' || x === 'อารี' ? 'none' : x === 'ก้อง' ? 'off' : '');
+  it('one alone, all of them, or which of them; nothing when everyone has one', () => {
+    expect(noAcctItems({ resp: 'กานดา' }, why)).toEqual(['ยังไม่มีบัญชี']);
+    expect(noAcctItems({ resp: 'กานดา', co: ['อารี'] }, why)).toEqual(['ยังไม่มีบัญชีทั้ง 2 คน']);
+    expect(noAcctItems({ resp: 'มาลี', co: ['อารี', 'กานดา'] }, why)).toEqual(['อารี, กานดา ยังไม่มีบัญชี']);
+    expect(noAcctItems({ resp: 'ก้อง', co: ['กานดา'] }, why)).toEqual(['กานดา ยังไม่มีบัญชี', 'ก้อง ปิดบัญชีแล้ว']);
+    expect(noAcctItems({ resp: 'ก้อง' }, why)).toEqual(['ปิดบัญชีแล้ว']);
+    expect(noAcctItems({ resp: 'มาลี', co: ['สมชาย'] }, why)).toEqual([]);
+    expect(noAcctItems({ resp: '' }, why)).toEqual([]);
   });
 });
 

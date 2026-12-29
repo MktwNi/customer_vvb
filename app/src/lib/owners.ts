@@ -104,6 +104,20 @@ export function mergedPeople(theirs: Owners, mine: Owners, v: Owners): Owners {
   return ownersFrom(v.resp, out ? [...v.co, theirs.resp] : v.co);
 }
 
+/** Why someone on a job cannot sign in to see it (engine noAcct): no account yet, or one that is switched off; '' = they can. */
+export type NoAcct = '' | 'none' | 'off';
+export const NO_ACCT: Record<Exclude<NoAcct, ''>, string> = { none: 'ยังไม่มีบัญชี', off: 'ปิดบัญชีแล้ว' };
+/** The words for it under a name in a list. */
+export const noAcctWord = (w: NoAcct | undefined) => (w ? NO_ACCT[w] : undefined);
+/** What a job's line says of it, as items: "ยังไม่มีบัญชี", "ยังไม่มีบัญชีทั้ง 2 คน", or which of them: "มาลี ยังไม่มีบัญชี". */
+export function noAcctItems(d: People, why: (name: string) => NoAcct): string[] {
+  const all = ownersOf(d);
+  return (['none', 'off'] as const).flatMap((w) => {
+    const who = all.filter((x) => why(x) === w);
+    return !who.length ? [] : who.length < all.length ? [`${who.join(', ')} ${NO_ACCT[w]}`] : [NO_ACCT[w] + (all.length > 1 ? `ทั้ง ${all.length} คน` : '')];
+  });
+}
+
 /** "สมชาย, มาลี": every name, the main one first ('' for nobody). */
 export const ownersText = (d: People | null | undefined) => ownersOf(d).join(', ');
 /** "สมชาย +1": the main one and how many others, where there is no room for the names. */

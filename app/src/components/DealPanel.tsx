@@ -23,8 +23,8 @@ import { ReadOnly } from './ReadOnly';
 import { useSalesActs } from './SalesToast';
 import { Bead, beadOf, reachedOf } from './StageTrack';
 import { SelField, Select } from './Select';
-import { OwnerLink, OwnerPick, jobPeople, saveOwners, ownersBits } from './OwnerPick';
-import { withMain, type Owners } from '../lib/owners';
+import { OwnerLink, OwnerPick, ownersBits, saveOwners } from './OwnerPick';
+import type { Owners } from '../lib/owners';
 import { DateField, Status, labelCol } from './ui';
 import { commitFocus, isClosingBlur, useDialog } from './useDialog';
 import { PlanYears, YearChip } from './PlanYears';
@@ -504,7 +504,7 @@ export function DealPanel() {
           {/* the job's services (edited here only), then who; the company's other jobs of the year under it */}
           <DealSvcRow d={d} />
           <div className="dp-who">
-            <Bits className="dp-meta">{ct.name}{ct.phone}{ownersBits(d)}</Bits>
+            <Bits className="dp-meta">{ct.name}{ct.phone}{ownersBits(e, d)}</Bits>
             <OwnerLink d={d} />
           </div>
           <OtherJobs d={d} />
@@ -1535,12 +1535,17 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
               <Field label="เบอร์โทร" value={d.phone} onSave={(v) => up({ phone: v })} type="tel" />
               <Field label="อีเมล" value={d.email} onSave={(v) => up({ email: v })} type="email" />
               </>}
-              {/* several names typed: the first is the main one, the rest join the others (lib/owners.ts) */}
-              <Field label="ผู้ดูแลหลัก" value={d.resp} onSave={(v) => { const o = withMain(d, v); owners(o); return o.resp; }} list="sl-team" disabled={!canWho} />
+              <div style={labelCol}>
+                <span id="dp-main-l">ผู้ดูแลหลัก</span>
+                <OwnerPick
+                  only="main" id="dp-main" className="own-field" label="ผู้ดูแลหลัก" labelledBy="dp-main-l" value={d}
+                  disabled={!canWho} onPick={owners}
+                />
+              </div>
               <div style={labelCol}>
                 <span id="dp-co-l">ผู้ดูแลรอง</span>
                 <OwnerPick
-                  only="co" id="dp-co" className="own-field" label="ผู้ดูแลรอง" labelledBy="dp-co-l" value={d} names={() => jobPeople(e)}
+                  only="co" id="dp-co" className="own-field" label="ผู้ดูแลรอง" labelledBy="dp-co-l" value={d}
                   none={d.resp ? 'ยังไม่มี' : 'ใส่ผู้ดูแลหลักก่อน'} disabled={!canWho || !d.resp} onPick={owners}
                 />
                 {!ro && !canWho && <span className="t-meta">ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ</span>}
@@ -1558,7 +1563,6 @@ export function ContactCard({ d, ro, title = 'ข้อมูลติดต่�
                 {ro && <span id={yearWhyId} className="t-meta">{yearWhy}</span>}
               </span>
             </div>
-            <datalist id="sl-team">{jobPeople(e).map((x) => <option key={x} value={x} />)}</datalist>
             <datalist id="sl-ref">{referrals.map((x) => <option key={x} value={x} />)}</datalist>
           </ReadOnly>
           <div className="sl-opt-h">

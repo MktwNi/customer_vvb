@@ -26,8 +26,8 @@ import { CYCLE_LABEL, WAIT_TITLE, dueWords, keptLine, recontactList, recontactOf
 import { BillsStuckNote, expMenuSub, openExp } from '../components/ExpCard';
 import { insidePop } from '../components/Pop';
 import { Select } from '../components/Select';
-import { OwnerNames, OwnerPick, jobPeople, saveOwners } from '../components/OwnerPick';
-import { ownersLine, ownersOf, ownersShort } from '../lib/owners';
+import { OwnerNames, OwnerPick, ownersTitle, saveOwners } from '../components/OwnerPick';
+import { ownersOf, ownersShort } from '../lib/owners';
 import { FilterBar, ReadChip, type FVal } from '../components/FilterBar';
 import { DateFilter, dateWords } from '../components/DateFilter';
 import { CashKpiRow, CashView, LensChip, LensMoney, LensNote } from './SalesCash';
@@ -1171,7 +1171,7 @@ function RowSvc({ d, max = 1 }: { d: Deal; max?: number }) {
  *  the company's; the people's initials are in the list). Its list renders only while open, so a long table costs nothing. */
 function Owner({ d }: { d: Deal }) {
   const { e, ro, acts } = useTk();
-  const line = ownersLine(d) || 'ยังไม่มีผู้รับผิดชอบ';
+  const line = ownersTitle(e, d) || 'ยังไม่มีผู้รับผิดชอบ';
   if (ro || !e.canOwners(d)) return <span className="sl-owner ro" title={line}><OwnerNames d={d} none="—" /></span>;
   return (
     <OwnerPick
@@ -1182,7 +1182,6 @@ function Owner({ d }: { d: Deal }) {
       shown={<OwnerNames d={d} none="มอบหมาย" />}
       title={line + ' กดเพื่อเปลี่ยน'}
       label={`ผู้รับผิดชอบ ${jobName(d)}`}
-      names={() => jobPeople(e)}
       onPick={(o) => saveOwners(e, acts.say, d, o)}
     />
   );
@@ -1782,7 +1781,7 @@ function ClosedView({ S, F, deals, facets, total, today }: { S: SalesState; F: S
                   <tr key={d.id}>
                     <td><span className="sl-cl-nm"><button type="button" className="sl-nm-b hv-tx co-name dense" onClick={() => set({ deal: d.id })} title={d.client}>{shortName(d.client)}</button><JobSvc svc={jobServices(S, d)} none={false} max={2} /></span>{recontactOf(S, d) && <span className="t-meta sl-kept">{keptLine(recontactOf(S, d))}</span>}</td>
                     <td className="c-opt t-sec">{d.section || 'ไม่ระบุหมวด'}</td>
-                    <td className="c-opt" title={ownersLine(d) || undefined}><OwnerNames d={d} none="—" /></td>
+                    <td className="c-opt" title={ownersTitle(e, d) || undefined}><OwnerNames d={d} none="—" /></td>
                     <td><Status kind={r === 'YES' ? 'ok' : r === 'NO' ? 'closed' : 'neutral'}>{r === 'YES' ? 'ได้งาน' : r === 'NO' ? 'ไม่ได้งาน' : 'ไม่ระบุผล'}</Status></td>
                     <td className="r"><span className="sl-mn"><b className={m.forecast == null ? 'none' : ''}>{m.forecast == null ? '—' : fmtMoney(m.forecast)}</b><FigSub v={fcFig(S, d)} /></span></td>
                     <td className="r c-opt"><span className="sl-mn"><b className={m.actual == null ? 'none' : ''}>{m.actual == null ? '—' : fmtMoney(m.actual)}</b><FigSub v={acFig(S, d)} /></span></td>

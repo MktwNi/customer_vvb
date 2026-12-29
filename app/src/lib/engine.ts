@@ -32,11 +32,11 @@ import { contactChoices, dealContact, linkIndex, linkOrder, nameKey, personExtra
 // one person, several companies (person/<pid>/co/<gid>) and records merged into one (person/<gone>/into/<keep>)
 import { aliasIndex, coKey, coRecOf, coRecsOn, cosOf, dupPairs, findExisting, intoKey, intoValue, mergePlan, pairKey, pcoValue, personKey, phoneKeys, reachPatch, suggestionHeads, toPCo, toPInto, type DupPair, type Found, type PCo, type PInto, type PersonAt, type PersonCo } from './people';
 import {
-  CUSTOM_ID_MIN, LOCAL_ID_MIN, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, withPeople, noEffects, opId, rebaseOp, uniqueTaskIds, type ListEdit,
-  parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
+  CUSTOM_ID_MIN, LOCAL_ID_MIN, TEAM_NAME, TEAM_OFF, TEAM_ON, TeamSyncError, applyRow, codeError, isLocalId, call, errText, fetchTransport, hello, isLocalOnly, isTeamUrl, keyOf, legacyLogId, localRecords, mergeFields, mergeFieldLists, mergeListEdits, applyListEdit, editField, withFields, withPeople, noEffects, opId, putTeam, rebaseOp, teamMark, uniqueTaskIds, type ListEdit,
+  parseMe, type Caps, type Cred, type Role, type Session, type SharedState, type SyncOp, type SyncRow, type TeamCfg, type TeamMark, type TeamState, type Transport, refusedWords, tooLongForSheet, SHEET_VALUE_MAX } from './teamSync';
 import { derivePk, normUser, tempPassword } from './auth';
 import {
-  BUILTIN, CAP, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
+  BUILTIN, CAP, CAPS, PULL_CAPS, can as capCan, canWriteKey as capWrite, capsOf, hasWrite, isBuiltin, keyRule, lateUnknown, nameNorm, parseAudit, parseGrants, parseReqs, parseRoles, sameName, roleWire,
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
@@ -53,7 +53,7 @@ import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fi
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
-import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, type People } from './owners';
+import { isNameList, isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, type NoAcct, type People } from './owners';
 import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
@@ -104,6 +104,8 @@ interface SignIn extends Record<string, unknown> { tok: string; exp: number; me:
  *  roles may name one an admin made); `em` / `ok` its notification e-mail and whether it is verified
  *  (Code.gs v4 with notifications; left out by older scripts). */
 /** An account as the admin page reads it; `notify` = its e-mail settings (a script with notifications). */
+/** What the team's list says of an account's name (teamSync putTeam). */
+const acctMark = (u: Pick<TeamUser, 'on'>): TeamMark => (u.on === 1 || u.on === true ? TEAM_ON : TEAM_OFF);
 export interface TeamUser { u: string; name: string; role: Role; on: number | boolean; mc: boolean; ll: string; c: string; locked?: number; em?: string; ok?: number | boolean; notify?: unknown }
 /** Everything the admin page reads in one `users` call. `v4`: the script has configurable roles (it sent
  *  its roles); an older one sends only the accounts, and the built-in roles stand in. */
@@ -1790,22 +1792,61 @@ export class GccEngine {
     this.crm.log[id] = (this.crm.log[id] || []).filter((x) => x !== l);
     this.saveCrm();
   }
-  addTeam(name: string) {
+  /** Puts a name on the team's list; `mark`: that it is the name of an account, and whether that is on. */
+  addTeam(name: string, mark: TeamMark = TEAM_NAME) {
     if (!this.can('set.users')) return this.deny();
     const C = this.crm;
-    if (name && !C.team.includes(name)) {
-      C.team.push(name);
-      this.op(keyOf.team(name), 1);
+    if (name && (!C.team.includes(name) || teamMark(C, name) !== mark)) {
+      putTeam(C, name, mark);
+      this.op(keyOf.team(name), mark);
       if (!this.me()) prefs.set(PREF.me, name);
     }
     this.saveCrm();
   }
   delTeam(name: string) {
     if (!this.can('set.users')) return this.deny();
-    this.crm.team = this.crm.team.filter((x) => x !== name);
+    putTeam(this.crm, name, 0);
     this.op(keyOf.team(name));
     this.saveCrm();
   }
+  /** Whom work can be given to (ผู้รับผิดชอบ, wherever one is picked): the people with an account (owner, 29 Dec 2569:
+   *  "ตั้งเป็นต้องมีสิทก่อนถึงจะมีชื่อ"). The whole team list where nobody signs in, and while no admin's browser has told yet
+   *  who has one (noteAccounts). Who is on a job already stays on it, account or not. */
+  get staff(): string[] {
+    const { team, acc } = this.crm, me = this.session?.name;
+    if (!me) return team;
+    const on = acc ? team.filter((x) => acc[x]) : team;
+    return on.some((x) => sameName(x, me)) ? on : [...on, me];
+  }
+  /** Why the person of this name cannot sign in and see what is given to them: no account yet, or one that is switched off.
+   *  '' = they can, or it is not known. */
+  noAcct(name: string): NoAcct {
+    const { acc } = this.crm, me = this.session?.name;
+    if (!name || !me || !acc || sameName(name, me)) return '';
+    if (this.accNames?.acc !== acc) this.accNames = { acc, on: new Map(Object.entries(acc).map(([n, v]) => [nameNorm(n), v])) };
+    const v = this.accNames.on.get(nameNorm(name));
+    return v === undefined ? 'none' : v ? '' : 'off';
+  }
+  private accNames: { acc: object; on: Map<string, 0 | 1> } | null = null;
+  /** An admin's browser has the accounts before it (adminDir): the team's list then says who has one, so that every browser
+   *  knows (nobody else may read them). Only what differs is written; a name without an account stays on the list as that. */
+  private noteAccounts(users: readonly TeamUser[]) {
+    const C = this.crm, me = this.session?.u;
+    if (!this.can('set.users') || !users.some((x) => x.u === me)) return; // (no answer to go by)
+    const is = new Map<string, TeamMark>(C.team.map((n) => [n, TEAM_NAME]));
+    users.forEach((x) => x.u !== DAILY_USER && is.set(x.name, acctMark(x)));
+    const news = [...is].filter(([n, m]) => !C.team.includes(n) || teamMark(C, n) !== m);
+    if (news.length) this.batchOps(() => news.forEach(([n, m]) => this.addTeam(n, m)));
+  }
+  /** An admin's page that finds a name on the list with nothing told of it (or nobody told of at all) asks for the accounts,
+   *  once: a list from before this, an account made by a page of a build before this. */
+  private askAccounts() {
+    const C = this.crm;
+    if (this.accAsked || !this.session || !this.can('set.users') || (C.acc && C.team.every((n) => teamMark(C, n) !== TEAM_NAME))) return;
+    this.accAsked = true;
+    this.adminDir().catch(() => {});
+  }
+  private accAsked = false;
   /** Save the contact form. Only what was changed in it is written, against the values the form opened with (`init`): a
    *  field nobody touched there keeps a teammate's change made meanwhile, and in the phone and e-mail texts the numbers and
    *  addresses put in or taken out here are put in or taken out of what the company has now (a TGO file may have added to
@@ -6756,6 +6797,7 @@ export class GccEngine {
         // say if the script can do accounts (and, with accounts, whether it sends notifications); asked
         // again now and then, as the lead may update it
         if (!this.caps || this.caps.url !== cfg.url || Date.now() - this.capsAt > 10 * 60000) this.probeCaps(cfg.url);
+        this.askAccounts();
       }
     } catch (e) {
       if (gen === this.teamGen && e instanceof TeamSyncError) {
@@ -7939,7 +7981,7 @@ export class GccEngine {
     await this.signedIn(url, r, rm, '');
     // the lead can be chosen as ผู้รับผิดชอบ too, like the accounts they create (adminCreate)
     const n = this.session?.name;
-    if (n && this.ready && this.can('set.users') && !this.crm.team.includes(n)) this.addTeam(n);
+    if (n && this.ready && this.can('set.users')) this.addTeam(n, TEAM_ON);
   }
   /** A forgotten admin password: a new one with a recovery code from setup(). */
   async teamRecover(code: string, u: string, pw: string, rm = true) {
@@ -8262,6 +8304,7 @@ export class GccEngine {
     };
     // who checks and gets mail, for what attaching tells an admin (heardQt)
     this.dirMemo = { key: (this.teamCfg?.url || '') + '|' + (this.session?.u || ''), at: Date.now(), people: dirPeople(dir, todayISO()) };
+    this.noteAccounts(dir.users);
     return dir;
   }
   /** A new account with a temporary password made here (shown once to the admin, never stored).
@@ -8272,11 +8315,13 @@ export class GccEngine {
     const u = normUser(p.u), temp = tempPassword();
     const pk = await derivePk(c.tid!, c.it!, u, temp);
     const r = await this.adminCall<{ user: TeamUser }>({ action: 'user_save', create: true, u, name: p.name.trim(), role: p.role, pk, ...(p.em ? { em: p.em } : {}) });
-    if (u !== DAILY_USER && !this.crm.team.includes(r.user.name)) this.addTeam(r.user.name); // in the ผู้รับผิดชอบ lists
+    if (u !== DAILY_USER) this.addTeam(r.user.name, TEAM_ON); // in the ผู้รับผิดชอบ lists
     return { user: r.user, temp };
   }
   async adminUpdate(u: string, patch: { name?: string; role?: Role; on?: 0 | 1; em?: string }) {
-    return (await this.adminCall<{ user: TeamUser }>({ action: 'user_save', u, ...patch })).user;
+    const { user } = await this.adminCall<{ user: TeamUser }>({ action: 'user_save', u, ...patch });
+    if (patch.on !== undefined && u !== DAILY_USER) this.addTeam(user.name, acctMark(user)); // (off: in them no longer)
+    return user;
   }
   /** Create (no id) or change a role: name, description, capabilities. `from`: the role it was copied
    *  from (the audit trail says so). Returns the roles as they are now. */
@@ -8848,7 +8893,7 @@ export class GccEngine {
   async adminRename(u: TeamUser, name: string) {
     const r = await this.adminUpdate(u.u, { name });
     if (r.name !== u.name && this.crm.team.includes(u.name)) this.delTeam(u.name);
-    if (!this.crm.team.includes(r.name)) this.addTeam(r.name);
+    if (u.u !== DAILY_USER) this.addTeam(r.name, acctMark(r));
     return r;
   }
   /** A new temporary password (signs the account out everywhere). */
@@ -8866,19 +8911,22 @@ export class GccEngine {
   async adminKick(u: string) {
     return (await this.adminCall<{ user: TeamUser }>({ action: 'user_save', u, kick: true })).user;
   }
-  /** Names used in the team's data (team list, company and deal owners, people's ผู้ดูแล) with how many
+  /** Names used in the team's data (team list, company and deal owners, people's ผู้ดูแล) with how many jobs and
    *  companies each looks after: who needs an account. */
   legacyNames() {
-    const n = new Map<string, number>();
-    const add = (x: unknown, k = 0) => {
-      const s = String(x || '').trim();
-      if (s) n.set(s, (n.get(s) || 0) + k);
+    const n = new Map<string, { name: string; jobs: number; cos: number }>();
+    const add = (x: unknown, k?: 'jobs' | 'cos') => {
+      const name = String(x || '').trim();
+      if (!name) return;
+      const r = n.get(name) || { name, jobs: 0, cos: 0 };
+      if (k) r[k]++;
+      n.set(name, r);
     };
     this.crm.team.forEach((x) => add(x));
-    Object.values(this.crm.owners).forEach((x) => add(x, 1));
-    Object.values(this.sales.deals).forEach((d) => ownersOf(d).forEach((x) => add(x)));
+    Object.values(this.crm.owners).forEach((x) => add(x, 'cos'));
+    Object.values(this.sales.deals).forEach((d) => ownersOf(d).forEach((x) => add(x, 'jobs')));
     Object.values(this.people).forEach((p) => add(p.owner));
-    return [...n].map(([name, cos]) => ({ name, cos })).sort((a, b) => b.cos - a.cos || a.name.localeCompare(b.name, 'th'));
+    return [...n.values()].sort((a, b) => b.jobs + b.cos - a.jobs - a.cos || a.name.localeCompare(b.name, 'th'));
   }
 
   /** Stop sharing. Queued changes stay stored and are sent with the next connect (this sheet or a new link).

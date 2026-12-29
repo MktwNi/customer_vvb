@@ -301,6 +301,22 @@ export function isLocalOnly(k: string, v?: unknown) {
   return false;
 }
 
+/** What a team/<name> record holds: a name alone (all there was before 29 Dec 2569, and any other value), or the name of an
+ *  account that is on, or of one that is switched off. Builds before read each of them as a name on the list. */
+export type TeamMark = 1 | 2 | 3;
+export const TEAM_NAME = 1, TEAM_ON = 2, TEAM_OFF = 3;
+/** What the team's list says of a name on it. */
+export const teamMark = (C: Crm, name: string): TeamMark => (C.acc?.[name] === undefined ? TEAM_NAME : C.acc[name] ? TEAM_ON : TEAM_OFF);
+/** Puts a name on the team's list with that said of it, or (0) takes it off. */
+export function putTeam(C: Crm, name: string, mark: TeamMark | 0) {
+  if (!mark) C.team = C.team.filter((x) => x !== name);
+  else if (!C.team.includes(name)) C.team.push(name);
+  const { [name]: _was, ...acc }: Record<string, 0 | 1> = C.acc || {};
+  if (mark > TEAM_NAME) acc[name] = mark === TEAM_ON ? 1 : 0;
+  if (Object.keys(acc).length) C.acc = acc;
+  else delete C.acc;
+}
+
 export const keyOf = {
   stage: (id: number | string) => `stage/${id}`,
   owner: (id: number | string) => `owner/${id}`,
@@ -404,7 +420,7 @@ export function localRecords(s: SharedState): Map<string, unknown> {
   Object.entries(C.stages || {}).forEach(([id, v]) => v && v !== 'none' && m.set(keyOf.stage(id), v));
   Object.entries(C.owners || {}).forEach(([id, v]) => v && m.set(keyOf.owner(id), v));
   (C.watch || []).forEach((id) => m.set(keyOf.watch(id), 1));
-  (C.team || []).forEach((n) => m.set(keyOf.team(n), 1));
+  (C.team || []).forEach((n) => m.set(keyOf.team(n), teamMark(C, n)));
   (C.tasks || []).forEach((t) => m.set(keyOf.task(t.id), { ...t }));
   Object.entries(C.log || {}).forEach(([cid, a]) => (a || []).forEach((e) => e.id && m.set(keyOf.log(cid, e.id), { ...e })));
   Object.entries(s.contacts || {}).forEach(([id, v]) => m.set(keyOf.contact(id), { ...v }));
@@ -486,13 +502,10 @@ export function applyRow(s: SharedState, row: SyncRow, fx: ApplyEffects) {
       fx.crm = true;
       break;
     }
-    case 'team': {
-      const has = C.team.includes(rest);
-      if (del && has) C.team = C.team.filter((x) => x !== rest);
-      else if (!del && !has) C.team.push(rest);
+    case 'team':
+      putTeam(C, rest, del ? 0 : row.v === TEAM_ON || row.v === TEAM_OFF ? row.v : TEAM_NAME);
       fx.crm = true;
       break;
-    }
     case 'task': {
       const ix = C.tasks.findIndex((t) => t.id === rest);
       if (del) {

@@ -3,7 +3,7 @@ import { useApp, useEngineVersion, useNarrow, type UIState } from '../state';
 import type { TeamDir, TeamUser } from '../lib/engine';
 import { USER_RE, normUser } from '../lib/auth';
 import { TeamSyncError, type Role } from '../lib/teamSync';
-import { hasWrite, roleLine, type RoleDef } from '../lib/caps';
+import { hasWrite, roleLine, sameName, type RoleDef } from '../lib/caps';
 import { reqWords } from '../lib/reqText';
 import { dtTh, fmtN, isoTh, todayISO } from '../lib/format';
 import { Notice } from '../components/ui';
@@ -202,7 +202,7 @@ export function Users() {
   const unlist = (name: string) =>
     setAsk({
       title: 'ลบออกจากรายชื่อ',
-      text: `ลบ ${name} ออกจากรายชื่อทีม? ข้อมูลเดิมที่ใช้ชื่อนี้ยังอยู่ครบ และชื่อนี้ยังมีให้เลือกใน Sales Tracker จนกว่าจะไม่มีงานไหนใช้`,
+      text: `ลบ ${name} ออกจากรายชื่อทีม? ข้อมูลเดิมที่ใช้ชื่อนี้ยังอยู่ครบ`,
       yes: 'ลบออกจากรายชื่อ',
       danger: true,
       run: async () => {
@@ -396,7 +396,7 @@ export function Users() {
               {missing.map((x, i) => (
                 <li key={x.name} className="us-chip">
                   <span className="us-chip-ava" aria-hidden="true">{nameLetter(x.name)}</span>
-                  <span className="us-chip-t">{x.name} | {fmtN(x.cos)} บริษัท</span>
+                  <span className="us-chip-t">{nameWork(x)}</span>
                   <button id={'us-mk-' + i} className="us-btn sm" onClick={() => setAdd({ name: x.name, from: '#us-mk-' + i })} disabled={offline} aria-label={`สร้างบัญชี ${x.name}`}>
                     สร้างบัญชี
                   </button>
@@ -531,6 +531,13 @@ function RoleSelect({ u, roles, guard, under, busy, onPick }: { u: TeamUser; rol
     </span>
   );
 }
+
+/** A name of the team's data that no account has: with the jobs and the companies it looks after. */
+export const nameWork = (x: { name: string; jobs: number; cos: number }) =>
+  [x.name, x.jobs && `${fmtN(x.jobs)} งาน`, x.cos && `${fmtN(x.cos)} บริษัท`].filter(Boolean).join(' | ');
+/** Under ชื่อที่แสดง of a new account: what it is for; `was`: the name it is made for, whose work goes by that name. */
+export const nameHint = (was: string, name: string) =>
+  was && !sameName(was, name) ? `งานเดิมใช้ชื่อ “${was}” ถ้าใช้ชื่ออื่น งานเดิมจะไม่ตามมา` : 'ชื่อที่ใช้ในข้อมูล (ผู้รับผิดชอบ ผู้บันทึก)';
 
 function Status({ u, at }: { u: TeamUser; at: number }) {
   const until = u.locked ? at + u.locked * 1000 : 0;
@@ -735,7 +742,7 @@ function AddUser({ initName, users, roles, v4, onClose, onDone, lost }: { initNa
             <div className="auth-field">
               <label htmlFor={ids + 'n'}>ชื่อที่แสดง</label>
               <input id={ids + 'n'} className="auth-input" value={name} onChange={(ev) => { setName(ev.target.value); setErr(''); }} maxLength={40} placeholder="เช่น มกร" autoFocus={!initName} aria-describedby={ids + 'nh'} />
-              <span id={ids + 'nh'} className="auth-hint">ชื่อที่ใช้ในข้อมูล (ผู้รับผิดชอบ ผู้บันทึก)</span>
+              <span id={ids + 'nh'} className="auth-hint" aria-live="polite">{nameHint(initName, name)}</span>
             </div>
             <div className="auth-field">
               <label htmlFor={ids + 'u'}>ชื่อผู้ใช้</label>

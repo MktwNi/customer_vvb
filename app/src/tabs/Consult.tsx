@@ -537,7 +537,7 @@ function ProjectEditor({ p, rec, today, onClose }: { p: Project; rec: ProjRec; t
   const [budget, setBudget] = useState(rec.budget ? String(rec.budget) : '');
   const [owner, setOwner] = useState(p.owner);
   const [team, setTeam] = useState<Team>(() => ({ ...p.team }));
-  const names = [...new Set([...e.crm.team, e.me(), p.owner, ...teamPeople(p.team)].filter(Boolean))];
+  const names = [...new Set([...e.staff, e.me(), p.owner, ...teamPeople(p.team)].filter(Boolean))];
   const all = p.phases.flatMap((ph) => ph.tasks);
   const shift = daysBetween(rec.start, start);
   const end = addDays(projectView(p, today).to, shift);

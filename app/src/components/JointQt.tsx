@@ -225,7 +225,7 @@ function JointEdit({ from, section, hid, onClose }: { from?: string; section?: s
     }
   };
 
-  const team = [...new Set([...e.crm.team, resp, e.me()].filter(Boolean))];
+  const team = [...new Set([...e.staff, resp, e.me()].filter(Boolean))];
   /** who a new row of a registry company, or of a name typed, is followed up by (engine.addDeal) */
   const newResp = (p: Row['pick']) => (p.gid != null && e.crm.owners[e.company(p.gid)?.id ?? p.gid]) || e.me();
   const head = !g && (
@@ -774,7 +774,7 @@ export function JointPanel({ d, panelRef, close, attach, plan, info, history }: 
               <Th>{jh.qt}</Th>
               {jh.label && (canJ ? <TitleBox value={title} shown={jh.label} onSave={(v) => e.setJointTitle(hid, v)} /> : jh.label)}
               {`${g.members.length} บริษัท`}
-              {ownersBits(d)}
+              {ownersBits(e, d)}
             </Bits>
             {/* no name of its own yet: a link to give it one, after the data */}
             {canJ && !jh.label && <TitleBox value={title} shown="" onSave={(v) => e.setJointTitle(hid, v)} />}

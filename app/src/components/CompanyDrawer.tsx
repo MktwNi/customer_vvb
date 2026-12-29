@@ -22,7 +22,7 @@ import { JobSvc } from './SvcChips';
 import { jointHead, jointLine } from '../lib/joint';
 import { followContact, followIdsOf } from '../lib/follow';
 import { emailKey, lineHref, phoneKey, socialHref } from '../lib/contact';
-import { ownersLine } from '../lib/owners';
+import { noAcctWord, ownersLine, peopleNames } from '../lib/owners';
 import { shown as savedWords } from '../lib/sep';
 import { Th } from './Th';
 
@@ -45,7 +45,6 @@ export function CompanyDrawer() {
   // their own capability (edit.task)
   const ro = !e.can('edit.cust');
   const roT = !e.can('edit.task');
-  const accounts = e.role() != null; // false: no accounts (team code, or this browser only)
   useEngineVersion();
   const c = ui.sel != null ? e.company(ui.sel) : undefined;
   const [det, setDet] = useState<{ id: number; d: Detail } | null>(null);
@@ -394,15 +393,13 @@ export function CompanyDrawer() {
               ) : (
               <div style={{ ...box, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
                 <SelField style={field} text="สถานะในแผนติดต่อ" value={st[0]} onChange={(v) => e.setStage(c.id, v as StageKey)} options={STG.map(([v, label]) => ({ v, label }))} />
-                <SelField style={field} text="ผู้รับผิดชอบ" value={C.owners[c.id] || ''} onChange={(v) => e.setOwner(c.id, v)} options={[{ v: '', label: 'ยังไม่มีผู้รับผิดชอบ' }, ...C.team.map((v) => ({ v, label: v }))]} />
-                {/* with accounts the names come from the accounts an admin creates (the Update page has no team list) */}
-                {!C.team.length && (!accounts || e.can('set.users') ? (
-                  <button onClick={() => go(accounts ? 'users' : 'update', { sel: null, updAt: accounts ? '' : 'team-names' })} className="lnk" style={{ gridColumn: '1/-1', justifySelf: 'start', fontSize: 13 }}>
-                    {accounts ? 'ยังไม่มีรายชื่อทีม สร้างบัญชีให้ทีมได้ที่ ผู้ใช้และสิทธิ์' : 'ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล'}
+                <SelField style={field} text="ผู้รับผิดชอบ" value={C.owners[c.id] || ''} onChange={(v) => e.setOwner(c.id, v)} options={[{ v: '', label: 'ยังไม่มีผู้รับผิดชอบ' }, ...peopleNames([...e.staff, C.owners[c.id] || ''], []).map((v) => ({ v, label: v, sub: noAcctWord(e.noAcct(v)) }))]} />
+                {/* (with accounts there is always someone: me) */}
+                {!e.staff.length && (
+                  <button onClick={() => go('update', { sel: null, updAt: 'team-names' })} className="lnk" style={{ gridColumn: '1/-1', justifySelf: 'start', fontSize: 13 }}>
+                    ยังไม่มีรายชื่อทีม เพิ่มได้ที่แท็บอัปเดตข้อมูล
                   </button>
-                ) : (
-                  <span className="t-meta" style={{ gridColumn: '1/-1', fontSize: 13 }}>ยังไม่มีรายชื่อทีม ผู้ดูแลระบบเพิ่มได้เมื่อสร้างบัญชีให้ทีม</span>
-                ))}
+                )}
               </div>
               )}
               <div style={box}>

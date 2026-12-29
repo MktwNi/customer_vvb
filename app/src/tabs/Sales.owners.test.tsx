@@ -10,6 +10,7 @@ import { Sales } from './Sales';
 import { BizView } from './BizView';
 import { ContactCard, DealPanel } from '../components/DealPanel';
 import { AddCustomer, jobFields } from '../components/AddCustomer';
+import { WhoNote, jobPeople } from '../components/OwnerPick';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
 import { emptySales, newDeal, type Deal } from '../lib/sales';
@@ -128,10 +129,10 @@ describe('the table', () => {
   });
 });
 
+/** The line under the name in the panel's head, up to the link that changes who is on it. */
+const head = (h: string) => /<span class="bits dp-meta">[\s\S]*?(?=<button|<\/div>)/.exec(h)?.[0] || '';
+
 describe('the job\'s own panel', () => {
-  const field = (h: string, label: string) => h.split('<label').find((x) => words('<label' + x).startsWith(label)) || '';
-  /** the line under the name, up to the link that changes them */
-  const head = (h: string) => /<span class="bits dp-meta">[\s\S]*?(?=<button|<\/div>)/.exec(h)?.[0] || '';
   it('says who is which in its head', () => {
     expect(words(head(panel('a')))).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย');
     expect(words(head(panel('b')))).toBe('ผู้รับผิดชอบ มาลี');
@@ -153,7 +154,8 @@ describe('the job\'s own panel', () => {
   });
   it('has a field for each', () => {
     const h = fields('a');
-    expect(attr(field(h, 'ผู้ดูแลหลัก'), 'value')).toBe('สมชาย');
+    expect(words(/<button[^>]*id="dp-main"[\s\S]*?<\/button>/.exec(h)![0])).toBe('สมชาย');
+    expect(h).not.toContain('sl-team'); // (picked, no longer typed)
     const co = /<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(h)![0];
     expect(words(co)).toBe('มาลี, วิชัย');
     expect(words(/<button[^>]*id="dp-co"[\s\S]*?<\/button>/.exec(fields('b'))![0])).toBe('ยังไม่มี');
@@ -162,12 +164,54 @@ describe('the job\'s own panel', () => {
     expect(none).toMatch(/<button[^>]*\bdisabled/);
   });
   it('a ผู้ดูแลรอง whose right is her own work sees them, and may not change them', () => {
-    const off = (h: string) => [field(h, 'ผู้ดูแลหลัก').split('</label>')[0], /<button[^>]*id="dp-co"[^>]*>/.exec(h)![0]].map((x) => /\bdisabled=""/.test(x));
+    const off = (h: string) => ['dp-main', 'dp-co'].map((id) => /\bdisabled=""/.test(new RegExp(`<button[^>]*id="${id}"[^>]*>`).exec(h)![0]));
     expect(off(fields('a', engine(true)))).toEqual([true, true]);
     expect(words(fields('a', engine(true)))).toContain('ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ');
     expect(off(fields('b', engine(true)))).toEqual([false, false]);
     expect(off(fields('a'))).toEqual([false, false]);
     expect(words(fields('a'))).not.toContain('ผู้ดูแลหลักเป็นคนเปลี่ยนรายชื่อ');
+  });
+});
+
+/** Who has an account (owner, 29 Dec 2569: "ตั้งเป็นต้องมีสิทก่อนถึงจะมีชื่อ"): สมชาย and มาลี have one, ก้อง's is switched off. */
+describe('once it is known who has an account', () => {
+  const told = (own = false) => {
+    const e = engine(own);
+    e.crm.team = ['สมชาย', 'มาลี', 'ก้อง', 'คนเก่า'];
+    e.crm.acc = { สมชาย: 1, มาลี: 1, ก้อง: 0 };
+    return e;
+  };
+  it('those people are offered, and whoever is on the job already', () => {
+    const e = told(), S = e.sales.deals;
+    expect(jobPeople(e, S.b)).toEqual(['สมชาย', 'มาลี']);
+    expect(jobPeople(e, S.a)).toEqual(['สมชาย', 'มาลี', 'วิชัย']);
+    expect(jobPeople(e, { resp: '' }, ['มาลี'])).toEqual(['มาลี', 'สมชาย']);
+  });
+  it('the team\'s whole list while nobody has told; where nobody signs in, everyone a job names too', () => {
+    const e = engine(), S = e.sales.deals;
+    e.crm.team = ['สมชาย', 'คนเก่า'];
+    expect(jobPeople(e, S.c)).toEqual(['สมชาย', 'คนเก่า', 'มาลี', 'วิชัย']); // (มาลี: signed in here)
+    e.session = null;
+    expect(jobPeople(e, S.d)).toEqual(['สมชาย', 'คนเก่า', 'มาลี', 'วิชัย', 'สุดา']);
+  });
+  it('the table\'s tooltip and the panel\'s head say who on the job has none', () => {
+    const e = told(), h = sales({}, e);
+    expect(attr(cell(h, 'a'), 'title')).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย | วิชัย ยังไม่มีบัญชี กดเพื่อเปลี่ยน');
+    expect(attr(cell(h, 'c'), 'title')).toBe('ผู้รับผิดชอบ วิชัย | ยังไม่มีบัญชี กดเพื่อเปลี่ยน');
+    expect(attr(cell(h, 'b'), 'title')).toBe('ผู้รับผิดชอบ มาลี กดเพื่อเปลี่ยน');
+    expect(words(cell(h, 'a'))).toBe('สมชาย มาลี +1'); // (the cell itself as before)
+    expect(words(head(panel('a', e)))).toBe('ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี, วิชัย | วิชัย ยังไม่มีบัญชี');
+    expect(words(head(panel('b', e)))).toBe('ผู้รับผิดชอบ มาลี');
+  });
+  it('under the names, whom the list offers: with the way to make an account for whoever may', () => {
+    const note = (e: GccEngine, leave = true) => words(renderToStaticMarkup(<AppProvider engine={e}><WhoNote leave={leave} /></AppProvider>));
+    const e = told();
+    expect(note(e)).toBe('เลือกได้เฉพาะคนที่มีบัญชี เพิ่มบัญชี');
+    expect(note(e, false)).toBe('เลือกได้เฉพาะคนที่มีบัญชี'); // (a form being filled in: the link would lose it)
+    const { 'set.users': _u, ...caps } = e.session!.caps as CapSet;
+    e.session = { ...e.session!, caps };
+    expect(note(e)).toBe('เลือกได้เฉพาะคนที่มีบัญชี ผู้ดูแลระบบเพิ่มให้ได้');
+    expect(note(engine())).toBe('');
   });
 });
 

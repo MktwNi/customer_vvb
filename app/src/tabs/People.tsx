@@ -778,7 +778,7 @@ function PersonEdit({ p, init, onDone }: { p: Person; init: PersonForm; onDone: 
   const [f, setF] = useState<PersonForm>(init);
   const [merge, setMerge] = useState(false);
   const up = <K extends keyof PersonForm>(k: K) => (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value as PersonForm[K] });
-  const team = [...new Set([...e.crm.team, p.owner].filter(Boolean))];
+  const team = [...new Set([...e.staff, p.owner].filter(Boolean))];
   const save = (ev: FormEvent) => {
     ev.preventDefault();
     if (!f.name.trim()) return;
