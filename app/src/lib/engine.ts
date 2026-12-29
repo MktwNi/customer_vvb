@@ -70,9 +70,9 @@ import { clashSvc, companyCount, jobCoKey, maySame, sendState, surelyOther, svcC
 import { CYCLE_YEAR_BLOCK, cycleBlock, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, isCycleJob, recontactErr, recontactOf } from './recontact';
 import { dealResult, jobServices, placeholderName, svcSig } from './sales';
 // a customer's status: Waiting, back to talking, a quotation sent
-import { STATUS_KEY, ST_WORD, markRec, sameStep, type StUndo } from './custStatus';
+import { STATUS_KEY, ST_WORD, sameStep, type StUndo } from './custStatus';
 import { custStatus, payerDeal, statusMark, waitOf } from './sales';
-import { CONTACT_STEP } from './steps';
+import { pickWrites } from './statusPick';
 import { collectNote, wonDocs, type WonDoc } from './wonDocs';
 import { customIdOf, findCompanyByName } from './dealCompany';
 import { cardHides, reusedOnSubmit } from './similarCard';
@@ -4175,14 +4175,10 @@ export class GccEngine {
     if (d && statusMark(this.sales, d)?.st === 'talk' && this.canDeal('edit.deal', d)) this.putStep(id, STATUS_KEY, null);
   }
   /**
-   * A customer's status as a person picks it (lib/custStatus.ts; ได้งาน and ไม่ได้งาน are results: setStep at CLOSE). What
-   * is written is what happened, so that the steps and the status never disagree:
-   * - กำลังพูดคุย: a contact today when nothing was recorded; over a quotation, the mark "back to talking";
-   * - เสนอราคาแล้ว: the QUOTATION step dated today, unless one was sent already;
-   * - Waiting: the mark, with the day to contact again (`day`, '' none yet) and what it waits for (`why`).
-   * Each takes back a YES / NO; a free note at CLOSE stays. One line in the history. Returns what it wrote, for
-   * "เลิกทำ"; null when nothing changed: the same status again, a day that is not one or has passed, a job that is closed
-   * or gone, a joint quotation's company (its status is the payer's), an account that may not edit the job.
+   * A customer's status as a person picks it: what it writes is lib/statusPick.ts pickWrites (ได้งาน and ไม่ได้งาน are
+   * results: setStep at CLOSE). One line in the history. Returns what it wrote, for "เลิกทำ"; null when nothing changed:
+   * the same status again, a day that is not one or has passed, a job that is closed or gone, a joint quotation's
+   * company (its status is the payer's), an account that may not edit the job.
    */
   setCustStatus(id: string, to: 'talk' | 'quoted' | 'wait', o: { day?: string; why?: string } = {}): StUndo | null {
     const S = this.sales, d = S.deals[id], today = todayISO(), day = o.day || '';
@@ -4191,19 +4187,7 @@ export class GccEngine {
       this.deny();
       return null;
     }
-    const from = custStatus(S, d, today), res = dealResult(S, d);
-    if (from === to && to !== 'wait') return null;
-    const next = new Map<string, DealStep | null>();
-    if (res === 'YES' || res === 'NO') next.set(DEAL_STAGE, null);
-    next.set(STATUS_KEY, to === 'wait' ? markRec({ st: 'wait', day, why: o.why || '' }) : null);
-    // what the steps say by themselves once the result and the mark are gone
-    const steps = { ...S.steps };
-    next.forEach((_, k) => delete steps[`${id}/${k}`]);
-    const bare = custStatus({ ...S, steps }, d, today);
-    if (to === 'talk' && bare === 'new') next.set(CONTACT_STEP, { d: today, n: '' });
-    if (to === 'talk' && bare === 'quoted') next.set(STATUS_KEY, markRec({ st: 'talk', day: today, why: '' }));
-    if (to === 'quoted' && bare !== 'quoted') next.set(QUOTE_STAGE, { d: today, n: stepOf(S, id, QUOTE_STAGE).n });
-    const rec = [...next].map(([k, now]) => ({ k, was: this.stepAt(id, k), now })).filter((r) => !sameStep(r.was, r.now));
+    const { from, rec } = pickWrites(S, d, to, today, { day, why: o.why }), res = dealResult(S, d);
     if (!rec.length) return null;
     const u: StUndo = { id, from, to, rec };
     this.batchOps(() => {

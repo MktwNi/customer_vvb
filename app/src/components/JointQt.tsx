@@ -3,7 +3,7 @@ import { useApp, useEngineVersion } from '../state';
 import { norm } from '../lib/core';
 import { dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import {
-  DEAL_STAGE, QUOTE_STAGE, closeReady, dealMoney, dealResult, fmtMoney, jointOf, jointSplit, parseAmount, payState, dealSteps, stepOf,
+  DEAL_STAGE, QUOTE_STAGE, closeReady, dealMoney, dealResult, fmtMoney, jointOf, jointSplit, parseAmount, payState, dealSteps, stepOf, waitOf,
   type Deal, type DealDoc, type JointGroup, type SalesState,
 } from '../lib/sales';
 import { JOINT_PAID, nextStepView, shortName, statusView } from '../lib/salesUi';
@@ -27,6 +27,7 @@ import { Icon } from './icons';
 import { Chevron } from './StageTrack';
 import { QtCard } from './QtCard';
 import { QtCheckLine } from './QtCheckSheet';
+import { StatusWord } from './StatusPick';
 import { checkedLine, waitShort } from '../lib/notify';
 import { useSalesActs } from './SalesToast';
 import { LensMoney } from '../tabs/SalesCash';
@@ -494,12 +495,19 @@ function useHeadCheck(S: SalesState, g: JointGroup) {
   // while it waits: who the team script told (as this browser heard it), else since when
   return doc && cv ? { doc, cv, short: waitShort(e.qtSentFor(doc), doc, e.qtSentCtx()) } : null;
 }
-/** What the band's and the card's status cell says: the quotation's check, else the payer's state. */
-function HeadState({ S, g, compact }: { S: SalesState; g: JointGroup; compact?: boolean }) {
-  const ck = useHeadCheck(S, g);
-  if (ck) return compact ? <QtCheckLine doc={ck.doc} v={ck.cv} bare /> : <span className="jq-st"><QtCheckLine doc={ck.doc} v={ck.cv} bare /><small>{ck.cv.rec ? checkedLine(ck.cv.rec) : ck.cv.stale ? 'แก้หลังตรวจ' : ck.short}</small></span>;
-  const sv = statusView(S, g.head, todayISO());
-  return <span className="jq-st"><Status kind={sv.kind}>{sv.word}</Status>{!compact && sv.sub && <small>{sv.sub}</small>}</span>;
+/** The band's and the card's status: the quotation's, which is its payer's row's (pressed to change it: its companies
+ *  follow it), and one line under it: a Waiting customer's day that has come, else the quotation's check, else what the
+ *  payer's status says more. */
+function HeadState({ S, g, ro, compact }: { S: SalesState; g: JointGroup; ro: boolean; compact?: boolean }) {
+  const ck = useHeadCheck(S, g), h = g.head, today = todayISO(), w = waitOf(S, h, today), sv = statusView(S, h, today);
+  const due = !compact && w?.state === 'due' && <small className="bad">ถึงวันติดต่อแล้ว</small>;
+  const check = ck && <small className="jq-ck" title={ck.cv.rec ? checkedLine(ck.cv.rec) : ck.cv.stale ? 'แก้หลังตรวจ' : ck.short}><QtCheckLine doc={ck.doc} v={ck.cv} bare /></small>;
+  return (
+    <span className="jq-st">
+      <StatusWord d={h} ro={ro} sv={sv} card={compact} />
+      {due || check || (!compact && !w && sv.sub && <small>{sv.sub}</small>)}
+    </span>
+  );
 }
 
 type BandPart = ReturnType<typeof bandPart>;
@@ -578,7 +586,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
             </span>
           ))}
         </td>
-        <td className="k-st"><HeadState S={S} g={g} /></td>
+        <td className="k-st"><HeadState S={S} g={g} ro={ro} /></td>
         <td className="k-act"><JMenu label={'เพิ่มเติม ' + title} items={items} /></td>
       </tr>
       {children}
@@ -588,7 +596,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
 
 /**
  * A joint quotation on a phone (screen 15): one card in its section: the quotation, the Forecast counted
- * once (as the view counts it: `attr`, lib/joint bandPart), its check (else the payer's state, said so), and
+ * once (as the view counts it: `attr`, lib/joint bandPart), its status with the quotation's check under it, and
  * its companies (a tap opens that company's row, where its steps are recorded); "รายละเอียด" opens the joint
  * quotation. The members are not repeated as cards of their own.
  */
@@ -598,7 +606,6 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
   const m = dealMoney(S, h), sent = sentDay(S, g), jh = jointHead(S, g);
   const shares = memberShares(S, g);
   const bp = bandPart(S, b, !!attr);
-  const checked = !!useHeadCheck(S, g);
   const list = b.shown.length ? b.shown : [];
   return (
     <article className="jm" aria-label={jointLine(S, g)} data-jqt={h.id}>
@@ -611,7 +618,7 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
       </div>
       <div className="jm-money">
         {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
-        <div className="sl-mc-m"><span>{checked ? 'ตรวจใบเสนอราคา' : 'สถานะ'}</span><HeadState S={S} g={g} compact /></div>
+        <div className="sl-mc-m"><span>สถานะ</span><HeadState S={S} g={g} ro={!e.canDeal('edit.deal', h)} compact /></div>
       </div>
       <div className="jm-list">
         {list.map((d) => {
