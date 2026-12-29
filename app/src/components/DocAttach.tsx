@@ -252,7 +252,7 @@ export function DocAttach({ deal: d0, entry, file: file0, said = [], onClose }: 
   // none to open (a scan, a copy of a document counted already)
   const canAlt = !scan && plan.links.other && plan.figures.length > 0;
   const notWht = plan.whtShort && (
-    <label className={canAlt ? 'oa-chk' : 'hv-tx'}>
+    <label className="oa-chk">
       <input type="checkbox" checked={!!choice.notWht} onChange={(ev) => pick({ notWht: ev.target.checked })} />
       <span>ยังค้าง {fmtMoney(plan.whtShort.short)} บาท (ไม่ใช่หัก ณ ที่จ่าย)</span>
     </label>
@@ -385,7 +385,7 @@ export function DocAttach({ deal: d0, entry, file: file0, said = [], onClose }: 
             ) : (
               <div className="oa-amt">
                 <span className="oa-amt-l">{plan.amountLabel}</span>
-                <span className="oa-amt-v">{fmtMoney(open)}<small>บาท</small></span>
+                <span className={'oa-amt-v' + (open == null ? ' none' : '')}>{open == null ? 'ยังไม่ใส่ยอด' : <>{fmtMoney(open)}<small>บาท</small></>}</span>
                 {plan.reason && <span className="oa-why"><Nw t={plan.reason} /></span>}
                 {/* (the figures are listed in "ใช้ยอดอื่น" while it is open) */}
                 {plan.figs.length > 0 && !alt && (
