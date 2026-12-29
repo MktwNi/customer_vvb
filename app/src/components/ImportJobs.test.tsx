@@ -7,10 +7,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { AppProvider } from '../state';
 import { GccEngine, type ImportResult } from '../lib/engine';
+import { flow, start, type ImpAct } from '../lib/importFlow';
 import { importLabel, importView, matchRows, previewOf, recordsOf, type ImpPlan } from '../lib/importJobs';
 import { emptySales, type SalesState } from '../lib/sales';
 import { openTrackerFile, readTracker, type Undated } from '../lib/trackerFile';
-import { ImportDone, ImportJobs, ImportPreview } from './ImportJobs';
+import { ImportJobs, ImportSteps } from './ImportJobs';
 
 const TODAY = '2026-10-06', Y = '2569';
 const csv = (rows: string[][], name = 'งานขาย_2569.csv') => new File(['\ufeff' + rows.map((r) => r.map((c) => `"${c}"`).join(',')).join('\r\n')], name);
@@ -18,19 +19,25 @@ const HEAD = ['NO.', 'ลูกค้า', 'FORECAST', 'ACTUAL', 'ผล', 'ง�
 /** The owner's example: 100,000 in two installments. */
 const TWO = ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '100000', '', 'YES', '50000', '31/10/2569', '', '50000', '30/11/2569'];
 
+const DONE: ImportResult = { deals: 221, skipped: 5, gone: 0, linked: 150, ambiguous: 0, inexact: 0, plans: 98, filled: 0, years: ['2569'], batch: 'b1' };
+
 /** The text a person reads, tags off. */
 const text = (h: string) => h.replace(/<[^>]+>/g, ' ').replace(/&quot;/g, '"').replace(/[\s\u00a0]+/g, ' ').trim();
 const nothing = () => {};
+const on = { pick: nothing, form: nothing, columns: nothing, set: nothing, go: nothing, undo: nothing, table: nothing, cash: nothing, close: nothing };
+/** The window after these acts. */
+const steps = (acts: ImpAct[], plan: ImpPlan | null = null, cash = true) =>
+  renderToStaticMarkup(<ImportSteps s={acts.reduce(flow, start(Y))} plan={plan} years={['2568', '2569', '2570']} cash={cash} on={on} />);
 /** The preview of a file, as the window makes it. */
-async function preview(f: File, o: { S?: SalesState; undated?: Undated; fill?: boolean; year?: string; may?: boolean } = {}) {
-  const file = await openTrackerFile(f), year = o.year || file.yearHint || Y, fill = o.fill ?? true, S = o.S || emptySales();
+async function preview(f: File, o: { S?: SalesState; undated?: Undated; fill?: boolean; may?: boolean; busy?: string } = {}) {
+  const file = await openTrackerFile(f), year = file.yearHint || Y, fill = o.fill ?? true, S = o.S || emptySales();
   const read = readTracker(file, year, S.cfg, TODAY, o.undated);
-  const plan: ImpPlan = previewOf(read, (data, x) => importView(S, data, { fill: x, today: TODAY, may: () => o.may ?? true }), fill);
-  const h = renderToStaticMarkup(
-    <ImportPreview file={file} year={year} years={['2568', '2569', '2570']} plan={plan} fill={fill} busy="" onYear={nothing} onWait={nothing} onFill={nothing} onAgain={nothing} onColumns={nothing} onGo={nothing} onClose={nothing} />,
-  );
+  const plan: ImpPlan = previewOf(read, (data, x) => importView(S, data, { fill: x, today: TODAY, may: () => o.may ?? true, mayFill: () => o.may ?? true }), fill);
+  const h = steps([{ do: 'opened', file }, { do: 'set', undated: o.undated, fill }, ...(o.busy ? [{ do: 'busy', say: o.busy } as const] : [])], plan);
   return { h, t: text(h), plan, file };
 }
+/** The controls of a piece of the page that can be pressed or changed. */
+const live = (h: string) => (h.match(/<(?:button|input)[^>]*>/g) || []).filter((x) => !/ disabled/.test(x) && !/type="file"/.test(x));
 /** A team that has the jobs of a file already, as an import left them. */
 async function having(rows: string[][], over: (S: SalesState) => void = () => {}) {
   const S = emptySales();
@@ -57,7 +64,7 @@ describe('picking a file', () => {
   });
   it('says what each kind of file has of the installments: the backup has them already', () => {
     expect(t).toMatch(/สำรองข้อมูล \(JSON\) .*ครบกำหนด.*ไม่ต้องเติม/);
-    expect(t).toMatch(/CSV หรือ Excel .*เฉพาะเงินที่รับแล้ว/);
+    expect(t).toMatch(/CSV หรือ Excel \(\.xlsx\) .*เฉพาะเงินที่รับแล้ว.*ตารางที่ทำเอง/);
     expect(t).toMatch(/แบบฟอร์ม Excel .*งวด/);
   });
   it('shows, folded, what 100,000 in two installments looks like in a file and what comes of it', () => {
@@ -65,6 +72,42 @@ describe('picking a file', () => {
     expect(h).not.toMatch(/<details[^>]* open/);
     expect(t).toContain('งวด 1 ยอดตามแผน งวด 1 ครบกำหนด งวด 2 ยอดตามแผน งวด 2 ครบกำหนด 50,000 31/1/2570 50,000 28/2/2570');
     expect(t).toContain('ค้างรับขึ้น 100,000 และ Cashflow ขึ้น ม.ค. 50,000 กับ ก.พ. 50,000');
+  });
+});
+
+describe('when something goes wrong, or is under way', () => {
+  it('a file that cannot be read: said at the top of the first step, by its name, with nothing to import', () => {
+    const t = text(steps([{ do: 'unread', name: 'รายชื่อ.csv', err: 'ไม่พบคอลัมน์ชื่อลูกค้าในไฟล์นี้' }]));
+    expect(t).toMatch(/^รายชื่อ\.csv \| ไม่พบคอลัมน์ชื่อลูกค้าในไฟล์นี้ เลือกไฟล์/);
+    expect(t).not.toMatch(/นำเข้า \d/);
+  });
+  it('what else fails is said over the step it is at: before importing, after it, after an undo', async () => {
+    const { file, plan } = await preview(csv([HEAD, TWO])), r: ImportResult = { ...DONE, years: ['2569'] };
+    const err = { do: 'failed', err: 'ยกเลิกไม่สำเร็จ ลองอีกครั้ง' } as const;
+    for (const acts of [[{ do: 'opened', file }], [{ do: 'did', r, look: [] }], [{ do: 'undid', r: { deals: 1, filled: 0, kept: 0 } }]] as ImpAct[][])
+      expect(text(steps([...acts, err], plan))).toMatch(/^ยกเลิกไม่สำเร็จ ลองอีกครั้ง /);
+  });
+  it('while it reads or saves, nothing can be pressed or changed: no other file, year or tick', async () => {
+    const S = await having([['NO.', 'ลูกค้า', 'FORECAST', 'ผล'], ['1', TWO[1], '100000', 'YES']]);
+    const f = () => csv([HEAD, TWO, ['2', 'บริษัท ตัวอย่างสอง จำกัด', '8600', '8600', 'YES', '', '', '', '', ''], ['3', 'บริษัท ตัวอย่างสาม จำกัด', '5000', '', 'YES', '5000', '', '1/9/2569', '', '']], 'งานขาย.csv');
+    const idle = await preview(f(), { S }), busy = await preview(f(), { S, busy: 'กำลังนำเข้า…' });
+    expect((idle.h.match(/type="checkbox"/g) || []).length).toBe(2);
+    expect(live(idle.h).length).toBeGreaterThanOrEqual(5);
+    expect([live(busy.h), busy.t.includes('กำลังนำเข้า…')]).toEqual([[], true]);
+    const { h } = await preview(csv([['NO.', 'ลูกค้า', 'FORECAST'], ['1', TWO[1], '100,000']]), { busy: 'กำลังสร้างไฟล์…' });
+    expect([h.includes('ดาวน์โหลดไฟล์นี้พร้อมช่องงวดเงิน'), live(h)]).toEqual([true, []]);
+    for (const acts of [[], [{ do: 'undid', r: { deals: 1, filled: 0, kept: 0 } }], [{ do: 'did', r: DONE, look: [] }]] as ImpAct[][]) {
+      const x = steps([...acts, { do: 'busy', say: 'กำลังอ่านไฟล์…' }]);
+      expect([live(x), text(x).includes('กำลังอ่านไฟล์…')]).toEqual([[], true]);
+    }
+  });
+  it('an undo says what it took back; what it left is a warning, not a success', () => {
+    const all = steps([{ do: 'undid', r: { deals: 3, filled: 0, kept: 0 } }]), some = steps([{ do: 'undid', r: { deals: 0, filled: 2, kept: 1 } }]);
+    expect([text(all), text(some)]).toEqual([
+      expect.stringContaining('ยกเลิกการนำเข้าแล้ว | ลบ 3 งาน'),
+      expect.stringContaining('เอางวดที่เติมออก 2 งาน | อีก 1 งานยังมีงวดที่เติมไว้'),
+    ]);
+    expect([all.includes('t-warn'), some.includes('t-warn')]).toEqual([false, true]);
   });
 });
 
@@ -146,11 +189,36 @@ describe('before anything is saved', () => {
     expect(a.t).toContain('เติมงวดให้งานที่มีอยู่แล้ว 1 งาน');
     expect(a.t).toContain('รวม 2 งวด');
     expect((a.h.match(/type="checkbox"/g) || []).length).toBe(1);
-    expect(importLabel(a.plan, true)).toBe('นำเข้า 1 งาน');
+    // the button says both things it does, and only what it does
+    expect(importLabel(a.plan, true)).toBe('นำเข้า 1 งาน และเติมงวด 1 งาน');
+    expect(importLabel(a.plan, false)).toBe('นำเข้า 1 งาน');
     // unticked it stays there to tick again
     const b = await preview(csv([HEAD, TWO]), { S, fill: false });
     expect(b.t).toContain('เติมงวดให้งานที่มีอยู่แล้ว 1 งาน');
     expect(b.h).not.toMatch(/<input[^>]*type="checkbox"[^>]*checked/);
+  });
+  it('jobs the team deleted are not called jobs that are here, also when there is nothing else in the file', async () => {
+    const two = [HEAD, TWO, ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', 'YES', '30000', '31/12/2569', '', '', '']];
+    const S = await having(two, (s) => {
+      const id = Object.values(s.deals).find((d) => d.client === TWO[1])!.id;
+      delete s.deals[id];
+      s.gone[id] = '2026-10-02T00:00:00Z';
+    });
+    const { t } = await preview(csv(two), { S });
+    expect(t).toMatch(/มีอยู่แล้ว 1 งาน ทีมเคยลบ 1 งาน/);
+    expect(t).toContain('ไม่มีงานใหม่ในไฟล์นี้ งานที่ทีมเคยลบ ระบบไม่นำกลับเข้ามา ถ้ายังต้องใช้ให้เพิ่มเอง');
+    expect(t).not.toContain('ครบแล้ว');
+  });
+  it('a file of several years: split with |, and each row to look at says its year', async () => {
+    const row = (y: string, no: string) => [y, no, 'บริษัท ตัวอย่างสอง จำกัด', '30000', '', 'YES', '15000', 'สิ้นเดือน', '', '15000', ''];
+    const { t } = await preview(csv([['ปี', ...HEAD], row('2568', '15'), row('2569', '15')]));
+    expect(t).toContain('ปี 2568 | 2569');
+    expect(t).toMatch(/ปี 2568 \| NO\. 15 บริษัท ตัวอย่างสอง จำกัด .*ปี 2569 \| NO\. 15 บริษัท ตัวอย่างสอง จำกัด/);
+    expect((await preview(csv([['ปี', ...HEAD], row('2568', '15')]))).t).not.toContain('ปี 2568 | NO.');
+  });
+  it('the file it shows is part of what a screen reader is told when it changes', async () => {
+    const { h } = await preview(csv([HEAD, TWO]));
+    expect(h).toMatch(/role="status"><span class="sr-only">ไฟล์ งานขาย_2569\.csv<\/span>/);
   });
   it('the button says what it does: only installments to fill in; nothing at all', async () => {
     const S = await having([['NO.', 'ลูกค้า', 'FORECAST', 'ผล'], ['1', TWO[1], '100000', 'YES']]);
@@ -193,9 +261,7 @@ describe('before anything is saved', () => {
 });
 
 describe('after it', () => {
-  const r = (over: Partial<ImportResult> = {}): ImportResult => ({ deals: 221, skipped: 5, linked: 150, ambiguous: 0, inexact: 0, plans: 98, filled: 0, years: ['2569'], batch: 'b1', ...over });
-  const done = (over: Partial<ImportResult> = {}, o: { look?: ImpPlan['view']['look']; cash?: boolean } = {}) =>
-    renderToStaticMarkup(<ImportDone r={r(over)} look={o.look || []} cash={o.cash ?? true} onTable={nothing} onCash={nothing} onUndo={nothing} />);
+  const done = (over: Partial<ImportResult> = {}, o: { look?: ImpPlan['view']['look']; cash?: boolean } = {}) => steps([{ do: 'did', r: { ...DONE, ...over }, look: o.look || [] }], null, o.cash ?? true);
   it('says what came in, and leads to the table and to Cashflow', () => {
     const t = text(done());
     expect(t).toContain('เพิ่ม 221 งาน');
@@ -206,6 +272,10 @@ describe('after it', () => {
     expect(t).toContain('ดู Cashflow');
     expect(t).toContain('ยกเลิกการนำเข้านี้');
     expect(text(done({}, { cash: false }))).not.toContain('Cashflow');
+  });
+  it('rows left out: those that are here, and those the team deleted; not those it gave installments', () => {
+    expect(text(done({ skipped: 9, gone: 2, filled: 3 }))).toContain('ข้าม 4 งานที่มีอยู่แล้ว | ข้าม 2 งานที่ทีมเคยลบ | เชื่อมกับบริษัทในทะเบียน 150 งาน');
+    expect(text(done({ deals: 0, skipped: 2, gone: 2, plans: 0, linked: 0 }))).toMatch(/^ไม่มีงานใหม่ในไฟล์นี้ ข้าม 2 งานที่ทีมเคยลบ ดู/);
   });
   it('a table button for each year of the file', () => {
     const t = text(done({ years: ['2568', '2569'] }));

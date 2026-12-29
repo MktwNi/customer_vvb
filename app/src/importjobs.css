@@ -1,6 +1,8 @@
 /* นำเข้างานจากไฟล์ (components/ImportJobs.tsx): the steps of the window, in the look of the update page's previews (.upd-*) */
 .ij{display:flex;flex-direction:column;gap:14px;min-width:0}
 .ij .t-sec,.ij .t-meta{line-height:1.6;text-wrap:pretty}
+/* (a file's name or a cell of it may be one long word) */
+.ij .note,.ij .t-meta,.ij [role=listitem]{overflow-wrap:anywhere}
 .ij .upd-sum>span{color:var(--ink)}
 .ij-how>span{display:block}
 .ij .ij-kinds>.t-sec{color:var(--ink-2)}

@@ -462,6 +462,17 @@ describe('a table made by hand, and the form', () => {
     expect(x.data[0].clients).toHaveLength(1);
     expect(x.data[0].clients[0]).toMatchObject({ no: '1', section: 'Retention', pays: [P(1, 50000, '', '2026-02-10', 50000), P(2, 50000, '2026-10-31')] });
   });
+  it('what its help says of further installments is in the words of its own columns, from the first one it lacks', async () => {
+    const help = async (...pays: string[]) => sheetsWithPays(await openTrackerFile(csv([['ลูกค้า', 'FORECAST', ...pays], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '1', ...pays.map(() => '')]])))[1].rows.map((r) => String(r[0]) + ': ' + String(r[1]));
+    const old = await help('PAY1', 'PAY2'), more = await help('PAY1', 'PAY2', 'PAY3', 'PAY4', 'PAY5'), own = await help('งวด 1 ยอดตามแผน');
+    expect(old.slice(0, 2).map((x) => x.split(':')[0])).toEqual(['PAY1 ยอดตามแผน', 'PAY1 ครบกำหนด']);
+    expect(old[2]).toBe('PAY4 เป็นต้นไป: เพิ่มคอลัมน์เองได้ถึงงวด 12 ตั้งหัวแบบเดียวกัน เช่น "PAY4 ยอดตามแผน" "PAY4 ครบกำหนด"');
+    expect(more[2]).toContain('"PAY6 ยอดตามแผน" "PAY6 ครบกำหนด"');
+    expect(own[2]).toBe('งวด 4 เป็นต้นไป: เพิ่มคอลัมน์เองได้ถึงงวด 12 ตั้งหัวแบบเดียวกัน เช่น "งวด 4 ยอดตามแผน" "งวด 4 ครบกำหนด"');
+    expect(await help(...Array.from({ length: 12 }, (_, i) => `PAY${i + 1}`))).toHaveLength(2);
+    // the names it gives are read
+    expect(['PAY4 ยอดตามแผน', 'PAY6 ครบกำหนด'].map((h) => payColumn(h))).toEqual([{ n: 4, k: 'amt' }, { n: 6, k: 'due' }]);
+  });
   it('a client column called "client" does not make it the tracker\'s Google Sheet', async () => {
     const t = await openTrackerFile(csv([['client', 'ปี', 'มูลค่างาน', 'ผล', 'Actual'], ['บริษัท ตัวอย่างหนึ่ง จำกัด', '2570', '100,000', 'YES', '50,000']]));
     const r = readTracker(t, '2569', emptyCfg(), TODAY);

@@ -641,12 +641,16 @@ function readPays(raw: RawPay[], x: PayCtx): PaysRead {
 export const FORM_NAME = 'แบบฟอร์มนำเข้างานขาย.xlsx';
 const PAY_HEADS = ['ยอดตามแผน', 'ครบกำหนด', 'ยอดที่รับแล้ว', 'วันที่รับ'];
 const FORM_HEAD = ['หมวด', 'ลูกค้า', 'ผู้ติดต่อ', 'เบอร์โทร', 'อีเมล', 'ผู้รับผิดชอบ', 'SOURCE', 'บริการ', 'วันที่ติดต่อ', 'FORECAST', 'ผล', 'วันที่ทราบผล'];
-const PAY_HELP: XCell[][] = [
-  ['งวด 1 ยอดตามแผน', 'ยอดที่ลูกค้าต้องจ่ายในงวดนั้น เช่น 50,000', 'ถ้าแบ่งงวด'],
-  ['งวด 1 ครบกำหนด', 'วันที่ต้องจ่าย เช่น 31/1/2570 ใช้ปี พ.ศ. หรือ ค.ศ. ก็ได้', 'ถ้ารู้วัน'],
-  ['งวด 1 ยอดที่รับแล้ว', 'เงินที่เข้าจริง เว้นว่างถ้ารับเท่ายอดตามแผน', 'ถ้ารับแล้ว'],
-  ['งวด 1 วันที่รับ', 'วันที่เงินเข้า ถ้าเว้นว่างไว้ งวดนั้นจะยังนับเป็นรอรับ', 'ถ้ารับแล้ว'],
-  ['งวด 4 เป็นต้นไป', 'เพิ่มคอลัมน์เองได้ถึงงวด 12 ตั้งหัวแบบเดียวกัน เช่น "งวด 4 ยอดตามแผน" "งวด 4 ครบกำหนด"', ''],
+/** What the columns of an installment take. `p`: what stands before its number in this file's columns ("งวด ", "PAY"),
+ *  `next`: the first one it has no columns of, `got`: it has those of what came in. */
+const payHelp = (p: string, next: number, got: boolean): XCell[][] => [
+  [`${p}1 ยอดตามแผน`, 'ยอดที่ลูกค้าต้องจ่ายในงวดนั้น เช่น 50,000', 'ถ้าแบ่งงวด'],
+  [`${p}1 ครบกำหนด`, 'วันที่ต้องจ่าย เช่น 31/1/2570 ใช้ปี พ.ศ. หรือ ค.ศ. ก็ได้', 'ถ้ารู้วัน'],
+  ...(got ? [
+    [`${p}1 ยอดที่รับแล้ว`, 'เงินที่เข้าจริง เว้นว่างถ้ารับเท่ายอดตามแผน', 'ถ้ารับแล้ว'],
+    [`${p}1 วันที่รับ`, 'วันที่เงินเข้า ถ้าเว้นว่างไว้ งวดนั้นจะยังนับเป็นรอรับ', 'ถ้ารับแล้ว'],
+  ] : []),
+  ...(next <= PLAN_MAX ? [[`${p}${next} เป็นต้นไป`, `เพิ่มคอลัมน์เองได้ถึงงวด ${PLAN_MAX} ตั้งหัวแบบเดียวกัน เช่น "${p}${next} ยอดตามแผน" "${p}${next} ครบกำหนด"`, '']] : []),
 ];
 /** The form: the jobs on the first sheet, one a row, and what each column takes on the second, with an example. */
 export function formSheets(): XSheet[] {
@@ -660,7 +664,7 @@ export function formSheets(): XSheet[] {
         ['บริการ', 'เช่น CFO หลายบริการคั่นด้วยเครื่องหมาย , เช่น CFO, CFP', ''],
         ['FORECAST', 'มูลค่างานทั้งหมด เช่น 100,000', ''],
         ['ผล', 'YES = ได้งาน | NO = ไม่ได้งาน | เว้นว่าง = ยังไม่ทราบผล งวดจะนับเป็นค้างรับเมื่อผลเป็น YES', 'ถ้ามีงวดเงิน'],
-        ...PAY_HELP,
+        ...payHelp('งวด ', 4, true),
         [],
         ['ตัวอย่าง', 'งาน 100,000 แบ่ง 2 งวด: FORECAST 100,000 | ผล YES | งวด 1 ยอดตามแผน 50,000 | งวด 1 ครบกำหนด 31/1/2570 | งวด 2 ยอดตามแผน 50,000 | งวด 2 ครบกำหนด 28/2/2570', ''],
         ['', 'หลังนำเข้า ค้างรับจะขึ้น 100,000 และ Cashflow จะขึ้นเดือน ม.ค. 50,000 กับ ก.พ. 50,000', ''],
@@ -672,10 +676,10 @@ export function formSheets(): XSheet[] {
  *  says what came in ("PAY1"), or at the end: the same rows, ready to fill in and import. */
 export function sheetsWithPays(t: TrackerFile): XSheet[] {
   const has = t.head.map(payColumn), cols: { h: string; i: number | null }[] = [], done = new Set<number>();
-  const last = Math.max(3, ...has.map((p) => p?.n || 0)), old = has.some((p) => p?.k === 'cell');
+  const last = Math.max(3, ...has.map((p) => p?.n || 0)), name = has.some((p) => p?.k === 'cell') ? 'PAY' : 'งวด ';
   const add = (n: number) => {
     done.add(n);
-    (['amt', 'due'] as const).forEach((k, j) => has.some((p) => p?.n === n && p.k === k) || cols.push({ h: `${old ? 'PAY' : 'งวด '}${n} ${PAY_HEADS[j]}`, i: null }));
+    (['amt', 'due'] as const).forEach((k, j) => has.some((p) => p?.n === n && p.k === k) || cols.push({ h: `${name}${n} ${PAY_HEADS[j]}`, i: null }));
   };
   t.head.forEach((h, i) => {
     const p = has[i];
@@ -685,6 +689,6 @@ export function sheetsWithPays(t: TrackerFile): XSheet[] {
   for (let n = 1; n <= last; n++) if (!done.has(n)) add(n);
   return [
     { name: 'งานขาย', head: cols.map((c) => c.h), rows: t.rows.map((r) => cols.map((c) => (c.i == null ? null : r[c.i] ?? ''))), widths: cols.map((c) => (c.i == null ? 18 : Math.min(34, Math.max(10, c.h.length + 2)))) },
-    { name: 'คำอธิบาย', head: ['คอลัมน์', 'ใส่อะไร', 'จำเป็นไหม'], widths: [26, 78, 16], rows: PAY_HELP.map(([h, ...x]) => [old ? String(h).replace('งวด ', 'PAY') : h, ...x]).filter((_, i) => i < 2 || i === 4) },
+    { name: 'คำอธิบาย', head: ['คอลัมน์', 'ใส่อะไร', 'จำเป็นไหม'], widths: [26, 78, 16], rows: payHelp(name, last + 1, false) },
   ];
 }
