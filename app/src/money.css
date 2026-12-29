@@ -2,12 +2,12 @@
    what this page draws in them (components/MoneyCards.tsx); under them the money of the year by quarter, a column a kind of job
    (MoneyKinds.tsx), and beside it what to chase (MoneyFollow.tsx). A kind has one colour on the whole page, lighter on the dark
    card. Laid out by the room each part has. */
-.k-cs{--k:#0E9184;--k2:#A5DED8;--kp:#CDECE8}
-.k-vv{--k:#CF7C1D;--k2:#F4D2A4;--kp:#F9E4C8}
-.k-tr{--k:#1F5BD8;--k2:#A9C1F6;--kp:#D3E0FB}
-.big .k-cs{--k:#17A999}
-.big .k-vv{--k:#E08A30}
-.big .k-tr{--k:#6795F8}
+.mo .k-cs{--k:#0E9184;--k2:#A5DED8;--kp:#CDECE8}
+.mo .k-vv{--k:#CF7C1D;--k2:#F4D2A4;--kp:#F9E4C8}
+.mo .k-tr{--k:#1F5BD8;--k2:#A9C1F6;--kp:#D3E0FB}
+.mo .big .k-cs{--k:#17A999}
+.mo .big .k-vv{--k:#E08A30}
+.mo .big .k-tr{--k:#6795F8}
 .mo-dot{flex:none;display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--k)}
 
 /* one line in its parts */
@@ -86,7 +86,7 @@
 .mo-qn b{display:block;font-size:var(--fs-body);font-weight:500;font-variant-numeric:tabular-nums;color:var(--ink)}
 .mo-q .cf-tip{bottom:auto;top:14px;width:226px}
 .mo-q .cf-tip .t-bad,.mo-q .t-bad b{color:var(--bad)}
-.cf-tip-r.in{margin-top:-4px;padding-left:17px}
+.mo-q .cf-tip-r.in{margin-top:-4px;padding-left:17px}
 
 /* its figures */
 .mo-t{margin-top:12px}
@@ -133,6 +133,8 @@ button.mo-fr{cursor:pointer}
 .mo-fn b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:var(--fs-body);font-weight:500;line-height:1.55;overflow-wrap:anywhere}
 .mo-fn small{display:block;font-size:var(--fs-sec);line-height:1.5;color:var(--muted)}
 .mo-fr.late small{color:var(--bad)}
+/* (a row that opens nothing is the only place to read the name) */
+div.mo-fr .mo-fn b{-webkit-line-clamp:none}
 .mo-fa{font-size:var(--fs-card);font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 
 /* less room: the sums of the kinds a size down (measured in the big card), then Cashflow's cards two by two, and what to chase
@@ -155,7 +157,7 @@ button.mo-fr{cursor:pointer}
   .mo-up{width:7px;height:7px;margin:-3.5px;box-shadow:inset 0 0 0 1.7px var(--brand)}
   .mo-bars{inset:auto var(--x) 18px auto;width:37%;height:46px;justify-content:flex-end;gap:6%}
   .mo-bars>span{flex:0 1 12px}
-  .mo-bars>span>i{width:100%}
+  .mo-bars>span>i,.mo-bars.many>span>i{width:100%}
   .mo-bars.many{gap:2.5%}.mo-bars.many>:is(span,.y){flex:0 1 6px}
   .mo-bars em{display:none}
   .mo-of{gap:12px;padding-top:2px}
@@ -181,7 +183,7 @@ button.mo-fr{cursor:pointer}
   .mo-kr{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start;gap:8px 4px}
   .mo-kr dl{display:contents}
   .mo-kr dl>div{grid-row:2;text-align:right}
-  .mo-kn{grid-area:1/1/2/4;padding:0}
+  .mo-kn{grid-area:1/1/2/5;padding:0 104px 0 0}
   .mo-kr dl>:last-child{grid-area:1/3/2/5}
   .mo-kr dd{font-size:var(--fs-sec)}
   .mo-sv{padding:6px 12px 12px;font-size:var(--fs-sec)}
@@ -200,15 +202,16 @@ button.mo-fr{cursor:pointer}
    browser lays a ground of its own behind a text: the one of the big sum would cover the foot of the words over it) */
 @media (forced-colors:active){
   .mo-of li,.mo-prev,.mo-prev button,.mo-f,.mo-fr{border:1px solid CanvasText}
-  .mo-dot,.mo-line i,.mo-col i,.mo-run,.mo-bars{forced-color-adjust:none}
+  .mo-dot,.mo-line i,.mo-col i,.mo-run,.mo-bars>span>i{forced-color-adjust:none}
   .mo .big .cfk-l{position:relative;z-index:1}
   .mo-q.on{outline:1px solid Highlight;outline-offset:-1px}
 }
-/* on paper the whole list, and nothing to scroll */
+/* on paper the whole list, and nothing to scroll (each as strong as owed.css has it for a list that is long: a printer asks before
+   the list is measured anew) */
 @media print{
   .mo-two{grid-template-columns:minmax(0,1fr)}
   .mo-l{min-height:0}
-  .mo-l .scr-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
-  .mo-l .scr-bar{display:none}
+  .mo .mo-l .scr-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
+  .mo .mo-l .scr-bar{display:none}
   .mo-fr,.mo-kr,.mo-card{break-inside:avoid}
 }
