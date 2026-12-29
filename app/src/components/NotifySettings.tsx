@@ -209,7 +209,7 @@ export function NotifySettings({ onClose }: { onClose: () => void }) {
         <div className="ns-sec">
           <span className="ns-h" id={tid + 's'}>งวดเงินและนัดหมายของใคร</span>
           <Segmented label="งวดเงินและนัดหมายของใคร" value={sc} options={SCOPES} onChange={(v) => (touch(), setSc(v))} />
-          <span className="ns-meta">ใช้กับ{old ? '' : 'อีเมลสรุปและ'}กระดิ่งในเว็บ | งานที่ฉันรับผิดชอบ คือบริษัทที่ช่องผู้รับผิดชอบเป็นชื่อฉัน</span>
+          <span className="ns-meta">ใช้กับ{old ? '' : 'อีเมลสรุปและ'}กระดิ่งในเว็บ | งานที่ฉันรับผิดชอบ คืองานที่ฉันเป็นผู้ดูแลหลักหรือผู้ดูแลรอง และบริษัทที่ฉันเป็นผู้รับผิดชอบ{old || e.coReady ? '' : ' | อีเมลสรุปนับเฉพาะงานที่เป็นผู้ดูแลหลัก จนกว่าผู้ดูแลระบบจะอัปเดตสคริปต์ของทีม'}</span>
         </div>
         {msg && <Notice kind="ok" role="status">{msg}</Notice>}
         {err && <Notice kind="error" role="alert">{err}</Notice>}

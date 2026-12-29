@@ -17,6 +17,9 @@ import { Sales } from '../tabs/Sales';
 import { Consult } from '../tabs/Consult';
 import { CsDash } from '../tabs/ConsultPages';
 import { DealMini } from '../tabs/People';
+import { NotifyAdmin } from '../tabs/users/NotifyAdmin';
+import { Editor } from '../tabs/users/Roles';
+import { NotifySettings } from './NotifySettings';
 import { CashView } from '../tabs/SalesCash';
 import { GccEngine } from '../lib/engine';
 import { memoryStore } from '../lib/storage';
@@ -66,7 +69,7 @@ function tracker(closed = false): SalesState {
 }
 const json = (f: string) => JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'project', 'data', f), 'utf8'));
 const URL = 'https://script.google.com/macros/s/x/exec';
-function show(node: (e: GccEngine) => ReactElement, ui: Partial<UIState> = {}, o: { sales?: SalesState; caps?: CapSet; me?: string; set?: (e: GccEngine) => void } = {}) {
+function show(node: (e: GccEngine) => ReactElement, ui: Partial<UIState> = {}, o: { sales?: SalesState; caps?: CapSet; me?: string; old?: boolean; set?: (e: GccEngine) => void } = {}) {
   const e = new GccEngine();
   e.store = memoryStore();
   e.loading = false;
@@ -75,7 +78,7 @@ function show(node: (e: GccEngine) => ReactElement, ui: Partial<UIState> = {}, o
   e.sales = o.sales || tracker();
   e.teamCfg = { url: URL, key: '', seq: 0, mode: 'accounts', u: 'u1' };
   e.session = { url: URL, u: 'u1', name: o.me ?? 'มาลี', role: 'admin', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'admin', caps: o.caps || (Object.fromEntries((CAP_IDS as CapId[]).map((k) => [k, 'all'])) as CapSet) } as Session;
-  (e as unknown as { caps: object }).caps = { url: URL, co: true };
+  e.caps = { v: 3, mode: 'accounts', url: URL, xq: true, ...(o.old ? {} : { co: true }) } as GccEngine['caps'];
   at.ui = { slYear: YEAR, ...ui };
   o.set?.(e);
   return renderToStaticMarkup(<AppProvider engine={e}>{node(e)}</AppProvider>).replace(/<!-- -->/g, '');
@@ -112,13 +115,13 @@ describe('a job\'s expenses and money', () => {
     expect(card('a', 'ก้อง')).toContain('บันทึกค่าใช้จ่ายได้เฉพาะงานที่คุณเป็นผู้รับผิดชอบ (งานนี้: สมชาย, มาลี, วิชัย)');
     expect(card('a', 'วิชัย')).not.toContain('บันทึกค่าใช้จ่ายได้เฉพาะงาน');
   });
-  it('the split of the revenue says it follows the ผู้ดูแลหลัก', () => {
+  it('the split of the revenue says it follows the ผู้ดูแลหลัก, on every job alike', () => {
     const units = (e: GccEngine) => {
       e.sales.units = { u1: { n: 'ฝ่ายขาย', c: 1, o: 0, rates: [], at: WHEN, by: 'ทดสอบ' } };
       e.sales.unitm = Object.fromEntries(['สมชาย', 'สุดา'].map((n) => [staffKey(n), { unit: 'u1', n, at: WHEN, by: 'ทดสอบ' }]));
     };
     expect(words(show((e) => <ShareCard d={e.sales.deals.j} />, {}, { set: units }))).toContain('100% ตามผู้ดูแลหลัก (สมชาย)');
-    expect(words(show((e) => <ShareCard d={{ ...e.sales.deals.b, id: 'z' }} />, {}, { set: units }))).toContain('100% ตามผู้รับผิดชอบ (สุดา)');
+    expect(words(show((e) => <ShareCard d={{ ...e.sales.deals.b, id: 'z' }} />, {}, { set: units }))).toContain('100% ตามผู้ดูแลหลัก (สุดา)');
   });
   it('Cashflow\'s month: an installment still owed names the main one and how many more', () => {
     const h = words(show((e) => <CashView S={e.sales} today="2026-12-28" year={YEAR} />));
@@ -154,5 +157,29 @@ describe('งานที่ปรึกษา', () => {
   it('a job won that waits to become a project', () => {
     expect(words(show(() => <Consult />))).toMatch(/รอเริ่มโครงการ .*Company J สมชาย \+1 \| 1,000 บาท/);
     expect(words(show(() => <CsDash projects={[]} today="2026-12-28" openP={() => {}} />))).toMatch(/รอเริ่มโครงการ .*Company J สมชาย \+1 \| 1,000 บาท/);
+  });
+});
+
+/** What the team script counts is said as it is: one from before ผู้ดูแลรอง (`old`) knows the ผู้ดูแลหลัก alone. */
+describe('rights and e-mails', () => {
+  const none = () => {};
+  it('"งานของตัวเอง" of a role', () => {
+    const foot = (old?: boolean) => words(show(() => <Editor r={{ id: 'sales', n: 'พนักงานขาย', d: '', c: BUILTIN.sales.c }} cur={BUILTIN.sales.c} locked={false} onChange={none} />, {}, { old }));
+    expect(foot()).toContain('งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลักหรือผู้ดูแลรอง | เปลี่ยนรายชื่อผู้ดูแลได้เฉพาะผู้ดูแลหลัก');
+    expect(foot(true)).toContain('งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลัก | นับผู้ดูแลรองด้วยหลังอัปเดตสคริปต์ของทีม');
+  });
+  it('whom the e-mails of the team go to', () => {
+    const page = (old?: boolean) => words(show(() => <NotifyAdmin dir={null} onEditUser={none} onRoles={none} />, {}, { old }));
+    expect(page()).toContain('ส่งถึงผู้ดูแลหลักและผู้ดูแลรองของงาน และคนที่เลือก “ทั้งทีม”');
+    expect(page()).toContain('นัดในขั้นตอน Sales Tracker ส่งถึงผู้ดูแลหลักและผู้ดูแลรองของงาน |');
+    expect(page(true)).toContain('ส่งถึงผู้ดูแลหลักของงาน และคนที่เลือก “ทั้งทีม”');
+    expect(page(true)).toContain('นัดในขั้นตอน Sales Tracker ส่งถึงผู้ดูแลหลักของงาน |');
+  });
+  it('"งานที่ฉันรับผิดชอบ" of one\'s own', () => {
+    const mine = (old?: boolean) => words(show(() => <NotifySettings onClose={none} />, {}, { old, set: (e) => void Object.defineProperty(e, 'notifyLive', { value: { on: true, since: '' } }) }));
+    const W = 'งานที่ฉันรับผิดชอบ คืองานที่ฉันเป็นผู้ดูแลหลักหรือผู้ดูแลรอง และบริษัทที่ฉันเป็นผู้รับผิดชอบ', OLD = 'อีเมลสรุปนับเฉพาะงานที่เป็นผู้ดูแลหลัก จนกว่าผู้ดูแลระบบจะอัปเดตสคริปต์ของทีม';
+    expect(mine()).toContain(W);
+    expect(mine()).not.toContain(OLD);
+    expect(mine(true)).toContain(W + ' | ' + OLD);
   });
 });

@@ -112,6 +112,8 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
   const nameOf = (u: string) => dir?.users.find((x) => x.u === u)?.name || '';
   const recent = st ? recentQts(st.recent, nameOf) : [];
   const now = !!live?.now || !!st?.now;
+  // whom a job's e-mail goes to: a script from before ผู้ดูแลรอง knows the main one alone
+  const jobTo = `ผู้ดูแลหลัก${e.coReady ? 'และผู้ดูแลรอง' : ''}ของงาน`;
   const mailable = people.filter((p) => can(p.caps, 'qt.check') && can(p.caps, 'notify.mail') && p.em && p.ok && p.nf?.on.qt !== false).length;
 
   return (
@@ -257,7 +259,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               <span>เลยกำหนดแล้ว เตือนซ้ำ</span>
               <Segmented label="เลยกำหนดแล้ว เตือนซ้ำ" value={cfg.late} options={LATE} onChange={(v) => upd({ late: v })} />
             </div>
-            <span className="na-m">ส่งถึงผู้รับผิดชอบงาน และคนที่เลือก “ทั้งทีม” | นับเฉพาะงวดของงานที่ได้งานแล้ว และยังไม่ได้รับเงิน | งวดที่ยังไม่กำหนดวันไม่มีการเตือน</span>
+            <span className="na-m">ส่งถึง{jobTo} และคนที่เลือก “ทั้งทีม” | นับเฉพาะงวดของงานที่ได้งานแล้ว และยังไม่ได้รับเงิน | งวดที่ยังไม่กำหนดวันไม่มีการเตือน</span>
           </section>
           <section className="us-card na-card" aria-labelledby={ids + 'a'}>
             <h3 className="us-h" id={ids + 'a'}>นัดหมาย</h3>
@@ -265,7 +267,7 @@ export function NotifyAdmin({ dir, onEditUser, onRoles }: { dir: TeamDir | null;
               <span>ใส่ในสรุปวันนี้</span>
               <Segmented label="นัดของวันไหน" value={cfg.appt} options={APPT} onChange={(v) => upd({ appt: v })} />
             </div>
-            <span className="na-m">นัดในแผนติดต่อส่งถึงผู้รับผิดชอบบริษัท | นัดในขั้นตอน Sales Tracker ส่งถึงผู้รับผิดชอบงาน | นัดที่เลยมาแล้วและยังไม่ได้ทำ ใส่ในสรุปจนกว่าจะทำ</span>
+            <span className="na-m">นัดในแผนติดต่อส่งถึงผู้รับผิดชอบบริษัท | นัดในขั้นตอน Sales Tracker ส่งถึง{jobTo} | นัดที่เลยมาแล้วและยังไม่ได้ทำ ใส่ในสรุปจนกว่าจะทำ</span>
           </section>
         </div>
         <div className="na-col">

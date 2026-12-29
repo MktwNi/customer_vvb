@@ -17,21 +17,24 @@ import { memoryStore } from '../lib/storage';
 import { CAP_IDS, type CapSet } from '../lib/caps';
 import type { Session } from '../lib/teamSync';
 import { TeamSyncCard } from './TeamSync';
-import { EXP_GUIDE, scriptGuide } from './Systems';
+import { CO_GUIDE, EXP_GUIDE, scriptGuide } from './Systems';
+import { newDeal } from '../lib/sales';
 
 const URL = 'https://script.google.com/macros/s/AKfycbwIS4lg5romIZU58D1fQMhvrhOJxUAaurY20fWiSt1cFwTc4d9leHyuviAO7ciF2xC6pg/exec';
 const all = (ids: string[]) => Object.fromEntries(ids.map((k) => [k, 'all'])) as CapSet;
 // a script from after Master Plan but before งานที่ปรึกษา and คอร์สอบรม (the owner's UAT script, Dec 2569)
 const old = all(CAP_IDS.filter((k) => !['cs.view', 'cs.edit', 'ev.view', 'ev.edit'].includes(k)));
 
-/** `xq`: what the script's hello said about job expenses (true = only for whoever checks quotations); left out = not asked yet. */
-function card(role: 'admin' | 'sales', caps: CapSet, xq?: boolean) {
+/** `xq`: what the script's hello said about job expenses (true = only for whoever checks quotations); left out = not asked yet.
+ *  `co`: a job of the team has a ผู้ดูแลรอง, and whether the script knows them. */
+function card(role: 'admin' | 'sales', caps: CapSet, xq?: boolean, co?: boolean) {
   const e = new GccEngine();
   e.store = memoryStore();
   e.loading = false;
   e.teamCfg = { url: URL, key: '', seq: 0, mode: 'accounts', u: 'u1' };
   e.session = { url: URL, u: 'u1', name: 'ทดสอบ', role, tok: 't', exp: Date.now() + 3600e3, rm: false, rid: role, caps } as Session;
-  if (xq !== undefined) e.caps = { v: 3, mode: 'accounts', url: URL, ...(xq ? { xq } : {}) };
+  if (xq !== undefined) e.caps = { v: 3, mode: 'accounts', url: URL, ...(xq ? { xq } : {}), ...(co ? { co } : {}) };
+  if (co !== undefined) e.sales.deals.d = newDeal({ id: 'd', client: 'Company A', year: '2569', resp: 'สมชาย', co: ['มาลี'] }, 'ทดสอบ');
   return renderToStaticMarkup(
     <AppProvider engine={e}>
       <TeamSyncCard />
@@ -112,5 +115,37 @@ describe('the team card: a script that may still send job expenses to others', (
     const md = readFileSync(join(__dirname, '..', '..', '..', 'team-sync', 'README.md'), 'utf8');
     const ids = [...md.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '').replace(/ /g, '-'));
     expect(ids).toContain(decodeURIComponent(EXP_GUIDE.split('#')[1]));
+  });
+});
+
+/**
+ * ผู้ดูแลรอง (owner, 29 Dec 2569): the script gives them their rights and their e-mails, so one from before them is told to its
+ * admin on the same card, once a job has any.
+ */
+describe('the team card: a script from before ผู้ดูแลรอง', () => {
+  const HEAD = 'ผู้ดูแลรองจึงยังไม่ได้อีเมลสรุปของงาน และบัญชีที่แก้ได้เฉพาะงานของตัวเองยังแก้งานที่เป็นผู้ดูแลรองไม่ได้';
+  it('an admin reads what is missing, the steps and the guide; the card opens', () => {
+    const html = card('admin', all(CAP_IDS), true, false), t = text(html);
+    expect(t).toContain('สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า ' + HEAD);
+    expect(html).toContain(`href="${CO_GUIDE}"`);
+    expect(html).toMatch(/<details id="team-sync"[^>]* open=""/);
+    expect(t).not.toContain('รู้จักทุกระบบแล้ว');
+  });
+  it('with the expenses of a script older still: both once, over one set of steps', () => {
+    const t = text(card('admin', all(CAP_IDS), false, false));
+    expect(t).toContain('ส่งค่าใช้จ่ายของงานไปที่เครื่องของคนที่ไม่มีสิทธิ์');
+    expect(t).toContain(HEAD);
+    expect(t.split('สคริปต์ของชีตนี้ยังเป็นรุ่นเก่า').length - 1).toBe(1);
+    expect(t.split('Manage deployments').length - 1).toBe(1);
+  });
+  it('the script knows them, no job has any, or another account: nothing about it', () => {
+    expect(card('admin', all(CAP_IDS), true, true)).not.toContain('sc-lack');
+    expect(card('admin', all(CAP_IDS), true)).not.toContain('sc-lack');
+    expect(text(card('sales', all(CAP_IDS.filter((k) => k !== 'set.users')), true, false))).not.toContain('ผู้ดูแลรอง');
+  });
+  it('the guide has the section the link goes to', () => {
+    const md = readFileSync(join(__dirname, '..', '..', '..', 'team-sync', 'README.md'), 'utf8');
+    const ids = [...md.matchAll(/^#+ (.+)$/gm)].map((m) => m[1].toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s_-]/gu, '').replace(/ /g, '-'));
+    expect(ids).toContain(decodeURIComponent(CO_GUIDE.split('#')[1]));
   });
 });

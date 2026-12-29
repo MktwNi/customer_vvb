@@ -190,7 +190,7 @@ export function Editor({ r, cur, was, locked, onChange }: { r: RoleDef; cur: Cap
             <CapRow key={c.id} c={c} cur={cur} saved={r.c} locked={locked || c.id === LOCKED_CAP} onToggle={() => onChange(toggleCap(cur, c.id, was))} onScope={(s) => scope(c.id, s)} />
           ))}
           {g.id === 'v' && <p className="rl-foot">หน้าทะเบียนบริษัท (ภาพรวม ค้นหา ติดตาม แผนที่ หมายเหตุ) ทุกบทบาทเห็นเสมอ เพราะเป็นข้อมูลสาธารณะ</p>}
-          {g.id === 'e' && <p className="rl-foot">งานของตัวเอง คือดีลที่ ผู้รับผิดชอบ เป็นชื่อของบัญชีนั้น</p>}
+          {g.id === 'e' && <p className="rl-foot">งานของตัวเอง คืองานที่บัญชีนั้นเป็นผู้ดูแลหลัก{e.coReady ? 'หรือผู้ดูแลรอง | เปลี่ยนรายชื่อผู้ดูแลได้เฉพาะผู้ดูแลหลัก' : ' | นับผู้ดูแลรองด้วยหลังอัปเดตสคริปต์ของทีม'}</p>}
         </section>
       ))}
     </>

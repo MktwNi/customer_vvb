@@ -55,6 +55,8 @@ describe('help search', () => {
     expect(searchHelp('ลบลูกค้า').topics[0].id).toBe('sales-panel');
     expect(ids(searchHelp('VAT').topics)).toEqual(expect.arrayContaining(['sales-attach', 'sales-partial']));
     expect(searchHelp('Esc').topics.length).toBeGreaterThan(0);
+    // who looks after a job (owner, 29 Dec 2569: "ผู้ดูแลหลักกับผู้ดูแลรอง")
+    for (const q of ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง', 'ผู้รับผิดชอบหลายคน']) expect(searchHelp(q).topics[0]?.id).toBe('sales-owner');
     // "ถ้าอยากเลือก 2 จังหวัด ทำยังไง ถ้าอยากเลือกหลายอุตสาหกรรมทำยังไง" (owner, Dec 2569)
     for (const q of ['หลายจังหวัด', '2 จังหวัด', 'หลายอุตสาหกรรม', 'เลือกหลายจังหวัด']) expect(ids(searchHelp(q).topics)[0]).toBe('search');
   });

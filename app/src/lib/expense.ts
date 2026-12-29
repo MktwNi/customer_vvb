@@ -14,7 +14,7 @@
  *   (SalesState.xchk, apart from the income checks so they never read as cancelled income lines), and a
  *   month's expenses closed `mclose/<YYYY-MM>/out` = { by, at, n, amt } (SalesState.mcloseOut).
  * - Capabilities (lib/caps.ts): ดูค่าใช้จ่ายและกำไรของงาน (view.exp; the team script sends none of these rows
- *   to an account without it) and บันทึกค่าใช้จ่ายของงาน (edit.exp; own work = the deal's ผู้รับผิดชอบ). Both come
+ *   to an account without it) and บันทึกค่าใช้จ่ายของงาน (edit.exp; own work = the deal's people: lib/owners.ts). Both come
  *   with ตรวจ/อนุมัติใบเสนอราคา: the admins and whoever checks quotations have them, nobody else.
  *   Accounting that has them checks expenses with ตรวจยืนยันรับเงิน (pay.check), as it checks money received.
  */

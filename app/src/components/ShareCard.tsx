@@ -17,7 +17,7 @@ const pctIn = (s: string) => (s.trim() === '' ? NaN : Number(s.trim().replace(',
 /**
  * สัดส่วนรายได้ (% Contribution) in the deal panel (dash impl-note §4, mockups 05, 05b, 06): how this deal's
  * money is split between units, which the commission on สรุปผู้บริหาร counts. Not saved: 100%
- * to the ผู้รับผิดชอบ's unit (computed). Saved: the units with their %, what each got of the money received
+ * to the ผู้ดูแลหลัก's unit (computed). Saved: the units with their %, what each got of the money received
  * and of the whole job (Forecast). Editing: a unit and a % per row, "เพิ่มหน่วยงาน", "แบ่งเท่ากัน", and
  * บันทึก only once it adds up to 100. Only for accounts that see commission; read-only without
  * แก้สัดส่วน % ของงาน; a joint quotation's header is split by its member companies' shares.
@@ -70,7 +70,7 @@ export function ShareCard({ d }: { d: Deal }) {
       const since = retiredSince(ctx.units[id]);
       return `${ctx.units[id].n} เลิกใช้แล้ว${since ? 'ตั้งแต่ ' + isoTh(since) : ''}`;
     });
-    return <p className="sp-note">{words.join(' | ')} เงินที่รับตั้งแต่วันนั้นในส่วนนี้นับเป็น “ยังไม่ระบุหน่วยงาน” (ไม่มีค่าคอมมิชชั่น){canEdit && live.length ? ' กด “' + (sh.dflt ? 'แบ่งสัดส่วน' : 'แก้ไข') + '” เพื่อแบ่งใหม่' : ''}{canSet && sh.dflt ? <> หรือย้ายผู้รับผิดชอบไปหน่วยงานอื่นที่ <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</p>;
+    return <p className="sp-note">{words.join(' | ')} เงินที่รับตั้งแต่วันนั้นในส่วนนี้นับเป็น “ยังไม่ระบุหน่วยงาน” (ไม่มีค่าคอมมิชชั่น){canEdit && live.length ? ' กด “' + (sh.dflt ? 'แบ่งสัดส่วน' : 'แก้ไข') + '” เพื่อแบ่งใหม่' : ''}{canSet && sh.dflt ? <> หรือย้ายผู้ดูแลหลักไปหน่วยงานอื่นที่ <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</p>;
   };
 
   // ---- editing
@@ -158,7 +158,7 @@ export function ShareCard({ d }: { d: Deal }) {
         <div className="sp-tools">
           {ed.length < live.length && <button type="button" className="lnk" onClick={() => setEd([...ed, { u: live.find((y) => !ed.some((x) => x.u === y.id))?.id || '', p: '' }])}>เพิ่มหน่วยงาน</button>}
           {ed.length > 1 && <button type="button" className="lnk" onClick={() => setEd(ed.map((x, i) => ({ ...x, p: String(equalSplit(ed.length)[i]) })))}>แบ่งเท่ากัน</button>}
-          {sh.rec && <button type="button" className="lnk" onClick={() => window.confirm('ล้างสัดส่วนที่แบ่งไว้? งานนี้จะกลับไปนับให้หน่วยงานของผู้รับผิดชอบ 100%') && (e.setShare(d.id, null), setEd(null))}>กลับไปนับตามผู้รับผิดชอบ</button>}
+          {sh.rec && <button type="button" className="lnk" onClick={() => window.confirm('ล้างสัดส่วนที่แบ่งไว้? งานนี้จะกลับไปนับให้หน่วยงานของผู้ดูแลหลัก 100%') && (e.setShare(d.id, null), setEd(null))}>กลับไปนับตามผู้ดูแลหลัก</button>}
         </div>
         <div className="sp-act">
           <span className={'sp-sum ' + (ok ? 'ok' : 'warn')} role="status">{words}</span>
@@ -172,9 +172,9 @@ export function ShareCard({ d }: { d: Deal }) {
   const startEdit = () => setEd(sh.dflt ? [{ u: sh.own && ctx.units[sh.own] && !ctx.units[sh.own].off ? sh.own : live[0]?.id || '', p: '100' }] : sh.lines.map((l) => ({ u: l.u, p: String(l.p) })));
   const editLink = canEdit && live.length > 0 && <button type="button" className="lnk" onClick={startEdit}>{sh.dflt ? 'แบ่งสัดส่วน' : 'แก้ไข'}</button>;
 
-  // ---- not split: 100% to the ผู้รับผิดชอบ's unit
+  // ---- not split: 100% to the ผู้ดูแลหลัก's unit
   if (sh.dflt) {
-    const who = !d.resp ? 'ผู้รับผิดชอบ' : `${d.co?.length ? 'ผู้ดูแลหลัก' : 'ผู้รับผิดชอบ'} (${d.resp})`;
+    const who = d.resp ? `ผู้ดูแลหลัก (${d.resp})` : 'ผู้ดูแลหลัก';
     return (
       <section className="dp-card sp-card sp-def" aria-labelledby="dp-share">
         {head(
@@ -185,7 +185,7 @@ export function ShareCard({ d }: { d: Deal }) {
             <>นับเป็น “ยังไม่ระบุหน่วยงาน” เพราะ{d.resp ? `${d.resp} ยังไม่อยู่หน่วยงานใด` : 'ยังไม่มอบหมายผู้รับผิดชอบ'} | ยังไม่ได้แบ่ง{canSet && d.resp ? <> | <button type="button" className="lnk" style={{ fontSize: 'inherit' }} onClick={() => setSetup(true)}>ตั้งค่าหน่วยงาน</button></> : null}</>
           ),
         )}
-        {sh.bad && <p className="sp-note t-warn">สัดส่วนที่บันทึกไว้รวมไม่ครบ 100% จึงนับตามผู้รับผิดชอบไปก่อน{canEdit ? ' กด “แบ่งสัดส่วน” เพื่อแก้' : ''}</p>}
+        {sh.bad && <p className="sp-note t-warn">สัดส่วนที่บันทึกไว้รวมไม่ครบ 100% จึงนับตามผู้ดูแลหลักไปก่อน{canEdit ? ' กด “แบ่งสัดส่วน” เพื่อแก้' : ''}</p>}
         {offNote([sh.own])}
         <div className="sp-bar" role="img" aria-label={`${sh.own ? ctx.units[sh.own].n : 'ยังไม่ระบุหน่วยงาน'} 100%`}>
           <i className={unitCls(ctx, sh.own)} style={{ flex: 1 }} />
@@ -232,7 +232,7 @@ export function ShareCard({ d }: { d: Deal }) {
       </div>
       <div className="sl-pc-f">
         <span>{by}</span>
-        <span>{member ? 'รับแล้วนับจากใบเสนอราคาร่วม ตามส่วนแบ่งของบริษัทนี้ | ' : ''}ถ้าไม่แบ่ง งานจะนับให้หน่วยงานของผู้รับผิดชอบ 100%</span>
+        <span>{member ? 'รับแล้วนับจากใบเสนอราคาร่วม ตามส่วนแบ่งของบริษัทนี้ | ' : ''}ถ้าไม่แบ่ง งานจะนับให้หน่วยงานของผู้ดูแลหลัก 100%</span>
       </div>
     </section>
   );

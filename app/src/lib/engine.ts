@@ -1594,8 +1594,16 @@ export class GccEngine {
    *  (lib/owners.ts), on a team script that knows ผู้ดูแลรอง (hello `co`); one from before them has the ผู้ดูแลหลัก
    *  alone, and would refuse what the others write. */
   private ownJob(d: People) {
-    const c = this.caps, me = this.me();
-    return c?.co && c.url === this.teamCfg?.url ? isOwner(d, me) : sameName(d.resp, me);
+    return this.coReady ? isOwner(d, this.me()) : sameName(d.resp, this.me());
+  }
+  /** Does the team script know ผู้ดูแลรอง: do its rights and its e-mails count them (hello `co`)? */
+  get coReady(): boolean {
+    return !!this.caps?.co && this.caps.url === this.teamCfg?.url;
+  }
+  /** For an admin: it does not, and a job has some. */
+  get coScriptOld(): boolean {
+    const c = this.caps;
+    return !!this.session && this.can('set.users') && c?.url === this.teamCfg?.url && c?.v === 3 && !c.co && Object.values(this.sales.deals).some((d) => !!d.co?.length);
   }
   /** May this account change who looks after a job? Whoever may edit it, but not one of its ผู้ดูแลรอง whose right is
    *  limited to their own work: they work on the job and leave that to its ผู้ดูแลหลัก. */
