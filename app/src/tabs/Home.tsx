@@ -10,10 +10,7 @@ import { MONTHS, greetOf, khun, longDate } from '../lib/welcome';
 import type { Task } from '../lib/types';
 import { planDayLink } from '../lib/planCal';
 import { dayItems, tgoDaySet, type KeptJob } from '../lib/homeDay';
-import { waitLink } from '../lib/waitList';
-import { recontactOf } from '../lib/recontact';
-import { waitDays, type Deal } from '../lib/sales';
-import { toCallN } from '../lib/waitList';
+import { rowN, toCallN, waitDeals, waitLink, waitRows } from '../lib/waitList';
 import { dashTodo, dueWords, tasksOf } from '../lib/consult';
 import { beYear } from '../lib/sales';
 import { moneyYear, owedOf } from '../lib/money';
@@ -59,7 +56,7 @@ const phrases = (t: string) => (t.includes(' | ') ? <Bits>{t.split(' | ').map((x
  * Where the systems are on (lib/uat.ts SYSTEMS_ON).
  */
 export function Home() {
-  const { engine: e, go, set } = useApp();
+  const { engine: e, ui, go, set } = useApp();
   useEngineVersion();
   const today = todayISO();
   const me = e.me();
@@ -73,17 +70,12 @@ export function Home() {
   const who = (t: Task) => e.company(t.gid)?.name || t.title;
   const kind = (t: Task) => TT.find((x) => x[0] === t.type)?.[1] || '';
   const [sel, setSel] = useState(today);
-  // customers Waiting for a day and finished jobs to be reminded of: a third dot on that day, for those who see the Sales
-  // Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
-  const job = (d: Deal) => ({ id: d.id, name: (d.gid != null && e.company(d.gid)?.name) || d.client, year: d.year });
+  // customers Waiting for a day and finished jobs to be reminded of, as the tab Waiting has them: a third dot on that day,
+  // for those who see the Sales Tracker (owner, Dec 2569: "อยากให้ขึ้นเตือนด้วย")
   const kept: KeptJob[] = e.can('view.sales')
-    ? [
-        ...Object.values(e.sales.deals).flatMap((d) => {
-          const date = recontactOf(e.sales, d);
-          return date ? [{ ...job(d), date }] : [];
-        }),
-        ...waitDays(e.sales, today).map((w) => ({ ...job(w.d), date: w.day, wait: true, why: w.why })),
-      ]
+    ? waitRows(e.sales, waitDeals(e.sales, today), today)
+        .filter((r) => r.day)
+        .map((r) => ({ id: r.d.id, name: (r.d.gid != null && e.company(r.d.gid)?.name) || r.d.client, year: r.d.year, date: r.day, wait: !r.again, why: r.why, n: rowN(r) }))
     : [];
   const keptDays = new Set(kept.map((x) => x.date));
   const selItems = dayItems(sel, tasks, e.R, who, kind, kept);
@@ -104,7 +96,7 @@ export function Home() {
   const projects = csOn ? e.projects().map((r) => e.projectOf(r)) : [];
   const csLate = dashTodo(projects, today).late.length;
   const csGoing = projects.filter((p) => p.status === 'going').length;
-  const toCall = e.can('view.sales') ? toCallN(e.sales, String(+today.slice(0, 4) + 543), today) : 0;
+  const toCall = e.can('view.sales') ? toCallN(e.sales, ui.slYear, today) : 0;
   // คอร์สอบรม: the team's runs still to come (no made-up runs, owner Dec 8 2569)
   const evRuns = e.can('ev.view') ? e.evRuns().filter((r) => r.status !== 'cancel') : [];
   const evComing = evRuns.filter((r) => (r.end || r.start) >= today).length;

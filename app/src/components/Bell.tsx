@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
 import { useApp, useEngineVersion, useNarrow } from '../state';
 import { fmtN, todayISO } from '../lib/format';
-import { bellEmpty, bellItems, dayTh, type BellRow } from '../lib/notify';
+import { bellEmpty, bellItems, dayTh, moreSays, type BellRow } from '../lib/notify';
 import { planDayLink } from '../lib/planCal';
 import { waitLink } from '../lib/waitList';
 import type { GccEngine } from '../lib/engine';
 import { payBackBell, returnedTo } from '../lib/payCheck';
 import { expBackBell } from '../lib/expenseMoney';
+import { SubBits } from './Bits';
 import { Icon } from './icons';
 import { usePopover } from './usePopover';
 
@@ -92,7 +93,8 @@ export function Bell() {
         }}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={n ? `การแจ้งเตือน ${n} รายการ` : 'การแจ้งเตือน ไม่มีรายการ'}
+        // (rows that only tell something are not counted: customers of the coming week, a quotation already checked)
+        aria-label={'การแจ้งเตือน ' + (n ? `${n} รายการ` : r.groups.length ? 'ไม่มีเรื่องที่ต้องทำตอนนี้ มีรายการให้ดู' : 'ไม่มีรายการ')}
         title="การแจ้งเตือน"
       >
         <Icon name="bell" />
@@ -128,7 +130,7 @@ export function Bell() {
                 ))}
                 {g.more && (
                   <button type="button" className="lnk nf-act nf-more" onClick={() => (btn.current?.focus(), go('sales', { ...waitLink(today, g.more!.day, scope === 'team' ? '' : e.me()), bell: false, deal: null }))}>
-                    อีก {fmtN(g.more.n)} ราย ดูในแท็บ Waiting
+                    <SubBits w={[...moreSays(g.more), 'ดูในแท็บ Waiting']} />
                   </button>
                 )}
               </div>

@@ -135,6 +135,19 @@ describe('what a pick records', () => {
     expect(e.setCustStatus(a, 'wait', { day: 'พรุ่งนี้' })).toBeNull();
     expect(steps(e, a)).toEqual({});
   });
+  it('of one who waits already, what it waits for can change alone: the day it has stays, also one that has passed', () => {
+    const e = solo(), a = job(e);
+    e.sales.steps[`${a}/${STATUS_KEY}`] = { d: '2026-12-01', n: 'WAITING: รองบ' };
+    expect(e.setCustStatus(a, 'wait', { day: '2026-12-01', why: 'รอผู้บริหาร' })).not.toBeNull();
+    expect(steps(e, a)[STATUS_KEY]).toEqual({ d: '2026-12-01', n: 'WAITING: รอผู้บริหาร' });
+    // another day that has passed is still none
+    expect(e.setCustStatus(a, 'wait', { day: '2026-12-02', why: 'รอผู้บริหาร' })).toBeNull();
+  });
+  it('a day typed for Waiting has no say in another status', () => {
+    const e = solo(), a = job(e);
+    expect(e.setCustStatus(a, 'talk', { day: '2026-01-01' })).not.toBeNull();
+    expect(st(e, a)).toBe('talk');
+  });
   it('back from Waiting: what was recorded says the rest', async () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข'), c = job(e, 'ค');
     e.setCustStatus(a, 'talk');
@@ -265,6 +278,17 @@ describe('เลิกทำ', () => {
     expect(e.undoCustStatus(u)).toBe(false);
     expect(waitOf(e.sales, e.sales.deals[a], T)?.day).toBe('2027-03-01');
   });
+  it('nor once a quotation has gone out since: the steps say more than the pick did', async () => {
+    const e = solo(), a = job(e), u = e.setCustStatus(a, 'talk')!;
+    await quote(e, a);
+    expect([e.undoCustStatus(u), st(e, a)]).toEqual([false, 'quoted']);
+    expect(steps(e, a).CONTACT).toEqual({ d: T, n: '' });
+  });
+  it('the history says who they are then: with a contact noted since, they are talked to all the same', () => {
+    const e = solo(), a = job(e), u = e.setCustStatus(a, 'talk')!;
+    e.addAct(a, { type: 'call', note: 'คุยแล้ว' });
+    expect([e.undoCustStatus(u), st(e, a), said(e, a).at(-1)]).toEqual([true, 'talk', 'เลิกทำ | กลับเป็น กำลังคุย']);
+  });
   it("nor when a result or a mark that the pick had not touched was recorded since: it would not go back to what it says", () => {
     const e = solo(), a = job(e, 'ก'), b = job(e, 'ข');
     const u = e.setCustStatus(a, 'wait', { day: '2027-01-04' })!;
@@ -342,6 +366,54 @@ describe('with the team', () => {
     B.setCustStatus(a, 'talk');
     await settle(A, B, L, A, B);
     expect(new Set([L, A, B].map((e) => st(e, a))).size).toBe(1);
+  });
+  it('taken back at once, before the pick has reached the team: the team keeps the customer as they were', async () => {
+    const L = await lead(), A = await member(L, 'aem', 'เอ', 'sales');
+    const a = L.addDeal({ client: 'ทดลอง', year: '2569', section: 'TGO', resp: 'เอ' })!.id;
+    await settle(L, A);
+    A.setCustStatus(a, 'wait', { day: '2027-01-04', why: 'รองบ' });
+    await settle(A, L);
+    // the pick takes the mark away; "เลิกทำ" is pressed while that still waits in the queue
+    for (const slow of [false, true]) {
+      const u = A.setCustStatus(a, 'talk')!;
+      if (slow) await tick();
+      expect(A.undoCustStatus(u)).toBe(true);
+      await settle(A, L, A);
+      expect([A, L].map((e) => waitOf(e.sales, e.sales.deals[a], T)), slow ? 'the pick stored first' : 'in one go').toEqual(Array(2).fill({ day: '2027-01-04', why: 'รองบ', state: 'ahead' }));
+    }
+  });
+  it('a step cleared and written again at once reaches the team as it was written last', async () => {
+    const L = await lead(), A = await member(L, 'aem', 'เอ', 'sales');
+    const a = L.addDeal({ client: 'ทดลอง', year: '2569', section: 'TGO', resp: 'เอ' })!.id;
+    L.setStep(a, 'QUOTATION', { d: '2026-12-01', n: 'ส่งแล้ว' });
+    await settle(L, A);
+    A.setStep(a, 'QUOTATION', { d: '', n: '' });
+    await tick();
+    A.setStep(a, 'QUOTATION', { d: '2026-12-20', n: '' });
+    await settle(A, L, A);
+    expect([A, L].map((e) => stepOf(e.sales, a, 'QUOTATION'))).toEqual(Array(2).fill({ d: '2026-12-20', n: '' }));
+  });
+  it('taken back over what a teammate has picked since, before that is seen here: theirs stands', async () => {
+    const L = await lead(), A = await member(L, 'aem', 'เอ', 'sales');
+    const a = L.addDeal({ client: 'ทดลอง', year: '2569', section: 'TGO', resp: 'เอ' })!.id;
+    await settle(L, A);
+    for (const [mine, theirs] of [['2027-01-04', '2027-03-01'], ['2027-02-04', '2027-04-01']]) {
+      const u = A.setCustStatus(a, 'wait', { day: mine })!;
+      await settle(A, L);
+      L.setCustStatus(a, 'wait', { day: theirs, why: 'รอผู้บริหารคนใหม่' });
+      await settle(L);
+      A.undoCustStatus(u);
+      await settle(A, L, A);
+      expect([A, L].map((e) => waitOf(e.sales, e.sales.deals[a], T))).toEqual(Array(2).fill({ day: theirs, why: 'รอผู้บริหารคนใหม่', state: 'ahead' }));
+    }
+    // a teammate who took the mark away has the last word too
+    const u = A.setCustStatus(a, 'wait', { day: '2027-05-01' })!;
+    await settle(A, L);
+    L.setCustStatus(a, 'talk');
+    await settle(L);
+    A.undoCustStatus(u);
+    await settle(A, L, A);
+    expect([st(A, a), st(L, a)]).toEqual(['talk', 'talk']);
   });
 });
 

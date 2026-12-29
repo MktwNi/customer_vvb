@@ -136,13 +136,55 @@ describe('"ติดต่อแล้ว": the contact and what comes after it,
     expect([e.undoWait(u), e.undoWait(w)]).toEqual([1, 1]);
     expect([again(e, a), again(e, b), acts(e, a), acts(e, b)]).toEqual(['2026-12-20', '2026-12-21', [], []]);
   });
-  it('writes nothing at all where what comes after cannot be written: a day that has passed, somebody else changed it meanwhile', () => {
+  it('writes nothing at all where what comes after cannot be written: a day that is not after today, somebody else changed it meanwhile', () => {
     const e = mk(), a = waiting(e, 'ก', '2026-12-20'), k = kept(e, 'ข', '2026-12-20');
-    expect(e.contacted(a, CALL, { to: 'wait', day: '2026-12-01' })).toBeNull();
-    expect(e.contacted(k, CALL, { again: '2026-12-01' })).toBeNull();
+    // (today is done with this contact: nobody would be reminded on it)
+    for (const day of ['2026-12-01', T]) {
+      expect(e.contacted(a, CALL, { to: 'wait', day }), day).toBeNull();
+      expect(e.contacted(k, CALL, { again: day }), day).toBeNull();
+    }
     e.updateDeal(k, { jobStatus: 'open' });
     expect(e.contacted(k, CALL, { again: '2027-12-01' })).toBeNull();
     expect([acts(e, a), acts(e, k), day(e, a)!.day]).toEqual([[], [], '2026-12-20']);
+  });
+});
+
+describe('"เลิกทำ" of a contact', () => {
+  it('leaves everything where something has been recorded since: a quotation, a result', () => {
+    const e = mk(), a = waiting(e, 'ก', '2026-12-20'), b = waiting(e, 'ข', '2026-12-20');
+    const [u, w] = [a, b].map((id) => e.contacted(id, { type: 'call', note: '' }, { to: 'talk' })!);
+    e.setStep(a, 'QUOTATION', { d: T, n: '' });
+    e.setStep(b, 'CLOSED DEAL', { d: T, n: 'YES' });
+    expect([e.undoWait(u), e.undoWait(w)]).toEqual([0, 0]);
+    expect([st(e, a), acts(e, a).length, st(e, b), acts(e, b).length]).toEqual(['quoted', 1, 'won', 1]);
+  });
+  it('an account that may not delete one keeps it; the customer goes back, and nothing is refused', () => {
+    const e = mk(), a = waiting(e, 'ก', '2026-12-20', 'รองบประมาณ');
+    e.teamCfg = { url: 'https://script.google.com/macros/s/AKfycbyFake/exec', key: '', seq: 0, mode: 'accounts', u: 'mali' };
+    e.session = { url: e.teamCfg.url, u: 'mali', name: 'มาลี', role: 'own', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'own', caps: { 'view.sales': 'all', 'view.money': 'all', 'edit.deal': 'all' } as CapSet } as Session;
+    const u = e.contacted(a, { type: 'call', note: 'คุยแล้ว' }, { to: 'talk' })!;
+    expect(e.undoWait(u)).toBe(1);
+    expect([st(e, a), acts(e, a), e.teamNote || '']).toEqual(['wait', [[T, 'call', 'คุยแล้ว']], '']);
+  });
+});
+
+describe('"เลิกทำ" of a contact alone: what came after it was so already (somebody had just saved the same)', () => {
+  const own = (e: GccEngine) => {
+    e.teamCfg = { url: 'https://script.google.com/macros/s/AKfycbyFake/exec', key: '', seq: 0, mode: 'accounts', u: 'mali' };
+    e.session = { url: e.teamCfg.url, u: 'mali', name: 'มาลี', role: 'own', tok: 't', exp: Date.now() + 3600e3, rm: false, rid: 'own', caps: { 'view.sales': 'all', 'view.money': 'all', 'edit.deal': 'all' } as CapSet } as Session;
+  };
+  it('takes the contact away, and nothing else', () => {
+    const e = mk(), a = waiting(e, 'ก', '2027-01-15', 'รองบประมาณ'), k = kept(e, 'ข', '2027-12-01');
+    const u = e.contacted(a, { type: 'call', note: '' }, { to: 'wait', day: '2027-01-15', why: 'รองบประมาณ' })!, w = e.contacted(k, { type: 'call', note: '' }, { again: '2027-12-01' })!;
+    expect([acts(e, a).length, acts(e, k).length]).toEqual([1, 1]);
+    expect([e.undoWait(u), e.undoWait(w)]).toEqual([1, 1]);
+    expect([acts(e, a), acts(e, k), day(e, a), again(e, k)]).toEqual([[], [], { day: '2027-01-15', why: 'รองบประมาณ', state: 'ahead' }, '2027-12-01']);
+  });
+  it('is not done where the account may not delete one', () => {
+    const e = mk(), a = waiting(e, 'ก', '2027-01-15');
+    own(e);
+    const u = e.contacted(a, { type: 'call', note: '' }, { to: 'wait', day: '2027-01-15' })!;
+    expect([e.undoWait(u), acts(e, a).length, e.teamNote || '']).toEqual([0, 1, '']);
   });
 });
 
@@ -171,5 +213,12 @@ describe('เปิดรอบใหม่ ends the reminder of the job it cont
     const e = mk(), a = kept(e, 'ก', '2026-12-20');
     expect(e.newCycle(a, '2569')).toBeNull();
     expect(again(e, a)).toBe('2026-12-20');
+  });
+  it('the contact it came of is saved with it, or not at all', () => {
+    const e = mk(), a = kept(e, 'ก', '2026-12-20'), met = { type: 'call' as const, note: 'ทำต่อปีหน้า' };
+    expect(e.newCycle(a, '2569', met)).toBeNull();
+    expect(acts(e, a)).toEqual([]);
+    const v = e.getVersion(), n = e.newCycle(a, '2570', met)!;
+    expect([acts(e, a), acts(e, n.id), again(e, a), e.getVersion()]).toEqual([[[T, 'call', 'ทำต่อปีหน้า']], [], '', v + 1]);
   });
 });

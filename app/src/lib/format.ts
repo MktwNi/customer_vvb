@@ -39,9 +39,11 @@ export const addDays = (iso: string, n: number) => {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 };
+/** The same day `n` months on; where that month is shorter, its last day (31 January and a month: 28 February). */
 export const addMonths = (iso: string, n: number) => {
   const [y, m, d] = iso.split('-').map(Number);
-  return new Date(Date.UTC(y, m - 1 + n, d)).toISOString().slice(0, 10);
+  const last = new Date(Date.UTC(y, m + n, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 + n, Math.min(d, last))).toISOString().slice(0, 10);
 };
 export const dow = (iso: string) => new Date(iso + 'T00:00:00Z').getUTCDay();
 /** First Mon–Fri on or after the given date. */

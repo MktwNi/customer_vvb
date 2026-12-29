@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  AGAIN_LABEL, CYCLE_LABEL, CYCLE_YEAR_BLOCK, cycleBlock, cycleDefault, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleYears, isCycleJob, isoDay, keptLine, nextYear, recontactErr, recontactOf, yearLater,
+  AGAIN_LABEL, CYCLE_LABEL, CYCLE_YEAR_BLOCK, cycleBlock, cycleDefault, cycleFields, cycleIdOf, cycleLogIdOf, cycleLogs, cycleYears, isCycleJob, isoDay, keptLine, nextErr, nextYear, recontactErr, recontactOf, yearLater,
 } from './recontact';
 import { emptySales, newDeal, toDeal, type Deal, type SalesState } from './sales';
 
@@ -43,6 +43,10 @@ describe('dates', () => {
     expect(recontactErr('2026-10-21', TODAY)).toBe('เลือกวันนี้หรือวันหลังจากนี้');
     expect(recontactErr(TODAY, TODAY)).toBe('');
     expect(recontactErr('2027-10-22', TODAY)).toBe('');
+  });
+
+  it('after a contact made today: a later day', () => {
+    expect([nextErr('', TODAY), nextErr('2026-10-21', TODAY), nextErr(TODAY, TODAY), nextErr('2026-10-23', TODAY)]).toEqual(['ใส่วันที่ก่อน', 'เลือกวันนี้หรือวันหลังจากนี้', 'วันนี้ติดต่อไปแล้ว เลือกวันหลังจากวันนี้', '']);
   });
 
   it('its words: one name for it wherever it is read', () => {

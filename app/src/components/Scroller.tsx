@@ -1,10 +1,14 @@
 import { useEffect, useRef, type HTMLAttributes } from 'react';
 import { lessMotion } from './motion';
 
+/** A turn of the wheel in pixels: a mouse may be set to count lines or whole pages (`seen`: what the window shows of one). */
+export const wheelBy = ({ deltaMode, deltaY }: Pick<WheelEvent, 'deltaMode' | 'deltaY'>, seen: number) => deltaY * [1, 20, seen][deltaMode];
+
 /** How far the page goes for a turn of the wheel `by` over a box of which `under` px stand under the end of the window, the
  *  page having `left` to go: a low window shows a few of the box's rows, and they would run by there with the rest of it out of
- *  sight. 0: the turn is the box's own (upwards the browser hands it on by itself, at the box's top). */
-export const pageTurn = (by: number, under: number, left: number) => (by > 0 && under > 1 ? Math.min(by, Math.max(0, left)) : 0);
+ *  sight. No further than to the end of the box. 0: the turn is the box's own (upwards the browser hands it on by itself, at
+ *  the box's top). */
+export const pageTurn = (by: number, under: number, left: number) => (by > 0 && under > 1 ? Math.min(by, Math.ceil(under), Math.max(0, left)) : 0);
 
 /** Where a box that scrolls stands: something to scroll to, some of it above, some below; and the bar for it in % of its track.
  *  (In a card still closed it has no height, and a finger can pull it past either end) */
@@ -43,13 +47,14 @@ export function Scroller({ cls, still, pageFirst, children, ...p }: HTMLAttribut
     if (!page) return;
     let to = 0, last = 0;
     const turn = (ev: WheelEvent) => {
-      const by = ev.deltaMode ? ev.deltaY * 20 : ev.deltaY, at = page.scrollTop, left = page.scrollHeight - page.clientHeight - at;
-      if (ev.ctrlKey || !pageTurn(by, el.getBoundingClientRect().bottom - page.getBoundingClientRect().bottom, left)) return;
+      const by = wheelBy(ev, page.clientHeight), at = page.scrollTop, left = page.scrollHeight - page.clientHeight - at;
+      const under = el.getBoundingClientRect().bottom - page.getBoundingClientRect().bottom;
+      if (ev.ctrlKey || !pageTurn(by, under, left)) return;
       ev.preventDefault();
       // (a mouse's wheel turns by whole notches: they add up while the page is still gliding to the one before)
       if (ev.timeStamp - last > 200) to = at;
       last = ev.timeStamp;
-      to = Math.min(Math.max(to, at) + by, at + left);
+      to = at + pageTurn(Math.max(to - at, 0) + by, under, left);
       page.scrollTo({ top: to, behavior: by > 60 && !lessMotion() ? 'smooth' : 'instant' });
     };
     el.addEventListener('wheel', turn, { passive: false });

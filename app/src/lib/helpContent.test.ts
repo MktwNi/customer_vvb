@@ -3,7 +3,7 @@ import { CAP, scopeWord } from './caps';
 import { CUST_STS, ST_APART, ST_DESC, ST_WORD } from './custStatus';
 import { CO_MAX, NO_ACCT } from './owners';
 import { HELP_FAQ, HELP_GROUPS, HELP_TOPICS, QUICK_STARTS, normHelp, searchHelp, topicScore, type HelpTopic } from './helpContent';
-import { RECON_AHEAD } from './notify';
+import { RECON_AHEAD, RECON_ALL, RECON_FEW } from './notify';
 import { AGAIN_LABEL, AGAIN_WORD } from './recontact';
 import { OVERDUE_DAYS, noWaitDay } from './sales';
 import { APART_SHOW } from './statusGroups';
@@ -285,6 +285,36 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
     // whoever has not opened it yet is told that a pick moves the customer there
     expect(ST_DESC.wait).toContain('แท็บ Waiting');
   });
+  it('says where a day is given and where it is changed, on a computer and on a phone, and that what they wait for can be changed alone', () => {
+    // (the day of a row stands before its rows and is no button: tabs/SalesWait.tsx When, Why)
+    const t = words('sales-waiting');
+    expect(t).not.toMatch(/กดวันในแถว/);
+    expect(t).toMatch(/เปลี่ยนวันหรือเรื่องที่รอ: .*คอลัมน์ “รออะไรอยู่”.*มือถือ.*หน้ารายละเอียด/);
+    expect(t).toMatch(/แก้เฉพาะเรื่องที่รอ.*ไม่ต้องเลือกวันใหม่/);
+  });
+  it('says which place it opens on, whom it reminds of that were kept before, and when a save cannot be taken back', () => {
+    const t = words('sales-waiting');
+    expect(of('sales-waiting').steps[0]).toMatch(/ถึงวันแล้ว.*ยังไม่ใส่วัน.*เดือนที่ใกล้ที่สุด/);
+    expect(t).toMatch(/งานเก่าที่ตั้งวันติดต่อใหม่ไว้ตอนปิด/);
+    expect(t).toMatch(/“เลิกทำ”.*ยังไม่มีใครแก้/);
+    // the switch of closing is off by itself where the next job is there already (components/CloseJob.tsx)
+    expect(words('sales-close')).toMatch(/มีงานปีหน้าแล้ว.*สวิตช์.*ปิดไว้/);
+  });
+  it('says what a window that was left open tells of a teammate\'s change, and what its button is then', () => {
+    expect(words('sales-status')).toMatch(/เพิ่งมีคน.*“บันทึกทับ”/);
+  });
+  it('says what each file holds: the table\'s those Waiting and the closed ones too, unless a status is picked; the tab\'s its own', () => {
+    const t = [...of('sales-more').steps, ...of('sales-more').tips].join('\n');
+    expect(t).toMatch(/รวมลูกค้า Waiting และงานที่ปิดแล้ว/);
+    expect(t).toMatch(/เลือกสถานะ.*เฉพาะ/);
+    expect(t).toContain('“ส่งออก CSV | Waiting”');
+    // (the filters under which a joint quotation counts by its companies: lib/statusGroups byCompany)
+    expect(t).toMatch(/กรองตามผู้รับผิดชอบ SOURCE แหล่งที่มา หรือสถานะ แถวผู้จ่าย.*เฉพาะส่วนแบ่ง/);
+  });
+  it('says how a customer\'s name is changed in its job\'s page, and not by a boss', () => {
+    expect(all).not.toMatch(/ได้ที่หัวหน้า/);
+    expect(of('sales-panel').steps.find((x) => x.includes('แก้ชื่อ'))).toMatch(/กดที่ชื่อลูกค้า/);
+  });
   it('counts the tabs as they are, and sends nobody to a group at the table\'s end', () => {
     const tabs = of('sales-overview').steps.find((x) => x.startsWith('ด้านบนมี'))!;
     expect(tabs).toMatch(/^ด้านบนมี 5 แท็บ/);
@@ -299,6 +329,20 @@ describe('the tab Waiting and closing in the help and the news (owner, 29 Dec 25
     expect(all).not.toMatch(/เก็บไว้ติดตาม/);
     expect(news.find((x) => x.title === 'ปิดงานปุ่มเดียว')!.text).toMatch(new RegExp(`${AGAIN_LABEL}.*Waiting`));
     for (const q of ['เก็บไว้ติดตาม', 'เตือนต่องานปีหน้า']) expect(ids(searchHelp(q).topics), q).toContain('sales-close');
+  });
+  it('says where the box Waiting leads in the article on the page too, and that money is not for every account', () => {
+    expect(of('sales-overview').steps.find((x) => x.includes('กล่องสถานะ'))).toMatch(/ในตาราง.*“Waiting”.*แท็บ “Waiting”/);
+    for (const id of ['sales-overview', 'sales-status', 'sales-waiting']) expect(of(id).roles, id).toContain('ยอดเงินเห็นเฉพาะบทบาทที่ดูยอดเงินได้');
+  });
+  it('says how many the bell lists before it sends the rest to the tab, as the bell does', () => {
+    expect(words('bell')).toContain(`มากกว่า ${RECON_ALL} รายการ จะแสดง ${RECON_FEW} รายการแรก`);
+  });
+  it('says that a joint quotation has no switch to be reminded by', () => {
+    // (the window that closes one is of its own: components/JointQt.tsx JointClose)
+    expect(of('sales-close').steps.find((x) => x.includes(`“${AGAIN_LABEL}”`))).toMatch(/ใบเสนอราคาร่วมยังไม่มีสวิตช์นี้/);
+  });
+  it('tells in the news where the box Waiting leads', () => {
+    expect(news.find((x) => x.title === 'กล่องสถานะลูกค้า')!.text).toMatch(/กล่อง Waiting พาไปที่แท็บ Waiting/);
   });
   it('tells of the tab in the news, once, as it is now', () => {
     expect(news.filter((x) => x.title === 'แท็บ Waiting')).toHaveLength(1);

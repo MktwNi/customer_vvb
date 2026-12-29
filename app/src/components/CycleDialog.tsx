@@ -12,7 +12,7 @@ import { DialogActions, Modal } from './Dialog';
  * taken (engine.cycleYearBlock). A viewer, or an account that may not edit the job, sees the button off with the reason.
  */
 export function CycleDialog({ id }: { id: string }) {
-  const { engine: e, set } = useApp();
+  const { engine: e, ui, set } = useApp();
   useEngineVersion();
   const d = e.sales.deals[id];
   const today = todayISO();
@@ -22,7 +22,7 @@ export function CycleDialog({ id }: { id: string }) {
   const free = years.filter((y) => !hasJob(y));
   const [picked, setPicked] = useState('');
   const sel = free.includes(picked) ? picked : cycleDefault(free, next);
-  const close = () => set({ cycleDlg: null });
+  const close = () => set({ cycleDlg: null, cycleMet: null });
   const reason = !d
     ? 'ไม่พบงานนี้'
     : !e.canDeal('edit.deal', d)
@@ -30,14 +30,14 @@ export function CycleDialog({ id }: { id: string }) {
       : cycleBlock(e.sales, d) || (!years.length ? 'ไม่มีปีที่ต่อจากปีของงานนี้' : !free.length ? 'บริษัทนี้มีงานในทุกปีที่เปิดรอบใหม่ได้แล้ว' : '');
   const go = () => {
     if (!d || reason || !sel) return;
-    const n = e.newCycle(d.id, sel);
+    const n = e.newCycle(d.id, sel, ui.cycleMet || undefined);
     if (!n) {
-      set((s) => ({ cycleDlg: null, slToast: { text: e.teamNote || 'เปิดรอบใหม่ไม่ได้', ms: 6000, n: (s.slToast?.n || 0) + 1 } }));
+      set((s) => ({ cycleDlg: null, cycleMet: null, slToast: { text: e.teamNote || 'เปิดรอบใหม่ไม่ได้', ms: 6000, n: (s.slToast?.n || 0) + 1 } }));
       return;
     }
     set((s) => ({
-      cycleDlg: null, deal: n.id, slYear: sel,
-      slToast: { text: `เปิดรอบใหม่ปี ${sel} แล้ว งานเดิมยังอยู่ที่เดิม`, ms: 5000, n: (s.slToast?.n || 0) + 1 },
+      cycleDlg: null, cycleMet: null, deal: n.id, slYear: sel,
+      slToast: { text: `เปิดรอบใหม่ปี ${sel} แล้ว งานเดิมยังอยู่ที่เดิม${s.cycleMet ? ' พร้อมบันทึกการติดต่อวันนี้' : ''}`, ms: 5000, n: (s.slToast?.n || 0) + 1 },
     }));
   };
   // a form, so Enter on the choice confirms (as on the closing dialog); display: contents keeps the dialog's layout

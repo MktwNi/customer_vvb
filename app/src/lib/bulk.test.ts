@@ -231,7 +231,7 @@ describe('sending every followed company: at most TRACKER_MAX a press (review: 9
     expect(followedMenuWords(1478)).toEqual({ label: 'ส่งบริษัทที่ติดตามอยู่ 300 บริษัทแรก', sub: 'จาก 1,478 บริษัทที่ยังไม่อยู่ในตารางปีนี้' });
     expect(followedMoreWord(607)).toBe('ส่งได้ครั้งละไม่เกิน 300 บริษัท อีก 607 บริษัทที่ติดตามส่งได้ในครั้งถัดไป');
     // the table's note after a batch: how many still wait, and where the next batch is; nothing when none
-    expect(followedLeftWord(607, '2569')).toBe(' | อีก 607 บริษัทที่ติดตามยังไม่อยู่ในตารางปี 2569 กด “เพิ่มลูกค้า” เพื่อส่งชุดถัดไป');
+    expect(followedLeftWord(607, '2569')).toBe(' | อีก 607 บริษัทที่ติดตามยังไม่อยู่ในตารางปี 2569 กดปุ่มสามจุดข้าง “เพิ่มงาน” เพื่อส่งชุดถัดไป');
     expect(followedLeftWord(0, '2569')).toBe('');
   });
 });
