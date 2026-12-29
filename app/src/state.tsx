@@ -9,7 +9,7 @@ import { groupKeyOf } from './lib/statusGroups';
 import { todayISO } from './lib/format';
 import { EMPTY_FILTERS, type Filters } from './lib/search';
 import { prefs, PREF } from './lib/storage';
-import { beYear, type SalesFilter } from './lib/sales';
+import { beYear, type ActType, type SalesFilter } from './lib/sales';
 import type { OwedKind } from './lib/owed';
 import { withoutDate } from './lib/salesUi';
 import { SYSTEMS_ON } from './lib/uat';
@@ -136,8 +136,10 @@ export interface UIState {
   /** A joint quotation's dialog (components/JointQt.tsx): make one (`from`: "รวมเป็นใบเสนอราคาร่วม" from that
    *  deal's quotation; `section`: the หมวด it starts in), change its companies, or close it. */
   jqDlg: { k: 'new'; from?: string; section?: string } | { k: 'members'; hid: string } | { k: 'close'; hid: string } | null;
-  /** The new-cycle dialog (components/CycleDialog.tsx) for this closed single job (its id), or null. */
+  /** The new-cycle dialog (components/CycleDialog.tsx) for this closed single job (its id), or null; the contact it came of,
+   *  made just now ("ติดต่อแล้ว" in the tab Waiting), saved with it. */
   cycleDlg: string | null;
+  cycleMet: { type: ActType; note: string; pid?: string } | null;
 }
 
 /** A button of the bottom message: what it does is named, the handler lives with the message's host
@@ -183,7 +185,7 @@ const initial = (): UIState => {
     slLens: 'deal', slCashMode: 'm', slCashPick: null, slCashShow: '', slCashF: {}, slOwedM: '', slOwedTab: '', slOwedJob: '', slCashCsv: false, slChkM: null, slChkF: 'all', slChkSide: 'in', slXchkF: 'all',
     deal: null, dpPlan: '', addCust: null, sendIds: null, sendStay: false, sendMore: 0, sendPid: '', slNote: '',
     person: null, pQ: '', pView: 'all', pPage: 0, addPerson: null, last: {}, acctDlg: '', reqInit: null, usersSec: 'acc', updAt: '', hideRelogin: false,
-    bell: false, qtCheck: null, qtSig: '', jqDlg: null, cycleDlg: null,
+    bell: false, qtCheck: null, qtSig: '', jqDlg: null, cycleDlg: null, cycleMet: null,
   };
 };
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { STATUS_KEY, markRec } from './custStatus';
-import { afterPick, contactSays, moveSays, pickSays, pickWrites, remindSays, savedSays, undoneSays, waitChips } from './statusPick';
-import { custStatus, emptySales, newDeal, type Deal, type SalesState } from './sales';
+import { CUST_STS, STATUS_KEY, markRec, type CustSt } from './custStatus';
+import { afterPick, contactSays, movedSays, moveSays, pickSays, pickWrites, remindSays, savedSays, standingOf, undoneSays, waitAsked, waitChips } from './statusPick';
+import { custStatus, emptySales, newDeal, statusSums, type Deal, type SalesState } from './sales';
 
 const T = '2026-12-29';
 const deal = (id: string, p: Partial<Deal> = {}): Deal => newDeal({ id, client: 'บริษัท ' + id, year: '2569', ...p }, 'me', '2026-12-20T03:00:00.000Z');
@@ -66,12 +66,92 @@ describe('what a pick writes', () => {
   });
 });
 
-it('what a pick does to Forecast รวม', () => {
-  expect(moveSays('quoted', 'wait')).toBe('จะแยกไปอยู่กับ Waiting ไม่นับใน Forecast รวม');
-  expect(moveSays('wait', 'wait')).toBe('อยู่กับ Waiting ไม่นับใน Forecast รวม');
-  expect(moveSays('wait', 'lost')).toBe('จะแยกไปอยู่กับ ไม่ได้งาน ไม่นับใน Forecast รวม');
-  expect(moveSays('lost', 'talk')).toBe('จะกลับมานับใน Forecast รวม');
-  expect(moveSays('talk', 'quoted')).toBe('ยังนับใน Forecast รวม');
+it('says which free note at CLOSE a result takes the place of', () => {
+  const S = state({ 'a/CLOSED DEAL': { d: '2026-12-10', n: ' รอผู้บริหาร\nเซ็น ' } });
+  expect(pickSays(pickWrites(S, S.deals.a, 'won', T).rec)).toBe('จะบันทึกผลการขายเป็น YES วันนี้ แทนข้อความเดิม “รอผู้บริหาร เซ็น”');
+});
+
+describe('what Waiting asks for', () => {
+  const ask = (S: SalesState, day: string, why = '', met = false) => waitAsked(S, S.deals.a, { day, why }, T, met);
+  const waits = (day: string) => state({ ['a/' + STATUS_KEY]: markRec({ st: 'wait', day, why: 'รองบ' }) });
+  const FIRST = 'เลือกก่อนว่าจะติดต่อใหม่เมื่อไร';
+  it('a customer new to it: a day, today or later, whatever is written of what it waits for', () => {
+    expect(ask(state(), '')).toEqual({ day: '', lack: FIRST });
+    expect(ask(state(), '', 'รองบ')).toEqual({ day: '', lack: FIRST });
+    expect(ask(state(), '2026-12-28').lack).toBe('เลือกวันนี้หรือวันหลังจากนี้');
+    expect(ask(state(), T)).toEqual({ day: T, lack: '' });
+  });
+  it('one who waits already: what it waits for can be changed alone, and the day they have stays, past or not', () => {
+    for (const day of ['2027-01-04', '2026-12-01', '']) {
+      expect(ask(waits(day), '', 'รอผู้บริหาร'), day).toEqual({ day, lack: '' });
+      expect(ask(waits(day), '', ' รองบ '), day).toEqual({ day: '', lack: FIRST }); // (nothing changed yet)
+    }
+    // the day they have, picked again
+    expect(ask(waits('2026-12-01'), '2026-12-01', 'รอผู้บริหาร')).toEqual({ day: '2026-12-01', lack: '' });
+    expect(ask(waits('2026-12-01'), '2026-12-02').lack).toBe('เลือกวันนี้หรือวันหลังจากนี้');
+  });
+  it('contacted just now: a later day, as today is done', () => {
+    expect(ask(waits('2026-12-20'), T, 'รองบ', true).lack).toBe('วันนี้ติดต่อไปแล้ว เลือกวันหลังจากวันนี้');
+    expect(ask(waits('2026-12-20'), '', 'รอผู้บริหาร', true).lack).toBe(FIRST);
+    expect(ask(waits(T), T, '', true).lack).toBe('วันนี้ติดต่อไปแล้ว เลือกวันหลังจากวันนี้');
+    expect(ask(waits('2026-12-20'), '2026-12-30', '', true)).toEqual({ day: '2026-12-30', lack: '' });
+  });
+});
+
+describe('a customer somebody changes while a question about them is open', () => {
+  const plain = (x: string) => x.replace(/\u00a0/g, ' ');
+  const says = (was: SalesState, now: SalesState) => plain(movedSays(standingOf(was, 'a', T), standingOf(now, 'a', T), T));
+  const talk = { 'a/CONTACT': { d: '2026-12-01', n: '' } }, on = (day: string, why = '') => state({ ...talk, ['a/' + STATUS_KEY]: markRec({ st: 'wait', day, why }) });
+  const won = state({ ...talk, 'a/CLOSED DEAL': { d: T, n: 'YES' } });
+  const closed = (recontact?: string): SalesState => ({ ...won, deals: { a: deal('a', { jobStatus: 'closed', recontact }) } });
+  it('nothing is said while they stand as they did, whatever else was noted', () => {
+    expect(says(on('2027-01-04', 'รองบ'), on('2027-01-04', 'รองบ'))).toBe('');
+    expect(says(state(talk), state({ 'a/CONTACT': { d: '2026-12-02', n: 'คุยแล้ว' }, 'a/CLOSED DEAL': { d: '', n: 'รอผู้บริหาร' } }))).toBe('');
+  });
+  it('who they are now', () => {
+    expect(says(on('2026-12-20'), won)).toBe('เพิ่งมีคนเปลี่ยนเป็น ได้งาน');
+    expect(says(state(talk), on('2027-01-04', 'รองบ'))).toBe('เพิ่งมีคนเปลี่ยนเป็น Waiting | ติดต่อใหม่ 4 ม.ค. | รองบ');
+    expect(says(on('2026-12-20', 'รองบ'), on('2027-01-04', 'รองบ'))).toBe('เพิ่งมีคนแก้วันติดต่อใหม่เป็น 4 ม.ค.');
+    expect(says(on('2027-01-04'), on('2027-01-04', 'รองบ'))).toBe('เพิ่งมีคนแก้เรื่องที่รอเป็น “รองบ”');
+    expect(says(on('2026-12-20'), on('2027-01-04', 'รองบ'))).toBe('เพิ่งมีคนแก้วันติดต่อใหม่เป็น 4 ม.ค. | รองบ');
+    expect(says(on('2027-01-04', 'รองบ'), on('', ''))).toBe('เพิ่งมีคนเอาวันติดต่อใหม่ออก');
+  });
+  it('a job that is closed, opened again or gone cannot be answered for any more', () => {
+    expect(says(on('2026-12-20'), closed())).toBe('เพิ่งมีคนปิดงานนี้ จึงบันทึกไม่ได้');
+    expect(says(closed('2027-01-04'), won)).toBe('เพิ่งมีคนเปิดงานนี้อีกครั้ง จึงบันทึกไม่ได้');
+    expect(says(on('2026-12-20'), { ...state(), deals: {} })).toBe('เพิ่งมีคนลบงานนี้ จึงบันทึกไม่ได้');
+    expect([on(''), won, closed(), { ...state(), deals: {} }].map((S) => standingOf(S, 'a', T).st)).toEqual(['wait', 'won', 'closed', 'gone']);
+  });
+  it('the day a finished job is kept until', () => {
+    expect(says(closed('2026-12-20'), closed('2027-06-01'))).toBe('เพิ่งมีคนแก้วันเตือนต่องานเป็น 1 มิ.ย.');
+    expect(says(closed('2026-12-20'), closed())).toBe('เพิ่งมีคนเอาวันเตือนต่องานออก');
+  });
+});
+
+describe('what a pick does to Forecast รวม', () => {
+  it('of a job', () => {
+    const says = (from: CustSt, to: CustSt) => moveSays(state(), deal('a'), from, to);
+    expect(says('quoted', 'wait')).toBe('จะแยกไปอยู่กับ Waiting ไม่นับใน Forecast รวม');
+    expect(says('wait', 'wait')).toBe('อยู่กับ Waiting ไม่นับใน Forecast รวม');
+    expect(says('wait', 'lost')).toBe('จะแยกไปอยู่กับ ไม่ได้งาน ไม่นับใน Forecast รวม');
+    expect(says('lost', 'talk')).toBe('จะกลับมานับใน Forecast รวม');
+    expect(says('talk', 'quoted')).toBe('ยังนับใน Forecast รวม');
+  });
+  it('of a joint quotation: the whole amount goes with the pick while a company is in it; once all have withdrawn it stays with ไม่ได้งาน, as the sums have it', () => {
+    const quotation = (...own: string[]): SalesState => ({
+      ...state(Object.fromEntries(own.map((n, i) => [`m${i}/CLOSED DEAL`, { d: '2026-12-05', n }]))),
+      deals: Object.fromEntries([deal('a', { forecast: 9000 }), ...own.map((_, i) => deal('m' + i))].map((d) => [d.id, d])),
+      jqt: { a: { title: 'ใบเสนอราคาร่วม', at: '1', by: 'me' } },
+      jqm: Object.fromEntries(own.map((_, i) => [`a/m${i}`, { share: null, pct: null, at: '' + i, by: 'me' }])),
+    });
+    const go = (S: SalesState, to: CustSt) => {
+      const { from, rec } = pickWrites(S, S.deals.a, to, T, { day: '2027-01-04', why: '' }), x = afterPick(S, 'a', rec), at = statusSums(x, Object.values(x.deals), T);
+      return { says: moveSays(S, S.deals.a, from, to), at: CUST_STS.filter((k) => at[k].fc).map((k) => `${k} ${at[k].fc}`).join() };
+    };
+    expect(go(quotation('NO', ''), 'wait')).toEqual({ says: 'จะแยกไปอยู่กับ Waiting ไม่นับใน Forecast รวม', at: 'wait 9000' });
+    expect(go(quotation('NO', ''), 'talk')).toEqual({ says: 'ยังนับใน Forecast รวม', at: 'talk 9000' });
+    for (const to of ['talk', 'quoted', 'won', 'wait'] as const) expect(go(quotation('NO', 'NO'), to)).toEqual({ says: 'ยังอยู่กับ ไม่ได้งาน เพราะทุกบริษัทถอนตัวแล้ว', at: 'lost 9000' });
+  });
 });
 
 it('the days offered fall on working days, each once', () => {
@@ -79,6 +159,9 @@ it('the days offered fall on working days, each once', () => {
   // a Saturday goes to the Monday; one month from 4 December is ต้นปีหน้า's own day
   expect(waitChips('2026-11-14')[0]).toEqual({ label: 'อีก 1 เดือน', day: '2026-12-14' });
   expect(waitChips('2026-12-04').map((x) => x.label)).toEqual(['อีก 1 เดือน', 'อีก 3 เดือน']);
+  // a month on from the 31st is within the next month, not days into the one after
+  expect(waitChips('2027-01-31')[0]).toEqual({ label: 'อีก 1 เดือน', day: '2027-03-01' }); // (28 February is a Sunday)
+  expect(waitChips('2027-08-31')[0]).toEqual({ label: 'อีก 1 เดือน', day: '2027-09-30' });
 });
 
 describe('what is said once a pick is saved', () => {
@@ -115,5 +198,10 @@ describe('what is said in the tab Waiting', () => {
     expect(undoneSays(u(10, 2), 12, '')).toBe('เลิกทำแล้ว | ทุกรายกลับเป็นแบบเดิม');
     expect(undoneSays(u(10, 2), 9, '')).toBe('เลิกทำแล้ว 9 ราย | อีก 3 รายมีการแก้หลังจากนั้น จึงไม่ได้ย้อนกลับ');
     expect(undoneSays(u(1), 0, 'ก')).toBe('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ');
+    // (an account that may not delete a contact keeps the one it has just noted)
+    expect(undoneSays(u(1), 1, 'ก', true)).toBe('เลิกทำแล้ว | ก กลับเป็นแบบเดิม | บันทึกการติดต่อยังอยู่ เพราะบัญชีนี้ลบบันทึกไม่ได้');
+    // (nothing but the contact was saved: there is nothing else to take back)
+    expect(undoneSays(u(0), 0, 'ก', true)).toBe('เลิกทำไม่ได้ เพราะบัญชีนี้ลบบันทึกการติดต่อไม่ได้');
+    expect(undoneSays(u(1), 0, 'ก', true)).toBe('มีการแก้หลังจากนั้นแล้ว จึงไม่ได้ย้อนกลับ');
   });
 });

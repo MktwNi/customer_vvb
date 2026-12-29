@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
 import { emptySales, newDeal, normSalesFilter, type Deal, type SalesFilter, type SalesState } from './sales';
 import { trackerFields } from './salesUi';
-import { custN, dayGroups, dueN, holdSlot, jobsOf, kindOf, nextSlot, noteOf, ofKind, openKey, placeOf, rowsN, slotOf, toCallN, waitDeals, waitFilter, waitLink, waitN, waitRows, waitSign, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
+import { custN, dayGroups, dueN, holdSlot, jobsOf, kindOf, leftBy, nextSlot, noteOf, ofKind, openKey, placeOf, rowsN, slotOf, toCallN, waitDeals, waitFilter, waitLink, waitN, waitRows, waitSign, waitSlots, whenOf, whatFor, type WaitRow } from './waitList';
 
 const T = '2026-12-29';
 interface Job { p?: Partial<Deal>; day?: string; why?: string; steps?: Record<string, [string, string?]>; kept?: string }
@@ -122,6 +122,17 @@ describe('who is to be contacted now', () => {
     expect(dueN(s, waitDeals(s, T), T)).toBe(6);
     expect(rowsN(waitSlots(rowsOf(s), T).due.rows)).toBe(6);
   });
+  it('a joint quotation counts by its row, whomever a search finds of it: by its payer alone it is there whole', () => {
+    const due = (q: string) => dueN(s, waitFilter(s, { q }, T), T);
+    expect([due('บริษัท h'), due('บริษัท m'), due('บริษัท none')]).toEqual([2, 1, 0]);
+    // (a company closed by itself is no longer one to contact; one whose companies all withdrew is still its payer)
+    const shut = state({ h: { day: T }, m: {}, n: { p: { jobStatus: 'closed' } }, p: { day: T }, x: { steps: { 'CLOSED DEAL': ['2026-12-20', 'NO'] } } }, { h: ['m', 'n'], p: ['x'] });
+    const only = (id: string) => [shut.deals[id]];
+    expect([waitRows(shut, only('h'), T)[0].deals.map((d) => d.id), dueN(shut, only('h'), T), custN(shut, only('h'), T)]).toEqual([['m'], 1, 1]);
+    expect([waitRows(shut, only('p'), T)[0].deals, dueN(shut, only('p'), T), custN(shut, only('p'), T)]).toEqual([[], 1, 1]);
+    expect(toCallN(shut, '2569', T)).toBe(2);
+    expect(waitSign(shut, normSalesFilter({ year: '2569', quick: 'overdue' }), T)).toEqual({ n: 2, due: true });
+  });
   it('in the menu: the year of the table, and the tab Waiting, which is of every year', () => {
     expect(toCallN(s, '2569', T)).toBe(7);
     expect(toCallN(s, '2568', T)).toBe(7);
@@ -130,6 +141,17 @@ describe('who is to be contacted now', () => {
 });
 
 describe('opened from another page', () => {
+  it('for one customer: the filters that are on stay where they leave that one in it, as the table under them does', () => {
+    const s = state({ a: { day: T, p: { resp: 'มาลี' } }, h: { day: T, p: { resp: 'สมชาย' } }, m: { p: { resp: 'มาลี' } }, n: {}, k: { kept: T, p: { resp: 'มาลี' } } }, { h: ['m', 'n'] });
+    const by = (v: string) => (id: string) => leftBy(s, id, { resp: { v: [v] } }, T);
+    expect(['a', 'h', 'm', 'n', 'k', 'gone'].map(by('มาลี'))).toEqual([true, true, true, false, true, false]);
+    expect(['a', 'h', 'm', 'k'].map(by('สมชาย'))).toEqual([false, true, true, false]);
+    // (what is about work under way is not read in the tab: it leaves everyone there, and stays for the table)
+    expect(leftBy(s, 'a', { quick: 'overdue', st: 'talk', date: { basis: 'contact', preset: 'custom', from: '2026-01-01', to: '2026-01-02' } }, T)).toBe(true);
+    expect(leftBy(s, 'a', { q: 'บริษัท a' }, T)).toBe(true);
+    expect(leftBy(s, 'a', { q: 'อื่น' }, T, () => 'อื่น')).toBe(true);
+    expect(leftBy(s, 'a', { q: 'อื่น' }, T)).toBe(false);
+  });
   it('at the place of a day: due, its month, or after the months; without a day, as the tab opens by itself', () => {
     expect(['2026-11-30', T, '2027-01-05', '2027-12-31', '2028-01-01', ''].map((d) => placeOf(d, T))).toEqual(['due', 'due', '2027-01', '2027-12', 'later', '']);
   });

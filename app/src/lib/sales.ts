@@ -235,8 +235,8 @@ export interface SalesState {
 export const emptyCfg = (): SalesCfg => ({ sections: DEFAULT_SECTIONS.slice(), sources: DEFAULT_SOURCES.slice(), services: DEFAULT_SERVICES.slice(), stages: DEFAULT_STAGES.slice() });
 export const emptySales = (): SalesState => ({ cfg: emptyCfg(), deals: {}, steps: {}, docs: {}, pays: {}, acts: {}, log: {}, gone: {}, undone: {} });
 
-/** Current Buddhist-era year as text. */
-export const beYear = (iso = new Date().toISOString()) => String(+iso.slice(0, 4) + 543);
+/** The Buddhist-era year of a day, as text; by itself this year's, where the browser is (in UTC the new year is hours away yet). */
+export const beYear = (day = todayISO()) => String(+day.slice(0, 4) + 543);
 /** The year a job is added in: the year picked in the Sales Tracker, else this year (never the current year
  *  while another is picked: a job added while looking at 2568 is a 2568 job). */
 export const jobYearOf = (picked: string, now = beYear()) => (/^\d{4}$/.test(picked) ? picked : now);
@@ -246,7 +246,7 @@ export const yearChangeWords = (year: string) => `เปลี่ยนปีข
 export function newDeal(p: Partial<Deal> & { id: string; client: string }, by: string, at = new Date().toISOString()): Deal {
   // (several names in one text, as an import or a typed field may give them: the main one and the others)
   return tidyPeople({
-    year: beYear(at), section: '', gid: null, contactName: '', phone: '', email: '', resp: '', referral: '', contactDate: '',
+    year: beYear(localDay(at)), section: '', gid: null, contactName: '', phone: '', email: '', resp: '', referral: '', contactDate: '',
     jobStatus: 'open', closedDate: '', forecast: null, actual: null, source: [], service: [], order: Date.parse(at) || 0,
     at, by, ...p,
   });
@@ -754,17 +754,6 @@ export function waitOf(s: SalesState, d: Deal, today: string): WaitView | null {
 /** Does this job stand in the table ตารางติดตาม? Once closed it is in the tab ปิดงาน, and while its customer is Waiting in the
  *  tab Waiting (lib/waitList.ts). */
 export const inTable = (s: SalesState, d: Deal, today: string) => d.jobStatus === 'open' && custStatus(s, d, today) !== 'wait';
-
-/** The open jobs Waiting for a day that is ahead, or has come with nobody having contacted them since (`due`): of every
- *  year (the day is often in the next one), a joint quotation once, by its payer's row; the earliest day first. */
-export function waitDays(s: SalesState, today: string): { d: Deal; day: string; why: string; due: boolean }[] {
-  const all = Object.values(s.deals).filter((d) => d.jobStatus === 'open');
-  return withActIndex(s, () => all.flatMap((d) => {
-    const w = jointRole(s, d) !== 'member' ? waitOf(s, d, today) : null;
-    return w && (w.state === 'ahead' || w.state === 'due') ? [{ d, day: w.day, why: w.why, due: w.state === 'due' }] : [];
-  }))
-    .sort((a, b) => a.day.localeCompare(b.day) || a.d.client.localeCompare(b.d.client, 'th') || a.d.id.localeCompare(b.d.id));
-}
 
 /** Why a customer is to be contacted now: nobody has for more than OVERDUE_DAYS (`late`: `n` days since the last
  *  contact), or a Waiting customer's day has come (`day`: `n` days past it, 0 = today). */

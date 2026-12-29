@@ -514,7 +514,7 @@ export function closePrompt(s: SalesState, d: Deal, name: string, via: 'result' 
 /** What the closing dialog says first (components/CloseJob.tsx): how the job stands, and where closing takes it. */
 export function closeSays(s: SalesState, d: Deal, today: string, name: string) {
   const r = dealResult(s, d), left = r === 'YES' ? payState(s, d, today).left.map((p) => stepCode(s, d, p, today)) : [];
-  const how = r === 'NO' ? 'ไม่ได้งาน' : r !== 'YES' ? 'ยังไม่มีผลการขาย' : left.length ? `ยังรับชำระไม่ครบ (${left.join(', ')})` : dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ได้งานและรับชำระครบแล้ว';
+  const how = r === 'NO' ? 'ไม่ได้งาน' : r !== 'YES' ? 'ยังไม่มีผลการขาย' : left.length ? `ยังรับชำระไม่ครบ (${left.join(' | ')})` : dupCounted(s, d).length ? 'ยังมียอดนับซ้ำ' : 'ได้งานและรับชำระครบแล้ว';
   return `งาน “${name}” ${how} ปิดแล้วงานจะย้ายไปแท็บปิดงาน ${['YES', 'NO'].includes(r) ? '' : 'ยอดไม่นับใน Forecast รวม '}เปิดกลับได้`;
 }
 

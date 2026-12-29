@@ -51,7 +51,11 @@ export function WaitView({ all, today }: { all: Deal[]; today: string }) {
   const at = [f, kind, today].join(' ');
   const [held, setHeld] = useState<HeldSlot | null>(null), now = holdSlot(held, at, ui.slWait, w);
   if (!held || held.at !== now.at || held.want !== now.want || held.key !== now.key) setHeld(now);
-  const open = slotOf(w, now.key), go = (key: string) => set({ slWait: key });
+  // (said to `held` too: the place pressed before, emptied by a filter and filled again since, is no other press to the state)
+  const open = slotOf(w, now.key), go = (key: string) => {
+    setHeld({ at, want: key, key });
+    set({ slWait: key });
+  };
   // opened for one customer (a message's "ดูแท็บ Waiting"): the list begins where they stand, until another one is asked for
   const asked = JSON.stringify([ui.slF, kind, ui.slWait]), [seek, setSeek] = useState({ id: ui.slWaitAt, asked });
   if (ui.slWaitAt && (ui.slWaitAt !== seek.id || asked !== seek.asked)) setSeek({ id: ui.slWaitAt, asked });
@@ -207,7 +211,7 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
   }, [ver, at, attr, today]); // eslint-disable-line react-hooks/exhaustive-deps
   // (one left too long since somebody contacted them is late, also on the day it becomes so)
   const isLate = (r: WaitRow) => r.day < today || r.idle > 0;
-  const late = done ? at.rows.filter(isLate) : [], n = (l: WaitRow[]) => fmtN(custN(S, l.flatMap((r) => r.deals), today));
+  const late = done ? at.rows.filter(isLate) : [], n = (l: WaitRow[]) => fmtN(rowsN(l));
   const next = nextSlot(w, at.key) || null;
   const beside = done ? (
     <Bits className="wt-by">
@@ -218,12 +222,12 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
   // ---- several at once: another place of the wave, or other filters, begin again with nobody chosen
   const [picks, setPicks] = useState<ReadonlySet<string>>(new Set());
   const may = useMemo(() => (many ? at.rows.filter((r) => e.canDeal('edit.deal', r.d)) : []), [many, at, ver]); // eslint-disable-line react-hooks/exhaustive-deps
-  const chosen = may.filter((r) => picks.has(r.d.id));
+  const chosen = may.filter((r) => picks.has(r.d.id)), every = chosen.length === may.length;
   const flip = (id: string) => setPicks((was) => new Set(was.has(id) ? [...was].filter((x) => x !== id) : [...was, id]));
   const saveMany = (day: string) => {
     const u = e.setWaitDay(chosen.map((r) => r.d.id), day), did = new Set([...(u?.st || []), ...(u?.kept || [])].map((x) => x.id));
     if (u) acts.say(`ใส่วันติดต่อใหม่ ${waitDay(day, today)} ให้ ${fmtN(rowsN(chosen.filter((r) => did.has(r.d.id))))} รายแล้ว`, { ms: 9000, acts: [{ label: 'เลิกทำ', act: 'waitUndo', wait: u }] });
-    else acts.say('ทุกรายที่เลือกมีวันติดต่อใหม่เป็นวันนี้อยู่แล้ว');
+    else acts.say(`ทุกรายที่เลือกมีวันติดต่อใหม่เป็น ${waitDay(day, today)} อยู่แล้ว`);
     endMany();
   };
   // ---- one row's popover: it goes when its row is scrolled out of the box
@@ -244,7 +248,7 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
   return (
     <section className="card wt-card" aria-label={`${at.title} ${fmtN(at.n)} ราย`}>
       {many && at.n > 0 ? (
-        <ManyBar n={rowsN(chosen)} every={chosen.length === may.length} onAll={() => setPicks(new Set(may.map((r) => r.d.id)))} onNone={() => setPicks(new Set())} onSave={saveMany} onEnd={endMany} today={today} />
+        <ManyBar n={rowsN(chosen)} every={every} onAll={may.length ? () => setPicks(new Set(every ? [] : may.map((r) => r.d.id))) : undefined} onSave={saveMany} onEnd={endMany} today={today} />
       ) : (
         <header>
           <h3 className="sl-sec-name">{at.title}</h3> <span className="sl-s-n">{fmtN(at.n)} ราย</span>
@@ -259,8 +263,9 @@ export function People({ at, w, go, today, phone, many, endMany, seek = '' }: { 
 }
 
 /** Over the list while customers are being chosen: how many are, all of this place or none, and the one day for them. A day
- *  pressed is only chosen: "บันทึก" gives it. */
-export function ManyBar({ n, every, onAll, onNone, onSave, onEnd, today }: { n: number; /** all of the place are chosen */ every: boolean; onAll: () => void; onNone: () => void; onSave: (day: string) => void; onEnd: () => void; today: string }) {
+ *  pressed is only chosen: "บันทึก" gives it. `every`: all of the place are chosen, and `onAll` lets them go; there is no
+ *  `onAll` where nobody can be. */
+export function ManyBar({ n, every, onAll, onSave, onEnd, today }: { n: number; every: boolean; onAll?: () => void; onSave: (day: string) => void; onEnd: () => void; today: string }) {
   const [day, setDay] = useState(''), err = day ? recontactErr(day, today) : '', first = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (document.activeElement === document.body) first.current?.focus({ preventScroll: true });
@@ -268,10 +273,7 @@ export function ManyBar({ n, every, onAll, onNone, onSave, onEnd, today }: { n: 
   return (
     <form className="wt-many" aria-label="ใส่วันติดต่อใหม่ให้หลายราย" onSubmit={(ev) => (ev.preventDefault(), n && day && !err && onSave(day))}>
       <b role="status">{n ? `เลือกแล้ว ${fmtN(n)} ราย` : 'กดแถวเพื่อเลือกลูกค้า'}</b>
-      <Bits>
-        {!every && <button type="button" className="lnk" ref={first} onClick={onAll}>เลือกทั้งหมด</button>}
-        {n > 0 && <button type="button" className="lnk" onClick={onNone}>ไม่เลือกเลย</button>}
-      </Bits>
+      {onAll && <button type="button" className="lnk" ref={first} onClick={onAll}>{every ? 'ไม่เลือกเลย' : 'เลือกทั้งหมด'}</button>}
       <span className="wt-when"><WhenChips label="ติดต่อใหม่" day={day} onDay={setDay} today={today} date="วันที่จะติดต่อใหม่" /></span>
       {err && <small role="alert" className="t-warn">{err}</small>}
       <span className="wt-do">
@@ -308,6 +310,10 @@ function useSaid({ rows, today, attr }: NamesProps, from: number, to: number): S
   const { engine: e } = useApp();
   return useMemo(() => withActIndex(e.sales, () => rows.slice(from, to).map((r) => saidOf(e, e.sales, r, today, attr))), [rows, from, to, today, attr]); // eslint-disable-line react-hooks/exhaustive-deps
 }
+
+/** Beside a payer's name: the companies of its joint quotation, and of how many where the filters leave some of them, as
+ *  what is set for the row is for them all. (All of them may have withdrawn, and the payer still waits.) */
+const jointWord = ({ deals, all }: WaitRow) => (deals.length ? `ร่วม ${deals.length < all ? `${fmtN(deals.length)} จาก ` : ''}${fmtN(all)} บริษัท` : 'ใบเสนอราคาร่วม');
 
 /** The height of a row: two lines, as long as names, contacts and notes come (waiting.css). */
 const ROW = 60;
@@ -386,7 +392,7 @@ function Row({ x, n, top, money, done, tick, onAsk }: { x: Said; n: number; top:
         <span role="cell" className="wt-nm">
           {tick && <TickBox checkbox on={on} label={`เลือก ${name}`} disabled={!can} onClick={flip} />}
           {tick ? <span className="wt-n" title={d.client}>{full}</span> : <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}>{full}</button>}
-          {r.g && <small title={`ใบเสนอราคาร่วม ${fmtN(r.deals.length)} บริษัท: ${r.deals.map((m) => shortName(m.client)).join(', ')}`}>ร่วม {fmtN(r.deals.length)} บริษัท</small>}
+          {r.g && <small title={r.deals.length ? `ใบเสนอราคา${jointWord(r)}: ${r.deals.map((m) => shortName(m.client)).join(', ')}` : undefined}>{jointWord(r)}</small>}
         </span>
         <span role="cell" className={'s wt-sv' + (x.svc ? '' : ' nil')} title={x.svc || undefined}>{x.svc || '—'}</span>
         <span role="cell" className="s wt-wy"><Why x={x} may={may} onAsk={onAsk} /></span>
@@ -408,9 +414,10 @@ const SEEN = 160;
 function Why({ x, may, onAsk }: AskProps & { may: boolean }) {
   const { r, what, note, name } = x, cls = r.again ? (r.won ? 'won' : '') : what ? '' : 'nil', text = what || note || '—';
   // (a note may be a page long, and two lines of it are seen: the whole of it is in the tip and in its job)
-  const said = <b><Th>{text.length > SEEN ? text.slice(0, SEEN) + '…' : text}</Th></b>;
+  const seen = text.length > SEEN ? text.slice(0, SEEN) + '…' : text, said = <b><Th>{seen}</Th></b>;
   if (!may) return <span className={'wt-w' + (cls && ' ' + cls)} title={x.tip || undefined}>{said}</span>;
-  const says = r.again ? `${text} ของ ${name} เปิดรอบใหม่หรือเปลี่ยนวันเตือน` : `${what || 'ยังไม่ได้ใส่ว่ารออะไรอยู่'} ของ ${name} เปลี่ยนวันติดต่อหรือเรื่องที่รอ`;
+  const waits = what || (note ? 'โน้ตล่าสุด ' + seen : 'ยังไม่ได้ใส่ว่ารออะไรอยู่');
+  const says = r.again ? `${text} ของ ${name} เปิดรอบใหม่หรือเปลี่ยนวันเตือน` : `${waits} ของ ${name} เปลี่ยนวันติดต่อหรือเรื่องที่รอ`;
   return <button type="button" className={'wt-w' + (cls && ' ' + cls)} data-wt="why" aria-haspopup="dialog" aria-label={says} title={x.tip || 'กดเพื่อใส่ว่ารออะไรอยู่'} onClick={(ev) => onAsk('day', r.d, ev.currentTarget)}>{said}</button>;
 }
 const DayBtn = ({ x, onAsk }: AskProps) => <button type="button" className="lnk wt-add" data-wt="day" aria-haspopup="dialog" aria-label={`${x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}ติดต่อ ${x.name}`} onClick={(ev) => onAsk('day', x.r.d, ev.currentTarget)}>{x.r.used ? 'ใส่วันใหม่' : 'ใส่วัน'}</button>;
@@ -445,7 +452,7 @@ function Card({ x, done, onAsk }: AskProps & { done: boolean }) {
   return (
     <li data-id={d.id} aria-current={(ui.deal || ui.last.deal) === d.id || undefined}>
       <span className="wt-tx">
-        <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}><b><Th>{name}</Th>{r.g && <small> ร่วม {fmtN(r.deals.length)} บริษัท</small>}</b></button>
+        <button type="button" className="wt-n" title={d.client} onClick={() => set({ deal: d.id })}><b><Th>{name}</Th>{r.g && <small> {jointWord(r)}</small>}</b></button>
         <Bits>
           {r.day ? <span className={x.when.tone || undefined}>{x.when.text}</span> : may ? <DayBtn x={x} onAsk={onAsk} /> : 'ยังไม่ใส่วัน'}
           {text && <span className={'wt-1' + (r.won ? ' won' : '')}><Th>{text}</Th></span>}

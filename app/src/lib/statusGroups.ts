@@ -5,7 +5,7 @@
  * Pure (no engine, no DOM).
  */
 import { ST_WORD, type CustSt } from './custStatus';
-import { callDue, custStatus, payerDeal, withActIndex, type Deal, type SalesState } from './sales';
+import { callDue, closeReady, custStatus, jointAttr, moneySum, payerDeal, withActIndex, workTally, type Deal, type SalesFilter, type SalesState } from './sales';
 import { rowDeals, type JRow } from './joint';
 
 export interface StGroup {
@@ -51,3 +51,20 @@ export function pastCut(g: StGroup, id: string): boolean {
 
 /** How many customers of a group are to be contacted now: over 14 days without a contact. */
 export const groupLate = (s: SalesState, rows: JRow[], today: string): number => withActIndex(s, () => rowDeals(rows).filter((d) => callDue(s, d, today)).length);
+
+/** Does the table count a joint quotation by the companies it shows? Under a filter that does (jointAttr), and while a status is
+ *  picked: each of them has its own, as the boxes over the table count them (lib/sales statusSums). */
+export const byCompany = (F: Partial<SalesFilter>) => jointAttr(F) || !!F.st;
+
+/** What stands at a group's name: its customers (plain rows and joint quotations' members), how many of them are to be contacted
+ *  now, its jobs ready to close (a joint quotation once: it closes as one), and its money in whole baht, as the boxes have it. */
+export interface GroupSum { n: number; late: number; rd: number; fc: number; ac: number }
+/** Of every group at once, by its key, of all its rows whether shown or not. Its money is of plain rows and joint quotations'
+ *  payers, once, or with `parts` (byCompany) of the companies shown; `moneyOf`: another way to count it (the lens). */
+export function groupSums(s: SalesState, groups: StGroup[], today: string, parts: boolean, moneyOf = (held: Deal[]) => moneySum(s, held, parts)): Map<string, GroupSum> {
+  return withActIndex(s, () => new Map(groups.map((g) => {
+    const list = rowDeals(g.rows), { fc, ac } = moneyOf([...g.rows.flatMap((r) => (r.k === 'band' && r.inList ? [r.g.head] : [])), ...list]);
+    const rd = workTally(s, list.filter((d) => d.jobStatus === 'open' && closeReady(s, d, today))).jobs;
+    return [g.key, { n: list.length, late: groupLate(s, g.rows, today), rd, fc: Math.round(fc), ac: Math.round(ac) }];
+  })));
+}

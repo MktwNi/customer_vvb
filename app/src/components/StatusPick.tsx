@@ -1,11 +1,10 @@
 import { useId, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react';
-import { useApp } from '../state';
+import { useApp, useEngineVersion } from '../state';
 import { fmtN, isoTh, todayISO } from '../lib/format';
 import { callDue, closeReady, custStatus, dealMoney, fmtMoney, jointRole, noWaitDay, waitOf, type Deal, type DealSteps } from '../lib/sales';
 import { ST_DESC, ST_PICKS, ST_WORD, WHY_MAX, type CustSt } from '../lib/custStatus';
-import { afterPick, moveSays, pickSays, pickWrites, savedSays, waitChips } from '../lib/statusPick';
+import { afterPick, movedSays, moveSays, pickSays, pickWrites, savedSays, standingOf, stillAsked, waitAsked, waitChips } from '../lib/statusPick';
 import { jobName, statusView, waitDay, type StatusView } from '../lib/salesUi';
-import { recontactErr } from '../lib/recontact';
 import { askPay } from './PayChk';
 import { useSalesActs } from './SalesToast';
 import { DateChip } from './DateChip';
@@ -97,6 +96,25 @@ export function WhyField({ value, onChange }: { value: string; onChange: (v: str
   );
 }
 
+/** A question about one customer, left open while the team works on: what somebody has changed since it was opened (`says`:
+ *  saving goes over it), and whether it can be saved at all any more (`off`: the job was closed, opened again, or is gone). */
+export interface Moved { says: string; off: boolean }
+export function useMoved(id: string): Moved {
+  const { engine: e } = useApp();
+  useEngineVersion();
+  const today = todayISO(), now = standingOf(e.sales, id, today), [was] = useState(now);
+  return { says: movedSays(was, now, today), off: !stillAsked(was, now) };
+}
+/** Its foot: what somebody has changed since, then what is still to be chosen, or what saving does. */
+export const AskSays = ({ moved, lack, children }: { moved: Moved; lack: string; children?: ReactNode }) => (
+  <>
+    {moved.says && <span className="t-warn">{moved.says}</span>}
+    {!moved.off && (lack ? <span className="t-warn">{lack}</span> : children)}
+  </>
+);
+/** The word on its button: it says so when somebody's change is saved over. */
+export const saveWord = (moved: Moved) => (moved.says && !moved.off ? 'บันทึกทับ' : 'บันทึก');
+
 /** Saves a status that was picked. Accounting is asked first when it touches money they have checked (a result taken back, or
  *  given); what was done is said with its way back, and then what a result asks for in its place: the plan, what is missing,
  *  or closing the job. `then`: once it is saved. */
@@ -104,14 +122,15 @@ export function useSavePick() {
   const { engine: e } = useApp();
   const acts = useSalesActs();
   return (d: Deal, to: CustSt, o: { day: string; why: string }, then?: () => void) => {
-    const S = e.sales, today = todayISO(), from = custStatus(S, d, today), w = waitOf(S, d, today);
+    const S = e.sales, today = todayISO(), from = custStatus(S, d, today), w = waitOf(S, d, today), at = standingOf(S, d.id, today);
     askPay(e, { d, after: afterPick(S, d.id, pickWrites(S, d, to, today, o).rec), kind: 'edit', title: 'เปลี่ยนสถานะเป็น ' + ST_WORD[to], verb: 'บันทึก', run: () => {
+      if (acts.moved(d.id, at)) return;
       const said = savedSays(jobName(d), from, to, w, o, today);
       const result = to === 'won' || to === 'lost', was = closeReady(e.sales, d, today);
       const u = result ? e.pickResult(d.id, to) : to === 'new' ? null : e.setCustStatus(d.id, to, o);
-      if (!u) return;
+      if (!u) return acts.unsaved();
       acts.say(said, { ms: 9000 });
-      if (result) acts.afterResult(d, was);
+      if (result) acts.afterResult(d, was, true);
       // (they left the table they were in: where they are now)
       if (to === 'wait' && from !== 'wait') acts.more({ label: `ดูแท็บ ${ST_WORD.wait}`, act: 'goWait', deal: d.id, day: o.day });
       acts.more({ label: 'เลิกทำ', act: 'stUndo', st: u });
@@ -129,25 +148,24 @@ const boxOf = () => document.querySelector<HTMLElement>('.cst-c[aria-pressed="tr
 function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<HTMLElement | null>; align: 'start' | 'end'; onClose: () => void }) {
   const { engine: e } = useApp();
   const savePick = useSavePick(), uid = useId();
-  const S = e.sales, today = todayISO(), from = custStatus(S, d, today), w = waitOf(S, d, today);
+  const moved = useMoved(d.id), S = e.sales, today = todayISO(), from = custStatus(S, d, today), w = waitOf(S, d, today);
   const [to, setTo] = useState<CustSt | ''>(from === 'new' ? '' : from);
   // (a day that has come is over: Waiting on needs another)
   const [day, setDay] = useState(w?.state === 'ahead' ? w.day : '');
   const [why, setWhy] = useState(w?.why || '');
-  const rec = to ? pickWrites(S, d, to, today, { day, why }).rec : [];
-  // Waiting without a day would never come back to anyone: it is asked for, and nothing is chosen for them
-  const lack = to !== 'wait' ? '' : day ? recontactErr(day, today) : 'เลือกก่อนว่าจะติดต่อใหม่เมื่อไร';
+  const asked = to === 'wait' ? waitAsked(S, d, { day, why }, today) : { day: '', lack: '' }, lack = asked.lack, pick = { day: asked.day, why };
+  const rec = to ? pickWrites(S, d, to, today, pick).rec : [];
   const fc = e.can('view.money') ? dealMoney(S, d).forecast : null;
   const also = pickSays(rec);
   const save = (ev: FormEvent) => {
     ev.preventDefault();
-    if (!to || !rec.length || lack) return;
+    if (!to || !rec.length || lack || moved.off) return;
     onClose();
     // (the marks of the table in their order: a row that moves to another group, or out of the table, leaves its place to
     // the next one)
     const at = marks().indexOf(anchor.current!);
     // the keyboard stays where it was: on this mark, or on the one that took its place
-    savePick(d, to, { day, why }, () => requestAnimationFrame(() => {
+    savePick(d, to, pick, () => requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return;
       const all = marks(), here = anchor.current?.isConnected ? anchor.current : all[at] || all[all.length - 1] || boxOf();
       here?.focus({ preventScroll: true });
@@ -179,15 +197,13 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
         </div>
         <div className="fval-foot">
           <span className="pop-sum" role="status">
-            {lack ? <span className="t-warn">{lack}</span> : to && (
-              <>
-                {fc != null && <span><b>{fmtMoney(Math.round(fc)) || '0'} บาท</b> {moveSays(from, to)}</span>}
-                {also && <span>{also}</span>}
-              </>
-            )}
+            <AskSays moved={moved} lack={lack}>
+              {to && fc != null && <span><b>{fmtMoney(Math.round(fc)) || '0'} บาท</b> {moveSays(S, d, from, to)}</span>}
+              {also && <span>{also}</span>}
+            </AskSays>
           </span>
           <button type="button" className="quiet fval-cancel" onClick={onClose}>ยกเลิก</button>
-          <button type="submit" className="btn pri sm" disabled={!rec.length || !!lack}>บันทึก</button>
+          <button type="submit" className="btn pri sm" disabled={!rec.length || !!lack || moved.off}>{saveWord(moved)}</button>
         </div>
       </form>
     </Pop>
