@@ -317,6 +317,11 @@ describe('jobs still without an answer that already have installments (owner, 29
     expect(c).toMatch(/^<details class="asm">/);
     expect(c).toMatch(/<div class="scr asm-l"><div class="scr-x"><div role="list" aria-label="งานที่ยังรอผล">(<div role="listitem">.*?<\/div>){2}/);
   });
+  it('their row is told by its name alone too, with no icon on it', () => {
+    const c = ask(page(tracker({ n: N })));
+    expect(words(c)).toMatch(/^งานที่ยังรอผล 1 งาน/);
+    expect(c).not.toContain('viewBox="0 0 24 24"');
+  });
   it('without a day they are in the year of their job; a day counted from the answer is said so', () => {
     expect(words(ask(page(tracker({ n: N }))))).toBe('งานที่ยังรอผล 1 งาน ตั้งงวดเงินไว้แล้ว | ไม่นับในค้างรับ 7,000 บาท Company N ยังไม่กำหนดวันรับ 7,000');
     expect(words(ask(page(tracker({ r: R }))))).toContain('Company R 2 งวด | เริ่มเมื่อได้งาน 300');

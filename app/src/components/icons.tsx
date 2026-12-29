@@ -215,13 +215,6 @@ const PATHS = {
       <path d="M6.5 9.5h.01M17.5 14.5h.01" />
     </>
   ),
-  // a clock: an answer still to come (components/AskedMoney.tsx)
-  clock: (
-    <>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M12 7.5V12l3 2" />
-    </>
-  ),
   // a building: a company
   company: (
     <>
