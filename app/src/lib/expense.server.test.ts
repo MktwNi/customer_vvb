@@ -653,7 +653,7 @@ describe('an expense\'s bill (docId exp_<expId>)', () => {
     const up = (tok: string, id: string) => String(call(s, tok, 'upload', { ...pdf, docId: 'exp_' + id }).fileId);
     const file = (id: string) => ({ id, name: 'บิล.pdf', mime: 'application/pdf', size: 5 });
     const trashed = (id: string) => s.drive.list().find((x) => x.id === id)!.trashed;
-    const [F1, F2, F3, F4, F5] = ['e1', 'e2', 'e3', 'e4', 'e5'].map((id) => up(admin, id));
+    const [F1, F2, F3, F4, F5, F6] = ['e1', 'e2', 'e3', 'e4', 'e5', 'e6'].map((id) => up(admin, id));
     call(s, admin, 'push', {
       ops: [
         ...DEALS,
@@ -665,6 +665,8 @@ describe('an expense\'s bill (docId exp_<expId>)', () => {
         { k: 'dexp/d3/e4', v: exp({ file: file(F4) }) },
         { k: 'deal/d3', del: true }, // its deal deleted since (the expense with it)
         { k: 'dexp/d2/e5', v: exp({ file: file(F5) }) },
+        { k: 'deal/d6', v: { client: 'บริษัท ง จำกัด', resp: 'คุณบี', co: ['สมชาย'] } }, // one of its others
+        { k: 'dexp/d6/e6', v: exp({ file: file(F6) }) },
       ],
     });
     const own = member(s, admin, 'somchai', 'สมชาย', role(s, admin, 'บันทึกค่าใช้จ่ายงานตัวเอง', { ...RECORDS, 'edit.exp': 'own' }));
@@ -681,7 +683,7 @@ describe('an expense\'s bill (docId exp_<expId>)', () => {
     expect(call(s, own, 'delfile', { fileId: G }).error).toBe('forbidden');
     expect([trashed(F2), trashed(F5), trashed(G)]).toEqual([false, false, false]);
     // its own deal's: live, deleted since, or of a deal deleted since that was its own
-    for (const f of [F1, F3, F4]) expect([f, call(s, own, 'delfile', { fileId: f })]).toEqual([f, expect.objectContaining({ ok: true })]);
+    for (const f of [F1, F3, F4, F6]) expect([f, call(s, own, 'delfile', { fileId: f })]).toEqual([f, expect.objectContaining({ ok: true })]);
     expect([trashed(F1), trashed(F3), trashed(F4)]).toEqual([true, true, true]);
     // a bill no expense names yet: whoever records for every deal (or attaches documents) trashes it
     const loose = up(own, 'e9');

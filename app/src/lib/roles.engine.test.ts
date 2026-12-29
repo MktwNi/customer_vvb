@@ -26,6 +26,8 @@ const DATA = join(ROOT, 'project', 'data');
 const json = (f: string) => JSON.parse(readFileSync(DATA + '/' + f, 'utf8'));
 /** The team script deployed before this release (protocol v3: built-in roles, no capabilities). */
 const V3 = readFileSync(join(ROOT, 'team-sync', 'fixtures', 'Code.v3.gs'), 'utf8');
+/** One with configurable roles from before ผู้ดูแลรอง: a deal's own work is its resp alone, and hello has no `co`. */
+const V4 = readFileSync(join(ROOT, 'team-sync', 'fixtures', 'Code.v4-timer.gs'), 'utf8');
 const REFRESH = 'มีเวอร์ชันใหม่ กรุณารีเฟรชหน้าเว็บ (F5)';
 
 const LS = new Map<string, Map<string, string>>();
@@ -205,6 +207,76 @@ describe('against the team script with configurable roles (Code.gs v4)', () => {
     // the script decides the same, whatever a browser sends
     const forced = sim.post({ action: 'push', cv: 5, tok: S.e.session!.tok, ops: [{ k: 'dstep/' + other.id + '/CALL1', v: { d: '2026-10-15', n: 'x' } }, { k: 'dstep/' + mine.id + '/CALL1', v: { d: '2026-10-15', n: 'y' } }] });
     expect(forced.denied).toEqual(['dstep/' + other.id + '/CALL1']);
+  });
+
+  /** เอก, whose role covers own work only, in a team of `code`'s script (default: this release's). */
+  const ownWork = async (code?: string) => {
+    const L = await lead(code);
+    const S = await member(L, 'aek', 'เอก', 'sales');
+    const { id } = await L.e.roleSave({ n: 'ขายเฉพาะงานตัวเอง', d: '', c: { ...SALES, 'edit.deal': 'own', 'edit.pay': 'own' } });
+    await L.e.adminUpdate('aek', { role: id });
+    await settle(S);
+    return { L, S };
+  };
+  const people = (T: Tab, id: string) => [T.e.sales.deals[id].resp, T.e.sales.deals[id].co || []];
+
+  it('own work is every job one is on: a ผู้ดูแลรอง works on it as its ผู้ดูแลหลัก does, and leaves who is on it as it is', async () => {
+    const { L, S } = await ownWork();
+    const help = L.e.addDeal({ client: 'บริษัท ช่วยดู จำกัด', resp: 'หมิว', co: ['เอก'] }).id;
+    // one still holding its people as one text
+    sim.post({ action: 'push', cv: 5, tok: L.e.session!.tok, ops: [{ k: 'deal/old1', v: { client: 'บริษัท ชื่อรวม จำกัด', year: '2569', section: 'TGO', resp: 'หมิว, เอก', at: '2026-10-01T00:00:00Z', by: 'หมิว' } }] });
+    await settle(L, S);
+    for (const id of [help, 'old1']) {
+      expect([S.e.canDeal('edit.deal', S.e.sales.deals[id]), S.e.canDeal('edit.pay', S.e.sales.deals[id]), S.e.canOwners(S.e.sales.deals[id])]).toEqual([true, true, false]);
+      S.e.setStep(id, 'QUOTATION', { d: '2026-10-15', n: 'ส่งแล้ว' });
+      S.e.updateDeal(id, { phone: '02-000-0000' });
+    }
+    await settle(S);
+    expect([S.e.teamPendingN, S.e.teamNote]).toEqual([0, 'ผู้ดูแลระบบเปลี่ยนบทบาทของคุณเป็น ขายเฉพาะงานตัวเอง']); // nothing refused
+    for (const id of [help, 'old1']) {
+      expect(stored(L, 'deal/' + id)!.v).toMatchObject({ phone: '02-000-0000', resp: 'หมิว', co: ['เอก'] });
+      expect(stored(L, `dstep/${id}/QUOTATION`)).toBeTruthy();
+    }
+    // the main one's place, or someone more: not its to change, and nothing changes here
+    for (const p of [{ resp: 'เอก', co: ['หมิว'] }, { co: ['เอก', 'ฝน'] }, { co: [] }]) {
+      S.e.teamNote = '';
+      S.e.updateDeal(help, p);
+      expect([S.e.teamNote, people(S, help)]).toEqual(['บัญชีของคุณไม่มีสิทธิ์ทำรายการนี้', ['หมิว', ['เอก']]]);
+    }
+    // a new cycle of it keeps its people
+    L.e.updateDeal(help, { jobStatus: 'closed' });
+    await settle(L, S);
+    const next = S.e.newCycle(help, '2570')!;
+    expect(people(S, next.id)).toEqual(['หมิว', ['เอก']]);
+    await settle(S);
+    expect(stored(L, 'deal/' + next.id)!.v).toMatchObject({ resp: 'หมิว', co: ['เอก'] });
+    expect(S.e.teamPendingN).toBe(0);
+  });
+
+  it('the ผู้ดูแลหลัก with own-work rights brings others in, and may hand the main place over and stay', async () => {
+    const { L, S } = await ownWork();
+    const mine = S.e.addDeal({ client: 'บริษัท ของเอก จำกัด', resp: 'ฝน', co: ['หมิว', 'เอก'] }).id; // whom it is on: as given
+    expect(people(S, mine)).toEqual(['ฝน', ['หมิว', 'เอก']]);
+    const own = S.e.addDeal({ client: 'บริษัท ของคนอื่น จำกัด', resp: 'ฝน', co: ['หมิว'] }).id; // not on it: its own, as before
+    expect(people(S, own)).toEqual(['เอก', ['หมิว']]);
+    expect(S.e.canOwners(S.e.sales.deals[own])).toBe(true);
+    S.e.updateDeal(own, { resp: 'หมิว', co: ['เอก'] });
+    await settle(S, L);
+    expect(stored(L, 'deal/' + own)!.v).toMatchObject({ resp: 'หมิว', co: ['เอก'] });
+    expect([S.e.teamPendingN, S.e.canOwners(S.e.sales.deals[own])]).toEqual([0, false]);
+  });
+
+  it('with a team script from before ผู้ดูแลรอง only the main one has the job as its own: that script would refuse the others', async () => {
+    const { L, S } = await ownWork(V4);
+    const help = L.e.addDeal({ client: 'บริษัท ช่วยดู จำกัด', resp: 'หมิว', co: ['เอก'] }).id;
+    const mine = S.e.addDeal({ client: 'บริษัท ของเอก จำกัด', co: ['หมิว'] }).id;
+    await settle(L, S);
+    expect(S.e.canDeal('edit.deal', S.e.sales.deals[help])).toBe(false);
+    expect(S.e.canWriteKey(`dstep/${help}/CALL1`, false)).toBe(false);
+    expect(S.e.canDeal('edit.deal', S.e.sales.deals[mine])).toBe(true);
+    // the script keeps the others all the same: everyone reads them
+    expect(stored(L, 'deal/' + mine)!.v).toMatchObject({ resp: 'เอก', co: ['หมิว'] });
+    expect(people(L, mine)).toEqual(['เอก', ['หมิว']]);
   });
 
   it('a role that may record money but not edit deals: the receipt is saved, the automatic stage note is not', async () => {

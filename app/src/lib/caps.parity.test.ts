@@ -8,7 +8,8 @@
  * - capsOf_ ⇄ resolveCaps over random roles, temporary roles and extras (dates around today);
  * - legacyRole_ ⇄ legacyRole (me.role for builds before capabilities);
  * - redact_ ⇄ PULL_CAPS (the capabilities that decide what a pull brings);
- * - the quotation check: toDoc_ + fpOf_ ⇄ toDoc + fpOf, fpSame_ ⇄ sameFp, qtNeeds_ ⇄ needsCheck.
+ * - the quotation check: toDoc_ + fpOf_ ⇄ toDoc + fpOf, fpSame_ ⇄ sameFp, qtNeeds_ ⇄ needsCheck;
+ * - who looks after a job: dealPeople_ ⇄ readPeople (lib/owners.ts).
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
@@ -16,6 +17,7 @@ import {
   BUILTIN, BUILTIN_IDS, CAPS, CAP_IDS, KNOWN_PREFIXES, PULL_CAPS, canWriteKey, capsWire, isExpKey, keyRule, legacyRole, parseCaps, resolveCaps, settleCaps, type CapId, type CapSet, type Grants,
 } from './caps';
 import { fpOf, needsCheck, sameFp, type QtFp } from './notify';
+import { ownersOf, readPeople } from './owners';
 import { toDeal, toDoc, type SalesState } from './sales';
 
 let sim: GasSim;
@@ -200,6 +202,34 @@ describe('the quotation check: the same fingerprint and the same rule on both si
       // the rule: a quotation for the Forecast with an amount, at QUOTATION, on an open deal, from `since`
       const S = { deals: { d1: toDeal(dv, 'd1') } } as unknown as SalesState;
       expect(sim.run('qtNeeds_', sdoc, sim.run('toDeal_', dv, 'd1'), since), JSON.stringify(v)).toBe(needsCheck(S, cdoc, since));
+    }
+  });
+});
+
+describe('who looks after a job: the same people, the same one first', () => {
+  const both = (v: Record<string, unknown>) => [sim.run('dealPeople_', v), ownersOf(readPeople(v))];
+  it('the shapes the team\'s sheet holds: one name, names in one text, the main one and the others', () => {
+    for (const [v, want] of [
+      [{ resp: 'สมชาย' }, ['สมชาย']],
+      [{ resp: 'สมชาย', co: ['มาลี', 'วิชัย'] }, ['สมชาย', 'มาลี', 'วิชัย']],
+      [{ resp: 'สมชาย, มาลี' }, ['สมชาย', 'มาลี']],
+      [{ resp: 'สมชาย.สมหญิง,วิชัย' }, ['สมชาย', 'สมหญิง', 'วิชัย']],
+      [{ resp: 'ฝ่ายขาย/การตลาด' }, ['ฝ่ายขาย/การตลาด']],
+      [{ resp: '', co: ['มาลี'] }, ['มาลี']],
+      [{ resp: '' }, []],
+      [{}, []],
+      [{ resp: null, co: 'มาลี' }, []],
+      [{ resp: 'สมชาย', co: ['สมชาย', 5, null, ' มาลี ', 'มาลี'] }, ['สมชาย', 'มาลี']],
+    ] as const) expect([v, both(v)]).toEqual([v, [want, want]]);
+  });
+  it('random texts and lists', () => {
+    const R = rng(29), P = ['สมชาย', 'สมหญิง', 'มาลี', 'ดร.วิชัย', 'น.ส. สุดา', 'somchai.j', 'Mali  P', 'mali p', ' ', '', 'คุณ บี', 'ก'.repeat(130), 'ฝ่ายขาย/การตลาด', 'สมชาย & มาลี'];
+    const J = [',', ', ', ';', '\n', '.', ' ', ' . ', ',,'];
+    const text = () => Array.from({ length: 1 + Math.floor(R.next() * 5) }, () => R.pick(P)).reduce((a, b) => a + R.pick(J) + b);
+    for (let i = 0; i < 500; i++) {
+      const v = { resp: text(), ...(R.chance(0.6) ? { co: Array.from({ length: Math.floor(R.next() * 14) }, (_, j) => (R.chance(0.3) ? text() : R.pick(P) + (R.chance(0.5) ? j : ''))) } : {}) };
+      const [s, w] = both(v);
+      expect(s, JSON.stringify(v)).toEqual(w);
     }
   });
 });

@@ -348,6 +348,42 @@ describe('capabilities limited to the account\'s own work', () => {
     expect(last.get('dact/d1/a')!.v).toEqual({ note: 'โทร', by: 'สมชาย' });
   });
 
+  it('ผู้ดูแลรอง work on the job as its ผู้ดูแลหลัก does, also on one still holding the names as one text; who is on it stays the main one\'s to change', () => {
+    const { s, admin, tok } = setup();
+    const put = (k: string, v: unknown) => expect(call(s, admin, 'push', { ops: [{ k, v }] })).toMatchObject({ n: 1, denied: [] });
+    const may = (k: string, v: unknown) => Number(call(s, tok, 'push', { ops: [{ k, v }] }).n) === 1;
+    put('deal/h1', { title: 'ช่วยดู', resp: 'คุณบี', co: ['มาลี', ' สมชาย '] });
+    put('deal/h2', { title: 'ชื่อรวมแบบเดิม', resp: 'บี.สมชาย,มาลี' }); // ("บี" is too short for the dot to part two names: lib/owners.ts)
+    put('deal/h3', { title: 'ชื่อรวมแบบเดิม', resp: 'คุณบี, สมชาย' });
+    for (const id of ['h1', 'h3']) {
+      expect(may(`dstep/${id}/CALL1`, { d: '2026-10-08', n: '' })).toBe(true);
+      expect(may(`dact/${id}/a`, { note: 'โทร', by: 'X' })).toBe(true);
+      expect(may(`dpay/${id}/PAY1`, { amt: 1 })).toBe(true);
+    }
+    expect(may('dstep/h2/CALL1', { d: '2026-10-08', n: '' })).toBe(false);
+    expect(may('deal/h1', { title: 'แก้ชื่อ', resp: 'คุณบี', co: ['มาลี', 'สมชาย'] })).toBe(true);
+    expect(may('deal/h3', { title: 'แก้ชื่อ', resp: 'คุณบี', co: ['สมชาย'] })).toBe(true); // the same people, in the new shape
+    // not its to change: the main one's place, bringing someone in, taking someone (or itself) off
+    for (const v of [{ resp: 'สมชาย', co: ['มาลี', 'คุณบี'] }, { resp: 'คุณบี', co: ['มาลี', 'สมชาย', 'วิชัย'] }, { resp: 'คุณบี', co: ['สมชาย'] }, { resp: 'คุณบี', co: ['มาลี'] }, { resp: 'สมชาย' }])
+      expect([v, may('deal/h1', v)]).toEqual([v, false]);
+    // the main one may, as long as it stays on the job: as the main one, or handing that over
+    expect(may('deal/d1', { resp: 'สมชาย', co: ['คุณบี'] })).toBe(true);
+    expect(may('deal/d1', { resp: 'คุณบี' })).toBe(false);
+    expect(may('deal/d1', { resp: 'คุณบี', co: ['สมชาย'] })).toBe(true);
+    expect(may('deal/d1', { resp: 'สมชาย', co: ['คุณบี'] })).toBe(false); // handed over: now one of the others
+    expect(may('dpay/d1/PAY1', { amt: 1 })).toBe(true);
+    // a new job may have someone else as its main one when the account is on it (a new cycle of a job it is on)
+    expect(may('deal/n1', { resp: 'คุณบี', co: ['สมชาย'] })).toBe(true);
+    expect(may('deal/n2', { resp: 'คุณบี', co: ['มาลี'] })).toBe(false);
+  });
+
+  it('nobody hands itself a job and writes it in one push, as one of the others either', () => {
+    const { s, admin } = setup();
+    const tok = member(s, admin, 'kai', 'ไก่', role(s, admin, 'แก้ดีลทุกดีล แผนชำระงานตัวเอง', { ...ones(['view.sales', 'view.money', 'edit.deal']), 'edit.pay': 'own' }));
+    const r = call(s, tok, 'push', { ops: [{ k: 'deal/d2', v: { resp: 'คุณบี', co: ['ไก่'] } }, { k: 'dpay/d2/PAY1', v: { amt: 1 } }, { k: 'deal/d2', v: { resp: 'คุณบี' } }] });
+    expect(r).toMatchObject({ n: 2, denied: ['dpay/d2/PAY1'] });
+  });
+
   it('a log entry or contact may be deleted only by whoever wrote it (the sheet\'s author column)', () => {
     const { s, tok } = setup();
     expect(call(s, tok, 'push', { ops: [{ k: 'log/1/b', v: { text: 'ของฉัน' } }, { k: 'dact/d1/y', v: { note: 'ของฉัน', by: 'สมชาย' } }] }).n).toBe(2);

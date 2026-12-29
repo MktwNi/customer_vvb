@@ -53,7 +53,7 @@ import { DOC_MAX_BYTES, deleteDocFile, docMime, downloadDocFile, fileErrText, fi
 import { isQtVersion, qtFacts, qtPrev, qtVersions } from './quotes';
 // joint quotations (package quotes, item 7)
 import { DEAL_STAGE, QUOTE_STAGE, jointHeadOf, jointOf, jointRole, tidyJobs, toJqm, toJqt, workTally, type JointGroup, type WorkOpts, type WorkTally } from './sales';
-import { ownersOf, tidyPeople } from './owners';
+import { isOwner, ownersFrom, ownersOf, putPeople, samePeople, tidyPeople, type People } from './owners';
 import { canMergeFrom, closedCsvRows, isJointNote, jointFill, jointLabel, jointLine, jointNo, jointNote, rowFate, shareOf, type ClosedCsvRow, type JointNew, type JointPick } from './joint';
 import {
   QT_NOTE_MAX, dirPeople, fpOf, myNotify0, needsCheck, parseMyNotify, parseNotifyCfg, parseNotifyFlag, parseNotifyStatus, parseQtOut, qtCheckOf, qtFpKey, qtLocalOutcome, qtSentNews, toQtCheck,
@@ -1586,22 +1586,34 @@ export class GccEngine {
   can(cap: CapId, owner?: string) {
     return capCan(this.myCaps(), cap, owner === undefined ? undefined : sameName(owner, this.me()));
   }
-  /** `can` for a deal: its ผู้รับผิดชอบ decides an `own` scope. */
-  canDeal(cap: CapId, d: Pick<Deal, 'resp'> | null | undefined) {
-    return this.can(cap, d ? d.resp || '' : undefined);
+  /** `can` for a deal: whether this account is one of its ผู้รับผิดชอบ decides an `own` scope. */
+  canDeal(cap: CapId, d: People | null | undefined) {
+    return capCan(this.myCaps(), cap, d ? this.ownJob(d) : undefined);
+  }
+  /** Is this job the account's own, for a right limited to its own work? It is for everyone who looks after it
+   *  (lib/owners.ts), on a team script that knows ผู้ดูแลรอง (hello `co`); one from before them has the ผู้ดูแลหลัก
+   *  alone, and would refuse what the others write. */
+  private ownJob(d: People) {
+    const c = this.caps, me = this.me();
+    return c?.co && c.url === this.teamCfg?.url ? isOwner(d, me) : sameName(d.resp, me);
+  }
+  /** May this account change who looks after a job? Whoever may edit it, but not one of its ผู้ดูแลรอง whose right is
+   *  limited to their own work: they work on the job and leave that to its ผู้ดูแลหลัก. */
+  canOwners(d: People) {
+    return this.canDeal('edit.deal', d) && (this.myCaps()?.['edit.deal'] !== 'own' || sameName(d.resp, this.me()));
   }
   /** May this account attach or change a deal's quotation (แนบเอกสาร)? A quotation moves the deal's
    *  Forecast: an account whose ดีลและขั้นตอน covers its own work only does it on its own deals only (one
    *  without ดีลและขั้นตอน at all, e.g. บัญชี, by แนบเอกสาร alone). */
-  canQuote(d: Pick<Deal, 'resp'>) {
+  canQuote(d: People) {
     return this.can('docs.up') && (this.myCaps()?.['edit.deal'] !== 'own' || this.canDeal('edit.deal', d));
   }
   /** The account can send changes at all (a view-only one sends nothing). */
   canWrite() {
     return hasWrite(this.myCaps());
   }
-  /** May this account write (or delete) record `k`? An `own` capability looks at the record's owner: the
-   *  deal's ผู้รับผิดชอบ (here and in the new value), or who wrote the record. */
+  /** May this account write (or delete) record `k`? An `own` capability looks at the record's owner: one of the
+   *  deal's ผู้รับผิดชอบ (here and in the new value; ownJob), or who wrote the record. */
   canWriteKey(k: string, del: boolean, v?: unknown) {
     const caps = this.myCaps();
     if (caps == null) return true;
@@ -1614,8 +1626,8 @@ export class GccEngine {
         // the script also wants the deal to have been the account's before the push this goes in (Code.gs
         // opGate_): a deal taken over and written to before one push is refused there (denied → team value)
         const d = this.sales.deals[id];
-        const nv = type === 'deal' && v && typeof v === 'object' ? (v as { resp?: string }).resp : undefined;
-        own = !!d && sameName(d.resp, me) && (type !== 'deal' || del || sameName(nv ?? d.resp, me));
+        const nv = type === 'deal' && !del && v && typeof v === 'object' ? (v as Partial<Deal>) : undefined;
+        own = !!d && this.ownJob(d) && (nv?.resp == null || this.ownJob({ resp: nv.resp, co: nv.co }));
       } else {
         const by = type === 'log' ? (this.crm.log[id] || []).find((x) => x.id === rest)?.by : type === 'dact' ? this.sales.acts?.[`${id}/${rest}`]?.by : undefined;
         own = sameName(by, me);
@@ -2929,7 +2941,7 @@ export class GccEngine {
     return co == null || !at.includes(co);
   }
   /** May this account set a deal's contact: edit the deal (its own, with an own-work scope) and the contacts. */
-  canLink(d: Pick<Deal, 'resp'> | null | undefined) {
+  canLink(d: People | null | undefined) {
     return !!d && this.canDeal('edit.deal', d) && this.can('edit.cust');
   }
   /** Write one link as a whole record (never deleted: `on` 0 takes it off). The caller persists. */
@@ -3808,7 +3820,7 @@ export class GccEngine {
     const gid = c && !isLocalId(c.id) ? c.id : null; // TGO-sync companies exist on this device only
     const cc = c ? this.custom[c.id] : undefined;
     const section = p.section ?? (this.suggestSection(c) || this.defaultSection());
-    const d = newDeal(
+    let d = newDeal(
       {
         client: c?.name || '', phone: c?.phone || '', email: c?.email || '', contactName: cc?.contact || '',
         resp: (c && this.crm.owners[c.id]) || this.me(), section, source: [matchSource(this.sales.cfg.sources, section)].filter((x): x is string => !!x),
@@ -3817,8 +3829,8 @@ export class GccEngine {
       this.me(),
     );
     d.client = (d.client || '').trim().slice(0, 200) || 'ลูกค้าใหม่';
-    // an account that may edit only its own deals adds deals of its own (else the team would refuse it)
-    if (this.myCaps()?.['edit.deal'] === 'own') d.resp = this.me();
+    // an account that may edit only its own deals adds deals it is on (else the team would refuse it): its own
+    if (this.myCaps()?.['edit.deal'] === 'own' && !this.ownJob(d)) d = putPeople(d, ownersFrom(this.me(), d.co));
     this.putDeal(d, undefined, undefined, !!opt.fixed);
     const who = opt.contact != null ? this.autoContact(d, opt.contact || undefined) : null;
     this.salesLog(d, why, [d.section, who && `ผู้ติดต่อ ${who.name}${opt.contact ? '' : ' (เชื่อมให้อัตโนมัติ)'}`].filter(Boolean).join(SAVED_SEP), opt.fixed?.log);
@@ -3969,6 +3981,7 @@ export class GccEngine {
     // who looks after it (lib/owners.ts): naming the main one may move one of the others, and the other way round
     const who = 'resp' in patch || 'co' in patch;
     const n: Deal = who ? tidyPeople({ ...d, ...patch, id }) : { ...d, ...patch, id };
+    if (who && !samePeople(d, n) && !this.canOwners(d)) return this.deny();
     // A forecast typed now is newer than any quotation this browser has seen — also when its clock is
     // behind the attacher's, and when it equals a figure typed earlier that the quotation hides.
     const fcTyped = 'forecast' in patch && (patch.forecast !== d.forecast || (patch.forecast != null && !!dealMoney(this.sales, d).fcDoc));

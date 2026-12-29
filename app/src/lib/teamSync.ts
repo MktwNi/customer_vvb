@@ -105,8 +105,9 @@ export function parseMe(me: unknown): Partial<Pick<Session, 'name' | 'role' | 'r
 /** What the team script supports (from `hello`): v2 = the team code only; v3 = accounts possible.
  *  `nf`: notifications (a script with them says `notify`; null = a script without). */
 /** `evc`: the script hands an attendee their certificate (ci_cert; lib/evCertGive.ts).
- *  `xq`: it sends job expenses only to the admins and whoever checks quotations (lib/caps.ts `auto`). */
-export interface Caps { v: 2 | 3; mode?: 'legacy' | 'setup' | 'accounts'; tid?: string; it?: number; files?: boolean; nf?: NotifyLive | null; evc?: boolean; xq?: boolean }
+ *  `xq`: it sends job expenses only to the admins and whoever checks quotations (lib/caps.ts `auto`).
+ *  `co`: a job's ผู้ดูแลรอง count as its people there too (lib/owners.ts; Code.gs dealPeople_). */
+export interface Caps { v: 2 | 3; mode?: 'legacy' | 'setup' | 'accounts'; tid?: string; it?: number; files?: boolean; nf?: NotifyLive | null; evc?: boolean; xq?: boolean; co?: boolean }
 export type TeamStatus = 'off' | 'connecting' | 'syncing' | 'ok' | 'error' | 'offline';
 export interface TeamState { status: TeamStatus; msg: string; last: string }
 
@@ -278,7 +279,7 @@ export async function hello(t: Transport, url: string): Promise<Caps> {
   const r = await t(url, { action: 'hello', cv: CV });
   if (r && r.ok === true && Number(r.v) >= 3) {
     const mode = r.mode === 'accounts' || r.mode === 'setup' ? r.mode : 'legacy';
-    return { v: 3, mode, tid: String(r.tid || ''), it: Number(r.it) || 0, files: !!r.files, ...('notify' in r ? { nf: parseNotifyFlag(r.notify) } : {}), ...(r.evc === 1 ? { evc: true } : {}), ...(r.xq === 1 ? { xq: true } : {}) };
+    return { v: 3, mode, tid: String(r.tid || ''), it: Number(r.it) || 0, files: !!r.files, ...('notify' in r ? { nf: parseNotifyFlag(r.notify) } : {}), ...(r.evc === 1 ? { evc: true } : {}), ...(r.xq === 1 ? { xq: true } : {}), ...(r.co === 1 ? { co: true } : {}) };
   }
   const code = String((r && r.error) || 'unknown');
   if (['unauthorized', 'no_team_key', 'unknown_action'].includes(code)) return { v: 2 };
