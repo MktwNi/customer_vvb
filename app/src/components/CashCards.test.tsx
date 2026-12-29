@@ -90,6 +90,11 @@ describe('the cards of the year', () => {
     expect(words(cs[2])).toBe('ยังไม่กำหนดวันรับ 8,000 บาท กำหนดวันรับ 1 งาน | ยังไม่อยู่ในแผนรับเงิน Company B 8,000');
     expect(words(cs[3])).toBe('คงเหลือสุทธิ 50,000 บาท เงินออก จ่ายแล้ว 0 | ค้างจ่าย 0 เหลือ 100% ของเงินที่รับ');
   });
+  it('each is told by its name alone, with no icon on it (owner, 29 Dec 2569: "ไม่ชอบ ไอคอนเลยครับ … ไม่สวยเลยเหมือน ai เกินไป")', () => {
+    const cs = cards(page(tracker({ a: A, b: B })));
+    expect(cs).toHaveLength(4);
+    expect(cs.filter((c) => c.includes('viewBox="0 0 24 24"')).map((c) => words(c))).toEqual([]);
+  });
   it('the row of money out and the line that tied the sums together are gone: their figures are in the cards', () => {
     const h = page(tracker({ a: A, b: B }));
     expect(h).not.toMatch(/xo-kpis|cf-recon|class="kpi/);
@@ -133,7 +138,7 @@ describe('the big card: money that has come in, and no other (owner, 29 Dec 2569
     const [, w, d] = /<div class="cfk-wave" style="--w:([\d.]+)%"[\s\S]*? d="(M0,[^"]+)" stroke/.exec(big)!;
     expect(Math.round(+w)).toBe(92); // (eleven months of twelve)
     expect([...d.matchAll(/(?:M|C\S+ \S+ )(-?[\d.]+),(-?[\d.]+)/g)].map((x) => +x[2]).slice(-4)).toEqual([100, 50, 0, 100]);
-    expect(big.match(/<path/g)).toHaveLength(2 + 1); // (the line, its light, the baht sign)
+    expect(big.match(/<path/g)).toHaveLength(2); // (the line and its light)
   });
   it('money written down as received on a day still to come (a year typed wrong) is drawn in the year it says, up to its month', () => {
     const big = cards(page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2027-02-01', rcv: '2027-02-01' } } } }), { slYear: '2570' }))[0];

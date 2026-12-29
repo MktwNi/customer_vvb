@@ -154,6 +154,11 @@ describe('the cards of the year', () => {
       'คงเหลือหลังหักค่าใช้จ่าย 110,000 บาท ค่าใช้จ่ายที่จ่ายแล้ว 0 เหลือ 100% ของเงินที่รับ',
     ]);
   });
+  it('each is told by its name alone, with no icon on it (owner: "ไม่ชอบ ไอคอนเลยครับ … ไม่สวยเลยเหมือน ai เกินไป")', () => {
+    const cs = cards(page(ABC()));
+    expect(cs).toHaveLength(5);
+    expect(cs.filter((c) => c.includes('viewBox="0 0 24 24"')).map((c) => words(c))).toEqual([]);
+  });
   it('who may not see the jobs’ expenses has four, and nothing of money out', () => {
     const h = page(tracker({ a: { ...A, exps: [{ amt: 9000 }] } }), {}, VIEW);
     expect(cards(h)).toHaveLength(4);

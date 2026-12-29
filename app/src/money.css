@@ -41,7 +41,6 @@
 .mo .cfk-c:not(.big):has(.cfk-p){display:flex;flex-direction:column;padding-bottom:20px}
 .mo .cfk-c:not(.big) .cfk-p{position:static;margin-top:auto;padding-top:12px}
 .mo .three .cfk-c:last-child{grid-column:span 2}
-.mo-owe .cfk-i{background:#FCEBE4;color:var(--bad)}
 /* received: the sum so far, a dot a month */
 .mo-run{position:absolute;z-index:-1;left:0;bottom:9px;width:var(--w);height:56px;pointer-events:none}
 .mo-run svg{display:block;width:100%;height:100%;overflow:visible}
