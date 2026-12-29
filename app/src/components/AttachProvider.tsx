@@ -108,7 +108,7 @@ export function useAttach() {
       else form(d, stage);
       return 'form';
     }
-    const ask = r.plan ? { lines: attachLines(S, d.id, undefined, 'receipt', 'actual') } : { after: previewOf.pay(S, d.id, stage, { rcv: today, got: r.ask ? typed! : r.amount, full: false }) };
+    const ask = r.plan ? { lines: attachLines(S, d.id, undefined, 'receipt', 'actual') } : { after: previewOf.pay(S, d.id, stage, { date: today, amount: r.ask ? typed! : r.amount }, today) };
     askPay(e, {
       d, ...ask, kind: 'edit', title: 'บันทึกรับเงิน ' + stepCode(S, d, stage, today), verb: 'บันทึกรับเงิน',
       run: () => {

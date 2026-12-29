@@ -4,7 +4,7 @@
  * a document counted at the installment, or an amount recorded by hand ("รับเงินแล้ว").
  */
 import { daysBetween, dmTh, localDay } from './format';
-import type { DealDoc, DealStep, HandPart, LineView, PayLine } from './sales';
+import type { DealDoc, DealStep, HandPart, LineView, PayHow, PayLine } from './sales';
 import type { ListEdit } from './teamSync';
 
 /** One payment. `id`: the document's, or for money recorded by hand the amount's (HandPart.id), also when its receipt (`doc`)
@@ -138,6 +138,28 @@ export function handsNow(l: PayLine, docs: DealDoc[], st: DealStep, stage: strin
   const ps = handParts(l), x = !l.add && docs.length ? dated(docs, st, stage, l) : null;
   if (!x) return ps;
   return ps.map((p) => (docs.some((z) => z.id === p.doc) ? p : { ...p, ...(ps.length === 1 ? { d: docDay(x, docs, st, stage, l, today) } : {}), doc: x.id }));
+}
+
+/** Money recorded by hand: its day (today when not said), its amount (null: as planned) and way. `of`: the amount there it
+ *  corrects (its id), or MORE for one more; without it the money by hand is this one alone. `add`: it counts beside the
+ *  documents there. */
+export interface HandRecv { date: string; amount: number | null; how?: PayHow; add?: boolean; of?: string }
+/** The line once `r` is recorded at it, null when the amount it corrects is gone (cancelled by a teammate since). `docs`: those
+ *  counted there; `id`: a new amount's. Whether it counts as complete is the caller's. */
+export function lineRecv(l: PayLine, docs: DealDoc[], st: DealStep, stage: string, today: string, r: HandRecv, by: Pick<HandPart, 'at' | 'by'>, id: string): PayLine | null {
+  const ps = r.of === undefined ? [] : handsNow(l, docs, st, stage, today), old = ps.find((x) => x.id === r.of), d = r.date || today;
+  if (r.of !== undefined && r.of !== MORE && !old) return null;
+  if (!ps.length || (r.of === HAND && !l.parts && !old!.doc)) {
+    const { parts: _was, ...line } = l;
+    return { ...line, rcv: d, got: r.amount, how: r.how ?? l.how, add: r.of === MORE ? docs.length > 0 : r.add ?? l.add, ...by };
+  }
+  const part = { ...old, id: old?.id ?? id, d, amt: r.amount ?? 0, how: r.how ?? old?.how ?? l.how, ...by };
+  return withHands({ ...l, ...by }, [...ps.filter((x) => x !== old), part], (z) => docs.some((x) => x.id === z), l.add || docs.length > 0);
+}
+/** The line once its money by hand, or one amount of it (`of`), is cancelled; null when that one is gone already. */
+export function lineBack(l: PayLine, docs: DealDoc[], by: Pick<HandPart, 'at' | 'by'>, of?: string): PayLine | null {
+  const ps = handParts(l), rest = of === undefined ? [] : ps.filter((x) => x.id !== of);
+  return of !== undefined && rest.length === ps.length ? null : withHands({ ...l, full: false, fullAt: null, ...by }, rest, (z) => docs.some((x) => x.id === z), l.add);
 }
 
 /** Of the amounts by hand `ps`, what a document showing `figs` (its amount first) is the receipt of: the one of such an amount,

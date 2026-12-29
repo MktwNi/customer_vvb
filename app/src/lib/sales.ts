@@ -458,10 +458,9 @@ export function stageDocs(s: SalesState, d: Deal): { by: Record<string, DealDoc[
 }
 /** The Actual documents counted at a stage (with an amount), oldest confirmation first: what a new
  *  document there may replace ("ใช้ยอดนี้แทน") instead of adding to. */
-export const countedAt = (s: SalesState, d: Deal, stage: string) =>
-  docsOf(s, d.id)
-    .filter((x) => x.stage === stage && x.target === 'actual' && x.amount != null)
-    .sort((a, b) => (a.cAt || a.at || '').localeCompare(b.cAt || b.at || ''));
+export const countedAt = (s: SalesState, d: Deal, stage: string) => paidDocs(s, d.id, stage).sort((a, b) => (a.cAt || a.at || '').localeCompare(b.cAt || b.at || ''));
+/** The same in the order they were attached: what an installment's money is read from (lineView, lib/receipts.ts). */
+export const paidDocs = (s: SalesState, id: string, stage: string) => docsOf(s, id).filter((x) => x.stage === stage && x.target === 'actual' && x.amount != null);
 
 /** Plain number from user / imported text ("1,234.50", "฿ 12 000", "") — null when empty or not a number. */
 export function money(v: unknown): number | null {
@@ -1271,7 +1270,7 @@ export interface LineView extends PlanEntry {
 /** One installment, plan against actual. A document replaces a hand receipt unless the user kept both
  *  ("นับเพิ่ม"), so a stage is never counted twice; several documents at one stage add up. */
 export function lineView(s: SalesState, d: Deal, x: PlanEntry, today: string): LineView {
-  const docs = docsOf(s, d.id).filter((z) => z.stage === x.stage && z.target === 'actual' && z.amount != null);
+  const docs = paidDocs(s, d.id, x.stage);
   const l = x.line, hands = openParts(l, docs), hand = hands.length > 0;
   const handGot = Math.round(hands.reduce((a, z) => a + z.amt, 0) * 100) / 100;
   const got = Math.round((docs.reduce((a, z) => a + (z.amount || 0), 0) + handGot) * 100) / 100;
@@ -1480,7 +1479,7 @@ export function withDoc(s: SalesState, d: Deal, info: AttachInfo, today: string)
     }
   }
   const k = `${d.id}/${stage}`, pl = (s.pays || {})[k];
-  const line = pl && counts ? lineWith(pl, docsOf(s, d.id).filter((x) => x.stage === stage && countsActual(x)), stepOf(s, d.id, stage), stage, today, { id, hand: info.hand, replace: info.replace, addHand: info.addHand }) : null;
+  const line = pl && counts ? lineWith(pl, paidDocs(s, d.id, stage), stepOf(s, d.id, stage), stage, today, { id, hand: info.hand, replace: info.replace, addHand: info.addHand }) : null;
   const pays = line ? { ...s.pays, [k]: line } : s.pays;
   if (stage && (!isPayAt(s, d.id, stage) || counts)) {
     const st = stepOf(s, d.id, stage), ad = info.docDate && info.docDate <= today ? info.docDate : today;

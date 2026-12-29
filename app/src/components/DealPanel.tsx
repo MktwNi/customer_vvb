@@ -1177,7 +1177,7 @@ function RecvForm({ d, l, attach }: { d: Deal; l: LineView; attach: Attach }) {
   const save = (thenAttach = false) => {
     if (!ok) return;
     // a part-paid line accounting checked, or money landing in a closed month: asked first
-    askPay(e, { d, after: previewOf.pay(e.sales, d.id, l.stage, { rcv: date || today, got: got ?? null, full: fullOn }), kind: 'edit', title: 'บันทึกรับเงิน ' + l.code, verb: 'บันทึกรับเงิน', run: () => {
+    askPay(e, { d, after: previewOf.pay(e.sales, d.id, l.stage, { date, amount: got ?? null }, today), kind: 'edit', title: 'บันทึกรับเงิน ' + l.code, verb: 'บันทึกรับเงิน', run: () => {
       const ready = e.markPaid(d.id, l.stage, { date, amount: got ?? null, how, full: fullOn });
       set({ dpPlan: '' });
       // (the receipt of the money just typed: it counts in that money's place, lib/attachPlan R5c)

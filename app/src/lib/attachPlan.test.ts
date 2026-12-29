@@ -487,7 +487,7 @@ describe('"รับเงินแล้ว (ไม่มีไฟล์)": one
   it('the pay guard still asks first when the month the money lands in is closed', async () => {
     const e = mk(), id = await job(e, { plan: 1 });
     const d = deal(e, id), r = recvPlan(e.sales, d, 'PAY1', TODAY)!;
-    const after = previewOf.pay(e.sales, id, 'PAY1', { rcv: TODAY, got: r.amount, full: false });
+    const after = previewOf.pay(e.sales, id, 'PAY1', { date: TODAY, amount: r.amount }, TODAY);
     const rows = (s: typeof e.sales) => dealChecks(s, s.deals[id], {}, '2026-01-01', TODAY);
     const closed: Record<string, MonthClose> = { '2026-10': { by: 'ฝน', at: '2026-10-19T00:00:00.000Z', n: 1, amt: 0 } };
     expect(guardHits(rows(e.sales), closed, { after: rows(after) }).length).toBeGreaterThan(0);
