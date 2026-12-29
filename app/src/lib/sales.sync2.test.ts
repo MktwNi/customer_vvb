@@ -133,7 +133,7 @@ describe('Sales Tracker: second review', () => {
     const r = await A.importTracker(f, '2562');
     expect(A.sales.cfg.sections).toContain('Webinar 2562');
     await syncAll();
-    expect(A.undoImport(r.batch)).toBe(1);
+    expect(A.undoImport(r.batch)?.deals).toBe(1);
     expect(A.sales.cfg.sections).not.toContain('Webinar 2562'); // the section it added went with it
     await syncAll();
     vi.setSystemTime(Date.now() + 60000);

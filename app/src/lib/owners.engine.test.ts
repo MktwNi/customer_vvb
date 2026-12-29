@@ -141,6 +141,17 @@ describe('a job saved before ผู้ดูแลรอง, several names in on
   });
 });
 
+it('a file imported with several names in one cell (lib/importJobs): its main one and the others, for the whole team', async () => {
+  const f = Object.assign(new Blob(['\ufeffลูกค้า,บริการ,ผู้รับผิดชอบ\r\nบริษัท ตัวอย่างหนึ่ง จำกัด,CFO,"สมชาย, มาลี"\r\nบริษัท ตัวอย่างสอง จำกัด,CFO,วิชัย\r\n']), { name: 'งานขาย.csv' }) as File;
+  expect((await A.importTracker(f, '2569')).deals).toBe(2);
+  await syncAll();
+  for (const e of [A, B]) {
+    const of = (client: string) => people(e, Object.values(e.sales.deals).find((d) => d.client === client)!.id);
+    expect(of('บริษัท ตัวอย่างหนึ่ง จำกัด')).toEqual(['สมชาย', ['มาลี']]);
+    expect(of('บริษัท ตัวอย่างสอง จำกัด')).toEqual(['วิชัย', []]);
+  }
+});
+
 describe('changing who looks after a job', () => {
   it('the main one alone, the others alone, or both at once: the job and its history say so', async () => {
     const id = await job({ resp: 'สมชาย' });

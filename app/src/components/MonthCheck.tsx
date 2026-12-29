@@ -225,7 +225,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, year, sco
 
   const title = ym ? `ตรวจรับเงิน | ${ymTh(ym)}` : `ตรวจรับเงิน | ทั้งปี ${year}`;
   const n = sum.gotN + sum.lateN + sum.owedN;
-  const sub = `${fmtN(n)} รายการ | รวม ${m0(sumTotal(sum))} บาท | ${ym ? `เท่ากับแท่ง ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดเงินเข้าทั้งปี'}`;
+  const sub = `${fmtN(n)} รายการ | รวม ${m0(sumTotal(sum))} บาท | ${ym ? `เท่ากับยอด ${ymTh(ym, true).split(' ')[0]} ในกราฟ` : 'เท่ากับการ์ดเงินเข้าทั้งปี'}`;
   const monthOpts = [
     { v: 'y', label: `ทั้งปี ${year}`, n: fmtN(rows.filter((r) => r.kind !== 'orphan').length) + ' รายการ' },
     ...MONTH_IDX.map((i) => {
