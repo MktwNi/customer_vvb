@@ -143,6 +143,8 @@
 .pop-sum{flex:1;min-width:0;font-size:var(--fs-sec);color:var(--muted);line-height:1.45}
 .pop-sum b{font-weight:500;color:var(--ink)}
 .fval-cancel{font-size:var(--fs-body);padding:6px 10px;border-radius:var(--r-pill)}
+/* a tick that reads the field more closely ("เฉพาะผู้ดูแลหลัก"): under the list, and it stays put while the list scrolls */
+.fval-only{flex:none;margin-top:6px}
 @media (hover:hover){.fval-cancel:hover:not(:disabled){box-shadow:none}}
 
 /* ---- the date popover: ranges one click away | นับจากวันที่ | hint | จาก – ถึง | the month (or the 12 months) */
