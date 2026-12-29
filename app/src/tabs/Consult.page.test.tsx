@@ -115,11 +115,11 @@ describe('the head', () => {
 describe('the big card', () => {
   it('the whole work, real and planned (owner, 29 Dec 2569: "ผู้บริหารต้องการเห็นเป็นผลงานรวม actual plan"), and its days', () => {
     expect(words(big(page(MID)))).toMatch(/^ผลงานรวม จริง 23 % แผนถึงวันนี้ 26 % ช้ากว่าแผน 3% \| เสร็จ 5 จาก 25 งาน เหลืออีก 172 วัน 5 ต\.ค\. 2569 ถึง 19 มิ\.ย\. 2570 /);
-    expect(words(big(page()))).toMatch(/^ผลงานรวม จริง 22 % แผนถึงวันนี้ 22 % ตามแผน \| เสร็จ 5 จาก 25 งาน /);
+    expect(words(big(page()))).toMatch(/^ผลงานรวม จริง 22 % แผนถึงวันนี้ 22 % ยังไม่มีใครใส่ผลจริง นับตามแผน \| เสร็จ 5 จาก 25 งาน /);
   });
   it('both by the month: the plan to its end, the work up to today, each stretch with its figures on pointing', () => {
     const w = part(big(page(MID)), /<div class="pj-w[ "][\s\S]*?<\/div><\/div>/);
-    expect(w).toMatch(/^<div class="pj-w many" aria-hidden="true">/); // (the figures beside it say the same of today)
+    expect(w).toMatch(/^<div class="pj-w" aria-hidden="true">/); // (the figures beside it say the same of today)
     expect([/<path class="p" d="M0 100C/.test(w), /<path class="r" d="M0 100C/.test(w), /<path class="a" d="M0 100C[^"]*V100H0Z"/.test(w)]).toEqual([true, true, true]);
     const tips = [...w.matchAll(/title="([^"]*)"/g)].map((m) => m[1].replace(/\u00a0/g, ' '));
     expect(tips.slice(0, 5)).toEqual(['สิ้นวันที่ 31 ต.ค. | จริง 16% | แผน 16%', 'สิ้นวันที่ 30 พ.ย. | จริง 21% | แผน 21%', 'วันนี้ | จริง 23% | แผน 26%', 'สิ้นวันที่ 31 ธ.ค. | แผน 26%', 'สิ้นวันที่ 31 ม.ค. 70 | แผน 27%']);

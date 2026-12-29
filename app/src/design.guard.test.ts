@@ -96,7 +96,7 @@ function codeWeightDrift(rel: string, src: string, fw: Record<string, number>) {
 }
 /** Off the scale on purpose, one rule and one value each: the money of the year on Cashflow, fitted to its card (owner, 29 Dec
  *  2569: "อยากให้ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ เพราะเป็นสิ่งที่ต้องการแสดงที่สุด"), and how far a consulting project has come, on its page. */
-const SIZE_KEPT: Record<string, string> = { '.big .cfk-v': 'min(92px,calc((100cqi - 62px)/var(--em)))', '.pj-big .pj-v': 'clamp(72px,9cqi,92px)' };
+const SIZE_KEPT: Record<string, string> = { '.big .cfk-v': 'min(92px,calc((100cqi - 62px)/var(--em)))', '.pj-big .pj-v': 'min(clamp(72px,9cqi,92px),20cqi)' };
 /** Sizes off the scale in a stylesheet, rule by rule (the wordmark and SIZE_KEPT kept). */
 function cssSizeDrift(rel: string, css: string) {
   const code = noComments(css);

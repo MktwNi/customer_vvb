@@ -18,8 +18,9 @@ export function spanShort(a: string, b: string, today?: string): string {
   return a.slice(0, 7) === b.slice(0, 7) ? `${+a.slice(8)} ถึง ${day(b)}` : `${today && a.slice(0, 4) === b.slice(0, 4) ? dmTh(a) : day(a)} ถึง ${day(b)}`;
 }
 
-/** One name on the head of the plan's time: its first day, where that stands (0 to 100), its words, and the year where that begins. */
-export interface PlanTick { day: string; at: number; label: string; year?: string }
+/** One name on the head of the plan's time: its first day, where that stands (0 to 100), its words, and the year where that begins.
+ *  `spare`: one of those that go where there is little room, and the room it has (0 to 1 of the time). */
+export interface PlanTick { day: string; at: number; label: string; year?: string; spare?: number }
 export interface PlanScale { from: string; to: string; days: number; unit: 'week' | 'month'; ticks: PlanTick[]; at: (iso: string) => number }
 
 /** A plan this short is drawn by the week: on whole months its days would be too thin to see. */
@@ -27,7 +28,9 @@ const WEEKS_UNDER = 63;
 /** The room a name of the time needs before the plan's end. */
 const NAME = 6;
 /** From a plan this long on, its days are said with their year: a day and its month come twice. */
-const YEARS_FROM = 366;
+export const YEARS_FROM = 366;
+/** How far apart two names have to stand on the narrowest screen: a month; one with its year, or the day a week begins. */
+const NEAR = 15, NEAR_LONG = 22;
 /**
  * The time a plan is drawn over: whole months from its first day to its last, or whole weeks when it is short. The days the
  * work really took are on it too, also those before the plan or after it.
@@ -52,6 +55,11 @@ export function planScale(phases: Phase[], today: string): PlanScale {
   const ticks = starts.filter((_, i) => i % step === 0).map((d, i, all): PlanTick => (100 - at(d) < NAME ? { day: d, at: at(d), label: '' } : {
     day: d, at: at(d), label: week ? dmTh(d) : TH_M[+d.slice(5, 7) - 1], ...(!i || d.slice(0, 4) !== all[i - 1].slice(0, 4) ? { year: be(d) } : {}),
   }));
+  // where there is little room these stay: the names a year begins at, then those of the others that stand clear of them and of the end
+  const named = ticks.filter((k) => k.label), near = week || days >= YEARS_FROM ? NEAR_LONG : NEAR, stay: PlanTick[] = [];
+  for (const k of [...named.filter((x) => x.year), ...named]) if (100 - k.at >= near && stay.every((x) => Math.abs(x.at - k.at) >= near)) stay.push(k);
+  const gap = Math.min(...named.slice(1).map((k, i) => k.at - named[i].at));
+  for (const k of named) if (!stay.includes(k)) k.spare = Math.min(gap, 100 - k.at) / 100;
   return { from, to, days, unit: week ? 'week' : 'month', ticks, at };
 }
 
@@ -161,9 +169,11 @@ export function risePath(drawn: WorkPoint[], next?: WorkPoint): string {
 }
 
 /** The project against its plan, in words: "ช้ากว่าแผน 4%", "เร็วกว่าแผน 19%", "ตามแผน"; none where there is nothing to say
- *  (on hold, done, or not begun and not due to). */
+ *  (on hold, done, or not begun and not due to). While nobody has said how far any task really is, the work is counted as its
+ *  plan has it, and that is said, not "ตามแผน". */
 export function againstPlan(p: Project, v: ProjectView, today: string): string {
   if (p.status === 'hold' || p.status === 'done') return '';
+  if (p.status === 'going' && !p.phases.some((ph) => ph.tasks.some((t) => t.prSet || t.aStart || t.aEnd))) return 'ยังไม่มีใครใส่ผลจริง นับตามแผน';
   const is = Math.round(v.progress * 100), plan = Math.round(planProgress(p, today) * 100);
   if (is === plan) return p.status === 'going' ? 'ตามแผน' : '';
   return is < plan ? `ช้ากว่าแผน ${plan - is}%` : `เร็วกว่าแผน ${is - plan}%`;

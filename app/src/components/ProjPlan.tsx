@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Segmented } from './ui';
 import { Th } from './Th';
+import { tickAt } from './ProjTop';
 import { ownerOf, type OwnerGroup, type Phase, type Project, type ProjectView, type Task } from '../lib/consult';
 import { planMark, planNow, planOf, planScale, workDays, type PlanMark, type PlanScale } from '../lib/projPage';
 
@@ -52,7 +53,7 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
         <Segmented label="ผู้ทำงาน" value={who} onChange={setWho} options={WHO} />
       </div>
       {phases.length ? (
-        <div className={'pjt-g' + (now ? ' on' : '') + (s.ticks.length > 8 ? ' many' : '')} style={css({ '--now': `${s.at(today) + 50 / s.days}%` })} role="table" aria-labelledby="cs-plan-t">
+        <div className={'pjt-g' + (now ? ' on' : '')} style={css({ '--now': `${s.at(today) + 50 / s.days}%` })} role="table" aria-labelledby="cs-plan-t">
           <div className="pjt-r pjt-hd" role="row">
             <span className="pjt-n" role="columnheader">งาน</span>
             <span className="pjt-o" role="columnheader">ผู้รับผิดชอบ</span>
@@ -60,8 +61,8 @@ export function ProjPlan({ p, v, today, open, onOpen, editor }: { p: Project; v:
             <span className="pjt-p" role="columnheader"><span className="sr-only">จริง</span></span>
             <span className="pjt-q" role="columnheader"><span className="sr-only">แผน</span></span>
             <span className="pjt-w" role="columnheader"><span className="sr-only">วันที่</span></span>
-            <span className="pjt-t" aria-hidden="true">
-              {s.ticks.map((k) => k.label && <span key={k.at} style={{ left: `${k.at}%` }}>{k.year && <small>{k.year}</small>}{k.label}</span>)}
+            <span className={'pjt-t' + (s.unit === 'week' ? ' wide' : '')} aria-hidden="true">
+              {s.ticks.map((k) => k.label && <span key={k.at} {...tickAt(k)}>{k.year && <small>{k.year}</small>}{k.label}</span>)}
               {now && <b className="pjt-now">วันนี้</b>}
             </span>
           </div>

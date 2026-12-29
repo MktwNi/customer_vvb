@@ -12,7 +12,7 @@ import { fmtN, isoTh } from '../lib/format';
 import { svcText } from '../lib/jobs';
 import type { ProjMoney } from '../lib/money';
 import type { Deal, LineView } from '../lib/sales';
-import { againstPlan, dayShort, daysWords, planOf, planProgress, planScale, risePath, workLines } from '../lib/projPage';
+import { YEARS_FROM, againstPlan, dayShort, daysWords, planOf, planProgress, planScale, risePath, workLines, type PlanTick } from '../lib/projPage';
 
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
 const pc = (x: number) => Math.round(x * 100);
@@ -84,15 +84,17 @@ function Stop({ state }: { state: PhaseView['state'] }) {
   );
 }
 
+/** Where a name of the time stands; a spare one goes by itself where there is no room for it (proj.css). */
+export const tickAt = (k: PlanTick) => ({ className: k.spare == null ? undefined : 'pj-spare', style: { left: `${k.at}%`, '--room': k.spare } as CSSProperties });
 const at = (x: number, y: number) => ({ left: `${x}%`, bottom: `${y}%` });
 /** The work over the plan's time: a pale line as planned, to its end, and over it a white one as done, up to today. The figures
  *  beside it say the same of today, so it is only drawn; pointed at, it says those of every stretch of the time. */
 function WorkChart({ p, today }: { p: Project; today: string }) {
   const s = planScale(p.phases, today), { days, plan, real, next } = workLines(p, s, today), done = risePath(real, next), i = p.status === 'done' ? -1 : days.indexOf(today);
   const now = i < 0 ? null : { x: real[i + 1][0], y: real[i + 1][1], due: plan[i + 1][1], top: Math.max(real[i + 1][1], plan[i + 1][1]) };
-  const apart = !!now && Math.abs(now.y - now.due) >= 9; // (closer, the two dots would be one)
+  const apart = !!now && Math.abs(now.y - now.due) >= 9, long = s.days >= YEARS_FROM; // (closer, the two dots would be one)
   return (
-    <div className={'pj-w' + (s.ticks.length > 8 ? ' many' : '')} aria-hidden="true">
+    <div className="pj-w" aria-hidden="true">
       <div className="pj-w-p">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
           <linearGradient id="pj-wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff" stopOpacity=".34" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
@@ -110,7 +112,7 @@ function WorkChart({ p, today }: { p: Project; today: string }) {
         )}
         {days.map((d, k) => <i key={d} className="h" style={{ left: `${plan[k][0]}%`, width: `${plan[k + 1][0] - plan[k][0]}%` }} title={[d === today ? 'วันนี้' : `สิ้นวันที่ ${dayShort(d, today)}`, real[k + 1] && `จริง ${Math.round(real[k + 1][1])}%`, `แผน ${Math.round(plan[k + 1][1])}%`].filter(Boolean).join(' | ')} />)}
       </div>
-      <div className="pj-w-x">{s.ticks.map((k) => k.label && <span key={k.day} className={k.year && 'y'} style={{ left: `${k.at}%` }}>{k.label}{k.year && s.days >= 366 && ` ${k.year.slice(-2)}`}</span>)}</div>
+      <div className={'pj-w-x' + (s.unit === 'week' || long ? ' wide' : '')}>{s.ticks.map((k) => k.label && <span key={k.day} {...tickAt(k)}>{k.label}{k.year && long && ` ${k.year.slice(-2)}`}</span>)}</div>
     </div>
   );
 }

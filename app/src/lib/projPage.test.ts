@@ -86,6 +86,19 @@ describe('the time a plan is drawn over', () => {
     // (three years and half a month: the line of the last January is there, without its name)
     expect(names('2029-01-15')).toEqual(['2569ม.ค.', 'ก.ค.', '2570ม.ค.', 'ก.ค.', '2571ม.ค.', 'ก.ค.', '']);
   });
+  it('where there is little room the names a year begins at stay, then those that stand clear of them and of the end', () => {
+    const stay = (from: string, to: string) => planScale(plan(task(from, to)), TODAY).ticks.filter((k) => k.label && k.spare == null).map((k) => (k.year || '') + k.label);
+    expect(stay('2026-09-21', '2027-06-05')).toEqual(['2569ก.ย.', 'พ.ย.', '2570ม.ค.', 'มี.ค.', 'พ.ค.']);
+    expect(stay('2026-10-05', '2027-06-19')).toEqual(['2569ต.ค.', '2570ม.ค.', 'มี.ค.', 'พ.ค.']);
+    expect(stay('2026-01-05', '2029-01-15')).toEqual(['2569ม.ค.', '2570ม.ค.', '2571ม.ค.']);
+    expect(stay('2026-12-21', '2027-02-14')).toEqual(['256921 ธ.ค.', '25704 ม.ค.', '18 ม.ค.', '1 ก.พ.']);
+    expect(stay('2026-12-21', '2027-01-24')).toEqual(['256921 ธ.ค.', '25704 ม.ค.']); // (five weeks, all named where there is room)
+    // a spare one knows the room it has: to the name next to it, or to the end where that is nearer
+    const s = planScale(plan(task('2026-01-15', '2027-05-20')), TODAY), near = s.ticks.filter((k) => k.spare != null);
+    expect(near.length).toBeGreaterThan(3);
+    for (const k of near) expect(k.spare! * 100, k.day).toBeLessThanOrEqual(100 - k.at + 1e-9);
+    expect(near.at(-1)!.spare! * 100).toBeCloseTo(100 - near.at(-1)!.at);
+  });
   it('holds the days the work really took, before the plan or after it', () => {
     const s = planScale(plan(task('2026-10-05', '2027-01-20', { aStart: '2026-09-28' }), task('2026-11-02', '2026-11-04', { aStart: '2026-11-02', aEnd: '2027-03-02', pr: 1, prSet: true })), TODAY);
     expect([s.from, s.to]).toEqual(['2026-09-01', '2027-03-31']);
@@ -226,13 +239,18 @@ describe('the work of the whole project, planned and real', () => {
 
 describe('the project against its plan', () => {
   it('begun: behind, ahead or on it, in whole percents', () => {
-    const on = project('2026-10-05');
+    const on = project('2026-10-05', { 1.1: { pr: 1 } });
     expect(planProgress(on, TODAY)).toBeCloseTo(projectView(on, TODAY).progress);
     expect(againstPlan(on, projectView(on, TODAY), TODAY)).toBe('ตามแผน');
     const behind = project('2026-10-05', { 1.3: { pr: 0 }, 1.4: { pr: 0 } });
     expect(againstPlan(behind, projectView(behind, TODAY), TODAY)).toBe('ช้ากว่าแผน 8%');
     const ahead = project('2026-10-05', { 2.4: { pr: 1 }, 2.5: { pr: 1 } });
     expect(againstPlan(ahead, projectView(ahead, TODAY), TODAY)).toBe('เร็วกว่าแผน 8%');
+  });
+  it('while nobody has said how far any task is: that it only follows its plan', () => {
+    const none = project('2026-10-05');
+    expect(planProgress(none, TODAY)).toBeCloseTo(projectView(none, TODAY).progress);
+    expect(againstPlan(none, projectView(none, TODAY), TODAY)).toBe('ยังไม่มีใครใส่ผลจริง นับตามแผน');
   });
   it('says nothing of one not begun, on hold or done', () => {
     for (const p of [project('2027-01-26'), project('2026-10-05', { 1.3: { pr: 0 } }, 'hold'), project('2025-10-06')]) expect(againstPlan(p, projectView(p, TODAY), TODAY), p.status).toBe('');

@@ -1,7 +1,7 @@
 /* The page of one consulting project (tabs/Consult.tsx; components/ProjTop, components/ProjPlan), drawn as one page: its head on
    the ground of the page, how far it has come on the big card, three white cards, and the plan. One colour, from pale (to do)
    to deep (done); what is late is the only thing in another (owner, 29 Dec 2569: "ปรับใหม่ ไม่สวยเลยครับ"). */
-.pj{--pj-pale:#C6E0DB;--pj-mid:#57AEA3;--pj-in:#187D73;--pj-due:#A5CFC9;display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;container:pj/inline-size;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.pj{--pj-pale:#C6E0DB;--pj-mid:#57AEA3;--pj-in:#187D73;--pj-due:#ABD3CD;display:flex;flex-direction:column;gap:var(--sp-4);min-width:0;container:pj/inline-size;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 :where(.pj-h,.pj-big,.pj-c,.pjt) :is(h1,h2,h3,dl,dd,p,ol){margin:0;padding:0}
 .pj-ps{list-style:none}
 
@@ -24,13 +24,13 @@
 .pj-c .pj-job{display:inline-flex}
 
 /* the big card: on the left the two figures, the work done and the work planned, each with its line; beside them those lines by the month */
-.pj-big{padding:28px 34px 30px;border-radius:32px;color:#fff;background:radial-gradient(90% 170% at 100% 0,#1C8277,transparent 62%),linear-gradient(140deg,#084640,#0F766E 78%);box-shadow:0 30px 54px -26px rgb(10 76 70/.7)}
+.pj-big{padding:28px 34px 30px;border-radius:32px;color:#fff;background:radial-gradient(90% 170% at 100% 0,#1A7E74,transparent 62%),linear-gradient(140deg,#084640,#0F766E 78%);box-shadow:0 30px 54px -26px rgb(10 76 70/.7)}
 .pj-b1{display:grid;grid-template-columns:auto minmax(0,1fr);gap:20px clamp(32px,5cqi,64px)}
 .pj-l{display:block;font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2)}
 .pj-big .pj-l{font-size:var(--fs-section);font-weight:500;line-height:1.4;color:#fff}
-.pj-big .pj-v{display:block;font-size:clamp(72px,9cqi,92px);font-weight:500;line-height:1.12;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pj-big .pj-v{display:block;font-size:min(clamp(72px,9cqi,92px),20cqi);font-weight:500;line-height:1.12;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .pj-big .pj-v small{margin-left:4px;font-size:var(--fs-hero);font-weight:500;letter-spacing:0}
-.pj-vs{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:28px}
+.pj-vs{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:clamp(12px,5cqi,28px)}
 .pj-vs>div{display:contents}
 .pj-vs dt{grid-row:2;font-size:var(--fs-body);line-height:1.6;white-space:nowrap}
 .pj-vs dd{grid-row:1}
@@ -61,6 +61,12 @@
 .pj-w .h{top:0;bottom:0}
 .pj-w-x{position:relative;height:24px;margin-top:2px;border-top:1px solid rgb(255 255 255/.24);font-size:var(--fs-sec);color:rgb(255 255 255/.86)}
 .pj-w-x span{position:absolute;top:5px;white-space:nowrap}
+/* (names of the time, a spare one: with less room than a name needs it has no width at all) */
+.pj-w-x{--need:2.6em}
+.pj-w-x.wide{--need:4.1em}
+.pjt-hd .pjt-t{--need:3em}
+.pjt-hd .pjt-t.wide{--need:4.4em}
+.pj .pj-spare{max-width:calc((100%*var(--room) - var(--need))*99999);overflow:hidden}
 .pj-ps{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));row-gap:22px;margin-top:26px}
 .pj-ps li{position:relative;padding-right:18px;min-width:0}
 .pj-ps li::before,.pj-ps li::after{content:'';position:absolute;top:8px;left:12px;height:8px;border-radius:0 9px 9px 0}
@@ -68,7 +74,7 @@
 .pj-ps li.end::before{right:0}
 .pj-ps li.end::after{width:calc((100% - 12px)*var(--p))}
 .pj-ps li::after{width:calc(100%*var(--p));background:linear-gradient(90deg,rgb(255 255 255/.72),#fff)}
-.pj-ps li>i{position:absolute;top:8px;left:12px;width:calc(100%*var(--q));height:8px;border-radius:0 9px 9px 0;background:rgb(255 255 255/.34)}
+.pj-ps li>i{position:absolute;top:8px;left:12px;width:calc(100%*var(--q));height:8px;border-radius:0 9px 9px 0;background:rgb(171 211 205/.62)}
 .pj-ps li.end>i{width:calc((100% - 12px)*var(--q))}
 .pj-mk{position:relative;z-index:1;display:block;width:24px;height:24px;margin-bottom:12px}
 .pj-ps b{display:block;font-size:var(--fs-body);font-weight:500;line-height:1.45}
@@ -192,8 +198,6 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pjt-w.pjt-w>span{position:static;display:flex;flex-wrap:wrap;gap:0 8px;padding:0;transform:none;background:none}
   .pjt-w b{margin:0}
   .pjt-t{grid-area:1/5/3/6}
-  /* (many names of months: every other one, and the one a year begins at) */
-  .many .pjt-hd .pjt-t>span:nth-of-type(even):not(:has(small)){display:none}
 }
 @container pj (max-width:940px){
   .pj-cs{grid-template-columns:1fr 1fr}
@@ -207,7 +211,8 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
   .pj-f{grid-template-columns:1fr 1fr;gap:12px 20px}
   .pj-big{padding:22px 22px 24px;border-radius:26px}
   .pj-when{justify-content:flex-start}
-  .many .pj-w-x span:nth-of-type(even):not(.y){display:none}
+  .pj-big .pj-v small{font-size:var(--fs-kpi)}
+  .pj-vs dt::before{width:16px;margin-right:7px}
   .pj-big .pj-when .pj-l{font-size:var(--fs-section)}
   .pj-ps{display:block;margin-top:20px}
   .pj-ps li{display:grid;grid-template-columns:24px minmax(0,1fr);column-gap:14px;padding:0 0 18px}
@@ -253,9 +258,16 @@ i.pjt-now{width:2px;margin-left:-1px;background:var(--brand);opacity:.45}
    the plan keep theirs, and the row that is open has a line round it */
 @media (forced-colors:active){
   .pj-big{border:1px solid CanvasText}
-  .pj-ps li::before,.pj-ps li::after,.pj-line,.pj-line i,.pjt-sp,.pjt-m,.pjt-pl,i.pjt-now{forced-color-adjust:none}
+  .pj-ps li::before,.pj-ps li::after,.pj-ps li>i,.pj-vs dt::before,.pj-w :is(.d,.n),.pj-line,.pj-line i,.pjt-sp,.pjt-m,.pjt-pl,i.pjt-now{forced-color-adjust:none}
+  .pj-big .pj-l,.pj-vs dt{position:relative;z-index:1} /* (there each word lies on a plate of its own, and that of the large figure is over them) */
   .pj-ps li::before{background:GrayText}
-  .pj-ps li::after{background:CanvasText}
+  @container pj (min-width:680.01px){.pj-ps li::before{height:2px;margin-top:3px}}
+  @container pj (max-width:680px){.pj-ps li::before{width:2px;margin-left:1px}}
+  .pj-ps li::after,.pj-vs dt::before,.pj-w :is(.d,.n){background:CanvasText;box-shadow:none}
+  .pj-ps li>i,.pj-vs .p dt::before,.pj-w .d.p{background:GrayText}
+  .pj-w path.a{display:none}
+  .pj-w path.p{stroke:GrayText}
+  .pj-w path.r{stroke:CanvasText}
   .pj-mk :is(circle,path){stroke:CanvasText}
   .pj-mk circle:first-child{fill:Canvas}
   .pj-mk circle+circle{fill:CanvasText}
