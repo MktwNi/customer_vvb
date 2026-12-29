@@ -23,10 +23,13 @@ export function formAt(v: PlanOpen): { stage: string; of: string } | null {
  *  month check; `end`: the last payment of that day, where the check's note stands. */
 export interface PlanPay extends Receipt { hand: HandPart | null; chk: ChkRow | undefined; end: boolean }
 const handOfPay = (l: LineView, id: string) => handParts(l.line).find((p) => p.id === id) || null;
-/** The payments listed under an installment, soonest first: of one paid more than once, or in part. One paid at once needs no
- *  list, its row says the day. `rows`: the deal's lines in the month check (payCheck dealChecks). */
+/** Whether an installment's payments are listed under its row: of one paid more than once, or in part. One paid at once needs
+ *  no list, its row says the day. */
+export const isListed = (l: LineView) => l.status !== 'off' && (l.receipts.length > 1 || (l.status === 'part' && !!l.receipts.length));
+/** The payments listed under an installment, soonest first; [] when it needs no list. `rows`: the deal's lines in the month
+ *  check (payCheck dealChecks). */
 export function planPays(l: LineView, rows: ChkRow[]): PlanPay[] {
-  if (l.status === 'off' || (l.receipts.length < 2 && l.status !== 'part')) return [];
+  if (!isListed(l)) return [];
   const of = (id: string) => rows.find((r) => r.kind === 'got' && r.line?.stage === l.stage && r.line.paid?.some((p) => p.id === id));
   const chk = l.receipts.map((x) => of(x.id));
   return l.receipts.map((x, i) => ({ ...x, hand: handOfPay(l, x.id), chk: chk[i], end: chk.lastIndexOf(chk[i]) === i }));

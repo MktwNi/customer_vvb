@@ -120,6 +120,22 @@ describe('two amounts by hand at an installment, and a receipt', () => {
   });
 });
 
+describe('what saving leaves (`next`), for the question before money accounting checked is changed', () => {
+  const at = (j: ReturnType<typeof job>, p: ReturnType<ReturnType<typeof job>['plan']>) => planOf(p.next!, p.next!.deals[j.d.id], TODAY)!.lines[0].receipts.map((r) => [r.d, r.amt, r.doc ? 'doc' : 'by hand']);
+  it('a receipt of one of the amounts, of the rest, or kept as evidence', () => {
+    const j = job(100000, TWICE);
+    expect(at(j, j.plan(j.facts(60000, '2026-10-06')))).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'doc']]);
+    const k = job(100000, [['2026-09-30', 40000]]);
+    expect(at(k, k.plan(k.facts(60000, '2026-10-06')))).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-06', 60000, 'doc']]);
+    expect(at(j, j.plan(j.facts(60000, '2026-10-06'), {}, undefined, false))).toEqual([['2026-09-30', 40000, 'by hand'], ['2026-10-05', 60000, 'by hand']]);
+  });
+  it('a quotation, or another paper: no question', () => {
+    const j = job(100000, TWICE);
+    expect(j.plan(j.facts(60000, '2026-10-06'), {}, { at: 'quote' }).next).toBeNull();
+    expect(j.plan(j.facts(60000, '2026-10-06'), {}, { at: 'other' }).next).toBeNull();
+  });
+});
+
 describe('an account that may attach documents but not record money on this job', () => {
   const NOTE = 'บัญชีของคุณแนบเอกสารได้ แต่แก้การรับเงินของงานนี้ไม่ได้ จึงเก็บใบนี้เป็นหลักฐาน ไม่นับยอด';
   it('the receipt of money recorded by hand there is kept as evidence: nothing would count twice once the team refuses the line', async () => {

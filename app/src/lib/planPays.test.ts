@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { dealChecks } from './payCheck';
-import { fixOpen, formAt, planPays, recvAfter, recvForm } from './planPays';
+import { fixOpen, formAt, isListed, planPays, recvAfter, recvForm } from './planPays';
 import { emptySales, newDeal, planOf, type DealDoc, type HandPart, type PayLine, type SalesState } from './sales';
 import { lineStatusView } from './salesUi';
 
@@ -43,6 +43,9 @@ describe('the payments listed under an installment', () => {
     expect(list(mk(one))).toEqual([['2026-11-28', 40000, null, 'h']]);
     expect(list(mk(two))).toEqual([['2026-11-28', 40000, null, 'h'], ['2026-12-05', 60000, null, 'b']]);
     expect(list(mk({ ...one, add: true }, [{ id: 'a', amount: 35000, docDate: '2026-12-05' }]))).toEqual([['2026-11-28', 40000, null, 'h'], ['2026-12-05', 35000, 'a', null]]);
+  });
+  it('listed or not is known without the list', () => {
+    expect([mk({}), mk({ rcv: '2026-12-08', got: 100000 }), mk(one), mk(two)].map((s) => isListed(line(s)))).toEqual([false, false, true, true]);
   });
   it('an amount by hand whose receipt came later: one payment, by hand and with its receipt', () => {
     const s = mk({ rcv: '2026-12-05', got: 60000, add: true, parts: [P('h', '2026-11-28', 40000, { doc: 'a' }), P('b', '2026-12-05', 60000)] }, [{ id: 'a', amount: 40000, docDate: '2026-11-30' }]);

@@ -122,6 +122,8 @@ export interface AttachPlan {
   left: { label: string; act: 'save' | 'editNo'; choice?: AttachChoice } | null;
   links: { other: boolean; type: boolean; note: boolean };
   tiles: TypeTile[];
+  /** money received: the sales state once it is saved (for the question before money accounting checked is changed) */
+  next: SalesState | null;
   /** the message after saving */
   toast: string;
   /** what the person agreed to: a change here at save time shows the new plan instead of saving */
@@ -321,6 +323,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
   const line0: LineView | null = mode === 'pay' && stage ? plan0?.lines.find((l) => l.stage === stage) || null : null;
   let title = '', sub = company, subShort = shortName(company), amountLabel = '', after = '', overTag = '', primary = '', quiet = 'ยกเลิก', toast = '';
   let left: AttachPlan['left'] = null;
+  let next: SalesState | null = null;
   let count: AttachPlan['count'] = null, save: AttachSave | null = null, noSave = false, full = false, fullStage = '', whtShort: AttachPlan['whtShort'] = null, merge: AttachPlan['merge'] = null;
   let links = { other: mode !== 'other', type: !jm && !rev, note: !!stage && stageOk(s, d, stage) };
   const noLabel = docNo ? ' ' + docNo : '';
@@ -445,6 +448,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
       }
     }
     const S2 = full && lineA ? { ...S1, pays: { ...S1.pays, [`${d.id}/${lineA.stage}`]: { ...S1.pays[`${d.id}/${lineA.stage}`], full: true, fullAt: lineA.got } } } : S1;
+    next = S2;
     const ready0 = closeReady(s, d, today), ready1 = closeReady(S2, d, today);
     const mA = dealMoney(S2, d), A = mA.actual;
     const lc = lineA ? code(s, d, lineA.stage, today) : pc;
@@ -567,7 +571,7 @@ export function attachPlan(s: SalesState, d: Deal, entry: AttachEntry, read: { f
     title, sub, subShort, docWord: WORD[kind], docNo, docDate, copies: !!f?.copies,
     amountLabel, reason, figs: f && mode !== 'other' && amount != null && !(links.other === false && mode === 'pay') ? figParts(f) : [], low, scan, chip,
     notice, party, after, overTag, count, save: noSave ? null : save, noSave, full, fullStage, whtShort, merge,
-    primary, primaryOff: mode !== 'other' && amount == null && !choice.later, quiet, left, links, tiles, toast,
+    primary, primaryOff: mode !== 'other' && amount == null && !choice.later, quiet, left, links, tiles, next, toast,
     key: JSON.stringify([notice?.tag, notice?.text, amount, primary, count, save?.stage, save?.target, save?.replace, save?.hand, full, merge?.stages, after]),
   };
 }
