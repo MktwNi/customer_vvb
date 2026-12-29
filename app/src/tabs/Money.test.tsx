@@ -149,7 +149,7 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
   });
   it('its job: whose, every installment with its day and how it stands, and what it adds up to', () => {
     const h = page(tracker({ a: { p: { forecast: 150000 }, pays: { PAY1: { amt: 50000, due: '2026-12-08', rcv: '2026-12-08' }, PAY2: { amt: 50000, due: '2026-12-25' }, PAY3: { amt: 40000, due: '2027-01-29' }, PAY4: { amt: 10000 } } } }));
-    expect(job(h)).toBe('ลูกค้า Company A หมวด Partner ผู้รับผิดชอบ ทดสอบ งวด 1/4 50,000 8 ธ.ค. 2569 รับแล้ว งวด 2/4 50,000 25 ธ.ค. 2569 เลยกำหนด 4 วัน งวด 3/4 40,000 29 ม.ค. 2570 อีก 31 วัน งวด 4/4 10,000 ยังไม่กำหนดวันรับ ยังไม่มีวัน กำหนดวันครบกำหนด ยอดทั้งหมด 150,000 รับแล้ว 50,000 ค้างรับทั้งงาน 100,000 เปิดงาน');
+    expect(job(h)).toBe('ลูกค้า Company A หมวด Partner ผู้รับผิดชอบ ทดสอบ งวด 1/4 50,000 8 ธ.ค. 2569 รับแล้ว งวด 2/4 50,000 25 ธ.ค. 2569 เลยกำหนด 4 วัน งวด 3/4 40,000 29 ม.ค. 2570 อีก 31 วัน งวด 4/4 10,000 ยังไม่กำหนดวันรับ กำหนดวันครบกำหนด ยอดทั้งหมด 150,000 รับแล้ว 50,000 ค้างรับทั้งงาน 100,000 เปิดงาน');
     expect(panel(h)).toMatch(/class="owp-p"[^>]*><i style="width:33.333%"/);
   });
   it('a name with a word its column would cut in two has a line of its own, a long one in smaller letters too', () => {
@@ -158,7 +158,7 @@ describe('ค้างรับรายลูกค้า (owner, 29 Dec 2569, 
   });
   it('one that owes all of it here says no more than that; money that came in without a day says so', () => {
     expect(job(page(tracker({ a: SOON })))).toContain('ยอดทั้งหมด 100,000 รับแล้ว 50,000 ค้างรับ 50,000 เปิดงาน');
-    expect(job(page(tracker({ a: { p: { forecast: 100000, actual: 40000 } } })))).toContain('พิมพ์เอง 40,000 ไม่มีวันที่รับ รับแล้ว ส่วนที่ยังไม่รับ 60,000 ยังไม่กำหนดวันรับ ยังไม่มีวัน ตั้งแผนชำระ');
+    expect(job(page(tracker({ a: { p: { forecast: 100000, actual: 40000 } } })))).toContain('พิมพ์เอง 40,000 ไม่มีวันที่รับ รับแล้ว ส่วนที่ยังไม่รับ 60,000 ยังไม่กำหนดวันรับ ตั้งแผนชำระ');
   });
   it('the plan opens from it, called by what it still needs, for whoever may set it', () => {
     const act = (j: Job, caps?: CapId[]) => buttons(/<div class="owp-d"[\s\S]*$/.exec(panel(page(tracker({ a: j }), {}, false, caps)))![0]);
@@ -269,9 +269,9 @@ describe('it follows the year picked over the page (owner, 29 Dec 2569: "เล�
     expect(jobs(page(t, Y70))).toEqual(['[Company A อีก 31 วัน 50,000]']);
     for (const ui of [{}, Y70]) expect(job(page(t, ui))).toContain('ค้างรับทั้งงาน 90,000');
   });
-  it('what is still to come in the other years is one press away: each with its money, and what of it is late or has no date', () => {
+  it('what is still to come in the other years is one press away: each with its money, and what of it is late', () => {
     page(s(), { slYear: '2572' });
-    expect(other().options.map((o) => [o.v, o.label, o.sub, o.n].join(' / '))).toEqual(['2569 / ปี 2569 / 2 งาน | เลยกำหนด 27,000 | ยังไม่กำหนดวันรับ 30,000 / 57,000 บาท', '2570 / ปี 2570 / 1 งาน / 50,000 บาท']);
+    expect(other().options.map((o) => [o.v, o.label, o.sub, o.n].join(' / '))).toEqual(['2569 / ปี 2569 / 2 งาน | เลยกำหนด 27,000 / 57,000 บาท', '2570 / ปี 2570 / 1 งาน / 50,000 บาท']);
     // the page's own year, over all of it: the cards, the chart and this panel; the same one again after that
     other().onChange!('2570');
     expect(at.sets).toEqual([{ slYear: '2570', slCashShow: '' }]);

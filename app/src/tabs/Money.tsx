@@ -83,7 +83,7 @@ export function Money() {
         </div>
         <div className="mn-h-r">
           {tab === 'cash'
-            ? cashYears.length > 1 && <Select variant="head" value={year} shown={`ปี ${year}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${year} (พ.ศ.)`} width={240} search={false} options={cashYears} onChange={setYear} />
+            ? cashYears.length > 1 && <Select variant="head" value={year} shown={`ปี ${year}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${year} (พ.ศ.)`} width={290} search={false} options={cashYears} onChange={setYear} />
             : years.length > 1 && <Segmented label="ปี" value={year} onChange={setYear} options={years.map((y) => ({ v: y, label: `ปี ${y}` }))} />}
           {tab === 'cash' && (
             <button type="button" className="btn" onClick={() => set({ slCashCsv: true })}>

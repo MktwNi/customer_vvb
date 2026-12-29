@@ -26,9 +26,9 @@ const wordOf = (k: OwedKind | '', short?: boolean) => TABS.find((t) => t.k === k
 
 /** When the first of a job's money is due, under its name: all a line says of how it stands. */
 const whenOf = (l: CashLine, today: string) => (!l.date ? 'ยังไม่กำหนดวันรับ' : l.status === 'late' ? `เลยกำหนด ${fmtN(l.lateDays)} วัน` : l.date === today ? 'ครบกำหนดวันนี้' : `อีก ${fmtN(daysBetween(today, l.date))} วัน`);
-/** How one of its amounts stands. */
+/** How one of its amounts stands (without a day: what stands where the day would says it already). */
 const standOf = (l: CashLine, today: string, short: boolean) =>
-  l.kind === 'got' ? 'รับแล้ว' : !l.date ? 'ยังไม่มีวัน' : l.status === 'late' ? `${short ? 'เลย' : 'เลยกำหนด'} ${fmtN(l.lateDays)} วัน` : l.date === today ? 'วันนี้' : `อีก ${fmtN(daysBetween(today, l.date))} วัน`;
+  l.kind === 'got' ? 'รับแล้ว' : !l.date ? '' : l.status === 'late' ? `${short ? 'เลย' : 'เลยกำหนด'} ${fmtN(l.lateDays)} วัน` : l.date === today ? 'วันนี้' : `อีก ${fmtN(daysBetween(today, l.date))} วัน`;
 
 /** The job open: whose, every installment of it, of any year, and what they add up to. */
 function Job({ S, r, year, today, phone, id }: { S: SalesState; r: OwedRow; year: string; today: string; phone: boolean; id: string }) {
@@ -59,7 +59,7 @@ function Job({ S, r, year, today, phone, id }: { S: SalesState; r: OwedRow; year
             <span>{l.n > 0 ? instText(l) : instSub(l)}</span>
             <b className={m0(l.amt).length > 9 ? 'long' : undefined}>{m0(l.amt)}</b>
             <span>{l.date ? dayTh(l.date) : l.kind === 'got' ? 'ไม่มีวันที่รับ' : 'ยังไม่กำหนดวันรับ'}</span>
-            <em>{standOf(l, today, phone)}</em>
+            {(l.date || l.kind === 'got') && <em>{standOf(l, today, phone)}</em>}
           </li>
         ))}
         {e.canDeal('edit.pay', d) && <li className="act"><button type="button" onClick={() => set({ deal: d.id, dpPlan: 'edit' })}><Icon name="pen" size={20} /><span><Th>{act}</Th></span></button></li>}
@@ -149,7 +149,7 @@ export function OwedPanel({ S, rows: every, year, onYear, today }: { S: SalesSta
             {others.length > 0 && (
               <Select
                 variant="tool" className="owp-oy" label="ปีอื่นที่ยังค้างรับ" value="" shown={`ปีอื่นอีก ${m0(rest)}`} ariaLabel={`ปีอื่นอีก ${m0(rest)} บาท เลือกดูปีอื่น`} width={300}
-                options={others.map((y) => ({ v: y.year, label: `ปี ${y.year}`, sub: [`${fmtN(y.jobs)} งาน`, y.late > 0 && `เลยกำหนด ${m0(y.late)}`, y.undated > 0 && `ยังไม่กำหนดวันรับ ${m0(y.undated)}`].filter(Boolean).join(' | '), n: `${m0(y.owed)} บาท` }))}
+                options={others.map((y) => ({ v: y.year, label: `ปี ${y.year}`, sub: `${fmtN(y.jobs)} งาน` + (y.late > 0 ? ` | เลยกำหนด ${m0(y.late)}` : ''), n: `${m0(y.owed)} บาท` }))}
                 onChange={(y) => (onYear(y), focus('h3'))}
               />
             )}

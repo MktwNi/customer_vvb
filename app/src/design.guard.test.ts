@@ -298,6 +298,17 @@ describe('design system guard', () => {
     expect(high(of('.owp-i b.long')[0])).toBe(high(of('.owp-i b')[0]));
     expect(of('.owp-i b,.owp-i b.long')).toHaveLength(1);
   });
+  it('on a phone each installment has room for its whole date and for how it stands ("30 เม.ย. 25…" at 390px)', () => {
+    const css = noComments(FILES.find((f) => f.rel === 'owed.css')!.src), px = (re: RegExp) => +re.exec(css)![1];
+    // the panel, less its sides, the list's bar, the job's sides and the gaps, by n in a row, less the sides of one
+    const sides = 2 * px(/\.owp-b\{display:block;padding:0 (\d+)px/) + px(/\.scr\[data-long\] \.scr-x>div\{padding-right:(\d+)px/) + 2 * px(/\n {2}\.owp-d\{padding:(\d+)px/);
+    const gap = px(/\n {2}\.owp-i\{[^}]*gap:(\d+)px/), own = 2 * px(/\n {2}\.owp-i li\{min-height:0;padding:\d+px (\d+)px/);
+    const room = (panel: number, n: number) => (panel - sides - gap * (n - 1)) / n - own;
+    const two = px(/@container owp \(max-width:([\d.]+)px\)\{\s*\.owp-i\{grid-template-columns:repeat\(2/);
+    // "อีก 1,095 วัน" with its ground is 82px wide, the longest date 74px
+    expect(room(two, 3)).toBeGreaterThanOrEqual(82);
+    expect(room(320 - 2 * 16, 2)).toBeGreaterThanOrEqual(82);
+  });
   it('the guard reads each rule on its own, and weight tokens too (review: two ways a 600 slipped past it)', () => {
     const css = (rel: string, s: string) => cssWeightDrift(rel, s, FW).map((x) => x.replace(/^[^ ]+ /, ''));
     // allowed: the company name in index.css, the band name, the wordmark

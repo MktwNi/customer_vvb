@@ -149,13 +149,15 @@
   .owp-e dd{font-size:var(--fs-card)}
   .owp-go{flex:1 1 100%}
 }
-@media (max-width:960px){@container owp (max-width:356.98px){
+/* (three in a row only where each has room for a whole date) */
+@media (max-width:960px){@container owp (max-width:440px){
   .owp-i{grid-template-columns:repeat(2,minmax(0,1fr))}
   .owp-i .act:nth-child(2n){grid-column:auto}
   .owp .act:nth-child(2n) button{flex-direction:column;height:auto}
   .owp-i .act:nth-child(2n+1){grid-column:1/-1}
   .owp .act:nth-child(2n+1) button{flex-direction:row;height:44px}
 }}
+@media (max-width:960px){@container owp (max-width:320px){.owp-i b.long{font-size:var(--fs-body);line-height:1.714}}}
 @media (prefers-reduced-motion:reduce){.owp button{transition:none}}
 /* the reader's own few colours: what was told apart by its ground gets a line round it */
 @media (forced-colors:active){
