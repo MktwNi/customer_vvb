@@ -19,7 +19,7 @@ import { jointNo } from './joint';
 import { attachRevision, qtDay, qtView } from './quotes';
 import { daysWords, handNear, handOf } from './receipts';
 import {
-  QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, noPayWords, owedNoPlan, payState, planOf, restFits, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
+  QUOTE_STAGE, attachStage, closeReady, countAs, countGuard, countedAt, countedCopy, countsActual, dealMoney, dealResult, dealSteps, docEdited, docNoKey, docsMark, docsOf, fmtMoney, isPayAt, jointHeadOf, jointOf, jointRole, noPayWords, owedNoPlan, payState, planOf, restFits, stageOk, stepCode, stepLabel, stepOf, targetWrong, whtRate, withDoc,
   type AttachInfo, type CountGuard, type CountMode, type Deal, type DealDoc, type DealStep, type DocKind, type DocTarget, type HandPart, type LineView, type PayHow, type PayLine, type PlanInput, type PlanView, type SalesState,
 } from './sales';
 import { shortName } from './salesUi';
@@ -888,7 +888,7 @@ export interface RecvEngine {
   quickPlan(dealId: string, n: number): { stages: string[]; amounts: (number | null)[] } | null;
   setPlan(dealId: string, lines: PlanInput[]): unknown;
   updatePayLine(dealId: string, stage: string, patch: { amt?: number | null }): void;
-  undoPays(dealId: string, u: Pick<RecvUndo, 'before' | 'after' | 'step'>): { stale: string[] };
+  undoPays(dealId: string, u: Pick<RecvUndo, 'before' | 'after'> & Partial<Pick<RecvUndo, 'step' | 'docs'>>): { stale: string[] };
 }
 /** What "เลิกทำ" puts back: the deal's installments just before the tap and as it left them (the plan it set
  *  up, the amount it asked for, the line it marked), and the stage note it may have filled in. */
@@ -898,13 +898,15 @@ export interface RecvUndo {
   code?: string;
   before: Record<string, PayLine>; after: Record<string, PayLine>;
   step: { stage: string; before: DealStep; after: DealStep };
+  /** the documents counted at each installment then (sales.ts docsMark) */
+  docs: Record<string, string>;
 }
 const paysOf = (s: SalesState, id: string): Record<string, PayLine> =>
   Object.fromEntries(Object.entries(s.pays || {}).filter(([k]) => k.startsWith(id + '/')).map(([k, v]) => [k.slice(id.length + 1), { ...v }]));
 /** Record the money at once (today, the planned amount; `typed` when it had to be asked). Returns where it
  *  went and how much, the step as the person saw it (`code`: "PAY ส่วนที่เหลือ"), whether the job is now ready
- *  to close, whether a plan was set for it, and what "เลิกทำ" puts back. Nothing when it is not one tap
- *  (recvPlan null, `over`, or an amount still to type).
+ *  to close, whether a plan was set for it, and what "เลิกทำ" puts back. Null, with nothing written, when it is
+ *  not one tap (recvPlan null, `over`, or an amount still to type) or it was refused.
  *  Without a plan, the money needs one (a hand receipt is an installment's): the single PAY step becomes a plan
  *  of one installment — still "PAY". At "PAY ส่วนที่เหลือ" that one installment is the whole Forecast at the
  *  single PAY step: the documents counted there stay, the money now is kept on top of them (PayLine.add), and
@@ -929,12 +931,18 @@ export function receiveNow(e: RecvEngine, dealId: string, stage: string, today: 
     madePlan = true;
     if (r.ask) e.updatePayLine(dealId, at, { amt: typed! });
   } else if (r.ask) e.updatePayLine(dealId, at, { amt: typed! });
-  const step0 = stepOf(e.sales, dealId, at);
+  const step0 = stepOf(e.sales, dealId, at), line = () => (e.sales.pays || {})[`${dealId}/${at}`], line0 = line();
   e.markPaid(dealId, at, { date: today, amount: hand, how: r.how, full: false, ...(add ? { add: true } : {}) });
+  // refused (engine deny says why): what was set up for it goes too
+  if (line() === line0) {
+    if (madePlan || r.ask) e.undoPays(dealId, { before, after: paysOf(e.sales, dealId) });
+    return null;
+  }
   // (ready by the tap as a whole: a plan it set may already count money in — a PAY paid the old way)
   const ready = !ready0 && closeReady(e.sales, e.sales.deals[dealId], today);
   const l = planOf(e.sales, e.sales.deals[dealId], today)?.lines.find((x) => x.stage === at);
-  const undo: RecvUndo = { deal: dealId, stage: at, code: said, madePlan, before, after: paysOf(e.sales, dealId), step: { stage: at, before: { ...step0 }, after: { ...stepOf(e.sales, dealId, at) } } };
+  const after = paysOf(e.sales, dealId), docs = Object.fromEntries(Object.keys(after).map((x) => [x, docsMark(e.sales, dealId, x)]));
+  const undo: RecvUndo = { deal: dealId, stage: at, code: said, madePlan, before, after, docs, step: { stage: at, before: { ...step0 }, after: { ...stepOf(e.sales, dealId, at) } } };
   return { stage: at, code: said, amount: r.ask ? typed! : r.shown ?? l?.got ?? 0, ready, madePlan, undo };
 }
 /** "PAY ส่วนที่เหลือ" of a won deal without a plan (lib/sales dealSteps `rest`), as one tap records it: the single
@@ -951,7 +959,8 @@ function restOf(s: SalesState, d: Deal, stage: string, today: string): { at: str
 }
 /** "เลิกทำ": the deal's installments as they were before the tap (the plan it set up goes, a received line
  *  that plan carried in too; the planned amount it asked for goes back). Refused, changing nothing, when a
- *  line was changed since (a teammate's correction synced in): `stale` names it. */
+ *  line was changed since (a teammate's correction synced in), or a document has come for that money: `stale`
+ *  names it. */
 export function undoReceive(e: RecvEngine, u: RecvUndo): { stale: string[] } {
   return e.undoPays(u.deal, u);
 }

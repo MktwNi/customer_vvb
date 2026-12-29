@@ -251,26 +251,19 @@ function useBody(j: Job, list: (id: string) => void, open: string) {
     if (v.outside === 'joint') return [won && JOINT_PAID, typed(v), contacts(pays, x.id)];
     // before the win a payment without a plan holds nothing; a plan typed in advance shows
     const acts = x.now && won && !ro && !(j.editing && pays.some((p) => p.id === j.editing));
-    const receipt = (cls: string) => <button type="button" className={cls} onClick={() => tk.attach(d, { at: 'pay', stage: v.id })} title="ยอดจะรวมเข้า Actual">แนบใบเสร็จ</button>;
-    const canPlan = !hasPlan(S, d.id) && e.can('view.money') && e.canDeal('edit.pay', d);
+    // (each only for an account that may; one that may neither writes its note)
+    const pay = e.canDeal('edit.pay', d), file = e.can('docs.up');
+    const receipt = (pri: boolean) => file && <button type="button" className={'btn sm' + (pri ? ' pri' : '')} onClick={() => tk.attach(d, { at: 'pay', stage: v.id })} title="ยอดจะรวมเข้า Actual">แนบใบเสร็จ</button>;
+    const canPlan = !hasPlan(S, d.id) && e.can('view.money') && pay;
     const buttons = !acts ? null
-      : line ? (
+      : line && (pay || file) ? (
         <Acts>
-          {line.status === 'part' ? (
-            <>
-              <button type="button" className="btn sm pri" onClick={() => tk.recv(d, line.stage)}>{recvWord(line)}</button>
-              {receipt('btn sm')}
-              <button type="button" className="btn sm" onClick={() => { const r = e.setPayFull(d.id, line.stage, true); if (r) tk.acts.prompt(d, 'payment'); else tk.acts.say(`ถือว่ารับครบ ${line.code} แล้ว`); }}>ถือว่ารับครบ</button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="btn sm pri" onClick={() => tk.recv(d, line.stage)}>{recvWord(line)}</button>
-              {receipt('btn sm')}
-            </>
-          )}
+          {pay && <button type="button" className="btn sm pri" onClick={() => tk.recv(d, line.stage)}>{recvWord(line)}</button>}
+          {receipt(!pay)}
+          {pay && line.status === 'part' && <button type="button" className="btn sm" onClick={() => { const r = e.setPayFull(d.id, line.stage, true); if (r) tk.acts.prompt(d, 'payment'); else tk.acts.say(`ถือว่ารับครบ ${line.code} แล้ว`); }}>ถือว่ารับครบ</button>}
         </Acts>
-      ) : !listed(x) && canPlan ? <><QuickPlan d={d} /><Acts>{receipt('btn sm')}</Acts></>
-      : <Acts>{receipt('btn sm pri')}<NoteBtn d={d} stage={v.id} /></Acts>;
+      ) : !line && !listed(x) && canPlan ? <><QuickPlan d={d} />{file && <Acts>{receipt(false)}</Acts>}</>
+      : <Acts>{!line && receipt(true)}<NoteBtn d={d} stage={v.id} cls={line || !file ? 'btn sm pri' : undefined} /></Acts>;
     if (!listed(x)) {
       const fig = stageFig(S, d, v.id);
       return [

@@ -162,11 +162,11 @@ export function StepBar({ d, stage, code, name, kind, line, won }: { d: Deal; st
           onKeyDown={kd}
         />
         <span className="sl-ed-date"><DateChip value={ed.date} onChange={ed.setDate} label={`วันที่ ${code}`} /></span>
-        {line && won && line.status !== 'paid' && <button type="button" className="btn sm" onClick={other(() => tk.recv(d, stage))}>{recvWord(line)}</button>}
+        {line && won && line.status !== 'paid' && tk.e.canDeal('edit.pay', d) && <button type="button" className="btn sm" onClick={other(() => tk.recv(d, stage))}>{recvWord(line)}</button>}
         {stage === QUOTE_STAGE && !tk.ro && !jm && (qh ? (
           <button type="button" className="btn sm" onClick={other(() => tk.attach(d, { at: 'quote', revise: qh.doc.id }))}>แนบฉบับแก้ไข</button>
         ) : !hasDoc && <button type="button" className="btn sm" onClick={other(() => tk.attach(d, { at: 'quote' }))}>แนบใบเสนอราคา</button>)}
-        {isMoney && stage !== QUOTE_STAGE && won && !hasDoc && !jm && <button type="button" className="btn sm" onClick={other(() => tk.attach(d, { at: 'pay', stage }))}>แนบใบเสร็จ</button>}
+        {isMoney && stage !== QUOTE_STAGE && won && !hasDoc && !jm && tk.e.can('docs.up') && <button type="button" className="btn sm" onClick={other(() => tk.attach(d, { at: 'pay', stage }))}>แนบใบเสร็จ</button>}
         <button type="button" className="btn pri sm" onClick={ed.save}>บันทึก</button>
         <button type="button" className="btn quiet sm" onClick={ed.cancel} aria-label="ยกเลิก (Esc)">ยกเลิก</button>
       </div>
@@ -238,7 +238,8 @@ export function CardEditor({ d, stage, code, kind, line, won }: { d: Deal; stage
     ta.current?.focus();
     ta.current?.scrollIntoView?.({ block: 'nearest' });
   }, []);
-  const isMoney = kind === 'quote' || kind === 'pay';
+  // (a file, and the money of an installment without one: each only for an account that may)
+  const file = tk.e.can('docs.up'), money = !!line && line.status !== 'paid' && tk.e.canDeal('edit.pay', d);
   // QUOTATION with a quotation: the quotation (a revision, its figures, its file, earlier versions) first
   const qv = stage === QUOTE_STAGE ? qtView(tk.S, d) : null;
   return (
@@ -250,10 +251,10 @@ export function CardEditor({ d, stage, code, kind, line, won }: { d: Deal; stage
           <QtPhone d={d} v={qv} onRevise={(id) => { ed.cancel(); tk.attach(d, { at: 'quote', revise: id }); }} onChange={() => ed.follow(true)} />
           <span className="oj-or">โน้ตของขั้นนี้</span>
         </>
-      ) : isMoney && (kind === 'quote' || won) && (
+      ) : (kind === 'quote' || (kind === 'pay' && won)) && (file || money) && (
         <>
-          <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.attach(d, kind === 'quote' ? { at: 'quote' } : { at: 'pay', stage }); }}>{kind === 'quote' ? 'แนบใบเสนอราคา' : 'แนบใบเสร็จ'}</button>
-          {line && line.status !== 'paid' && <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.recv(d, stage); }}>{recvWord(line)} (ไม่มีไฟล์)</button>}
+          {file && <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.attach(d, kind === 'quote' ? { at: 'quote' } : { at: 'pay', stage }); }}>{kind === 'quote' ? 'แนบใบเสนอราคา' : 'แนบใบเสร็จ'}</button>}
+          {money && <button type="button" className="btn wide" onClick={() => { ed.cancel(); tk.recv(d, stage); }}>{recvWord(line!)}{file && ' (ไม่มีไฟล์)'}</button>}
           <span className="oj-or">หรือบันทึกโน้ต</span>
         </>
       )}

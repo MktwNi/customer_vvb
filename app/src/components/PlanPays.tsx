@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useApp } from '../state';
 import { isoTh, todayISO } from '../lib/format';
-import { HOW_TH, dealMoney, fmtMoney, parseAmount, type Deal, type LineView, type PayHow } from '../lib/sales';
+import { HOW_TH, dealMoney, dealResult, fmtMoney, planOf, type Deal, type LineView, type PayHow } from '../lib/sales';
 import { HAND, MORE, handParts, type HandRecv } from '../lib/receipts';
-import { HOWS, fixOpen, isListed, planPays, recvAfter, recvForm } from '../lib/planPays';
+import { HOWS, asShown, fixOpen, isListed, planPays, recvNow, sameRecv, type RecvTyped } from '../lib/planPays';
 import { chipOf, docWord, previewOf, type ChkRow } from '../lib/payCheck';
-import { overWords, type AttachEntry } from '../lib/attachPlan';
+import type { AttachEntry } from '../lib/attachPlan';
 import { Bits } from './Bits';
 import { DateChip } from './DateChip';
 import { openDocFile } from './DocAttach';
@@ -41,7 +41,7 @@ export function PlanPays({ d, l, rows, form, acts, attach }: { d: Deal; l: LineV
               </Bits>
               {acts && form == null && (!doc || x.hand || docDays) && (
                 <span className="p-acts">
-                  {!doc && <button type="button" className="lnk" aria-label={'แนบใบเสร็จของ ' + of} onClick={() => attach({ at: 'pay', stage: l.stage, hand: x.id })}>แนบใบเสร็จ</button>}
+                  {!doc && e.can('docs.up') && <button type="button" className="lnk" aria-label={'แนบใบเสร็จของ ' + of} onClick={() => attach({ at: 'pay', stage: l.stage, hand: x.id })}>แนบใบเสร็จ</button>}
                   <button type="button" className="lnk" aria-label={(doc ? 'แก้วันรับของ ' : 'แก้ไข ') + of} onClick={() => set({ dpPlan: fixOpen(l.stage, x.id) })}>{doc ? 'แก้วันรับ' : 'แก้ไข'}</button>
                 </span>
               )}
@@ -64,28 +64,12 @@ export function RecvForm({ d, l, of, attach }: { d: Deal; l: LineView; of: strin
   const { engine: e, set } = useApp();
   const acts = useSalesActs();
   const S = e.sales, k = `${d.id}/${l.stage}`, today = todayISO();
-  const f = recvForm(l, of, today), x = f.of, dayOnly = f.kind === 'day';
-  const [date, setDate] = useState(f.d);
-  const [amt, setAmt] = useState(fmtMoney(f.amt));
-  const [how, setHow] = useState<PayHow>(f.how);
-  const [full, setFull] = useState<boolean | null>(null);
+  const [t, setT] = useState<RecvTyped>({});
+  const f = recvNow(l, of, t, dealMoney(S, d), today), x = f.of, dayOnly = f.kind === 'day';
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.querySelector<HTMLElement>(dayOnly ? '.sl-datechip' : 'input.num')?.focus();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // (nothing typed: as planned, while no other money is there)
-  const typed = dayOnly ? f.amt : parseAmount(amt), sum = typed ?? (typed === null && !f.others ? l.amt : 0);
-  const late = date > today, ok = sum > 0 && !late;
-  const after = recvAfter(l, f, sum), short = sum > 0 && !dayOnly ? after.short : 0;
-  const fullOn = short > 0 && (full ?? (after.wht != null || (f.kind === 'fix' && l.line.full)));
-  // Actual once saved, against the Forecast: well past it (a plan line set while a receipt counted twice), said
-  // before saving (the one tap refuses it and opens this form: lib/attachPlan recvPlan)
-  const mn = dealMoney(S, d), fc = mn.forecast;
-  const acAfter = Math.round(((mn.acDocs || mn.hand ? mn.actual ?? 0 : 0) - (x?.amt ?? 0) + sum) * 100) / 100;
-  const over = !ok || dayOnly ? ''
-    : f.others && after.over ? `รวมแล้วรับ ${fmtMoney(after.got)} บาท เกินแผน ${fmtMoney(after.over)} บาท`
-    : fc != null && fc > 0 && acAfter > fc * 1.05 ? `${overWords(acAfter, fc, 'Forecast')} | ตรวจยอดก่อนบันทึก ถ้ายอดแผนผิด แก้ที่ “แก้ไขแผน”`
-    : '';
   const [name, about] =
     dayOnly ? ['แก้วันรับ', `${docWord(x!.doc!)} | ${fmtMoney(x!.amt)} บาท`]
     : f.kind === 'first' ? ['บันทึกรับเงิน', `แผน ${fmtMoney(l.amt)} บาท${l.due ? ' | ครบกำหนด ' + isoTh(l.due) : ''}`]
@@ -93,26 +77,38 @@ export function RecvForm({ d, l, of, attach }: { d: Deal; l: LineView; of: strin
   const title = `${name} ${l.code}`;
   const close = () => set({ dpPlan: '' });
   const ids = () => handParts(e.sales.pays[k] || null).map((p) => p.id);
+  /** The installment as it is at this moment: a question may have come since the button was pressed, and the team works on. */
+  const lineNow = () => (dealResult(e.sales, d) === 'YES' ? planOf(e.sales, d, today)?.lines.find((y) => y.stage === l.stage && y.status !== 'off') : undefined);
+  /** Whether the form still shows what is saved; else nothing is written, and it says why. */
+  const still = () => {
+    const now = lineNow();
+    if (!now) return close(), acts.say(`${l.code} เพิ่งมีคนแก้ จึงไม่ได้บันทึก`), false;
+    if (x && !now.receipts.some((y) => y.id === x.id)) return close(), acts.say('เงินก้อนนี้ถูกลบไปแล้ว จึงไม่ได้แก้'), false;
+    if (sameRecv(recvNow(now, of, t, dealMoney(e.sales, d), today), f)) return true;
+    return acts.say(`${l.code} เพิ่งมีคนแก้ ตรวจยอดแล้วบันทึกอีกครั้ง`, { ms: 6000 }), false;
+  };
   // `thenAttach`: the money typed here is saved first, then its receipt is picked; the dialog finds it is the receipt of that
   // money (lib/attachPlan: in its place, nothing counts twice)
   const save = (thenAttach = false) => {
-    if (!ok) return;
+    if (!f.ok) return;
     if (dayOnly)
-      return askPay(e, { d, after: previewOf.day(S, d.id, l.stage, of, date, today), kind: 'edit', title, verb: 'แก้วันรับ', run: () => {
-        if (!e.setPaidDay(d.id, l.stage, of, date)) return;
+      return askPay(e, { d, after: previewOf.day(S, d.id, l.stage, of, f.date, today), kind: 'edit', title, verb: 'แก้วันรับ', run: () => {
+        if (!still()) return;
+        if (!e.setPaidDay(d.id, l.stage, of, f.date)) return acts.unsaved();
         close();
         acts.say(`${title} แล้ว`);
       } });
-    const r: HandRecv = { date, amount: x ? sum : typed ?? null, how, of: x ? x.id : MORE };
+    const r: HandRecv = { date: f.date, amount: f.sum, how: f.how, of: x ? x.id : MORE };
     // a payment accounting checked, or money landing in a closed month: asked first
     askPay(e, { d, after: previewOf.pay(S, d.id, l.stage, r, today), kind: 'edit', title, verb: x ? 'บันทึก' : 'บันทึกรับเงิน', run: () => {
-      const was = ids();
-      if (x && !was.includes(x.id)) return close(), acts.say('เงินก้อนนี้ถูกลบไปแล้ว จึงไม่ได้แก้');
-      const ready = e.markPaid(d.id, l.stage, { ...r, full: fullOn });
+      if (!still()) return;
+      const was = e.sales.pays[k], had = ids();
+      const ready = e.markPaid(d.id, l.stage, { ...r, full: f.full });
+      if (e.sales.pays[k] === was) return acts.unsaved();
       close();
-      if (thenAttach) return attach({ at: 'pay', stage: l.stage, hand: x?.id ?? ids().find((id) => !was.includes(id)) ?? HAND });
+      if (thenAttach) return attach({ at: 'pay', stage: l.stage, hand: x?.id ?? ids().find((id) => !had.includes(id)) ?? HAND });
       if (ready) acts.prompt(d, 'payment');
-      else acts.say(x ? `${title} แล้ว` : `บันทึกรับเงิน ${l.code} ${fmtMoney(sum)} บาทแล้ว`);
+      else acts.say(x ? `${title} แล้ว` : `บันทึกรับเงิน ${l.code} ${fmtMoney(f.sum)} บาทแล้ว`);
     } });
   };
   const drop = () =>
@@ -120,44 +116,50 @@ export function RecvForm({ d, l, of, attach }: { d: Deal; l: LineView; of: strin
       d, after: previewOf.unpay(S, d.id, l.stage, of, today), kind: 'delete', title: `ลบเงินที่รับ ${l.code}`, verb: 'ลบ',
       plain: `ลบเงิน ${fmtMoney(x!.amt)} บาท ที่รับ ${isoTh(x!.d)} ออกจาก ${l.code}?${f.others ? ` ยอดที่รับแล้วจะเหลือ ${fmtMoney(f.others)} บาท` : ''}`,
       run: () => {
+        const other = asShown(lineNow(), x!), was = e.sales.pays[k];
+        if (other) return close(), acts.say(other);
         e.unmarkPaid(d.id, l.stage, of);
+        if (e.sales.pays[k] === was) return acts.unsaved();
         close();
         acts.say(`ลบเงิน ${fmtMoney(x!.amt)} บาท ออกจาก ${l.code} แล้ว`);
       },
     });
+  // (what is said of the amount: more than one of them may show at once)
+  const id = useId(), says = [f.bad && 'bad', f.over && 'over', f.short > 0 && 'short'].filter(Boolean).map((x) => id + x).join(' ');
+  const choose = (on: boolean) => () => setT((y) => ({ ...y, full: { on, short: f.short } }));
   return (
     <div className="sl-rf" role="group" aria-label={title} ref={box} onKeyDown={(ev) => ev.key === 'Escape' && (ev.stopPropagation(), close())}>
       <div className="sl-rf-h"><b>{title}</b><span>{about}</span></div>
       <div className="sl-rf-g">
-        <span style={labelCol}>วันที่รับ<DateChip value={date} onChange={setDate} label="วันที่รับ" /></span>
+        <span style={labelCol}>วันที่รับ<DateChip value={f.date} onChange={(date) => setT((y) => ({ ...y, date }))} label="วันที่รับ" /></span>
         {!dayOnly && (
           <>
-            <label style={labelCol}>{f.kind === 'more' ? 'ยอดที่รับเพิ่ม (บาท)' : 'ยอดที่รับ (บาท)'}<input className="fld num" value={amt} inputMode="decimal" onChange={(ev) => setAmt(ev.target.value)} aria-invalid={!(sum > 0)} /></label>
-            <SelField style={labelCol} text="วิธีชำระ" value={how} onChange={(v) => setHow(v as PayHow)} options={HOWS.map((w) => ({ v: w, label: HOW_TH[w] }))} />
+            <label style={labelCol}>{f.kind === 'more' ? 'ยอดที่รับเพิ่ม (บาท)' : 'ยอดที่รับ (บาท)'}<input className="fld num" value={f.text} inputMode="decimal" onChange={(ev) => setT((y) => ({ ...y, amt: ev.target.value }))} aria-invalid={!!f.bad} aria-describedby={says || undefined} /></label>
+            <SelField style={labelCol} text="วิธีชำระ" value={f.how} onChange={(v) => setT((y) => ({ ...y, how: v as PayHow }))} options={HOWS.map((w) => ({ v: w, label: HOW_TH[w] }))} />
           </>
         )}
       </div>
-      {typed === undefined && <span className="t-bad" role="alert" style={{ fontSize: 12 }}>อ่านยอดไม่ได้ พิมพ์ตัวเลขเดียว เช่น 53,500</span>}
-      {late && <span className="t-bad" role="alert" style={{ fontSize: 12 }}>วันที่รับต้องไม่เกินวันนี้</span>}
-      {over && <span className="t-warn" role="status" style={{ fontSize: 12 }}>{over}</span>}
-      {short > 0 && (
+      {f.bad && <span className="t-bad" role="alert" id={id + 'bad'} style={{ fontSize: 12 }}>{f.bad}</span>}
+      {f.late && <span className="t-bad" role="alert" style={{ fontSize: 12 }}>วันที่รับต้องไม่เกินวันนี้</span>}
+      {f.over && <span className="t-warn" role="status" id={id + 'over'} style={{ fontSize: 12 }}>{f.over}</span>}
+      {f.short > 0 && (
         <div className="sl-rf-short">
-          <p>{f.others ? 'รวมแล้วยังขาด' : 'รับน้อยกว่าแผน'} {fmtMoney(short)} บาท{after.wht ? ` | เท่ากับหัก ณ ที่จ่าย ${after.wht}% ของ ${fmtMoney(Math.round(l.amt / 1.07))} (ก่อน VAT)` : ''}</p>
-          <label className="hv-tx"><input type="radio" name={'rs-' + l.stage} checked={fullOn} onChange={() => setFull(true)} /> ถือว่ารับครบงวดนี้</label>
-          <label className="hv-tx"><input type="radio" name={'rs-' + l.stage} checked={!fullOn} onChange={() => setFull(false)} /> ยังค้าง {fmtMoney(short)} บาท</label>
+          <p role="status" id={id + 'short'}>{f.others ? 'รวมแล้วยังขาด' : 'รับน้อยกว่าแผน'} {fmtMoney(f.short)} บาท{f.wht ? ` | เท่ากับหัก ณ ที่จ่าย ${f.wht}% ของ ${fmtMoney(Math.round(l.amt / 1.07))} (ก่อน VAT)` : ''}</p>
+          <label className="hv-tx"><input type="radio" name={'rs-' + l.stage} checked={f.full} onChange={choose(true)} /> ถือว่ารับครบงวดนี้</label>
+          <label className="hv-tx"><input type="radio" name={'rs-' + l.stage} checked={!f.full} onChange={choose(false)} /> ยังค้าง {fmtMoney(f.short)} บาท</label>
         </div>
       )}
       <div className="sl-rf-a">
         {/* (the only payment of an installment is cancelled from its row) */}
         {x && !dayOnly && isListed(l) ? (
           <button type="button" className="quiet sl-rf-del" onClick={drop}>ลบเงินก้อนนี้</button>
-        ) : !dayOnly && (
+        ) : !dayOnly && e.can('docs.up') && (
           <span className="sl-rf-tip">
-            มีใบเสร็จ? <button type="button" className="lnk" disabled={!ok} onClick={() => save(true)}>บันทึกแล้วแนบใบเสร็จ</button>
+            มีใบเสร็จ? <button type="button" className="lnk" disabled={!f.ok} onClick={() => save(true)}>บันทึกแล้วแนบใบเสร็จ</button>
           </span>
         )}
         <button type="button" className="quiet" onClick={close}>ยกเลิก</button>
-        <button type="button" className="btn pri" disabled={!ok} onClick={() => save()}>{x ? 'บันทึก' : 'บันทึกรับเงิน'}</button>
+        <button type="button" className="btn pri" disabled={!f.ok} onClick={() => save()}>{x ? 'บันทึก' : 'บันทึกรับเงิน'}</button>
       </div>
     </div>
   );

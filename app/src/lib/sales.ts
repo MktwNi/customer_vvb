@@ -461,6 +461,8 @@ export function stageDocs(s: SalesState, d: Deal): { by: Record<string, DealDoc[
 export const countedAt = (s: SalesState, d: Deal, stage: string) => paidDocs(s, d.id, stage).sort((a, b) => (a.cAt || a.at || '').localeCompare(b.cAt || b.at || ''));
 /** The same in the order they were attached: what an installment's money is read from (lineView, lib/receipts.ts). */
 export const paidDocs = (s: SalesState, id: string, stage: string) => docsOf(s, id).filter((x) => x.stage === stage && x.target === 'actual' && x.amount != null);
+/** Those of an installment in one text, which tells whether one has come, gone or changed its amount since. */
+export const docsMark = (s: SalesState, id: string, stage: string) => paidDocs(s, id, stage).map((x) => `${x.id} ${x.amount}`).join();
 
 /** Plain number from user / imported text ("1,234.50", "฿ 12 000", "") — null when empty or not a number. */
 export function money(v: unknown): number | null {
@@ -490,8 +492,8 @@ export function looseMoney(v: unknown): { value: number | null; exact: boolean }
 }
 
 /** An amount typed into a Forecast / Actual box: "120,000", "120,000.-", "1.5 ล้าน", "200k", Thai
- *  digits. null = empty (clears the amount); undefined = not one clear amount (a range, words), so
- *  the box keeps its old value instead of erasing it. */
+ *  digits, to the satang. null = empty (clears the amount); undefined = not one clear amount (a range,
+ *  words), so the box keeps its old value instead of erasing it. */
 export function parseAmount(v: string): number | null | undefined {
   const t = v
     .replace(/[\u0E50-\u0E59]/g, (c) => String(c.charCodeAt(0) - 0x0e50))
@@ -500,7 +502,7 @@ export function parseAmount(v: string): number | null | undefined {
     .trim();
   if (!t) return null;
   const r = looseMoney(t);
-  return r.value != null && r.exact && r.value >= 0 ? r.value : undefined;
+  return r.value != null && r.exact && r.value >= 0 ? Math.round(r.value * 100) / 100 : undefined;
 }
 
 /** The SOURCE a section most likely stands for: the same name, else one containing the other
@@ -1322,6 +1324,21 @@ export function planOf(s: SalesState, d: Deal, today: string): PlanView | null {
     next: lines.find((l) => l.status !== 'paid' && l.status !== 'off') || null,
     late: lines.filter((l) => l.lateDays > 0),
   };
+}
+/**
+ * "ปรับยอดงวดที่ยังไม่ได้รับตาม %": the plan with the installments nothing has come in at split anew by their shares, once the
+ * Forecast is another than they were worked out from; null when there is nothing to offer. The others stay as planned: what one
+ * paid in part still lacks is owed there, and what came in over one is not asked for again.
+ */
+export function resplitPlan(P: PlanView): PlanInput[] | null {
+  const open = P.lines.filter((l) => l.got <= 0), rest = (P.base ?? 0) - P.lines.reduce((a, l) => a + (l.got > 0 ? Math.max(l.amt, l.got) : 0), 0);
+  if (!P.diff || !(rest > 0) || !open.length || open.some((l) => l.line.pct == null)) return null;
+  const amts = splitAmounts(rest, open.map((l) => l.line.pct!));
+  if (open.every((l, i) => l.line.amt === amts[i])) return null;
+  return P.lines.map((l) => {
+    const { amt, pct, due, rel, how, howT, note } = l.line, i = open.indexOf(l);
+    return { stage: l.stage, amt: i < 0 ? amt : amts[i], pct, due, rel, how, howT, note };
+  });
 }
 /** The withholding-tax rate (1, 2, 3 or 5 %) that a short payment matches — the shortfall equals that
  *  share of the amount before VAT (amount / 1.07), within a baht — or null. "ถือว่ารับครบ" is offered

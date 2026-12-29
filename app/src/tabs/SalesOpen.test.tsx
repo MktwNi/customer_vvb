@@ -196,6 +196,20 @@ describe('an opened job on the table', () => {
       const over = stops(one({ steps: WON, pays: { PAY1: { rcv: '2026-12-01', got: 45500 } } })).PAY;
       expect(words(over)).toContain('45,500 รับ 1 ธ.ค. | เกินแผน 5,500');
     });
+    it('offers only what the account may do: a receipt with แนบเอกสาร, money by hand with แผนและรับเงิน (GPT P5-18, P6-09, P6-10)', () => {
+      const acts = (pay: Partial<PayLine>, ...off: CapId[]) => buttons(stops(one({ steps: WON, pays: { PAY1: { due: '2027-01-15', ...pay }, PAY2: {} } }, undefined, EDITS.filter((k) => !off.includes(k)))).PAY).filter((b) => b !== 'แก้ไข');
+      const part = { rcv: '2026-12-01', got: 10000 };
+      expect(acts(part)).toEqual(['[รับเงินเพิ่ม]', 'แนบใบเสร็จ', 'ถือว่ารับครบ']);
+      expect(acts(part, 'docs.up')).toEqual(['[รับเงินเพิ่ม]', 'ถือว่ารับครบ']);
+      expect(acts(part, 'edit.pay')).toEqual(['[แนบใบเสร็จ]']);
+      expect(acts(part, 'edit.pay', 'docs.up')).toEqual(['[บันทึกวันที่และโน้ต]']);
+      expect(acts({}, 'docs.up')).toEqual(['[รับเงินแล้ว]']);
+      expect(acts({}, 'edit.pay')).toEqual(['[แนบใบเสร็จ]']);
+      // without a plan: the note is what is left
+      const none = (...off: CapId[]) => buttons(stops(one({ p: { forecast: 100000 }, steps: { ...WON, PAY1: ['2026-12-01', 'โอนแล้ว'] } }, undefined, EDITS.filter((k) => !off.includes(k)))).PAY).filter((b) => /แนบ|บันทึกวันที่/.test(b));
+      expect(none('edit.pay')).toEqual(['[แนบใบเสร็จ]', 'บันทึกวันที่และโน้ต']);
+      expect(none('edit.pay', 'docs.up')).toEqual(['[บันทึกวันที่และโน้ต]']);
+    });
     it('shows five installments of a long plan, the rest on asking', () => {
       const s = stops(one({ steps: WON, pays: Object.fromEntries(Array.from({ length: 9 }, (_, i) => ['PAY' + (i + 1), i < 3 ? { rcv: '2026-12-01' } : {}])) })).PAY;
       expect([...words(s).matchAll(/งวด (\d+)/g)].map((m) => m[1])).toEqual(['3', '4', '5', '6', '7']);
@@ -305,6 +319,13 @@ describe('an opened job on the table', () => {
       expect(buttons(pane({}))).toEqual(expect.arrayContaining(['รับเงินแล้ว', 'แนบใบเสร็จ']));
       expect(buttons(pane({ rcv: '2026-12-01', got: 10000 }))).toEqual(expect.arrayContaining(['รับเงินเพิ่ม', 'แนบใบเสร็จ']));
       expect(buttons(pane({ rcv: '2026-12-01', got: 10000 }))).not.toContain('รับเงินแล้ว');
+    });
+    it('its money and its receipt only for an account that may record them (GPT P6-09, P6-10)', () => {
+      const pane = (...off: CapId[]) => buttons(one({ steps: WON, pays: { PAY1: { due: '2027-01-15' }, PAY2: {} } }, undefined, EDITS.filter((k) => !off.includes(k)), { slEdit: { id: 'a', stage: 'PAY1' } }).split('class="oj-pane')[1].split('class="oj-foot"')[0]).filter((b) => /รับเงิน|แนบ/.test(b));
+      expect(pane()).toEqual(['รับเงินแล้ว', 'แนบใบเสร็จ']);
+      expect(pane('docs.up')).toEqual(['รับเงินแล้ว']);
+      expect(pane('edit.pay')).toEqual(['แนบใบเสร็จ']);
+      expect(pane('docs.up', 'edit.pay')).toEqual([]);
     });
     it('starts from the day the money came in, also where the step has none (recorded by an account that may not edit the job)', () => {
       const day = (h: string) => /aria-label="วันที่ PAY1 ([^"]*?) — /.exec(h)?.[1].replace(/\u00a0/g, ' ');
@@ -429,6 +450,16 @@ describe('an opened job on a phone', () => {
     const c = phone({ p: { forecast: 100000 }, steps: WON });
     expect(words(c.at)).toContain('ยังไม่มีแผนชำระ | จาก Forecast 100,000');
     expect(buttons(c.at)).toEqual(['ใส่โน้ต', '1 งวด', '2 งวด 50/50', '3 งวด', 'กำหนดเอง', 'แนบใบเสร็จ']);
+  });
+  it('offers in the editor of a payment only what the account may do (GPT P6-09, P6-10)', () => {
+    const pane = (...off: CapId[]) => {
+      const p = phone({ steps: WON, pays: { PAY1: { due: '2027-01-15' }, PAY2: {} } }, undefined, SALES.filter((k) => !off.includes(k)), { slEdit: { id: 'a', stage: 'PAY1' } }).at.split('class="oj-ced"')[1];
+      return [buttons(p).filter((b) => /รับเงิน|แนบ/.test(b)), words(p).includes('หรือบันทึกโน้ต')];
+    };
+    expect(pane()).toEqual([['แนบใบเสร็จ', 'รับเงินแล้ว (ไม่มีไฟล์)'], true]);
+    expect(pane('docs.up')).toEqual([['รับเงินแล้ว'], true]);
+    expect(pane('edit.pay')).toEqual([['แนบใบเสร็จ'], true]);
+    expect(pane('docs.up', 'edit.pay')).toEqual([[], false]);
   });
   it('has the marks alone on a line of more stops than its names have room for', () => {
     const st = (x: SalesState) => void (x.cfg = { ...x.cfg, stages: ['CONTACT', 'สำรวจหน้างาน', 'QUOTATION', 'FOLLOW', 'CLOSED DEAL', 'PAY1', 'PAY2'] });

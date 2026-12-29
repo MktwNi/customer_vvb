@@ -40,7 +40,7 @@ import {
   type AuditRow, type CapAsk, type CapDef, type CapId, type CapSet, type Grants, type ReqPending, type RoleDef,
 } from './caps';
 import {
-  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countedNow, countsActual, coveredStage, daysHeld, dealSteps, handStep, isPaidNote, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, noPayWords, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, putDay, splitAmounts, stepLabel, teamSteps, withPut,
+  ACT_TH, HOW_TH, KIND_TH, NOTE_MAX, PLAN_FIELDS, PLAN_MAX, actStage, attachStage, beYear, closeReady, countedAt, countedNow, countsActual, coveredStage, daysHeld, dealSteps, docsMark, handStep, isPaidNote, isPayAt, planOf, planStart, csvCell, csvPhone, dealMoney, docsOf, lastContact, noPayWords, paidDocs, paidNote, payDue, paysAt, payState, payStageFor, planCsv, planLines, putDay, splitAmounts, stepLabel, teamSteps, withPut,
   toAct, toCust, toDeal, toDoc, toLog, toPay, toStep, emptyCfg, emptySales, fmtMoney, matchSource, newDeal, stepOf, withActIndex,
   type ActType, type Deal, type DealAct, type DealDoc, type DealLog, type DealStep, type DocKind, type DocTarget, type PayHow, type PayLine, type PlanInput, type SalesCfg, type SalesState, type TrackerClient, type TrackerData,
 } from './sales';
@@ -4800,18 +4800,20 @@ export class GccEngine {
    * "เลิกทำ" of "รับเงินแล้ว" in one tap (lib/attachPlan receiveNow / undoReceive): the deal's installments as
    * they were just before it — a line the tap set up is removed (a received one the new plan carried in too),
    * a line it wrote gets its earlier fields back (the date, the amount, how, the planned amount typed when it
-   * asked), and the stage note it filled in goes. Only while every line, and that note, is still as the tap
-   * left it: a change since (a teammate's correction synced in, an edit here) is never undone over — `stale`
-   * then names those stages and nothing is changed.
+   * asked), and the stage note it filled in goes, while nobody has changed that. Only while every line is still
+   * as the tap left it, with the documents counted there then (`docs`: lib/sales docsMark by stage; a receipt
+   * attached since takes the place of that money with nothing written on its line): a change since (a teammate's
+   * correction synced in, an edit here) is never undone over — `stale` then names those stages and nothing is
+   * changed.
    */
-  undoPays(dealId: string, u: { before: Record<string, PayLine>; after: Record<string, PayLine>; step?: { stage: string; before: DealStep; after: DealStep } }): { stale: string[] } {
+  undoPays(dealId: string, u: { before: Record<string, PayLine>; after: Record<string, PayLine>; step?: { stage: string; before: DealStep; after: DealStep }; docs?: Record<string, string> }): { stale: string[] } {
     const S = this.sales, d = S.deals[dealId];
     if (!this.canDeal('edit.pay', d)) return this.deny(), { stale: [] };
     if (!d) return { stale: [] };
     const F = ['amt', 'pct', 'due', 'rel', 'how', 'howT', 'note', 'rcv', 'got', 'full', 'fullAt', 'add', 'parts'] as const;
     const key = (l: PayLine | undefined) => (l ? JSON.stringify([...F.map((x) => l[x]), l.at, l.by]) : '');
     const stages = Object.keys(u.after).filter((st) => key(u.before[st]) !== key(u.after[st]));
-    const stale = stages.filter((st) => key(S.pays[`${dealId}/${st}`]) !== key(u.after[st]));
+    const stale = stages.filter((st) => key(S.pays[`${dealId}/${st}`]) !== key(u.after[st]) || (u.docs && u.docs[st] !== docsMark(S, dealId, st)));
     if (stale.length) return { stale };
     const at = new Date().toISOString(), by = this.me();
     this.batchOps(() => {

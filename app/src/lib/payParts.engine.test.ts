@@ -5,11 +5,11 @@
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createGasSim, type GasSim } from '../../../team-sync/sim.mjs';
-import { docFormNote } from './attachPlan';
+import { docFormNote, receiveNow, undoReceive } from './attachPlan';
 import { GccEngine } from './engine';
 import { previewOf } from './payCheck';
 import { MORE, handParts } from './receipts';
-import { closeReady, dealMoney, planOf, stepOf, toPay, type Deal, type DealDoc, type PlanInput } from './sales';
+import { closeReady, dealMoney, dealSteps, paysAt, planOf, stepOf, toPay, type Deal, type DealDoc, type PlanInput } from './sales';
 import { memoryStore } from './storage';
 import { isAutoNote } from '../tabs/salesTk';
 import type { Dataset } from './types';
@@ -433,6 +433,26 @@ describe('"เลิกทำ" (undoPays)', () => {
     const after = { PAY1: { ...structuredClone(pay(A, d)), parts: before.PAY1.parts } };
     expect(A.undoPays(d.id, { before: { PAY1: { ...before.PAY1, amt: 1 } }, after })).toEqual({ stale: ['PAY1'] });
   });
+  it('not once a receipt has come for that money, though nothing is written on its line: the installment stays received (GPT P5-17)', async () => {
+    const d = won(A), x = receiveNow(A, d.id, 'PAY1', TODAY)!;
+    const l = structuredClone(pay(A, d)), doc = await A.attachDoc(d.id, pdf('a.pdf'), receipt(100000, TODAY));
+    expect(pay(A, d)).toEqual(l);
+    expect(undoReceive(A, x.undo)).toEqual({ stale: ['PAY1'] });
+    expect(days(A, d)).toEqual([[TODAY, 100000, 'doc']]);
+    // the receipt deleted again: it is as the tap left it
+    A.deleteDoc(d.id, doc.id);
+    expect(undoReceive(A, x.undo)).toEqual({ stale: [] });
+    expect(days(A, d)).toEqual([]);
+  });
+  it('where one tap set up the plan too: a receipt attached there since keeps both (GPT P5-17)', async () => {
+    const d = A.addDeal({ client: 'บริษัท ทดสอบ จำกัด', year: '2569', forecast: 90000 })!;
+    A.setStep(d.id, 'CLOSED DEAL', { d: '2026-09-01', n: 'YES' });
+    const x = receiveNow(A, d.id, 'PAY1', TODAY)!;
+    expect(x).toMatchObject({ madePlan: true, amount: 90000 });
+    await A.attachDoc(d.id, pdf('a.pdf'), { ...receipt(90000, TODAY), stage: x.stage });
+    expect(undoReceive(A, x.undo)).toEqual({ stale: [x.stage] });
+    expect(planOf(A.sales, A.sales.deals[d.id], TODAY)?.lines).toHaveLength(1);
+  });
 });
 
 describe('an account that may record money and attach documents, but not write in the job’s steps', () => {
@@ -471,6 +491,22 @@ describe('an account that may record money and attach documents, but not write i
     A.unmarkPaid(d.id, 'PAY1', 'h');
     expect(days(A, d)).toEqual([['2026-10-05', 60000, 'doc']]);
     expect(step(A, d)).toEqual({ d: '2026-10-05', n: 'ลูกค้าโอนแล้ว' });
+  });
+  it('one tap that would move the day of money there: nothing is recorded, nor a plan left behind for it (GPT P6-09)', async () => {
+    const d = A.addDeal({ client: 'บริษัท ทดสอบ จำกัด', year: '2569', forecast: 100000 })!;
+    A.setStep(d.id, 'CLOSED DEAL', { d: '2026-09-01', n: 'YES' });
+    await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-10-02'));
+    A.setStep(d.id, 'PAY1', { d: TODAY, n: 'ลูกค้าโอนแล้ว' }); // the day put right by a person: today
+    const rest = dealSteps(A.sales, A.sales.deals[d.id], TODAY).steps.find((v) => v.rest)!.id, was = JSON.stringify([A.sales.pays, A.sales.docs, A.sales.steps]);
+    may(A, 'edit.pay');
+    A.teamNote = '';
+    expect(receiveNow(A, d.id, rest, TODAY)).toBeNull();
+    expect(A.teamNote).toBe(HELD);
+    expect(JSON.stringify([A.sales.pays, A.sales.docs, A.sales.steps])).toBe(was);
+    // an account that may write there too: recorded, and the receipt stays on its day
+    may(A, 'edit.pay', 'edit.deal', 'docs.up');
+    expect(receiveNow(A, d.id, rest, TODAY)).toMatchObject({ amount: 60000, madePlan: true });
+    expect(paysAt(A.sales, d.id, 'PAY1', TODAY).map((r) => [r.d, r.amt])).toEqual([[TODAY, 60000], [TODAY, 40000]]);
   });
   it('a receipt deleted, or not counted any more, whose day the step’s date is: the other would move there', async () => {
     const d = won(A), a = await A.attachDoc(d.id, pdf('a.pdf'), receipt(40000, '2026-09-30')), b = await A.attachDoc(d.id, pdf('b.pdf'), receipt(60000, '2026-10-05'));

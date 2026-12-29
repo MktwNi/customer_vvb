@@ -75,12 +75,15 @@ export function AttachHost() {
  * `drop(deal, entry, file)`: a file dropped on a card or the panel; `recv(deal, stage, typed?, o?)`: "รับเงินแล้ว (ไม่มีไฟล์)" in one tap — 'ask' when there is no
  * amount to record and the caller asks for it in place (`o.inline`: the PAY card); else the plan's form
  * "แก้ยอด / วันที่" opens ('form': part paid already, or no planned amount); 'over' when the job's money
- * already makes up its plan (nothing recorded, a message says why); else 'done'.
+ * already makes up its plan, or the account may not (nothing recorded, a message says why); else 'done'.
  */
 export function useAttach() {
   const { engine: e, set } = useApp();
   const acts = useSalesActs();
+  /** An account without the right is told at the press, not once a file was picked and read, or an amount typed. */
+  const may = (ok: boolean, what: string) => (ok || acts.say(`บัญชีของคุณ${what}ไม่ได้`, { ms: 6000 }), ok);
   const guard = (d: Deal, entry: AttachEntry, run: (p: Pick) => void) => {
+    if (!may(e.can('docs.up'), 'แนบเอกสาร')) return;
     const S = e.sales, a = attachAsk(S, d, entry, todayISO()), said = saidOf(payGuardHits(e, { d, lines: a.lines }));
     askPay(e, { d, lines: a.lines, kind: 'attach', title: 'แนบเอกสาร' + (a.stage ? ' ' + stepCode(S, d, a.stage, todayISO()) : ''), verb: 'แนบเอกสาร', run: () => run({ deal: d.id, entry, said }) });
   };
@@ -88,6 +91,7 @@ export function useAttach() {
   const drop = (d: Deal, entry: AttachEntry, file: File) => guard(d, entry, (p) => host?.show(p, file));
   const form = (d: Deal, stage: string) => set({ deal: d.id, dpPlan: `recv:${stage}`, slToast: null });
   const recv = (d: Deal, stage: string, typed?: number | null, o: { inline?: boolean } = {}): 'ask' | 'form' | 'over' | 'done' => {
+    if (!may(e.canDeal('edit.pay', d), 'บันทึกรับเงินของงานนี้')) return 'over';
     const today = todayISO(), S = e.sales;
     const r = recvPlan(S, d, stage, today);
     if (!r) return form(d, stage), 'form';
@@ -113,10 +117,10 @@ export function useAttach() {
       run: () => {
         const x = receiveNow(e, d.id, stage, today, typed);
         const dd = e.sales.deals[d.id];
-        if (!x || !dd) return;
+        if (!x || !dd) return acts.unsaved();
         const tacts: ToastAct[] = [
           ...(x.ready ? [{ label: 'ปิดงาน', act: 'close' as const, deal: d.id, primary: true }] : []),
-          { label: 'แก้ยอด / วันที่', act: 'recvEdit', deal: d.id, k: x.stage },
+          { label: 'แก้ยอด / วันที่', act: 'recvEdit', deal: d.id, k: x.stage, recv: x.undo },
           { label: 'เลิกทำ', act: 'recvUndo', deal: d.id, k: x.stage, recv: x.undo, primary: !x.ready },
         ];
         if (x.ready) set({ slPrompt: d.id });
