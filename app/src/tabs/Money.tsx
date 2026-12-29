@@ -77,7 +77,7 @@ export function Money() {
           <h1 id="page-title">{tab === 'cash' ? `Cashflow ปี ${year}` : `การเงินรวม ปี ${be}`}</h1>
           <p>
             {tab === 'cash'
-              ? 'เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด นับแต่ละงวดในปีที่รับเงินหรือครบกำหนด ไม่ว่างานเป็นของปีไหน'
+              ? 'เงินเข้านับเฉพาะเงินที่รับแล้ว | เงินที่ยังไม่รับแยกไว้เป็นแผนรับเงิน'
               : 'เงินของทุกงานในที่เดียว นับงานละครั้ง: งานที่ปรึกษาที่มาจาก Sales Tracker ใช้งวดเงินชุดเดียวกัน | เงินเข้าและค้างรับนับตามวันที่ในปี | หน่วยเป็นบาท'}
           </p>
         </div>
@@ -97,7 +97,7 @@ export function Money() {
           <button role="tab" aria-selected={tab === 'sum'} onClick={() => set({ mnTab: 'sum' })}>
             <span>ภาพรวม</span>
           </button>
-          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าตามปี: รับแล้วนับตามวันที่รับ ที่ยังไม่รับนับตามวันครบกำหนด">
+          <button role="tab" aria-selected={tab === 'cash'} onClick={() => set({ mnTab: 'cash' })} title="เงินเข้าและแผนรับเงินของแต่ละปี">
             <span>Cashflow</span>
           </button>
         </div>

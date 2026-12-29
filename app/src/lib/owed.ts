@@ -95,7 +95,7 @@ const only = (rows: OwedRow[], keep: (l: CashLine) => boolean): OwedRow[] =>
   rows.map((r) => ({ ...r, lines: r.lines.filter(keep) })).filter((r) => r.lines.length).map((r) => ({ ...r, owed: sum(r.lines) })).sort(bySoonest);
 
 /** The year an amount still to come is in: the one it is due in; without a due date the one of its job, as the cards count
- *  ค้างรับในปีนี้ and ยังไม่กำหนดวันรับ. */
+ *  แผนรับเงิน and ยังไม่กำหนดวันรับ. */
 const yearOf = (l: CashLine) => beOf(l.date) || l.dealYear;
 
 /** The rows with what is in one year alone, the year picked over the page (owner, 29 Dec 2569: "เลือกปี 2572 แต่ข้อมูลยังเป็น 2570"). */

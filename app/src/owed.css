@@ -1,12 +1,14 @@
 /* ---- who still owes, under the Cashflow cards (components/OwedPanel.tsx; owner, 29 Dec 2569, on a drawing of the whole page): a
-   dark panel with its tabs in a notch of the page's own colour, the jobs in a box that scrolls ("ใช้เป็นแบบ scoll bar แทนได้มั้ย"), and
+   panel with its tabs in a notch of the page's own colour, the jobs in a box that scrolls ("ใช้เป็นแบบ scoll bar แทนได้มั้ย"), and
    beside them the one picked, in the blue of the big card. Laid out by the room the panel has; on a phone (the component's own
    960px) the tabs are four tiles and a job opens under its line. Small words on the blue are white, on shades of it deep enough
    for them (4.5:1). */
-.owp{--pan:#141B33;--dim:#A9B3D1;--late:#FFB59D;--ring:#fff;container:owp/inline-size;position:relative;min-width:0;scroll-margin-top:calc(var(--sticky-top) + 16px);border-radius:30px;background:var(--pan);color:#fff;box-shadow:0 30px 60px -36px rgb(12 18 50/.75);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+/* its own colours, in one set: light, where the drawing had navy (of that navy in the box of ภาพรวม the owner said "ไม่ค่อยชอบสีนี้เลย
+   อ่อครับ"), with the page's words and drop-downs on it; the line and the job picked keep the blue */
+.owp{--pan:linear-gradient(180deg,#E4EDFE,#EEF4FF);--edge:#D3E0FB;--row-hv:#F7FAFF;--track:#D8E3FB;--thumb:#7E9BE2;--thumb-on:#5F82D8;--ring:var(--brand)}
+.owp{container:owp/inline-size;position:relative;min-width:0;scroll-margin-top:calc(var(--sticky-top) + 16px);border-radius:30px;background:var(--pan);box-shadow:inset 0 0 0 1px var(--edge),0 24px 48px -36px rgb(23 69 184/.35);print-color-adjust:exact;-webkit-print-color-adjust:exact}
 .owp :focus-visible{outline-color:var(--ring)}
 .owp :is(dl,dd,ul){margin:0;padding:0;list-style:none}
-.owp .bits>span>i{color:#66719A}
 :where(.owp button:not(.sel-btn,.lnk)){font:inherit;color:inherit;border:0;cursor:pointer}
 
 /* the head: the title and what it comes to, the tabs, the month */
@@ -14,79 +16,73 @@
 .owp-tt{grid-column:1/-1;min-width:0}
 .owp h3{width:fit-content;margin:0;font-size:var(--fs-section);font-weight:500;line-height:1.4}
 .owp h3 span{white-space:nowrap}
-.owp-tt .bits{font-size:var(--fs-sec);line-height:1.6;color:var(--dim)}
+.owp-tt .bits{font-size:var(--fs-sec);line-height:1.6;color:var(--ink-2)}
 .owp-tabs{display:flex;gap:8px;margin-left:-10px}
-.owp-tab{display:flex;align-items:center;gap:10px;height:42px;padding:0 8px 0 18px;border-radius:var(--r-pill);background:rgb(255 255 255/.08);color:#DDE6FF;font-size:var(--fs-body);white-space:nowrap;transition:background-color .12s}
-.owp-tab i{display:grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:var(--r-pill);background:rgb(255 255 255/.1);font-size:var(--fs-meta);font-style:normal;font-variant-numeric:tabular-nums}
+.owp-tab{display:flex;align-items:center;gap:10px;height:42px;padding:0 8px 0 18px;border-radius:var(--r-pill);background:var(--card);color:var(--ink-2);font-size:var(--fs-body);white-space:nowrap;transition:background-color .12s}
+.owp-tab i{display:grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:var(--r-pill);background:var(--neutral-bg);font-size:var(--fs-meta);font-style:normal;font-variant-numeric:tabular-nums}
 .owp-tab[aria-pressed=true]{background:linear-gradient(110deg,#1F5BD8,#3F6FE0);color:#fff;font-weight:500}
 .owp-tab[aria-pressed=true] i{background:#fff;color:var(--link)}
 .owp-tab:disabled{cursor:default;opacity:.72}
-@media (hover:hover){.owp-tab:hover:not(:disabled,[aria-pressed=true]){background:rgb(255 255 255/.16)}}
-/* the two lists it opens: the app's own drop-down in the colours of the panel (its list is the page's) */
-.sel-btn:is(.owp-mo,.owp-oy){--card:rgb(255 255 255/.06);--field:rgb(255 255 255/.2);--tint-line:rgb(255 255 255/.34);--hv:rgb(255 255 255/.14);--ink:#fff;--ink-2:#C6CEE6;--muted:#C6CEE6;--brand:#fff}
-.sel-btn:is(.owp-mo,.owp-oy):is(:focus-visible,[aria-expanded=true]){box-shadow:0 0 0 3px rgb(255 255 255/.24)}
+@media (hover:hover){.owp-tab:hover:not(:disabled,[aria-pressed=true]){background:var(--tint)}}
+/* the two lists it opens: the month, and beside the sum the other years */
 .sel-btn.owp-mo{height:42px;padding:0 14px 0 18px;justify-self:end}
 .sel-btn.owp-mo .sel-v{font-weight:500}
-.sel-btn.owp-oy{--card:transparent;--field:transparent;max-width:none;height:26px;margin:-4px -7px;padding:0 7px;gap:3px;border-radius:9px;font-size:inherit}
+.sel-btn.owp-oy{--card:transparent;--field:transparent;--hv:#fff;max-width:none;height:26px;margin:-4px -7px;padding:0 7px;gap:3px;border-radius:9px;font-size:inherit}
 
 /* the notch: the tabs hang from the top edge, on the page itself */
 @container owp (min-width:1140px){
   .owp-h{align-items:start;padding-bottom:18px}
   .owp-tt{grid-column:auto;max-width:calc(50cqw - 312px)}
-  .owp-tabs{--ring:var(--brand);--cut:24px;position:absolute;top:-1px;left:50%;margin:0;padding:0 12px 12px;border-radius:0 0 28px 28px;background:var(--frame);transform:translateX(-50%)}
+  .owp-tabs{--cut:24px;position:absolute;top:-1px;left:50%;margin:0;padding:0 12px 12px;border-radius:0 0 28px 28px;background:var(--frame);transform:translateX(-50%)}
   .owp-tabs::before,.owp-tabs::after{content:'';position:absolute;top:0;width:calc(var(--cut) + 1px);height:var(--cut)}
   .owp-tabs::before{right:calc(100% - 1px);background:radial-gradient(circle at 0 100%,transparent calc(var(--cut) - .5px),var(--frame) var(--cut))}
   .owp-tabs::after{left:calc(100% - 1px);background:radial-gradient(circle at 100% 100%,transparent calc(var(--cut) - .5px),var(--frame) var(--cut))}
-  .owp-tab{background:var(--card);color:var(--ink-2);box-shadow:0 1px 3px rgb(20 32 80/.12)}
-  .owp-tab i{background:var(--neutral-bg,#EEF1F9)}
+  .owp-tab{box-shadow:0 1px 3px rgb(20 32 80/.12)}
   .owp-tab:disabled{opacity:1;color:var(--muted)}
   .owp-tab:disabled i{background:none}
 }
-@container owp (min-width:1140px){@media (hover:hover){.owp-tab:hover:not(:disabled,[aria-pressed=true]){background:var(--tint)}}}
 
 /* the list beside the job, as high as it: what does not fit is scrolled to, by a bar that is always there, and fades out where it
    goes on (the component keeps the line picked clear of both ends: 20px over it, 36px under it) */
 .owp-b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.56fr);gap:16px;padding:0 18px 18px}
-.owp-l{position:relative;min-width:0;min-height:334px}
-/* (the page hands its own scrollbar-color down, which would switch the ::-webkit-scrollbar lines off) */
-.owp-x{--up:0px;--dn:0px;position:absolute;inset:0;overflow-y:auto;scroll-padding:20px 0 36px;scrollbar-color:auto}
-.owp-x>div{display:flex;flex-direction:column;gap:8px}
-.owp-l[data-long] .owp-x>div{padding-right:11px}
-.owp-l[data-past] .owp-x{--up:20px}
-.owp-l[data-more] .owp-x{--dn:36px}
-.owp-l[data-long] .owp-x{--fade:linear-gradient(transparent,#000 var(--up) calc(100% - var(--dn)),transparent) 0 0/calc(100% - 9px) 100% no-repeat,linear-gradient(#000 0 0) 100% 0/9px 100% no-repeat;-webkit-mask:var(--fade);mask:var(--fade)}
-.owp-x::-webkit-scrollbar{width:7px}
-.owp-x::-webkit-scrollbar-track{margin:6px 0;border-radius:var(--r-pill);background:rgb(255 255 255/.09)}
-.owp-x::-webkit-scrollbar-thumb{border-radius:var(--r-pill);background:#8A92AD}
-.owp-x::-webkit-scrollbar-thumb:hover{background:#B6BDD2}
-@supports not selector(::-webkit-scrollbar){.owp-x{scrollbar-width:thin;scrollbar-color:#8A92AD rgb(255 255 255/.09)}}
+.owp-l{--soft-up:20px;--soft-dn:36px;min-height:334px}
+.owp-l .scr-x>div{gap:8px}
+/* a box that scrolls (components/Scroller.tsx: here, and in a card over it, cash-cards.css): the soft ends of it and the colours
+   of its bar are its own. (The page hands its own scrollbar-color down, which would switch the ::-webkit-scrollbar lines off) */
+.scr{position:relative;min-width:0}
+.scr-x{--up:0px;--dn:0px;position:absolute;inset:0;overflow-y:auto;scroll-padding:var(--soft-up) 0 var(--soft-dn);scrollbar-color:auto}
+.scr-x>div{display:flex;flex-direction:column}
+.scr[data-long] .scr-x>div{padding-right:11px}
+.scr[data-past] .scr-x{--up:var(--soft-up)}
+.scr[data-more] .scr-x{--dn:var(--soft-dn)}
+.scr[data-long] .scr-x{--fade:linear-gradient(transparent,#000 var(--up) calc(100% - var(--dn)),transparent) 0 0/calc(100% - 9px) 100% no-repeat,linear-gradient(#000 0 0) 100% 0/9px 100% no-repeat;-webkit-mask:var(--fade);mask:var(--fade)}
+.scr-x::-webkit-scrollbar{width:7px}
+.scr-x::-webkit-scrollbar-track{margin:6px 0;border-radius:var(--r-pill);background:var(--track)}
+.scr-x::-webkit-scrollbar-thumb{border-radius:var(--r-pill);background:var(--thumb)}
+.scr-x::-webkit-scrollbar-thumb:hover{background:var(--thumb-on)}
+@supports not selector(::-webkit-scrollbar){.scr-x{scrollbar-width:thin;scrollbar-color:var(--thumb) var(--track)}}
 /* a touch screen shows its bar only while a finger moves it: this one says at rest too that there is more */
-.owp-bar{display:none}
+.scr-bar{display:none}
 @media (hover:none){
-  .owp-x{scrollbar-width:none}
-  .owp-x::-webkit-scrollbar{display:none}
-  .owp-l[data-long] .owp-bar{position:absolute;inset:8px 0 8px auto;display:block;width:4px;border-radius:var(--r-pill);background:rgb(255 255 255/.1);overflow:hidden}
-  .owp-bar::before{content:'';position:absolute;inset:var(--at) 0 auto;height:var(--len);border-radius:inherit;background:#8A92AD}
+  .scr-x{scrollbar-width:none}
+  .scr-x::-webkit-scrollbar{display:none}
+  .scr[data-long] .scr-bar{position:absolute;inset:8px 0 8px auto;display:block;width:4px;border-radius:var(--r-pill);background:var(--track);overflow:hidden}
+  .scr-bar::before{content:'';position:absolute;inset:var(--at) 0 auto;height:var(--len);border-radius:inherit;background:var(--thumb)}
 }
-.owp-r{display:grid;grid-template-columns:42px minmax(0,1fr) auto minmax(76px,auto);align-items:center;gap:12px;width:100%;min-height:64px;padding:9px 18px 9px 11px;border-radius:20px;background:rgb(255 255 255/.05);text-align:left;transition:background-color .12s}
-.owp-r .co-ava{--info-bg:rgb(255 255 255/.14);color:#DDE6FF}
+.owp-r{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;width:100%;min-height:64px;padding:9px 18px 9px 11px;border-radius:20px;background:var(--card);text-align:left;transition:background-color .12s}
 .owp-n{min-width:0}
 .owp-n b{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:var(--fs-body);font-weight:500;line-height:1.6;overflow-wrap:anywhere}
-.owp-n small{display:block;font-size:var(--fs-meta);line-height:1.55;color:var(--dim)}
-.owp-r.late small{color:var(--late)}
-.owp-k{padding:5px 13px;border-radius:var(--r-pill);background:rgb(255 255 255/.09);font-size:var(--fs-meta);color:#C6CEE6;white-space:nowrap}
-.owp-r.late .owp-k{background:rgb(255 120 80/.17);color:var(--late)}
+.owp-n small{display:block;font-size:var(--fs-meta);line-height:1.55;color:var(--ink-2)}
+.owp-r.late small{color:var(--bad)}
 .owp-a{font-size:var(--fs-card);font-weight:500;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-@media (hover:hover){.owp-r:hover{background:rgb(255 255 255/.1)}}
-.owp-r:is([aria-selected=true],[aria-expanded=true]){background:linear-gradient(100deg,#3F6FE0,#1F5BD8)}
-.owp-r:is([aria-selected=true],[aria-expanded=true]) .co-ava{--info-bg:#fff;color:var(--link)}
+@media (hover:hover){.owp-r:hover{background:var(--row-hv)}}
+.owp-r:is([aria-selected=true],[aria-expanded=true]){--ring:#fff;background:linear-gradient(100deg,#3F6FE0,#1F5BD8);color:#fff}
+.owp-r:is([aria-selected=true],[aria-expanded=true]) .co-ava{--info-bg:#fff}
 .owp-r:is([aria-selected=true],[aria-expanded=true]) :is(small,.bits i){color:#fff}
-.owp-r:is([aria-selected=true],[aria-expanded=true]) .owp-k{background:#fff;color:var(--link);font-weight:500}
-.owp-r.late:is([aria-selected=true],[aria-expanded=true]) .owp-k{color:var(--bad)}
 .owp-r:focus-visible{outline-offset:-3px;border-radius:20px}
 
 /* the job */
-.owp-d{display:flex;flex-direction:column;min-width:0;padding:20px 24px 22px;border-radius:26px;background:radial-gradient(90% 120% at 100% 0,rgb(255 255 255/.06),transparent 62%),linear-gradient(150deg,#2C62DA,#1B50C4)}
+.owp-d{--ring:#fff;display:flex;flex-direction:column;min-width:0;padding:20px 24px 22px;border-radius:26px;background:radial-gradient(90% 120% at 100% 0,rgb(255 255 255/.06),transparent 62%),linear-gradient(150deg,#2C62DA,#1B50C4);color:#fff}
 .owp-d dt{font-size:var(--fs-sec);line-height:1.5}
 .owp-w{display:grid;grid-template-columns:minmax(min-content,1.3fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.8fr);gap:4px 18px}
 .owp-w dd{font-weight:500;line-height:1.5;overflow-wrap:anywhere}
@@ -116,19 +112,14 @@
 .owp-go{flex:none;height:44px;padding:0 28px;border-radius:var(--r-pill);background:#fff;color:var(--link);font-size:var(--fs-body);font-weight:500;transition:background-color .12s}
 @media (hover:hover){.owp :is(.act button,.owp-file):hover{background:rgb(255 255 255/.16)}.owp-go:hover{background:var(--tint-2)}}
 
-/* less room: how an amount stands is said under the name; the job's name on a line of its own */
+/* less room: the job's name on a line of its own */
 @container owp (max-width:1139.98px){
   .owp-w{display:flex;flex-wrap:wrap;gap:4px 40px}
   .owp-w>:first-child{flex:1 0 100%;min-width:0}
 }
-@container owp (max-width:1039.98px){
-  .owp-k{display:none}
-  .owp-r{grid-template-columns:42px minmax(0,1fr) auto}
-}
 
 /* nothing of what was picked */
-.owp-none{margin:0;padding:0 28px 26px;font-size:var(--fs-body);line-height:1.6;color:#DDE6FF}
-.owp-none .lnk{color:#fff;--hv:rgb(255 255 255/.14)}
+.owp-none{margin:0;padding:0 28px 26px;font-size:var(--fs-body);line-height:1.6;color:var(--ink-2)}
 
 /* under 961px: no room for the list and the job side by side */
 @media (max-width:960px){
@@ -142,7 +133,7 @@
   .owp-b{display:block;padding:0 14px 14px}
   .owp-l{min-height:0}
   /* (as high as leaves the page's two bars and a little of the page in sight) */
-  .owp-x{position:relative;inset:auto;max-height:min(540px,68vh);max-height:clamp(320px,100svh - 156px,540px);scroll-margin:calc(var(--sticky-top) + 10px) 0 10px}
+  .owp-l .scr-x{position:relative;inset:auto;max-height:min(540px,68vh);max-height:clamp(320px,100svh - 156px,540px);scroll-margin:calc(var(--sticky-top) + 10px) 0 10px}
   .owp-r{padding-right:16px}
   .owp-d{padding:14px;border-radius:22px}
   .owp-i{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -173,13 +164,13 @@
   .owp :is(.owp-tab[aria-pressed=true],.owp-r[aria-selected=true],.owp-r[aria-expanded=true]){outline:2px solid Highlight;outline-offset:-3px}
   .owp-p{border:1px solid CanvasText}
   .owp .sel-btn svg{color:CanvasText}
-  .owp-p i,.owp-bar::before{forced-color-adjust:none;background:CanvasText}
+  .owp-p i,.scr-bar::before{forced-color-adjust:none;background:CanvasText}
 }
 /* on paper the whole list, and nothing to scroll */
 @media print{
   .owp-b{display:block}
   .owp-l{min-height:0;margin-bottom:12px}
-  .owp-l .owp-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
-  .owp-l .owp-bar{display:none}
+  .owp-l .scr-x{position:static;max-height:none;overflow:visible;-webkit-mask:none;mask:none}
+  .owp-l .scr-bar{display:none}
   .owp :is(.owp-r,.owp-d,.owp-i li){break-inside:avoid}
 }

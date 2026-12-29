@@ -1,6 +1,7 @@
 /**
  * The cards at the top of Cashflow (owner, 29 Dec 2569: the drawing of the whole page in blue, "อยากให้ตรงนี้เด่นๆกว่านี้ได้มั้ยครับ
- * เพราะเป็นสิ่งที่ต้องการแสดงที่สุด" of the year's money). Made-up companies and amounts; react-dom/server, no DOM.
+ * เพราะเป็นสิ่งที่ต้องการแสดงที่สุด" of the year's money; and of money still to come "เป็นแค่แผนในการรับ"). Made-up companies and amounts;
+ * react-dom/server, no DOM.
  */
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -76,49 +77,66 @@ const EDIT = CAP_IDS.filter((k) => k !== 'set.users' && k !== 'set.data' && k !=
 const A: Job = { p: { forecast: 100000 }, pays: { PAY1: { amt: 50000, due: '2026-10-08', rcv: '2026-10-08' }, PAY2: { amt: 20000, due: '2026-12-19' }, PAY3: { amt: 30000, due: '2027-02-10' } } };
 const B: Job = { p: { forecast: 8000 } };
 
+/** Who still owes, under the cards: the sum its title says ('' nothing owed). */
+const panel = (h: string) => /<div class="owp-tt">[\s\S]*?<\/div>/.exec(h)?.[0].match(/([\d,]+) บาท จาก/)?.[1] ?? '';
+
 describe('the cards of the year', () => {
-  it('five: the year’s money first and biggest, then received, owed, without a date and what is left', () => {
+  it('four: the money that has come in first and biggest, then the plan, what has no date, and what is left', () => {
     const cs = cards(page(tracker({ a: A, b: B })));
-    expect(cs).toHaveLength(5);
+    expect(cs).toHaveLength(4);
     expect(cs[0]).toMatch(/^<div class="cfk-c big"/);
-    expect(words(cs[0])).toBe('เงินเข้าทั้งปี 2569 70,000 บาท ทั้งหมด 2 งวด รับแล้ว 71% ค้างรับ 20,000');
-    expect(words(cs[1])).toBe('รับแล้ว 50,000 บาท 1 รายการ | บัญชีตรวจแล้ว 0');
-    expect(words(cs[2])).toMatch(/^ค้างรับในปีนี้ 20,000 บาท เลยกำหนด 20,000 \| ปีถัดไปอีก 30,000 /);
-    expect(words(cs[3])).toMatch(/^ยังไม่กำหนดวันรับ 8,000 บาท กำหนดวันรับ 1 งาน \| ไม่อยู่ในยอดปี /);
-    expect(words(cs[4])).toBe('คงเหลือสุทธิ 50,000 บาท เงินออก จ่ายแล้ว 0 | ค้างจ่าย 0 เหลือ 100% ของเงินที่รับ');
+    expect(words(cs[0])).toBe('เงินเข้าปี 2569 50,000 บาท 1 รายการ | บัญชีตรวจแล้ว 0 รับแล้ว 64% ค้างรับ 28,000');
+    expect(words(cs[1])).toBe('แผนรับเงินปี 2569 20,000 บาท ยังไม่ได้รับ 1 งวด | เลยกำหนด 20,000 ปีถัดไปอีก 30,000 ธ.ค.');
+    expect(words(cs[2])).toBe('ยังไม่กำหนดวันรับ 8,000 บาท กำหนดวันรับ 1 งาน | ยังไม่อยู่ในแผนรับเงิน Company B 8,000');
+    expect(words(cs[3])).toBe('คงเหลือสุทธิ 50,000 บาท เงินออก จ่ายแล้ว 0 | ค้างจ่าย 0 เหลือ 100% ของเงินที่รับ');
   });
   it('the row of money out and the line that tied the sums together are gone: their figures are in the cards', () => {
     const h = page(tracker({ a: A, b: B }));
     expect(h).not.toMatch(/xo-kpis|cf-recon|class="kpi/);
   });
-  it('who may not see the jobs’ expenses has four, and nothing of money out', () => {
+  it('who may not see the jobs’ expenses has three, and nothing of money out', () => {
     const cs = cards(page(tracker({ a: { ...A, exps: [{ amt: 9000 }] }, b: B }), {}, EDIT));
-    expect(cs).toHaveLength(4);
+    expect(cs).toHaveLength(3);
     expect(words(cs.join(' '))).not.toMatch(/เงินออก|คงเหลือ|9,000/);
   });
   it('a card is a button that narrows the list below, and the one that does stays down', () => {
     const s = tracker({ a: A, b: B });
-    expect(buttons(card(page(s), 'รับแล้ว 50,000'))).toEqual(['รับแล้ว 50,000 บาท | ดูเฉพาะรายการที่รับแล้ว [false]']);
-    expect(buttons(card(page(s, { slCashShow: 'got' }), 'บัญชีตรวจแล้ว'))).toEqual(['รับแล้ว 50,000 บาท | ดูเฉพาะรายการที่รับแล้ว [true]']);
-    expect(buttons(card(page(s, { slCashShow: 'owed' }), 'ค้างรับในปีนี้'))).toEqual(['ค้างรับในปีนี้ 20,000 บาท | ดูเฉพาะงวดที่ยังไม่ได้รับ [true]', 'เลยกำหนด 20,000 [false]']);
-    expect(buttons(card(page(s, { slCashShow: 'late' }), 'ค้างรับในปีนี้'))[1]).toBe('เลยกำหนด 20,000 [true]');
-  });
-  it('a sum of nothing is no button', () => {
-    const h = page(tracker({ a: A }), { slYear: '2570' });
-    expect(words(card(h, 'รับแล้ว 0 บาท'))).toBe('รับแล้ว 0 บาท ยังไม่มีเงินเข้าในปีนี้');
-    expect(buttons(card(h, 'รับแล้ว 0 บาท'))).toEqual([]);
+    expect(buttons(card(page(s), 'เงินเข้าปี 2569'))).toEqual(['เงินเข้าปี 2569 50,000 บาท | ดูเฉพาะรายการที่รับแล้ว [false]']);
+    expect(buttons(card(page(s, { slCashShow: 'got' }), 'เงินเข้าปี 2569'))).toEqual(['เงินเข้าปี 2569 50,000 บาท | ดูเฉพาะรายการที่รับแล้ว [true]']);
+    expect(buttons(card(page(s, { slCashShow: 'owed' }), 'แผนรับเงินปี'))).toEqual(['แผนรับเงินปี 2569 20,000 บาท | ดูเฉพาะงวดที่ยังไม่ได้รับ [true]', 'เลยกำหนด 20,000 [false]']);
+    expect(buttons(card(page(s, { slCashShow: 'late' }), 'แผนรับเงินปี'))[1]).toBe('เลยกำหนด 20,000 [true]');
   });
 });
 
-describe('the big card', () => {
+describe('the big card: money that has come in, and no other (owner, 29 Dec 2569: "มันไม่ควรเป็นเงินเข้ามั้ยอ่ะครับเพราะมันยังไม่ได้ … เป็นแค่แผนในการรับ")', () => {
+  it('a year whose money is all still to come has none of it in this card, and says so; it stands beside it as a plan', () => {
+    const cs = cards(page(tracker({ a: A }), { slYear: '2570' }));
+    expect(words(cs[0])).toBe('เงินเข้าปี 2570 0 บาท ยังไม่มีเงินเข้าในปีนี้ รับแล้ว 0% ค้างรับ 30,000');
+    expect(buttons(cs[0])).toEqual([]); // (a sum of nothing is no button)
+    expect(cs[0]).not.toContain('cfk-wave'); // (nor is it drawn there)
+    expect(cs[0]).toMatch(/^<div class="cfk-c big flat"/);
+    expect(words(cs[1])).toBe('แผนรับเงินปี 2570 30,000 บาท ยังไม่ได้รับ 1 งวด | ครบกำหนด 10 ก.พ. 2570 ปี 2569 ค้างรับ 20,000 ก.พ.');
+  });
   it('its sum is fitted to its room: the longer it is, the smaller', () => {
     const em = (n: number) => +/--em:([\d.]+)/.exec(cards(page(tracker({ a: { p: { forecast: n }, pays: { PAY1: { amt: n, due: '2026-12-01', rcv: '2026-12-01' } } } })))[0])![1];
-    expect(em(7000)).toBeCloseTo(2.69, 5);
-    expect(em(123456789)).toBeCloseTo(5.98, 5);
+    expect([em(1234567), em(123456789)]).toEqual([4.78, 5.98]);
+    expect(em(7000)).toBe(4.6); // (a short one no larger than nearly a million)
   });
-  it('the wave of its months, with a dot on the month today is in, and none in a year that is not this one', () => {
+  it('its wave is of what is in alone, up to this month: a month that is late or still to come adds nothing to it', () => {
+    vi.setSystemTime(new Date('2026-11-20T05:00:00Z'));
+    const big = cards(page(tracker({ a: { p: { forecast: 100000 }, pays: { PAY1: { amt: 25000, rcv: '2026-09-08' }, PAY2: { amt: 50000, rcv: '2026-10-08' }, PAY3: { amt: 25000, due: '2026-10-15' }, PAY4: { amt: 25000, due: '2026-12-10' } } } })))[0];
+    const [, w, d] = /<div class="cfk-wave" style="--w:([\d.]+)%"[\s\S]*? d="(M0,[^"]+)" stroke/.exec(big)!;
+    expect(Math.round(+w)).toBe(92); // (eleven months of twelve)
+    expect([...d.matchAll(/(?:M|C\S+ \S+ )(-?[\d.]+),(-?[\d.]+)/g)].map((x) => +x[2]).slice(-4)).toEqual([100, 50, 0, 100]);
+    expect(big.match(/<path/g)).toHaveLength(2 + 1); // (the line, its light, the baht sign)
+  });
+  it('money written down as received on a day still to come (a year typed wrong) is drawn in the year it says, up to its month', () => {
+    const big = cards(page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2027-02-01', rcv: '2027-02-01' } } } }), { slYear: '2570' }))[0];
+    expect(words(big)).toMatch(/^เงินเข้าปี 2570 9,000 บาท 1 รายการ/);
+    expect(+/<div class="cfk-wave" style="--w:([\d.]+)%"/.exec(big)![1]).toBeCloseTo(100 / 6, 1); // (two months of twelve)
+  });
+  it('a dot on the month today is in, and none in a year that is not this one', () => {
     const s = tracker({ a: A });
-    expect(cards(page(s))[0]).toMatch(/<path[^>]* d="M0,/);
     expect(cards(page(s))[0].match(/class="cfk-now"/g)).toHaveLength(1);
     expect(cards(page(s, { slYear: '2570' }))[0]).not.toContain('cfk-now');
   });
@@ -126,68 +144,102 @@ describe('the big card', () => {
     const h = page(tracker({ a: { p: { forecast: 1000000 }, pays: { PAY1: { amt: 999000, due: '2026-10-08', rcv: '2026-10-08' }, PAY2: { amt: 1000, due: '2026-12-30' } } } }));
     expect(words(cards(h)[0])).toContain('รับแล้ว 99% ค้างรับ 1,000');
   });
-  it('a year whose money is all from other years’ jobs says so; a year with none has no line of progress', () => {
-    const s = tracker({ a: A });
-    expect(words(cards(page(s, { slYear: '2570' }))[0])).toBe('เงินเข้าทั้งปี 2570 30,000 บาท มาจากงานปี 2569 ทั้งหมด | 1 งวด รับแล้ว 0% ค้างรับ 30,000');
-    expect(words(cards(page(s, { slYear: '2571' }))[0])).toBe('เงินเข้าทั้งปี 2571 0 บาท ยังไม่มีงวดเงินในปีนี้');
-    expect(cards(page(s, { slYear: '2571' }))[0]).toMatch(/^<div class="cfk-c big none"/);
+  it('a year with nothing at all has no drawing and no line of progress; one with money that only lacks its date has that line', () => {
+    const s = tracker({ a: A }), none = cards(page(s, { slYear: '2571' }))[0];
+    expect(words(none)).toBe('เงินเข้าปี 2571 0 บาท ยังไม่มีเงินเข้าในปีนี้');
+    expect(none).toMatch(/^<div class="cfk-c big none"/);
+    const flat = cards(page(tracker({ b: B })))[0];
+    expect(words(flat)).toBe('เงินเข้าปี 2569 0 บาท ยังไม่มีเงินเข้าในปีนี้ รับแล้ว 0% ค้างรับ 8,000');
+    expect(flat).toMatch(/^<div class="cfk-c big flat"/);
+    expect(flat).not.toContain('cfk-wave');
   });
 });
 
-describe('ค้างรับในปีนี้', () => {
-  const owed = (h: string) => words(card(h, 'ค้างรับในปีนี้'));
-  const said = (h: string) => /role="img" aria-label="([^"]*)"/.exec(card(h, 'ค้างรับในปีนี้'))?.[1];
-  it('its bars: when the money comes in, this year’s and after it, in words too', () => {
-    expect(said(page(tracker({ a: A })))).toBe('เงินที่ค้างจะเข้าเมื่อไร: ธันวาคม 2569 20,000 เลยกำหนด | กุมภาพันธ์ 2570 30,000');
-    expect(owed(page(tracker({ a: A })))).toMatch(/ธ\.ค\. ก\.พ\.$/);
+describe('ค้างรับ is one sum wherever the page says it (owner, 29 Dec 2569: "ทำไมยอดค้างรับไม่เท่ากันอ่ะครับ")', () => {
+  // three jobs owe in 2569: 20,000 late, 8,000 and 60,000 without a date; 7,000 more came in on a day nobody wrote down
+  const s = () => tracker({ a: A, b: B, c: { p: { forecast: 60000 } }, d: { p: { forecast: 7000, actual: 7000 } } });
+  const num = (t: string, of: string) => +(new RegExp(`${of} (?:[^\\d]* )?([\\d,]+)`).exec(t)?.[1] ?? NaN).toString().replace(/,/g, '');
+  it('of another year too: the plan’s card says of it what its own page and the list of who owes do', () => {
+    const own = (y: string) => /ค้างรับ ([\d,]+)/.exec(words(cards(page(s(), { slYear: y }))[0]))?.[1];
+    const plan = (y: string) => words(card(page(s(), { slYear: y }), 'แผนรับเงินปี')), rest = (y: string) => / ปีอื่นอีก ([\d,]+)/.exec(words(page(s(), { slYear: y })))?.[1];
+    expect([own('2569'), own('2570')]).toEqual(['88,000', '30,000']);
+    expect(plan('2570')).toContain('ปี 2569 ค้างรับ 88,000');
+    expect(rest('2570')).toBe('88,000');
+    expect(plan('2569')).toContain('ปีถัดไปอีก 30,000');
+    expect(rest('2569')).toBe('30,000');
+    expect(plan('2571')).toContain('ปี 2569-2570 ค้างรับ 118,000');
+    expect(rest('2571')).toBe('118,000');
   });
-  it('money an earlier year left behind is said, as a way back to it', () => {
-    const c = card(page(tracker({ a: A }), { slYear: '2570' }), 'ค้างรับในปีนี้');
-    expect(words(c)).toMatch(/^ค้างรับในปีนี้ 30,000 บาท ปี 2569 ยังค้าง 20,000 \| 1 งวด \| ครบกำหนด 10 ก\.พ\. 2570 ก\.พ\.$/);
-    expect(buttons(c)[1]).toBe('ปี 2569 ยังค้าง 20,000');
+  it('the big card’s = the plan + what has no date = the sum over the list of who owes, in every year', () => {
+    for (const y of ['2569', '2570', '2571']) {
+      const h = page(s(), { slYear: y }), [big, plan, und] = cards(h).map(words);
+      const owed = big.includes('ค้างรับ') ? +/ค้างรับ ([\d,]+)/.exec(big)![1].replace(/,/g, '') : 0;
+      const parts = [plan, und].map((t) => +/([\d,]+) บาท/.exec(t)![1].replace(/,/g, ''));
+      expect(parts[0] + parts[1]).toBe(owed);
+      expect(+(panel(h).replace(/,/g, '') || 0)).toBe(owed);
+      expect(num(plan, 'แผนรับเงินปี')).toBe(+y);
+    }
+    expect(words(cards(page(s()))[0])).toContain('ค้างรับ 88,000');
+  });
+});
+
+describe('แผนรับเงิน', () => {
+  const plan = (h: string) => words(card(h, 'แผนรับเงินปี'));
+  const said = (c: string) => /role="img" aria-label="([^"]*)"/.exec(c)?.[1];
+  it('its line: when the money of this year is due, in words too; the years after it are not in it', () => {
+    const c = card(page(tracker({ a: { ...A, pays: { ...A.pays, PAY4: { amt: 5000, due: '2026-12-30' } } } })), 'แผนรับเงินปี');
+    expect(said(c)).toBe('แผนรับเงิน: ธันวาคม 2569 25,000 เลยกำหนด 20,000');
+    expect(words(c)).toMatch(/ ธ\.ค\.$/);
+    expect(c.match(/class="cf-dot[^"]*"/g)).toEqual(['class="cf-dot late"']); // (as the chart marks it)
+    expect(card(page(tracker({ a: A }), { slYear: '2570' }), 'แผนรับเงินปี').match(/class="cf-dot[^"]*"/g)).toEqual(['class="cf-dot wait"']);
+  });
+  it('money an earlier year left behind is said, as a way back to it; not in the colour of what is late, which it need not be', () => {
+    const c = card(page(tracker({ a: A }), { slYear: '2570' }), 'แผนรับเงินปี');
+    expect(buttons(c)[1]).toBe('ปี 2569 ค้างรับ 20,000');
+    expect(c).not.toContain('t-bad');
   });
   it('money that more than one earlier year left behind is said of them all, not of the last one', () => {
-    const c = card(page(tracker({ a: A }), { slYear: '2571' }), 'ค้างรับในปีนี้');
-    expect(words(c)).toContain('ปี 2569-2570 ยังค้าง 50,000 | ไม่มียอดค้างในปีนี้');
+    expect(plan(page(tracker({ a: A }), { slYear: '2571' }))).toBe('แผนรับเงินปี 2571 0 บาท ไม่มีงวดที่รอรับในปีนี้ ปี 2569-2570 ค้างรับ 50,000');
   });
   it('what is due this month, when nothing is late', () => {
     const h = page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 4000, due: '2026-12-30' }, PAY2: { amt: 5000, due: '2029-05-01' } } } }));
-    expect(owed(h)).toBe('ค้างรับในปีนี้ 4,000 บาท ถึงกำหนดเดือนนี้ 4,000 | ปีถัดไปอีก 5,000 ธ.ค. 2572');
+    expect(plan(h)).toBe('แผนรับเงินปี 2569 4,000 บาท ยังไม่ได้รับ 1 งวด | ถึงกำหนดเดือนนี้ 4,000 ปีถัดไปอีก 5,000 ธ.ค.');
   });
   it('nothing near: how many, and the day of the first', () => {
-    const h = page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 5000, due: '2027-03-15' }, PAY2: { amt: 4000, due: '2027-02-10' } } } }), { slYear: '2570' });
-    expect(owed(h)).toBe('ค้างรับในปีนี้ 9,000 บาท 2 งวด | งวดแรก 10 ก.พ. 2570 ก.พ. มี.ค.');
+    const h = page(tracker({ a: { p: { forecast: 9000, year: '2570' }, pays: { PAY1: { amt: 5000, due: '2027-03-15' }, PAY2: { amt: 4000, due: '2027-02-10' } } } }), { slYear: '2570' });
+    expect(plan(h)).toBe('แผนรับเงินปี 2570 9,000 บาท ยังไม่ได้รับ 2 งวด | งวดแรก 10 ก.พ. 2570 ก.พ. มี.ค.');
   });
-  it('nothing owed at all: said, no bars', () => {
+  it('nothing to come at all: said, and nothing drawn', () => {
     const h = page(tracker({ a: { p: { forecast: 9000 }, pays: { PAY1: { amt: 9000, due: '2026-12-01', rcv: '2026-12-01' } } } }));
-    expect(owed(h)).toBe('ค้างรับในปีนี้ 0 บาท ไม่มียอดค้างในปีนี้');
-    expect(said(h)).toBeUndefined();
+    expect(plan(h)).toBe('แผนรับเงินปี 2569 0 บาท ไม่มีงวดที่รอรับในปีนี้');
+    expect(said(card(h, 'แผนรับเงินปี'))).toBeUndefined();
   });
 });
 
 describe('ยังไม่กำหนดวันรับ', () => {
   const und = (h: string) => card(h, 'ยังไม่กำหนดวันรับ');
   const C: Job = { p: { forecast: 60000 } }, D: Job = { p: { forecast: 500 } };
-  it('the two jobs with the most of it, each opening its job; more than two: the rest together', () => {
-    expect(buttons(und(page(tracker({ b: B, c: C }))))).toEqual(['กำหนดวันรับ', '60,000 Company C', '8,000 Company B']);
-    expect(words(und(page(tracker({ b: B, c: C, d: D }))))).toBe('ยังไม่กำหนดวันรับ 68,500 บาท กำหนดวันรับ 3 งาน | ไม่อยู่ในยอดปี 60,000 Company C 8,500 อีก 2 งาน');
+  it('every job of it in a list, the most money first, each opening its job (owner, 29 Dec 2569: "ถ้าตรงนี้มี10 งานก้จะมี 10 กราฟเลยหรอ", then แบบรายชื่อ)', () => {
+    expect(buttons(und(page(tracker({ b: B, c: C }))))).toEqual(['กำหนดวันรับ', 'Company C 60,000', 'Company B 8,000']);
+    expect(words(und(page(tracker({ b: B, c: C, d: D }))))).toBe('ยังไม่กำหนดวันรับ 68,500 บาท กำหนดวันรับ 3 งาน | ยังไม่อยู่ในแผนรับเงิน Company C 60,000 Company B 8,000 Company D 500');
+    const ten = Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['j' + i, { p: { forecast: 1000 * (i + 1) } }]));
+    expect(buttons(und(page(tracker(ten))))).toHaveLength(11);
   });
-  it('a tile too narrow for a name says it in full, with what a press opens', () => {
-    const tips = (h: string) => [...und(h).matchAll(/<button[^>]*class="cfk-tile[^>]*title="([^"]*)"/g)].map((m) => m[1]);
+  it('a name too long for its line is said in full, with what a press opens', () => {
+    const tips = (h: string) => [...und(h).matchAll(/<button[^>]*class="cfk-u"[^>]*title="([^"]*)"/g)].map((m) => m[1]);
     const long = { b: { p: { ...B.p, client: 'บริษัท ตัวอย่างชื่อยาวมาก จำกัด (สาขาทดสอบ)' } } };
     expect(tips(page(tracker(long)))).toEqual(['บริษัท ตัวอย่างชื่อยาวมาก จำกัด (สาขาทดสอบ) | กำหนดวันรับ']);
     expect(tips(page(tracker(long), {}, VIEW))).toEqual(['บริษัท ตัวอย่างชื่อยาวมาก จำกัด (สาขาทดสอบ) | เปิดรายละเอียด']);
-    expect(tips(page(tracker({ b: B, c: C, d: D })))).toEqual(['Company C | กำหนดวันรับ', 'ดูรายการที่ยังไม่กำหนดวันรับ']);
   });
-  it('money that has come in without its day is said apart, with the way to it: the tiles are of the jobs that need a date', () => {
+  it('money that has come in without its day is owed by nobody: said apart, with the way to it, and not in the sum', () => {
     // typed as received, with no day: 2,000 of a job that still owes 7,000, and all of another one's 5,000
     const E: Job = { p: { forecast: 9000, actual: 2000 } }, F: Job = { p: { forecast: 5000, actual: 5000 } };
     const c = und(page(tracker({ b: B, e: E, f: F })));
-    expect(words(c)).toBe('ยังไม่กำหนดวันรับ 22,000 บาท กำหนดวันรับ 3 งาน | ไม่อยู่ในยอดปี | รับแล้วแต่ไม่มีวันที่ 7,000 8,000 Company B 7,000 Company E');
+    expect(words(c)).toBe('ยังไม่กำหนดวันรับ 15,000 บาท กำหนดวันรับ 2 งาน | ยังไม่อยู่ในแผนรับเงิน | รับแล้วแต่ไม่มีวันที่ 7,000 Company B 8,000 Company E 7,000');
     expect(buttons(c)).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [false]');
     expect(buttons(und(page(tracker({ b: B, e: E, f: F }), { slCashShow: 'undated' })))).toContain('รับแล้วแต่ไม่มีวันที่ 7,000 [true]');
-    // nothing else on the card: whose it is
-    expect(words(und(page(tracker({ f: F }))))).toBe('ยังไม่กำหนดวันรับ 5,000 บาท ดูรายการ 1 งาน | ไม่อยู่ในยอดปี | รับแล้วแต่ไม่มีวันที่ 5,000 5,000 Company F');
+    // nothing else on the card
+    expect(words(und(page(tracker({ f: F }))))).toBe('ยังไม่กำหนดวันรับ 0 บาท รับแล้วแต่ไม่มีวันที่ 5,000');
   });
   it('who may not set a plan is offered the list instead', () => {
     expect(buttons(und(page(tracker({ b: B }), {}, VIEW)))[0]).toBe('ดูรายการ');

@@ -229,7 +229,7 @@ export type CashCsvMode = 'lines' | 'month' | 'quarter';
  */
 export function cashRows(s: SalesState, be: string, Y: CashYear, mode: CashCsvMode, undated: boolean): { head: string[]; rows: (string | number)[][] } {
   if (mode !== 'lines') {
-    const head = ['ปี (พ.ศ.)', mode === 'month' ? 'เดือน' : 'ไตรมาส', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวม (บาท)', 'จำนวนงวด'];
+    const head = ['ปี (พ.ศ.)', mode === 'month' ? 'เดือน' : 'ไตรมาส', 'รับแล้ว (บาท)', 'เลยกำหนด (บาท)', 'รอรับ (บาท)', 'รวมถ้ารับครบ (บาท)', 'จำนวนงวด'];
     const row = (label: string, c: CashSum): (string | number)[] => [be, label, c.got, c.late, c.wait, cashTotal(c), c.n];
     const rows = mode === 'month' ? Y.months.map((c, i) => row(`${TH_M[i]} ${be}`, c)) : Y.quarters.map((c, i) => row(`ไตรมาส ${i + 1} (${Q_TH[i]})`, c));
     if (undated && Y.undated.length) {
