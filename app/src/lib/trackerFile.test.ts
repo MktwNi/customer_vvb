@@ -576,10 +576,10 @@ describe('who looks after a job: its ผู้ดูแลหลัก and ผ�
     const r = await read(csv([['ลูกค้า', ...head], ['บริษัท ตัวอย่างหนึ่ง จำกัด', main, co]]));
     return [r.data[0].clients[0].resp, r.data[0].clients[0].co, r.unread];
   };
-  it.each(['ผู้ดูแลหลัก', 'ผู้ดูแล', 'ผู้รับผิดชอบ', 'ผู้รับผิดชอบหลัก', 'RESPONSIBLE'])('the main one under "%s"', async (h) => {
+  it.each(['ผู้ดูแลหลัก', 'ผู้ดูแล', 'ผู้รับผิดชอบ', 'ผู้รับผิดชอบหลัก', 'ผู้รับผิดชอบ (หลัก)', 'RESPONSIBLE'])('the main one under "%s"', async (h) => {
     expect(await who('สมชาย', 'มาลี', [h, 'ผู้ดูแลรอง'])).toEqual(['สมชาย', ['มาลี'], []]);
   });
-  it.each(['ผู้ดูแลรอง', 'ผู้รับผิดชอบรอง', 'ผู้ดูแลร่วม', 'ผู้รับผิดชอบร่วม', 'Co-owner', 'CO OWNERS'])('the others under "%s"', async (h) => {
+  it.each(['ผู้ดูแลรอง', 'ผู้รับผิดชอบรอง', 'ผู้ดูแลร่วม', 'ผู้รับผิดชอบร่วม', 'ผู้ดูแล รอง', 'ผู้รับผิดชอบ (รอง)', 'Co-owner', 'CO OWNERS'])('the others under "%s"', async (h) => {
     expect(await who('สมชาย', 'มาลี, วิชัย', ['ผู้รับผิดชอบ', h])).toEqual(['สมชาย', ['มาลี', 'วิชัย'], []]);
   });
   it('several in one cell are parted by ",", ";", "|" or a new line in it; one twice is one', async () => {
