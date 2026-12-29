@@ -9,6 +9,7 @@ import { Status, type StatusKind } from './ui';
 import { Th } from './Th';
 import { STATUS_TH, TEAM_ROLES, dueWords, ownerOf, taskState, teamRoles, templateOf, type PhaseView, type Project, type ProjRec, type ProjStatus, type ProjectView, type Task } from '../lib/consult';
 import { fmtN, isoTh } from '../lib/format';
+import { svcText } from '../lib/jobs';
 import type { ProjMoney } from '../lib/money';
 import type { Deal, LineView } from '../lib/sales';
 import { againstPlan, dayShort, daysWords } from '../lib/projPage';
@@ -16,7 +17,7 @@ import { againstPlan, dayShort, daysWords } from '../lib/projPage';
 const ST_KIND: Record<ProjStatus, StatusKind> = { going: 'doing', open: 'todo', hold: 'wait', done: 'done' };
 const pc = (x: number) => Math.round(x * 100);
 const baht = (n: number) => fmtN(Math.round(n));
-const jobWords = (d: Deal) => [`ปี ${d.year}`, d.service.join(' ')].filter(Boolean).join(' | ');
+const jobWords = (d: Deal) => [`ปี ${d.year}`, svcText(d.service)].filter(Boolean).join(' | ');
 
 /** The job of the Sales Tracker a project comes from: its whole name, opening the job, and a quiet word to change it. */
 export function JobLink({ rec, ask }: { rec: ProjRec; ask?: string }) {
@@ -32,7 +33,7 @@ export function JobLink({ rec, ask }: { rec: ProjRec; ask?: string }) {
   return (
     <span className="pj-job">
       {ask == null && (cur ? <button type="button" className="lnk" title="เปิดงานนี้ใน Sales Tracker" onClick={() => set({ deal: cur.id, dpPlan: '' })}><Th>{cur.client}</Th></button> : <span className="pj-no">{none ? 'ยังไม่มีงานที่ได้ (YES) ให้ผูก' : 'ยังไม่ผูก'}</span>)}
-      {ask == null && cur && <Bits>{`ปี ${cur.year}`}{cur.service.join(' ')}</Bits>}
+      {ask == null && cur && <Bits>{`ปี ${cur.year}`}{svcText(cur.service)}</Bits>}
       {may && !none && <button ref={btn} type="button" className="lnk" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>{ask ?? (cur ? 'เปลี่ยน' : 'เลือกงาน')}</button>}
       {open && (
         <Pop anchor={btn} onClose={() => setOpen(false)} label="งานที่ได้ (YES) ใน Sales Tracker" kind="list" role="none" className="sel" width={460}>

@@ -84,7 +84,7 @@ describe('the head', () => {
     expect(words(part(h, /<h1[\s\S]*?<\/h1>/))).toBe('Company A | CFO');
     expect(words(part(h, /<div class="pj-st">[\s\S]*?<\/div>/))).toBe('กำลังทำ แม่แบบ CFO | ความสำคัญ สูง | ความซับซ้อน ระดับ 2');
     const facts = [...h.matchAll(/<dt>([\s\S]*?)<\/dt><dd>([\s\S]*?)<\/dd>/g)].map((m) => `${m[1]}: ${words(m[2])}`);
-    expect(facts).toEqual(['ลูกค้า: Company A', 'ผู้รับผิดชอบโครงการ: สมชาย', 'ทีมโครงการ: ผู้บริหาร Person B ที่ปรึกษา A Person C, Person D อีก 2 ตำแหน่งยังไม่ระบุ', 'งานใน Sales Tracker: Company A ปี 2569 | CFO CFP เปลี่ยน']);
+    expect(facts).toEqual(['ลูกค้า: Company A', 'ผู้รับผิดชอบโครงการ: สมชาย', 'ทีมโครงการ: ผู้บริหาร Person B ที่ปรึกษา A Person C, Person D อีก 2 ตำแหน่งยังไม่ระบุ', 'งานใน Sales Tracker: Company A ปี 2569 | CFO, CFP เปลี่ยน']);
   });
   it('what is not there yet, in a word', () => {
     const h = words(head(page()));
