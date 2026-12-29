@@ -3,7 +3,7 @@ import { useApp } from '../state';
 import { fmtN, isoTh, todayISO } from '../lib/format';
 import { callDue, closeReady, custStatus, dealMoney, fmtMoney, jointRole, noWaitDay, waitOf, type Deal, type DealSteps, type WaitView } from '../lib/sales';
 import { ST_DESC, ST_KIND, ST_PICKS, ST_WORD, WHY_MAX, type CustSt } from '../lib/custStatus';
-import { afterPick, moveSays, pickSays, pickWrites, waitChips } from '../lib/statusPick';
+import { afterPick, moveSays, pickSays, pickWrites, savedSays, waitChips } from '../lib/statusPick';
 import { jobName, statusView, waitDay, type StatusView } from '../lib/salesUi';
 import { recontactErr } from '../lib/recontact';
 import { askPay } from './PayChk';
@@ -45,8 +45,8 @@ export function StatusWord({ d, ro, look = 'row', t, sv: known }: { d: Deal; ro:
   const sv = known || statusView(S, d, today, t), w = waitOf(S, d, today), card = look === 'card', side = sideOf(sv, w, today, look);
   // (a closed job reads as its card does: "ปิดงาน" when nobody wrote how it ended)
   const word = d.jobStatus === 'closed' ? sv.word : ST_WORD[sv.st];
-  const can = !ro && d.jobStatus === 'open' && jointRole(S, d) !== 'member';
-  const tip = [word, sv.sub, w?.why, can && 'กดเพื่อเปลี่ยนสถานะ'].filter(Boolean).join(' | ');
+  const may = !ro && d.jobStatus === 'open', can = may && jointRole(S, d) !== 'member';
+  const tip = [word, sv.sub, w?.why, can ? 'กดเพื่อเปลี่ยนสถานะ' : may && 'เปลี่ยนสถานะได้ที่หัวใบเสนอราคาร่วม'].filter(Boolean).join(' | ');
   const small = side && <small className={side.bad ? 'bad' : undefined}>{side.text}</small>;
   const inner = <><Status kind={sv.kind}>{word}</Status>{look === 'row' ? small : can && <Chevron size={13} />}</>;
   const main = can ? (
@@ -97,6 +97,8 @@ export function StatusHead({ d, ro, rest, keep }: { d: Deal; ro: boolean; rest: 
 
 /** Every status on the page that can be pressed, in order. */
 const words = () => [...document.querySelectorAll<HTMLElement>('[data-cst]')];
+/** The box over the table that is pressed, or the first: where the keyboard goes when no row is left to press. */
+const boxOf = () => document.querySelector<HTMLElement>('.cst-c[aria-pressed="true"]') || document.querySelector<HTMLElement>('.cst-c');
 
 /** The five statuses, what Waiting needs, and what the pick does: a popover on the word, a sheet on a phone. */
 function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<HTMLElement | null>; align: 'start' | 'end'; onClose: () => void }) {
@@ -121,8 +123,7 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
     const at = words().indexOf(anchor.current!);
     // (accounting asked first when the change touches money it has checked: a result taken back, or given)
     askPay(e, { d, after: afterPick(e.sales, d.id, rec), kind: 'edit', title: 'เปลี่ยนสถานะเป็น ' + ST_WORD[to], verb: 'บันทึก', run: () => {
-      const again = to === 'wait' ? waitDay(day, today) : '';
-      const said = from === to ? `บันทึกวันติดต่อใหม่ของ ${name} แล้ว | ${again}` : [`${name} เปลี่ยนเป็น ${ST_WORD[to]}`, again && 'ติดต่อใหม่ ' + again].filter(Boolean).join(' | ');
+      const said = savedSays(name, from, to, w, { day, why }, today);
       const result = to === 'won' || to === 'lost', was = closeReady(e.sales, d, today);
       const u = result ? e.pickResult(d.id, to) : to === 'new' ? null : e.setCustStatus(d.id, to, { day, why });
       if (!u) return;
@@ -133,7 +134,7 @@ function StatusPick({ d, anchor, align, onClose }: { d: Deal; anchor: RefObject<
       // the keyboard stays where it was: on this word, or on the one that took its place
       requestAnimationFrame(() => {
         if (document.activeElement !== document.body) return;
-        const all = words(), here = anchor.current?.isConnected ? anchor.current : all[at] || all[all.length - 1];
+        const all = words(), here = anchor.current?.isConnected ? anchor.current : all[at] || all[all.length - 1] || boxOf();
         here?.focus({ preventScroll: true });
       });
     } });

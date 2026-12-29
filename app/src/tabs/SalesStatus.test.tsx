@@ -176,6 +176,14 @@ describe('the groups of the table', () => {
     // (one more than that is simply shown)
     expect(groups(page(tracker(many(9))))[0]).toMatchObject({ rows: 'w1 w2 w3 w4 w5 w6 w7 w8 w9', more: '' });
   });
+  it('names the group on the way to all of it: two long lists would have the same words', () => {
+    const lost = Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`l${i + 1}`, { p: fc(10), steps: { 'CLOSED DEAL': ['2026-12-24', 'NO'] } } as Job]));
+    const names = (h: string) => [...h.matchAll(/<button[^>]*class="lnk cst-more"[^>]*>/g)].map((m) => /aria-label="([^"]*)"/.exec(m[0])?.[1]);
+    const said = ['แสดงทั้งหมด 12 ราย ของสถานะ Waiting', 'แสดงทั้งหมด 12 ราย ของสถานะ ไม่ได้งาน'];
+    expect(names(page(tracker({ ...many(12), ...lost })))).toEqual(said);
+    at.phone = true;
+    expect(names(page(tracker({ ...many(12), ...lost })))).toEqual(said);
+  });
   it('are whole once a status is picked or a name is looked for', () => {
     expect(groups(page(tracker(many(30)), pick('wait')))[0].rows.split(' ')).toHaveLength(30);
     expect(groups(page(tracker(many(30)), pick('wait')))[0].more).toBe('');
@@ -220,6 +228,10 @@ describe('a row', () => {
   it('has the word alone for an account that only reads', () => {
     const x = page(tracker(EVERY), {}, READS);
     expect(x).not.toContain('data-cst');
+    // and nobody is told to press it
+    expect(x).not.toMatch(/กดที่สถานะ|กดเพื่อเปลี่ยนสถานะ/);
+    expect(h()).toContain('title="กดที่สถานะของลูกค้าเพื่อใส่วันที่จะติดต่อใหม่"');
+    expect(words(h())).toContain('| กดที่สถานะเพื่อเปลี่ยนสถานะ |');
     expect(words(status(x, 'ahead'))).toBe('Waiting ถึง 29 มี.ค.');
     expect(words(status(x, 'lost'))).toBe('ไม่ได้งาน');
   });
@@ -234,6 +246,9 @@ describe('a joint quotation', () => {
     for (const id of ['m1', 'm2']) {
       expect(status(h, id)).not.toContain('data-cst');
       expect(words(status(h, id))).toMatch(/^Waiting/);
+      // (whoever may change it reads where)
+      expect(status(h, id)).toContain('เปลี่ยนสถานะได้ที่หัวใบเสนอราคาร่วม');
+      expect(status(page(JOINT(), {}, READS), id)).not.toContain('เปลี่ยนสถานะ');
     }
   });
 });
@@ -254,6 +269,10 @@ describe('on a phone', () => {
       'Waiting 3 ราย ถึงวันติดต่อ 1 ยังไม่ใส่วันติดต่อ 1 แยกยอดไว้ ไม่นับใน Forecast รวม แยกยอดไว้ 7,000',
       'ไม่ได้งาน 1 ราย พร้อมปิด 1 ไม่นับใน Forecast รวม ไม่นับ 9,000',
     ]);
+  });
+  it('has a dash for a group without an amount, as the table has', () => {
+    const none = { a: { p: {} }, w: { wait: { day: '2027-03-29' } } } as Record<string, Job>;
+    expect(heads(phone(tracker(none)))).toEqual(['งานแสดงสินค้า 1 ราย Forecast —', 'Waiting 1 ราย แยกยอดไว้ ไม่นับใน Forecast รวม แยกยอดไว้ —']);
   });
   it('says under the word of a card when a waiting customer is to be contacted', () => {
     const h = phone(tracker(EVERY)), st = (id: string) => words(/<span class="cst-card">([\s\S]*?<\/button>)(<small[\s\S]*?<\/small>)?/.exec(card(h, id))?.[0] || '');

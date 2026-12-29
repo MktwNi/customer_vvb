@@ -6,6 +6,7 @@
 import { addMonths, nextWork } from './format';
 import { CONTACT_STEP } from './steps';
 import { STATUS_KEY, ST_APART, ST_WORD, markRec, sameStep, type CustSt, type StUndo } from './custStatus';
+import { waitDay } from './salesUi';
 import { DEAL_STAGE, QUOTE_STAGE, custStatus, dealResult, jointOf, stepOf, type Deal, type DealStep, type SalesState } from './sales';
 
 /** One step record a pick changes: as it was, as it will be (null: none). */
@@ -72,6 +73,16 @@ export function pickSays(rec: readonly StRec[]): string {
 export function moveSays(from: CustSt, to: CustSt): string {
   if (ST_APART.includes(to)) return `${from === to ? 'อยู่กับ' : 'จะแยกไปอยู่กับ'} ${ST_WORD[to]} ไม่นับใน Forecast รวม`;
   return ST_APART.includes(from) ? 'จะกลับมานับใน Forecast รวม' : 'ยังนับใน Forecast รวม';
+}
+
+/** What is said once a pick is saved. Of a customer who was Waiting already (`was`: its day and what it waited for), what
+ *  of the two changed. */
+export function savedSays(name: string, from: CustSt, to: CustSt, was: { day: string; why: string } | null, now: { day: string; why: string }, today: string): string {
+  const day = to === 'wait' && now.day ? waitDay(now.day, today) : '';
+  if (from !== to) return [`${name} เปลี่ยนเป็น ${ST_WORD[to]}`, day && 'ติดต่อใหม่ ' + day].filter(Boolean).join(' | ');
+  const newDay = was?.day !== now.day, newWhy = (was?.why || '').trim() !== now.why.trim();
+  const what = [newDay && `วันติดต่อใหม่ ${day} `, newWhy && 'เรื่องที่รอ'].filter(Boolean).join('และ');
+  return `บันทึก${what}แล้ว | ${name}`;
 }
 
 /** Days offered for "จะติดต่อใหม่เมื่อไร", each on a working day; ต้นปีหน้า is the first one after New Year. A day two of

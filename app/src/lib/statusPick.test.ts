@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { STATUS_KEY, markRec } from './custStatus';
-import { afterPick, moveSays, pickSays, pickWrites, waitChips } from './statusPick';
+import { afterPick, moveSays, pickSays, pickWrites, savedSays, waitChips } from './statusPick';
 import { custStatus, emptySales, newDeal, type Deal, type SalesState } from './sales';
 
 const T = '2026-12-29';
@@ -79,4 +79,18 @@ it('the days offered fall on working days, each once', () => {
   // a Saturday goes to the Monday; one month from 4 December is ต้นปีหน้า's own day
   expect(waitChips('2026-11-14')[0]).toEqual({ label: 'อีก 1 เดือน', day: '2026-12-14' });
   expect(waitChips('2026-12-04').map((x) => x.label)).toEqual(['อีก 1 เดือน', 'อีก 3 เดือน']);
+});
+
+describe('what is said once a pick is saved', () => {
+  const says = (...a: Parameters<typeof savedSays>) => savedSays(...a).replace(/\u00a0/g, ' ');
+  it('names the new status, and the day of a customer who waits', () => {
+    expect(says('ก', 'talk', 'quoted', null, { day: '', why: '' }, T)).toBe('ก เปลี่ยนเป็น เสนอราคาแล้ว');
+    expect(says('ก', 'talk', 'wait', null, { day: '2027-01-04', why: 'รองบ' }, T)).toBe('ก เปลี่ยนเป็น Waiting | ติดต่อใหม่ 4 ม.ค.');
+  });
+  it('of one who was waiting already, says what changed: the day, what it waits for, or both', () => {
+    const was = { day: '2027-01-04', why: 'รองบ' }, on = (day: string, why: string) => says('ก', 'wait', 'wait', was, { day, why }, T);
+    expect(on('2027-03-29', 'รองบ')).toBe('บันทึกวันติดต่อใหม่ 29 มี.ค. แล้ว | ก');
+    expect(on('2027-01-04', 'รอผู้บริหาร')).toBe('บันทึกเรื่องที่รอแล้ว | ก');
+    expect(on('2027-03-29', 'รอผู้บริหาร')).toBe('บันทึกวันติดต่อใหม่ 29 มี.ค. และเรื่องที่รอแล้ว | ก');
+  });
 });

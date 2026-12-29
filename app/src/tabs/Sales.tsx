@@ -744,13 +744,18 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
     delete c[openKey];
     set({ slCollapsed: c });
   }, [openKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  // the job just marked is past the first rows of a group shown short: that group is shown whole
+  // the job marked is past the first rows of a group shown short, just marked or moved there by its status: that group
+  // is shown whole (again short on the person's own word)
   const past = whole && cur ? groups.find((g) => !allOf[g.key] && pastCut(g, cur))?.key : undefined;
+  const curKey = cur && S.deals[cur] ? groupKeyOf(S, S.deals[cur], today) : '', curWas = useRef('');
   useEffect(() => {
+    const moved = curWas.current === cur;
+    curWas.current = cur || '';
     if (!past) return;
-    showAll(past);
-    if (!ui.deal) requestAnimationFrame(seeCur);
-  }, [cur]); // eslint-disable-line react-hooks/exhaustive-deps
+    setAllOf((x) => ({ ...x, [past]: 1 }));
+    // (one that only moved leaves the page where it is: the keyboard is on the row that took its place)
+    if (!ui.deal && !moved) requestAnimationFrame(seeCur);
+  }, [cur, curKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const headH = () => parseFloat(getComputedStyle(cardRef.current || document.documentElement).getPropertyValue('--sl-head-h')) || 52;
   // a row's date popover or ⋯ menu closes once its row scrolls under the stuck headings and band: it
@@ -896,9 +901,9 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                     <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
                     <span className="sl-s-tx">
                       <span className="sl-sec-name"><GroupName g={g} /></span>
-                      <GroupMeta g={g} sum={sum} money={money && !cash} />
+                      <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
                     </span>
-                    {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{fmtMoney(sum.fc) || '0'}</b></span>}
+                    {money && <span className="sl-s-tot">{cash ? (cash.range ? 'ในช่วงนี้' : `ปี ${ui.slYear}`) : sumWord(g)} <b>{sum.fc ? fmtMoney(sum.fc) : '—'}</b></span>}
                   </div>
                 </div>
                 {!col && list.map((r) => (r.k === 'deal' ? <ForDeal key={r.d.id} d={r.d}><DealCard d={r.d} /></ForDeal> : <JointCard key={'jq' + r.g.head.id} b={r} attr={attr} onOpen={(id) => tk.openPanel(id)} />))}
@@ -962,7 +967,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
                       <span className="sl-s-in">
                         <button type="button" className="sl-caret hv2" aria-expanded={!col} aria-label={(col ? 'แสดง' : 'ย่อ') + groupWord(g)} onClick={(ev) => fold(sec, ev.currentTarget)}><Chevron /></button>
                         <span className="sl-sec-name" id={'sl-sec-' + gi}><GroupName g={g} /></span>
-                        <GroupMeta g={g} sum={sum} money={money && !cash} />
+                        <GroupMeta g={g} sum={sum} money={money && !cash} ro={ro} />
                       </span>
                     </th>
                     <td className="k-m2" colSpan={2}>
@@ -1001,7 +1006,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
             <span><span className="st urgent em">เลยกำหนด</span>งวดที่เลยวันครบกำหนดรับเงิน</span>
           </div>
           <p className="sl-foot">
-            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | กดที่สถานะเพื่อเปลี่ยนสถานะ | กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
+            กดที่แถวลูกค้าเพื่อดูทุกขั้นตอน | {!ro && 'กดที่สถานะเพื่อเปลี่ยนสถานะ | '}กดปุ่มถัดไปเพื่อบันทึกในตารางได้เลย | ใบเสนอราคาที่ QUOTATION คือ Forecast | ใบเสร็จ / ใบแจ้งหนี้ที่ PAY แต่ละงวด คือ Actual | แผนการชำระพิมพ์ไว้ก่อนได้ที่หน้ารายละเอียดของลูกค้า
           </p>
         </>
       )}
@@ -1051,7 +1056,7 @@ function DealRow({ d, open, t, jm }: { d: Deal; open: boolean; t: DealSteps; jm?
   const c = d.gid != null ? e.company(d.gid) : undefined;
   const cur = tk.cur === d.id;
   const name = shortName(d.client);
-  const isNew = !dealStatus(S, d).started && !!d.at && daysBetween(localDay(d.at), today) <= 7;
+  const isNew = !dealStatus(S, d, today).started && !!d.at && daysBetween(localDay(d.at), today) <= 7;
   const lc = lastContactInfo(S, d, today).date;
   // to be contacted now: said in the ติดต่อล่าสุด column, or beside the name where that column is folded
   const due = callDue(S, d, today, t);

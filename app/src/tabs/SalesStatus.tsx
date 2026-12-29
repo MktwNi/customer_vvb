@@ -51,14 +51,15 @@ export const GroupName = ({ g }: { g: StGroup }) => <>{g.st && <i className={'st
 export const groupWord = (g: StGroup) => (g.st ? 'สถานะ ' : 'หมวด ') + g.name;
 
 /** A group's counts: "4 ราย", then in words what is to be done: "ถึงวันติดต่อ 3" and "ค้าง 1" (red), "ยังไม่ใส่วันติดต่อ 12",
- *  "พร้อมปิด 1" (green); a status that stands apart says so (`money`: its sum is there to be read). */
-export function GroupMeta({ g, sum, money }: { g: StGroup; sum: { n: number; late: number; day: number; noDay: number; rd: number }; money: boolean }) {
+ *  "พร้อมปิด 1" (green); a status that stands apart says so (`money`: its sum is there to be read). `ro`: whoever only
+ *  reads is not told what to press. */
+export function GroupMeta({ g, sum, money, ro }: { g: StGroup; sum: { n: number; late: number; day: number; noDay: number; rd: number }; money: boolean; ro: boolean }) {
   return (
     <>
       <span className="sl-s-n">{fmtN(sum.n)} ราย</span>
       {sum.day > 0 && <span className="sl-s-od" title="ลูกค้า Waiting ที่ถึงวันที่ตั้งไว้ว่าจะติดต่อใหม่แล้ว">ถึงวันติดต่อ {fmtN(sum.day)}</span>}
       {sum.late > 0 && <span className="sl-s-od" title="ไม่ได้ติดต่อเกิน 14 วัน">ค้าง {fmtN(sum.late)}</span>}
-      {sum.noDay > 0 && <span className="sl-s-n cst-nd" title="กดที่สถานะของลูกค้าเพื่อใส่วันที่จะติดต่อใหม่">ยังไม่ใส่วันติดต่อ {fmtN(sum.noDay)}</span>}
+      {sum.noDay > 0 && <span className="sl-s-n cst-nd" title={ro ? undefined : 'กดที่สถานะของลูกค้าเพื่อใส่วันที่จะติดต่อใหม่'}>ยังไม่ใส่วันติดต่อ {fmtN(sum.noDay)}</span>}
       {sum.rd > 0 && <span className="sl-s-rd" title="งานที่พร้อมปิด">พร้อมปิด {fmtN(sum.rd)}</span>}
       {g.st && money && <span className="cst-note">{APART_WORD[g.st]}</span>}
     </>
@@ -69,6 +70,7 @@ export function GroupMeta({ g, sum, money }: { g: StGroup; sum: { n: number; lat
  *  `n`: its customers, as its head counts them. */
 export function GroupMore({ g, n, all, onAll, phone }: { g: StGroup; n: number; all: boolean; onAll: () => void; phone?: boolean }) {
   if (!g.st || g.rows.length <= APART_SHOW + 1) return null;
-  const b = <button type="button" className="lnk cst-more" aria-expanded={all} onClick={onAll}>{all ? 'แสดงน้อยลง' : `แสดงทั้งหมด ${fmtN(n)} ราย`}</button>;
+  const said = all ? 'แสดงน้อยลง' : `แสดงทั้งหมด ${fmtN(n)} ราย`;
+  const b = <button type="button" className="lnk cst-more" aria-expanded={all} aria-label={`${said} ของ${groupWord(g)}`} onClick={onAll}>{said}</button>;
   return phone ? b : <tr className="cst-more-r"><td /><td colSpan={9}>{b}</td></tr>;
 }
