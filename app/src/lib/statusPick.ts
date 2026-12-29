@@ -33,14 +33,15 @@ export function pickWrites(s: SalesState, d: Deal, to: CustSt, today: string, o:
   else {
     if (['YES', 'NO'].includes(dealResult(s, d))) next.set(DEAL_STAGE, null);
     next.set(STATUS_KEY, to === 'wait' ? markRec({ st: 'wait', day: o.day || '', why: o.why || '' }) : null);
-    // what the steps say by themselves once the result and the mark are gone
-    const steps = { ...s.steps };
-    next.forEach((_, k) => delete steps[`${id}/${k}`]);
-    const bare = custStatus({ ...s, steps }, d, today);
-    const yes = companySaidYes(s, d);
-    if (to === 'talk' && bare === 'new') next.set(CONTACT_STEP, { d: today, n: '' });
-    if (to === 'quoted' && bare !== 'quoted') next.set(QUOTE_STAGE, { d: today, n: stepOf(s, id, QUOTE_STAGE).n });
-    if (to !== 'wait' && (yes || (to === 'talk' && bare === 'quoted'))) next.set(STATUS_KEY, markRec({ st: to === 'talk' ? 'talk' : 'quoted', day: today, why: '' }));
+    if (to !== 'wait') {
+      // what the steps say by themselves once the result and the mark are gone
+      const steps = { ...s.steps };
+      next.forEach((_, k) => delete steps[`${id}/${k}`]);
+      const bare = custStatus({ ...s, steps }, d, today);
+      if (to === 'talk' && bare === 'new') next.set(CONTACT_STEP, { d: today, n: '' });
+      if (to === 'quoted' && bare !== 'quoted') next.set(QUOTE_STAGE, { d: today, n: stepOf(s, id, QUOTE_STAGE).n });
+      if (companySaidYes(s, d) || (to === 'talk' && bare === 'quoted')) next.set(STATUS_KEY, markRec({ st: to === 'talk' ? 'talk' : 'quoted', day: today, why: '' }));
+    }
   }
   const at = (k: string) => {
     const x = s.steps[`${id}/${k}`];

@@ -215,7 +215,7 @@ describe('closing a single job and keeping it for a follow-up', () => {
   });
 });
 
-describe('เปิดรอบใหม่: a new job for a later year, the old job unchanged', () => {
+describe('เปิดรอบใหม่: a new job for a later year, the old job unchanged but for the day it was kept until', () => {
   it('copies the company, contact, owner, section, sources and services; the old job keeps every field; two history lines', async () => {
     const L = await lead();
     const A = await member(L, 'aem', 'เอ', 'sales');
@@ -224,8 +224,8 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     const old = A.e.addDeal({ gid: c1.id, year: '2569', section: 'TGO', service: ['CFO', 'CFP'], resp: 'เอ', contactName: 'คุณสมชาย', phone: '081-111-2222', email: 'somchai@example.com', referral: 'งานแนะนำ' });
     A.e.updateDeal(old.id, { jobStatus: 'closed', recontact: '2027-10-22', forecast: 300000 });
     await settle(A, B, L);
-    const before = structuredClone(A.e.sales.deals[old.id]);
-    const sheetBefore = rows('deal/' + old.id).length;
+    // (the day it was kept until ends with the cycle that day was for)
+    const { recontact: _day, ...before } = structuredClone(A.e.sales.deals[old.id]);
     const n = A.e.newCycle(old.id, '2570');
     expect(n).not.toBeNull();
     expect(n).toMatchObject({
@@ -234,9 +234,8 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     });
     expect(n!.forecast).toBeNull();
     expect(n!.recontact).toBeUndefined();
-    // the old job: not changed at all, only its history line
+    // the old job: its history line, and no day to be contacted again; nothing else of it is changed
     expect(A.e.sales.deals[old.id]).toEqual(before);
-    expect(rows('deal/' + old.id)).toHaveLength(sheetBefore);
     expect(hist(A, old.id).at(-1)).toMatchObject({ action: 'เปิดรอบใหม่ปี 2570' });
     expect(hist(A, n!.id)[0]).toMatchObject({ action: 'ต่อจากรอบปี 2569' });
     // nothing of the work is copied: no steps, documents, payments, plan or contacts
@@ -249,8 +248,9 @@ describe('เปิดรอบใหม่: a new job for a later year, the old
     expect(B.e.sales.deals[old.id]).toEqual(before);
     expect(rows('deal/' + n!.id).at(-1)!.v).toMatchObject({ from: old.id, year: '2570', client: c1.name });
     expect(hist(B, old.id).map((l) => l.action)).toContain('เปิดรอบใหม่ปี 2570');
-    // the list: the old job still kept until someone changes it (the new cycle does not clear it)
-    expect(keptDeals(B)).toEqual([old.id]);
+    // the list: the old job is not waited for any more, on any browser
+    expect(rows('deal/' + old.id).at(-1)!.v).not.toHaveProperty('recontact');
+    expect([keptDeals(A), keptDeals(B)]).toEqual([[], []]);
   });
 
   it('refused, with nothing written: an open job, a year that is not later, a joint quotation\'s row', async () => {

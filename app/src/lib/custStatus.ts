@@ -84,3 +84,10 @@ export interface StUndo {
   rec: { k: string; was: { d: string; n: string } | null; now: { d: string; n: string } | null }[];
   stage?: { gid: number; was: StageKey; now: StageKey };
 }
+/** What the tab Waiting just saved (engine setWaitDay, contacted, setAgain), so that "เลิกทำ" puts it back: the Waiting
+ *  customers' marks, the days that closed jobs are kept until, and the contact recorded with them. */
+export interface WaitUndo {
+  st: StUndo[];
+  kept: { id: string; was: string; now: string }[];
+  act?: { deal: string; id: string };
+}

@@ -6,7 +6,8 @@
  *   A job reopened loses its date; clearing the date returns it to a plain ปิดงาน.
  * - เปิดรอบใหม่ starts a NEW job of the same company for a later year (`from`: the job it continues). It takes the
  *   company, the contact details, who looks after it, where it sits and its services; nothing of the work (steps,
- *   documents, quotations, payments, the plan, the result). The old job is not changed beyond its history line.
+ *   documents, quotations, payments, the plan, the result). The old job is not changed beyond its history line and the
+ *   day it was kept until, which ends with the cycle it was for.
  * - A joint quotation (its header or a company of it) closes and reopens as one, as before: no recontact, no new cycle.
  * Pure functions only (no engine, no DOM).
  */

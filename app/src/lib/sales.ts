@@ -1902,6 +1902,23 @@ export function dateMatch(s: SalesState, d: Deal, r: Range, basis: DateBasis, to
   return xs[0];
 }
 
+/** What a search finds a deal by, every word of it: its own fields, what is written at its steps, installments and
+ *  contacts, the documents' numbers ("QT-2569-052") and a joint quotation's name (indexed once: `q` is asked of many deals
+ *  in one pass), and `more` words the caller reads for it. Nothing typed finds every deal. */
+export function searchOf(s: SalesState, q: string | undefined, today: string, more?: (d: Deal) => string): (d: Deal) => boolean {
+  const terms = (q || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if (!terms.length) return () => true;
+  const nos = docNosByDeal(s);
+  return (d) => {
+    const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
+    const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
+    // (what a Waiting customer waits for, as its row says)
+    const why = statusMark(s, payerDeal(s, d))?.why ? waitOf(s, d, today)?.why : '';
+    const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, why, jointHay(s, d, nos), more ? more(d) : ''].join(' ').toLowerCase();
+    return terms.every((t) => hay.includes(t));
+  };
+}
+
 /** Deals of a year that pass the filters, in section order then row order. `today` is a parameter for
  *  tests (the quick views and the date filter depend on it). `hay`: more words the search reads for a deal
  *  (its contacts, people linked to it: the engine's contactHay). */
@@ -1910,8 +1927,7 @@ export function filterDeals(s: SalesState, fIn: SalesFilterIn, today = todayISO(
 }
 function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d: Deal) => string): Deal[] {
   const f = normSalesFilter(fIn);
-  const q = (f.q || '').trim().toLowerCase();
-  const terms = q ? q.split(/\s+/) : [];
+  const found = searchOf(s, f.q, today, more);
   const secIx = new Map(s.cfg.sections.map((x, i) => [x, i]));
   const lists = LIST_KEYS.filter((k) => f[k]);
   // การรับเงิน reads the range on the money's own dates: received ones on paid, owed ones on due
@@ -1926,8 +1942,6 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
     return lines.get(d.id) || lines.set(d.id, cashLines(s, [d], today)).get(d.id)!;
   };
   const payR = f.pay ? range || { from: ce + '01-01', to: ce + '12-31' } : null;
-  // the search reads the documents' numbers ("QT-2569-052") and a joint quotation's name: indexed once per pass
-  const nos = terms.length ? docNosByDeal(s) : null;
   return Object.values(s.deals)
     .filter((d) => {
       if (d.year !== f.year && !(cash && linesOf(d).some((l) => l.date.startsWith(ce)))) return false;
@@ -1944,15 +1958,7 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
       if (f.quick && !quickMatch(s, d, f.quick, today)) return false;
       if (f.st && custStatus(s, d, today) !== f.st) return false;
       if (range && !f.pay && !dateMatch(s, d, range, f.date!.basis, today)) return false;
-      if (terms.length) {
-        const plan = (planLines(s, d) || []).map((x) => `${x.line.note} ${x.line.howT}`);
-        const notes = [...stepKeys(s, d).map((p) => stepOf(s, d.id, p).n), ...plan, ...actsOf(s, d.id).map((a) => a.note)].map(shown).join(' ');
-        // (what a Waiting customer waits for, as its row says)
-        const why = statusMark(s, payer(d))?.why ? waitOf(s, d, today)?.why : '';
-        const hay = [d.client, d.contactName, d.phone, d.email, ...ownersOf(d), d.referral, d.section, notes, why, jointHay(s, d, nos!), more ? more(d) : ''].join(' ').toLowerCase();
-        if (!terms.every((t) => hay.includes(t))) return false;
-      }
-      return true;
+      return found(d);
     })
     .sort((a, b) => (secIx.get(a.section) ?? 1e9) - (secIx.get(b.section) ?? 1e9) || a.section.localeCompare(b.section) || a.order - b.order || a.at.localeCompare(b.at));
 }
