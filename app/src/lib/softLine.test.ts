@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { softLine } from './softLine';
+import { softLine, softWave } from './softLine';
 
 /** The points of a path, read as a browser draws it: M, H, V and C with absolute numbers, each curve at 20 steps. */
 function trace(d: string) {
@@ -76,40 +76,27 @@ describe('one soft line through the counts of a chart', () => {
   });
 });
 
-describe('over the bars of a money chart, months still to come among them', () => {
-  it('a height is the share of the axis when it is given, not of the largest count', () => {
-    expect(softLine([100, 300], 2, { top: 400 }).points).toEqual([{ x: 50, y: 75 }, { x: 150, y: 25 }]);
+describe('one soft wave through the money of a year', () => {
+  it('runs through the sum of every month, level from both edges to the first and the last', () => {
+    const w = softWave([50, 200, 0, 100]);
+    expect(w.width).toBe(400);
+    expect(w.points).toEqual([{ x: 50, y: 75 }, { x: 150, y: 0 }, { x: 250, y: 100 }, { x: 350, y: 50 }]);
+    const line = trace(w.line);
+    expect([line[0], line[1]]).toEqual([[0, 75], [50, 75]]);
+    for (const p of w.points) expect(line).toContainEqual([p.x, p.y]);
+    expect(line.at(-1)).toEqual([400, 50]);
   });
 
-  it('is whole to the last month that is over and dotted from there through every one that is not', () => {
-    const s = softLine([50, 200, 0, 100, 80], 5, { over: 3 });
-    const line = trace(s.line), tail = trace(s.tail);
-    expect([line[0], line.at(-1)]).toEqual([[50, 75], [250, 100]]);
-    expect([tail[0], tail.at(-1)]).toEqual([[250, 100], [450, 60]]);
-    expect(tail).toContainEqual([350, 50]);
+  it('is the line of the contacts between two sums, and closed on the floor under it', () => {
+    const sums = [12, 240, 3, 3, 180, 0, 95], w = softWave(sums), s = softLine(sums);
+    // the same curves, the stretch that is not over among them
+    expect(trace(w.line).slice(2, -1)).toEqual([...trace(s.line), ...trace(s.tail).slice(1)].slice(1));
+    const area = trace(w.area);
+    expect([area[0], area.at(-2), area.at(-1)]).toEqual([[0, 95], [700, 100], [0, 100]]);
   });
 
-  it('a year that is over has nothing dotted; one in its first month, or not begun, nothing whole', () => {
-    const past = softLine([50, 200, 100], 3, { over: 3 });
-    expect(past.tail).toBe('');
-    expect(trace(past.line).at(-1)).toEqual([250, 50]);
-    for (const over of [0, 1]) {
-      const s = softLine([50, 200, 100], 3, { over });
-      expect(s.line).toBe('');
-      expect(trace(s.tail)[0]).toEqual([50, 75]);
-      expect(trace(s.tail).at(-1)).toEqual([250, 50]);
-    }
-  });
-
-  it('turned for a phone, a row a month: the same line, its height read from the left', () => {
-    const counts = [50, 200, 0, 100, 80], o = { over: 3, top: 250 };
-    const up = softLine(counts, 5, o), rows = softLine(counts, 5, { ...o, rows: true });
-    const turn = ([x, y]: [number, number]) => [+(100 - y).toFixed(6), +x.toFixed(6)];
-    const at = (d: string) => trace(d).map(([x, y]) => [+x.toFixed(6), +y.toFixed(6)]);
-    expect(rows.points[1]).toEqual({ x: 80, y: 150 });
-    expect(rows.points).toEqual(up.points.map((p) => ({ x: +(100 - p.y).toFixed(2), y: p.x })));
-    expect(at(rows.line)).toEqual(trace(up.line).map(turn));
-    expect(at(rows.tail)).toEqual(trace(up.tail).map(turn));
-    expect([trace(rows.area)[0], trace(rows.area).at(-1)]).toEqual([[0, 50], [0, 450]]);
+  it('a year with nothing lies on the floor', () => {
+    expect(softWave([0, 0]).points.map((p) => p.y)).toEqual([100, 100]);
+    expect(softWave([0, 0]).line + softWave([0, 0]).area).not.toMatch(/NaN|Infinity/);
   });
 });

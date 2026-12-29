@@ -1,4 +1,6 @@
-import { beOf, cashLines, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, planOf, type CashLine, type Deal, type LineView, type SalesState } from './sales';
+import { beOf, cashLines, cashTotal, cashYear, cashYears, dealMoney, dealResult, jobServices, jointRole, normSalesFilter, planOf, type CashLine, type Deal, type LineView, type SalesFilter, type SalesState } from './sales';
+import { fmtN } from './format';
+import { viewCashLines } from './joint';
 import { expLines, expYear } from './expenseMoney';
 import type { ProjRec } from './consult';
 import { isVvb } from './svcType';
@@ -158,14 +160,19 @@ export function moneyYears(s: SalesState, now: string): string[] {
  * The years Cashflow offers, the newest first: beside the years with a job, every year money is received or due in
  * (`exp`: or paid out in, for those who see expenses), as the Sales Tracker's picker does (yearOptions). An installment
  * due next year is money of next year before that year has a job of its own (owner, 29 Dec 2569: "ทำไมไม่มี Data ของปี
- * 2570"). Every later year; of this year and the ones before it the four newest that hold anything (as the summary beside
- * it); and the one on show (a link leads to any year).
+ * 2570"). And the one on show (a link leads to any year).
  */
 export function cashflowYears(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean } = {}): string[] {
   const money = [...cashYears(cashLines(s, Object.values(s.deals), today)), ...(o.exp ? expLines(s).map((l) => beOf(l.date)).filter(Boolean) : [])];
-  const all = [...new Set([...moneyYears(s, now), ...money])].sort().reverse();
-  const past = all.filter((y) => y <= now).slice(0, 4);
-  return [...new Set([...all.filter((y) => y > now), ...past, ...(o.shown ? [o.shown] : [])])].sort().reverse();
+  return [...new Set([...moneyYears(s, now), ...money, ...(o.shown ? [o.shown] : [])])].sort().reverse();
+}
+/** The list of them behind one button of the page's head: in a row they would only grow (owner, 29 Dec 2569: "ถ้ามี 10
+ *  ปีข้างหน้ามันจะยาวมากๆ"). Each says what comes in in it through the page's `filter`: the sum of its card เงินเข้าทั้งปี. */
+export function cashYearOpts(s: SalesState, now: string, today: string, o: { shown?: string; exp?: boolean; filter?: Omit<SalesFilter, 'year'> } = {}) {
+  return cashflowYears(s, now, today, o).map((y) => {
+    const sum = Math.round(cashTotal(cashYear(viewCashLines(s, normSalesFilter({ year: y, ...o.filter, money: 'cash' }), today), y).totals));
+    return { v: y, label: `ปี ${y}`, sub: y === now ? 'ปีนี้' : undefined, n: sum ? `${fmtN(sum)} บาท` : 'ไม่มีเงินเข้า' };
+  });
 }
 
 // ---- a consulting project's money (งานที่ปรึกษา's วางบิลและค่าใช้จ่าย)
