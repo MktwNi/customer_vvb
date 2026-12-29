@@ -283,7 +283,7 @@ function DocCard({ d, doc, inUse, stray }: { d: Deal; doc: DealDoc; inUse: boole
       ? guard.ask({ d, after: previewOf.doc(e.sales, d.id, doc.id, { amount: mm.doc, basis: 'manual' }), kind: 'edit', title: `ใช้ยอดจากเอกสาร ${doc.docNo || doc.name}`, verb: 'ใช้ยอดจากเอกสาร', run: () => e.updateDoc(d.id, doc.id, { amount: mm.doc, basis: 'manual' }) })
       : e.updateDeal(d.id, { forecast: null });
   return (
-    <div className={'sl-docc' + (open ? ' open' : '') + (warn || wrongText ? ' warn' : '')}>
+    <div className={'sl-docc' + (open ? ' open' : '') + (warn || wrongText ? ' warn' : '')} data-doc={doc.id}>
       <div className="sl-docc-r">
         <DocThumb doc={doc} tick={tick} onOpen={() => void openDocFile(e, doc).then(() => setTick((n) => n + 1))} />
         <button type="button" className="sl-docc-h hv" aria-expanded={open} onClick={() => setOpen(!open)}>

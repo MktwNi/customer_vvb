@@ -55,6 +55,17 @@ export function qtFcElse(s: SalesState, d: Deal, v: QtView = qtView(s, d)): Deal
   return v.head && v.head.state !== 'cur' && !v.typed && f && !v.versions.some((x) => x.doc.id === f.id) ? f : null;
 }
 
+/** What the form "แก้ไขข้อมูล" saves: what was changed in it since it opened on `was`, so what a teammate changed
+ *  meanwhile stays; an amount goes with which of the document's figures it is. */
+export function qtEdits(was: DealDoc, f: Pick<DealDoc, 'amount' | 'basis' | 'docNo' | 'docDate' | 'kind'>): Partial<typeof f> {
+  return {
+    ...(f.amount !== was.amount || f.basis !== was.basis ? { amount: f.amount, basis: f.basis } : {}),
+    ...(f.docNo !== was.docNo ? { docNo: f.docNo } : {}),
+    ...(f.docDate !== was.docDate ? { docDate: f.docDate } : {}),
+    ...(f.kind !== was.kind ? { kind: f.kind } : {}),
+  };
+}
+
 /** The version that is the Forecast again when `docId` (the one in use) is deleted: the nearest earlier
  *  one with an amount; null when there is none (the typed Forecast, if any, is used then). */
 export function qtPrev(versions: DealDoc[], docId: string): DealDoc | null {

@@ -3,8 +3,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GccEngine } from './engine';
 import { memoryStore } from './storage';
-import { DEAL_STAGE, emptySales, newDeal, type DealDoc, type PayLine } from './sales';
-import { collectNote, missingN, wonDocs, workDaysAfter } from './wonDocs';
+import { DEAL_STAGE, QUOTE_STAGE, emptySales, newDeal, setMoneyHidden, type Deal, type DealDoc, type PayLine } from './sales';
+import { collectNote, missingN, missingWords, typedNo, wonDocs, workDaysAfter } from './wonDocs';
 import type { Dataset, RoundRaw } from './types';
 
 const at = '2026-12-01T03:00:00.000Z';
@@ -36,6 +36,101 @@ describe('งานที่ได้: what it must have', () => {
     s.deals.d1 = d;
     s.steps['d1/' + DEAL_STAGE] = { d: '2026-12-01', n: 'YES' };
     expect(collectNote(wonDocs(s, d, { phone: '081', email: '' })!)).toBe('เก็บเอกสารงานที่ได้: ใบเสนอราคาที่ยืนยันยอดแล้ว, แผนชำระเงิน');
+  });
+});
+
+// "ทำไมแนบไปแล้วแต่ระบบยังบอกขาดอยู่" (owner, 29 Dec 2569): the job had the quotation's number typed and no file, and the
+// list said only "ยังไม่มี"
+describe('the quotation says what it still waits for', () => {
+  /** A won job with this at QUOTATION, and its quotation attached (or not); `fc` typed after it. */
+  const won = (o: { note?: string; doc?: Partial<DealDoc>; fc?: number } = {}) => {
+    const s = emptySales();
+    s.deals.d1 = newDeal({ id: 'd1', client: 'บริษัท ก', ...(o.fc != null ? { forecast: o.fc, fcAt: '2026-12-02T03:00:00.000Z' } : {}) }, 'x', at);
+    s.steps['d1/' + DEAL_STAGE] = { d: '2026-12-01', n: 'YES' };
+    if (o.note != null) s.steps['d1/' + QUOTE_STAGE] = { d: '2026-11-20', n: o.note };
+    if (o.doc) s.docs['d1/q1'] = { ...quote('d1'), ...o.doc };
+    return s;
+  };
+  const line = (s: ReturnType<typeof emptySales>, d: Deal = s.deals.d1) => wonDocs(s, d, { phone: '', email: '' })!.find((x) => x.k === 'quote')!;
+  const NO_AMOUNT = { amount: null, detected: null, target: 'none' as const, basis: 'manual' as const };
+
+  it('no file: the number typed is there, the file is what is missing', () => {
+    expect(line(won({ note: 'QT2026000001' }))).toMatchObject({ ok: false, say: 'มีเลขที่ QT2026000001 แล้ว ยังไม่ได้แนบไฟล์', fix: 'แนบใบเสนอราคา' });
+    expect(line(won({ note: 'ส่งทางอีเมลแล้ว' })).say).toBe('ยังไม่ได้แนบไฟล์');
+    expect(line(won()).say).toBe('ยังไม่ได้แนบไฟล์');
+  });
+  it('a file whose amount is not the Forecast yet: attached is said first, then what is left, and the button goes to it', () => {
+    expect(line(won({ note: 'QT2026000001', doc: NO_AMOUNT }))).toMatchObject({ ok: false, say: 'แนบไฟล์แล้ว ยังไม่ระบุยอด', fix: 'ดูใบเสนอราคา', doc: 'q1' });
+    expect(line(won({ doc: { target: 'none' } }))).toMatchObject({ ok: false, say: 'แนบไฟล์แล้ว ยังไม่นับเป็น Forecast', doc: 'q1' });
+    expect(line(won({ doc: {}, fc: 80000 }))).toMatchObject({ ok: false, say: 'แนบไฟล์แล้ว แต่ยอดไม่ตรงกับ Forecast', doc: 'q1' });
+    // filed under เอกสารอื่น: attached all the same
+    expect(line(won({ doc: { ...NO_AMOUNT, stage: '' } }))).toMatchObject({ say: 'แนบไฟล์แล้ว ยังไม่ระบุยอด', doc: 'q1' });
+    // a contract is no quotation
+    expect(line(won({ doc: { ...NO_AMOUNT, kind: 'other', stage: '' } })).say).toBe('ยังไม่ได้แนบไฟล์');
+  });
+  it('confirmed: the quotation the Forecast comes from, or the same amount typed after it', () => {
+    expect(line(won({ doc: {} }))).toMatchObject({ ok: true, say: 'มีแล้ว' });
+    expect(line(won({ doc: {}, fc: 90000 }))).toMatchObject({ ok: true, say: 'มีแล้ว' });
+  });
+  it('the newest version is the one spoken of', () => {
+    const s = won({ doc: { target: 'none' } });
+    s.docs['d1/q2'] = { ...quote('d1'), ...NO_AMOUNT, id: 'q2', at: '2026-12-03T03:00:00.000Z' };
+    expect(line(s)).toMatchObject({ say: 'แนบไฟล์แล้ว ยังไม่ระบุยอด', doc: 'q2' });
+    // attached without an amount after the one in use: that one is the Forecast still
+    s.docs['d1/q1'].target = 'forecast';
+    expect(line(s).ok).toBe(true);
+  });
+  it('an account that may not see amounts: the file is all it can tell', () => {
+    const s = won({ note: 'QT2026000001', doc: NO_AMOUNT }), t = won({ note: 'QT2026000001' });
+    setMoneyHidden(s, true);
+    setMoneyHidden(t, true);
+    expect(line(s)).toMatchObject({ ok: true, say: 'มีแล้ว' });
+    expect(line(t)).toMatchObject({ ok: false, say: 'มีเลขที่ QT2026000001 แล้ว ยังไม่ได้แนบไฟล์' });
+  });
+  it('a company of a joint quotation: the payer\'s quotation and plan, and the way to them', () => {
+    const s = won();
+    s.deals.h = newDeal({ id: 'h', client: 'ผู้จ่าย ข' }, 'x', at);
+    s.jqt = { h: { title: 'ใบร่วม', at, by: 'x' } };
+    s.jqm = { 'h/d1': { share: null, pct: null, at, by: 'x' } };
+    s.steps['h/' + QUOTE_STAGE] = { d: '2026-11-20', n: 'ใบเสนอราคาร่วม 69/052' };
+    const all = () => wonDocs(s, s.deals.d1, { phone: '', email: '' })!;
+    expect(all().map((x) => [x.k, x.say, x.fix, x.on])).toEqual([
+      ['quote', 'มีเลขที่ 69/052 แล้ว ยังไม่ได้แนบไฟล์', 'เปิดใบเสนอราคาร่วม', 'h'],
+      ['plan', 'ยังไม่มี', 'ตั้งแผนชำระ', 'h'],
+      ['contact', 'ยังไม่มี', 'เพิ่มผู้ติดต่อ', 'd1'],
+    ]);
+    // the payer's row without a number: the company's own
+    s.steps['h/' + QUOTE_STAGE] = { d: '2026-11-20', n: '' };
+    s.steps['d1/' + QUOTE_STAGE] = { d: '2026-11-20', n: 'QT2026000002' };
+    expect(line(s).say).toBe('มีเลขที่ QT2026000002 แล้ว ยังไม่ได้แนบไฟล์');
+    // attached at the company, where a joint quotation counts nothing
+    s.docs['d1/q1'] = { ...quote('d1'), ...NO_AMOUNT, stage: '' };
+    expect(line(s)).toMatchObject({ ok: false, say: 'แนบไว้ที่บริษัทนี้ ยังไม่ได้แนบที่ใบเสนอราคาร่วม', fix: 'เปิดใบเสนอราคาร่วม', on: 'h' });
+    s.docs['h/q2'] = { ...quote('h'), ...NO_AMOUNT, id: 'q2' };
+    expect(line(s)).toMatchObject({ say: 'แนบไฟล์แล้ว ยังไม่ระบุยอด', fix: 'เปิดใบเสนอราคาร่วม', on: 'h' });
+    s.docs['h/q2'] = { ...quote('h'), id: 'q2' };
+    expect(line(s)).toMatchObject({ ok: true, say: 'มีแล้ว' });
+  });
+  it('the number out of a note as people type it, and nothing that only looks like one', () => {
+    const no: [string, string][] = [
+      ['QT2026000001', 'QT2026000001'], ['BL2026000002', 'BL2026000002'], ['INV2026000003', 'INV2026000003'], ['GCCQT2026000004', 'GCCQT2026000004'],
+      ['QT2026000005pay2 จ่ายวันที่ 5 ม.ค.', 'QT2026000005'], ['1.QT2026000006_บริษัท ตัวอย่าง จำกัด', 'QT2026000006'], ['QT2026000007, QT2026000008', 'QT2026000007'],
+      ['ใบเสนอราคา QT-2569-014 · 192,600 บาท', 'QT-2569-014'], ['เลขที่QT2026000009แล้ว', 'QT2026000009'], ['ใบเสนอราคาร่วม 69/052', '69/052'],
+      ['', ''], ['-', ''], ['ส่ง QT 23/11/2569', ''], ['ส่งทางอีเมล 23/11/2569', ''], ['CFO 2569', ''], ['ISO14064', ''], ['โทร 0812345678', ''],
+      // a day or a phone after the letters, a word where a joint quotation's number goes, letters that only end like a document's
+      ['ส่ง QT 2026-11-23', ''], ['QT 2569/11/23', ''], ['BL 0812345678', ''], ['ใบเสนอราคาร่วม ร่าง', ''], ['ใบเสนอราคาร่วม 23/11/2569', ''], ['ใบเสนอราคาร่วม 0812345678', ''],
+      ['CIV2026', ''], ['MOBIL2024', ''],
+      // the number after such a word is still found
+      ['QT 2026-11-23 QT2026000010', 'QT2026000010'],
+    ];
+    expect(no.map(([n]) => typedNo(n))).toEqual(no.map(([, x]) => x));
+  });
+  it('"ขาด N" names what is missing, the quotation with its state', () => {
+    const s = won({ note: 'QT2026000001' });
+    const docs = wonDocs(s, s.deals.d1, { phone: '081', email: '' })!;
+    expect(missingWords(docs)).toBe('ใบเสนอราคาที่ยืนยันยอดแล้ว (มีเลขที่ QT2026000001 แล้ว ยังไม่ได้แนบไฟล์), แผนชำระเงิน');
+    // the appointment's note is about what to collect: as before
+    expect(collectNote(docs)).toBe('เก็บเอกสารงานที่ได้: ใบเสนอราคาที่ยืนยันยอดแล้ว, แผนชำระเงิน');
   });
 });
 
