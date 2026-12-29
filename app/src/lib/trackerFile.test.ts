@@ -570,6 +570,80 @@ describe('a table made by hand, and the form', () => {
   });
 });
 
+describe('who looks after a job: its ผู้ดูแลหลัก and ผู้ดูแลรอง', () => {
+  /** What a table says of one job's people, by these two columns. */
+  const who = async (main: string, co: string, head = ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง']) => {
+    const r = await read(csv([['ลูกค้า', ...head], ['บริษัท ตัวอย่างหนึ่ง จำกัด', main, co]]));
+    return [r.data[0].clients[0].resp, r.data[0].clients[0].co, r.unread];
+  };
+  it.each(['ผู้ดูแลหลัก', 'ผู้ดูแล', 'ผู้รับผิดชอบ', 'ผู้รับผิดชอบหลัก', 'ผู้รับผิดชอบ (หลัก)', 'RESPONSIBLE'])('the main one under "%s"', async (h) => {
+    expect(await who('สมชาย', 'มาลี', [h, 'ผู้ดูแลรอง'])).toEqual(['สมชาย', ['มาลี'], []]);
+  });
+  it.each(['ผู้ดูแลรอง', 'ผู้รับผิดชอบรอง', 'ผู้ดูแลร่วม', 'ผู้รับผิดชอบร่วม', 'ผู้ดูแล รอง', 'ผู้รับผิดชอบ (รอง)', 'Co-owner', 'CO OWNERS'])('the others under "%s"', async (h) => {
+    expect(await who('สมชาย', 'มาลี, วิชัย', ['ผู้รับผิดชอบ', h])).toEqual(['สมชาย', ['มาลี', 'วิชัย'], []]);
+  });
+  it('several in one cell are parted by ",", ";", "|" or a new line in it; one twice is one', async () => {
+    expect((await who('สมชาย', 'มาลี; วิชัย | สุดา\nมานะ, มาลี'))[1]).toEqual(['มาลี', 'วิชัย', 'สุดา', 'มานะ']);
+  });
+  it('an empty cell is nobody, and so are "-" and "ไม่มี"', async () => {
+    for (const x of ['', '-', ' – ', 'ไม่มี']) expect(await who(x, x)).toEqual(['', undefined, []]);
+    // in a list too, whatever space stands beside it, where a name of its own is not touched
+    expect((await who('-\u3000, สมชาย', '-, มาลี | ไม่มี\u2003; Anne-Marie\n—')).slice(0, 2)).toEqual(['สมชาย', ['มาลี', 'Anne-Marie']]);
+  });
+  it('nor is "ไม่มี" alone in a row the heading of the rows under it', async () => {
+    const T = ['ลูกค้า', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง'];
+    const rows = await rowsOf(csv([T, ['', 'ไม่มี', ''], ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', '']]));
+    expect(rows.map((c) => [c.client, c.section, c.resp])).toEqual([['บริษัท ตัวอย่างหนึ่ง จำกัด', '', 'สมชาย']]);
+  });
+  it('a backup says who in words: what is no text is nobody', async () => {
+    const rows = await rowsOf(json([
+      { type: 'client', client: 'บริษัท ตัวอย่างหนึ่ง จำกัด', resp: 'สมชาย', co: ['มาลี', 45, {}, false] }, { type: 'client', client: 'บริษัท ตัวอย่างสอง จำกัด', resp: { name: 'สมชาย' }, co: true },
+    ]));
+    expect(rows.map((c) => [c.resp, c.co])).toEqual([['สมชาย', ['มาลี']], ['', undefined]]);
+  });
+  it('a column of money is nobody\'s, whatever else its header says: it is named, unread', async () => {
+    expect(await who('สมชาย', '5,000', ['ผู้ดูแลหลัก', 'ผู้ดูแลรอง (บาท)'])).toEqual(['สมชาย', undefined, ['ผู้ดูแลรอง (บาท)']]);
+  });
+  it('a name alone under a job, in the column of the ผู้ดูแลรอง, is one more of that job\'s, not the heading of a section', async () => {
+    const T = ['ลูกค้า', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง'], more = (x: string) => ['', '', x];
+    const rows = await rowsOf(csv([T, more('มานะ'), ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', 'มาลี'], more('วิชัย'), more('-'), ['บริษัท ตัวอย่างสอง จำกัด', 'สมชาย', ''], more('สุดา')]));
+    expect(rows.map((c) => [c.client, c.section, c.co])).toEqual([['บริษัท ตัวอย่างหนึ่ง จำกัด', '', ['มาลี', 'วิชัย']], ['บริษัท ตัวอย่างสอง จำกัด', '', ['สุดา']]]);
+  });
+  it('under a heading or a total it is not one more of the job over that: it is named, and left out', async () => {
+    const T = ['ลูกค้า', 'ผู้ดูแลหลัก', 'ผู้ดูแลรอง', 'FORECAST'], more = (x: string) => ['', '', x, ''];
+    const r = await read(csv([
+      T, more('มานะ'), ['บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', 'มาลี', '1,000'], ['=== CFO ===', '', '', ''], more('วิชัย'), more('-'),
+      ['บริษัท ตัวอย่างสอง จำกัด', 'สมชาย', '', '2,000'], ['รวม', '', '', '3,000'], more('สุดา'),
+    ]));
+    expect(r.data[0].clients.map((c) => [c.client, c.section, c.co])).toEqual([['บริษัท ตัวอย่างหนึ่ง จำกัด', '', ['มาลี']], ['บริษัท ตัวอย่างสอง จำกัด', 'CFO', undefined]]);
+    expect(r.notes).toEqual(['ไม่ได้นำแถวผลรวมเข้ามา 1 แถว (รวม)', 'ชื่อในคอลัมน์ผู้ดูแลรอง 3 แถวไม่ได้อยู่ใต้งานใด จึงไม่ได้นำเข้า (มานะ | วิชัย | สุดา)']);
+  });
+  it('the tracker\'s Google Sheet takes the column too, and a file without it has none', async () => {
+    const sheet = (more: string[], cells: string[]) => csv([['year', 'client', 'resp', 'progress', ...more], ['2569', 'บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', '{}', ...cells]]);
+    const a = await read(sheet(['ผู้ดูแลรอง'], ['มาลี'])), b = await read(sheet([], []));
+    expect([a.unread, a.data[0].clients[0]]).toEqual([[], expect.objectContaining({ resp: 'สมชาย', co: ['มาลี'] })]);
+    expect(b.data[0].clients[0]).not.toHaveProperty('co');
+  });
+  it('and there too: a name alone is one more of the job over it, in that job\'s snapshot; the main one under any of its names', async () => {
+    const r = await read(csv([
+      ['year', 'section', 'client', 'RESPONSIBLE', 'progress', 'syncId', 'config', 'ผู้ดูแลรอง'],
+      ['2569', '', 'บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', '{}', 'S1', '', 'มาลี'], ['', '', '', '', '', '', '', 'วิชัย'],
+      ['2569', '__CONFIG__', '', '', '', 'S1', '{"sources":["TGO"]}', ''], ['', '', '', '', '', '', '', 'สุดา'],
+    ]));
+    expect(r.data.map((d) => [d.year, d.cfg.sources, d.clients.map((c) => [c.client, c.resp, c.co])])).toEqual([['2569', ['TGO'], [['บริษัท ตัวอย่างหนึ่ง จำกัด', 'สมชาย', ['มาลี', 'วิชัย']]]]]);
+    expect([r.unread, r.notes]).toEqual([[], ['ชื่อในคอลัมน์ผู้ดูแลรอง 1 แถวไม่ได้อยู่ใต้งานใด จึงไม่ได้นำเข้า (สุดา)']]);
+  });
+  it('the form has a column for each, side by side, and says how to write several names', async () => {
+    const [form, help] = formSheets(), at = form.head.indexOf('ผู้ดูแลหลัก');
+    expect(form.head.slice(at, at + 2)).toEqual(['ผู้ดูแลหลัก', 'ผู้ดูแลรอง']);
+    const of = String(help.rows.find((r) => r[0] === 'ผู้ดูแลรอง')?.[1]);
+    expect(['คั่นด้วยเครื่องหมาย ,', 'ถ้าเว้นช่องผู้ดูแลหลักไว้ คนแรกในช่องนี้จะเป็นผู้ดูแลหลัก'].filter((x) => !of.includes(x))).toEqual([]);
+    const cells: Record<string, string> = { ลูกค้า: 'บริษัท ตัวอย่างหนึ่ง จำกัด', ผู้ดูแลหลัก: 'สมชาย', ผู้ดูแลรอง: 'มาลี, วิชัย' };
+    const r = await read(Object.assign(await xlsxBlob([{ ...form, rows: [form.head.map((h) => cells[h] ?? null)] }, help]), { name: FORM_NAME }) as File);
+    expect([r.unread, r.data[0].clients[0]]).toEqual([[], expect.objectContaining({ resp: 'สมชาย', co: ['มาลี', 'วิชัย'] })]);
+  });
+});
+
 describe('files it does not read say why', () => {
   it.each([
     ['another kind of file', file('a.pdf', 'x'), 'รองรับไฟล์'],

@@ -113,6 +113,12 @@ function ImportPreview({ s: { year, fill, busy }, file, years, plan, on }: { s: 
           {v.gone > 0 && part('ทีมเคยลบ', `${fmtN(v.gone)} งาน`)}
           {(!file.needsYear || ys.length > 1) && part('ปี', ys.join(' | '))}
         </div>
+        {v.shared > 0 && (
+          <>
+            <span>ผู้ดูแลรอง</span>
+            <div className="upd-line">{part('ใส่ให้', `${fmtN(v.shared)} งาน`)}</div>
+          </>
+        )}
         {v.plans > 0 && (
           <>
             <span>แผนชำระ</span>
