@@ -8,6 +8,7 @@ import { dmTh, fmtN, isoTh } from '../lib/format';
 import { PAY_STATUS_TH, type LineView, type PayStatus } from '../lib/sales';
 import { expLines } from '../lib/expenseMoney';
 import { projMoney, type ProjMoney } from '../lib/money';
+import { rcvWords } from '../lib/receipts';
 import type { Project, ProjRec } from '../lib/consult';
 
 /**
@@ -49,7 +50,7 @@ function InstRow({ l, deal }: { l: LineView; deal: string }) {
       <span className="csm-n">{l.code}</span>
       <span className="csm-when">
         {l.line.note || (l.n ? `งวดที่ ${fmtN(l.n)}` : 'งวดเดียว')}
-        <small>{l.status === 'paid' || l.status === 'part' ? `รับ ${l.rcvDate ? dmTh(l.rcvDate) : ''}` : l.due ? `ครบกำหนด ${dmTh(l.due)}${late ? ` | เลยมา ${fmtN(l.lateDays)} วัน` : ''}` : 'ยังไม่กำหนดวัน'}</small>
+        <small>{l.status === 'paid' || l.status === 'part' ? `รับ ${rcvWords(l, dmTh)}` : l.due ? `ครบกำหนด ${dmTh(l.due)}${late ? ` | เลยมา ${fmtN(l.lateDays)} วัน` : ''}` : 'ยังไม่กำหนดวัน'}</small>
       </span>
       <b className="csm-amt">{m(l.status === 'part' ? l.got : l.amt)}{l.status === 'part' && <small> จาก {m(l.amt)}</small>}</b>
       <span className="csm-st"><Status kind={ST_KIND[l.status]} chip>{PAY_STATUS_TH[l.status]}</Status></span>

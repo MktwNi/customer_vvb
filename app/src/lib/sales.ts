@@ -31,6 +31,7 @@ import { SAVED_SEP, shown } from './sep';
 import { CUST_STS, ST_APART, ST_WORD, STATUS_KEY, markOf, type CustSt, type StMark } from './custStatus';
 import { sameName } from './caps';
 import { isNameList, namesOf, ownersFrom, ownersOf, putPeople, readPeople, splitNames, tidyPeople } from './owners';
+import { HAND_NOTE, byDay, docDay, receiptsOf, type DayPaid, type Receipt } from './receipts';
 
 /** The old tracker's starting lists: a section usually has a SOURCE of a similar name (matchSource). */
 export const DEFAULT_SECTIONS = ['Retention', 'EnWaste Expo', 'SET/mai', 'IEAT (กนอ).', 'Event Organizer', 'Partner', 'Event Exhibition', 'Course Training', 'สสว.', 'Depa', 'TGO', 'VB SAVE+', 'Social', 'อื่นๆ'];
@@ -1156,7 +1157,7 @@ export function planStart(s: SalesState, d: Deal, today: string): { lines: { sta
 export const PLAN_FIELDS = ['amt', 'pct', 'due', 'rel', 'how', 'howT', 'note'] as const;
 export type PlanInput = { stage: string } & Pick<PayLine, (typeof PLAN_FIELDS)[number]>;
 /** The stage note "รับเงินแล้ว" fills in (an empty one), so builds without the plan see the stage done too. */
-export const paidNote = (l: Pick<PayLine, 'amt' | 'got' | 'how'>) => `รับชำระแล้ว ${fmtMoney(l.got ?? l.amt ?? 0)} บาท${l.how ? SAVED_SEP + HOW_TH[l.how] : ''}`;
+export const paidNote = (l: Pick<PayLine, 'amt' | 'got' | 'how'>) => `${HAND_NOTE}${fmtMoney(l.got ?? l.amt ?? 0)} บาท${l.how ? SAVED_SEP + HOW_TH[l.how] : ''}`;
 
 /**
  * The tracker of a session that may not see money (no ดูยอดเงิน): the team script sent its amounts as
@@ -1212,7 +1213,11 @@ export interface LineView extends PlanEntry {
   status: PayStatus;
   /** days past the due date while something is owed (also on a part-paid one), else 0 */
   lateDays: number;
-  /** when it came in: the step date its document set (else the document date), or the hand-receipt date */
+  /** its payments, each with the day it came in, soonest first ([] nothing received): one a document counted at its
+   *  stage, one for the money recorded by hand (lib/receipts.ts) */
+  receipts: Receipt[];
+  /** when it came in: the step date its document set (else the document date), or the hand-receipt date; paid on
+   *  several days, the last of them */
   rcvDate: string;
   /** the Actual documents counted at its stage, oldest first; `doc` = the latest */
   docs: DealDoc[];
@@ -1243,10 +1248,10 @@ export function lineView(s: SalesState, d: Deal, x: PlanEntry, today: string): L
     : due && daysBetween(today, due) <= DUE_SOON ? 'due'
     : 'wait';
   const owed = status === 'part' || status === 'late' || status === 'due' || status === 'wait';
-  const doc = docs[docs.length - 1] || null, st = stepOf(s, d.id, x.stage);
-  const rcvDate = doc ? (st.d && st.d <= today ? st.d : doc.docDate || localDay(doc.at)) : l.rcv;
+  const doc = docs[docs.length - 1] || null;
+  const receipts = receiptsOf(l, docs, stepOf(s, d.id, x.stage), x.stage, today);
   return {
-    ...x, amt, due, got, status, rcvDate, docs, doc, hand, handGot, full,
+    ...x, amt, due, got, status, receipts, rcvDate: receipts[receipts.length - 1]?.d ?? l.rcv, docs, doc, hand, handGot, full,
     left: owed ? Math.max(0, amt - got) : 0,
     lateDays: owed && due && due < today ? daysBetween(due, today) : 0,
   };
@@ -1871,15 +1876,17 @@ export function basisDates(s: SalesState, d: Deal, basis: DateBasis, today: stri
     if (x && (r === 'YES' || r === 'NO')) out.push({ d: x, what: r === 'YES' ? 'ได้งาน' : 'ไม่ได้งาน', tone: r === 'YES' ? 'ok' : 'bad' });
   } else if (basis === 'paid') {
     const plan = planOf(s, d, today);
-    if (plan) plan.lines.forEach((l) => l.got > 0 && l.rcvDate && out.push({ d: l.rcvDate, what: `${l.code} | ${fmtMoney(l.got)}`, amt: l.got, tone: 'ok' }));
+    // (one for each day money came in at an installment)
+    const add = (code: string, days: DayPaid[]) => days.forEach((x) => x.d && out.push({ d: x.d, what: `${code} | ${fmtMoney(x.amt)}`, amt: x.amt, tone: 'ok' }));
+    if (plan) plan.lines.forEach((l) => l.got > 0 && add(l.code, byDay(l.receipts, l.got)));
     else {
       const acs = docsOf(s, d.id).filter(countsActual);
       payState(s, d, today).paid.forEach((p) => {
-        const x = stepOf(s, d.id, p).d;
-        if (!x || x > today) return;
-        const at = acs.filter((z) => z.stage === p);
-        const amt = at.length ? at.reduce((a, z) => a + (z.amount || 0), 0) : undefined, c = stepLabel(s, d, p, today).code;
-        out.push({ d: x, what: amt != null ? `${c} | ${fmtMoney(amt)}` : c, amt, tone: 'ok' });
+        const st = stepOf(s, d.id, p);
+        if (!st.d || st.d > today) return;
+        const at = acs.filter((z) => z.stage === p), c = stepLabel(s, d, p, today).code;
+        if (at.length) add(c, byDay(receiptsOf(null, at, st, p, today)));
+        else out.push({ d: st.d, what: c, tone: 'ok' });
       });
     }
   } else if (basis === 'due') {
@@ -1959,24 +1966,25 @@ function filterPass(s: SalesState, fIn: SalesFilterIn, today: string, more?: (d:
 
 /**
  * The money a deal received and the day each amount came in ('' when nothing dates it), the one rule
- * receivedIn and cashLines share: with a plan, what each installment got, on its received date; without
- * one, the Actual documents (on their step's date, else the document date, else the day attached); a
- * deal with neither but a typed Actual counts it once, on its latest paid PAY step's date.
+ * receivedIn and cashLines share: with a plan, what each installment got, one amount for each day it came
+ * in; without one, the Actual documents (each on its day: lib/receipts.ts); a deal with neither but a typed
+ * Actual counts it once, on its latest paid PAY step's date.
  */
-export interface Received { amt: number; date: string; stage: string; src: 'plan' | 'doc' | 'typed'; doc: DealDoc | null; line: LineView | null }
+export interface Received { amt: number; date: string; stage: string; src: 'plan' | 'doc' | 'typed'; doc: DealDoc | null; line: LineView | null; paid: Receipt[] }
 export function receivedOf(s: SalesState, d: Deal, today: string, plan = planOf(s, d, today)): Received[] {
-  if (plan) return plan.lines.filter((l) => l.got > 0).map((l) => ({ amt: l.got, date: l.rcvDate, stage: l.stage, src: 'plan', doc: l.doc, line: l }));
+  if (plan) return plan.lines.flatMap((l) => (l.got > 0 ? byDay(l.receipts, l.got).map((x) => ({ amt: x.amt, date: x.d, stage: l.stage, src: 'plan' as const, doc: x.doc, line: l, paid: x.of })) : []));
   const acs = docsOf(s, d.id).filter(countsActual);
   if (acs.length)
     return acs.map((x) => {
-      const st = x.stage ? stepOf(s, d.id, x.stage).d : '';
-      return { amt: x.amount || 0, date: st && st <= today ? st : x.docDate || localDay(x.at), stage: x.stage, src: 'doc', doc: x, line: null };
+      const at = x.stage ? acs.filter((z) => z.stage === x.stage) : [x], amt = x.amount || 0;
+      const date = docDay(x, at, x.stage ? stepOf(s, d.id, x.stage) : { d: '', n: '' }, x.stage, null, today);
+      return { amt, date, stage: x.stage, src: 'doc', doc: x, line: null, paid: [{ id: x.id, d: date, amt, doc: x }] };
     });
   const typed = dealMoney(s, d).actual;
   if (!typed || typed <= 0) return [];
   const paid = payState(s, d, today).paid.filter((p) => stepOf(s, d.id, p).d && stepOf(s, d.id, p).d <= today);
   const last = paid.sort((a, b) => stepOf(s, d.id, a).d.localeCompare(stepOf(s, d.id, b).d)).pop() || '';
-  return [{ amt: typed, date: last ? stepOf(s, d.id, last).d : '', stage: last, src: 'typed', doc: null, line: null }];
+  return [{ amt: typed, date: last ? stepOf(s, d.id, last).d : '', stage: last, src: 'typed', doc: null, line: null, paid: [] }];
 }
 /** Money received inside a range (the KPI footer "รับในช่วงนี้"), by receivedOf; a joint quotation's
  *  member has none of its own (its header's counts once). */
@@ -2365,12 +2373,15 @@ export interface CashLine {
   /** the deal's own Buddhist-era year */
   dealYear: string;
   src: 'plan' | 'doc' | 'typed' | 'rest';
+  /** the document behind it (of several, the latest); of a received line, the payments it is made of: an installment paid
+   *  on several days has a line for each of them (lib/receipts.ts) */
   doc: DealDoc | null;
+  paid?: Receipt[];
 }
 
 /**
- * Every amount of money of won (YES) deals, open and closed, of any year: the plan's installments (a part
- * paid one gives a received line and an owed one for what is left); without a plan what was received
+ * Every amount of money of won (YES) deals, open and closed, of any year: the plan's installments (one received
+ * line for each day money came in, and an owed one for what is left); without a plan what was received
  * (receivedOf) and Forecast − Actual while a PAY stage is left, undated (as the KPI ค้างรับ counts it).
  * Not counted: deals not won, cancelled installments, a joint quotation's members. Soonest first, undated last.
  */
@@ -2390,7 +2401,10 @@ function cashPass(s: SalesState, deals: Iterable<Deal>, today: string): CashLine
       for (const l of plan.lines) {
         if (l.status === 'off') continue;
         const at = { ...base, stage: l.stage, code: l.code, n: l.n, due: l.due };
-        if (l.got > 0) out.push({ ...at, id: `${d.id}/${l.stage}/got`, amt: l.got, kind: 'got', date: l.rcvDate, rcv: l.rcvDate, status: 'paid', src: 'plan', doc: l.doc });
+        if (l.got > 0)
+          byDay(l.receipts, l.got).forEach((x, i) =>
+            out.push({ ...at, id: `${d.id}/${l.stage}/got${i ? '/' + x.of[0].id : ''}`, amt: x.amt, kind: 'got', date: x.d, rcv: x.d, status: 'paid', src: 'plan', doc: x.doc, paid: x.of }),
+          );
         if (l.left > 0) out.push({ ...at, id: `${d.id}/${l.stage}/owed`, amt: l.left, kind: 'owed', date: l.due, rcv: '', status: owedStatus(l.due, l.lateDays, today), lateDays: l.lateDays, src: 'plan', doc: null });
       }
       continue;
@@ -2398,7 +2412,7 @@ function cashPass(s: SalesState, deals: Iterable<Deal>, today: string): CashLine
     // (no plan: "PAY", and "PAY ส่วนที่เหลือ" for the rest of it, so "รับที่ …" says which)
     const code = (p: string) => (p ? stepCode(s, d, p, today) : '');
     receivedOf(s, d, today, null).forEach((x, i) =>
-      out.push({ ...base, id: `${d.id}/${x.doc?.id || x.src}/${i}`, stage: x.stage, code: code(x.stage), n: 0, amt: x.amt, kind: 'got', date: x.date, due: '', rcv: x.date, status: 'paid', src: x.src as 'doc' | 'typed', doc: x.doc }),
+      out.push({ ...base, id: `${d.id}/${x.doc?.id || x.src}/${i}`, stage: x.stage, code: code(x.stage), n: 0, amt: x.amt, kind: 'got', date: x.date, due: '', rcv: x.date, status: 'paid', src: x.src as 'doc' | 'typed', doc: x.doc, paid: x.paid }),
     );
     const o = owedNoPlan(s, d, today), left = payState(s, d, today).left;
     if (o && o.owed > 0)

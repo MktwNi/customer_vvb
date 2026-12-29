@@ -225,8 +225,11 @@ describe('installment words', () => {
     expect(v('PAY7')).toEqual(['ok', 'รับแล้ว', false, 'รับ 5 ต.ค. | บันทึกเอง | 19,400 (ถือว่าครบ)']);
     // the document's figure used over the plan: what came in beyond it shows
     expect(v('PAY8')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. | จากเอกสาร RC-2 | รับเกินแผน 35,500']);
-    // part by hand, the rest by receipt
-    expect(v('PAY9')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. | จากเอกสาร RC-3 และบันทึกเอง']);
+    // part by hand, the rest by receipt, on two days
+    expect(v('PAY9')).toEqual(['ok', 'รับแล้ว', false, 'รับ 1\u00a0ต.ค. และ 2\u00a0ต.ค. | จากเอกสาร RC-3 และบันทึกเอง']);
+    // on more days: how many times, and the last of them
+    S.docs['x/RC-4'] = { ...S.docs['x/' + Object.values(S.docs).find((z) => z.stage === 'PAY9')!.id], id: 'RC-4', docNo: 'RC-4', amount: 1, docDate: '2026-10-05', at: '2026-10-05T03:00:00.000Z' };
+    expect(v('PAY9')).toEqual(['ok', 'รับแล้ว', false, 'รับ 3 ครั้ง ล่าสุด 5\u00a0ต.ค. | จากเอกสาร RC-4 และบันทึกเอง | รับเกินแผน 1']);
     const draft = one({}, { PAY1: { amt: 1, rel: 45 } });
     expect(lineStatusView(planOf(draft.S, draft.d, TODAY)!.lines[0], TODAY)).toMatchObject({ kind: 'neutral', word: 'แผน', sub: '45 วันหลังได้งาน' });
     const no = one({ 'x/CLOSED DEAL': { d: '2026-10-01', n: 'NO' } }, { PAY1: { amt: 1 } });

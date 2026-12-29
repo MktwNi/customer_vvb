@@ -43,12 +43,12 @@ describe('a row says how much in all, how much came in, how much is left and whe
   });
   /** A receipt attached at a step of job a. */
   const receipt = (id: string, stage: string, amount: number, docDate: string): DealDoc => ({ id, deal: 'a', kind: 'receipt', name: 'r.pdf', mime: 'application/pdf', size: 1, fileId: '', docNo: '', docDate, amount, target: 'actual', detected: amount, basis: 'total', stage, at: `${docDate}T03:00:00.000Z`, by: 'x' });
-  it('money noted by hand on top of a receipt of the same installment: one amount, on the day Cashflow has it, its receipt’s', () => {
+  it('money noted by hand on top of a receipt of the same installment: each on the day it came in', () => {
     const s = tracker({ a: { p: { forecast: 100000 }, steps: { PAY1: '2026-12-01' }, pays: { PAY1: P(50000, '2026-12-10', { rcv: '2026-12-10', got: 20000, add: true }), PAY2: P(50000, '2027-01-29') } } });
     s.docs.r1 = receipt('r1', 'PAY1', 30000, '2026-12-01');
     const [r] = rowsOf(s);
     expect([r.got, r.owed]).toEqual([50000, 50000]);
-    expect(r.all.map((l) => [l.n, l.kind, l.amt, l.date])).toEqual([[1, 'got', 50000, '2026-12-01'], [2, 'owed', 50000, '2027-01-29']]);
+    expect(r.all.map((l) => [l.n, l.kind, l.amt, l.date])).toEqual([[1, 'got', 30000, '2026-12-01'], [1, 'got', 20000, '2026-12-10'], [2, 'owed', 50000, '2027-01-29']]);
   });
   it('nothing received yet: 0', () => {
     const [r] = rowsOf(tracker({ a: { p: { forecast: 9000 } } }));

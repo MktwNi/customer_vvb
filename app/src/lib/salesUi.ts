@@ -7,6 +7,7 @@ import {
 } from './sales';
 import type { FField, FOpt } from '../components/FilterBar';
 import { nameNorm } from './caps';
+import { rcvWords } from './receipts';
 import { ownersOf } from './owners';
 import { withSvc } from './jobs';
 import { ST_KIND, ST_WORD, type CustSt } from './custStatus';
@@ -345,7 +346,7 @@ export function lineStatusView(l: LineView, today: string): { kind: StatusKind |
   switch (l.status) {
     case 'paid':
       return by('ok', PAY_STATUS_TH.paid, [
-        l.rcvDate ? 'รับ ' + dmTh(l.rcvDate) : '',
+        rcvWords(l, dmTh) && 'รับ ' + rcvWords(l, dmTh),
         l.doc ? 'จากเอกสาร ' + (l.doc.docNo || KIND_TH[l.doc.kind]) + (l.hand ? ' และบันทึกเอง' : '') : 'บันทึกเอง',
         l.got < l.amt ? fmtMoney(l.got) + ' (ถือว่าครบ)' : '',
         overPlan(l) ? 'รับเกินแผน ' + fmtMoney(overPlan(l)) : '',

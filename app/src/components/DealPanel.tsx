@@ -7,6 +7,7 @@ import {
   lastContactInfo, mismatchText, overdueDays, owedNoPlan, paidNote, parseAmount, payStageFor, payStages, payState, planLines, planStart, planOf, splitAmounts, stepCode, stepOf, whtRate, wonDate,
   type Deal, type DealAct, type DealDoc, type DocKind, type DocTarget, type LineView, type PayHow, type PlanInput, type StageState, type StepView,
 } from '../lib/sales';
+import { rcvWords } from '../lib/receipts';
 import { OLD_TH } from '../lib/steps';
 import { CLOSE_TITLE, DUP_HINT, JOINT_PAID, acFig, actualSource, closingView, diffText, dupText, fcFig, lineFig, lineMeta, lineStatusView, overPlan, relText, jobName, stepEdit, yearOptions, type FigView } from '../lib/salesUi';
 import { SHOWABLE, openDocFile } from './DocAttach';
@@ -675,7 +676,7 @@ function StepsCard({ d, attach }: { d: Deal; attach: Attach }) {
             : st === 'skipped' ? <span className="sl-tl-d">ข้าม</span>
             : v.kind === 'pay' && !won && !P ? <span className="sl-tl-d">หลังได้งาน</span>
             : null;
-          if (pl && won) date = pl.status === 'paid' ? <span className="sl-tl-d">รับ {isoTh(pl.rcvDate)}</span> : pl.due ? <span className={'sl-tl-d' + (pl.lateDays ? ' bad' : '')}>ครบกำหนด {isoTh(pl.due)}{pl.lateDays ? ` | เลยมา ${pl.lateDays} วัน` : ''}</span> : null;
+          if (pl && won) date = pl.status === 'paid' ? <span className="sl-tl-d">รับ {rcvWords(pl, isoTh) || '—'}</span> : pl.due ? <span className={'sl-tl-d' + (pl.lateDays ? ' bad' : '')}>ครบกำหนด {isoTh(pl.due)}{pl.lateDays ? ` | เลยมา ${pl.lateDays} วัน` : ''}</span> : null;
           const planLine = pl && pl.status !== 'paid' && (
             <p className="sl-tl-plan">
               แผน {pl.line.amt != null ? fmtMoney(pl.amt) + ' บาท' : 'ยังไม่ใส่ยอด'}{lineMeta(pl.line) ? ' | ' + lineMeta(pl.line) : ''}{!won && pl.line.rel != null && !pl.line.due ? ' | ' + relText(pl.line) : ''}

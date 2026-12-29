@@ -154,6 +154,19 @@ describe('an installment in words', () => {
     expect(say(at({ rcv: '2026-12-01', got: 45500 }))).toBe('รับ 1 ธ.ค. | เกินแผน 5,500 (warn)');
     expect(say(at({ rcv: '2026-12-01', got: 38800, full: true }))).toBe('รับ 1 ธ.ค. | ถือว่ารับครบ');
   });
+  it('paid on two days: both; on more, how many times and the last', () => {
+    const S = job(WON, { PAY1: { rcv: '2026-12-01', got: 10000, add: true } });
+    const doc = (id: string, amount: number, docDate: string) => { S.docs['a/' + id] = { id, deal: 'a', kind: 'receipt', name: id, mime: 'application/pdf', size: 1, fileId: '', docNo: id, docDate, amount, target: 'actual', detected: null, basis: 'total', stage: 'PAY1', at: `${docDate}T03:00:00.000Z`, by: 'x' }; };
+    const words = () => say(payWords(planOf(S, S.deals.a, TODAY)!.lines[0], TODAY, true));
+    doc('r1', 30000, '2026-12-15');
+    expect(words()).toBe('รับ 1 ธ.ค. และ 15 ธ.ค.');
+    // (a day of long ago says its year)
+    S.docs['a/r1'].docDate = '2025-12-15';
+    expect(words()).toBe('รับ 15 ธ.ค. 2568 และ 1 ธ.ค.');
+    S.docs['a/r1'].docDate = '2026-12-15';
+    doc('r2', 500, '2026-12-20');
+    expect(words()).toBe('รับ 3 ครั้ง ล่าสุด 20 ธ.ค. | เกินแผน 500 (warn)');
+  });
   it('says what is still owed on a part-paid one', () => {
     expect(say(at({ rcv: '2026-12-01', got: 10000, due: '2027-01-15' }))).toBe('จาก 40,000 | ครบ 15 ม.ค. | อีก 18 วัน');
     expect(say(at({ rcv: '2026-12-01', got: 10000, due: '2026-12-20' }))).toBe('จาก 40,000 | ครบ 20 ธ.ค. | เลยมา 8 วัน (bad)');
