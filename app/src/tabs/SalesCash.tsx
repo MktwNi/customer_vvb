@@ -2,12 +2,12 @@ import { Fragment, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useApp, useEngineVersion, type UIState } from '../state';
 import { dmTh, fmtN } from '../lib/format';
 import {
-  beOf, cashKpis, cashLines, cashRecon, cashTotal, cashYear, filterDeals, fmtMoney, normSalesFilter, quarterOf,
+  beOf, cashKpis, cashLines, cashRecon, cashYear, filterDeals, fmtMoney, normSalesFilter, quarterOf,
   type CashKpis, type CashLine, type CashRecon as Recon, type CashYear, type DateBasis, type Deal, type SalesFilter, type SalesState,
 } from '../lib/sales';
 import { rangeTh, type Range } from '../lib/dateRange';
 import { shortName, trackerFields, liveCount } from '../lib/salesUi';
-import { cashCardWords, cashRows, crossYearTag, dayTh, instWords, monthYearTh, splitExample, type CashCsvMode, type CashLens } from '../lib/cashUi';
+import { cashCardWords, cashRows, crossYearTag, dayTh, instWords, monthYearTh, pickHint, splitExample, type CashCsvMode, type CashLens } from '../lib/cashUi';
 import { useMedia } from '../components/Sidebar';
 import { Kpi } from '../components/ui';
 import { Modal } from '../components/Dialog';
@@ -187,8 +187,7 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
   const xo = xp ? expCheckRows(expChkRows(S, xAll, e.expChecks(), e.payChkCfg().since), ce, expPageKeep(S, F, today)) : null;
   const side = xo ? ui.slChkSide : 'in';
   const anyOut = !!X && X.totals.paid + X.totals.unpaid > 0;
-  // the chart's line is dotted from the last month that is over: in this year, and in one still to come
-  const dotted = beOf(today) <= year && Y.months.some((c) => cashTotal(c) > 0);
+  const chart = mode === 'm' ? { data: Y.months, out: X?.months } : { data: Y.quarters, out: X?.quarters };
   const sideSeg = xo ? <SideSeg side={side} onSide={(v) => set({ slChkSide: v, slCashShow: '' })} waitIn={rows.filter(isWaiting).length} waitOut={waitingOut(xo.rows)} /> : null;
   const outXl: OutXl | undefined = xo
     ? (ym) => {
@@ -243,25 +242,22 @@ export function CashView({ S, today, year }: { S: SalesState; today: string; yea
         <div className="cf-h">
           <div>
             <h3 className="cf-t" id="cf-chart-t">{anyOut ? (mode === 'm' ? 'เงินเข้าและเงินออกรายเดือน' : 'เงินเข้าและเงินออกรายไตรมาส') : mode === 'm' ? 'เงินเข้ารายเดือน' : 'เงินเข้ารายไตรมาส'} | ปี {year}</h3>
-            <span className="cf-s">รับแล้วนับตามวันที่รับเงิน | ที่ยังไม่รับนับตามวันครบกำหนด{anyOut ? ' | เงินออกอยู่ใต้เส้นศูนย์ นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
-            {!phone && <CashKey out={anyOut} />}
+            <span className="cf-s">รับแล้วนับตามวันที่รับเงิน | ที่ยังไม่รับนับตามวันครบกำหนด{anyOut ? ' | เงินออกคือคลื่นด้านล่าง นับตามวันที่จ่าย ค้างจ่ายนับตามวันที่บิล' : ''}</span>
+            {!phone && <CashKey {...chart} />}
           </div>
           <div className="seg" role="group" aria-label="ช่วงของกราฟ">
             <button type="button" aria-pressed={mode === 'm'} onClick={() => set({ slCashMode: 'm', slCashPick: null })}>รายเดือน</button>
             <button type="button" aria-pressed={mode === 'q'} onClick={() => set({ slCashMode: 'q', slCashPick: null })}>รายไตรมาส</button>
           </div>
         </div>
-        {phone && <CashKey out={anyOut} />}
-        <CashChart data={mode === 'm' ? Y.months : Y.quarters} mode={mode} year={year} today={today} pick={picked} onPick={onPick} phone={phone} out={X ? (mode === 'm' ? X.months : X.quarters) : null} />
+        {phone && <CashKey {...chart} />}
+        <CashChart {...chart} mode={mode} year={year} today={today} pick={picked} onPick={onPick} phone={phone} />
         <div className="cf-foot">
-          {dotted && 'เส้นประคือช่วงที่ยังไม่จบ | '}
           {anyOut
-            ? phone
-              ? 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว | เงินออกนับค่าใช้จ่ายของทุกงาน | ยอดรวม VAT | แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'
-              : 'เงินเข้านับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | เงินออกนับค่าใช้จ่ายของทุกงาน ได้งานหรือไม่ก็ตาม | ยอดตามเอกสาร รวม VAT | กดแท่งเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง'
-            : phone
-              ? 'นับเฉพาะงานที่ได้งานแล้ว | ยอดรวม VAT | แตะเดือนเพื่อเปิดส่วนตรวจรับเงิน'
-              : 'นับเฉพาะงานที่ได้งานแล้ว (YES) รวมงานที่ปิดแล้ว | ยอดตามเอกสาร รวม VAT | กดแท่งเพื่อเปิดเดือนนั้นในส่วนตรวจรับเงินด้านล่าง'}
+            ? `เงินเข้านับเฉพาะงานที่ได้งานแล้ว${phone ? '' : ' (YES) รวมงานที่ปิดแล้ว'} | เงินออกนับค่าใช้จ่ายของทุกงาน${phone ? '' : ' ได้งานหรือไม่ก็ตาม'}`
+            : `นับเฉพาะงานที่ได้งานแล้ว${phone ? '' : ' (YES) รวมงานที่ปิดแล้ว'}`}
+          {phone ? ' | ยอดรวม VAT | ' : ' | ยอดตามเอกสาร รวม VAT | '}
+          {pickHint(mode, phone)}
         </div>
       </section>
       {side === 'out' && xo ? (

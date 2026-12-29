@@ -2,10 +2,11 @@ import { useMemo, useState } from 'react';
 import { useApp, useEngineVersion } from '../state';
 import { Icon } from '../components/icons';
 import { Segmented, Status, type StatusKind } from '../components/ui';
+import { Select } from '../components/Select';
 import { addDays, dmTh, fmtN, isoTh, todayISO } from '../lib/format';
 import { beYear } from '../lib/sales';
 import { CashView } from './SalesCash';
-import { cashflowYears, KINDS, KIND_HOLDS, moneyYear, moneyYears, owedOf, type JobKind, type KindSum } from '../lib/money';
+import { cashYearOpts, KINDS, KIND_HOLDS, moneyYear, moneyYears, owedOf, type JobKind, type KindSum } from '../lib/money';
 
 /**
  * การเงินรวม (owner, Dec 2569: "ยอดเงินหรืออะไรอ่ะครับเอามารวมกัน แต่ตอนทำงานให้ทำแยกกัน", layout 1 of two, "แบบ 1 ครับ"): every
@@ -63,8 +64,8 @@ export function Money() {
   // Cashflow's year is the Sales Tracker's (ui.slYear: the links to Cashflow set it), the summary's this page's own
   const year = tab === 'cash' ? ui.slYear : be;
   const setYear = (y: string) => (tab === 'cash' ? set({ slYear: y }) : setBe(y));
-  // …and it offers the years money is due in too (an installment of 2570 before 2570 has a job)
-  const yearOpts = tab === 'cash' ? cashflowYears(e.sales, now, today, { shown: ui.slYear, exp: seeExp }) : years;
+  // …and it offers the years money is due in too (an installment of 2570 before 2570 has a job), in a list behind one button
+  const cashYears = useMemo(() => (tab === 'cash' ? cashYearOpts(e.sales, now, today, { shown: ui.slYear, exp: seeExp, filter: ui.slCashF }) : []), [ver, tab, now, today, ui.slYear, seeExp, ui.slCashF]); // eslint-disable-line react-hooks/exhaustive-deps
   const openSys = (k: JobKind) => (k === 'cs' ? go('consult', { csPage: 'bill', csProj: null }) : cashOk ? set({ mnTab: 'cash' }) : go('sales'));
   const openDeal = e.can('view.sales');
   const follow = allF ? Y.follow : Y.follow.slice(0, 8);
@@ -81,7 +82,9 @@ export function Money() {
           </p>
         </div>
         <div className="mn-h-r">
-          {yearOpts.length > 1 && <Segmented label="ปี" value={year} onChange={setYear} options={yearOpts.map((y) => ({ v: y, label: `ปี ${y}` }))} />}
+          {tab === 'cash'
+            ? cashYears.length > 1 && <Select variant="head" value={year} shown={`ปี ${year}`} label="ปี (พ.ศ.)" ariaLabel={`ปี ${year} (พ.ศ.)`} width={240} search={false} options={cashYears} onChange={setYear} />
+            : years.length > 1 && <Segmented label="ปี" value={year} onChange={setYear} options={years.map((y) => ({ v: y, label: `ปี ${y}` }))} />}
           {tab === 'cash' && (
             <button type="button" className="btn" onClick={() => set({ slCashCsv: true })}>
               ส่งออก CSV

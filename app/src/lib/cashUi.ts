@@ -250,21 +250,13 @@ export function cashRows(s: SalesState, be: string, Y: CashYear, mode: CashCsvMo
 /** The rows as CSV text (no BOM: the download adds it). */
 export const cashCsv = (r: { head: string[]; rows: (string | number)[][] }) => [r.head.map(csvCell).join(','), ...r.rows.map((x) => x.map(csvCell).join(','))].join('\r\n');
 
-/** One money axis from 0: a round step (1, 2, 2.5 or 5 × 10ⁿ) about a third of the largest value, the
- *  ticks up to it, and the axis top (the largest value, or the last tick when that is higher). */
-export function moneyTicks(max: number): { ticks: number[]; top: number } {
-  if (!(max > 0)) return { ticks: [0], top: 1 };
-  const raw = max / 3.2, p = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw)!;
-  const k = Math.max(1, Math.floor(max / step));
-  return { ticks: Array.from({ length: k + 1 }, (_, i) => i * step), top: Math.max(max, k * step) };
-}
-/** Where today stands in the months or quarters of the year `be`: the one it is in (-1 in another year), and how many of
- *  them are over: all of a past year, none of a year to come. */
-export function slotsAt(mode: 'm' | 'q', be: string, today: string): { now: number; over: number } {
-  const at = mode === 'm' ? +today.slice(5, 7) - 1 : quarterOf(today), y = beOf(today);
-  return y === be ? { now: at, over: at } : { now: -1, over: be < y ? (mode === 'm' ? 12 : 4) : 0 };
-}
-/** A tick label, and a figure of the chart where there is no room for all of it: 0, 350, 50K, 200K, 1M, 1.5M. */
+/** The month (0 to 11) or quarter (0 to 3) of the year `be` that today is in; -1 in another year. */
+export const nowSlot = (mode: 'm' | 'q', be: string, today: string) => (beOf(today) !== be ? -1 : mode === 'm' ? +today.slice(5, 7) - 1 : quarterOf(today));
+/** What a month or a quarter of the chart opens when it is pressed (`touch`: on a phone, where it is under the chart at once). */
+export const pickHint = (mode: 'm' | 'q', touch: boolean) => {
+  const it = mode === 'm' ? 'เดือน' : 'ไตรมาส';
+  return touch ? `แตะ${it}เพื่อเปิดส่วนตรวจรับเงิน` : `กด${it}เพื่อเปิด${mode === 'm' ? 'เดือนนั้น' : 'เดือนของไตรมาสนั้น'}ในส่วนตรวจรับเงินด้านล่าง`;
+};
+/** A figure of the chart where there is no room for all of it: 0, 350, 50K, 200K, 1M, 1.5M. */
 export const compactBaht = (v: number) =>
   !v ? '0' : v >= 999950 ? `${Math.round(v / 1e4) / 100}M` : v >= 999.995 ? `${Math.round(v / 100) / 10}K` : `${+v.toFixed(2)}`;
