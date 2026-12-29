@@ -358,6 +358,17 @@ describe('design system guard', () => {
     const help = readFileSync(join(SRC, 'lib/helpContent.ts'), 'utf8');
     expect(help).toMatch(/“ค้างรับรายลูกค้า” ใต้การ์ด [^']*กดชื่อลูกค้าเพื่อดูรายละเอียดด้านซ้าย/);
   });
+  it('the place pressed on the wave of Waiting has its name in the blue of a switch, as a month of Cashflow has; nothing is drawn round a place (owner, 29 Dec 2569, of the pale box there: "กรอบสีฟ้าๆข้างล่างไม่สวยเลย")', () => {
+    const css = (rel: string) => cssRules(noComments(FILES.find((f) => f.rel === rel)!.src)), rules = css('waiting.css');
+    const blue = (body = '') => /background:(linear-gradient\([^;]*\))/.exec(body)?.[1], of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.wt-s[aria-pressed=true] .nm')).toMatch(/color:#fff/);
+    expect(blue(of('.wt-s[aria-pressed=true] .nm'))).toBe(blue(css('cashflow.css').find((r) => r.sel.includes('.cf-col.pick .cf-n'))!.body));
+    // no ground and no line round a place in any state, also the two that are no month, on a phone too: what is lit is its name
+    const round = rules.filter((r) => r.sel.replace(/\([^()]*\)/g, '').split(',').some((x) => /\.wt-s(?![\w-])[^ ]*$/.test(x.trim()))).map((r) => r.body).join(';');
+    expect([...round.matchAll(/(?:^|;)(?:background|box-shadow|outline|border):([^;]*)/g)].map((m) => m[1]).filter((x) => !/^(none|0|transparent)$|Highlight/.test(x))).toEqual([]); // (forced colours show no ground: an outline there)
+    expect(of('.wt-s:not(:disabled,[aria-pressed=true]):hover .nm')).toMatch(/background:var\(--tint\)/);
+    expect(of('.wt-s:focus-visible .nm')).toMatch(/outline:2px solid/);
+  });
   it('the bar of a box that scrolls stands out from its track: 3 to 1 at least, also while it is held', () => {
     const css = (rel: string) => noComments(FILES.find((f) => f.rel === rel)!.src), line = /--line:(#[0-9A-F]{6})/i.exec(css('index.css'))![1];
     const lum = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
