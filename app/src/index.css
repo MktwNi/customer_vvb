@@ -116,13 +116,12 @@ button.kpi{cursor:pointer}
 .kpi.hero :focus-visible,.kpi.hero:focus-visible{outline-color:#fff}
 @media (hover:hover){button.kpi.hero:hover:not(:disabled){background:var(--brand-deep)}}
 @media (max-width:1100px){.kpis,.kpis.k5{grid-template-columns:repeat(2,minmax(0,1fr))}.kpis>.kpi.hero{grid-column:1/-1}}
-/* the tracker's four cards on two columns: the last one (after the full-width hero) spans the row */
-@media (max-width:1100px){.sl-kpis>.kpi:last-child:nth-child(even){grid-column:1/-1}}
-/* and the three of its lens "เงินเข้าตามปี": one row, or two under the hero, side by side while both sums stand on one line
-   each (a sum is never broken: on a narrow phone, or with a very long one, they stand one under the other) */
+/* the tracker's cards (four, or the three of its lens "เงินเข้าตามปี"): one row, or two and two under the hero, side by side
+   while both sums stand on one line each with their unit (a sum is never broken: on a narrow phone, or with a very long one,
+   they stand one under the other), and whatever is alone in its row fills it */
 .sl-kpis.in3 .kpi-v{white-space:nowrap;overflow-wrap:normal}
 @media (min-width:1101px){.sl-kpis.in3{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media (max-width:1100px){.sl-kpis.in3{display:flex;flex-wrap:wrap}.sl-kpis.in3>.kpi{flex:1 1 40%;min-width:auto}.sl-kpis.in3>.kpi.hero{flex-basis:100%}}
+@media (max-width:1100px){.sl-kpis .kpi-v{white-space:nowrap;overflow-wrap:normal}.sl-kpis{display:flex;flex-wrap:wrap}.sl-kpis>.kpi{flex:1 1 40%;min-width:auto}.sl-kpis>.kpi.hero{flex-basis:100%}}
 @media (max-width:640px){.kpis{gap:10px}.kpi{padding:14px 16px}.kpi-v{font-size:var(--fs-title)}.kpi.hero .kpi-v.big{font-size:var(--fs-hero)}}
 /* segmented control (§7.7): one neutral track, the chosen part white with link text; never solid blue */
 .seg{display:inline-flex;flex-wrap:nowrap;gap:2px;padding:3px;border-radius:var(--r-pill);background:var(--band);max-width:100%;overflow-x:auto;scrollbar-width:none;align-self:flex-start}

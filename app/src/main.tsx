@@ -50,6 +50,8 @@ import './recontact.css';
 // หน้าแรก (tabs/Home) and the UAT copy's badge
 import './home.css';
 import './consult.css';
+// the page of one consulting project (components/ProjTop, ProjPlan)
+import './proj.css';
 // คอร์สอบรม & Event (tabs/Event.tsx)
 import './event.css';
 import './systems.css';

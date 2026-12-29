@@ -73,7 +73,7 @@ export function TeamPicker({ value, onChange, roles, names, tasks }: { value: Te
 }
 
 /** A person's round initial, in their colour. */
-export function Ava({ name }: { name: string }) {
+function Ava({ name }: { name: string }) {
   const { bg, fg } = avatarFill(name, true);
   return <span className="tm-av" style={{ background: bg, color: fg }} aria-hidden="true">{nameLetter(name)}</span>;
 }
