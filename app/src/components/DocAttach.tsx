@@ -11,7 +11,8 @@ import { DOC_ACCEPT, DOC_MAX_BYTES, docMime } from '../lib/teamFiles';
 import { DateField } from './ui';
 import { useSalesActs } from './SalesToast';
 import { ProgressLine } from './ProgressLine';
-import { askPay } from './PayChk';
+import { unsaid } from '../lib/payCheck';
+import { askPay, payGuardHits } from './PayChk';
 
 /** Browsers show PDF and common images in a tab; anything else (HEIC from an iPhone) is downloaded. */
 export const SHOWABLE = /^(application\/pdf|image\/(png|jpeg|webp|gif))$/;
@@ -54,10 +55,10 @@ const OCR = 'อ่านจากภาพของเอกสาร…';
  * a note are small links; money that may be counted already is one sentence with a word tag and the safe
  * choice made. The plan is worked out again before saving: if the deal changed meanwhile (a sync, a
  * teammate), the new plan shows and nothing is saved on that click. `entry`: the button pressed;
- * `file`: picked or dropped; `late`: a payment accounting checked that saving changes is asked about first
- * (components/AttachProvider).
+ * `file`: picked or dropped; `said`: what the question before it was picked told of: anything else saving does to money
+ * accounting checked, or to a closed month, is asked about first (components/AttachProvider).
  */
-export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { deal: Deal; entry: AttachEntry; file: File; late?: boolean; onClose: () => void }) {
+export function DocAttach({ deal: d0, entry, file: file0, said = [], onClose }: { deal: Deal; entry: AttachEntry; file: File; said?: string[]; onClose: () => void }) {
   const { engine: e, set } = useApp();
   useEngineVersion();
   const acts = useSalesActs();
@@ -195,7 +196,7 @@ export function DocAttach({ deal: d0, entry, file: file0, late, onClose }: { dea
       return;
     }
     if (p.primaryOff && !over) return;
-    if (late && p.next && asked !== p.key) {
+    if (p.next && asked !== p.key && unsaid(payGuardHits(e, { d: now, after: p.next }), said)) {
       const st = p.save?.stage;
       return askPay(e, { d: now, after: p.next, kind: 'attach', title: 'แนบเอกสาร' + (st ? ' ' + stepCode(e.sales, now, st, today) : ''), verb: 'แนบเอกสาร', run: () => save(over, p.key) });
     }

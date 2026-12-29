@@ -3,10 +3,10 @@ import { useApp, useEngineVersion, type ToastAct } from '../state';
 import { todayISO } from '../lib/format';
 import { stepCode, type Deal } from '../lib/sales';
 import { receiveNow, recvOverText, recvPlan, recvToast, type AttachEntry } from '../lib/attachPlan';
-import { attachAsk, attachLines, previewOf } from '../lib/payCheck';
+import { attachAsk, attachLines, previewOf, saidOf } from '../lib/payCheck';
 import { DOC_ACCEPT } from '../lib/teamFiles';
 import { prefs } from '../lib/storage';
-import { askPay } from './PayChk';
+import { askPay, payGuardHits } from './PayChk';
 import { DocAttach } from './DocAttach';
 import { useSalesActs } from './SalesToast';
 
@@ -17,7 +17,7 @@ import { useSalesActs } from './SalesToast';
  * clicked within the click that asked for it (a browser opens a picker only then); it has no `capture`, so a
  * phone offers the camera and its files alike.
  */
-interface Pick { deal: string; entry: AttachEntry; /** money accounting checked is asked about on saving (lib/payCheck attachAsk) */ late: boolean }
+interface Pick { deal: string; entry: AttachEntry; /** what the question before the file was picked told of (lib/payCheck saidOf) */ said: string[] }
 interface Cur extends Pick { file: File; n: number }
 let host: { pick: (p: Pick) => void; show: (p: Pick, file: File) => void } | null = null;
 
@@ -64,15 +64,15 @@ export function AttachHost() {
           if (f && p) setCur({ ...p, file: f, n: ++n.current });
         }}
       />
-      {cur && d && <DocAttach key={cur.n} deal={d} entry={cur.entry} file={cur.file} late={cur.late} onClose={() => setCur(null)} />}
+      {cur && d && <DocAttach key={cur.n} deal={d} entry={cur.entry} file={cur.file} said={cur.said} onClose={() => setCur(null)} />}
     </>
   );
 }
 
 /**
  * `open(deal, entry)`: the picker straight from the click (after the pay guard's question, when accounting
- * checked that installment or its month is closed; the dialog asks it on saving where the installment holds
- * several payments); `drop(deal, entry, file)`: a file dropped on a card or the panel; `recv(deal, stage, typed?, o?)`: "รับเงินแล้ว (ไม่มีไฟล์)" in one tap — 'ask' when there is no
+ * checked that installment or its month is closed; the dialog asks on saving about what this did not tell of);
+ * `drop(deal, entry, file)`: a file dropped on a card or the panel; `recv(deal, stage, typed?, o?)`: "รับเงินแล้ว (ไม่มีไฟล์)" in one tap — 'ask' when there is no
  * amount to record and the caller asks for it in place (`o.inline`: the PAY card); else the plan's form
  * "แก้ยอด / วันที่" opens ('form': part paid already, or no planned amount); 'over' when the job's money
  * already makes up its plan (nothing recorded, a message says why); else 'done'.
@@ -81,8 +81,8 @@ export function useAttach() {
   const { engine: e, set } = useApp();
   const acts = useSalesActs();
   const guard = (d: Deal, entry: AttachEntry, run: (p: Pick) => void) => {
-    const S = e.sales, a = attachAsk(S, d, entry, todayISO());
-    askPay(e, { d, lines: a.lines, kind: 'attach', title: 'แนบเอกสาร' + (a.stage ? ' ' + stepCode(S, d, a.stage, todayISO()) : ''), verb: 'แนบเอกสาร', run: () => run({ deal: d.id, entry, late: a.late }) });
+    const S = e.sales, a = attachAsk(S, d, entry, todayISO()), said = saidOf(payGuardHits(e, { d, lines: a.lines }));
+    askPay(e, { d, lines: a.lines, kind: 'attach', title: 'แนบเอกสาร' + (a.stage ? ' ' + stepCode(S, d, a.stage, todayISO()) : ''), verb: 'แนบเอกสาร', run: () => run({ deal: d.id, entry, said }) });
   };
   const open = (d: Deal, entry: AttachEntry) => guard(d, entry, (p) => host?.pick(p));
   const drop = (d: Deal, entry: AttachEntry, file: File) => guard(d, entry, (p) => host?.show(p, file));
