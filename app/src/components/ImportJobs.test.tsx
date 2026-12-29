@@ -63,8 +63,8 @@ describe('picking a file', () => {
   it('shows, folded, what 100,000 in two installments looks like in a file and what comes of it', () => {
     expect((h.match(/<details/g) || []).length).toBe(1);
     expect(h).not.toMatch(/<details[^>]* open/);
-    expect(t).toContain('งวด 1 ยอดตามแผน งวด 1 ครบกำหนด งวด 2 ยอดตามแผน งวด 2 ครบกำหนด 50,000 31/10/2569 50,000 30/11/2569');
-    expect(t).toContain('ค้างรับ 100,000');
+    expect(t).toContain('งวด 1 ยอดตามแผน งวด 1 ครบกำหนด งวด 2 ยอดตามแผน งวด 2 ครบกำหนด 50,000 31/1/2570 50,000 28/2/2570');
+    expect(t).toContain('ค้างรับขึ้น 100,000 และ Cashflow ขึ้น ม.ค. 50,000 กับ ก.พ. 50,000');
   });
 });
 
@@ -125,6 +125,10 @@ describe('before anything is saved', () => {
     expect(t).toContain('ไม่มียอดตามแผนกับวันครบกำหนด');
     expect(t).toContain('ดาวน์โหลดไฟล์นี้พร้อมช่องงวดเงิน');
     expect(t).toContain('ค้างรับ 60,000 บาท');
+    expect(t).not.toContain('แผนชำระ');
+    // a job paid as it was priced gets its plan from that, and the page says so
+    const paid = await preview(csv([['NO.', 'POTENTIAL CLIENT', 'FORECAST', 'ACTUAL', 'CLOSED DEAL', 'PAY1'], ['1', 'บริษัท ตัวอย่างหนึ่ง จำกัด', '40,000', '40,000', '[2026-09-01] YES', '[2026-09-02] 40,000']]));
+    expect(paid.t).toContain('ตั้งให้ 1 งาน รวม 1 งวด จากเงินที่รับแล้วในไฟล์');
   });
   it('jobs already here are left as they are; those that can get installments are one tick', async () => {
     const plain = [['NO.', 'ลูกค้า', 'FORECAST', 'ผล'], ['1', TWO[1], '100000', 'YES'], ['2', 'บริษัท ตัวอย่างสอง จำกัด', '30000', 'YES']];

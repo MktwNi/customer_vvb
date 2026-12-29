@@ -38,6 +38,7 @@ const LookList = ({ look }: { look: ImportView['look'] }) =>
     </Fold>
   );
 
+const EXAMPLE = [['งวด 1', 'ยอดตามแผน', '50,000'], ['งวด 1', 'ครบกำหนด', '31/1/2570'], ['งวด 2', 'ยอดตามแผน', '50,000'], ['งวด 2', 'ครบกำหนด', '28/2/2570']];
 /** Picking a file: the kinds there are, what each has of the installments, and the form to fill in. */
 function ImportPick({ busy, err, onPick, onForm }: { busy: string; err: string; onPick: () => void; onForm: () => void }) {
   return (
@@ -61,10 +62,10 @@ function ImportPick({ busy, err, onPick, onForm }: { busy: string; err: string; 
         <summary className="lnk">ดูตัวอย่าง งาน 100,000 แบ่ง 2 งวด</summary>
         <div className="upd-more-b">
           <table className="qt ij-eg">
-            <thead><tr><th>งวด 1 ยอดตามแผน</th><th>งวด 1 ครบกำหนด</th><th>งวด 2 ยอดตามแผน</th><th>งวด 2 ครบกำหนด</th></tr></thead>
-            <tbody><tr><td>50,000</td><td>31/10/2569</td><td>50,000</td><td>30/11/2569</td></tr></tbody>
+            <thead><tr>{EXAMPLE.map(([n, h]) => <th key={n + h}><span>{n}</span> <span>{h}</span></th>)}</tr></thead>
+            <tbody><tr>{EXAMPLE.map(([n, h, v]) => <td key={n + h}>{v}</td>)}</tr></tbody>
           </table>
-          <span>งานละ 1 แถว ใส่ได้ถึงงวด 12 หลังนำเข้า ค้างรับ 100,000 และ Cashflow เดือน ต.ค. 50,000 กับ พ.ย. 50,000 ขึ้นเองเมื่อผลเป็น YES</span>
+          <span>งานละ 1 แถว ใส่ได้ถึงงวด 12 ถ้าผลเป็น YES หลังนำเข้า ค้างรับขึ้น 100,000 และ Cashflow ขึ้น ม.ค. 50,000 กับ ก.พ. 50,000</span>
         </div>
       </details>
     </>
@@ -87,7 +88,7 @@ export function ImportPreview({ file, year, years, plan, fill, busy, onYear, onW
       {file.needsYear && (
         <div className="ij-year">
           <span id="ij-year-l">ไฟล์นี้ไม่ได้บอกปี งานในไฟล์เป็นของปี</span>
-          <Select value={year} onChange={onYear} options={years.map((y) => ({ v: y, label: y }))} label="ปี พ.ศ. ของงานในไฟล์" labelledBy="ij-year-l" />
+          <Select value={year} onChange={onYear} options={years.map((y) => ({ v: y, label: y }))} label="ปี พ.ศ. ของงานในไฟล์" labelledBy="ij-year-l" search={false} />
         </div>
       )}
       <div className="upd-sum" role="status">
@@ -103,6 +104,7 @@ export function ImportPreview({ file, year, years, plan, fill, busy, onYear, onW
             <div className="upd-line">
               {part('ตั้งให้', `${fmtN(v.plans)} งาน`)}
               {part('รวม', `${fmtN(v.lines)} งวด`)}
+              {!read.plans && <span className="t-muted">จากเงินที่รับแล้วในไฟล์</span>}
             </div>
           </>
         )}
@@ -129,8 +131,9 @@ export function ImportPreview({ file, year, years, plan, fill, busy, onYear, onW
         )}
       </div>
       {money && (
-        <span className="t-meta">
-          {`รับแล้วและค้างรับนับเฉพาะงานที่เพิ่มใหม่และผลเป็น YES แบบเดียวกับหน้า Cashflow${v.notWon.sum > 0 ? ' งานที่รอผล งวดจะนับเป็นค้างรับเมื่อผลเป็น YES' : ''}`}
+        <span className="t-meta ij-how">
+          <span>รับแล้วและค้างรับนับเฉพาะงานที่เพิ่มใหม่และผลเป็น YES แบบเดียวกับหน้า Cashflow</span>
+          {v.notWon.sum > 0 && <span>งวดของงานที่รอผลจะนับเป็นค้างรับเมื่อผลเป็น YES</span>}
         </span>
       )}
       {!read.plans && v.add + can.jobs > 0 && (

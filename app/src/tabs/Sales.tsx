@@ -383,7 +383,7 @@ function MoreMenu({ year, deals, closed }: { year: string; deals: Deal[]; closed
               <small>{deals.length < yearTotal ? `${fmtN(deals.length)} จาก ${fmtN(yearTotal)} รายการ ตามตัวกรอง` : `ทั้งตาราง ${fmtN(yearTotal)} รายการ | เปิดใน Excel`}</small>
             </button>
           )}
-          {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); setImp(true); }}>นำเข้างานจากไฟล์<small>Sales Tracker เดิม หรือแบบฟอร์ม Excel พร้อมงวดเงิน</small></button>}
+          {e.can('set.data') && <button role="menuitem" className="menu-i" onClick={() => { close(); setImp(true); }}>นำเข้างานจากไฟล์<small>Sales Tracker เดิม หรือแบบฟอร์ม Excel</small></button>}
           {e.can('set.lists') && <button role="menuitem" className="menu-i" onClick={() => { close(); setLists(true); }}>จัดการหมวด / SOURCE / บริการ</button>}
           {/* units and commission rates (package dash): for ตั้งค่าหน่วยงานและอัตราคอมมิชชั่น, where commission is private */}
           {e.can('set.units') && e.seesComm() && <button role="menuitem" className="menu-i" onClick={() => { close(); setUnits(true); }}>หน่วยงานและค่าคอมมิชชั่น<small>สัดส่วนรายได้และอัตรา %</small></button>}
@@ -817,7 +817,7 @@ function TableView({ e, S, F, deals, base, all, facets, today, openN }: { e: Eng
       <div className="card sl-empty-card">
         <span className="card-t">ยังไม่มีลูกค้าในตารางปี {ui.slYear}</span>
         <span className="t-sec" style={{ lineHeight: 1.7 }}>
-          {ro ? 'เมื่อทีมเพิ่มลูกค้า รายการจะแสดงที่นี่' : <>กด <b>เพิ่มลูกค้า</b> เพื่อค้นหาบริษัทในทะเบียนหรือเพิ่มลูกค้าใหม่ | ถ้ามีข้อมูลใน Sales Tracker เดิม ใช้เมนู ⋯ แล้วเลือก นำเข้าจาก Sales Tracker เดิม</>}
+          {ro ? 'เมื่อทีมเพิ่มลูกค้า รายการจะแสดงที่นี่' : <>กด <b>เพิ่มลูกค้า</b> เพื่อค้นหาบริษัทในทะเบียนหรือเพิ่มลูกค้าใหม่ | ถ้ามีข้อมูลใน Sales Tracker เดิม ใช้เมนู ⋯ แล้วเลือก นำเข้างานจากไฟล์</>}
         </span>
         {from.length > 0 && (
           <span className="t-sec cf-elsewhere">
