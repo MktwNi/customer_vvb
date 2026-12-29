@@ -39,6 +39,8 @@ import './owed.css';
 import './expense.css';
 // job expenses in the money views: Cashflow's money out, the out side of the month check, สรุปผู้บริหาร's row
 import './expense-money.css';
+// the lines of Cashflow's month check in cards, one a group (components/CashGroups)
+import './cash-groups.css';
 // many search results at once: the boxes, เลือกทั้งหมด and the bar over the list (components/BulkBar)
 import './bulk.css';
 // นำเข้างานจากไฟล์ (components/ImportJobs.tsx)

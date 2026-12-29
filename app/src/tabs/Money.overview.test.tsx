@@ -106,6 +106,8 @@ const A: Job = { p: { forecast: 100000, service: ['CFO'] }, pays: { PAY1: { amt:
 const B: Job = { p: { forecast: 60000, service: ['VVB'] }, pays: { PAY1: { amt: 60000, due: '2026-03-05', rcv: '2026-03-05' } } };
 const C: Job = { p: { forecast: 8000, service: ['Course Training'] } };
 const ABC = () => tracker({ a: A, b: B, c: C });
+/** A consulting project typed in with no job. */
+const typedIn = (start: string, budget: number) => makeProject({ id: 'p1', name: 'โครงการทดสอบ', client: 'บริษัททดสอบ', gid: null, deal: '', owner: 'ทดสอบ', tpl: 'cfo', start, budget, at: AT, by: 'ทดสอบ' });
 
 describe('the head of the page', () => {
   it('its title, and in few words what the years of the figures go by', () => {
@@ -126,7 +128,7 @@ describe('the head of the page', () => {
     expect(at.lists['ปี (พ.ศ.)'].options).toEqual(list.options);
   });
   it('a consulting project typed in with no job is counted in the year it starts: that year is in the list, and the foot says so', () => {
-    const own = [makeProject({ id: 'p1', name: 'โครงการทดสอบ', client: 'บริษัททดสอบ', gid: null, deal: '', owner: 'ทดสอบ', tpl: 'cfo', start: '2028-02-01', budget: 80000, at: AT, by: 'ทดสอบ' })];
+    const own = [typedIn('2028-02-01', 80000)];
     const foot = (h: string) => words(/<p class="mn-foot">[\s\S]*?<\/p>/.exec(h)![0]), list = () => at.lists['ปี (พ.ศ.)'].options.map((o) => o.v);
     expect(foot(page(ABC(), {}, undefined, own))).toBe('ตัวเลขจาก Sales Tracker ณ 29 ธ.ค. 2569');
     expect(list()).toEqual(['2571', '2570', '2569']);
@@ -179,6 +181,16 @@ describe('the big card', () => {
     expect(parts(h)).toEqual([]);
     at.cards.goYear('2569');
     expect(at.sets).toEqual([{ slYear: '2569' }]);
+  });
+  it('jobs with no value typed in yet: said beside how many they are, and the newest year with a value shown as for a year with none', () => {
+    const own = [typedIn('2027-01-27', 0)], h = page(ABC(), { slYear: '2570' }, undefined, own);
+    expect(words(big(h))).toBe('มูลค่างานที่ได้ ปี 2570 0 บาท 1 งาน | ยังไม่ใส่มูลค่า ปี 2569 ได้งาน 168,000 บาท 3 งาน ดูปี 2569');
+    // (a year after it passes over it too)
+    expect(words(big(page(ABC(), { slYear: '2571' }, undefined, own)))).toBe('มูลค่างานที่ได้ ปี 2571 0 บาท ยังไม่มีงานที่ได้ในปีนี้ ปี 2569 ได้งาน 168,000 บาท 3 งาน ดูปี 2569');
+    // no year before it has a value: its own jobs by kind
+    expect(words(big(page(tracker({}), { slYear: '2570' }, undefined, own)))).toBe('มูลค่างานที่ได้ ปี 2570 0 บาท 1 งาน | ยังไม่ใส่มูลค่า งานที่ปรึกษา 0 1 งาน งานทวนสอบ 0 0 งาน อบรมและอื่น ๆ 0 0 งาน');
+    // one with a value in the year: its sum and its kinds
+    expect(words(big(page(ABC(), {}, undefined, [typedIn('2026-11-01', 0)])))).toMatch(/^มูลค่างานที่ได้ ปี 2569 168,000 บาท 4 งาน งานที่ปรึกษา 100,000 2 งาน /);
   });
   it('nothing won in any year: no more than that', () => {
     expect(words(big(page(tracker({ a: { ...A, won: 'รอ' } }))))).toBe('มูลค่างานที่ได้ ปี 2569 0 บาท ยังไม่มีงานที่ได้ในปีนี้');

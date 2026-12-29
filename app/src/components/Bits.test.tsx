@@ -19,3 +19,8 @@ it('SubBits: plain texts, a text of several items taken apart, whole Thai words,
   expect(h.replace(/<i aria-hidden="true">\|<\/i>/g, ' | ').replace(/<[^>]+>/g, '')).toBe('Partner | ผู้ดูแลหลัก สมชาย | ผู้ดูแลรอง มาลี');
   expect(renderToStaticMarkup(<SubBits w={['', null]} />)).toBe('');
 });
+it('SubBits: an item already drawn stands among the texts as it is', () => {
+  const h = renderToStaticMarkup(<SubBits w={[<b>CFO</b>, 'ใบเสนอราคาร่วม | 4 บริษัท', false]} />);
+  expect(h.match(/<i aria-hidden="true">\|<\/i>/g)).toHaveLength(2);
+  expect(h).toContain('<span><b>CFO</b></span>');
+});

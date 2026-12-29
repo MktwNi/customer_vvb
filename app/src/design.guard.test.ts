@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 /**
  * Drift guard for the design system (simple-design/final/design-system.md §10.4): two font weights
- * (600 only on the หมวด band name and on the company name, 700 only on the Montserrat wordmark), eight
+ * (600 only on a group's head, its name and its sums, and on the company name, 700 only on the Montserrat wordmark), eight
  * font sizes, and no decorative glyphs (arrows, ticks, stars, emoji) in the UI code. New code that drifts
  * fails here.
  *
@@ -33,9 +33,9 @@ const noComments = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replac
 // every number in a value (13.5px counts as 13.5, not 13)
 const nums = (g: string) => [...g.matchAll(/(?<![\w.-])\d+(?:\.\d+)?/g)].map((m) => +m[0]);
 
-const SCALE = new Set([12, 13, 14, 16, 18, 24, 28, 40]);
-// CSS rules allowed off-system: the หมวด band name (600) and the Montserrat wordmark (700, 19–22px)…
-const BAND = /^(\.sl-msec\s+)?\.sl-sec-name$/;
+const SCALE = new Set([12, 13, 14, 16, 18, 20, 24, 28, 40]);
+// CSS rules allowed off-system: a group's head, its name and its sums (600), and the Montserrat wordmark (700, 19–22px)…
+const BAND = /^(\.sl-msec\s+)?\.sl-sec-name$|^\.sl-s-sum$|^\.sl-s-tot b$|^\.ev-grp$/;
 const WORDMARK = /^(\.brand-word|\.tb-brand-text b|\.auth-logo b)$/;
 // …and the company name: a rule of .co-name alone (or with its own modifiers), in index.css only
 const CO_NAME = /^\.co-name(\.[\w-]+)*$/;
@@ -169,7 +169,7 @@ describe('design system guard', () => {
     if (PENDING[rel]) continue;
     const code = noComments(src);
     const lines = code.split('\n');
-    it(`${rel}: weights 400/500 only (600 = band, company name; 700 = wordmark)`, () => {
+    it(`${rel}: weights 400/500 only (600 = a group's head, company name; 700 = wordmark)`, () => {
       expect(rel.endsWith('.css') ? cssWeightDrift(rel, src, FW) : codeWeightDrift(rel, src, FW)).toEqual([]);
     });
     it(`${rel}: sizes on the scale`, () => {
@@ -272,6 +272,11 @@ describe('design system guard', () => {
     expect(FILES.flatMap(({ rel, src }) => src.split('\n').flatMap((l, i) => (PEOPLE.test(l) && !l.includes('csx-tt') ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
     expect(PEOPLE.test("<small>{[ownersShort(d), nx.hint].filter(Boolean).join(' | ')}</small>")).toBe(true);
   });
+  it('the rows of a small chart (.ev-bar) are drawn on a phone too: a separator once took their class and hid them (28 Dec 2569)', () => {
+    const own = cssRules(noComments(FILES.find((f) => f.rel === 'event.css')!.src)).filter((r) => r.sel === '.ev-bar');
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.filter((r) => /height:0|white-space:pre-wrap/.test(r.body))).toEqual([]);
+  });
   it('progress is one line in one colour, light to deep, never a row of dashes (owner, 28 Dec 2569)', () => {
     expect(FILES.flatMap(({ rel, src }) => noComments(src).split('\n').flatMap((l, i) => (DASHES.test(l) ? [`${rel}:${i + 1} ${l.trim().slice(0, 70)}`] : [])))).toEqual([]);
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'index.css')!.src)), fill = rules.find((r) => r.sel === '.pg i')!.body;
@@ -280,14 +285,50 @@ describe('design system guard', () => {
     expect(fill).toMatch(/opacity:calc\(\.\d+ \+ \.\d+\*var\(--p\)\)/);
     expect([...new Set([...fill.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))].sort()).toEqual(['--brand', '--brand-deep', '--p']);
   });
-  it('a group of a list is told apart by one flat band of colour: no frame, no rounding (owner, 28 Dec 2569: "ใช้เป็นสีกั้น")', () => {
-    const rules = FILES.filter((f) => /^(index|cashflow)\.css$/.test(f.rel)).flatMap((f) => cssRules(noComments(f.src)));
-    for (const sel of ['.sl-sec>*', '.sl-msec-bar', '.cf-list tr.cf-band>*', '.cf-mband']) {
-      const own = rules.filter((r) => r.sel === sel);
-      expect(own.some((r) => /background:var\(--group\)/.test(r.body)), sel).toBe(true);
-      expect(own.filter((r) => /border-radius|border-(left|right)|border:\s*\d/.test(r.body)), sel).toEqual([]);
+  it('the groups of a list are parted by a dark line, space and a large name: no band of colour, no card of their own (owner, 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย", "ไม่เอาเหมือน ai มาๆเลยครับ")', () => {
+    const rules = FILES.filter((f) => f.rel.endsWith('.css')).flatMap((f) => cssRules(noComments(f.src)).map((r) => ({ ...r, rel: f.rel })));
+    const of = (sel: string) => rules.filter((r) => r.sel.split(',').some((x) => x.trim() === sel)).map((r) => r.body).join(';');
+    // the line over each group, the same in every list: Cashflow's table and its lines on a phone, the Sales Tracker's (on the
+    // head, which stays in sight while its rows go by), a checklist's
+    const OVER = ['.cg-h>td', '.cg-g', '.sl-sec', '.sl-msec-bar', '.ev-part'];
+    for (const sel of OVER) expect(of(sel), sel).toMatch(/border-top:2px solid var\(--ink\)/);
+    // a group and its head are the sheet they stand on: white at most, no edge at a side, no round corner, no shadow
+    const GROUP = /(?:^|[\s>])(?:tr)?\.(?:sl-group|sl-mgroup|sl-sec|sl-msec|sl-msec-bar|ev-part|ev-grp|cg-g|cg-h)(?:\.[\w-]+)*(?:>\*|[\s>]t[dh])?$/;
+    const PLAIN = new Set(['#fff', 'var(--card)', 'none', 'transparent']);
+    const mine = rules.flatMap((r) => r.sel.split(',').filter((x) => GROUP.test(x.trim())).map((x) => ({ name: `${r.rel} ${x.trim()}`, body: r.body })));
+    const drift = (re: RegExp, ok = (_: string) => false) => mine.flatMap(({ name, body }) => [...body.matchAll(re)].filter((m) => !ok(m[1].trim())).map((m) => `${name} ${m[0]}`));
+    expect(drift(/(?<![\w-])background(?:-color)?:([^;}]+)/g, (v) => PLAIN.has(v))).toEqual([]);
+    expect(drift(/(?<![\w-])border(?:-left|-right)?:([^;}]+)/g, (v) => /^(?:0|none)$/.test(v))).toEqual([]);
+    expect(drift(/(?<![\w-])border-radius:([^;}]+)/g, (v) => v === '0')).toEqual([]);
+    expect(drift(/(?<![\w-])box-shadow:([^;}]+)/g, (v) => v === 'none')).toEqual([]);
+    // and so is a row: no card, no box of colour round a figure or a word in it
+    for (const sel of ['.cg-r>td', '.cg-m', '.sl-mc', '.sl-mc-m', '.sl-nx b', '.jm']) {
+      const own = of(sel);
+      expect(own, sel).not.toBe('');
+      expect([...own.matchAll(/(?<![\w-])(?:background(?:-color)?|border|border-radius|box-shadow):([^;}]+)/g)].filter((m) => !/^(?:0|none|#fff|transparent)$/.test(m[1].trim())).map((m) => `${sel} ${m[0]}`)).toEqual([]);
     }
-    expect(rules.find((r) => r.sel === '.sl-sec-name')!.body).toMatch(/color:var\(--brand-deep\)/);
+    // the name: one size over everything else in a list, in the darkest ink, not in a colour; its sum a size under it
+    expect(of(':root')).toMatch(/--fs-group:20px/);
+    for (const sel of ['.sl-sec-name', '.ev-grp']) { expect(of(sel), sel).toMatch(/font-size:var\(--fs-group\)/); expect(of(sel), sel).toMatch(/(?<![\w-])color:var\(--ink\)/); }
+    for (const sel of ['.sl-s-sum', '.sl-s-tot b']) expect(of(sel), sel).toMatch(/font-size:var\(--fs-section\)/);
+    // the bands that were, and their colour, are nowhere any more
+    expect(FILES.flatMap(({ rel, src }) => [...noComments(src).matchAll(/--group(?![\w-])|(?<![\w-])cf-m?band(?![\w-])/g)].map((m) => `${rel} ${m[0]}`))).toEqual([]);
+  });
+  it('the first words of all the cells of a Sales Tracker row stand on one line, whatever takes a second one (owner, 29 Dec 2569, of another table: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'index.css')!.src)), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body).join(';');
+    expect(of('.sl-table .sl-row>*')).toMatch(/vertical-align:baseline/);
+    // what follows a name turns over whole, under it, where the sheet is narrow: nothing cuts it or leaves it out
+    expect(of('.sl-table .sl-nm.one')).toMatch(/flex-wrap:wrap/);
+    const after = rules.filter((r) => /sl-nm-in/.test(r.sel)).map((r) => r.body).join(';');
+    expect(after).not.toBe('');
+    expect(after).not.toMatch(/text-overflow|overflow:hidden|visibility:hidden|container/);
+    // a head's name on the line of its first sum, where the second stands under it
+    expect(of('.sl-sec:has(.k2-ac:not(.none))')).toMatch(/align-items:baseline/);
+  });
+  it('an amount beside a name in a list keeps its width: on the narrowest phone the name turns over, never the figure ("43,68" over "0")', () => {
+    const rules = cssRules(noComments(FILES.find((f) => f.rel === 'cash-groups.css')!.src)), own = rules.filter((r) => r.sel === '.cg-m1>.cf-amt').map((r) => r.body).join(';');
+    expect(own).toMatch(/flex:none/);
+    expect(own).toMatch(/white-space:nowrap/);
   });
   it('the amounts of a job’s installments in ค้างรับรายลูกค้า stand on one level (owner, 29 Dec 2569, of the table it was: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา")', () => {
     const rules = cssRules(noComments(FILES.find((f) => f.rel === 'owed.css')!.src)), of = (sel: string) => rules.filter((r) => r.sel === sel).map((r) => r.body);

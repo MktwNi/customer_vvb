@@ -1,4 +1,5 @@
 import { useApp } from '../state';
+import { SubBits } from './Bits';
 import { Icon } from './icons';
 import { Status, type StatusKind } from './ui';
 import { csLabel } from './Sidebar';
@@ -121,7 +122,7 @@ export function CsBill({ recs, projects, today, openP }: { recs: ProjRec[]; proj
       <div className="cs-h">
         <div>
           <h1 id="page-title">{csLabel('bill', e)}</h1>
-          <p>งวดเงินของแต่ละโครงการ จากแผนชำระของงานใน Sales Tracker | หน่วยเป็นบาท</p>
+          <p><SubBits w={['งวดเงินของแต่ละโครงการ จากแผนชำระของงานใน Sales Tracker', 'หน่วยเป็นบาท']} /></p>
         </div>
       </div>
       <div className="csm-note" role="note">

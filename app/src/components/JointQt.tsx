@@ -37,7 +37,7 @@ import { Bits, SubBits } from './Bits';
 import { OwnerLink, OwnerNames, ownersBits } from './OwnerPick';
 import { Th } from './Th';
 import { ownersLine, ownersShort } from '../lib/owners';
-import { JobSvc } from './SvcChips';
+import { SvcWords, svcBit } from './SvcChips';
 import { svcText } from '../lib/jobs';
 import { jobServices } from '../lib/sales';
 
@@ -567,7 +567,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
             {/* the payer, then the quotation's services (its companies are sold under them: lib/sales jobServices) */}
             <span className="jq-l1">
               <button type="button" className="jq-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={`${h.client} เปิดรายละเอียด`}>{shortName(h.client)}</button>
-              <JobSvc svc={jobServices(S, h)} none={false} max={2} />
+              <SvcWords svc={jobServices(S, h)} />
             </span>
             <span className="jq-sub" title={jh.sub}><SubBits w={[jh.sub, part]} /></span>
           </span>
@@ -599,7 +599,7 @@ export function JointBand({ b, folded, onFold, ro, cash, attr, onOpen, onRevise,
 }
 
 /**
- * A joint quotation on a phone (screen 15): one card in its section: the quotation, the Forecast counted
+ * A joint quotation on a phone (screen 15): one entry of its section: the quotation, the Forecast counted
  * once (as the view counts it: `attr`, lib/joint bandPart), its status with the quotation's check under it, and
  * its companies (a tap opens that company's row, where its steps are recorded); "รายละเอียด" opens the joint
  * quotation. The members are not repeated as cards of their own.
@@ -614,11 +614,8 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
   return (
     <article className="jm" aria-label={jointLine(S, g)} data-jqt={h.id}>
       <div className="jm-h">
-        <span className="jm-l1">
-          <button type="button" className="jm-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={h.client}>{shortName(h.client)}</button>
-          <JobSvc svc={jobServices(S, h)} none={false} />
-        </span>
-        <span className="jm-s"><SubBits w={[jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)]} /></span>
+        <button type="button" className="jm-nm hv-tx co-name dense" onClick={() => onOpen(h.id)} title={h.client}>{shortName(h.client)}</button>
+        <span className="jm-s"><SubBits w={[svcBit(jobServices(S, h)), jh.sub, sent ? 'ส่ง ' + dmTh(sent) : 'ยังไม่ได้ส่ง', closedWord(g)]} /></span>
       </div>
       <div className="jm-money">
         {money && <div className="sl-mc-m"><span>Forecast</span><BandFig v={m.forecast} bp={bp} note={<small>นับครั้งเดียว</small>} /></div>}
@@ -627,11 +624,9 @@ export function JointCard({ b, attr, onOpen }: { b: Extract<JRow, { k: 'band' }>
       <div className="jm-list">
         {list.map((d) => {
           const i = g.members.findIndex((x) => x.deal.id === d.id), sh = shares[i];
-          const c = d.gid != null ? e.company(d.gid) : undefined;
           const nx = nextStepView(S, d, today);
           return (
             <button key={d.id} type="button" className="jm-r hv" onClick={() => onOpen(d.id)} aria-label={`${d.client} เปิดแถวติดตาม`}>
-              <CoAvatar name={c?.name || d.client} web={c?.web} set={c?.set} size={30} />
               <span className="jm-t"><b className="co-name dense" title={d.client}>{shortName(d.client)}</b><small><SubBits w={[ownersShort(d), nx.code ? 'ถัดไป ' + nx.code : nx.hint]} /></small></span>
               {money && sh && <span className="jm-a">{sh.out ? <><span>—</span><small>ถอนตัว</small></> : <><span>{sh.amt != null ? fmtMoney(sh.amt) : sh.pct + '%'}</span><small>ส่วนแบ่ง {sh.pct}%</small></>}</span>}
             </button>

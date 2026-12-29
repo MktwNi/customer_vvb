@@ -44,6 +44,8 @@ function listFor(can: (c: CapId) => boolean, n: number) {
     </AppProvider>,
   );
 }
+/** What is read of it: the bar between two items is drawn by Bits (components/Bits.tsx). */
+const said = (h: string) => h.replace(/<i aria-hidden="true">\|<\/i>/g, ' | ').replace(/<[^>]+>/g, '');
 const count = (html: string, re: RegExp) => (html.match(re) || []).length;
 
 describe('บริษัทที่ติดตาม for an account that may change follows (ลูกค้าและผู้ติดต่อ)', () => {
@@ -108,7 +110,7 @@ describe('บริษัทที่ติดตาม: the contact line under 
     };
     const rowA = rowOf(a.name), rowB = rowOf(b.name);
     // (the date and the count keep no-break spaces inside them: lib/follow.ts followContactWords)
-    expect(rowA).toContain('ติดต่อแล้ว | ล่าสุด 20 ต.ค. 2569 | 2 ครั้ง');
+    expect(said(rowA)).toContain('ติดต่อแล้ว | ล่าสุด 20 ต.ค. 2569 | 2 ครั้ง');
     expect(rowA).toContain('class="st ok"');
     expect(rowA).not.toContain('ยังไม่ได้ติดต่อ');
     expect(rowB).toContain('ยังไม่ได้ติดต่อ');

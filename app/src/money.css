@@ -32,7 +32,7 @@
 .mo-of span{display:flex;align-items:center;gap:7px;font-size:var(--fs-body);line-height:1.5;white-space:nowrap}
 .mo-of b{display:block;font-size:var(--fs-title);font-weight:500;line-height:1.35;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .mo-of small{font-size:var(--fs-sec);line-height:1.5;color:rgb(255 255 255/.9)}
-/* (a year with no job yet: the last one that has some) */
+/* (a year with no value yet: the last one that has some) */
 .mo-prev{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:auto;padding:14px 16px 15px 18px;border-radius:22px;background:rgb(255 255 255/.1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.13);font-size:var(--fs-body);line-height:1.5}
 .mo-prev p{margin:0}
 .mo-prev button{flex:none;height:44px;padding:0 24px;border:0;border-radius:var(--r-pill);background:#fff;color:var(--link);font:inherit;font-weight:500;cursor:pointer}

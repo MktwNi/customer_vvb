@@ -35,7 +35,7 @@ export function Money() {
   const sum = useMemo(() => {
     if (tab === 'cash') return null;
     const Y = moneyYear(e.sales, projects, be, today, seeExp);
-    return { Y, before: Y.total.jobs ? null : lastWon(e.sales, projects, be) };
+    return { Y, before: Y.total.value ? null : lastWon(e.sales, projects, be) };
   }, [ver, tab, be, today, seeExp, projects]); // eslint-disable-line react-hooks/exhaustive-deps
   /** From a kind of job on to where its money is worked on, as far as the account may go. */
   const way = (k: JobKind) =>

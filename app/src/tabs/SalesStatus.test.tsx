@@ -112,10 +112,10 @@ function boxes(h: string) {
     cells: [...b.matchAll(/<button([^>]*)>([\s\S]*?)<\/button>/g)].map(([, a, t]) => (a.includes('aria-pressed="true"') ? '*' : '') + words(t)),
   };
 }
-/** The groups of the table: each head in words, and the rows under it by their names. */
+/** The groups of the table, a card each: its head in words (as the eye reads it), and the rows under it by their names. */
 const groups = (h: string) =>
-  h.split('<tbody class="sl-group').slice(1).map((g) => {
-    const x = g.split('</tbody>')[0], head = /<tr class="sl-sec">([\s\S]*?)<\/tr>/.exec(x)![1];
+  h.split('<section class="sl-group').slice(1).map((g) => {
+    const x = g.split('</section>')[0], head = x.slice(x.indexOf('<div class="sl-sec">')).split('<table')[0].replace(/<span class="sr-only">[^<]*<\/span>/g, '');
     return { head: words(head), rows: [...x.matchAll(/<tr class="sl-row[^>]*data-id="([^"]*)"/g)].map((m) => m[1]).join(' '), more: words(/<tr class="cst-more-r">([\s\S]*?)<\/tr>/.exec(x)?.[1] || '') };
   });
 const rowOf = (h: string, id: string) => new RegExp(`<tr class="sl-row[^>]*data-id="${id}"[\\s\\S]*?</tr>`).exec(h)?.[0] || '';
@@ -164,8 +164,10 @@ describe('the boxes over the table', () => {
       const line = { pct: null, rel: null, how: '' as const, howT: '', note: '', got: null, full: false, fullAt: null, add: false, at: ADDED, by: 'ทดสอบ' };
       s.pays = { 'won/PAY1': { ...line, amt: 300, due: '2026-12-08', rcv: '2026-12-08' }, 'won/PAY2': { ...line, amt: 500, due: '2027-01-29', rcv: '' } };
     });
-    const table = page(won, { slLens: 'cash' }), head = (k: string) => words(new RegExp(`<th class="${k}"[^>]*>([\\s\\S]*?)</th>`).exec(table)![1]);
+    // (the names over the table, and those a reader is told in each group's own)
+    const table = page(won, { slLens: 'cash' }), head = (k: string, tag = 'td') => words(new RegExp(`<${tag} [^>]*class="${k}"[^>]*>([\\s\\S]*?)</${tag}>`).exec(table)![1]);
     expect([head('k-fc'), head('k-ac')]).toEqual(['รวมถ้ารับครบ งวดในปี 2569 และรับแล้ว', 'รับแล้ว ในปี 2569']);
+    expect([head('k-fc', 'th'), head('k-ac', 'th')]).toEqual(['รวมถ้ารับครบ และรับแล้ว', 'รับแล้ว']);
     expect(table.match(/title="รวม[^"]*"/g)).toEqual(['title="รวมถ้ารับครบปี 2569 ของหมวดนี้"', 'title="รวมที่รับแล้วในปี 2569 ของหมวดนี้"']);
     at.phone = true;
     expect([...page(won, { slLens: 'cash' }).matchAll(/<div class="sl-mc-m"><span>([^<]*)</g)].map((m) => m[1])).toEqual(['รวมถ้ารับครบปี 2569', 'รับแล้วในปี 2569']);

@@ -1,0 +1,86 @@
+/* ---- the lists of Cashflow told in groups (components/CashGroups.tsx: ตรวจรับเงิน and ตรวจเงินออก, a month or the year): one
+   plain register on the card of the figures, as a printed ledger. The columns are named once; over each group stands a
+   dark line, then its name, large, and its sum over the column of the amounts, a thin line, and a line of words a row; an
+   empty space comes before the next. No band of colour and no card a group (owner, 29 Dec 2569: "ไม่ชอบที่คั่นด้วยสีแบบนี้เลย",
+   "ไม่เอาเหมือน ai มาๆเลยครับ"): the space and the weight of the lines part them, and only a status has a colour. */
+.cg{--w-cb:34px;--w-what:66px;--w-amt:124px;--w-day:152px;--w-who:146px;--w-file:104px;--w-st:322px;font-size:var(--fs-body);line-height:22px;color:var(--ink)}
+.cg.out{--w-what:170px}
+table.cg{width:100%;margin-top:4px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.cg col.c-cb{width:var(--w-cb)}.cg col.c-what{width:var(--w-what)}.cg col.c-amt{width:var(--w-amt)}.cg col.c-day{width:var(--w-day)}
+.cg col.c-who{width:var(--w-who)}.cg col.c-file{width:var(--w-file)}.cg col.c-st{width:var(--w-st)}
+/* every cell's first line stands on one level (owner, 29 Dec 2569: "ไม่เท่ากัน ช่องค้างรับมันตกลงมา"); nothing in a line is cut */
+.cg :is(th,td){padding:12px 14px 12px 0;text-align:left;font-weight:400;vertical-align:baseline;overflow-wrap:anywhere}
+.cg :is(th,td):last-child{padding-right:0}
+.cg .r{padding-right:28px;text-align:right;font-variant-numeric:tabular-nums}
+.cg td.cf-amt{font-weight:500}
+.cg thead :is(th,td){padding-top:10px;padding-bottom:9px;font-size:var(--fs-sec);line-height:20px;color:var(--muted);white-space:nowrap}
+.cg-h>td{padding-top:13px;padding-bottom:11px;border-top:2px solid var(--ink);border-bottom:1px solid var(--field);color:var(--ink-2)}
+.cg-h .sl-sec-name{display:inline;margin-right:8px;white-space:normal}
+.cg-r>td{border-top:1px solid var(--line)}
+.cg-h+.cg-r>td{border-top:0}
+.cg-r:has(+.cg-x)>td{padding-bottom:6px}
+.cg-x>td{padding-top:0}
+.cg tbody:not(:last-child)>tr:last-child>td{padding-bottom:46px}
+.cg tbody:last-child>tr:last-child>td{border-bottom:1px solid var(--field)}
+
+/* the box to tick, level with the first line, its reach larger than itself */
+.cg :is(th,td):first-child:has(.ckb){vertical-align:top}
+.cg .ckb{position:relative;display:flex;width:18px;height:18px;margin-top:2px;border-radius:4px}
+.cg .ckb:not(.on){border-color:var(--mark-future)}
+.cg .ckb::after{content:'';position:absolute;inset:-9px}
+.cg thead .ckb{margin-top:1px}
+
+/* the words of a line: whose it is, darkest; what is said besides, grey */
+.cg-b{margin-right:9px;padding:0;border:0;background:none;font-family:inherit;line-height:inherit;text-align:left}
+button.cg-b{cursor:pointer}
+@media (hover:hover){button.cg-b:hover{color:var(--link)}}
+.cg-sv{display:inline-block;font-size:var(--fs-sec);line-height:20px;color:var(--ink-2)}
+.cg-u{display:block;font-size:var(--fs-sec);line-height:20px;color:var(--ink-2)}
+/* (a bill's note may be as long as anyone likes: three lines of it) */
+.cg-2>.cg-u{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cg-2{color:var(--ink-2)}
+.cg-w.ok{color:var(--ok)}.cg-w.warn{color:var(--warn)}.cg-w.bad{color:var(--bad)}.cg-w.mute{color:var(--muted)}
+/* how it stands, and beside it what can be done */
+.cg-st{display:flex;align-items:baseline}
+.cg-st>.cg-w{flex:0 0 142px;padding-right:10px}
+.cg-a{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;min-width:0}
+.cg .btn.xs{height:28px;margin:-3px 0;padding:0 12px;border-radius:6px}
+/* the note of a line, under it from the name on */
+.cg-note{margin:0;color:var(--ink)}
+.cg-note>.cg-w{margin-right:4px;color:var(--ink-2)}
+.cg-note>.bits{display:inline-flex;vertical-align:top}
+.cg-note q{quotes:none}
+
+@media (max-width:1379px){
+  .cg{--w-st:172px}
+  table.cg .cg-st{flex-direction:column;gap:7px}
+  table.cg .cg-st>.cg-w{flex:none;padding-right:0}
+}
+@media (max-width:1219px){
+  .cg{--w-what:54px;--w-amt:112px;--w-day:136px;--w-who:122px;--w-file:88px;--w-st:164px}
+  .cg.out{--w-what:134px}
+  .cg .r{padding-right:22px}
+}
+
+/* no room for the columns (a phone, a tablet: tabs/SalesCash.tsx listPhone): the same lines, their words one under another;
+   what is pressed is as tall as a finger needs */
+.cg-ph{margin-top:22px}
+.cg-all{display:flex;align-items:center;gap:12px;min-height:44px;font-size:var(--fs-sec);color:var(--ink-2)}
+.cg-g{border-top:2px solid var(--ink)}
+.cg-g+.cg-g{margin-top:28px}
+.cg-g>.cg-h{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:1px 12px;padding:11px 0;border-bottom:1px solid var(--field)}
+.cg-g .sl-sec-name{margin:0}
+.cg-hw{grid-column:1/-1;font-size:var(--fs-sec);color:var(--ink-2)}
+.cg-m{padding:12px 0 13px;border-top:1px solid var(--line)}
+.cg-h+.cg-m{border-top:0}
+.cg-m1{display:flex;align-items:baseline;justify-content:space-between;gap:12px;overflow-wrap:anywhere}
+.cg-m1>.cf-amt{flex:none;white-space:nowrap}
+.cg-m2{font-size:var(--fs-sec);color:var(--ink-2);overflow-wrap:anywhere}
+.cg-ph .cg-note{margin-top:4px}
+.cg-m3{display:flex;align-items:center;gap:12px;margin-top:5px}
+.cg-ph .ckb{width:22px;height:22px;margin:0;border-radius:5px}
+.cg-ph .cg-st{flex-wrap:wrap;align-items:center;gap:6px 14px}
+.cg-ph .cg-st>.cg-w{flex:none;padding:0}
+.cg-ph .cg-a{align-items:center;gap:6px 16px}
+.cg-ph .btn.xs{height:36px;margin:0;padding:0 14px}
+.cg-ph .cg-a .lnk{padding:7px 0}

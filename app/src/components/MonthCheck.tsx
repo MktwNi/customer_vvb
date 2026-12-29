@@ -2,22 +2,20 @@ import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { useApp, type UIState } from '../state';
 import { daysBetween, dmTh, downloadBlob, fmtN, localDay } from '../lib/format';
 import { dealMoney, fmtMoney, jobServices, type CashLine, type Deal, type SalesState } from '../lib/sales';
-import { JobSvc } from './SvcChips';
 import { MONTHS_TH, dayTh, instSub, instText, payerName } from '../lib/cashUi';
 import { shortName } from '../lib/salesUi';
 import {
-  CHK_F, PREVIEW_HEAD, basisWord, canConfirm, canReclose, canReturn, canTick, canUndo, carriedLate, chipOf, chkCounts, chkFileName, chkMatch, chkSheets, docWord, driftWords, instOf, isSelf, logsByDeal, mineToFix, noteOf,
+  CHK_F, PREVIEW_HEAD, basisWord, canReclose, canTick, carriedLate, chkCounts, chkFileName, chkMatch, chkSheets, docWord, driftWords, instOf, logsByDeal, mineToFix, noteOf,
   sheetPreview, sumRows, waitingElsewhere, yearCheck, ymOf, ymTh, type ChkF, type ChkRow, type MonthRow,
 } from '../lib/payCheck';
 import { xlsxBlob } from '../lib/xlsx';
-import { CoAvatar } from './CoAvatar';
+import { CashGroups, TICK_ALL, cashNote, checkActs, checkState, type CashGroup, type CashRow } from './CashGroups';
 import { DialogActions, Modal } from './Dialog';
 import { openDocFile } from './DocAttach';
 import { ReadChip } from './FilterBar';
 import { Icon } from './icons';
 import { Check } from './Pop';
 import { Select } from './Select';
-import { Status } from './ui';
 import { useSalesActs } from './SalesToast';
 import { ProgressLine } from './ProgressLine';
 // money out in the same file (job expenses, for those who see them; components/ExpCash.tsx)
@@ -29,6 +27,7 @@ import { jointNo } from '../lib/joint';
 import { ownersLine, ownersShort } from '../lib/owners';
 import { SubBits } from './Bits';
 import { Th } from './Th';
+import { svcText } from '../lib/jobs';
 
 /**
  * The month check for accounting under the Cashflow chart ("ตรวจรับเงิน", cash impl-note "Follow-up: month
@@ -99,32 +98,18 @@ export function TickBox({ on, mixed, label, disabled, checkbox, onClick }: { on:
   );
 }
 
-/** Money still owed: เลยกำหนด / ถึงกำหนด as a tinted chip (it needs action now), else รอรับ and how long. */
-export function LineStatus({ l, today, inline }: { l: CashLine; today: string; inline?: boolean }) {
-  if (l.kind === 'got') return <Status kind="ok">รับแล้ว</Status>;
-  if (l.status === 'late') return <span className="st urgent em">เลยกำหนด {fmtN(l.lateDays)} วัน</span>;
-  if (l.status === 'due') return <span className="st wait em">{l.date === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.date)} วัน`}</span>;
-  const left = l.date ? `อีก ${fmtN(daysBetween(today, l.date))} วัน` : '';
-  if (inline) return <Status kind="neutral">รอรับ{left ? ' | ' + left : ''}</Status>;
-  return <span className="cf-cell"><Status kind="neutral">รอรับ</Status>{left && <small>{left}</small>}</span>;
+/** How money still owed stands: late in red, due within days in amber, else how long is left. */
+function owedState(l: CashLine, today: string): CashRow['state'] {
+  if (l.status === 'late') return { w: `เลยกำหนด ${fmtN(l.lateDays)} วัน`, k: 'bad' };
+  if (l.status === 'due') return { w: l.date === today ? 'ถึงกำหนดวันนี้' : `ถึงกำหนด ${daysBetween(today, l.date)} วัน`, k: 'warn' };
+  return { w: `อีก ${fmtN(daysBetween(today, l.date))} วัน`, tip: 'รอรับ' };
 }
-
-/** What undated money still needs: a plan or a due date (to whoever may edit), else said in words. */
-function UndatedAct({ l }: { l: CashLine }) {
-  const { engine: e, set } = useApp();
-  if (l.kind === 'got') return <span className="cf-cell"><Status kind="ok">รับแล้ว</Status><small>ไม่มีวันที่รับ</small></span>;
-  const plan = l.src === 'plan';
-  if (!e.canDeal('edit.pay', l.deal)) return <span className="cf-mute">{plan ? 'ยังไม่กำหนดวันครบกำหนด' : 'ยังไม่มีแผนชำระ'}</span>;
-  return <button type="button" className="lnk" onClick={() => set({ deal: l.deal.id, dpPlan: 'edit' })}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>;
-}
-/** Under an undated amount: what it comes from ("Forecast 250,000 | รับแล้ว 125,000"). */
-function undatedWhy(S: SalesState, l: CashLine) {
-  if (l.src === 'rest') {
-    const m = dealMoney(S, l.deal);
-    return `Forecast ${m0(m.forecast || 0)}${m.actual ? ' | รับแล้ว ' + m0(m.actual) : ''}`;
-  }
-  if (l.src === 'typed') return 'Actual พิมพ์เอง ไม่มีขั้น PAY ที่ลงวันที่';
-  return 'งวดนี้ยังไม่มีวันครบกำหนด';
+/** How an undated amount comes about, where its installment does not say: part of the job's money is in already ("Forecast
+ *  250,000", "รับแล้ว 125,000"), or an Actual was typed. */
+function undatedWhy(S: SalesState, l: CashLine): string[] {
+  if (l.src === 'typed') return ['Actual พิมพ์เอง ไม่มีขั้น PAY ที่ลงวันที่'];
+  const m = l.src === 'rest' ? dealMoney(S, l.deal) : null;
+  return m?.actual ? [`Forecast ${m0(m.forecast || 0)}`, `รับแล้ว ${m0(m.actual)}`] : [];
 }
 
 /** A joint quotation's line under its payer, in parts: ["ใบเสนอราคาร่วม QT-…", "4 บริษัท"] ([] for any other line). */
@@ -136,32 +121,11 @@ const jointSub = (S: SalesState, l: CashLine | null | undefined) => {
 const subOf = (S: SalesState, d: Deal | null, l?: CashLine | null) => (d ? [...(l?.joint ? jointSub(S, l) : [dealMoney(S, d).fcDoc?.docNo || '']), d.section].filter(Boolean) : ['งานนี้ถูกลบแล้ว']);
 /** The name's tooltip: the client's whole name, a joint quotation's line with its quotation and its part. */
 export const tipOf = (S: SalesState, d: Deal, l?: CashLine | null) => [d.client, ...(l?.joint ? jointSub(S, l) : [])].join(' | ');
-/**
- * The grey line under a name (`w` its parts; `children` before it, the cross-year chip). A joint quotation's line
- * wraps between its parts, each moved down whole ("11 บริษัท", "ส่วนของ 2 บริษัท"; only one wider than the column
- * wraps at its space, never inside "QT2026060019"): its number, its count and its part are read whole at 1366
- * (review: cut on one line, the part a filter counts could not be read at all). Any other line stays one line,
- * cut short. Also the money-out list's (ExpCash), whose column is narrower.
- */
-export function SubLine({ w, wrap, children }: { w: string[]; wrap: boolean; children?: ReactNode }) {
-  if (!wrap) return <span className="cf-nm-s">{children}{w.join(' | ')}</span>;
-  return (
-    <span className="cf-nm-s wrap">
-      {children}
-      {w.map((x, i) => (
-        <Fragment key={i}>
-          {i ? ' ' : ''}
-          <span className="cf-nw">{x + (i < w.length - 1 ? ' |' : '')}</span>
-        </Fragment>
-      ))}
-    </span>
-  );
-}
 const nameOf = (r: ChkRow) => (r.line ? payerName(r.line, shortName) : r.deal ? shortName(r.deal.client) : 'งานที่ถูกลบ');
 
 // ------------------------------------------------------------------ the card
 
-export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, year, scope, show, today, phone, tags, side, outXl }: {
+export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, year, scope, show, today, phone, ticks, tags, side, outXl }: {
   S: SalesState;
   /** the year's lines through the page's filter */
   rows: ChkRow[];
@@ -173,6 +137,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
   filter: string;
   /** the year's money without a date: still owed, and what came in on a day nobody wrote down */
   undated: CashLine[]; noDay: CashLine[]; year: string; scope: number | 'y'; show: Show; today: string; phone: boolean;
+  /** boxes to tick, for whoever checks (a phone has none: there each line is checked by its own button) */ ticks: boolean;
   /** deal id → its cross-year tag ('' none) */ tags?: Map<string, string>;
   /** the switch เงินเข้า / เงินออก (those who see job expenses), under the title */ side?: ReactNode;
   /** the money out of the same scope for the Excel file's out sheets */ outXl?: OutXl;
@@ -330,35 +295,29 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
   const elseWords = uncut(`รอตรวจในเดือนอื่น ${fmtN(elsewhere.n)} รายการ | ${elsewhere.words}`);
   // with a filter: what of the month outside it still stops the close
   const outside = fw && ym && !close ? whole.n - whole.ok + whole.orphans - (sum.n - sum.ok + sum.orphans) : 0;
-  const none = inScope.some((r) => r.kind === 'got' && r.state === 'none');
   const roNote = !checker ? 'ฝ่ายบัญชีเป็นผู้ตรวจ | คุณดูสถานะได้อย่างเดียว' : block === 'name' ? 'ใส่ชื่อของคุณที่แท็บอัปเดตข้อมูลก่อน จึงจะตรวจได้' : '';
+  // (how many wait or were sent back: the filter under it counts them)
+  const beside = (
+    <>
+      {elsewhere.n > 0 && (
+        <span>
+          {elsewhere.years.some((x) => x.be === year) ? <button type="button" className="lnk" onClick={() => open('y', 'wait')}>{elseWords}</button> : elseWords}
+          {yearLinks(elsewhere.years, 'wait')}
+        </span>
+      )}
+      {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ | ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
+      {roNote && <span className="mc-ro">{roNote}</span>}
+    </>
+  );
   const prog = (
     <div className="mc-prog">
       {sum.n ? (
-        <>
-          <span className="mc-prog-t">บัญชีตรวจแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b><i className="mc-bar"> | </i><span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
-          <ProgressLine p={pct / 100} label={`บัญชีตรวจแล้ว ${pct}% ของเงินที่เข้า`} />
-        </>
+        <span className="mc-prog-t">บัญชีตรวจแล้ว <b>{fmtN(sum.ok)} จาก {fmtN(sum.n)} รายการ</b><i className="mc-bar"> | </i><span className="mc-nw">{m0(sum.okAmt)} จาก {m0(sum.amt)} บาท</span></span>
       ) : (
         <span className="mc-prog-t">{sum.gotN ? 'เงินเข้าในช่วงนี้อยู่ก่อนเดือนที่เริ่มตรวจ ไม่ต้องตรวจ' : `ยังไม่มีเงินเข้าให้ตรวจ${ym ? 'ในเดือนนี้' : 'ในปีนี้'}`}</span>
       )}
-      <span className="mc-prog-r">
-        {sum.wait + sum.changed > 0 && <span>รอตรวจ {fmtN(sum.wait + sum.changed)} รายการ</span>}
-        {sum.back > 0 && <span>ส่งกลับแก้ไข {fmtN(sum.back)} รายการ</span>}
-        {sum.orphans > 0 && <span>ยกเลิกหลังตรวจ {fmtN(sum.orphans)} รายการ</span>}
-        {elsewhere.n > 0 && (
-          <span>
-            {elsewhere.years.some((x) => x.be === year) ? <button type="button" className="lnk" onClick={() => open('y', 'wait')}>{elseWords}</button> : elseWords}
-            {yearLinks(elsewhere.years, 'wait')}
-          </span>
-        )}
-        {outside > 0 && <span>นอกตัวกรองยังไม่ได้ตรวจ {fmtN(outside)} รายการ | ปิดเดือนได้เมื่อตรวจครบทั้งเดือน</span>}
-        {roNote && <span className="mc-ro">{roNote}</span>}
-      </span>
-      <span className="mc-prog-n">
-        บัญชีตรวจเฉพาะเงินที่รับแล้ว เทียบกับบัญชีธนาคารและหลักฐาน | ยอดรอรับและเลยกำหนดจะเข้ามาให้ตรวจเมื่อมีคนบันทึกรับเงิน
-        {none && ` | เงินที่รับก่อน ${ymTh(e.payChkCfg().since.slice(0, 7))} ไม่ต้องตรวจ`}
-      </span>
+      {(elsewhere.n > 0 || outside > 0 || roNote) && <span className="mc-prog-r">{beside}</span>}
+      {sum.n > 0 && <ProgressLine p={pct / 100} label={`บัญชีตรวจแล้ว ${pct}% ของเงินที่เข้า`} />}
     </div>
   );
 
@@ -377,14 +336,12 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
       />
     </div>
   ) : (
-    <div className="mc-tools">
-      <div className="seg sl-seg" role="group" aria-label="แสดงรายการ">
-        {CHK_F.map((x) => (
-          <button key={x.id} type="button" aria-pressed={f === x.id} onClick={() => set({ slChkF: x.id })}>
-            {x.label}<span className={'n' + (x.id === 'late' && counts.late ? ' od' : '')}>{fmtN(counts[x.id])}</span>
-          </button>
-        ))}
-      </div>
+    <div className="utabs mc-f" role="group" aria-label="แสดงรายการ">
+      {CHK_F.map((x) => (
+        <button key={x.id} type="button" aria-pressed={f === x.id} onClick={() => set({ slChkF: x.id })}>
+          {x.label} <span className="n">{fmtN(counts[x.id])}</span>
+        </button>
+      ))}
     </div>
   );
 
@@ -398,7 +355,7 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
   );
 
   // the groups: a month's received / late / to come (and lines cancelled after their check); the year's months
-  const groups: { key: string; name: string; rows: ChkRow[]; right: ReactNode }[] = [];
+  const groups: { key: string; name: string; rows: ChkRow[]; right: string }[] = [];
   if (ym) {
     const got = list.filter((r) => r.kind === 'got');
     const c = sumRows(got);
@@ -420,8 +377,51 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
   // a band's money; the band of lines cancelled after their check shows what was checked (not counted)
   const sumOf = (g: { key: string; rows: ChkRow[] }) => g.rows.filter((r) => (g.key === 'orphan') === (r.kind === 'orphan')).reduce((a, r) => a + r.amt, 0);
 
-  const ctl = { me, checker: checker && !block, logs, tag: (id: string) => tags?.get(id) || '', tickOn: (r: ChkRow) => sel.has(r.key), toggle, check, undo, ret: setRet, ack: (r: ChkRow) => (e.ackPayOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) };
-  const empty = !shownGroups.length && !noDate.length;
+  const may = checker && !block, since = ymTh(e.payChkCfg().since.slice(0, 7));
+  const openJob = (d: Deal) => () => set({ deal: d.id });
+  const nameTip = (d: Deal, l?: CashLine | null) => [tipOf(S, d, l), d.section && 'หมวด ' + d.section, 'เปิดรายละเอียด'].filter(Boolean).join(' | ');
+  // a line as the register shows it: what is out of the ordinary goes under the name, the rest is in the tips
+  const row = (r: ChkRow): CashRow => {
+    const d = r.deal, l = r.line, inst = instOf(r, S), got = r.kind === 'got', owed = r.kind === 'late' || r.kind === 'owed';
+    const by = r.by.join(', ') || 'ไม่ระบุ', when = owed ? 'ครบกำหนด ' : 'รับ ';
+    // a line sent back, read by whoever recorded it or looks after the job: open it to fix it
+    const fix = got && r.state === 'back' && !may && d && mineToFix(r, me) ? openJob(d) : undefined;
+    return {
+      key: r.key,
+      tick: may && ticks && canTick(r, me) && <TickBox on={sel.has(r.key)} label={`เลือก ${nameOf(r)} ${m0(r.amt)} บาท`} onClick={() => toggle(r.key)} />,
+      name: { w: nameOf(r), tip: d ? nameTip(d, l) : '' }, open: d ? openJob(d) : undefined,
+      svc: d ? svcText(jobServices(S, d)) : '', no: d && !l?.joint ? dealMoney(S, d).fcDoc?.docNo : '',
+      under: [tags?.get(r.dealId) || '', ...jointSub(S, l)].filter(Boolean),
+      what: { w: inst.text, tip: inst.sub },
+      amt: r.amt, amtTip: r.kind === 'orphan' ? 'ยอดตอนที่ตรวจ' : basisWord(r),
+      day: { w: when + dmTh(r.date), tip: when + dayTh(r.date) },
+      who: got ? { w: by, is: 'บันทึกโดย', tip: 'บันทึกโดย ' + by } : owed && d ? { w: ownersShort(d) || 'ไม่ระบุ', is: 'ผู้ดูแล', tip: ownersLine(d) } : undefined,
+      file: got && <Evidence r={r} />,
+      state: owed ? owedState(l!, today) : checkState(r, since),
+      acts: may && checkActs(r, me, { check: () => check([r]), back: () => setRet(r), undo: () => undo(r), ack: () => (e.ackPayOrphan(r), acts.say('รับทราบแล้ว นำรายการออกแล้ว', { ms: 3000 })) }),
+      note: cashNote(r, noteOf(S, r, logs), fix),
+    };
+  };
+  // money without a day: what it still needs, a plan or a due date (to whoever may edit)
+  const dayless = (l: CashLine): CashRow => {
+    const d = l.deal, plan = l.src === 'plan', edit = e.canDeal('edit.pay', d), got = l.kind === 'got';
+    return {
+      key: l.id,
+      name: { w: payerName(l, shortName), tip: nameTip(d, l) }, open: openJob(d),
+      svc: svcText(jobServices(S, d)), no: l.joint ? '' : dealMoney(S, d).fcDoc?.docNo,
+      under: [...jointSub(S, l), ...undatedWhy(S, l)],
+      what: { w: instText(l), tip: instSub(l) },
+      amt: l.amt,
+      day: { w: got ? 'ไม่ทราบวันที่รับ' : 'ยังไม่กำหนด' },
+      who: { w: ownersShort(d) || 'ไม่ระบุ', is: 'ผู้ดูแล', tip: ownersLine(d) },
+      state: got ? { w: 'รับแล้ว', k: 'ok' } : edit ? { w: '' } : { w: plan ? 'ยังไม่กำหนดวันครบกำหนด' : 'ยังไม่มีแผนชำระ', k: 'mute' },
+      acts: !got && edit && <button type="button" className="lnk" onClick={() => set({ deal: d.id, dpPlan: 'edit' })}>{plan ? 'กำหนดวันครบกำหนด' : 'ตั้งแผนชำระ'}</button>,
+    };
+  };
+  const shownList: CashGroup[] = shownGroups.map((g) => ({ key: g.key, name: g.name, count: `${fmtN(g.rows.length)} รายการ`, sum: sumOf(g), right: g.right, rows: g.rows.map(row) }));
+  noDate.forEach((g) => shownList.push({ key: g.key, name: g.name, count: g.jobs, sum: g.sum, right: 'ไม่อยู่ในยอดปี', rows: g.lines.map(dayless) }));
+  // (a phone has the box that ticks every line only where its lines have theirs)
+  const tickAll = may && (!phone || (ticks && tickable.length > 0)) && <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label={TICK_ALL} onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />;
 
   return (
     <section className={'cf-card mc-card' + (phone ? ' mc-ph' : '')} id="mc-card" aria-labelledby="mc-t">
@@ -444,36 +444,8 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
         </div>
       )}
       {bulk}
-      {phone ? (
-        <PhoneList S={S} groups={shownGroups} sumOf={sumOf} noDate={noDate} today={today} ctl={ctl} />
-      ) : (
-        !empty && (
-          <table className={'cf-list mc-list' + (ctl.checker ? '' : ' ro')} aria-label={title}>
-            <colgroup><col className="c-cb" /><col /><col className="c-inst" /><col className="c-amt" /><col className="c-date" /><col className="c-ev" /><col className="c-st" /></colgroup>
-            <thead>
-              <tr>
-                <th className="mc-cbc">{ctl.checker && <TickBox on={allOn} mixed={picked.length > 0 && !allOn} disabled={!tickable.length} label="เลือกทุกรายการที่รอตรวจ" onClick={() => setSel(allOn ? new Set() : new Set(tickable.map((r) => r.key)))} />}</th>
-                <th>ลูกค้า / งาน</th><th>งวด</th><th className="r">ยอด (บาท)</th><th className="mc-dt">วันที่</th><th>หลักฐาน</th><th>สถานะ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {shownGroups.map((g) => (
-                <Fragment key={g.key}>
-                  <Band name={g.name} count={`${fmtN(g.rows.length)} รายการ`} sum={sumOf(g)} right={g.right} />
-                  {g.rows.map((r) => <Row key={r.key} S={S} r={r} today={today} ctl={ctl} />)}
-                </Fragment>
-              ))}
-              {noDate.map((g) => (
-                <Fragment key={g.key}>
-                  <Band name={g.name} count={g.jobs} sum={g.sum} right="ไม่อยู่ในยอดปี" />
-                  {g.lines.map((l) => <UndatedRow key={l.id} S={S} l={l} />)}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        )
-      )}
-      {empty && <div className="cf-empty">{base.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีเงินเข้าและไม่มีงวดที่ครบกำหนด` : `ยังไม่มีงวดเงินในปี ${year} | งานที่ได้งานแล้วและมีแผนชำระจะแสดงที่นี่`}</div>}
+      <CashGroups names={{ what: 'งวด', who: 'ผู้บันทึก / ผู้ดูแล', file: 'หลักฐาน' }} groups={shownList} phone={phone} all={tickAll} by="mc-t" />
+      {!shownList.length && <div className="cf-empty">{base.length ? 'ไม่มีรายการตามที่เลือก' : ym ? `${ymTh(ym)} ไม่มีเงินเข้าและไม่มีงวดที่ครบกำหนด` : `ยังไม่มีงวดเงินในปี ${year} | งานที่ได้งานแล้วและมีแผนชำระจะแสดงที่นี่`}</div>}
       {phone && <div className="mc-ph-row">{closeBtn}{xlBtn}</div>}
       {ret && <ReturnDialog S={S} r={ret} onClose={() => setRet(null)} />}
       {xl && <ExcelDialog S={S} rows={inScope} months={ym ? [monthRow!] : yearMonths} ym={ym || null} ce={ce} year={year} filter={fw} out={outXl?.(ym || null)} onClose={() => setXl(false)} />}
@@ -482,220 +454,13 @@ export function MonthCheck({ S, rows, wide, team, filter: fw, undated, noDay, ye
 }
 const MONTH_IDX = Array.from({ length: 12 }, (_, i) => i);
 
-interface Ctl {
-  me: string;
-  /** a deal's cross-year tag */
-  tag: (dealId: string) => string;
-  /** may check (holds the capability and has a name) */
-  checker: boolean;
-  logs: ReturnType<typeof logsByDeal>;
-  tickOn: (r: ChkRow) => boolean;
-  toggle: (k: string) => void;
-  check: (rs: ChkRow[]) => void;
-  undo: (r: ChkRow) => void;
-  ret: (r: ChkRow) => void;
-  ack: (r: ChkRow) => void;
-}
-
-/** A group's head, on the list's own columns: its name over the names, its sum over the amounts, the words from the
- *  date on (both sides' lists have the amount fourth). */
-export function Band({ name, count, sum, right }: { name: string; count: string; sum: number; right: ReactNode }) {
-  return (
-    <tr className="cf-band">
-      <td />
-      <th colSpan={2} scope="rowgroup"><span className="cf-bnw"><span className="sl-sec-name cf-bn">{name}</span><span className="cf-bc">{count}</span></span></th>
-      <td className="r"><span className="cf-bsum">{m0(sum)}</span></td>
-      <td colSpan={3} className="mc-dt">{right && <span className="cf-bs">{right}</span>}</td>
-    </tr>
-  );
-}
-
-/** The status of a line: its check (received), its money status (owed), or "ยกเลิกหลังตรวจ"; the controls. */
-function StatusCell({ r, today, ctl }: { r: ChkRow; today: string; ctl: Ctl }) {
-  if (r.kind === 'late' || r.kind === 'owed') return <LineStatus l={r.line!} today={today} />;
-  const c = chipOf(r);
-  if (!c) return <span className="cf-mute">ก่อนเริ่มตรวจ</span>;
-  const self = isSelf(r, ctl.me);
-  const acts: ReactNode[] = [];
-  if (ctl.checker) {
-    if (r.kind === 'orphan') acts.push(<button key="a" type="button" className="btn xs" onClick={() => ctl.ack(r)}>รับทราบ</button>);
-    else {
-      if (canConfirm(r, ctl.me)) acts.push(<button key="c" type="button" className="btn xs" onClick={() => ctl.check([r])}>ตรวจแล้ว</button>);
-      if (canReturn(r, ctl.me)) acts.push(<button key="r" type="button" className="lnk" onClick={() => ctl.ret(r)}>ส่งกลับแก้ไข</button>);
-      if (r.state === 'ok' && canUndo(r.rec, ctl.me, Date.now())) acts.push(<button key="u" type="button" className="lnk" onClick={() => ctl.undo(r)}>เลิกทำ</button>);
-    }
-  }
-  return (
-    <span className="mc-st">
-      <span className="mc-chk"><span className={c.cls}>{c.word}</span>{c.meta && <span className="mc-meta">{c.meta}</span>}</span>
-      {acts.length > 0 && <span className="mc-acts">{acts}</span>}
-      {ctl.checker && self && r.kind === 'got' && r.state !== 'ok' && r.state !== 'none' && <span className="mc-meta">คุณบันทึกเอง ให้คนอื่นตรวจ</span>}
-    </span>
-  );
-}
-
-/** The evidence: the document (opens its file), or "ไม่มีไฟล์"; money still owed has none. */
-function Evidence({ r, short }: { r: ChkRow; short?: boolean }) {
+/** The evidence of money received: its document (opens the file), or that there is none. */
+function Evidence({ r }: { r: ChkRow }) {
   const { engine: e } = useApp();
-  if (r.kind !== 'got') return <span className="cf-mute">—</span>;
-  if (!r.docs.length) return <span className="mc-ev"><span className="cf-mute">ไม่มีไฟล์</span></span>;
-  const doc = r.docs[0];
-  const word = docWord(doc) + (r.docs.length > 1 ? ` และอีก ${r.docs.length - 1}` : '');
-  return (
-    <span className="mc-ev">
-      {e.can('docs.open') ? <button type="button" className="lnk" title="เปิดไฟล์" onClick={() => void openDocFile(e, doc).catch(() => {})}>{word}</button> : <span>{word}</span>}
-      {!short && doc.docDate && <small>ลงวันที่ {dmTh(doc.docDate)}</small>}
-    </span>
-  );
-}
-
-function Row({ S, r, today, ctl }: { S: SalesState; r: ChkRow; today: string; ctl: Ctl }) {
-  const { set } = useApp();
-  const note = noteOf(S, r, ctl.logs);
-  const tick = ctl.checker && canTick(r, ctl.me);
-  const on = tick && ctl.tickOn(r);
-  const inst = instOf(r, S);
-  const openDeal = () => r.deal && set({ deal: r.deal.id });
-  const got = r.kind === 'got' || r.kind === 'orphan';
-  return (
-    <>
-      <tr className={'cf-row' + (on ? ' mc-sel' : '') + (r.kind === 'orphan' ? ' mc-orph' : '')}>
-        <td className="mc-cbc">{tick && <TickBox on={on} label={`เลือก ${nameOf(r)} ${m0(r.amt)} บาท`} onClick={() => ctl.toggle(r.key)} />}</td>
-        <td><NameCell S={S} r={r} onOpen={openDeal} tag={ctl.tag(r.dealId)} /></td>
-        <td><span className="cf-cell"><span>{inst.text}</span><small>{inst.sub}</small></span></td>
-        <td className="r"><span className="cf-cell mc-amt"><span className="cf-amt">{m0(r.amt)}</span><small>{r.kind === 'orphan' ? 'ตอนตรวจ' : basisWord(r)}</small></span></td>
-        <td className="mc-dt">
-          {got ? (
-            <span className="cf-cell"><span>รับ {dayTh(r.date)}</span><small>{r.kind === 'orphan' ? 'ยกเลิกการรับแล้ว' : 'บันทึกโดย ' + (r.by.join(', ') || 'ไม่ระบุ')}</small></span>
-          ) : (
-            <span className="cf-cell"><span>ครบกำหนด {dmTh(r.date)}</span><small><Th>ผู้รับผิดชอบ</Th> <span className="own-k"><Th>{(r.deal && ownersShort(r.deal)) || 'ไม่ระบุ'}</Th></span></small></span>
-          )}
-        </td>
-        <td><Evidence r={r} /></td>
-        <td><StatusCell r={r} today={today} ctl={ctl} /></td>
-      </tr>
-      {note && (
-        <tr className={'mc-note' + (on ? ' mc-sel' : '')}>
-          <td />
-          <td colSpan={6}><NoteBox note={note} r={r} ctl={ctl} /></td>
-        </tr>
-      )}
-    </>
-  );
-}
-
-function NameCell({ S, r, onOpen, tag }: { S: SalesState; r: ChkRow; onOpen: () => void; tag: string }) {
-  const { engine: e } = useApp();
-  const c = r.deal && r.deal.gid != null ? e.company(r.deal.gid) : undefined;
-  return (
-    <span className="cf-nmw">
-      <CoAvatar name={c?.name || r.deal?.client || 'งาน'} web={c?.web} set={c?.set} size={32} />
-      <span className="cf-nm">
-        <span className="cf-nm-l">
-          {r.deal ? (
-            <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={onOpen} title={`${tipOf(S, r.deal, r.line)} | เปิดรายละเอียด`}>{nameOf(r)}</button>
-          ) : (
-            <span className="cf-nm-b co-name dense">{nameOf(r)}</span>
-          )}
-          {/* the job's services: two jobs of one company are told apart */}
-          {r.deal && <JobSvc svc={jobServices(S, r.deal)} none={false} />}
-        </span>
-        {/* the cross-year chip on the second line: the name keeps the first line whole at 1366 (a joint
-            quotation's line: its payer, "ใบเสนอราคาร่วม QT-… | 4 บริษัท" here) */}
-        <SubLine w={subOf(S, r.deal, r.line)} wrap={!!r.line?.joint}>{tag && <span className="chip cf-tag" title={tag}>{tag}</span>}</SubLine>
-      </span>
-    </span>
-  );
-}
-
-function NoteBox({ note, r, ctl }: { note: { head: string; body: string; to: string }; r: ChkRow; ctl: Ctl }) {
-  const { set } = useApp();
-  // a returned line, read by whoever recorded it (or is responsible for the deal): open it to fix
-  const fix = r.state === 'back' && r.kind === 'got' && !ctl.checker && r.deal && mineToFix(r, ctl.me);
-  return (
-    <div className="mc-nbox">
-      <span className="mc-nh">{note.head}</span>
-      {note.body && <p>{note.body}</p>}
-      {fix && <button type="button" className="lnk" onClick={() => set({ deal: r.deal!.id })}>เปิดงานเพื่อแก้ไข</button>}
-    </div>
-  );
-}
-
-function UndatedRow({ S, l }: { S: SalesState; l: CashLine }) {
-  const { engine: e, set } = useApp();
-  const c = l.deal.gid != null ? e.company(l.deal.gid) : undefined;
-  return (
-    <tr className="cf-row">
-      <td className="mc-cbc" />
-      <td>
-        <span className="cf-nmw">
-          <CoAvatar name={c?.name || l.deal.client} web={c?.web} set={c?.set} size={32} />
-          <span className="cf-nm">
-            <span className="cf-nm-l"><button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: l.deal.id })} title={tipOf(S, l.deal, l)}>{payerName(l, shortName)}</button><JobSvc svc={jobServices(S, l.deal)} none={false} /></span>
-            <SubLine w={subOf(S, l.deal, l)} wrap={!!l.joint} />
-          </span>
-        </span>
-      </td>
-      <td><span className="cf-cell"><span>{instText(l)}</span><small>{instSub(l)}</small></span></td>
-      <td className="r"><span className="cf-amt">{m0(l.amt)}</span></td>
-      <td colSpan={2} className="mc-dt"><span className="cf-cell"><span className="cf-mute">{l.kind === 'got' ? 'ไม่ทราบวันที่รับ' : 'ยังไม่มีวันครบกำหนด'}</span><small>{undatedWhy(S, l)}</small></span></td>
-      <td><UndatedAct l={l} /></td>
-    </tr>
-  );
-}
-
-/** The card's list on a phone: bands, one short card per line with the same chips and notes. */
-function PhoneList({ S, groups, sumOf, noDate, today, ctl }: { S: SalesState; groups: { key: string; name: string; rows: ChkRow[] }[]; sumOf: (g: { key: string; rows: ChkRow[] }) => number; noDate: { key: string; name: string; lines: CashLine[]; jobs: string; sum: number }[]; today: string; ctl: Ctl }) {
-  const { set } = useApp();
-  if (!groups.length && !noDate.length) return null;
-  return (
-    <div className="mc-phl">
-      {groups.map((g) => (
-        <Fragment key={g.key}>
-          <div className="cf-mband">
-            <span className="cf-bnw"><span className="sl-sec-name cf-bn">{g.name}</span><span className="cf-bc">{fmtN(g.rows.length)} รายการ</span></span>
-            <span className="cf-bsum">{m0(sumOf(g))}</span>
-          </div>
-          {g.rows.map((r) => {
-            const note = noteOf(S, r, ctl.logs);
-            const inst = instOf(r, S);
-            const got = r.kind === 'got' || r.kind === 'orphan';
-            return (
-              <div key={r.key} className="mc-mi">
-                <div className="cf-mi-1">
-                  {r.deal ? <button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: r.deal!.id })} title={r.deal.client}>{nameOf(r)}</button> : <span className="cf-nm-b co-name dense">{nameOf(r)}</span>}
-                  {r.deal && <JobSvc svc={jobServices(S, r.deal)} none={false} />}
-                  <span className="cf-amt">{m0(r.amt)}</span>
-                </div>
-                {r.line?.joint && <div className="cf-mi-2"><span>{jointSub(S, r.line).join(' | ')}</span></div>}
-                <div className="cf-mi-2"><span>{inst.text} | {got ? `รับ ${dmTh(r.date)}` : `ครบกำหนด ${dmTh(r.date)}`}{r.kind === 'got' && r.by.length ? ` | บันทึกโดย ${r.by.join(', ')}` : ''}</span></div>
-                {r.kind === 'got' && <div className="cf-mi-2"><span>หลักฐาน</span><Evidence r={r} short /><span>| {basisWord(r)}</span></div>}
-                {ctl.tag(r.dealId) && <div className="cf-mi-2"><span className="chip">{ctl.tag(r.dealId)}</span></div>}
-                <div className="cf-mi-2">{r.kind === 'late' || r.kind === 'owed' ? <LineStatus l={r.line!} today={today} inline /> : <StatusCell r={r} today={today} ctl={ctl} />}</div>
-                {note && <NoteBox note={note} r={r} ctl={ctl} />}
-              </div>
-            );
-          })}
-        </Fragment>
-      ))}
-      {noDate.map((g) => (
-        <Fragment key={g.key}>
-          <div className="cf-mband">
-            <span className="cf-bnw"><span className="sl-sec-name cf-bn">{g.name}</span><span className="cf-bc">{g.jobs}</span></span>
-            <span className="cf-bsum">{m0(g.sum)}</span>
-          </div>
-          {g.lines.map((l) => (
-            <div key={l.id} className="mc-mi">
-              <div className="cf-mi-1"><button type="button" className="cf-nm-b hv-tx co-name dense" onClick={() => set({ deal: l.deal.id })} title={l.deal.client}>{payerName(l, shortName)}</button><span className="cf-amt">{m0(l.amt)}</span></div>
-              {l.joint && <div className="cf-mi-2"><span>{jointSub(S, l).join(' | ')}</span></div>}
-              <div className="cf-mi-2"><span>{instText(l)} | {undatedWhy(S, l)}</span></div>
-              <div className="cf-mi-2"><UndatedAct l={l} /></div>
-            </div>
-          ))}
-        </Fragment>
-      ))}
-    </div>
-  );
+  if (!r.docs.length) return <span className="cg-w mute">ไม่มีไฟล์</span>;
+  const doc = r.docs[0], tip = [docWord({ ...doc, docNo: '' }), doc.docDate && 'ลงวันที่ ' + dmTh(doc.docDate)].filter(Boolean).join(' | ');
+  const word = <Th>{docWord(doc) + (r.docs.length > 1 ? ` และอีก ${r.docs.length - 1}` : '')}</Th>;
+  return e.can('docs.open') ? <button type="button" className="lnk" title={tip} onClick={() => void openDocFile(e, doc).catch(() => {})}>{word}</button> : <span title={tip}>{word}</span>;
 }
 
 // ------------------------------------------------------------------ dialogs
